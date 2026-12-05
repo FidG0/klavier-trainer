@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '2.5.0';
+var VERSION = '2.6.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -715,8 +715,14 @@ function frame(dt) {
 var KN = [-1.7, -0.95, -0.2, 0.55, 1.25];   /* Knöchel-Positionen in Tastenbreiten (rechte Hand) */
 var KY = [0.9, 0.0, -0.1, 0.1, 0.55];
 var FL = [2.3, 3.0, 3.3, 3.0, 2.3];
-function drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr) {
-  var badges = [];
+var FL2 = [2.5, 3.0, 3.35, 3.05, 2.35];             /* feste Fingerlängen in Tastenbreiten, werden nie gestreckt */
+var FAN = [-0.62, -0.2, 0.0, 0.17, 0.36];            /* Ruhe-Fächerung (rechte Hand), Radiant */
+function hull(x0, y0, w0, x1, y1, w1) {
+  var ang = Math.atan2(y1 - y0, x1 - x0);
+  cx.beginPath(); cx.arc(x1, y1, w1 / 2, ang - 1.5708, ang + 1.5708); cx.arc(x0, y0, w0 / 2, ang + 1.5708, ang + 4.7124); cx.closePath();
+}
+function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dpr) {
+  var hu = hu0 * 0.86;
   ['L', 'R'].forEach(function (hk) {
     if (S.focus !== 'B' && S.focus !== hk) return;
     var h = hands[hk], col = COLS[hk], side = hk === 'R' ? 1 : -1, mine = up[hk], f, sum = 0, cnt = 0;
@@ -724,57 +730,92 @@ function drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr
     var tgt = cnt ? sum / cnt : (nextN[hk] ? CX(nextN[hk].p) - side * KN[(nextN[hk].f || 3) - 1] * hu : null);
     if (h.cx == null) h.cx = tgt != null ? tgt : W * (hk === 'L' ? 0.35 : 0.65);
     else if (tgt != null) h.cx += (tgt - h.cx) * (1 - Math.exp(-dt * (cnt ? 9 : 3)));
-    var yk = keyBot - hu * 0.2, picks = [];
+    var yk0 = keyBot + hu * 0.1, picks = [], tgts = [];
     for (f = 0; f < 5; f++) { var pk = null; mine.forEach(function (n) { if (n.f === f + 1 && (!pk || n.s < pk.s)) pk = n; }); picks.push(pk); }
-    /* Unterarm + Handrücken (Draufsicht) */
-    var SK1 = '#f3cdb0', SK2 = '#dca580', SK3 = '#b9805c', py = yk + hu * 1.2, pw = hu * 3.4;
-    var arm = cx.createLinearGradient(0, py, 0, py + hu * 4); arm.addColorStop(0, rgba(col.dark, 0.95)); arm.addColorStop(1, rgba(col.dark, 0.7));
-    cx.fillStyle = arm; cx.beginPath(); cx.moveTo(h.cx - pw * 0.34, py + hu * 0.9); cx.lineTo(h.cx - pw * 0.4, py + hu * 5); cx.lineTo(h.cx + pw * 0.4, py + hu * 5); cx.lineTo(h.cx + pw * 0.34, py + hu * 0.9); cx.closePath(); cx.fill();
-    var pgd = cx.createRadialGradient(h.cx - side * hu * 0.4, py - hu * 0.7, hu * 0.3, h.cx, py, hu * 2.6);
-    pgd.addColorStop(0, SK1); pgd.addColorStop(0.7, SK2); pgd.addColorStop(1, SK3);
-    cx.beginPath(); cx.moveTo(h.cx - pw * 0.52, py - hu * 0.9);
-    cx.bezierCurveTo(h.cx - pw * 0.62, py + hu * 0.5, h.cx - pw * 0.4, py + hu * 1.5, h.cx - pw * 0.3, py + hu * 1.7);
-    cx.lineTo(h.cx + pw * 0.3, py + hu * 1.7);
-    cx.bezierCurveTo(h.cx + pw * 0.4, py + hu * 1.5, h.cx + pw * 0.62, py + hu * 0.5, h.cx + pw * 0.52, py - hu * 0.9);
-    cx.quadraticCurveTo(h.cx, py - hu * 1.4, h.cx - pw * 0.52, py - hu * 0.9); cx.closePath();
-    cx.fillStyle = pgd; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = rgba(col.rgb, 0.8); cx.stroke();
-    var fdata = [];
+    /* Wie weit muss die Hand nach vorn, damit jeder Finger mit fester Länge seine Taste erreicht? */
+    var cands = [], maxs = [];
     for (f = 0; f < 5; f++) {
-      var tip = h.tips[f], kx = h.cx + side * KN[f] * hu, ky = yk + KY[f] * hu, pk2 = picks[f], tx, ty, on = false;
-      if (pk2) { tx = CX(pk2.p); ty = keyTop + keyH * (isBlack[pk2.p] ? 0.34 : 0.7); on = pk2.s <= t + 0.01 && pk2.e >= t; }
-      else { tx = kx + side * (f - 2) * hu * 0.12; ty = ky - hu * 0.9; }
-      if (tip.x == null) { tip.x = tx; tip.y = ty; }
-      var k2 = 1 - Math.exp(-dt * 26); tip.x += (tx - tip.x) * k2; tip.y += (ty - tip.y) * k2; tip.on = on; tip.note = pk2;
-      var dx = tip.x - kx, dy = tip.y - ky, d = Math.hypot(dx, dy) || 1, mx = FL[f] * hu;
-      var ex = d > mx ? kx + dx * mx / d : tip.x, ey = d > mx ? ky + dy * mx / d : tip.y;
-      fdata.push({ f: f, kx: kx, ky: ky, ex: ex, ey: ey, pk: pk2, on: on });
+      var pk0 = picks[f]; if (!pk0) continue;
+      var tx0 = CX(pk0.p), ty0 = keyTop + keyH * (isBlack[pk0.p] ? 0.34 : 0.7), L = FL2[f] * hu, dx0 = Math.min(0.96 * L, Math.abs(tx0 - (h.cx + side * KN[f] * hu)));
+      tgts[f] = { x: tx0, y: ty0, on: pk0.s <= t + 0.01 && pk0.e >= t };
+      var lim = ty0 + Math.sqrt(Math.max(0, L * L * 0.94 - dx0 * dx0)) - yk0 - KY[f] * hu, pref = ty0 + Math.sqrt(Math.max(0, L * L * 0.8 - dx0 * dx0 * 0.8)) - yk0 - KY[f] * hu;
+      maxs.push(lim); cands.push(pref);
     }
-    /* Finger hinten nach vorn zeichnen (Daumen zuletzt) */
-    fdata.sort(function (p, q) { return (q.f === 0 ? -1 : q.f) - (p.f === 0 ? -1 : p.f); });
-    fdata.forEach(function (F) {
-      var wb = hu * (F.f === 0 ? 0.8 : 0.66), wt = wb * 0.78, jx = F.kx + (F.ex - F.kx) * 0.56 - side * hu * 0.05, jy = F.ky + (F.ey - F.ky) * 0.56 + hu * 0.1;
-      var seg = function (x0, y0, x1, y1, w, c) { cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.lineWidth = w; cx.strokeStyle = c; cx.stroke(); };
-      cx.lineCap = 'round'; cx.lineJoin = 'round';
-      var edge = F.on ? rgba(col.light, 1) : rgba(col.rgb, 0.75);
-      if (F.on) { cx.shadowColor = rgba(col.rgb, 0.95); cx.shadowBlur = 14; }
-      seg(F.kx, F.ky, jx, jy, wb + 3.2, edge); seg(jx, jy, F.ex, F.ey, wt + 3.2, edge);
+    var dyT = 0;
+    if (cands.length) { var av = 0; cands.forEach(function (c) { av += c; }); av /= cands.length; dyT = Math.min(av, Math.min.apply(null, maxs)); }
+    dyT = clamp(dyT, -hu * 4.2, hu * 1.2);
+    h.dy += (dyT - h.dy) * (1 - Math.exp(-dt * 10));
+    var yk = yk0 + h.dy, cxh = h.cx, X = function (x) { return cxh + side * x * hu; }, Y = function (y) { return yk + y * hu; };
+    /* Unterarm und Handrücken */
+    var SK1 = '#f7d6bd', SK2 = '#ecbd9b', SK3 = '#dca078';
+    var ex0 = col.rgb;
+    var P = function () {
+      cx.beginPath(); cx.moveTo(X(-1.25), Y(-0.3));
+      cx.quadraticCurveTo(X(0.2), Y(-0.75), X(1.6), Y(0.0));
+      cx.bezierCurveTo(X(1.75), Y(0.9), X(1.4), Y(2.0), X(1.15), Y(3.2));
+      cx.lineTo(X(1.2), Y(7)); cx.lineTo(X(-1.25), Y(7)); cx.lineTo(X(-1.15), Y(3.2));
+      cx.bezierCurveTo(X(-1.55), Y(2.8), X(-2.1), Y(2.0), X(-2.05), Y(1.2));
+      cx.bezierCurveTo(X(-2.0), Y(0.5), X(-1.65), Y(-0.05), X(-1.25), Y(-0.3)); cx.closePath();
+    };
+    var g1 = cx.createLinearGradient(0, Y(0), 0, Y(7)); g1.addColorStop(0, SK1); g1.addColorStop(0.35, SK2); g1.addColorStop(0.62, SK3); g1.addColorStop(1, 'rgba(220,160,120,0)');
+    /* Finger zuerst (damit der Handrücken ihre Ansätze sauber abdeckt), Daumen danach */
+    var fing = [];
+    for (f = 0; f < 5; f++) {
+      var tip = h.tips[f], kx = X(KN[f]), ky = Y(KY[f]), pk2 = picks[f], tg = tgts[f], L2 = FL2[f] * hu, tx, ty, on = false;
+      if (tg) { tx = tg.x; ty = tg.y + (tg.on ? hu * 0.14 : 0); on = tg.on; }
+      else { var rl = L2 * (f === 0 ? 0.72 : 0.88 - Math.abs(f - 2) * 0.03); tx = kx + Math.sin(FAN[f] * side) * rl; ty = ky - Math.cos(FAN[f] * side) * rl; }
+      if (tip.x == null) { tip.x = tx; tip.y = ty; }
+      var k2 = 1 - Math.exp(-dt * (tg ? 30 : 14)); tip.x += (tx - tip.x) * k2; tip.y += (ty - tip.y) * k2;
+      var dx = tip.x - kx, dy = tip.y - ky, d = Math.hypot(dx, dy) || 1, ang0 = Math.atan2(dx, -dy), lm = f === 0 ? 1.15 : 0.85;
+      if (Math.abs(ang0) > lm) { var an1 = ang0 > 0 ? lm : -lm; tip.x = kx + Math.sin(an1) * d; tip.y = ky - Math.cos(an1) * d; dx = tip.x - kx; dy = tip.y - ky; }
+      var ux = dx / d, uy = dy / d;
+      if (d > L2 * 0.995) { tip.x = kx + ux * L2 * 0.995; tip.y = ky + uy * L2 * 0.995; d = L2 * 0.995; }
+      /* zwei Knochen, Zwischengelenk knickt zur Seite weg */
+      var a1 = L2 * 0.52, b1 = L2 * 0.48, xx = (a1 * a1 - b1 * b1 + d * d) / (2 * d), hh = Math.min(L2 * 0.2, Math.sqrt(Math.max(0, a1 * a1 - xx * xx)) * 0.55);
+      var sg = f === 0 ? -side : (f >= 2 ? side : -side);
+      var jx = kx + ux * xx + (-uy) * hh * sg * 0.9, jy = ky + uy * xx + ux * hh * sg * 0.9;
+      fing.push({ f: f, kx: kx, ky: ky, jx: jx, jy: jy, ex: tip.x, ey: tip.y, on: on, pk: !!pk2 });
+    }
+    var order = [4, 3, 2, 1];
+    var drawFinger = function (F) {
+      var wb = hu * (F.f === 0 ? 0.95 : 0.8), wm = wb * 0.9, wt = wb * 0.78;
+      var lg = cx.createLinearGradient(F.kx, F.ky, F.ex, F.ey); lg.addColorStop(0, rgba(ex0, 0)); lg.addColorStop(0.3, rgba(ex0, 0.9)); lg.addColorStop(1, rgba(ex0, 0.95));
+      cx.lineJoin = 'round';
+      if (F.on) { cx.shadowColor = rgba(ex0, 0.9); cx.shadowBlur = 16; }
+      hull(F.kx, F.ky, wb, F.jx, F.jy, wm); cx.lineWidth = 3.4; cx.strokeStyle = lg; cx.stroke();
+      hull(F.jx, F.jy, wm, F.ex, F.ey, wt); cx.stroke();
       cx.shadowBlur = 0; cx.shadowColor = 'transparent';
-      var skin = F.on ? '#e2a584' : (F.pk ? SK2 : SK1);
-      seg(F.kx, F.ky, jx, jy, wb, skin); seg(jx, jy, F.ex, F.ey, wt, skin);
-      seg(F.kx - side * wb * 0.12, F.ky, jx - side * wb * 0.12, jy, wb * 0.28, 'rgba(255,255,255,.28)');
-      /* Gelenklinie + Nagel */
-      var ang = Math.atan2(F.ey - jy, F.ex - jx), nx = F.ex - Math.cos(ang) * wt * 0.28, ny = F.ey - Math.sin(ang) * wt * 0.28;
-      cx.beginPath(); cx.moveTo(jx + Math.cos(ang + 1.57) * wb * 0.3, jy + Math.sin(ang + 1.57) * wb * 0.3); cx.lineTo(jx + Math.cos(ang - 1.57) * wb * 0.3, jy + Math.sin(ang - 1.57) * wb * 0.3);
-      cx.lineWidth = 1; cx.strokeStyle = 'rgba(120,70,40,.35)'; cx.stroke();
-      cx.beginPath(); cx.ellipse(nx, ny, wt * 0.3, wt * 0.38, ang + 1.57, 0, 6.3); cx.fillStyle = 'rgba(255,235,225,.85)'; cx.fill();
-    });
-  });
-  badges.forEach(function (b) {
-    var col = COLS[b.hk], r = Math.max(7, hu * 0.5);
-    cx.beginPath(); cx.arc(b.x, b.y, r, 0, 6.3); cx.fillStyle = b.on ? '#fff' : 'rgba(255,255,255,.92)'; cx.fill();
-    cx.lineWidth = 2; cx.strokeStyle = rgba(col.rgb, 1); cx.stroke();
-    cx.fillStyle = rgba(col.dark, 1); cx.font = '800 ' + Math.max(9, r * 1.15) + 'px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.fillText(b.f, b.x, b.y + 0.5);
+      var sk = F.on ? '#e9ae8a' : (F.pk ? '#f1c6a6' : '#f6d3b8');
+      var fg = cx.createLinearGradient(F.kx, F.ky, F.ex, F.ey); fg.addColorStop(0, '#efc3a2'); fg.addColorStop(0.55, sk); fg.addColorStop(1, F.on ? '#e29f7b' : '#f2c9ab');
+      hull(F.kx, F.ky, wb, F.jx, F.jy, wm); cx.fillStyle = fg; cx.fill();
+      hull(F.jx, F.jy, wm, F.ex, F.ey, wt); cx.fill();
+      /* Glanzlinie */
+      var a2 = Math.atan2(F.ey - F.ky, F.ex - F.kx), nx = -Math.sin(a2) * wb * 0.18, ny = Math.cos(a2) * wb * 0.18;
+      cx.beginPath(); cx.moveTo(F.kx + nx, F.ky + ny); cx.lineTo(F.jx + nx, F.jy + ny); cx.lineTo(F.ex + nx * 0.8, F.ey + ny * 0.8);
+      cx.lineWidth = wb * 0.2; cx.lineCap = 'round'; cx.strokeStyle = 'rgba(255,240,228,.30)'; cx.stroke();
+      /* Gelenkfalten */
+      var aj = Math.atan2(F.ey - F.jy, F.ex - F.jx);
+      cx.lineWidth = 1.1; cx.strokeStyle = 'rgba(150,90,60,.42)';
+      for (var q = -1; q <= 1; q += 2) { cx.beginPath(); cx.moveTo(F.jx - Math.sin(aj) * wm * 0.3, F.jy + Math.cos(aj) * wm * 0.3 + q * 1.8); cx.lineTo(F.jx + Math.sin(aj) * wm * 0.3, F.jy - Math.cos(aj) * wm * 0.3 + q * 1.8); cx.stroke(); }
+      /* Nagel */
+      var ncx = F.ex - Math.cos(aj) * wt * 0.34, ncy = F.ey - Math.sin(aj) * wt * 0.34;
+      cx.beginPath(); cx.ellipse(ncx, ncy, wt * 0.34, wt * 0.3, aj + 1.5708, 0, 6.3); cx.fillStyle = F.on ? 'rgba(255,250,246,.98)' : 'rgba(255,238,228,.9)'; cx.fill();
+      cx.lineWidth = 1; cx.strokeStyle = 'rgba(190,120,95,.5)'; cx.stroke();
+      if (F.on) { var rg = cx.createRadialGradient(F.ex, F.ey, 0, F.ex, F.ey, hu * 1.2); rg.addColorStop(0, rgba(ex0, 0.55)); rg.addColorStop(1, rgba(ex0, 0)); cx.fillStyle = rg; cx.beginPath(); cx.arc(F.ex, F.ey, hu * 1.2, 0, 6.3); cx.fill(); }
+    };
+    order.forEach(function (ff) { var F = fing.filter(function (z) { return z.f === ff; })[0]; if (F) drawFinger(F); });
+    /* Handrücken über die Fingeransätze */
+    P(); cx.fillStyle = g1; cx.fill();
+    var rg2 = cx.createRadialGradient(X(-0.1), Y(0.9), hu * 0.2, X(-0.1), Y(0.9), hu * 2.6); rg2.addColorStop(0, 'rgba(255,244,236,.45)'); rg2.addColorStop(1, 'rgba(255,244,236,0)');
+    P(); cx.fillStyle = rg2; cx.fill();
+    var og = cx.createLinearGradient(0, Y(0), 0, Y(7)); og.addColorStop(0, rgba(ex0, 0.95)); og.addColorStop(0.5, rgba(ex0, 0.7)); og.addColorStop(1, rgba(ex0, 0));
+    cx.lineWidth = 3.4; cx.strokeStyle = og; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(X(1.6), Y(0.0)); cx.bezierCurveTo(X(1.75), Y(0.9), X(1.4), Y(2.0), X(1.15), Y(3.2)); cx.lineTo(X(1.2), Y(7)); cx.stroke();
+    cx.beginPath(); cx.moveTo(X(-1.25), Y(-0.3)); cx.bezierCurveTo(X(-1.65), Y(-0.05), X(-2.0), Y(0.5), X(-2.05), Y(1.2)); cx.bezierCurveTo(X(-2.1), Y(2.0), X(-1.55), Y(2.8), X(-1.15), Y(3.2)); cx.lineTo(X(-1.25), Y(7)); cx.stroke();
+    /* Knöchel-Lichter */
+    for (f = 1; f < 5; f++) { var kk = fing[f]; if (!kk) continue; var kg = cx.createRadialGradient(kk.kx, kk.ky + hu * 0.1, 0, kk.kx, kk.ky + hu * 0.1, hu * 0.6); kg.addColorStop(0, 'rgba(255,240,230,.4)'); kg.addColorStop(1, 'rgba(255,240,230,0)'); cx.fillStyle = kg; cx.beginPath(); cx.arc(kk.kx, kk.ky + hu * 0.1, hu * 0.6, 0, 6.3); cx.fill(); }
+    /* Daumen liegt über dem Handrücken */
+    drawFinger(fing[0]);
   });
 }
 function hcx0() { return 0; }
