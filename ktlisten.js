@@ -1,0 +1,262 @@
+/* Klavier-Mithören: Spektrum-Analyse, Zielton-Prüfung. Läuft im Browser und in Node. */
+(function (root) {
+'use strict';
+var P0 = 21, P1 = 108, NP = P1 - P0 + 1;
+function hz(p) { return 440 * Math.pow(2, (p - 69) / 12); }
+function fftInPlace(re, im) {
+  var n = re.length, i, j = 0, k, t;
+  for (i = 1; i < n; i++) { var bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (var len = 2; len <= n; len <<= 1) {
+    var ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (i = 0; i < n; i += len) {
+      var cr = 1, ci = 0, h = len >> 1;
+      for (k = 0; k < h; k++) {
+        var a = i + k, b = a + h, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        var nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+function Analyzer(sr, N) {
+  N = N || 16384; this.sr = sr; this.N = N;
+  this.win = new Float32Array(N); for (var i = 0; i < N; i++) this.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+  this.re = new Float32Array(N); this.im = new Float32Array(N); this.mag = new Float32Array(N / 2);
+  this.bin = sr / N; this.tune = 0; this.devs = []; this.floor = 1e-6;
+  this.build(0);
+}
+Analyzer.prototype.build = function (cents) {
+  var sr = this.sr, N = this.N, k = Math.pow(2, cents / 1200); this.tune = cents; this.hb = [];
+  for (var p = P0; p <= P1; p++) {
+    var f = hz(p) * k, row = [];
+    for (var h = 1; h <= 5; h++) {
+      var fc = f * h, lo = fc * Math.pow(2, -0.42 / 12), hi = fc * Math.pow(2, (0.42 + (h > 2 ? 0.25 : 0)) / 12);
+      var b0 = Math.max(1, Math.floor(lo / this.bin)), b1 = Math.min(N / 2 - 2, Math.ceil(hi / this.bin));
+      row.push(fc < sr / 2 - 200 && b1 >= b0 ? [b0, b1] : null);
+    }
+    this.hb.push(row);
+  }
+};
+/* Stimmung des Klaviers lernen: Abweichung (Cent) der erwarteten Töne vom Kammerton */
+Analyzer.prototype.track = function (E) {
+  var mag = this.mag, bin = this.bin, M = mag.length, got = false;
+  for (var q = 0; q < E.length; q++) {
+    var p = E[q]; if (p < 45 || p > 96) continue;
+    var f = hz(p), lo = Math.floor(f * Math.pow(2, -60 / 1200) / bin), hi = Math.ceil(f * Math.pow(2, 60 / 1200) / bin), kb = -1, mx = 0;
+    for (var b = lo; b <= hi; b++) if (mag[b] > mx) { mx = mag[b]; kb = b; }
+    if (kb < 2 || kb > M - 3 || mx < 8 * this.floor || kb === lo || kb === hi) continue;
+    var a = Math.log(mag[kb - 1] + 1e-12), b0 = Math.log(mx), c = Math.log(mag[kb + 1] + 1e-12), den = a - 2 * b0 + c;
+    var d = den < 0 ? 0.5 * (a - c) / den : 0, fr = (kb + d) * bin, cents = 1200 * Math.log(fr / f) / Math.LN2;
+    if (Math.abs(cents) <= 55) { this.devs.push(cents); got = true; }
+  }
+  if (this.devs.length > 24) this.devs.splice(0, this.devs.length - 24);
+  if (got && this.devs.length >= 3) {
+    var s = this.devs.slice().sort(function (x, y) { return x - y; }), med = s[Math.floor(s.length / 2)];
+    if (Math.abs(med - this.tune) >= 6) { this.build(Math.round(med)); return true; }
+  }
+  return false;
+};
+/* frame: Float32Array (N Samples) -> dB-Pegel je Halbton und Obertöne */
+Analyzer.prototype.run = function (x) {
+  var N = this.N, re = this.re, im = this.im, w = this.win, i;
+  var mean = 0; for (i = 0; i < N; i++) mean += x[i]; mean /= N;
+  for (i = 0; i < N; i++) { re[i] = (x[i] - mean) * w[i]; im[i] = 0; }
+  fftInPlace(re, im);
+  var mag = this.mag, M = N / 2; for (i = 0; i < M; i++) mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]) / N * 4;
+  /* Rauschteppich: Median über grobe Blöcke */
+  var b0 = Math.floor(80 / this.bin), b1 = Math.min(M - 1, Math.floor(4500 / this.bin)), blk = [];
+  for (i = b0; i + 64 <= b1; i += 64) { var s = Array.prototype.slice.call(mag, i, i + 64).sort(function (a, b) { return a - b; }); blk.push(s[24]); }
+  blk.sort(function (a, b) { return a - b; });
+  var floor = Math.max(1e-7, blk.length ? blk[Math.floor(blk.length * 0.3)] : 1e-6); this.floor = floor;
+  var L = new Float32Array(NP * 5);
+  for (var p = 0; p < NP; p++) for (var h = 0; h < 5; h++) {
+    var r = this.hb[p][h], m = 0;
+    if (r) for (var b = r[0]; b <= r[1]; b++) if (mag[b] > m) m = mag[b];
+    L[p * 5 + h] = 20 * Math.log10((m + 1e-9) / floor);
+  }
+  return { L: L, floor: floor };
+};
+/* Tonhöhenwerte: Mischung aus Grundton und Obertönen, Oktav-Geister gedämpft */
+function pitchScores(L) {
+  var s = new Float32Array(NP);
+  for (var p = 0; p < NP; p++) {
+    var a = L[p * 5], b = L[p * 5 + 1], c = L[p * 5 + 2], d = L[p * 5 + 3];
+    var low = (p + P0) < 48;                      /* tiefe Töne: Grundton schwach, Obertöne zählen */
+    var base = low ? Math.max(a, 0.6 * a + 0.4 * b) : a;
+    var comb = (Math.max(b, 0) + Math.max(c, 0) + Math.max(d, 0)) / 3;
+    var v = 0.62 * base + 0.38 * comb;
+    var mn = Math.min(base, Math.max(b, c));      /* beides muss da sein */
+    s[p] = Math.min(v, mn + 6);
+  }
+  return s;
+}
+root.KTListen = { Analyzer: Analyzer, pitchScores: pitchScores, P0: P0, P1: P1, NP: NP, hz: hz, fft: fftInPlace };
+if (typeof module !== 'undefined') module.exports = root.KTListen;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function (root) {
+'use strict';
+var P0 = 21, NP = 88, OFF = [0, 12, 19.02, 24, 27.86];
+var DEF = { gate: 11.265, a: 0.603, b: 0.397, t1: 30, dd: 12.699, T: 50.486, cm: 15.129, nb: 3, maxn: 6, lowp: 48, hiT: 10.476, mix: 0.5 };
+function detect(L, P) {
+  P = P || DEF; var H = new Float32Array(L.length), mx = 0, i0;
+  for (i0 = 0; i0 < L.length; i0++) if (L[i0] > mx) mx = L[i0];
+  if (mx < P.gate + 6) return [];
+  for (i0 = 0; i0 < L.length; i0++) H[i0] = L[i0] < P.gate ? 0 : Math.max(0, L[i0] - mx + 60);
+  var out = [], used = new Uint8Array(NP);
+  function score(p) {
+    var h1 = H[p * 5], h2 = H[p * 5 + 1], h3 = H[p * 5 + 2], h4 = H[p * 5 + 3];
+    var comb = (Math.max(h2, 0) + Math.max(h3, 0) + Math.max(h4, 0)) / 3;
+    var e1 = h1;
+    if (p + P0 < P.lowp) e1 = Math.max(h1, (Math.max(h2, 0) + Math.max(h3, 0)) / 2 - P.dd);
+    if (e1 < P.t1) return -1;
+    return P.a * e1 + P.b * comb + (p + P0 > 80 ? P.hiT : 0);
+  }
+  for (var it = 0; it < P.maxn; it++) {
+    var best = -1, bv = -1;
+    var S = new Float32Array(NP); for (var p = 0; p < NP; p++) S[p] = used[p] ? -1 : score(p);
+    for (p = 0; p < NP; p++) {
+      if (S[p] < P.T) continue;
+      var lo = p > 0 ? S[p - 1] : -1, hi = p < NP - 1 ? S[p + 1] : -1;
+      if (S[p] + P.nb < Math.max(lo, hi)) continue;     /* Nachbarhalbton stärker: Leck */
+      if (S[p] > bv) { bv = S[p]; best = p; }
+    }
+    if (best < 0) break;
+    out.push({ p: best + P0, s: bv }); used[best] = 1;
+    for (var h = 0; h < 5; h++) {
+      var lev = H[best * 5 + h], pos = best + OFF[h];
+      for (var q = 0; q < NP; q++) for (var k = 0; k < 5; k++) {
+        if (q === best && k === h) continue;
+        if (Math.abs(q + OFF[k] - pos) < 0.45 && H[q * 5 + k] <= lev + P.cm) H[q * 5 + k] = 0;
+      }
+    }
+    H[best * 5] = 0;
+  }
+  return out;
+}
+root.KTDetect = { detect: detect, DEF: DEF };
+if (typeof module !== 'undefined') module.exports = root.KTDetect;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function (root) {
+'use strict';
+var P0 = 21, NP = 88, OFF = [0, 12, 19.02, 24, 27.86];
+var VDEF = { gate: 19.788, a: 0.664, t1: 36.957, dd: 19.85, Tc: 37.507, cm: -0.163, nb: 5.269, lowp: 48, hiT: 11.616 };
+function prep(L, P) {
+  var H = new Float32Array(L.length), mx = 0, i;
+  for (i = 0; i < L.length; i++) if (L[i] > mx) mx = L[i];
+  if (mx < P.gate + 6) return null;
+  for (i = 0; i < L.length; i++) H[i] = L[i] < P.gate ? 0 : Math.max(0, L[i] - mx + 60);
+  return H;
+}
+function scoreAt(H, p, P) {
+  var h1 = H[p * 5], h2 = H[p * 5 + 1], h3 = H[p * 5 + 2], h4 = H[p * 5 + 3];
+  var comb = (h2 + h3 + h4) / 3, e1 = h1;
+  if (p + P0 < P.lowp) e1 = Math.max(h1, (h2 + h3) / 2 - P.dd);
+  if (e1 < P.t1) return -1;
+  return P.a * e1 + (1 - P.a) * comb + (p + P0 > 80 ? P.hiT : 0);
+}
+function cancel(H, from, P) { /* Obertöne des Tons 'from' aus H entfernen */
+  for (var h = 0; h < 5; h++) {
+    var lev = H[from * 5 + h], pos = from + OFF[h];
+    for (var q = 0; q < NP; q++) for (var k = 0; k < 5; k++) {
+      if (q === from && k === h) continue;
+      if (Math.abs(q + OFF[k] - pos) < 0.45 && H[q * 5 + k] <= lev + P.cm) H[q * 5 + k] = 0;
+    }
+  }
+}
+/* E: erwartete MIDI-Töne. Rückgabe: {ok:[bool], sc:[Zahl]} */
+function verify(L, E, P) {
+  P = P || VDEF; var H0 = prep(L, P), res = { ok: [], sc: [] };
+  if (!H0) { E.forEach(function () { res.ok.push(false); res.sc.push(-1); }); return res; }
+  var idx = E.map(function (m, i) { return i; }).sort(function (a, b) { return E[a] - E[b]; });
+  idx.forEach(function (i) {
+    var p = E[i] - P0, H = Float32Array.from(H0);
+    E.forEach(function (m) { if (m < E[i]) cancel(H, m - P0, P); });
+    var s = scoreAt(H, p, P), ok = s >= P.Tc;
+    if (ok) for (var dn = -1; dn <= 1; dn += 2) {
+      var q = p + dn; if (q < 0 || q >= NP || E.indexOf(q + P0) >= 0) continue;
+      if (scoreAt(H, q, P) > s + P.nb) ok = false;
+    }
+    res.ok[i] = ok; res.sc[i] = s;
+  });
+  return res;
+}
+root.KTVerify = { verify: verify, VDEF: VDEF, prep: prep, scoreAt: scoreAt, cancel: cancel };
+if (typeof module !== 'undefined') module.exports = root.KTVerify;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+
+(function (root) {
+'use strict';
+var V = root.KTVerify, D = root.KTDetect;
+var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
+function nm(p) { return NAMES[p % 12] + (Math.floor(p / 12) - 1); }
+/* Anschlag-Erkennung: Spektralfluss (log-Betrag, 1024er Fenster, 10-ms-Schritt) */
+function OnsetDetector(sr, th) {
+  this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 5.5;
+  this.buf = new Float32Array(this.N); this.fill = 0; this.t = 0; this.prev = null; this.fl = []; this.last = -9; this.lvl = [];
+  this.w = new Float32Array(this.N); for (var i = 0; i < this.N; i++) this.w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (this.N - 1));
+  this.re = new Float32Array(this.N); this.im = new Float32Array(this.N);
+  this.k0 = Math.floor(150 / (sr / this.N)); this.k1 = Math.floor(5000 / (sr / this.N)); this.pos = 0; this.ring = new Float32Array(this.N);
+}
+OnsetDetector.prototype.feed = function (x) {
+  var out = [];
+  for (var i = 0; i < x.length; i++) {
+    this.ring[this.pos % this.N] = x[i]; this.pos++;
+    if (this.pos % this.hop === 0 && this.pos >= this.N) {
+      var N = this.N, re = this.re, im = this.im, j;
+      for (j = 0; j < N; j++) { re[j] = this.ring[(this.pos - N + j) % N] * this.w[j]; im[j] = 0; }
+      root.KTListen.fft(re, im);
+      var cur = new Float32Array(this.k1 - this.k0), e = 0;
+      for (j = this.k0; j < this.k1; j++) { var m = Math.sqrt(re[j] * re[j] + im[j] * im[j]) / N; cur[j - this.k0] = Math.log(1 + 3000 * m); e += m; }
+      this.t = this.pos / this.sr;
+      var flux = 0; if (this.prev) for (j = 0; j < cur.length; j++) { var d = cur[j] - this.prev[j]; if (d > 0) flux += d; }
+      this.prev = cur; this.fl.push(flux); this.lvl.push(e); if (this.fl.length > 120) { this.fl.shift(); this.lvl.shift(); }
+      var n = this.fl.length; if (n < 20) continue;
+      var f = this.fl, mean = 0; for (j = n - 60 > 0 ? n - 60 : 0; j < n - 3; j++) mean += f[j]; mean /= (n - 3 - (n - 60 > 0 ? n - 60 : 0));
+      var sd = 0; for (j = n - 60 > 0 ? n - 60 : 0; j < n - 3; j++) sd += (f[j] - mean) * (f[j] - mean); sd = Math.sqrt(sd / (n - 3 - (n - 60 > 0 ? n - 60 : 0)));
+      /* Spitze bei n-2 (eine Stelle Verzögerung) */
+      var c = f[n - 2];
+      if (c > f[n - 3] && c >= f[n - 1] && c > mean + this.th * Math.max(sd, mean * 0.15 + 1) && this.t - this.last > 0.07 && this.lvl[n - 2] > 3e-5) { this.last = this.t; out.push(this.t - 0.03); }
+    }
+  }
+  return out;
+};
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12 }, opt || {}); this.reset(); }
+Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; };
+Session.prototype.setTarget = function (E, t, prevE) { this.E = E.slice(); this.R = prevE ? prevE.slice() : []; this.rt = t; this.okRun = 0; this.done = false; this.grp = this.pending(t); };
+Session.prototype.addOnset = function (t) { this.ons.push(t); if (this.ons.length > 40) this.ons.shift(); };
+/* nächster noch nicht benutzter Anschlag */
+Session.prototype.pending = function () { for (var i = 0; i < this.ons.length; i++) if (this.ons[i] > this.used + 0.09) return this.ons[i]; return -9; };
+Session.prototype.push = function (L, t) {
+  var o = this.o, res = { status: 'listen', ok: [], heard: [], wrong: [] };
+  if (!this.E.length) return res;
+  var P = V.VDEF, H0 = V.prep(L, P), E = this.E, R = this.R, ringing = t - this.rt < o.ring;
+  var g0 = this.pending();
+  res.ok = E.map(function () { return false; });
+  if (g0 < 0 || !H0) { this.okRun = 0; return res; }
+  if (t - g0 < o.lag) return res;                         /* Spektrum erst nach dem Anschlag auswerten */
+  var ok = [];
+  var idx = E.map(function (m, k) { return k; }).sort(function (a, b) { return E[a] - E[b]; });
+  idx.forEach(function (k) {
+    var p = E[k] - 21, H = Float32Array.from(H0);
+    E.forEach(function (m) { if (m < E[k]) V.cancel(H, m - 21, P); });
+    if (ringing) R.forEach(function (m) { if (E.indexOf(m) < 0) V.cancel(H, m - 21, P); });
+    var s = V.scoreAt(H, p, P), g = s >= P.Tc;
+    if (g) for (var dn = -1; dn <= 1; dn += 2) { var q = p + dn; if (q < 0 || q > 87 || E.indexOf(q + 21) >= 0) continue; if (V.scoreAt(H, q, P) > s + P.nb) g = false; }
+    ok[k] = g;
+  });
+  res.ok = ok; var all = ok.every(Boolean);
+  if (all) this.okRun++; else this.okRun = 0;
+  if (this.okRun >= 2) { this.done = true; this.used = g0; res.status = 'ok'; return res; }
+  if (t - g0 >= o.judge && !all) {
+    var Dd = D.detect(L, D.DEF).map(function (z) { return z.p; }), ex = Dd.filter(function (p) { return E.indexOf(p) < 0 && R.indexOf(p) < 0; });
+    res.status = 'wrong'; res.wrong = ex.slice(0, 3); res.heard = Dd.slice(0, 5); this.used = g0; this.okRun = 0;
+  }
+  return res;
+};
+root.KTSession = Session; root.KTOnset = OnsetDetector; root.KTNames = nm;
+if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm };
+})(typeof window !== 'undefined' ? window : globalThis);

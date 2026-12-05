@@ -1,0 +1,16 @@
+{
+  "name": "Klavier Trainer",
+  "short_name": "Klavier",
+  "description": "Klavier lernen mit Videos: Töne erkennen, Tasten und Finger anzeigen, Tempo und Schleifen.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1014",
+  "theme_color": "#0e1014",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

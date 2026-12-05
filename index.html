@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Klavier">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Klavier Trainer</title>
+<style>
+:root{
+  --bg:#07090d;--tx:#eef1f7;--mut:#8a93a6;--line:rgba(255,255,255,.09);--glass:rgba(255,255,255,.055);
+  --gold1:#ffd873;--gold2:#ff9f2e;--L1:#ffc27a;--L2:#ff8f3a;--R1:#8fd2ff;--R2:#3f9bff;--ok:#45d6a3;--bad:#ff6b7a
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);overscroll-behavior:none;
+  font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,#07090d 100%) fixed}
+#app{height:100dvh;display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));max-width:1100px;margin:0 auto}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+/* Kopf */
+.top{display:flex;align-items:center;gap:10px;min-height:44px}
+.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.logo{width:36px;height:36px;border-radius:11px;flex:0 0 auto;background:linear-gradient(145deg,#27304a,#12172a);border:1px solid var(--line);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.brand b{display:block;font-size:16px;letter-spacing:.2px;line-height:1.1}
+.brand span{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.acts{display:flex;gap:8px}
+.ib{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;cursor:pointer;color:#cdd3e0;transition:transform .12s,background .2s}
+.ib:active{transform:scale(.93)}
+.ib svg{width:21px;height:21px}
+.ib.on{background:linear-gradient(135deg,#6ff0c4,#2fbf8f);color:#04251a;border-color:transparent}
+/* Fokus-Schalter */
+.seg{display:flex;padding:3px;gap:3px;border-radius:15px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mut);padding:9px 6px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:600;transition:background .25s,color .25s,transform .12s}
+.seg button:active{transform:scale(.97)}
+.seg i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.seg button[data-f=L] i{background:var(--L2);box-shadow:0 0 10px var(--L2)}
+.seg button[data-f=R] i{background:var(--R2);box-shadow:0 0 10px var(--R2)}
+.seg button[data-f=B] i{background:linear-gradient(90deg,var(--L2) 50%,var(--R2) 50%)}
+.seg button.on{color:#0a0c12;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.seg button[data-f=B].on{background:linear-gradient(135deg,#f2f5fb,#b9c2d6)}
+.seg button[data-f=L].on{background:linear-gradient(135deg,var(--L1),var(--L2))}
+.seg button[data-f=R].on{background:linear-gradient(135deg,var(--R1),var(--R2))}
+.seg button.on i{background:#0a0c12;box-shadow:none}
+/* Bühne */
+#stagewrap{position:relative;flex:1;min-height:200px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#080a0f;box-shadow:0 10px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.02)}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+#chip{position:absolute;left:10px;top:10px;z-index:3;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;letter-spacing:.3px;display:none;align-items:center;gap:7px;pointer-events:none}
+#chip i{width:8px;height:8px;border-radius:50%}
+#vwrap{position:relative;flex:0 0 auto;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#000;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#vwrap.hide{display:none}
+#v{width:100%;display:block;max-height:34dvh;object-fit:contain;background:#000}
+/* Leere Ansicht */
+#empty{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:6% 18px 0;z-index:5;background:linear-gradient(180deg,rgba(7,9,13,.78),rgba(7,9,13,.35) 70%,rgba(7,9,13,0))}
+#empty .box{max-width:360px;text-align:center}
+#empty h2{margin:0 0 6px;font-size:26px;letter-spacing:.2px}
+#empty p{color:#b6bdcd;margin:0 0 16px;font-size:14px;line-height:1.5}
+.cta{display:inline-flex;align-items:center;gap:10px;border:0;cursor:pointer;color:#1b1100;font-weight:800;font-size:16px;padding:15px 28px;border-radius:18px;background:linear-gradient(135deg,var(--gold1),var(--gold2));box-shadow:0 10px 34px rgba(255,159,46,.38),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .12s}
+.cta:active{transform:scale(.96)}
+.cta svg{width:22px;height:22px}
+.steps{display:flex;gap:8px;justify-content:center;margin-top:16px;font-size:12px;color:#9aa3b6}
+.steps span{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:12px}
+.steps b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.12);font-size:11px;color:#fff}
+/* Analyse */
+#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:8;background:rgba(6,8,12,.86);padding:20px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#busy .box{width:min(360px,100%);text-align:center;padding:22px 20px;border-radius:22px}
+#busy h3{margin:0 0 4px;font-size:18px}
+#bar{height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin:16px 0 10px}
+#bar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--gold1),var(--gold2));box-shadow:0 0 14px rgba(255,170,60,.6);transition:width .25s}
+#busytxt{color:#b6bdcd;font-size:13px;min-height:36px}
+#busyerr{display:none;color:#ffb3bb;font-size:12px;text-align:left;margin-top:10px;max-height:110px;overflow:auto;user-select:text;-webkit-user-select:text;word-break:break-word}
+#busybtns{display:none;gap:8px;margin-top:14px}
+#busybtns button{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:12px;padding:11px;cursor:pointer;font-weight:600}
+#busybtns button.p{background:linear-gradient(135deg,var(--gold1),var(--gold2));color:#1b1100;border:0}
+
+#micbar{background:rgba(10,14,28,.82);position:absolute;left:8px;right:8px;top:8px;z-index:6;display:none;padding:5px 10px 6px;border-radius:16px;text-align:center;transition:border-color .2s,background .2s}
+#micbar .mrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--mut)}
+#micbar .mrow b{display:none}#micbar .mrow{width:100%;justify-content:center;font-size:11px}#micbar{flex-wrap:wrap;align-items:center;justify-content:center;column-gap:10px}
+#mnotes{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:2px}
+#mnotes i{font-style:normal;font-weight:800;font-size:14px;padding:2px 8px;border-radius:9px;background:rgba(255,255,255,.1);border:1px solid var(--line);transition:all .15s}
+#mnotes i.ok{background:linear-gradient(135deg,#6ff0c4,#2fbf8f);color:#04251a;border-color:transparent;transform:scale(1.06)}
+#mhear{font-size:11.5px;color:var(--mut);margin-top:3px;min-height:14px}
+#micbar.good{border-color:rgba(111,240,196,.8);background:rgba(47,191,143,.22)}
+#micbar.bad{border-color:rgba(255,107,122,.9);background:rgba(255,107,122,.2)}
+#micbar.bad #mhear{color:#ffb3bb;font-weight:600}
+/* Steuerung */
+#controls{display:flex;flex-direction:column;gap:8px}
+#tlw{position:relative;border-radius:14px;overflow:hidden;padding:0}
+#tl{width:100%;height:46px;display:block;touch-action:none;cursor:pointer}
+.trow{display:flex;justify-content:space-between;align-items:baseline;color:var(--mut);font-size:12px;padding:0 4px;font-variant-numeric:tabular-nums}
+.trow b{color:var(--tx);font-size:13px}
+.trans{display:flex;align-items:center;justify-content:center;gap:9px}
+.rb{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;cursor:pointer;border:1px solid var(--line);background:var(--glass);color:#d4d9e6;transition:transform .12s,background .2s}
+.rb:active{transform:scale(.92)}
+.rb svg{width:24px;height:24px}
+.rb.sm{width:42px;height:42px}.rb.sm svg{width:20px;height:20px}
+.rb.on{background:linear-gradient(135deg,#6ff0c4,#2fbf8f);color:#04251a;border-color:transparent;box-shadow:0 6px 20px rgba(47,191,143,.35)}
+.rb small{display:none}
+.play{width:72px;height:72px;border:0;background:linear-gradient(135deg,var(--gold1),var(--gold2));color:#1b1100;box-shadow:0 10px 34px rgba(255,159,46,.45),inset 0 1px 0 rgba(255,255,255,.55)}
+.play svg{width:34px;height:34px}
+.row2{display:flex;gap:8px;align-items:stretch}
+.sp{display:flex;padding:3px;gap:2px;border-radius:13px;flex:3.2}
+.sp button{flex:1;border:0;background:transparent;color:var(--mut);padding:9px 0;border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;transition:background .2s,color .2s}
+.sp button.on{background:linear-gradient(135deg,var(--gold1),var(--gold2));color:#1b1100}
+.pill{flex:1;min-width:0;border-radius:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-weight:700;font-size:13px;padding:0 6px;color:#cfd5e3;transition:transform .12s,background .2s}
+.pill:active{transform:scale(.95)}
+.pill svg{width:16px;height:16px;flex:0 0 auto}
+.pill.on{background:linear-gradient(135deg,#6ff0c4,#2fbf8f);color:#04251a;border-color:transparent}
+.pill.x{flex:.55;color:var(--bad)}
+.lbl{display:none}
+@media (orientation:landscape) and (max-height:540px){
+  #app{gap:5px;padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .top{min-height:38px;gap:8px}
+  .logo{width:32px;height:32px}.ib{width:38px;height:38px}
+  .top .seg{flex:0 0 330px}
+  .top .seg button{padding:7px 4px}
+  #stagewrap{min-height:120px;border-radius:16px}
+  #v{max-height:30dvh}
+  #controls{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:4px;align-items:center}
+  #tlw{grid-column:1/3}#tl{height:30px}
+  .trow{display:none}
+  .trans{gap:8px;grid-row:2}
+  .rb{width:42px;height:42px}.rb svg{width:19px;height:19px}.rb.sm{width:38px;height:38px}
+  .play{width:56px;height:56px}.play svg{width:26px;height:26px}
+  .row2{grid-row:2}.sp button{padding:7px 0}.pill{padding:0 4px}
+}
+/* Einstellungen */
+#sheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(2,3,6,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#sheet .p{position:absolute;left:0;right:0;bottom:0;max-height:90dvh;overflow:auto;background:linear-gradient(180deg,#171c2b,#0f1320);border-radius:24px 24px 0 0;padding:8px 18px calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:600px;margin:0 auto}
+#sheet .grab{width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:6px auto 10px}
+#sheet h3{margin:0 0 4px;font-size:19px}
+#sheet h4{margin:18px 0 2px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.set label{flex:1;font-weight:500}
+.set small{display:block;color:var(--mut);font-size:12px;margin-top:2px;font-weight:400}
+.set select{flex:0 0 46%;color:var(--tx);background:#202638;border:1px solid var(--line);border-radius:11px;padding:10px;font:inherit}
+.set input[type=range]{flex:0 0 46%;accent-color:#ffb23f}
+.sw{flex:0 0 auto;width:52px;height:31px;border-radius:16px;background:#2a3042;position:relative;cursor:pointer;border:0;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:left .18s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.sw.on{background:linear-gradient(135deg,#6ff0c4,#2fbf8f)}.sw.on::after{left:24px}
+.mini{flex:0 0 40%;border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:12px;padding:10px;cursor:pointer;font-weight:600}
+#toast{position:fixed;left:50%;top:calc(150px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(28,33,50,.96);border:1px solid var(--line);border-radius:14px;padding:11px 16px;z-index:40;display:none;max-width:90vw;font-size:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#toast button{margin-left:10px;border:0;background:linear-gradient(135deg,var(--gold1),var(--gold2));color:#1b1100;border-radius:9px;padding:5px 12px;font-weight:800;cursor:pointer}
+</style>
+
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" data-i="logo"></div>
+      <div><b>Klavier Trainer</b><span id="fname">Noten sehen, Tempo steuern, üben</span></div>
+    </div>
+    <div class="acts">
+      <button class="ib glass" id="vidbtn" title="Video zeigen" data-i="video" style="display:none"></button>
+      <label class="ib glass" title="Video wählen" data-i="folder"><input id="file" type="file" accept="video/*,audio/*" hidden></label>
+      <button class="ib glass" id="setbtn" title="Einstellungen" data-i="sliders"></button>
+    </div>
+  </header>
+
+  <nav class="seg glass" id="focus">
+    <button data-f="B" class="on"><i></i>Beide</button>
+    <button data-f="L"><i></i>Links</button>
+    <button data-f="R"><i></i>Rechts</button>
+  </nav>
+
+  <div id="vwrap" class="hide"><video id="v" playsinline webkit-playsinline preload="auto"></video></div>
+
+  <main id="stagewrap">
+    <canvas id="stage"></canvas>
+    <div id="chip" class="glass"><i></i><span></span></div>
+    <div id="micbar" class="glass"><div class="mrow"><b id="mtitle">Spiele jetzt</b><span id="mstat"></span></div><div id="mnotes"></div><div id="mhear"></div></div>
+    <div id="empty"><div class="box">
+      <h2>Klavier lernen</h2>
+      <p>Wähle ein Klaviervideo von deinem Handy. Die App hört die Noten heraus und zeigt dir groß, welche Tasten mit welchem Finger drankommen.</p>
+      <label class="cta"><span data-i="folder"></span>Video wählen<input id="file2" type="file" accept="video/*,audio/*" hidden></label>
+      <div class="steps"><span class="glass"><b>1</b>Video wählen</span><span class="glass"><b>2</b>KI hört zu</span><span class="glass"><b>3</b>Üben</span></div>
+    </div></div>
+    <div id="busy"><div class="box glass">
+      <h3 id="busyh">Analysiere den Ton</h3>
+      <div id="bar"><i id="barfill"></i></div>
+      <div id="busytxt"></div>
+      <div id="busyerr"></div>
+      <div id="busybtns"><button id="busyretry" class="p">Nochmal versuchen</button><button id="busyclose">Schließen</button></div>
+    </div></div>
+  </main>
+
+  <section id="controls">
+    <div id="tlw" class="glass"><canvas id="tl"></canvas></div>
+    <div class="trow"><span><b id="tcur">0:00.0</b> / <span id="tdur">0:00</span></span><span>Ton <b id="ncur">0</b> von <b id="ntot">0</b></span></div>
+    <div class="trans">
+      <button class="rb sm" id="repeat" title="Ton wiederholen" data-i="repeat"></button>
+      <button class="rb" id="prev" title="Voriger Ton" data-i="prev"></button>
+      <button class="rb play" id="play" title="Abspielen" data-i="play"></button>
+      <button class="rb" id="next" title="Nächster Ton" data-i="next"></button>
+      <button class="rb sm" id="stepmode" title="Warten: nach jedem Ton anhalten" data-i="step"></button>
+      <button class="rb sm" id="micbtn" title="Mithören: ich höre dir zu und springe weiter" data-i="mic"></button>
+    </div>
+    <div class="row2">
+      <div class="sp glass" id="speeds">
+        <button data-s="0.25">0.25</button><button data-s="0.5">0.5</button><button data-s="0.75">0.75</button><button data-s="1" class="on">1x</button>
+      </div>
+      <button class="pill glass" id="setA">A</button>
+      <button class="pill glass" id="setB">B</button>
+      <button class="pill glass" id="loopT"><span data-i="loop"></span></button>
+      <button class="pill glass x" id="clrAB">✕</button>
+    </div>
+  </section>
+</div>
+
+<div id="sheet"><div class="p">
+  <div class="grab"></div>
+  <h3>Einstellungen</h3>
+  <h4>Erkennung</h4>
+  <div class="set"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50"></div>
+  <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
+  <h4>Ansicht</h4>
+  <div class="set"><label>Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
+  <div class="set"><label>Hände</label><button class="sw on" id="tHands"></button></div>
+  <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames"></button></div>
+  <div class="set"><label>Effekte<small>Funken und Leuchten</small></label><button class="sw on" id="tFx"></button></div>
+  <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost"></button></div>
+  <div class="set"><label>Vorlaufzeit der Noten</label><select id="sFall"><option value="1.5">1.5 s</option><option value="2.5">2.5 s</option><option value="4">4 s</option></select></div>
+  <h4>Video</h4>
+  <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo"></button></div>
+  <div class="set"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0"></div>
+  <h4>App</h4>
+  <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen</small></label><button class="mini" id="upd">Prüfen</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="ktlisten.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
