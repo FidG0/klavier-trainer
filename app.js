@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.2.0';
+var VERSION = '3.2.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -978,7 +978,7 @@ HIMG.onerror = function () { if (HIMG.src.indexOf('hand.png') < 0) HIMG.src = 'h
 var HF = HFN.map(function (n, i) {
   var m = HM[n], bx = m.base[0] - HA[0], by = m.base[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
   var vx = tx - bx, vy = ty - by;
-  return { n: n, m: m, bx: bx, by: by, tx: tx, ty: ty, L: Math.hypot(vx, vy), phi: Math.atan2(vy, vx), rot: i === 0 ? 0.55 : 0.3, kmin: i === 0 ? 0.7 : 0.64, kmax: i === 0 ? 1.1 : 1.04, rest: i === 0 ? 0.94 : 0.9 };
+  return { n: n, m: m, bx: bx, by: by, tx: tx, ty: ty, L: Math.hypot(vx, vy), phi: Math.atan2(vy, vx), rot: i === 0 ? 0.55 : 0.3, kmin: i === 0 ? 0.82 : 0.8, kmax: i === 0 ? 1.1 : 1.04, rest: i === 0 ? 0.94 : 0.9 };
 });
 /* Ruhe-Fingerspitzen (leicht gekrümmt) relativ zum Anker */
 HF.forEach(function (f) { f.rx = f.bx + (f.tx - f.bx) * f.rest; f.ry = f.by + (f.ty - f.by) * f.rest; });
