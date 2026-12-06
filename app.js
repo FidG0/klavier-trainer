@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.0.0';
+var VERSION = '3.1.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -682,32 +682,56 @@ function rbot(c, x, y, w, h, r) {
   c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.closePath();
 }
 /* Automatischer Ausschnitt: ruhig. Er verschiebt sich nur, wenn Töne sonst nicht zu sehen wären,
-   und wird erst nach einer Weile wieder enger. So springt die Tastatur nicht ständig. */
-var AV = { s: null, w: null, t: -9, shrink: null };
+   und wird erst nach einer Weile wieder enger. So springt die Tastatur nicht ständig.
+   Im Hochformat mit weit auseinanderliegenden Händen: geteilte Tastatur (links | rechts), damit die Tasten groß bleiben. */
+var AV = { s: null, w: null, t: -9, shrink: null, split: false, a: {}, b: {}, off: null };
+function fitSeg(st, lo, hi, minW, maxW, t) {
+  lo -= 1.2; hi += 1.2;
+  var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
+  if (st.s == null) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
+  else if (lo < st.s || hi > st.s + st.w) {
+    var nw = Math.max(st.w, Math.min(maxW, hi - lo)), ns = lo < st.s ? lo : hi - nw;
+    if (hi - lo > nw) ns = ctr - nw / 2;
+    st.w = nw; st.s = ns; st.shrink = null;
+  } else if (st.w > need * 1.35 + 1) {
+    if (st.shrink == null) st.shrink = t;
+    if (t - st.shrink > 3.5) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
+  } else st.shrink = null;
+  st.s = clamp(st.s, 0, TW - st.w);
+}
 function autoView(t) {
-  var Nn = S.vnotes, lo = 99, hi = -1, Wc = cv.clientWidth || 360;
+  var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
   var minW = clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + 5; q++) {
-    if (Nn[q].e < t - 0.6) continue;
-    lo = Math.min(lo, wl[Nn[q].p]); hi = Math.max(hi, wl[Nn[q].p] + (isBlack[Nn[q].p] ? 0.58 : 1));
+    var n = Nn[q]; if (n.e < t - 0.6) continue;
+    var u0 = wl[n.p], u1 = wl[n.p] + (isBlack[n.p] ? 0.58 : 1);
+    lo = Math.min(lo, u0); hi = Math.max(hi, u1);
+    var rr = r[n.h] || r.R; rr[0] = Math.min(rr[0], u0); rr[1] = Math.max(rr[1], u1);
   }
-  if (hi < 0) { if (AV.s != null) return { s: AV.s, w: AV.w }; lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW); }
-  lo -= 1.4; hi += 1.4;
-  var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
-  if (AV.s == null || Math.abs(t - AV.t) > 1.5) { AV.w = need; AV.s = clamp(ctr - need / 2, 0, TW - need); AV.shrink = null; }
-  else {
-    var s0 = AV.s, e0 = AV.s + AV.w;
-    if (lo < s0 || hi > e0) {
-      var nw = Math.max(AV.w, Math.min(maxW, hi - lo));
-      var ns = lo < s0 ? lo : hi - nw;
-      if (hi - lo > nw) ns = ctr - nw / 2;
-      AV.w = nw; AV.s = clamp(ns, 0, TW - nw); AV.shrink = null;
-    } else if (AV.w > need * 1.35 + 1) {
-      if (AV.shrink == null) AV.shrink = t;
-      if (t - AV.shrink > 3.5) { AV.w = need; AV.s = clamp(ctr - need / 2, 0, TW - need); AV.shrink = null; }
-    } else AV.shrink = null;
-  }
+  if (Math.abs(t - AV.t) > 1.5) { AV.s = null; AV.a = {}; AV.b = {}; AV.split = false; AV.off = null; }
   AV.t = t;
+  if (hi < 0) {
+    if (AV.split) return { split: true, a: { s: AV.a.s, w: AV.a.w }, b: { s: AV.b.s, w: AV.b.w } };
+    if (AV.s != null) return { s: AV.s, w: AV.w };
+    lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW);
+  }
+  /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
+  var portrait = (cv.clientHeight || 600) > Wc * 1.15, wide = hi - lo + 2.8 > clamp(Math.round(Wc / 19), 14, 30);
+  var want = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0 && wide && r.R[0] - r.L[1] >= 4;
+  if (want) AV.off = null;
+  if (AV.split && !want) { if (AV.off == null) AV.off = t; if (t - AV.off > 2.5) { AV.split = false; AV.s = null; AV.off = null; } }
+  if (!AV.split && want) { AV.split = true; AV.a = {}; AV.b = {}; }
+  if (AV.split) {
+    if (r.L[1] > 0) fitSeg(AV.a, r.L[0], r.L[1], 7, 12, t);
+    if (r.R[1] > 0) fitSeg(AV.b, r.R[0], r.R[1], 7, 12, t);
+    if (AV.a.s == null) { AV.a.s = AV.b.s - 8; AV.a.w = 7; }
+    if (AV.b.s == null) { AV.b.s = AV.a.s + AV.a.w + 4; AV.b.w = 7; }
+    if (AV.a.s + AV.a.w > AV.b.s - 1) { AV.split = false; AV.s = null; }
+    else return { split: true, a: { s: AV.a.s, w: AV.a.w }, b: { s: AV.b.s, w: AV.b.w } };
+  }
+  var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink };
+  fitSeg(st, lo + 1.2 - 1.4, hi - 1.2 + 1.4, minW, maxW, t);
+  AV.s = st.s; AV.w = st.w; AV.shrink = st.shrink;
   return { s: AV.s, w: AV.w };
 }
 function viewTarget(t) {
@@ -742,14 +766,26 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert */
   var vt = viewTarget(t), kf = 1 - Math.exp(-dt * 6.5);
-  vis.s += (vt.s - vis.s) * kf; vis.w += (vt.w - vis.w) * kf;
-  var start = vis.s, nW = vis.w, kw = W / nW;
+  if (vt.split) {
+    if (!vis.split) { vis.split = true; vis.a = { s: vt.a.s, w: vt.a.w }; vis.b = { s: vt.b.s, w: vt.b.w }; }
+    vis.a.s += (vt.a.s - vis.a.s) * kf; vis.a.w += (vt.a.w - vis.a.w) * kf; vis.b.s += (vt.b.s - vis.b.s) * kf; vis.b.w += (vt.b.w - vis.b.w) * kf;
+  } else {
+    if (vis.split) { vis.split = false; vis.s = vt.s; vis.w = vt.w; }
+    vis.s += (vt.s - vis.s) * kf; vis.w += (vt.w - vis.w) * kf;
+  }
+  var GAP = vis.split ? 14 : 0, start = vis.s, nW = vis.split ? vis.a.w + vis.b.w : vis.w, kw = (W - GAP) / nW;
+  function PX(u0, du) {
+    if (!vis.split) return (u0 + du - start) * kw;
+    if (u0 >= vis.a.s - 0.3 && u0 < vis.a.s + vis.a.w - 0.3) return (u0 + du - vis.a.s) * kw;
+    if (u0 >= vis.b.s - 0.3 && u0 < vis.b.s + vis.b.w + 0.3) return vis.a.w * kw + GAP + (u0 + du - vis.b.s) * kw;
+    return -1e5;
+  }
   var handsOn = S.set.hands;
   var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(kw * 3.1, 36, H * (H < 420 ? 0.22 : 0.24)) : 8;
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
-  function X(m) { return (wl[m] - start) * kw; }
+  function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
-  function CX(m) { return (wl[m] + (isBlack[m] ? 0.29 : 0.5) - start) * kw; }
+  function CX(m) { return PX(wl[m], isBlack[m] ? 0.29 : 0.5); }
 
   /* Hintergrund */
   var bg = cx.createLinearGradient(0, 0, 0, keyTop); bg.addColorStop(0, '#06080c'); bg.addColorStop(1, '#0e131d');
@@ -894,6 +930,14 @@ function frame(dt) {
   cx.fillStyle = cs; cx.fillRect(0, keyBot, W, H - keyBot);
   cx.fillStyle = 'rgba(255,255,255,.07)'; cx.fillRect(0, keyBot, W, 1);
 
+  /* Trennfuge der geteilten Tastatur */
+  if (vis.split) {
+    var gx = vis.a.w * kw;
+    var gg = cx.createLinearGradient(gx, 0, gx + GAP, 0); gg.addColorStop(0, '#05070b'); gg.addColorStop(0.5, '#0b0f18'); gg.addColorStop(1, '#05070b');
+    cx.fillStyle = gg; cx.fillRect(gx, 0, GAP, H);
+    cx.strokeStyle = 'rgba(255,255,255,.14)'; cx.lineWidth = 1; cx.setLineDash([3, 4]);
+    cx.beginPath(); cx.moveTo(gx + GAP / 2 + 0.5, 6); cx.lineTo(gx + GAP / 2 + 0.5, H - 6); cx.stroke(); cx.setLineDash([]);
+  }
   /* Hände */
   if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr);
   else if (S.set.fing) {
