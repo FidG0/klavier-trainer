@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.2.2';
+var VERSION = '3.2.3';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -572,6 +572,7 @@ $('prev').onclick = function () {
   seekDisp(tgt + (v.paused ? 0.015 : -0.02)); if (!v.paused) armStop(); if (M.on) setTimeout(micResync, 60);
 };
 /* Von vorne: an den Anfang des Abschnitts (A) oder kurz vor den ersten Ton; spielt weiter, wenn es lief */
+$('mrec').onclick = function () { if (MR.on) recStop(); else { $('sheet').style.display = 'none'; recStart(); } };
 $('repeat').onclick = function () {
   if (S.demo) return;
   if (P.active) { pracStart(P.sec, P.hand, P.mode); return; }
@@ -1244,6 +1245,7 @@ function micTarget(k, prevK) {
   if (k < 0) k = 0; if (k >= S.vevents.length) return P.active ? pracFinish() : micDone();
   if (P.active && P.mode === 'wait' && k > P.k1) return pracFinish();
   M.fails = 0; M.adv = false; M.i = k; M.E = evPitches(k); M.ses.setTarget(M.E, M.total / M.sr, prevK != null ? evPitches(prevK) : null);
+  recLog('target', { k: k, E: M.E, vt: +S.vevents[k].t.toFixed(3) });
   if (!v.paused) v.pause();
   seekDisp(S.vevents[k].t + 0.015); armStopOff(); updateUI();
   micShow(M.E, null, '', 'Spiele die leuchtenden Tasten');
@@ -1272,12 +1274,14 @@ function micTick() {
   var now = performance.now();
   if (M.adv) return;
   if (r.status === 'ok') {
+    recLog('ok', { k: M.i });
     M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super'); flashKeys(M.E, true);
     var k = M.i; M.hide = now + 400;
     if (pracOnOk(k)) return;
     setTimeout(function () { if (M.on && M.i === k) micTarget(k + 1, k); }, 260);
     M.i = k;
   } else if (r.status === 'wrong') {
+    recLog('wrong', { k: M.i, heard: r.wrong || [], missing: r.missing || [] });
     M.bad++; M.fails = (M.fails || 0) + 1; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
     var msg = heard ? 'Gehört: ' + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : 'Nicht alles gehört. Es fehlt: ' + (miss || M.E.map(nmo).join(' + '));
@@ -1285,6 +1289,33 @@ function micTick() {
     M.hide = now + 2600;
   } else if (now > M.hide && M.hide) { M.hide = 0; micShow(M.E, r.ok, '', 'Spiele die leuchtenden Tasten'); }
   else if (!M.hide) { var okc = r.ok.filter(Boolean).length; if (okc) micShow(M.E, r.ok, '', okc + ' von ' + M.E.length + ' erkannt'); }
+}
+/* ---- Mikro-Test: nimmt genau das auf, was die App hört (ohne Handy-Filter), plus was sie daraus gemacht hat ---- */
+var MR = { on: false, chunks: [], n: 0, log: [], t0: 0 };
+function recLog(ev, d) { if (!MR.on || !M.sr) return; var o = { t: +((M.total / M.sr) - MR.t0).toFixed(3), ev: ev }; for (var k in d) o[k] = d[k]; MR.log.push(o); }
+function recStart() {
+  var go = function () { MR.on = true; MR.chunks = []; MR.n = 0; MR.log = []; MR.t0 = M.total / M.sr; recLog('start', { song: S.fname || S.songId || '', i: M.i, E: M.E }); $('mrec').textContent = 'Stopp und teilen'; $('mrec').classList.add('rec'); $('micbar').classList.add('rec'); toast('Aufnahme läuft. Spiel 30 bis 60 Sekunden wie immer, dann Stopp.'); };
+  if (M.on) go(); else micStart(function () { go(); micResync(); });
+}
+function recStop() {
+  if (!MR.on) return; MR.on = false; $('mrec').textContent = 'Aufnehmen'; $('mrec').classList.remove('rec'); $('micbar').classList.remove('rec');
+  var n = MR.n, sr = M.sr || 48000, pcm = new Int16Array(n), o = 0;
+  MR.chunks.forEach(function (c) { for (var i = 0; i < c.length && o < n; i++) pcm[o++] = Math.max(-32767, Math.min(32767, Math.round(c[i] * 32767))); });
+  var set = {}; try { set = M.stream.getAudioTracks()[0].getSettings(); } catch (e) {}
+  var info = JSON.stringify({ app: VERSION, ua: navigator.userAgent, sr: sr, track: set, focus: S.focus, speed: S.speed, log: MR.log });
+  var ib = new TextEncoder().encode(info), il = ib.length + (ib.length & 1);
+  var buf = new ArrayBuffer(44 + pcm.length * 2 + 8 + il), dv = new DataView(buf), w = function (p, s) { for (var i = 0; i < s.length; i++) dv.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, buf.byteLength - 8, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44, pcm.length).set(pcm);
+  var q = 44 + pcm.length * 2; w(q, 'ktlg'); dv.setUint32(q + 4, ib.length, true); new Uint8Array(buf, q + 8, ib.length).set(ib);
+  MR.chunks = [];
+  var d = new Date(), name = 'Mikrotest-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2) + '.wav';
+  var blob = new Blob([buf], { type: 'audio/wav' }), file = null; try { file = new File([blob], name, { type: 'audio/wav' }); } catch (e) {}
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: 'Mikro-Test Klavier Trainer' }).catch(function () { dl(); });
+  } else dl();
+  function dl() { var u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(u); el.remove(); }, 4000); toast('Gespeichert: ' + name); }
 }
 function micStart(cb) {
   if (S.demo || !S.vevents.length) { toast('Erst ein Video wählen'); return; }
@@ -1297,6 +1328,7 @@ function micStart(cb) {
     M.wpos = 0; M.total = 0; M.live = -1;
     proc.onaudioprocess = function (e) {
       var x = e.inputBuffer.getChannelData(0), rl = M.ring.length;
+      if (MR.on) { MR.chunks.push(Float32Array.from(x)); MR.n += x.length; if (MR.n > M.sr * 90) setTimeout(recStop, 0); }
       /* viele Handys liefern anfangs Stille: erst ab echtem Signal zählt die Zeit zum Einschwingen */
       if (M.live < 0) { var ss = 0; for (var j0 = 0; j0 < x.length; j0 += 4) ss += x[j0] * x[j0]; if (ss / (x.length / 4) > 1e-11) M.live = M.total / M.sr; }
       for (var j = 0; j < x.length; j++) M.ring[(M.wpos + j) % rl] = x[j];
@@ -1314,6 +1346,7 @@ function micStart(cb) {
   });
 }
 function micStop() {
+  if (MR.on) recStop();
   if (P.active) { P.byMic = false; pracStop(); }
   M.on = false; clearInterval(M.timer);
   try { if (M.proc) M.proc.disconnect(); if (M.stream) M.stream.getTracks().forEach(function (t) { t.stop(); }); if (M.ctx) M.ctx.close(); } catch (e) {}

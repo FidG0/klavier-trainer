@@ -224,7 +224,7 @@ OnsetDetector.prototype.feed = function (x) {
   }
   return out;
 };
-function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 18, pre: 0.15, snr: 12 }, opt || {}); this.reset(); }
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12 }, opt || {}); this.reset(); }
 Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; this.hist = []; };
 /* Spektren merken, um neue Anschläge von noch klingenden Tönen zu unterscheiden */
 Session.prototype.observe = function (L, t, Ls) { var h = this.hist; if (h.length && h[h.length - 1].t >= t) return; h.push({ t: t, L: Float32Array.from(L), S: Ls ? Float32Array.from(Ls) : null }); while (h.length && t - h[0].t > 2) h.shift(); };
@@ -284,6 +284,7 @@ Session.prototype.push = function (L, t, Ls) {
       var m = q + 21; if (E.indexOf(m) >= 0 || R.indexOf(m) >= 0) continue;
       if ([12, 19, 24, 28].some(function (d) { return E.indexOf(m - d) >= 0 || R.indexOf(m - d) >= 0; })) continue;   /* Oberton eines Ziel- oder Vortons */
       if (m < Math.min(33, eLo - 2) || m < eLo - 14 || m > eHi + 14) continue;   /* weit weg vom Stück: Rumpeln, Rauschen */
+      if (m < 48 && m < eLo - 9) continue;   /* tiefes Brummen von Gehäuse/Raum beim Anschlag, kein gespielter Ton */
       var aq = A[q * 5] - Lb[q * 5], aq2 = A[q * 5 + 1] - Lb[q * 5 + 1];
       if (Math.max(aq, aq2) < att + 3 || Math.max(A[q * 5], A[q * 5 + 1]) < o.snr + 3) continue;   /* deutlich über dem Rauschen */
       if (LbL && Math.max(L[q * 5] - LbL[q * 5], L[q * 5 + 1] - LbL[q * 5 + 1]) < 3) continue;   /* auch im langen Fenster lauter (kein Rauschen) */
@@ -292,6 +293,8 @@ Session.prototype.push = function (L, t, Ls) {
       for (var dd = -3; dd <= 3 && !leak; dd++) { if (!dd || (Math.abs(dd) >= 2 && m >= 52) || m >= 72) continue; if ((E.indexOf(m + dd) >= 0 || R.indexOf(m + dd) >= 0) && L[(q + dd) * 5] >= Lq - 2) leak = true; }
       /* im vollen Akkord: Geist eine Oktave unter einem lauten Zielton */
       if (!leak && E.length >= 3 && E.indexOf(m + 12) >= 0 && q + 12 < 88 && L[(q + 12) * 5] > Lq + 6) leak = true;
+      /* echter Ton ist eine Spitze: ist ein Nachbar (z. B. ein noch klingender Basston) lauter, ist das nur Übersprechen */
+      for (var d2 = -(m < 52 ? 3 : 2); d2 <= (m < 52 ? 3 : 2) && !leak; d2++) { if (!d2 || q + d2 < 0 || q + d2 >= 88) continue; if (Math.max(L[(q + d2) * 5], L[(q + d2) * 5 + 1]) > Lq + 1) leak = true; }
       if (leak) continue;
       var Hq = Float32Array.from(H0); E.forEach(function (mm) { if (mm < m) V.cancel(Hq, mm - 21, P); });
       if (V.scoreAt(Hq, q, P) >= P.Tc + 3) cand.push({ m: m, a: Math.max(aq, aq2) });

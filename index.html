@@ -155,6 +155,8 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
   #micbar{left:6px;right:6px;top:6px}
 }
 
+#micbar.rec #mtitle::after{content:'  ● Aufnahme';color:#ff5a5f;font-weight:800}
+#mrec.rec{background:#e5484d;color:#fff;border-color:transparent}
 /* Üben */
 #psheet{position:fixed;inset:0;z-index:31;display:none;background:rgba(2,3,6,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 #psheet .p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#171c2b,#0f1320);border-radius:24px 24px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:640px;margin:0 auto}
@@ -300,6 +302,7 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
   <h4>Erkennung</h4>
   <div class="set"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50"></div>
   <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
+  <div class="set"><label>Mikro-Test für Claude<small>Nimmt bis 90 s auf, was die App hört, und was sie erkannt hat. Danach teilen.</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
   <h4>Ansicht</h4>
   <div class="set"><label>Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
   <div class="set"><label>Hände</label><button class="sw on" id="tHands"></button></div>
