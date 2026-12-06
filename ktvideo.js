@@ -1,0 +1,547 @@
+/* Klavier Trainer: Noten direkt aus Falling-Notes-Videos lesen (Synthesia / Gabriel-Piano-Stil).
+   Läuft im Browser (Bilder aus einem <video>) und in Node (Bilder aus ffmpeg) mit demselben Code. */
+(function (G) {
+  'use strict';
+  var BLK = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+  function isB(m) { return BLK[((m % 12) + 12) % 12] === 1; }
+  function med(a) { if (!a.length) return NaN; var s = a.slice().sort(function (x, y) { return x - y; }); return s[s.length >> 1]; }
+  function pct(a, q) { if (!a.length) return NaN; var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; }
+  /* Helligkeit = stärkster Farbkanal (rote, goldene, blaue Blöcke zählen gleich) */
+  function lumMap(fr) {
+    var d = fr.data, n = fr.width * fr.height, out = new Uint8Array(n);
+    for (var i = 0, j = 0; i < n; i++, j += 4) { var r = d[j], g = d[j + 1], b = d[j + 2]; out[i] = r > g ? (r > b ? r : b) : (g > b ? g : b); }
+    return out;
+  }
+  /* weiße Tasten: A0 = 0 ... C8 = 51 */
+  var WIDX = {}, WMIDI = [];
+  (function () { var w = 0; for (var m = 21; m <= 108; m++) if (!isB(m)) { WIDX[m] = w; WMIDI.push(m); w++; } })();
+
+  /* ---------- Kalibrierung: Tastatur finden, Tasten vermessen ---------- */
+  function calibrate(frames, opt) {
+    opt = opt || {};
+    var W = frames[0].width, H = frames[0].height, n = W * H, F = frames.length, L = frames.map(lumMap);
+    var M = new Uint8Array(n), buf = new Array(F);
+    for (var i = 0; i < n; i++) { for (var f = 0; f < F; f++) buf[f] = L[f][i]; buf.sort(function (a, b) { return a - b; }); M[i] = buf[F >> 1]; }
+    /* Zeilen, die nach Tastatur aussehen: viel Helles, viele Hell-Dunkel-Wechsel */
+    var rowInfo = [];
+    for (var y = 0; y < H; y++) {
+      var row = M.subarray(y * W, y * W + W), arr = Array.prototype.slice.call(row), p90 = pct(arr, 0.9), th = Math.max(40, p90 * 0.5), br = 0, tr = 0, prev = false;
+      for (var x = 0; x < W; x++) { var on = row[x] > th; if (on) br++; if (on && !prev) tr++; prev = on; }
+      rowInfo.push({ p90: p90, br: br / W, tr: tr });
+    }
+    var keyLike = rowInfo.map(function (r, y) { return y > H * 0.25 && r.p90 > 90 && r.br > 0.35; });
+    var best = null, cur = null;
+    for (y = 0; y < H; y++) {
+      if (keyLike[y]) { if (!cur) cur = { a: y, b: y }; cur.b = y; }
+      else if (cur && y - cur.b > 3) { if (!best || cur.b - cur.a > best.b - best.a) best = cur; cur = null; }
+    }
+    if (cur && (!best || cur.b - cur.a > best.b - best.a)) best = cur;
+    if (!best || best.b - best.a < H * 0.06) return { ok: false, why: 'keine Tastatur gefunden' };
+    var kt = best.a, kb = best.b, keyH = kb - kt + 1;
+    /* Schwarze Tasten: dunkle Lücken in einer Zeile im oberen Drittel der Tasten */
+    var cands = [];
+    for (var yy = Math.round(kt + keyH * 0.18); yy <= Math.round(kt + keyH * 0.5); yy += 2) {
+      var row2 = M.subarray(yy * W, yy * W + W), runs = [], st = -1;
+      for (x = 0; x < W; x++) {
+        var lo = Math.max(0, x - 24), hi = Math.min(W - 1, x + 24), mx = 0;
+        for (var q = lo; q <= hi; q += 3) if (row2[q] > mx) mx = row2[q];
+        var dark = mx > 50 && row2[x] < mx * 0.45;
+        if (dark && st < 0) st = x;
+        if ((!dark || x === W - 1) && st >= 0) { var wd = x - st; if (wd >= 3 && wd <= W / 30) runs.push((st + x - 1) / 2); st = -1; }
+      }
+      cands.push({ y: yy, c: runs });
+    }
+    cands.sort(function (a, b) { return b.c.length - a.c.length; });
+    var bc = cands[0].c, bkY = cands[0].y;
+    if (bc.length < 7) return { ok: false, why: 'zu wenige schwarze Tasten' };
+    var gaps = []; for (i = 1; i < bc.length; i++) gaps.push(bc[i] - bc[i - 1]);
+    var gm = med(gaps), groups = [[bc[0]]];
+    for (i = 1; i < bc.length; i++) { if (gaps[i - 1] > gm * 1.33) groups.push([bc[i]]); else groups[groups.length - 1].push(bc[i]); }
+    /* Gruppen 2 (Cis Dis) und 3 (Fis Gis Ais) abwechselnd */
+    var inner = groups.slice(1, -1), ok23 = inner.every(function (g) { return g.length === 2 || g.length === 3; });
+    if (!ok23 || inner.length < 2) return { ok: false, why: 'Tastenmuster unklar' };
+    var refIdx = -1; for (i = 1; i < groups.length - 1; i++) if (groups[i].length === 2) { refIdx = i; break; }
+    if (refIdx < 0) return { ok: false, why: 'kein Cis-Dis-Paar' };
+    /* jedem erkannten schwarzen Ton eine relative Note geben (Cis der Referenzgruppe = 0) */
+    var named = [], NAMES2 = [1, 3], NAMES3 = [6, 8, 10];
+    for (var gi = 0; gi < groups.length; gi++) {
+      var d = gi - refIdx, oct = Math.floor(d / 2), isTwo = ((d % 2) + 2) % 2 === 0, g = groups[gi], names = isTwo ? NAMES2 : NAMES3;
+      var off = 0;
+      if (g.length < names.length) { if (gi === 0) off = names.length - g.length; }
+      for (var k = 0; k < g.length; k++) named.push({ x: g[k], rel: oct * 12 + names[k + off] });
+    }
+    /* weißes Raster: schwarze Taste rel liegt zwischen weißer j und j+1 → x = x0 + (j+1)*ww */
+    function wBefore(rel) { var o = Math.floor(rel / 12), pc = ((rel % 12) + 12) % 12, wi = { 1: 0, 3: 1, 6: 3, 8: 4, 10: 5 }[pc]; return o * 7 + wi; }
+    var sx = 0, sy = 0, sxx = 0, sxy = 0;
+    named.forEach(function (b) { var j = wBefore(b.rel) + 1; sx += j; sy += b.x; sxx += j * j; sxy += j * b.x; });
+    var nn = named.length, ww = (nn * sxy - sx * sy) / (nn * sxx - sx * sx), x0 = (sy - ww * sx) / nn;
+    /* Versatz je schwarzem Tastentyp (Cis links, Dis rechts …) */
+    var offs = {}; named.forEach(function (b) { var pc = ((b.rel % 12) + 12) % 12, j = wBefore(b.rel) + 1; (offs[pc] = offs[pc] || []).push(b.x - (x0 + j * ww)); });
+    var offPc = {}; [1, 3, 6, 8, 10].forEach(function (pc) { offPc[pc] = offs[pc] ? med(offs[pc]) : 0; });
+    /* absolute Oktave: volle 88er-Tastatur, wenn sie ungefähr ins Bild passt; sonst C4 nahe der Mitte */
+    var full = Math.abs(W / ww - 52) < 4, cands2 = [];
+    for (var o = 0; o <= 7; o++) {
+      var c0 = 24 + o * 12, cW = WIDX[c0], xA0 = x0 - cW * ww;    /* rel 0 → C(o), linke Kante von A0 */
+      var visLo = Math.ceil(-xA0 / ww), visHi = Math.floor((W - xA0) / ww) - 1;
+      if (visLo < -1 || visHi > 52) continue;
+      var score = full ? -Math.abs(xA0) : -Math.abs((x0 + (WIDX[60] - cW + 0.5) * ww) - W * 0.48);
+      cands2.push({ base: c0, score: score });
+    }
+    if (!cands2.length) return { ok: false, why: 'Oktave unklar' };
+    cands2.sort(function (a, b) { return b.score - a.score; });
+    var base = cands2[0].base, cW0 = WIDX[base];
+    function keyX(m) {
+      if (!isB(m)) return x0 + (WIDX[m] - cW0 + 0.5) * ww;
+      return x0 + (WIDX[m - 1] - cW0 + 1) * ww + offPc[m % 12];
+    }
+    var keys = [];
+    for (var m = 21; m <= 108; m++) { var kx = keyX(m); if (kx > -ww * 0.3 && kx < W + ww * 0.3) keys.push({ m: m, x: kx, b: isB(m) }); }
+    /* Bereich für fallende Blöcke + Schwelle */
+    var y0 = Math.round(kt * 0.12), y1 = Math.round(kt * 0.66);
+    var vals = [];
+    for (f = 0; f < F; f++) for (y = y0; y < y1; y += 3) for (x = 0; x < W; x += 3) vals.push(L[f][y * W + x]);
+    var bg = pct(vals, 0.5), hiv = pct(vals, 0.985), th2 = Math.max(bg + 40, Math.min(150, bg + (hiv - bg) * 0.45));
+    /* Hintergrund der Tastatur (ohne Hände) für die Handerkennung */
+    var hy0 = Math.round(kt + keyH * 0.45), hy1 = Math.min(H - 1, Math.round(kb + keyH * 0.7));
+    var bgK = new Uint8Array((hy1 - hy0 + 1) * W);
+    for (y = hy0; y <= hy1; y++) for (x = 0; x < W; x++) bgK[(y - hy0) * W + x] = M[y * W + x];
+    var refRow = new Float32Array(W); for (x = 0; x < W; x++) refRow[x] = M[bkY * W + x];
+    var refV = []; for (y = Math.max(0, kt - 12); y <= Math.min(H - 1, kt + 12); y++) { var sv = 0; for (x = 0; x < W; x += 4) sv += M[y * W + x]; refV.push(sv / Math.ceil(W / 4)); }
+    var whiteS = []; groups.forEach(function (g) { for (var q = 1; q < g.length; q++) whiteS.push((g[q] + g[q - 1]) / 2); });
+    return { ok: true, refRow: refRow, refV: refV, bkY: bkY, blackS: bc, whiteS: whiteS, W: W, H: H, kt: kt, kb: kb, keyH: keyH, ww: ww, x0: x0, base: base, keys: keys, y0: y0, y1: y1, th: th2, bg: bg, full: full, nBlack: bc.length, hy0: hy0, hy1: hy1, bgK: bgK, offPc: offPc };
+  }
+
+  /* ---------- Blöcke über viele Bilder verfolgen ---------- */
+  function Extractor(cal) {
+    this.c = cal; this.obs = []; this.hands = []; this.frames = 0; this.hue = [];
+    var W = cal.W, keyOf = new Int16Array(W).fill(-1), ks = cal.keys;
+    for (var x = 0; x < W; x++) { var bi = -1, bd = 1e9; for (var i = 0; i < ks.length; i++) { var dd = Math.abs(ks[i].x - x); if (dd < bd) { bd = dd; bi = i; } } if (bd < cal.ww * 0.75) keyOf[x] = bi; }
+    this.keyOf = keyOf;
+  }
+  /* Ist die Tastatur zu sehen? (Titelbilder, Abblenden überspringen) */
+  Extractor.prototype.kbVisible = function (fr) {
+    var c = this.c, d = fr.data, W = c.W, row = c.bkY * W * 4, wsum = 0, bsum = 0;
+    function lv(j) { return Math.max(d[j], d[j + 1], d[j + 2]); }
+    c.whiteS.forEach(function (x) { wsum += lv(row + Math.round(x) * 4); }); c.blackS.forEach(function (x) { bsum += lv(row + Math.round(x) * 4); });
+    var wm = wsum / c.whiteS.length, bm = bsum / c.blackS.length;
+    if (!(wm > 80 && wm - bm > 50)) return false;
+    /* waagerecht: Tastenmuster muss genau an der kalibrierten Stelle liegen (keine Kamerafahrt) */
+    var cur = new Float32Array(W); for (var x = 0; x < W; x++) cur[x] = lv(row + x * 4);
+    var best = -2, bs = 0;
+    for (var sh = -4; sh <= 4; sh++) {
+      var sxy = 0, sxx = 0, syy = 0, mx = 0, my = 0, n = 0;
+      for (x = 8; x < W - 8; x += 2) { mx += cur[x + sh]; my += c.refRow[x]; n++; }
+      mx /= n; my /= n;
+      for (x = 8; x < W - 8; x += 2) { var a = cur[x + sh] - mx, b = c.refRow[x] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+      var cc = sxy / Math.sqrt(sxx * syy + 1e-9); if (cc > bs) { bs = cc; best = sh; }
+    }
+    this.lastWhy = [wm, bm, bs, best];
+    if (bs < 0.6 || Math.abs(best) > 1) return false;
+    /* senkrecht: Oberkante der Tastatur an derselben Höhe */
+    var rv = c.refV, n2 = rv.length, y0 = Math.max(0, c.kt - 12), vb = -9, vs = -1;
+    var prof = []; for (var y = y0 - 4; y < y0 + n2 + 4; y++) { var sv = 0; if (y >= 0 && y < c.H) for (x = 0; x < W; x += 4) sv += lv((y * W + x) * 4); prof.push(sv / Math.ceil(W / 4)); }
+    for (sh = -4; sh <= 4; sh++) {
+      var e = 0; for (var q = 0; q < n2; q++) { var dv = prof[q + 4 + sh] - rv[q]; e += dv * dv; }
+      var sc = -e; if (vb === -9 || sc > vs) { vs = sc; vb = sh; }
+    }
+    this.lastWhy.push(vb);
+    return Math.abs(vb) <= 1;
+  };
+  Extractor.prototype.add = function (t, fr) {
+    if (!this.kbVisible(fr)) { this.skipped = (this.skipped || 0) + 1; (this.skipT = this.skipT || []).push(t); return; }
+    if (this.tFirst == null) this.tFirst = t; this.tLast = t;
+    var c = this.c, W = c.W, d = fr.data, ks = c.keys, nk = ks.length, rows = c.y1 - c.y0, th = c.th, ww = c.ww;
+    var lit = new Uint8Array(nk * rows), cxs = new Float32Array(nk * rows), hueR = new Float32Array(nk), hueG = new Float32Array(nk), hueB = new Float32Array(nk), hueN = new Float32Array(nk);
+    var minW = ww * 0.42, blkW = ww * 0.86;
+    for (var r = 0; r < rows; r++) {
+      var y = c.y0 + r, base = y * W * 4, st = -1;
+      for (var x = 0; x <= W; x++) {
+        var on = false;
+        if (x < W) { var j = base + x * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], v = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B); on = v > th; }
+        if (on && st < 0) st = x;
+        else if (!on && st >= 0) {
+          var w = x - st;
+          if (w >= minW) {
+            var nb = Math.max(1, Math.round(w / blkW));
+            for (var q = 0; q < nb; q++) {
+              var cx = st + (q + 0.5) * w / nb, ki = -1, bd = 1e9;
+              /* nächste Taste nach Mitte des Blocks */
+              var k0 = this.keyOf[Math.max(0, Math.min(W - 1, Math.round(cx)))];
+              if (k0 < 0) continue;
+              for (var kk = Math.max(0, k0 - 2); kk <= Math.min(nk - 1, k0 + 2); kk++) { var dd = Math.abs(ks[kk].x - cx); if (dd < bd) { bd = dd; ki = kk; } }
+              if (bd > ww * 0.42) continue;
+              lit[ki * rows + r] = 1; cxs[ki * rows + r] = cx;
+              var jc = base + Math.round(cx) * 4; hueR[ki] += d[jc]; hueG[ki] += d[jc + 1]; hueB[ki] += d[jc + 2]; hueN[ki]++;
+            }
+          }
+          st = -1;
+        }
+      }
+    }
+    /* Nahtstellen zwischen direkt aufeinanderfolgenden Blöcken (gleiche Taste, kurz nacheinander) */
+    var colv = new Float32Array(rows);
+    for (var k = 0; k < nk; k++) {
+      var any = 0, sxk = 0; for (r = 0; r < rows; r++) if (lit[k * rows + r]) { any++; sxk += cxs[k * rows + r]; }
+      if (any < 4) continue;
+      var xc = Math.round(sxk / any);
+      for (r = 0; r < rows; r++) { var jj = ((c.y0 + r) * W + xc) * 4, R2 = d[jj], G2 = d[jj + 1], B2 = d[jj + 2]; colv[r] = R2 > G2 ? (R2 > B2 ? R2 : B2) : (G2 > B2 ? G2 : B2); }
+      for (r = 1; r < rows - 1; r++) {
+        if (!lit[k * rows + r]) continue;
+        var ml = 0, mr = 0;
+        for (var q2 = Math.max(0, r - 3); q2 < r; q2++) if (colv[q2] > ml) ml = colv[q2];
+        for (q2 = r + 1; q2 <= Math.min(rows - 1, r + 3); q2++) if (colv[q2] > mr) mr = colv[q2];
+        if (colv[r] < 0.72 * Math.min(ml, mr)) lit[k * rows + r] = 0;
+      }
+    }
+    /* senkrechte Läufe je Taste → Unterkante (Notenanfang) und Oberkante (Notenende) */
+    for (k = 0; k < nk; k++) {
+      var a = -1, gap = 0;
+      for (r = 0; r <= rows; r++) {
+        var on2 = r < rows && lit[k * rows + r];
+        if (on2) { if (a < 0) a = r; gap = 0; }
+        else if (a >= 0) {
+          gap++;
+          if (gap > 0 || r === rows) {
+            var b = r - gap; /* letzte helle Zeile */
+            if (b - a >= 2) {
+              var col = hueN[k] ? [hueR[k] / hueN[k], hueG[k] / hueN[k], hueB[k] / hueN[k]] : null, sx = 0, nx = 0;
+              for (var rr = a; rr <= b; rr++) if (lit[k * rows + rr]) { sx += cxs[k * rows + rr]; nx++; }
+              var mx = nx ? sx / nx : ks[k].x;
+              if (b < rows - 2) this.obs.push({ k: k, x: mx, t: t, y: c.y0 + b + 0.5, s: 1, col: col });
+              if (a > 1) this.obs.push({ k: k, x: mx, t: t, y: c.y0 + a - 0.5, s: 0, col: col });
+            }
+            a = -1; gap = 0;
+          }
+        }
+      }
+    }
+    this.frames++;
+    this.addHands(t, fr);
+  };
+  /* Hände: Hautfarbe, die vom leeren Tastatur-Hintergrund abweicht */
+  Extractor.prototype.addHands = function (t, fr) {
+    var c = this.c, W = c.W, d = fr.data, y0 = c.hy0, y1 = c.hy1, colc = new Float32Array(W), nr = y1 - y0 + 1;
+    for (var y = y0; y <= y1; y += 2) {
+      for (var x = 0; x < W; x++) {
+        var j = (y * W + x) * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], mx = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B);
+        var bgv = c.bgK[(y - y0) * W + x];
+        if (Math.abs(mx - bgv) > 38 && R > 55 && R >= Gg && Gg >= B * 0.85 && R - B > 22 && R - B < 150) colc[x]++;
+      }
+    }
+    var thr = Math.max(2, nr / 2 * 0.12), blobs = [], st = -1, gap = 0, mass = 0;
+    for (x = 0; x <= W; x++) {
+      var on = x < W && colc[x] >= thr;
+      if (on) { if (st < 0) { st = x; mass = 0; } gap = 0; mass += colc[x]; }
+      else if (st >= 0) { gap++; if (gap > c.ww * 0.6 || x === W) { var e = x - gap; if (e - st > c.ww * 1.2) blobs.push([st, e, mass]); st = -1; gap = 0; } }
+    }
+    blobs.sort(function (a, b) { return b[2] - a[2]; });
+    this.hands.push({ t: t, b: blobs.slice(0, 3) });
+  };
+  /* Raster der Blöcke selbst vermessen: Blöcke liegen oft nicht exakt über den gefilmten Tasten */
+  Extractor.prototype.refineGrid = function () {
+    var c = this.c, obs = this.obs, ww = c.ww, W = c.W;
+    if (obs.length < 200) return c.keys;
+    var cW0 = WIDX[c.base], a = c.x0 - cW0 * ww, b = ww, d = { 1: c.offPc[1], 3: c.offPc[3], 6: c.offPc[6], 8: c.offPc[8], 10: c.offPc[10] };
+    function u(m) { return isB(m) ? WIDX[m - 1] + 1 : WIDX[m] + 0.5; }
+    function X(m) { return a + b * u(m) + (isB(m) ? d[m % 12] : 0); }
+    var xs = obs.map(function (o) { return o.x; }), it, ms = [];
+    for (it = 0; it < 6; it++) {
+      var keysX = []; for (var m = 21; m <= 108; m++) keysX.push(X(m));
+      var asg = [];
+      for (var i = 0; i < xs.length; i += 1) {
+        var x = xs[i], mi = Math.round((x - a) / b), best = -1, bd = 1e9;
+        /* Kandidaten um die grobe Position */
+        var lo = 0, hi = 87, mid = 0;
+        while (lo < hi) { mid = (lo + hi) >> 1; if (keysX[mid] < x) lo = mid + 1; else hi = mid; }
+        for (var q = Math.max(0, lo - 2); q <= Math.min(87, lo + 2); q++) { var dd = Math.abs(keysX[q] - x); if (dd < bd) { bd = dd; best = q; } }
+        if (bd < b * 0.3) asg.push([x, best + 21]);
+      }
+      /* a, b aus allen Zuordnungen (ohne Schwarz-Versatz) */
+      var n = 0, su = 0, sx = 0, suu = 0, sux = 0;
+      asg.forEach(function (p) { var mm = p[1], uu = u(mm), xx = p[0] - (isB(mm) ? d[mm % 12] : 0); n++; su += uu; sx += xx; suu += uu * uu; sux += uu * xx; });
+      var den = n * suu - su * su; if (n < 50 || den <= 0) break;
+      b = (n * sux - su * sx) / den; a = (sx - b * su) / n;
+      var res = { 1: [], 3: [], 6: [], 8: [], 10: [] };
+      asg.forEach(function (p) { var mm = p[1]; if (isB(mm)) res[mm % 12].push(p[0] - (a + b * u(mm))); });
+      [1, 3, 6, 8, 10].forEach(function (pc) { if (res[pc].length > 20) d[pc] = Math.max(-0.16 * b, Math.min(0.16 * b, med(res[pc]))); });
+      ms = asg;
+    }
+    var keys = [];
+    for (var m2 = 21; m2 <= 108; m2++) { var kx = X(m2); if (kx > -b * 0.3 && kx < W + b * 0.3) keys.push({ m: m2, x: kx, b: isB(m2) }); }
+    this.grid = { a: a, b: b, d: d, n: ms.length }; this.keysFinal = keys;
+    /* jede Beobachtung der nächsten Taste im neuen Raster zuordnen */
+    obs.forEach(function (o) {
+      var bi = 0, bd = 1e9; for (var q = 0; q < keys.length; q++) { var dd = Math.abs(keys[q].x - o.x); if (dd < bd) { bd = dd; bi = q; } }
+      o.k = bi;
+    });
+    return keys;
+  };
+  Extractor.prototype.finish = function (opt) {
+    opt = opt || {};
+    var c = this.c, obs = this.obs;
+    var ks = this.refineGrid();
+    /* Fallgeschwindigkeit aus aufeinanderfolgenden Beobachtungen derselben Kante */
+    var byKS = {};
+    obs.forEach(function (o) { (byKS[o.k * 2 + o.s] = byKS[o.k * 2 + o.s] || []).push(o); });
+    /* Kanten zu Spuren verbinden und Steigung je Spur per Ausgleichsgerade */
+    var vs = [], vw = [];
+    Object.keys(byKS).forEach(function (key) {
+      var L = byKS[key]; L.sort(function (a, b) { return a.t - b.t; });
+      var tracks = [], open = [];
+      L.forEach(function (o) {
+        var bestT = null, bd = 1e9;
+        open.forEach(function (tr) { var l = tr[tr.length - 1], dt = o.t - l.t, dy = o.y - l.y; if (dt > 0.001 && dt < 0.35 && dy >= 0 && dy < 0.5 * c.H * dt + 4) { var sc = dt; if (sc < bd) { bd = sc; bestT = tr; } } });
+        if (bestT) bestT.push(o); else { var tr = [o]; tracks.push(tr); open.push(tr); }
+        open = open.filter(function (tr) { return o.t - tr[tr.length - 1].t < 0.35; });
+      });
+      tracks.forEach(function (tr) {
+        if (tr.length < 4 || tr[tr.length - 1].t - tr[0].t < 0.25) return;
+        var n = tr.length, st = 0, sy = 0, stt = 0, sty = 0;
+        tr.forEach(function (o) { st += o.t; sy += o.y; stt += o.t * o.t; sty += o.t * o.y; });
+        var den = n * stt - st * st; if (den <= 0) return;
+        vs.push((n * sty - st * sy) / den);
+      });
+    });
+    var v = med(vs);
+    if (!(v > 5)) return { notes: [], v: v, why: 'keine Bewegung' };
+    var vv = vs.filter(function (x) { return Math.abs(x - v) < v * 0.08; }); if (vv.length > 10) { var s = 0; vv.forEach(function (x) { s += x; }); v = s / vv.length; }
+    if (opt.v) v = opt.v;
+    var yhit = opt.yhit != null ? opt.yhit : c.kt;
+    /* Zeitstempel einzelner Bilder korrigieren: Im Browser zeigt ein Bild manchmal einen späteren Moment als gemeldet.
+       Alle Kanten eines Bildes müssen zu den Kanten der Nachbarbilder passen. */
+    (function fixFrameTimes() {
+      for (var pass = 0; pass < 2; pass++) {
+        var res = {};
+        Object.keys(byKS).forEach(function (key) {
+          var L = byKS[key].map(function (o) { return { o: o, ta: o.t + (yhit - o.y) / v }; }).sort(function (a, b) { return a.ta - b.ta; }), cl = [], cur = null;
+          L.forEach(function (q) { if (cur && q.ta - cur[cur.length - 1].ta < 0.12) cur.push(q); else { cur = [q]; cl.push(cur); } });
+          cl.forEach(function (cc) {
+            if (cc.length < 4) return;
+            var m = med(cc.map(function (q) { return q.ta; }));
+            cc.forEach(function (q) { var kk = q.o.t.toFixed(4); (res[kk] = res[kk] || []).push(q.ta - m); });
+          });
+        });
+        var fix = {}, nfix = 0;
+        Object.keys(res).forEach(function (kk) { var r = res[kk]; if (r.length >= 2) { var m = med(r); if (Math.abs(m) > 0.012) { fix[kk] = m; nfix++; } } });
+        if (!nfix) break;
+        obs.forEach(function (o) { var kk = o.t.toFixed(4), f = fix[kk]; if (f != null) o.t -= f; });
+        this.fixedFrames = (this.fixedFrames || 0) + nfix;
+      }
+    }).call(this);
+    /* Ankunftszeiten bündeln */
+    var rate = this.frames / Math.max(1, (this.tLast - this.tFirst)), notes = [], minObs = opt.minObs || (rate < 9 ? 2 : 3);
+    function clusters(L) {
+      var arr = L.map(function (o) { return { ta: o.t + (yhit - o.y) / v, col: o.col, t: o.t, y: o.y }; }).sort(function (a, b) { return a.ta - b.ta; }), out = [], cur = null;
+      arr.forEach(function (o) {
+        if (cur && o.ta - cur.first < 0.09 && o.ta - cur.last < 0.05) { cur.v.push(o.ta); cur.o.push(o); cur.last = o.ta; if (o.col) cur.cols.push(o.col); }
+        else { cur = { v: [o.ta], o: [o], first: o.ta, last: o.ta, cols: o.col ? [o.col] : [] }; out.push(cur); }
+      });
+      return out.filter(function (q) {
+        if (q.v.length < minObs) return false;
+        /* echte Kanten fallen mit der Geschwindigkeit v; stehende Schrift, Funken usw. nicht */
+        var ts = q.o.map(function (o) { return o.t; }), t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
+        if (t1 - t0 < 0.1) return true;
+        var n = q.o.length, st = 0, sy = 0, stt = 0, sty = 0;
+        q.o.forEach(function (o) { st += o.t; sy += o.y; stt += o.t * o.t; sty += o.t * o.y; });
+        var den = n * stt - st * st, sl = den > 0 ? (n * sty - st * sy) / den : 0;
+        return Math.abs(sl - v) < v * 0.25;
+      }).map(function (q) { return { t: med(q.v), n: q.v.length, cols: q.cols }; });
+    }
+    for (var k = 0; k < ks.length; k++) {
+      var S = clusters(byKS[k * 2 + 1] || []), E = clusters(byKS[k * 2] || []);
+      for (var i = 0; i < S.length; i++) {
+        var s0 = S[i].t, nxt = i + 1 < S.length ? S[i + 1].t : 1e9, e0 = null;
+        for (var j = 0; j < E.length; j++) if (E[j].t > s0 + 0.04 && E[j].t < nxt + 0.03) { e0 = E[j].t; break; }
+        if (e0 == null) e0 = Math.min(s0 + 0.35, nxt - 0.03);
+        e0 = Math.min(e0, nxt - 0.01);
+        var cl = S[i].cols, rgb = null;
+        if (cl.length) { rgb = [0, 0, 0]; cl.forEach(function (q) { rgb[0] += q[0]; rgb[1] += q[1]; rgb[2] += q[2]; }); rgb = rgb.map(function (x) { return x / cl.length; }); }
+        notes.push({ s: s0, e: Math.max(e0, s0 + 0.05), p: ks[k].m, rgb: rgb, x: ks[k].x, n: S[i].n });
+      }
+    }
+    notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+    /* Artefakte: kurze Splitter neben einem Nachbarton, der gleichzeitig beginnt */
+    var expObs = (c.y1 - c.y0) / v * (this.frames / Math.max(1, (this.tLast - this.tFirst))), drop = [];
+    notes.forEach(function (n, i) {
+      var dn = n.e - n.s;
+      if (n.n < Math.max(3, expObs * 0.2) && dn < 0.12) { drop.push(i); return; }
+      for (var j = Math.max(0, i - 12); j < Math.min(notes.length, i + 12); j++) {
+        var m = notes[j]; if (j === i || Math.abs(m.p - n.p) !== 1) continue;
+        if (Math.abs(m.s - n.s) < 0.05 && dn < 0.13 && (m.e - m.s) > 1.6 * dn) { drop.push(i); return; }
+      }
+    });
+    notes = notes.filter(function (n, i) { return drop.indexOf(i) < 0; });
+    this.dropped = drop.length;
+    this.assignHands(notes);
+    return { notes: notes, v: v, cal: c, frames: this.frames, grid: this.grid };
+  };
+  /* Hände zuordnen: echte Hände im Video, sonst Blockfarben, sonst später per Logik */
+  Extractor.prototype.assignHands = function (notes) {
+    var c = this.c, H = this.hands, ww = c.ww;
+    var with2 = H.filter(function (h) { return h.b.length >= 2 || (h.b.length === 1 && h.b[0][1] - h.b[0][0] > ww * 2); }).length;
+    var mode = 'none';
+    if (H.length && with2 / H.length > 0.4) mode = 'video';
+    if (mode === 'video') {
+      /* Spur beider Handmitten über die Zeit */
+      var track = [], lastL = null, lastR = null;
+      H.forEach(function (h) {
+        var b = h.b.slice(0, 2).sort(function (p, q) { return p[0] - q[0]; }), Lc = null, Rc = null, Lr = null, Rr = null;
+        if (b.length === 2 && b[1][2] > b[0][2] * 0.15 && b[0][2] > b[1][2] * 0.15) { Lr = b[0]; Rr = b[1]; }
+        else if (b.length >= 1) {
+          var one = h.b[0], cx = (one[0] + one[1]) / 2;
+          if (lastL != null && lastR != null) { if (Math.abs(cx - lastL) < Math.abs(cx - lastR)) Lr = one; else Rr = one; }
+        }
+        if (Lr) Lc = (Lr[0] + Lr[1]) / 2; if (Rr) Rc = (Rr[0] + Rr[1]) / 2;
+        if (Lc != null) lastL = Lc; if (Rc != null) lastR = Rc;
+        track.push({ t: h.t, L: Lr, R: Rr, Lc: lastL, Rc: lastR });
+      });
+      var ti = 0;
+      notes.forEach(function (n) {
+        while (ti + 1 < track.length && track[ti + 1].t <= n.s + 0.05) ti++;
+        var sc = { L: 0, R: 0 };
+        for (var q = Math.max(0, ti - 3); q <= Math.min(track.length - 1, ti + 3); q++) {
+          var T = track[q], wgt = 1 / (1 + Math.abs(T.t - n.s) * 4);
+          ['L', 'R'].forEach(function (hk) {
+            var r = T[hk], cc = T[hk + 'c'];
+            if (r && n.x >= r[0] - ww * 0.6 && n.x <= r[1] + ww * 0.6) sc[hk] += 2 * wgt;
+            if (cc != null) sc[hk] += wgt * Math.max(0, 1 - Math.abs(n.x - cc) / (ww * 7));
+          });
+        }
+        if (Math.abs(sc.L - sc.R) > 0.15) n.h = sc.L > sc.R ? 'L' : 'R';
+      });
+      this.handMode = 'video';
+      return;
+    }
+    /* Farben: zwei deutlich verschiedene Farbtöne → zwei Hände */
+    var hs = notes.filter(function (n) { return n.rgb; }).map(function (n) { return hueOf(n.rgb); });
+    if (hs.length > 20) {
+      var bestSplit = null;
+      for (var a = 0; a < 360; a += 10) {
+        var g1 = [], g2 = [];
+        hs.forEach(function (h) { var dd = ((h - a) % 360 + 360) % 360; (dd < 180 ? g1 : g2).push(h); });
+        if (g1.length < hs.length * 0.15 || g2.length < hs.length * 0.15) continue;
+        var m1 = circMean(g1), m2 = circMean(g2), sep = Math.abs(((m1 - m2 + 540) % 360) - 180);
+        if (!bestSplit || sep > bestSplit.sep) bestSplit = { a: a, m1: m1, m2: m2, sep: 180 - sep };
+      }
+      if (bestSplit && bestSplit.sep > 35) {
+        var p1 = [], p2 = [];
+        notes.forEach(function (n) { if (!n.rgb) return; var h = hueOf(n.rgb); (hueDist(h, bestSplit.m1) < hueDist(h, bestSplit.m2) ? p1 : p2).push(n.p); });
+        var lowIs1 = (p1.reduce(function (s, x) { return s + x; }, 0) / Math.max(1, p1.length)) < (p2.reduce(function (s, x) { return s + x; }, 0) / Math.max(1, p2.length));
+        notes.forEach(function (n) { if (!n.rgb) return; var h = hueOf(n.rgb), is1 = hueDist(h, bestSplit.m1) < hueDist(h, bestSplit.m2); n.h = (is1 === lowIs1) ? 'L' : 'R'; });
+        this.handMode = 'color'; return;
+      }
+    }
+    this.handMode = 'none';
+  };
+  function hueOf(c) {
+    var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (d < 0.08) return -1; var h;
+    if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  }
+  function hueDist(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+  function circMean(a) { var s = 0, c = 0; a.forEach(function (h) { s += Math.sin(h * Math.PI / 180); c += Math.cos(h * Math.PI / 180); }); return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360; }
+
+  /* ---------- Ton als Prüfstein: Zeitversatz und Oktave aus der Tonspur ---------- */
+  function onsetEnv(x, sr) {
+    var N = 1024, hop = 256, nf = Math.floor((x.length - N) / hop), win = new Float32Array(N), prev = new Float32Array(N / 2), env = new Float32Array(Math.max(0, nf));
+    for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    var re = new Float32Array(N), im = new Float32Array(N);
+    for (var f = 0; f < nf; f++) {
+      for (i = 0; i < N; i++) { re[i] = x[f * hop + i] * win[i]; im[i] = 0; }
+      fft(re, im);
+      var s = 0;
+      for (i = 1; i < N / 2; i++) { var m = Math.log(1 + 100 * Math.sqrt(re[i] * re[i] + im[i] * im[i])), dd = m - prev[i]; if (dd > 0) s += dd; prev[i] = m; }
+      env[f] = s;
+    }
+    /* gleitenden Mittelwert abziehen */
+    var out = new Float32Array(nf), acc = 0, Wn = 30, q = [];
+    for (f = 0; f < nf; f++) { acc += env[f]; q.push(env[f]); if (q.length > Wn) acc -= q.shift(); out[f] = Math.max(0, env[f] - acc / q.length); }
+    return { env: out, fr: sr / hop, t0: N / 2 / sr };
+  }
+  function fft(re, im) {
+    var n = re.length, i, j = 0, k, t;
+    for (i = 1; i < n; i++) { var bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (var len = 2; len <= n; len <<= 1) {
+      var ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (i = 0; i < n; i += len) {
+        var cr = 1, ci = 0;
+        for (k = 0; k < len / 2; k++) {
+          var ar = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, ai = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+          re[i + k + len / 2] = re[i + k] - ar; im[i + k + len / 2] = im[i + k] - ai; re[i + k] += ar; im[i + k] += ai;
+          t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+        }
+      }
+    }
+  }
+  /* Zeitversatz der Notenanfänge gegen die Anschläge in der Tonspur: global und abschnittsweise */
+  function alignAudio(notes, x, sr) {
+    var O = onsetEnv(x, sr), env = O.env, fr = O.fr, ons = [], last = -1;
+    notes.forEach(function (n) { if (n.s - last > 0.03) { ons.push(n.s); last = n.s; } });
+    if (ons.length < 10) return { d: 0, conf: 0, curve: null };
+    function score(list, d) { var s = 0; for (var i = 0; i < list.length; i++) { var fi = Math.round((list[i] + d - O.t0) * fr); if (fi < 1 || fi >= env.length - 1) continue; s += Math.max(env[fi - 1], env[fi], env[fi + 1]); } return s; }
+    function bestD(list, lo, hi) { var b = null, all = []; for (var d = lo; d <= hi + 1e-9; d += 0.005) { var s = score(list, d); all.push(s); if (!b || s > b.s) b = { d: d, s: s }; } b.conf = b.s / Math.max(1e-9, med(all)); return b; }
+    var g = bestD(ons, -0.6, 0.6);
+    /* Abschnitte von 8 s: kleine Korrekturen um den globalen Wert (z. B. Kamerafahrt am Anfang) */
+    var T = ons[ons.length - 1], pts = [];
+    for (var w0 = 0; w0 < T; w0 += 2) {
+      var sub = ons.filter(function (t) { return t >= w0 && t < w0 + 8; });
+      if (sub.length < 8) continue;
+      var b = bestD(sub, g.d - 0.2, g.d + 0.2);
+      if (b.conf > 1.6) pts.push({ t: w0 + 4, d: b.d });
+    }
+    /* glätten (Median über 3) */
+    var sm = pts.map(function (p, i) { var a = pts.slice(Math.max(0, i - 1), i + 2).map(function (q) { return q.d; }); return { t: p.t, d: med(a) }; });
+    function curve(t) {
+      if (!sm.length) return g.d;
+      if (t <= sm[0].t) return sm[0].d;
+      for (var i = 1; i < sm.length; i++) if (t <= sm[i].t) { var f = (t - sm[i - 1].t) / (sm[i].t - sm[i - 1].t); return sm[i - 1].d + f * (sm[i].d - sm[i - 1].d); }
+      return sm[sm.length - 1].d;
+    }
+    var th = pct(Array.prototype.slice.call(env), 0.9), hit = 0;
+    ons.forEach(function (t) { var dd = curve(t), a = Math.round((t + dd - O.t0 - 0.04) * fr), b = Math.round((t + dd - O.t0 + 0.04) * fr), m = 0; for (var q = Math.max(0, a); q <= Math.min(env.length - 1, b); q++) if (env[q] > m) m = env[q]; if (m > th) hit++; });
+    return { d: Math.round(g.d * 1000) / 1000, conf: g.conf, hit: hit / ons.length, curve: curve, pts: sm.length, O: O, th85: pct(Array.prototype.slice.call(env), 0.85) };
+  }
+  /* Versatz auf alle Noten anwenden, danach jeden Anschlag auf die nächste deutliche Anschlagsspitze ziehen */
+  function applyAlign(notes, al) {
+    if (!al || !(al.conf > 2)) return;
+    notes.forEach(function (n) { var d = al.curve ? al.curve(n.s) : al.d; n.s += d; n.e += d; });
+    var O = al.O; if (!O) return;
+    var env = O.env, fr = O.fr, th = al.th85, snapped = 0;
+    var groups = [], cur = null;
+    notes.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (n) { if (cur && n.s - cur.t < 0.025) cur.n.push(n); else { cur = { t: n.s, n: [n] }; groups.push(cur); } });
+    groups.forEach(function (g) {
+      var f0 = (g.t - O.t0) * fr, best = null;
+      for (var f = Math.max(1, Math.floor(f0 - 0.06 * fr)); f <= Math.min(env.length - 2, Math.ceil(f0 + 0.06 * fr)); f++) {
+        if (env[f] > th && env[f] >= env[f - 1] && env[f] >= env[f + 1]) { var dist = Math.abs(f - f0); if (!best || dist < best.dist) best = { f: f, dist: dist }; }
+      }
+      if (best) { var dt = best.f / fr + O.t0 - g.t; if (Math.abs(dt) > 0.006) { g.n.forEach(function (n) { n.s += dt; n.e += dt; }); snapped++; } }
+    });
+    al.snapped = snapped;
+  }
+  /* Tonhöhen-Check: passt die Oktave / der Halbton zur Tonspur? */
+  function pitchCheck(notes, x, sr) {
+    var N = 8192, re = new Float32Array(N), im = new Float32Array(N), win = new Float32Array(N), shifts = [-12, -1, 0, 1, 12], score = {};
+    for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    shifts.forEach(function (s) { score[s] = 0; });
+    var used = 0, step = Math.max(1, Math.floor(notes.length / 160));
+    for (var q = 0; q < notes.length; q += step) {
+      var n = notes[q], st = Math.round((n.s + 0.03) * sr);
+      if (st + N >= x.length || st < 0) continue;
+      for (i = 0; i < N; i++) { re[i] = x[st + i] * win[i]; im[i] = 0; }
+      fft(re, im);
+      var mag = function (f) { var b = f * N / sr, b0 = Math.floor(b * 0.985), b1 = Math.ceil(b * 1.015), m = 0; for (var k = Math.max(1, b0); k <= Math.min(N / 2 - 1, b1); k++) { var v = re[k] * re[k] + im[k] * im[k]; if (v > m) m = v; } return Math.sqrt(m); };
+      shifts.forEach(function (s) {
+        var f0 = 440 * Math.pow(2, (n.p + s - 69) / 12), h = 0, sub = 0;
+        for (var k = 1; k <= 4; k++) { h += mag(f0 * k) / k; sub += mag(f0 * (k - 0.5)) / k; }
+        score[s] += Math.log(1e-6 + h) - 0.6 * Math.log(1e-6 + sub);
+      });
+      used++;
+    }
+    var best = 0; shifts.forEach(function (s) { if (score[s] > score[best] + used * 0.15) best = s; });
+    return { shift: best, score: score, used: used };
+  }
+
+  var API = { calibrate: calibrate, Extractor: Extractor, alignAudio: alignAudio, applyAlign: applyAlign, pitchCheck: pitchCheck, onsetEnv: onsetEnv, isB: isB };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.KTVideo = API;
+})(typeof window !== 'undefined' ? window : this);

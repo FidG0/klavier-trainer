@@ -84,6 +84,7 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
 #busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:8;background:rgba(6,8,12,.86);padding:20px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #busy .box{width:min(360px,100%);text-align:center;padding:22px 20px;border-radius:22px}
 #busy h3{margin:0 0 4px;font-size:18px}
+#scanv{display:none;margin:-6px -4px 12px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9}#scanv video{width:100%;height:100%;object-fit:contain;display:block}
 #bar{height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin:16px 0 10px}
 #bar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--gold1),var(--gold2));box-shadow:0 0 14px rgba(255,170,60,.6);transition:width .25s}
 #busytxt{color:#b6bdcd;font-size:13px;min-height:36px}
@@ -127,21 +128,30 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
 .pill.on{background:linear-gradient(135deg,#6ff0c4,#2fbf8f);color:#04251a;border-color:transparent}
 .pill.x{flex:.55;color:var(--bad)}
 .lbl{display:none}
+#spdc,#abc{display:none}
 @media (orientation:landscape) and (max-height:540px){
-  #app{gap:5px;padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(6px + env(safe-area-inset-bottom))}
-  .top{min-height:38px;gap:8px}
-  .logo{width:32px;height:32px}.ib{width:38px;height:38px}
-  .top .seg{flex:0 0 330px}
-  .top .seg button{padding:7px 4px}
-  #stagewrap{min-height:120px;border-radius:16px}
-  #v{max-height:30dvh}
-  #controls{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:4px;align-items:center}
-  #tlw{grid-column:1/3}#tl{height:30px}
-  .trow{display:none}
-  .trans{gap:8px;grid-row:2}
-  .rb{width:42px;height:42px}.rb svg{width:19px;height:19px}.rb.sm{width:38px;height:38px}
-  .play{width:56px;height:56px}.play svg{width:26px;height:26px}
-  .row2{grid-row:2}.sp button{padding:7px 0}.pill{padding:0 4px}
+  #app{display:grid;max-width:none;grid-template-columns:50px auto minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr) 30px;column-gap:8px;row-gap:6px;
+    padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+  .top{display:contents}.brand{display:none}
+  .acts{grid-column:1;grid-row:1/3;align-self:start;flex-direction:column;gap:6px}
+  .ib{width:46px;height:42px;border-radius:12px}
+  #focus{grid-column:1;grid-row:1/3;align-self:end;flex-direction:column;padding:3px;gap:3px;border-radius:14px}
+  #focus button{padding:0;width:42px;height:40px;font-size:0;gap:0;border-radius:11px}
+  #focus button i{width:12px;height:12px}
+  #focus button[data-f=B] i{width:14px;height:14px}
+  #vwrap{grid-column:2;grid-row:1/3;width:min(44vw,calc((100dvh - 20px) * 1.2));align-self:stretch;display:flex;align-items:center;border-radius:14px;overflow:hidden;background:#000}
+  #vwrap.hide{display:none}
+  #v{max-height:none;width:100%;height:100%;object-fit:contain}
+  #stagewrap{grid-column:3;grid-row:1;min-height:0;border-radius:16px}
+  #controls{display:contents}
+  #tlw{grid-column:3;grid-row:2;border-radius:10px}#tl{height:28px}
+  .trow,.row2{display:none}
+  .trans{grid-column:4;grid-row:1/3;flex-direction:column;gap:5px;justify-content:center}
+  .rb,.rb.sm{width:46px;height:40px;border-radius:12px}.rb svg,.rb.sm svg{width:19px;height:19px}
+  .play{width:50px;height:50px;border-radius:25px}.play svg{width:24px;height:24px}
+  #spdc,#abc{display:grid;place-items:center;font-weight:800;font-size:12px;color:#cfd5e3}
+  #toast{top:calc(12px + env(safe-area-inset-top))}
+  #micbar{left:6px;right:6px;top:6px}
 }
 /* Einstellungen */
 #sheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(2,3,6,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
@@ -198,6 +208,7 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
       <label class="cta"><span data-i="folder"></span>Video öffnen<input id="file2" type="file" accept="video/*,audio/*" hidden></label>
     </div></div>
     <div id="busy"><div class="box glass">
+      <div id="scanv"></div>
       <h3 id="busyh">Analysiere den Ton</h3>
       <div id="bar"><i id="barfill"></i></div>
       <div id="busytxt"></div>
@@ -216,6 +227,8 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
       <button class="rb" id="next" title="Nächster Ton" data-i="next"></button>
       <button class="rb sm" id="stepmode" title="Warten: nach jedem Ton anhalten" data-i="step"></button>
       <button class="rb sm" id="micbtn" title="Mithören: ich höre dir zu und springe weiter" data-i="mic"></button>
+      <button class="rb sm" id="spdc" title="Tempo">1x</button>
+      <button class="rb sm" id="abc" title="Abschnitt wiederholen: A, dann B">A·B</button>
     </div>
     <div class="row2">
       <div class="sp glass" id="speeds">
@@ -251,6 +264,7 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
 <div id="toast"></div>
 
 <script src="ktlisten.js"></script>
+<script src="ktvideo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

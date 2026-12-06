@@ -224,36 +224,74 @@ OnsetDetector.prototype.feed = function (x) {
   }
   return out;
 };
-function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12 }, opt || {}); this.reset(); }
-Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; };
-Session.prototype.setTarget = function (E, t, prevE) { this.E = E.slice(); this.R = prevE ? prevE.slice() : []; this.rt = t; this.okRun = 0; this.done = false; this.grp = this.pending(t); };
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, rel: 18, pre: 0.15 }, opt || {}); this.reset(); }
+Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; this.hist = []; };
+/* Spektren merken, um neue Anschläge von noch klingenden Tönen zu unterscheiden */
+Session.prototype.observe = function (L, t, Ls) { var h = this.hist; if (h.length && h[h.length - 1].t >= t) return; h.push({ t: t, L: Float32Array.from(L), S: Ls ? Float32Array.from(Ls) : null }); while (h.length && t - h[0].t > 2) h.shift(); };
+Session.prototype.before = function (g0) { var h = this.hist, best = null; for (var i = h.length - 1; i >= 0; i--) if (h[i].t < g0 - 0.005) { best = h[i]; break; } return best ? best.L : null; };
+Session.prototype.setTarget = function (E, t, prevE) { this.E = E.slice(); this.R = prevE ? prevE.slice() : []; this.rt = t; this.okRun = 0; this.done = false; this.at = {}; this.wc = null; };
 Session.prototype.addOnset = function (t) { this.ons.push(t); if (this.ons.length > 40) this.ons.shift(); };
 /* nächster noch nicht benutzter Anschlag */
 Session.prototype.pending = function () { for (var i = 0; i < this.ons.length; i++) if (this.ons[i] > this.used + 0.09) return this.ons[i]; return -9; };
-Session.prototype.push = function (L, t) {
+/* Ein Zielton gilt als gespielt, wenn er (1) klar zu hören ist und (2) neu angeschlagen wurde:
+   seine Teiltöne steigen gegenüber ~0,3 s vorher deutlich. So zählt ein noch klingender Ton nicht,
+   und ein falscher Ton daneben wird erkannt. */
+Session.prototype.ago = function (t, d, key) { var h = this.hist, best = null; for (var i = h.length - 1; i >= 0; i--) if (h[i].t <= t - d + 0.031) { best = h[i]; break; } return best ? best[key || 'L'] : null; };
+Session.prototype.push = function (L, t, Ls) {
   var o = this.o, res = { status: 'listen', ok: [], heard: [], wrong: [] };
-  if (!this.E.length) return res;
-  var P = V.VDEF, H0 = V.prep(L, P), E = this.E, R = this.R, ringing = t - this.rt < o.ring;
-  var g0 = this.pending();
+  this.observe(L, t, Ls);
+  var E = this.E, R = this.R; if (!E.length) return res;
   res.ok = E.map(function () { return false; });
-  if (g0 < 0 || !H0) { this.okRun = 0; return res; }
-  if (t - g0 < o.lag) return res;                         /* Spektrum erst nach dem Anschlag auswerten */
-  var ok = [];
+  /* Anschlag: mit kurzem Fenster (Ls) schnell und genau, sonst mit dem langen Fenster */
+  var short = !!Ls, A = short ? Ls : L, Lb = short ? this.ago(t, Math.min(0.15, Math.max(0.09, t - (this.rt - o.pre))), 'S') : this.ago(t, Math.min(0.3, Math.max(0.12, t - (this.rt - o.pre))));
+  if (!Lb) return res;
+  var att = short ? o.atts : o.att;
+  var P = V.VDEF, H0 = V.prep(L, P), self = this;
+  if (!this.at) this.at = {};
+  var amax = 0; for (var qq = 0; qq < A.length; qq++) if (A[qq] > amax) amax = A[qq];
+  /* Anstieg zählt nur, wo der Teilton jetzt auch kräftig ist (nicht Rauschen auf leiser Stelle) */
+  function attack(p) { var a = -99; for (var h = (short && p < 27 ? 1 : 0); h < 3; h++) { if (A[p * 5 + h] < amax - o.rel) continue; var d = A[p * 5 + h] - Lb[p * 5 + h]; if (d > a) a = d; } return a; }
+  function strong(p) { for (var h = 0; h < 3; h++) if (A[p * 5 + h] >= amax - o.rel - 6) return true; return false; }
+  var ringing = t - this.rt < o.ring, ok = [], eligible = t >= this.rt - o.pre;
   var idx = E.map(function (m, k) { return k; }).sort(function (a, b) { return E[a] - E[b]; });
   idx.forEach(function (k) {
-    var p = E[k] - 21, H = Float32Array.from(H0);
-    E.forEach(function (m) { if (m < E[k]) V.cancel(H, m - 21, P); });
-    if (ringing) R.forEach(function (m) { if (E.indexOf(m) < 0) V.cancel(H, m - 21, P); });
-    var s = V.scoreAt(H, p, P), g = s >= P.Tc;
-    if (g) for (var dn = -1; dn <= 1; dn += 2) { var q = p + dn; if (q < 0 || q > 87 || E.indexOf(q + 21) >= 0) continue; if (V.scoreAt(H, q, P) > s + P.nb) g = false; }
-    ok[k] = g;
+    var p = E[k] - 21, g = false;
+    if (H0) {
+      var H = Float32Array.from(H0);
+      E.forEach(function (m) { if (m < E[k]) V.cancel(H, m - 21, P); });
+      if (ringing) R.forEach(function (m) { if (E.indexOf(m) < 0) V.cancel(H, m - 21, P); });
+      var s = V.scoreAt(H, p, P); g = s >= P.Tc;
+      if (g) for (var dn = -1; dn <= 1; dn += 2) { var q = p + dn; if (q < 0 || q > 87 || E.indexOf(q + 21) >= 0) continue; if (V.scoreAt(H, q, P) > s + P.nb) g = false; }
+    }
+    var a = attack(p);
+    /* Oktave tiefer frisch angeschlagen und nicht verlangt: dann stammt der Anstieg wohl von dort */
+    if (a >= att && p >= 12 && E.indexOf(E[k] - 12) < 0) { var a2 = A[(p - 12) * 5] - Lb[(p - 12) * 5]; if (a2 >= att + 2 && A[(p - 12) * 5] > A[p * 5] - 6) a = Math.min(a, att - 0.1); }
+    if (eligible && a >= att && self.at[k] == null) self.at[k] = t;
+    ok[k] = g && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p));
   });
   res.ok = ok; var all = ok.every(Boolean);
   if (all) this.okRun++; else this.okRun = 0;
-  if (this.okRun >= 2) { this.done = true; this.used = g0; res.status = 'ok'; return res; }
-  if (t - g0 >= o.judge && !all) {
-    var Dd = D.detect(L, D.DEF).map(function (z) { return z.p; }), ex = Dd.filter(function (p) { return E.indexOf(p) < 0 && R.indexOf(p) < 0; });
-    res.status = 'wrong'; res.wrong = ex.slice(0, 3); res.heard = Dd.slice(0, 5); this.used = g0; this.okRun = 0;
+  if (this.okRun >= 2) { this.done = true; this.used = t; this.at = {}; this.wc = null; res.status = 'ok'; return res; }
+  /* falsch: kräftiger neuer Anschlag eines nicht verlangten Tons, oder angefangen und Töne fehlen */
+  if (eligible && H0) {
+    var cand = [], eLo = Math.min.apply(null, E), eHi = Math.max.apply(null, E);
+    for (var q = 0; q < 88; q++) {
+      var m = q + 21; if (E.indexOf(m) >= 0 || R.indexOf(m) >= 0) continue;
+      if (E.indexOf(m - 12) >= 0 || E.indexOf(m - 19) >= 0 || E.indexOf(m - 24) >= 0 || E.indexOf(m - 28) >= 0) continue;   /* Oberton eines Zieltons */
+      if (m < Math.min(33, eLo - 2) || m < eLo - 14 || m > eHi + 14) continue;   /* weit weg vom Stück: Rumpeln, Rauschen */
+      var aq = A[q * 5] - Lb[q * 5], aq2 = A[q * 5 + 1] - Lb[q * 5 + 1];
+      if (Math.max(aq, aq2) < att + 3) continue;
+      var Hq = Float32Array.from(H0); E.forEach(function (mm) { if (mm < m) V.cancel(Hq, mm - 21, P); });
+      if (V.scoreAt(Hq, q, P) >= P.Tc + 3) cand.push({ m: m, a: Math.max(aq, aq2) });
+    }
+    if (cand.length && !this.wc) this.wc = { t: t, m: cand.sort(function (x, y) { return y.a - x.a; }).map(function (c) { return c.m; }) };
+    var anyAt = Object.keys(this.at).map(function (k) { return self.at[k]; }), t0 = anyAt.length ? Math.min.apply(null, anyAt) : null;
+    var wrongNow = (this.wc && t - this.wc.t >= o.judge * 0.75) || (t0 != null && t - t0 >= o.judge + 0.15);
+    if (wrongNow && !all) {
+      res.status = 'wrong'; res.wrong = this.wc ? this.wc.m.slice(0, 3) : []; res.heard = res.wrong.slice();
+      res.missing = E.filter(function (m, k) { return !ok[k]; });
+      this.used = t; this.at = {}; this.wc = null; this.okRun = 0; this.rt = t + 0.15;
+    }
   }
   return res;
 };

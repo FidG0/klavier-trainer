@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '2.8.0';
+var VERSION = '3.0.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -95,9 +95,9 @@ function openFile(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; v.playbackRate = 1; S.speed = 1;
-  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v3:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v4:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
-  $('fname').textContent = f.name;
+  $('fname').textContent = prettyName(f.name);
   $('empty').style.display = 'none';
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) { toast('Gespeicherte Noten geladen'); finishNotes(false); }
@@ -162,7 +162,7 @@ function findPreset(dur) {
   songsP = songsP || loadScript('songs.js').catch(function () {});
   return songsP.then(function () {
     var L = window.KT_SONGS || [];
-    for (var i = 0; i < L.length; i++) if (Math.abs(L[i].dur - dur) < 0.7) return L[i];
+    for (var i = 0; i < L.length; i++) if (Math.abs(L[i].dur - dur) < 0.35) return L[i];
     return null;
   });
 }
@@ -176,7 +176,12 @@ function analyze() {
   }).then(function (buf) {
     return findPreset(buf.duration).then(function (p) {
       if (p) { S.preset = p; return null; }
-      return buf;
+      if (!isVideoFile(S.file)) return buf;
+      /* Falling-Notes-Video? Dann Noten direkt aus den Bildern lesen */
+      return scanVideo(buf).then(function (r) {
+        if (r && r.notes.length >= 30) { S.scan = r; return null; }
+        return buf;
+      });
     });
   }).then(function (buf) {
     if (!buf) return null;
@@ -198,9 +203,16 @@ function analyze() {
       }, function (id) { S.backend = id; bk = 'Rechenweg: ' + (BACKEND_TXT[id] || id); busy(true, null, 'KI-Modell wird gestartet …\n' + bk); });
     });
   }).then(function (res) {
+    if (!res && S.scan) {
+      var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
+      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; });
+      finishNotes(true); saveSong(); busy(false);
+      toast(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : ''));
+      return 'done';
+    }
     if (!res && S.preset) {
-      var p = S.preset; S.preset = null; S.raw = null; S.backend = 'video';
-      S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3], fe: r[4] || 0 }; });
+      var p = S.preset; S.preset = null; S.raw = null; S.backend = 'video'; $('fname').textContent = p.name;
+      S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0 }; });
       finishNotes(true); saveSong(); busy(false);
       toast(S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); return 'done';
     }
@@ -214,6 +226,115 @@ function analyze() {
     else toast(S.notes.length + ' Töne erkannt' + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
   }).catch(function (err) {
     busyFail((err && err.message ? err.message : String(err)) + '\n(Version ' + VERSION + ')');
+  });
+}
+
+/* ============ Noten direkt aus dem Video lesen (Falling-Notes-Stil) ============ */
+function prettyName(n) {
+  n = String(n || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/^[0-9a-f]{6,}[-_ ]+/i, '').replace(/_+/g, ' ').replace(/\s+-\s+|\s*-\s*-\s*/g, ' – ').replace(/\s{2,}/g, ' ').trim();
+  return n || 'Klavierstück';
+}
+function isVideoFile(f) { return !!f && (/^video\//.test(f.type || '') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || '')); }
+function scanVideo(buf) {
+  return new Promise(function (resolve) {
+    if (!window.KTVideo) { resolve(null); return; }
+    var url = URL.createObjectURL(S.file), vid = document.createElement('video'), holder = $('scanv'), done = false, timer = null;
+    vid.muted = true; vid.defaultMuted = true; vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.setAttribute('muted', ''); vid.preload = 'auto';
+    holder.innerHTML = ''; holder.appendChild(vid); holder.style.display = 'block';
+    var cv = document.createElement('canvas'), ctx = null, W = 640, H = 360;
+    function cleanup() { clearInterval(timer); try { vid.pause(); } catch (e) {} vid.removeAttribute('src'); try { vid.load(); } catch (e) {} holder.style.display = 'none'; holder.innerHTML = ''; URL.revokeObjectURL(url); }
+    function fail() { if (done) return; done = true; cleanup(); resolve(null); }
+    function grab() { ctx.drawImage(vid, 0, 0, W, H); return ctx.getImageData(0, 0, W, H); }
+    function seekTo(t) {
+      return new Promise(function (res) {
+        var ok = false, to = setTimeout(function () { if (!ok) { ok = true; res(false); } }, 4000);
+        vid.onseeked = function () { vid.onseeked = null; if (ok) return; ok = true; clearTimeout(to); setTimeout(function () { res(true); }, 30); };
+        vid.currentTime = t;
+      });
+    }
+    vid.onerror = fail;
+    vid.onloadedmetadata = function () {
+      var vw = vid.videoWidth, vh = vid.videoHeight, dur = vid.duration;
+      if (!vw || !vh || !(dur > 5)) { fail(); return; }
+      H = Math.round(W * vh / vw); if (H < 200 || H > 1200) { fail(); return; }
+      cv.width = W; cv.height = H; ctx = cv.getContext('2d', { willReadFrequently: true });
+      busy(true, 'Video wird ausgelesen', 'Tastatur wird gesucht …', 0.1);
+      var frames = [], i = 0;
+      (function next() {
+        if (i >= 12) return calib();
+        seekTo(dur * (0.1 + 0.8 * i / 11)).then(function (ok) { if (ok) frames.push(grab()); i++; next(); });
+      })();
+      function calib() {
+        if (frames.length < 6) { fail(); return; }
+        var cal = window.KTVideo.calibrate(frames);
+        frames = null;
+        if (!cal.ok) { fail(); return; }
+        window.__scanT = [];
+        var ex = window.__ex = new window.KTVideo.Extractor(cal), lastT = -1, lastProg = Date.now(), t0 = Date.now();
+        busy(true, null, 'Fallende Noten werden gelesen …', 0.14);
+        function onFrame(t) {
+          if (done) return;
+          if (t > lastT + 0.001) { var q0 = performance.now(), im = grab(), q1 = performance.now(); ex.add(t, im); var q2 = performance.now(); window.__perf = window.__perf || [0, 0, 0]; window.__perf[0] += q1 - q0; window.__perf[1] += q2 - q1; window.__perf[2]++; lastT = t; lastProg = Date.now(); (window.__scanT = window.__scanT || []).push(t); }
+          var p = Math.min(1, t / dur), left = p > 0.05 ? Math.round((Date.now() - t0) / 1000 * (1 - p) / p) : null;
+          busy(true, null, 'Fallende Noten werden gelesen: ' + Math.round(p * 100) + '%' + (left != null && left > 3 ? ' (noch etwa ' + left + ' s)' : ''), 0.14 + 0.78 * p);
+        }
+        function finish() {
+          if (done) return; done = true;
+          var r = ex.finish();
+          cleanup();
+          if (!r.notes.length) { resolve(null); return; }
+          busy(true, null, 'Abgleich mit der Tonspur …', 0.94);
+          setTimeout(function () {
+            try {
+              var x = buf.getChannelData(0), sr = buf.sampleRate;
+              if (buf.numberOfChannels > 1) { var x2 = buf.getChannelData(1), m = new Float32Array(x.length); for (var q = 0; q < x.length; q++) m[q] = 0.5 * (x[q] + x2[q]); x = m; }
+              var al = window.KTVideo.alignAudio(r.notes, x, sr); window.KTVideo.applyAlign(r.notes, al);
+              var pc = window.KTVideo.pitchCheck(r.notes, x, sr);
+              if (pc.shift) r.notes.forEach(function (n) { n.p += pc.shift; });
+              r.notes = r.notes.filter(function (n) { return n.p >= 21 && n.p <= 108 && n.e > n.s; });
+              r.align = al; r.shift = pc.shift;
+            } catch (e) { /* ohne Tonspur-Abgleich weiter */ }
+            r.hands = ex.handMode;
+            resolve(r);
+          }, 30);
+        }
+        /* Lücken (Ruckler beim schnellen Abspielen) gezielt nachholen */
+        function fillGaps() {
+          if (done) return;
+          var T = (window.__scanT || []).slice().sort(function (p, q) { return p - q; }), want = [], prev = 0;
+          T.concat([dur]).forEach(function (t) { if (t - prev > 0.34) for (var q = prev + 0.2; q < t - 0.1; q += 0.2) want.push(q); prev = t; });
+          if (!want.length || want.length > 400) { finish(); return; }
+          vid.pause(); var k = 0;
+          busy(true, null, 'Lücken werden nachgelesen …', 0.9);
+          (function nx() {
+            if (done) return;
+            if (k >= want.length) { finish(); return; }
+            seekTo(want[k]).then(function (ok) { if (ok) { ex.add(vid.currentTime, grab()); } k++; nx(); });
+          })();
+        }
+        vid.onended = fillGaps;
+        seekTo(0).then(function () {
+          vid.playbackRate = 4;
+          var pr = vid.play(); if (pr && pr.catch) pr.catch(function () { fail(); });
+          if (vid.requestVideoFrameCallback) {
+            var cb = function (now, meta) { onFrame(meta.mediaTime); if (!done) vid.requestVideoFrameCallback(cb); };
+            vid.requestVideoFrameCallback(cb);
+          } else {
+            (function loop() { if (done) return; onFrame(vid.currentTime); requestAnimationFrame(loop); })();
+          }
+          var lastFrames = 0, lastVT = 0;
+          timer = setInterval(function () {
+            if (done) return;
+            /* Tempo anpassen: genug Bilder pro Videosekunde, aber so schnell wie möglich */
+            var nf = ex.frames - lastFrames, dv = vid.currentTime - lastVT; lastFrames = ex.frames; lastVT = vid.currentTime;
+            if (dv > 0.2) { var fps = nf / dv; if (fps < 9 && vid.playbackRate > 1.5) vid.playbackRate = Math.max(1.5, vid.playbackRate * 0.75); else if (fps > 16 && vid.playbackRate < 8) vid.playbackRate = Math.min(8, vid.playbackRate * 1.25); }
+            if (vid.paused && !vid.ended) { var p2 = vid.play(); if (p2 && p2.catch) p2.catch(function () {}); }
+            if (Date.now() - lastProg > 9000) fillGaps();
+          }, 1000);
+        });
+      }
+    };
+    vid.src = url;
   });
 }
 function dedupe(notes, win) {
@@ -278,7 +399,7 @@ function finishNotes(fresh) {
   S.notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
   buildEvents();
   var needH = S.notes.some(function (n) { return !n.h; }), needF = S.notes.some(function (n) { return n.f == null; });
-  if (needH) assignHands();
+  if (needH) { var keepH = S.notes.map(function (n) { return n.h; }); assignHands(); S.notes.forEach(function (n, i) { if (keepH[i]) n.h = keepH[i]; }); }
   var fx = fixHands(); if (fx) needF = true;
   if (fresh || needH || needF) { S.notes.forEach(function (n) { n.f = null; }); fingering('L'); fingering('R'); }
   applyView(); updateUI(); dirty();
@@ -361,6 +482,7 @@ function fingering(hand) {
         T.push(t); tm += t;
         var nfe = N[use[i]].fe; if (nfe) cost += 0.55 * Math.abs(nfe - fing[i]);
         if (isBlack[ps[i]]) { if (fing[i] === 1) cost += 0.7; else if (fing[i] === 5) cost += 0.9; else if (fing[i] === 4) cost += 0.25; }
+        if (ps.length === 1) cost += [0.35, 0.05, 0, 0.1, 0.4][fing[i] - 1];
       }
       tm /= ps.length;
       T.forEach(function (t) { cost += 0.9 * Math.abs(t - tm); });
@@ -413,7 +535,7 @@ function applyFocusUI() {
 function setFocus(f) {
   if (S.focus === f) return;
   S.focus = f; applyFocusUI(); applyView(); armStop(); updateUI(); if (M.on) { $('chip').style.display = 'none'; micResync(); }
-  hands.L.cx = hands.R.cx = null;
+  hands.L.x = hands.R.x = null; hands.L.tips = []; hands.R.tips = []; AV.s = null;
   if (S.demo) return;
   toast(f === 'B' ? 'Beide Hände' : FOCUS_TXT[f] + ': nur diese Hand wird gezeigt');
 }
@@ -449,7 +571,7 @@ $('prev').onclick = function () {
 $('repeat').onclick = function () { var i = evIdx(T()), E = S.vevents; seekDisp(i >= 0 ? E[i].t - 0.03 : 0); if (M.on) { v.play(); setTimeout(function () { v.pause(); micResync(); }, 900); return; } play(); };
 $('stepmode').onclick = function () { S.stepOn = !S.stepOn; armStop(); updateUI(); toast(S.stepOn ? 'Warten an: stoppt nach jedem Ton, du tippst auf Play' : 'Warten aus'); };
 var spBtns = document.querySelectorAll('#speeds button');
-function syncSpeedUI() { Array.prototype.forEach.call(spBtns, function (b) { b.classList.toggle('on', parseFloat(b.dataset.s) === S.speed); }); }
+function syncSpeedUI() { Array.prototype.forEach.call(spBtns, function (b) { b.classList.toggle('on', parseFloat(b.dataset.s) === S.speed); }); var sc2 = $('spdc'); if (sc2) sc2.textContent = (S.speed || 1) + 'x'; }
 Array.prototype.forEach.call(spBtns, function (b) { b.onclick = function () { S.speed = parseFloat(this.dataset.s); v.playbackRate = S.speed; syncSpeedUI(); }; });
 $('setA').onclick = function () { S.A = v.currentTime; if (S.B != null && S.B <= S.A) S.B = null; saveSong(); updateUI(); renderTimelineLayer(); };
 $('setB').onclick = function () {
@@ -458,6 +580,13 @@ $('setB').onclick = function () {
   S.loopOn = true; saveSong(); updateUI(); renderTimelineLayer();
 };
 $('loopT').onclick = function () { S.loopOn = !S.loopOn; updateUI(); };
+$('spdc').onclick = function () {
+  var L = [1, 0.75, 0.5, 0.25], cur = S.speed || 1, k = L.indexOf(cur), nx = L[(k + 1) % L.length];
+  var b = document.querySelector('#speeds button[data-s="' + nx + '"]'); if (b) b.click();
+};
+$('abc').onclick = function () {
+  if (S.A == null) $('setA').click(); else if (S.B == null) $('setB').click(); else $('clrAB').click();
+};
 $('clrAB').onclick = function () { S.A = S.B = null; S.loopOn = false; saveSong(); updateUI(); renderTimelineLayer(); };
 v.onplay = v.onpause = v.onseeked = function () { updateUI(); renderTimelineLayer(); dirty(); };
 v.addEventListener('pause', function () { if (M.on) setTimeout(function () { if (v.paused) micResync(); }, 120); });
@@ -481,6 +610,8 @@ function updateUI() {
   $('loopT').classList.toggle('on', S.loopOn);
   $('setA').textContent = S.A != null ? 'A ' + fmt(S.A, 0) : 'A';
   $('setB').textContent = S.B != null ? 'B ' + fmt(S.B, 0) : 'B';
+  $('spdc').textContent = (S.speed || 1) + 'x';
+  $('abc').textContent = S.A == null ? 'A' : S.B == null ? 'B' : 'A·B ✕'; $('abc').classList.toggle('on', S.A != null && S.B != null);
 }
 
 /* ============ Zeitleiste ============ */
@@ -550,6 +681,35 @@ function rbot(c, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - r);
   c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.closePath();
 }
+/* Automatischer Ausschnitt: ruhig. Er verschiebt sich nur, wenn Töne sonst nicht zu sehen wären,
+   und wird erst nach einer Weile wieder enger. So springt die Tastatur nicht ständig. */
+var AV = { s: null, w: null, t: -9, shrink: null };
+function autoView(t) {
+  var Nn = S.vnotes, lo = 99, hi = -1, Wc = cv.clientWidth || 360;
+  var minW = clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
+  for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + 5; q++) {
+    if (Nn[q].e < t - 0.6) continue;
+    lo = Math.min(lo, wl[Nn[q].p]); hi = Math.max(hi, wl[Nn[q].p] + (isBlack[Nn[q].p] ? 0.58 : 1));
+  }
+  if (hi < 0) { if (AV.s != null) return { s: AV.s, w: AV.w }; lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW); }
+  lo -= 1.4; hi += 1.4;
+  var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
+  if (AV.s == null || Math.abs(t - AV.t) > 1.5) { AV.w = need; AV.s = clamp(ctr - need / 2, 0, TW - need); AV.shrink = null; }
+  else {
+    var s0 = AV.s, e0 = AV.s + AV.w;
+    if (lo < s0 || hi > e0) {
+      var nw = Math.max(AV.w, Math.min(maxW, hi - lo));
+      var ns = lo < s0 ? lo : hi - nw;
+      if (hi - lo > nw) ns = ctr - nw / 2;
+      AV.w = nw; AV.s = clamp(ns, 0, TW - nw); AV.shrink = null;
+    } else if (AV.w > need * 1.35 + 1) {
+      if (AV.shrink == null) AV.shrink = t;
+      if (t - AV.shrink > 3.5) { AV.w = need; AV.s = clamp(ctr - need / 2, 0, TW - need); AV.shrink = null; }
+    } else AV.shrink = null;
+  }
+  AV.t = t;
+  return { s: AV.s, w: AV.w };
+}
 function viewTarget(t) {
   var m = S.set.width;
   if (m === 'all') return { s: 0, w: TW };
@@ -557,16 +717,7 @@ function viewTarget(t) {
     var R = S.range, span = R.hi - R.lo, w = Math.min(TW, Math.max(11, span + 2.8));
     return { s: clamp(R.lo - (w - span) / 2, 0, TW - w), w: w };
   }
-  if (m === 'auto') {
-    var Nn = S.vnotes, lo = 99, hi = -1;
-    for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + 1.1; q++) {
-      if (Nn[q].e < t - 0.25) continue;
-      lo = Math.min(lo, wl[Nn[q].p]); hi = Math.max(hi, wl[Nn[q].p] + (isBlack[Nn[q].p] ? 0.58 : 1));
-    }
-    if (hi < 0) { lo = autoLo; hi = autoHi; } else { autoLo = lo; autoHi = hi; }
-    var sp = hi - lo, ww = Math.min(TW, Math.max(11, sp + 2));
-    return { s: clamp(lo - (ww - sp) / 2, 0, TW - ww), w: ww };
-  }
+  if (m === 'auto') return autoView(t);
   var nk = parseInt(m, 10), N = S.vnotes, sx = 0, sw = 0;
   for (var i = lowerBound(N, t - S.maxDur - 0.1); i < N.length && N[i].s <= t + 1.6; i++) {
     if (N[i].e < t - 0.2) continue;
@@ -594,7 +745,7 @@ function frame(dt) {
   vis.s += (vt.s - vis.s) * kf; vis.w += (vt.w - vis.w) * kf;
   var start = vis.s, nW = vis.w, kw = W / nW;
   var handsOn = S.set.hands;
-  var keyH = clamp(kw * 4.7, 62, H * 0.34), hz = handsOn ? clamp(kw * 2.7, 30, H * 0.2) : 8;
+  var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(kw * 3.1, 36, H * (H < 420 ? 0.22 : 0.24)) : 8;
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   function X(m) { return (wl[m] - start) * kw; }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
@@ -646,25 +797,31 @@ function frame(dt) {
     cx.fillStyle = bm; cx.fillRect(bx - kw * 0.1, keyTop - Math.min(keyTop, 70 + kw * 3.5), bw + kw * 0.2, Math.min(keyTop, 70 + kw * 3.5));
   });
   cx.globalCompositeOperation = 'source-over';
-  /* Balken: kräftige Blöcke mit Namen; schwarze Tasten dunkel mit Leuchtrand */
+  /* Balken: kräftige, gefüllte Blöcke; Töne auf schwarzen Tasten etwas dunkler, Name unten am Block */
   bars.forEach(function (n) {
-    var xx = X(n.p), ww = Wd(n.p) - pad * 2, col = COLS[n.h], blk = isBlack[n.p];
-    var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 2, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop), bh = Math.max(Math.min(26, Math.max(16, ww * 1.5)), yB - yT);
-    var near = n.s <= t + 0.5, al = near ? 1 : 0.9;
-    var gr = cx.createLinearGradient(0, yB - bh, 0, yB);
-    if (blk) { gr.addColorStop(0, rgba(col.dark, al)); gr.addColorStop(1, rgba(mixc(col.dark, BLACK, 0.25), al)); }
-    else { gr.addColorStop(0, rgba(col.light, al)); gr.addColorStop(0.35, rgba(col.rgb, al)); gr.addColorStop(1, rgba(col.mid, al)); }
-    if (near && S.set.fx) { cx.shadowColor = rgba(col.rgb, 0.9); cx.shadowBlur = Math.min(18, kw * 0.7 + 6); }
-    rrect(cx, xx + pad, yB - bh, ww, bh, Math.min(9, ww * 0.4)); cx.fillStyle = gr; cx.fill();
+    var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
+    var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
+    var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
+    var c1 = blk ? mixc(col.rgb, BLACK, 0.28) : col.light, c2 = blk ? mixc(col.rgb, BLACK, 0.42) : col.rgb, c3 = blk ? mixc(col.rgb, BLACK, 0.55) : col.mid;
+    var gr = cx.createLinearGradient(xx, 0, xx + ww, 0);
+    gr.addColorStop(0, rgba(c1, 1)); gr.addColorStop(0.5, rgba(c2, 1)); gr.addColorStop(1, rgba(c3, 1));
+    var r = Math.min(8, ww * 0.38);
+    if ((near || on) && S.set.fx) { cx.shadowColor = rgba(col.rgb, on ? 1 : 0.75); cx.shadowBlur = Math.min(20, kw * 0.6 + (on ? 10 : 4)); }
+    rrect(cx, xx + pad, yB - bh, ww, bh, r); cx.fillStyle = gr; cx.fill();
     cx.shadowBlur = 0; cx.shadowColor = 'transparent';
-    cx.lineWidth = blk ? 2 : 1; cx.strokeStyle = blk ? rgba(col.light, 1) : 'rgba(255,255,255,.45)'; cx.stroke();
-    if (!blk) { cx.fillStyle = 'rgba(255,255,255,.28)'; rrect(cx, xx + pad + 2, yB - bh + 2, ww - 4, Math.min(5, bh * 0.2), 3); cx.fill(); }
-    if (ww > 8) {
-      var fs = clamp(ww * 0.52, 8, 17), cxm = xx + pad + ww / 2, ty = yB - Math.min(bh / 2, 13);
-      cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      var fcol = blk ? '#ffffff' : rgba(col.dark, 1);
-      if (S.set.names) { cx.font = '800 ' + fs + 'px system-ui'; cx.fillStyle = fcol; cx.fillText(NAMES[n.p % 12], cxm, ty - (S.set.fing && n.f && bh > 30 ? fs * 0.55 : 0)); }
-      if (S.set.fing && n.f && (bh > 30 || !S.set.names)) { cx.font = '800 ' + fs * 0.95 + 'px system-ui'; cx.fillStyle = blk ? rgba(col.light, 1) : rgba(mixc(col.dark, BLACK, 0.2), 0.85); cx.fillText(n.f, cxm, ty + (S.set.names ? fs * 0.62 : 0)); }
+    cx.lineWidth = 1; cx.strokeStyle = blk ? rgba(col.light, 0.75) : 'rgba(255,255,255,.55)'; cx.stroke();
+    /* Glanzkante oben */
+    cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.12 : 0.3) + ')'; rrect(cx, xx + pad + 2, yB - bh + 1.5, Math.max(1, ww - 4), Math.min(4, bh * 0.18), 2); cx.fill();
+    if (S.set.names && ww >= 9) {
+      var nm = NAMES[n.p % 12], fs = clamp(ww * 0.5, 8, 16);
+      cx.font = '800 ' + fs + 'px system-ui';
+      var tw = cx.measureText(nm).width;
+      if (tw > ww - 3) { fs = fs * (ww - 3) / tw; if (fs >= 7) cx.font = '800 ' + fs + 'px system-ui'; }
+      if (fs >= 7 && bh >= fs + 4) {
+        cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
+        cx.fillStyle = blk ? 'rgba(255,255,255,.96)' : rgba(mixc(col.dark, BLACK, 0.25), 0.92);
+        cx.fillText(nm, xx + pad + ww / 2, yB - Math.max(3, fs * 0.38));
+      }
     }
   });
 
@@ -753,109 +910,152 @@ function frame(dt) {
 var KN = [-1.7, -0.95, -0.2, 0.55, 1.25];   /* Knöchel-Positionen in Tastenbreiten (rechte Hand) */
 var KY = [0.9, 0.0, -0.1, 0.1, 0.55];
 var FL = [2.3, 3.0, 3.3, 3.0, 2.3];
-var FL2 = [2.5, 3.0, 3.35, 3.05, 2.35];             /* feste Fingerlängen in Tastenbreiten, werden nie gestreckt */
-var FAN = [-0.62, -0.2, 0.0, 0.17, 0.36];            /* Ruhe-Fächerung (rechte Hand), Radiant */
-function hull(x0, y0, w0, x1, y1, w1) {
-  var ang = Math.atan2(y1 - y0, x1 - x0);
-  cx.beginPath(); cx.arc(x1, y1, w1 / 2, ang - 1.5708, ang + 1.5708); cx.arc(x0, y0, w0 / 2, ang + 1.5708, ang + 4.7124); cx.closePath();
+/* ============ Hände: aus dem Referenzbild ausgeschnitten, als Skelett bewegt ============
+   Handrücken + 5 Finger (Daumen bis kleiner Finger). Jeder Finger dreht sich um seinen Knöchel
+   und wird beim Krümmen nur kürzer (Draufsicht), nie länger als echt. */
+var HM = {"thumb":{"tip":[53.8,149.1],"base":[114.3,333.4],"off":[35,151],"w":142,"h":224,"ax":0},"index":{"tip":[121.8,40.9],"base":[168.8,247.1],"off":[103,41],"w":101,"h":245,"ax":146},"middle":{"tip":[197.1,23.0],"base":[241.7,199.0],"off":[177,24],"w":82,"h":208,"ax":251},"ring":{"tip":[271.5,34.3],"base":[309.1,212.8],"off":[239,35],"w":86,"h":212,"ax":337},"pinky":{"tip":[363.8,71.0],"base":[358.2,263.5],"off":[315,71],"w":72,"h":244,"ax":427},"palm":{"off":[91,163],"w":276,"h":304,"ax":503}};
+var HKEY = 78.3;                                   /* Bildpunkte je weiße Taste im Referenzbild */
+var HFN = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+var HA = [241.7, 230];                             /* Ankerpunkt der Hand (Mitte der Knöchel) */
+var HIMG = new Image(), HOK = false;
+HIMG.onload = function () { HOK = true; dirty(); };
+HIMG.src = 'hand.webp';
+HIMG.onerror = function () { if (HIMG.src.indexOf('hand.png') < 0) HIMG.src = 'hand.png'; };
+var HF = HFN.map(function (n, i) {
+  var m = HM[n], bx = m.base[0] - HA[0], by = m.base[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
+  var vx = tx - bx, vy = ty - by;
+  return { n: n, m: m, bx: bx, by: by, tx: tx, ty: ty, L: Math.hypot(vx, vy), phi: Math.atan2(vy, vx), rot: i === 0 ? 0.55 : 0.3, kmin: i === 0 ? 0.7 : 0.64, kmax: i === 0 ? 1.1 : 1.04, rest: i === 0 ? 0.94 : 0.9 };
+});
+/* Ruhe-Fingerspitzen (leicht gekrümmt) relativ zum Anker */
+HF.forEach(function (f) { f.rx = f.bx + (f.tx - f.bx) * f.rest; f.ry = f.by + (f.ty - f.by) * f.rest; });
+var HBOX = { x0: -HA[0] - 170, y0: -HA[1] - 150, x1: 420 - HA[0] + 170, y1: 470 - HA[1] };
+function spring(o, k, target, w, dt) {          /* kritisch gedämpfte Feder: weich, ohne Überschwingen */
+  var x = o[k], v = o[k + 'v'] || 0, f = 1 + 2 * dt * w, oo = w * w, hoo = dt * oo, hhoo = dt * hoo, det = 1 / (f + hhoo);
+  o[k] = (f * x + dt * v + hhoo * target) * det; o[k + 'v'] = (v + hoo * (target - x)) * det;
+}
+function handCanvas(h, U, dpr) {
+  var sc = U * dpr, w = Math.ceil((HBOX.x1 - HBOX.x0) * sc), hh = Math.ceil((HBOX.y1 - HBOX.y0) * sc);
+  if (!h.cA || h.cA.width !== w || h.cA.height !== hh) {
+    h.cA = document.createElement('canvas'); h.cA.width = w; h.cA.height = hh; h.xA = h.cA.getContext('2d');
+    h.cB = document.createElement('canvas'); h.cB.width = w; h.cB.height = hh; h.xB = h.cB.getContext('2d');
+  }
+  return sc;
 }
 function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dpr) {
-  var hu = hu0 * 0.86;
+  if (!HOK) return;
+  var U = kw / HKEY, yW = keyTop + keyH * 0.74, yB = keyTop + keyH * 0.42;
   ['L', 'R'].forEach(function (hk) {
     if (S.focus !== 'B' && S.focus !== hk) return;
-    var h = hands[hk], col = COLS[hk], side = hk === 'R' ? 1 : -1, mine = up[hk], f, sum = 0, cnt = 0;
-    mine.forEach(function (n) { if (n.f) { sum += CX(n.p) - side * KN[n.f - 1] * hu; cnt++; } });
-    var tgt = cnt ? sum / cnt : (nextN[hk] ? CX(nextN[hk].p) - side * KN[(nextN[hk].f || 3) - 1] * hu : null);
-    if (h.cx == null) h.cx = tgt != null ? tgt : W * (hk === 'L' ? 0.35 : 0.65);
-    else if (tgt != null) h.cx += (tgt - h.cx) * (1 - Math.exp(-dt * (cnt ? 9 : 3)));
-    var yk0 = keyBot + hu * 0.1, picks = [], tgts = [];
-    for (f = 0; f < 5; f++) { var pk = null; mine.forEach(function (n) { if (n.f === f + 1 && (!pk || n.s < pk.s)) pk = n; }); picks.push(pk); }
-    /* Wie weit muss die Hand nach vorn, damit jeder Finger mit fester Länge seine Taste erreicht? */
-    var cands = [], maxs = [];
-    for (f = 0; f < 5; f++) {
-      var pk0 = picks[f]; if (!pk0) continue;
-      var tx0 = CX(pk0.p), ty0 = keyTop + keyH * (isBlack[pk0.p] ? 0.34 : 0.7), L = FL2[f] * hu, dx0 = Math.min(0.96 * L, Math.abs(tx0 - (h.cx + side * KN[f] * hu)));
-      tgts[f] = { x: tx0, y: ty0, on: pk0.s <= t + 0.01 && pk0.e >= t };
-      var lim = ty0 + Math.sqrt(Math.max(0, L * L * 0.94 - dx0 * dx0)) - yk0 - KY[f] * hu, pref = ty0 + Math.sqrt(Math.max(0, L * L * 0.8 - dx0 * dx0 * 0.8)) - yk0 - KY[f] * hu;
-      maxs.push(lim); cands.push(pref);
+    var h = hands[hk], side = hk === 'R' ? 1 : -1, col = COLS[hk];
+    if (!h.tips || h.tips.length !== 5) h.tips = [{}, {}, {}, {}, {}];
+    /* Ziele: was gerade klingt, plus was gleich kommt und in dieselbe Handlage passt.
+       Liegt das Nächste weit weg (Sprung), springt die Hand erst kurz vor Ende des aktuellen Tons. */
+    var act = [], soon = [];
+    up[hk].forEach(function (n) {
+      if (!n.f || n.f < 1 || n.f > 5) return;
+      var g = { n: n, i: n.f - 1, on: n.s <= t + 0.01 && n.e > t, soon: n.s - t, x: CX(n.p), y: isBlack[n.p] ? yB : yW };
+      if (g.on) act.push(g); else if (g.soon < 0.4) soon.push(g);
+    });
+    soon.sort(function (p, q) { return p.soon - q.soon; });
+    var group = act.slice(), endIn = act.length ? Math.min.apply(null, act.map(function (g) { return g.n.e - t; })) : 0;
+    var lo = 1e9, hi = -1e9; group.forEach(function (g) { lo = Math.min(lo, g.x); hi = Math.max(hi, g.x); });
+    var jumpTo = null;
+    soon.forEach(function (g) {
+      if (!group.length) { if (!jumpTo || Math.abs(g.soon - jumpTo[0].soon) < 0.06) (jumpTo = jumpTo || []).push(g); return; }
+      if (Math.max(hi, g.x) - Math.min(lo, g.x) <= kw * 6.5 && !group.some(function (q) { return q.i === g.i; })) { group.push(g); lo = Math.min(lo, g.x); hi = Math.max(hi, g.x); }
+      else if (!jumpTo) jumpTo = [g];
+    });
+    if (!act.length && jumpTo) group = jumpTo;
+    else if (act.length && jumpTo && endIn < 0.09) group = jumpTo;        /* Sprung vorbereiten */
+    var tg = [null, null, null, null, null];
+    group.forEach(function (g) { var cur = tg[g.i]; if (!cur || (g.on && !cur.on) || (!cur.on && !g.on && g.soon < cur.soon)) tg[g.i] = g; });
+    /* Handposition: Mittel der Ziele, mit Totzone (Hand bleibt ruhig, solange alles erreichbar ist) */
+    var sx = 0, sw = 0, sy = 0, any = false;
+    tg.forEach(function (g, i) {
+      if (!g) return; any = true;
+      var wgt = g.on ? 2 : Math.max(0.3, 1 - g.soon / 0.45), f = HF[i];
+      sx += (g.x - side * U * f.rx) * wgt; sy += (g.y - U * f.ry) * wgt; sw += wgt;
+    });
+    var restY = yW - U * (HF[1].ry + HF[2].ry + HF[3].ry) / 3;
+    if (h.x == null) {
+      var nn = any ? null : nextN[hk];
+      h.x = any ? sx / sw : nn ? CX(nn.p) - side * U * HF[2].rx : W * (hk === 'L' ? 0.32 : 0.68);
+      h.y = restY; h.xv = 0; h.yv = 0;
     }
-    var dyT = 0;
-    if (cands.length) { var av = 0; cands.forEach(function (c) { av += c; }); av /= cands.length; dyT = Math.min(av, Math.min.apply(null, maxs)); }
-    dyT = clamp(dyT, -hu * 4.2, hu * 1.2);
-    h.dy += (dyT - h.dy) * (1 - Math.exp(-dt * 10));
-    var yk = yk0 + h.dy, cxh = h.cx, X = function (x) { return cxh + side * x * hu; }, Y = function (y) { return yk + y * hu; };
-    /* Unterarm und Handrücken */
-    var SK1 = '#f7d6bd', SK2 = '#ecbd9b', SK3 = '#dca078';
-    var ex0 = col.rgb;
-    var P = function () {
-      cx.beginPath(); cx.moveTo(X(-1.25), Y(-0.3));
-      cx.quadraticCurveTo(X(0.2), Y(-0.75), X(1.6), Y(0.0));
-      cx.bezierCurveTo(X(1.75), Y(0.9), X(1.4), Y(2.0), X(1.15), Y(3.2));
-      cx.lineTo(X(1.2), Y(7)); cx.lineTo(X(-1.25), Y(7)); cx.lineTo(X(-1.15), Y(3.2));
-      cx.bezierCurveTo(X(-1.55), Y(2.8), X(-2.1), Y(2.0), X(-2.05), Y(1.2));
-      cx.bezierCurveTo(X(-2.0), Y(0.5), X(-1.65), Y(-0.05), X(-1.25), Y(-0.3)); cx.closePath();
-    };
-    var g1 = cx.createLinearGradient(0, Y(0), 0, Y(7)); g1.addColorStop(0, SK1); g1.addColorStop(0.35, SK2); g1.addColorStop(0.62, SK3); g1.addColorStop(1, 'rgba(220,160,120,0)');
-    /* Finger zuerst (damit der Handrücken ihre Ansätze sauber abdeckt), Daumen danach */
-    var fing = [];
-    for (f = 0; f < 5; f++) {
-      var tip = h.tips[f], kx = X(KN[f]), ky = Y(KY[f]), pk2 = picks[f], tg = tgts[f], L2 = FL2[f] * hu, tx, ty, on = false;
-      if (tg) { tx = tg.x; ty = tg.y + (tg.on ? hu * 0.14 : 0); on = tg.on; }
-      else { var rl = L2 * (f === 0 ? 0.72 : 0.88 - Math.abs(f - 2) * 0.03); tx = kx + Math.sin(FAN[f] * side) * rl; ty = ky - Math.cos(FAN[f] * side) * rl; }
-      if (tip.x == null) { tip.x = tx; tip.y = ty; }
-      var k2 = 1 - Math.exp(-dt * (tg ? 30 : 14)); tip.x += (tx - tip.x) * k2; tip.y += (ty - tip.y) * k2;
-      var dx = tip.x - kx, dy = tip.y - ky, d = Math.hypot(dx, dy) || 1, ang0 = Math.atan2(dx, -dy), lm = f === 0 ? 1.15 : 0.85;
-      if (Math.abs(ang0) > lm) { var an1 = ang0 > 0 ? lm : -lm; tip.x = kx + Math.sin(an1) * d; tip.y = ky - Math.cos(an1) * d; dx = tip.x - kx; dy = tip.y - ky; }
-      var ux = dx / d, uy = dy / d;
-      if (d > L2 * 0.995) { tip.x = kx + ux * L2 * 0.995; tip.y = ky + uy * L2 * 0.995; d = L2 * 0.995; }
-      /* zwei Knochen, Zwischengelenk knickt zur Seite weg */
-      var a1 = L2 * 0.52, b1 = L2 * 0.48, xx = (a1 * a1 - b1 * b1 + d * d) / (2 * d), hh = Math.min(L2 * 0.2, Math.sqrt(Math.max(0, a1 * a1 - xx * xx)) * 0.55);
-      var sg = f === 0 ? -side : (f >= 2 ? side : -side);
-      var jx = kx + ux * xx + (-uy) * hh * sg * 0.9, jy = ky + uy * xx + ux * hh * sg * 0.9;
-      fing.push({ f: f, kx: kx, ky: ky, jx: jx, jy: jy, ex: tip.x, ey: tip.y, on: on, pk: !!pk2 });
+    var txh = h.x, tyh = restY, wx = 6;
+    if (any) {
+      var dx = sx / sw, reach = true;
+      tg.forEach(function (g, i) { if (g && Math.abs(g.x - (h.x + side * U * HF[i].rx)) > kw * 0.55) reach = false; });
+      if (!reach || Math.abs(dx - h.x) > kw * 0.9) { txh = dx; wx = Math.abs(dx - h.x) > kw * 2 ? 30 : 20; } else { txh = h.x + (dx - h.x) * 0.25; wx = 8; }
+      tyh = clamp(sy / sw, restY - keyH * 0.42, restY + keyH * 0.08);
+    } else if (nextN[hk] && nextN[hk].s - t < 2.5) {
+      txh = CX(nextN[hk].p) - side * U * HF[clamp((nextN[hk].f || 3) - 1, 0, 4)].rx; wx = 3.5;
     }
-    var order = [4, 3, 2, 1];
-    var drawFinger = function (F) {
-      var wb = hu * (F.f === 0 ? 0.95 : 0.8), wm = wb * 0.9, wt = wb * 0.78;
-      var lg = cx.createLinearGradient(F.kx, F.ky, F.ex, F.ey); lg.addColorStop(0, rgba(ex0, 0)); lg.addColorStop(0.3, rgba(ex0, 0.9)); lg.addColorStop(1, rgba(ex0, 0.95));
-      cx.lineJoin = 'round';
-      if (F.on) { cx.shadowColor = rgba(ex0, 0.9); cx.shadowBlur = 16; }
-      hull(F.kx, F.ky, wb, F.jx, F.jy, wm); cx.lineWidth = 3.4; cx.strokeStyle = lg; cx.stroke();
-      hull(F.jx, F.jy, wm, F.ex, F.ey, wt); cx.stroke();
-      cx.shadowBlur = 0; cx.shadowColor = 'transparent';
-      var sk = F.on ? '#e9ae8a' : (F.pk ? '#f1c6a6' : '#f6d3b8');
-      var fg = cx.createLinearGradient(F.kx, F.ky, F.ex, F.ey); fg.addColorStop(0, '#efc3a2'); fg.addColorStop(0.55, sk); fg.addColorStop(1, F.on ? '#e29f7b' : '#f2c9ab');
-      hull(F.kx, F.ky, wb, F.jx, F.jy, wm); cx.fillStyle = fg; cx.fill();
-      hull(F.jx, F.jy, wm, F.ex, F.ey, wt); cx.fill();
-      /* Glanzlinie */
-      var a2 = Math.atan2(F.ey - F.ky, F.ex - F.kx), nx = -Math.sin(a2) * wb * 0.18, ny = Math.cos(a2) * wb * 0.18;
-      cx.beginPath(); cx.moveTo(F.kx + nx, F.ky + ny); cx.lineTo(F.jx + nx, F.jy + ny); cx.lineTo(F.ex + nx * 0.8, F.ey + ny * 0.8);
-      cx.lineWidth = wb * 0.2; cx.lineCap = 'round'; cx.strokeStyle = 'rgba(255,240,228,.30)'; cx.stroke();
-      /* Gelenkfalten */
-      var aj = Math.atan2(F.ey - F.jy, F.ex - F.jx);
-      cx.lineWidth = 1.1; cx.strokeStyle = 'rgba(150,90,60,.42)';
-      for (var q = -1; q <= 1; q += 2) { cx.beginPath(); cx.moveTo(F.jx - Math.sin(aj) * wm * 0.3, F.jy + Math.cos(aj) * wm * 0.3 + q * 1.8); cx.lineTo(F.jx + Math.sin(aj) * wm * 0.3, F.jy - Math.cos(aj) * wm * 0.3 + q * 1.8); cx.stroke(); }
-      /* Nagel */
-      var ncx = F.ex - Math.cos(aj) * wt * 0.34, ncy = F.ey - Math.sin(aj) * wt * 0.34;
-      cx.beginPath(); cx.ellipse(ncx, ncy, wt * 0.34, wt * 0.3, aj + 1.5708, 0, 6.3); cx.fillStyle = F.on ? 'rgba(255,250,246,.98)' : 'rgba(255,238,228,.9)'; cx.fill();
-      cx.lineWidth = 1; cx.strokeStyle = 'rgba(190,120,95,.5)'; cx.stroke();
-      if (F.on) { var rg = cx.createRadialGradient(F.ex, F.ey, 0, F.ex, F.ey, hu * 1.2); rg.addColorStop(0, rgba(ex0, 0.55)); rg.addColorStop(1, rgba(ex0, 0)); cx.fillStyle = rg; cx.beginPath(); cx.arc(F.ex, F.ey, hu * 1.2, 0, 6.3); cx.fill(); }
-    };
-    order.forEach(function (ff) { var F = fing.filter(function (z) { return z.f === ff; })[0]; if (F) drawFinger(F); });
-    /* Handrücken über die Fingeransätze */
-    P(); cx.fillStyle = g1; cx.fill();
-    var rg2 = cx.createRadialGradient(X(-0.1), Y(0.9), hu * 0.2, X(-0.1), Y(0.9), hu * 2.6); rg2.addColorStop(0, 'rgba(255,244,236,.45)'); rg2.addColorStop(1, 'rgba(255,244,236,0)');
-    P(); cx.fillStyle = rg2; cx.fill();
-    var og = cx.createLinearGradient(0, Y(0), 0, Y(7)); og.addColorStop(0, rgba(ex0, 0.95)); og.addColorStop(0.5, rgba(ex0, 0.7)); og.addColorStop(1, rgba(ex0, 0));
-    cx.lineWidth = 3.4; cx.strokeStyle = og; cx.lineCap = 'round';
-    cx.beginPath(); cx.moveTo(X(1.6), Y(0.0)); cx.bezierCurveTo(X(1.75), Y(0.9), X(1.4), Y(2.0), X(1.15), Y(3.2)); cx.lineTo(X(1.2), Y(7)); cx.stroke();
-    cx.beginPath(); cx.moveTo(X(-1.25), Y(-0.3)); cx.bezierCurveTo(X(-1.65), Y(-0.05), X(-2.0), Y(0.5), X(-2.05), Y(1.2)); cx.bezierCurveTo(X(-2.1), Y(2.0), X(-1.55), Y(2.8), X(-1.15), Y(3.2)); cx.lineTo(X(-1.25), Y(7)); cx.stroke();
-    /* Knöchel-Lichter */
-    for (f = 1; f < 5; f++) { var kk = fing[f]; if (!kk) continue; var kg = cx.createRadialGradient(kk.kx, kk.ky + hu * 0.1, 0, kk.kx, kk.ky + hu * 0.1, hu * 0.6); kg.addColorStop(0, 'rgba(255,240,230,.4)'); kg.addColorStop(1, 'rgba(255,240,230,0)'); cx.fillStyle = kg; cx.beginPath(); cx.arc(kk.kx, kk.ky + hu * 0.1, hu * 0.6, 0, 6.3); cx.fill(); }
-    /* Daumen liegt über dem Handrücken */
-    drawFinger(fing[0]);
+    spring(h, 'x', txh, wx, dt); spring(h, 'y', tyh, 14, dt);
+    /* Finger: Spitze federt zum Ziel, Länge und Winkel physisch begrenzt */
+    var sc = handCanvas(h, U, dpr), A = h.xA, B = h.xB;
+    A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, h.cA.width, h.cA.height);
+    A.setTransform(sc, 0, 0, sc, -HBOX.x0 * sc, -HBOX.y0 * sc);
+    A.imageSmoothingEnabled = true; A.imageSmoothingQuality = 'high';
+    var pose = [];
+    for (var i = 0; i < 5; i++) {
+      var f = HF[i], g = tg[i], tip = h.tips[i], lx, ly, press = false;
+      if (g) {
+        lx = side * (g.x - h.x) / U; ly = (g.y - h.y) / U;
+        if (g.on) { press = true; }
+        else { /* kurz vor dem Anschlag: knapp über der Taste schweben */ var hov = clamp(g.soon / 0.35, 0, 1); ly += 10 * hov; lx = lx * (1 - hov * 0.3) + f.rx * hov * 0.3; }
+      } else { lx = f.rx; ly = f.ry; }
+      if (tip.x == null) { tip.x = lx; tip.y = ly; }
+      spring(tip, 'x', lx, g ? 30 : 12, dt); spring(tip, 'y', ly, g ? 30 : 12, dt);
+      var vx = tip.x - f.bx, vy = tip.y - f.by, ang = Math.atan2(vy, vx), len = Math.hypot(vx, vy), da = ang - f.phi;
+      while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      da = clamp(da, -f.rot, f.rot);
+      var k = clamp(len / f.L, f.kmin, f.kmax) * (press ? 0.965 : 1);
+      tip.press = press;
+      pose.push({ i: i, a: f.phi + da, k: k, press: press });
+    }
+    /* zeichnen: Finger (hinten nach vorn), dann Handrücken darüber */
+    var order = [4, 3, 2, 1, 0];
+    order.forEach(function (i) {
+      var f = HF[i], p = pose[i], m = f.m;
+      A.save(); A.translate(f.bx, f.by); A.rotate(p.a); A.scale(p.k, 1); A.rotate(-f.phi); A.translate(-f.bx, -f.by);
+      A.drawImage(HIMG, m.ax, 0, m.w, m.h, m.off[0] - HA[0], m.off[1] - HA[1], m.w, m.h);
+      if (p.press) {
+        /* gedrückt: Fingerkuppe dunkler, Druck sichtbar */
+        A.globalCompositeOperation = 'source-atop';
+        var tx = f.tx, ty = f.ty, rg = A.createRadialGradient(tx, ty + 18, 4, tx, ty + 18, 46);
+        rg.addColorStop(0, 'rgba(150,70,45,.30)'); rg.addColorStop(1, 'rgba(150,70,45,0)');
+        A.fillStyle = rg; A.fillRect(tx - 60, ty - 40, 120, 130);
+        A.globalCompositeOperation = 'source-over';
+      }
+      A.restore();
+    });
+    var pm = HM.palm; A.drawImage(HIMG, pm.ax, 0, pm.w, pm.h, pm.off[0] - HA[0], pm.off[1] - HA[1], pm.w, pm.h);
+    /* Silhouette in Handfarbe für Umriss und Leuchten */
+    B.setTransform(1, 0, 0, 1, 0, 0); B.globalCompositeOperation = 'source-over'; B.clearRect(0, 0, h.cB.width, h.cB.height);
+    B.drawImage(h.cA, 0, 0); B.globalCompositeOperation = 'source-in'; B.fillStyle = rgba(col.rgb, 1); B.fillRect(0, 0, h.cB.width, h.cB.height); B.globalCompositeOperation = 'source-over';
+    /* auf die Bühne */
+    var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;
+    cx.save(); cx.translate(h.x, h.y); cx.scale(side, 1);
+    /* Leuchten unter gedrückten Fingerkuppen */
+    cx.globalCompositeOperation = 'lighter';
+    pose.forEach(function (p) {
+      if (!p.press) return; var f = HF[p.i], ex = f.bx + Math.cos(p.a) * f.L * p.k, ey = f.by + Math.sin(p.a) * f.L * p.k, r = kw * 1.1;
+      var rg2 = cx.createRadialGradient(ex * U, ey * U, 0, ex * U, ey * U, r); rg2.addColorStop(0, rgba(col.rgb, 0.55)); rg2.addColorStop(1, rgba(col.rgb, 0));
+      cx.fillStyle = rg2; cx.fillRect(ex * U - r, ey * U - r, r * 2, r * 2);
+    });
+    cx.globalCompositeOperation = 'source-over';
+    var ow = Math.max(1.2, Math.min(2.6, kw * 0.07));
+    cx.shadowColor = rgba(col.rgb, 0.85); cx.shadowBlur = Math.max(6, kw * 0.35);
+    cx.drawImage(h.cB, ox, oy, cw, ch);
+    cx.shadowBlur = 0; cx.shadowColor = 'transparent';
+    for (var q = 0; q < 8; q++) { var an = q * Math.PI / 4; cx.drawImage(h.cB, ox + Math.cos(an) * ow, oy + Math.sin(an) * ow, cw, ch); }
+    cx.shadowColor = 'rgba(0,0,0,.45)'; cx.shadowBlur = kw * 0.5; cx.shadowOffsetY = kw * 0.18;
+    cx.drawImage(h.cA, ox, oy, cw, ch);
+    cx.restore();
   });
 }
+
 function hcx0() { return 0; }
 
 /* ============ Hauptschleife ============ */
@@ -896,7 +1096,7 @@ function micShow(E, okf, cls, hear, title) {
 }
 function micTarget(k, prevK) {
   if (k < 0) k = 0; if (k >= S.vevents.length) return micDone();
-  M.fails = 0; M.i = k; M.E = evPitches(k); M.ses.setTarget(M.E, M.total / M.sr, prevK != null ? evPitches(prevK) : null);
+  M.fails = 0; M.adv = false; M.i = k; M.E = evPitches(k); M.ses.setTarget(M.E, M.total / M.sr, prevK != null ? evPitches(prevK) : null);
   if (!v.paused) v.pause();
   seekDisp(S.vevents[k].t + 0.015); armStopOff(); updateUI();
   micShow(M.E, null, '', 'Spiele die leuchtenden Tasten');
@@ -910,20 +1110,25 @@ function micResync() {
 }
 function micTick() {
   if (!M.on || !M.an) return;
-  if (!v.paused || !M.E.length || M.i >= S.vevents.length) return;
   var N = 16384, win = new Float32Array(N), rl = M.ring.length, st = (M.wpos - N + rl * 2) % rl;
   for (var j = 0; j < N; j++) win[j] = M.ring[(st + j) % rl];
-  var L = M.an.run(win).L; if (M.an.track(M.E)) L = M.an.run(win).L; var t = M.total / M.sr, r = M.ses.push(L, t);
+  var t = M.total / M.sr, L = M.an.run(win).L, Ls = Float32Array.from(M.an2.run(win.subarray(N - 4096)).L);
+  /* Verlauf immer mitschreiben: so erkennt die App, ob ein Ton neu angeschlagen wurde */
+  if (!v.paused || !M.E.length || M.i >= S.vevents.length) { M.ses.observe(L, t, Ls); return; }
+  if (M.an.track(M.E)) L = M.an.run(win).L;
+  var r = M.ses.push(L, t, Ls);
   var now = performance.now();
+  if (M.adv) return;
   if (r.status === 'ok') {
-    M.ok++; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super');
+    M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super');
     var k = M.i; M.hide = now + 400;
     setTimeout(function () { if (M.on && M.i === k) micTarget(k + 1, k); }, 260);
     M.i = k;
   } else if (r.status === 'wrong') {
     M.bad++; M.fails = (M.fails || 0) + 1;
-    var heard = (r.wrong.length ? r.wrong : r.heard).map(nmo).join(', ');
-    micShow(M.E, r.ok, 'bad', 'Gehört: ' + (heard || 'nichts Klares') + '. Gesucht: ' + M.E.map(nmo).join(' + ') + (M.fails >= 3 ? '. Zu schwer? Tippe ⏭ zum Überspringen' : '. Nochmal!'), 'Falsch');
+    var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
+    var msg = heard ? 'Gehört: ' + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : 'Nicht alles gehört. Es fehlt: ' + (miss || M.E.map(nmo).join(' + '));
+    micShow(M.E, r.ok, 'bad', msg + (M.fails >= 3 ? '. Zu schwer? Tippe ⏭ zum Überspringen' : '. Nochmal!'), 'Falsch');
     M.hide = now + 2600;
   } else if (now > M.hide && M.hide) { M.hide = 0; micShow(M.E, r.ok, '', 'Spiele die leuchtenden Tasten'); }
   else if (!M.hide) { var okc = r.ok.filter(Boolean).length; if (okc) micShow(M.E, r.ok, '', okc + ' von ' + M.E.length + ' erkannt'); }
@@ -935,7 +1140,7 @@ function micStart() {
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function (stream) {
     var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), proc = M.ctx.createScriptProcessor(4096, 1, 1), g = M.ctx.createGain(); g.gain.value = 0;
-    M.an = new window.KTListen.Analyzer(M.sr, 16384); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
+    M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
     M.wpos = 0; M.total = 0;
     proc.onaudioprocess = function (e) {
       var x = e.inputBuffer.getChannelData(0), rl = M.ring.length;
