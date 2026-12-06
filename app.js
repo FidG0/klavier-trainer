@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.1.0';
+var VERSION = '3.2.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -9,6 +9,8 @@ function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 /* ============ Symbole ============ */
 function svg(body, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ' + (extra || '') + '>' + body + '</svg>'; }
 var ICO = {
+  target: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
+  flame: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 2c1 3.5 5 5.6 5 10.6A5 5 0 0 1 7 12.8c0-2 1-3.6 2.2-4.7.2 1.6 1 2.7 2.1 3.2C11 8.5 11 5 12 2z" fill="#ff9a3d"/></svg>',
   logo: '<svg viewBox="0 0 32 32" width="22" height="22"><rect x="7" y="2.5" width="6.5" height="9" rx="2" fill="#ffa24c"/><rect x="18.5" y="5" width="6.5" height="6.5" rx="2" fill="#4db3ff"/><rect x="3.5" y="13" width="25" height="15.5" rx="3.2" fill="#f3f1ec"/><rect x="10" y="13" width="2.6" height="8.5" rx="1" fill="#12151c"/><rect x="15.4" y="13" width="2.6" height="8.5" rx="1" fill="#12151c"/><rect x="20.8" y="13" width="2.6" height="8.5" rx="1" fill="#12151c"/></svg>',
   video: svg('<rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3"/>'),
   folder: svg('<path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
@@ -97,7 +99,7 @@ function openFile(f) {
   v.src = objUrl; v.playbackRate = 1; S.speed = 1;
   S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v4:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
-  $('fname').textContent = prettyName(f.name);
+  $('fname').textContent = prettyName(f.name); S.songId = f.name + ':' + f.size; SEC = []; if (P.active) pracStop(); libAdd(f);
   $('empty').style.display = 'none';
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) { toast('Gespeicherte Noten geladen'); finishNotes(false); }
@@ -403,6 +405,7 @@ function finishNotes(fresh) {
   var fx = fixHands(); if (fx) needF = true;
   if (fresh || needH || needF) { S.notes.forEach(function (n) { n.f = null; }); fingering('L'); fingering('R'); }
   applyView(); updateUI(); dirty();
+  buildSections(); renderTimelineLayer();
 }
 
 /* ============ Töne zu Ereignissen (Akkorde) ============ */
@@ -590,7 +593,7 @@ $('abc').onclick = function () {
 $('clrAB').onclick = function () { S.A = S.B = null; S.loopOn = false; saveSong(); updateUI(); renderTimelineLayer(); };
 v.onplay = v.onpause = v.onseeked = function () { updateUI(); renderTimelineLayer(); dirty(); };
 v.addEventListener('pause', function () { if (M.on) setTimeout(function () { if (v.paused) micResync(); }, 120); });
-v.onloadedmetadata = function () { $('vidbtn').style.display = v.videoWidth ? 'grid' : 'none'; applySettingsUI(); updateUI(); renderTimelineLayer(); dirty(); };
+v.onloadedmetadata = function () { $('vidbtn').style.display = v.videoWidth ? 'grid' : 'none'; $('pracbtn').style.display = 'grid'; applySettingsUI(); updateUI(); renderTimelineLayer(); dirty(); };
 $('vidbtn').onclick = function () { S.set.video = !S.set.video; saveSettings(); applySettingsUI(); };
 
 document.addEventListener('keydown', function (e) {
@@ -647,6 +650,12 @@ function renderTimelineLayer() {
     c.fillStyle = '#45d6a3'; c.fillRect(x - d.dpr, 0, 2 * d.dpr, H);
     c.font = '700 ' + 10 * d.dpr + 'px system-ui'; c.textBaseline = 'top'; c.textAlign = label === 'A' ? 'left' : 'right';
     c.fillText(label, x + (label === 'A' ? 4 : -4) * d.dpr, 3 * d.dpr);
+  }
+  if (SEC.length > 1) {
+    c.fillStyle = 'rgba(255,255,255,.22)';
+    SEC.forEach(function (s, i) { if (i) c.fillRect(s.s / dur * W, 0, Math.max(1, d.dpr), H); });
+    c.font = '700 ' + 9 * d.dpr + 'px system-ui'; c.textBaseline = 'bottom'; c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.45)';
+    SEC.forEach(function (s, i) { var x = s.s / dur * W + 3 * d.dpr, n = Math.max(starsOf(i, 'R'), 0) + starsOf(i, 'L') + starsOf(i, 'B'); c.fillStyle = n >= 6 ? '#ffc25c' : 'rgba(255,255,255,.45)'; c.fillText(String(i + 1), x, H - 2 * d.dpr); });
   }
   if (S.A != null) flag(S.A / dur * W, 'A');
   if (S.B != null) flag(S.B / dur * W, 'B');
@@ -938,6 +947,7 @@ function frame(dt) {
     cx.strokeStyle = 'rgba(255,255,255,.14)'; cx.lineWidth = 1; cx.setLineDash([3, 4]);
     cx.beginPath(); cx.moveTo(gx + GAP / 2 + 0.5, 6); cx.lineTo(gx + GAP / 2 + 0.5, H - 6); cx.stroke(); cx.setLineDash([]);
   }
+  drawFeedback(X, Wd, keyTop, keyH);
   /* Hände */
   if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr);
   else if (S.set.fing) {
@@ -1113,6 +1123,7 @@ function tick(ts) {
     $('tcur').textContent = fmt(v.currentTime); $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
     wake = 120;
   }
+  pracTick(); metroTick(); practiceClock(dt);
   if (parts.length) wake = Math.max(wake, 2);
   if (wake > 0) { wake--; frame(dt); drawTimeline(); }
   requestAnimationFrame(tick);
@@ -1134,12 +1145,13 @@ function nmo(p) { return window.KTNames ? window.KTNames(p).replace('B', 'B').re
 function micShow(E, okf, cls, hear, title) {
   var bar = $('micbar'); bar.style.display = 'flex'; bar.className = 'glass' + (cls ? ' ' + cls : '');
   $('mtitle').textContent = title || 'Spiele jetzt';
-  $('mstat').textContent = '✓ ' + M.ok + '   ✗ ' + M.bad + '   Ton ' + (M.i + 1) + '/' + S.vevents.length;
+  $('mstat').textContent = '✓ ' + M.ok + '   ✗ ' + M.bad + '   Ton ' + (P.active ? (M.i - P.k0 + 1) + '/' + (P.k1 - P.k0 + 1) : (M.i + 1) + '/' + S.vevents.length);
   $('mnotes').innerHTML = E.map(function (p, k) { return '<i' + (okf && okf[k] ? ' class="ok"' : '') + '>' + nmo(p) + '</i>'; }).join('');
   $('mhear').textContent = hear || '';
 }
 function micTarget(k, prevK) {
-  if (k < 0) k = 0; if (k >= S.vevents.length) return micDone();
+  if (k < 0) k = 0; if (k >= S.vevents.length) return P.active ? pracFinish() : micDone();
+  if (P.active && P.mode === 'wait' && k > P.k1) return pracFinish();
   M.fails = 0; M.adv = false; M.i = k; M.E = evPitches(k); M.ses.setTarget(M.E, M.total / M.sr, prevK != null ? evPitches(prevK) : null);
   if (!v.paused) v.pause();
   seekDisp(S.vevents[k].t + 0.015); armStopOff(); updateUI();
@@ -1149,8 +1161,11 @@ function armStopOff() { S.stopAt = null; }
 function micDone() { micShow([], null, 'good', 'Alle Töne geschafft', 'Geschafft!'); toast('Geschafft! ' + M.ok + ' Töne richtig, ' + M.bad + ' Fehlversuche'); M.i = S.vevents.length; }
 function micResync() {
   if (!M.on) return;
+  if (P.active && (P.mode === 'play' || P.flowTo != null)) return;
   var i = evIdx(T()), E = S.vevents, k = (i >= 0 && Math.abs(E[i].t - T()) < 0.06) ? i : i + 1;
-  M.ses.used = -9; M.ses.ons = []; micTarget(Math.min(k, E.length - 1), null);
+  k = Math.min(k, E.length - 1);
+  if (k === M.i && M.E.length && !M.adv && v.paused) return;
+  M.ses.used = -9; M.ses.ons = []; micTarget(k, null);
 }
 function micTick() {
   if (!M.on || !M.an) return;
@@ -1158,18 +1173,21 @@ function micTick() {
   for (var j = 0; j < N; j++) win[j] = M.ring[(st + j) % rl];
   var t = M.total / M.sr, L = M.an.run(win).L, Ls = Float32Array.from(M.an2.run(win.subarray(N - 4096)).L);
   /* Verlauf immer mitschreiben: so erkennt die App, ob ein Ton neu angeschlagen wurde */
+  if (M.live < 0 || t < M.live + 0.7) { M.ses.observe(L, t, Ls); return; }   /* Mikro fährt hoch: das Einschalten ist kein Anschlag */
+  if (P.active && P.mode === 'play') { if (!v.paused && !MET.cnt) followTick(L, Ls, t); else M.ses.observe(L, t, Ls); return; }
   if (!v.paused || !M.E.length || M.i >= S.vevents.length) { M.ses.observe(L, t, Ls); return; }
   if (M.an.track(M.E)) L = M.an.run(win).L;
   var r = M.ses.push(L, t, Ls);
   var now = performance.now();
   if (M.adv) return;
   if (r.status === 'ok') {
-    M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super');
+    M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super'); flashKeys(M.E, true);
     var k = M.i; M.hide = now + 400;
+    if (pracOnOk(k)) return;
     setTimeout(function () { if (M.on && M.i === k) micTarget(k + 1, k); }, 260);
     M.i = k;
   } else if (r.status === 'wrong') {
-    M.bad++; M.fails = (M.fails || 0) + 1;
+    M.bad++; M.fails = (M.fails || 0) + 1; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
     var msg = heard ? 'Gehört: ' + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : 'Nicht alles gehört. Es fehlt: ' + (miss || M.E.map(nmo).join(' + '));
     micShow(M.E, r.ok, 'bad', msg + (M.fails >= 3 ? '. Zu schwer? Tippe ⏭ zum Überspringen' : '. Nochmal!'), 'Falsch');
@@ -1177,7 +1195,7 @@ function micTick() {
   } else if (now > M.hide && M.hide) { M.hide = 0; micShow(M.E, r.ok, '', 'Spiele die leuchtenden Tasten'); }
   else if (!M.hide) { var okc = r.ok.filter(Boolean).length; if (okc) micShow(M.E, r.ok, '', okc + ' von ' + M.E.length + ' erkannt'); }
 }
-function micStart() {
+function micStart(cb) {
   if (S.demo || !S.vevents.length) { toast('Erst ein Video wählen'); return; }
   if (!window.KTListen || !window.KTSession) { toast('Mithören nicht geladen'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Dieses Gerät erlaubt hier kein Mikrofon'); return; }
@@ -1185,9 +1203,11 @@ function micStart() {
     var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), proc = M.ctx.createScriptProcessor(4096, 1, 1), g = M.ctx.createGain(); g.gain.value = 0;
     M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
-    M.wpos = 0; M.total = 0;
+    M.wpos = 0; M.total = 0; M.live = -1;
     proc.onaudioprocess = function (e) {
       var x = e.inputBuffer.getChannelData(0), rl = M.ring.length;
+      /* viele Handys liefern anfangs Stille: erst ab echtem Signal zählt die Zeit zum Einschwingen */
+      if (M.live < 0) { var ss = 0; for (var j0 = 0; j0 < x.length; j0 += 4) ss += x[j0] * x[j0]; if (ss / (x.length / 4) > 1e-11) M.live = M.total / M.sr; }
       for (var j = 0; j < x.length; j++) M.ring[(M.wpos + j) % rl] = x[j];
       M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
       M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); });
@@ -1195,20 +1215,21 @@ function micStart() {
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
     if (M.ctx.state === 'suspended') M.ctx.resume();
     M.on = true; M.ok = 0; M.bad = 0; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60);
-    $('micbtn').classList.add('on'); $('chip').style.display = 'none'; micResync(); updateUI();
-    toast('Mithören an. Spiel die gezeigten Töne');
+    $('micbtn').classList.add('on'); $('chip').style.display = 'none'; updateUI();
+    if (cb) cb(); else { micResync(); toast('Mithören an. Spiel die gezeigten Töne'); }
   }).catch(function (err) {
     var m = (err && err.name) || ''; 
     toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. In der Claude-Vorschau kann es gesperrt sein, in der installierten App geht es.' : 'Mikrofon nicht verfügbar');
   });
 }
 function micStop() {
+  if (P.active) { P.byMic = false; pracStop(); }
   M.on = false; clearInterval(M.timer);
   try { if (M.proc) M.proc.disconnect(); if (M.stream) M.stream.getTracks().forEach(function (t) { t.stop(); }); if (M.ctx) M.ctx.close(); } catch (e) {}
   M.proc = null; M.stream = null; M.ctx = null; M.an = null;
   $('micbar').style.display = 'none'; $('micbtn').classList.remove('on'); applyFocusUI(); updateUI();
 }
-$('micbtn').onclick = function () { if (M.on) micStop(); else micStart(); };
+$('micbtn').onclick = function () { if (P.active) { pracStop(); if (M.on) micStop(); return; } if (M.on) micStop(); else micStart(); };
 
 /* ============ Einstellungen ============ */
 function applySettingsUI() {
@@ -1257,9 +1278,395 @@ $('upd').onclick = function () {
   }).catch(function () { el.textContent = 'Keine Verbindung'; });
 };
 
+/* ============ Üben: Abschnitte, Lernweg, Warten mit Musik, Mitspielen mit Punkten, Metronom ============ */
+var P = { active: false, mode: 'wait', sec: -1, hand: 'B', ev: [], k0: 0, k1: 0, bad: {}, hit: {}, offs: [], flowTo: null, flowK: -1, nextK: 0, open: [], byMic: false, endT: 0, auto: null };
+var PS = { mode: 'wait', flow: true, auto: true, count: true, metro: false, music: false };
+try { var _ps = JSON.parse(localStorage.getItem('kt:pset') || 'null'); if (_ps) for (var _k in _ps) PS[_k] = _ps[_k]; } catch (e) {}
+function savePS() { try { localStorage.setItem('kt:pset', JSON.stringify(PS)); } catch (e) {} }
+var SEC = [];
+/* Abschnitte: an natürlichen Pausen trennen, etwa 8 bis 16 Sekunden lang */
+function buildSections() {
+  SEC = [];
+  if (S.demo || !S.notes.length) return;
+  var on = [];
+  S.notes.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (n) { if (!on.length || n.s - on[on.length - 1] > 0.03) on.push(n.s); });
+  var lastEnd = 0; S.notes.forEach(function (n) { lastEnd = Math.max(lastEnd, n.e); });
+  var starts = [on[0]], cs = 0;
+  for (var i = 1; i < on.length; i++) {
+    var dur = on[i] - on[cs], gap = on[i] - on[i - 1];
+    if (dur >= 8 && gap >= 0.5) { starts.push(on[i]); cs = i; continue; }
+    if (dur >= 16) {
+      var bj = -1, bg = -1;
+      for (var j = cs + 1; j <= i; j++) { var dj = on[j] - on[cs]; if (dj >= 7 && dj <= 16) { var gj = on[j] - on[j - 1]; if (gj > bg) { bg = gj; bj = j; } } }
+      if (bj < 0) bj = i;
+      starts.push(on[bj]); cs = bj; i = bj;
+    }
+  }
+  if (starts.length > 1 && lastEnd - starts[starts.length - 1] < 4) starts.pop();
+  for (i = 0; i < starts.length; i++) {
+    var s0 = Math.max(0, starts[i] - (i === 0 ? 0.6 : 0.25)), e0 = i + 1 < starts.length ? starts[i + 1] - 0.25 : lastEnd + 0.4;
+    SEC.push({ i: i, s: s0, e: e0 });
+  }
+}
+/* Fortschritt je Stück: Sterne je Abschnitt und Hand */
+function progKey() { return 'kt:prog:' + (S.songId || S.key || 'x'); }
+function getProg() { try { var p = JSON.parse(localStorage.getItem(progKey()) || 'null'); if (p && p.n === SEC.length) return p; } catch (e) {} return { n: SEC.length, st: {} }; }
+function setStars(sec, hand, stars) {
+  var p = getProg(), k = (sec < 0 ? 'all' : sec) + hand;
+  if ((p.st[k] || 0) < stars) p.st[k] = stars;
+  try { localStorage.setItem(progKey(), JSON.stringify(p)); } catch (e) {}
+  libTouch();
+}
+function starsOf(sec, hand) { return getProg().st[(sec < 0 ? 'all' : sec) + hand] || 0; }
+function starStr(n) { return '<b class="st">' + '★★★'.slice(0, n) + '</b><b class="st0">' + '★★★'.slice(0, 3 - n) + '</b>'; }
+var STEPS = ['R', 'L', 'B'], HN = { R: 'Rechte Hand', L: 'Linke Hand', B: 'Beide Hände' }, HS = { R: 'Rechts', L: 'Links', B: 'Beide' };
+function nextStep(sec, hand) {
+  var i = STEPS.indexOf(hand);
+  if (sec < 0) return null;
+  if (i < 2) return { sec: sec, hand: STEPS[i + 1] };
+  if (sec + 1 < SEC.length) return { sec: sec + 1, hand: 'R' };
+  return { sec: -1, hand: 'B' };
+}
+function firstOpenStep() {
+  for (var i = 0; i < SEC.length; i++) for (var j = 0; j < 3; j++) if (starsOf(i, STEPS[j]) < 2) return { sec: i, hand: STEPS[j] };
+  return { sec: -1, hand: 'B' };
+}
+function secName(sec) { return sec < 0 ? 'Ganzes Stück' : 'Teil ' + (sec + 1); }
+
+/* ---- Tempo-Raster für Einzähler und Metronom ---- */
+function beatGrid() {
+  if (S._beat && S._beat.n === S.notes.length) return S._beat;
+  var on = []; S.notes.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (n) { if (!on.length || n.s - on[on.length - 1] > 0.04) on.push(n.s); });
+  var res = { n: S.notes.length, p: 0.5, ph: 0 };
+  if (on.length >= 8) {
+    var T0 = on[on.length - 1] + 1, nb = Math.ceil(T0 / 0.01) + 2, a = new Float32Array(nb);
+    on.forEach(function (t) { var i = Math.round(t / 0.01); a[i] += 1; if (i > 0) a[i - 1] += 0.5; if (i + 1 < nb) a[i + 1] += 0.5; });
+    var best = 0, bl = 50;
+    for (var lag = 25; lag <= 150; lag++) {
+      var s = 0; for (var i = 0; i + lag < nb; i++) if (a[i]) s += a[i] * a[i + lag];
+      var lp = Math.log(lag * 0.01 / 0.6) / Math.LN2, w = Math.exp(-0.5 * (lp / 0.75) * (lp / 0.75)), sc = s * w;
+      if (sc > best) { best = sc; bl = lag; }
+    }
+    res.p = bl * 0.01;
+    var bp = 0, bs = -1;
+    for (var ph = 0; ph < res.p; ph += 0.01) {
+      var s2 = 0; on.forEach(function (t) { var d = ((t - ph) % res.p + res.p) % res.p; d = Math.min(d, res.p - d); s2 += Math.exp(-d * d / (2 * 0.03 * 0.03)); });
+      if (s2 > bs) { bs = s2; bp = ph; }
+    }
+    res.ph = bp;
+  }
+  S._beat = res; return res;
+}
+var MET = { ctx: null, last: -1, buf: null, cnt: false };
+function metCtx() {
+  if (!MET.ctx) { var AC = window.AudioContext || window.webkitAudioContext; MET.ctx = new AC(); }
+  if (MET.ctx.state === 'suspended') MET.ctx.resume();
+  if (!MET.buf) {
+    var sr = MET.ctx.sampleRate, n = Math.round(sr * 0.035), b = MET.ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.005));
+    MET.buf = b;
+  }
+  return MET.ctx;
+}
+/* Klick ohne Tonhöhe (Rauschen), damit das Mithören ihn nicht für eine Note hält */
+function clickAt(when, acc) {
+  var c = metCtx(), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = MET.buf; f.type = 'bandpass'; f.frequency.value = acc ? 3400 : 2400; f.Q.value = 0.9; g.gain.value = acc ? 1.0 : 0.6;
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(Math.max(c.currentTime, when));
+}
+function countIn(cb) {
+  var g = beatGrid(), sp = S.speed || 1, pr = clamp(g.p / sp, 0.35, 1.4), c = metCtx(), t0 = c.currentTime + 0.15, el = $('cnt');
+  for (var i = 0; i < 4; i++) clickAt(t0 + i * pr, i === 0);
+  MET.cnt = true;
+  for (i = 0; i < 4; i++) (function (i) { setTimeout(function () { el.textContent = String(4 - i); el.style.display = 'flex'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }, (0.15 + i * pr) * 1000); })(i);
+  setTimeout(function () { el.style.display = 'none'; MET.cnt = false; cb(); }, (0.15 + 4 * pr) * 1000);
+}
+function metroTick() {
+  var on = (PS.metro && !v.paused) || false;
+  if (!on) { MET.last = T(); return; }
+  var g = beatGrid(), sp = S.speed || 1, tv = T(), c = metCtx();
+  if (tv < MET.last - 0.05 || tv - MET.last > 1) MET.last = tv;
+  var k = Math.ceil((MET.last + 0.001 - g.ph) / g.p);
+  for (; ; k++) {
+    var tb = g.ph + k * g.p; if (tb > tv + 0.3 * sp) break;
+    if (tb > MET.last) { clickAt(c.currentTime + (tb - tv) / sp, k % 4 === 0); MET.last = tb; }
+  }
+}
+
+/* ---- Rückmeldung auf den Tasten: grün richtig, rot falsch ---- */
+var FB = [];
+function flashKeys(ps, ok, dur) { var t = performance.now() / 1000; ps.forEach(function (p) { FB.push({ p: p, ok: ok, t0: t, t1: t + (dur || (ok ? 0.5 : 0.9)) }); }); dirty(); }
+function drawFeedback(X, Wd, keyTop, keyH) {
+  var now = performance.now() / 1000; FB = FB.filter(function (f) { return f.t1 > now; });
+  FB.forEach(function (f) {
+    var x = X(f.p), w = Wd(f.p); if (x < -w || x > cv.clientWidth + w) return;
+    var a = 1 - (now - f.t0) / (f.t1 - f.t0), col = f.ok ? '61,220,151' : '255,92,110', h = isBlack[f.p] ? keyH * 0.62 : keyH;
+    cx.save(); cx.globalAlpha = Math.max(0, a) * 0.85; cx.shadowColor = 'rgba(' + col + ',1)'; cx.shadowBlur = 18;
+    cx.fillStyle = 'rgba(' + col + ',.75)'; cx.fillRect(x + 1, keyTop + 1, w - 2, h - 2); cx.restore();
+  });
+  if (FB.length) wake = Math.max(wake, 2);
+}
+
+/* ---- Übung starten / beenden ---- */
+function pracStart(sec, hand, mode) {
+  if (S.demo || !S.notes.length) { toast('Erst ein Video wählen'); return; }
+  if (!SEC.length) buildSections();
+  hideRes(); $('psheet').style.display = 'none';
+  P.sec = sec; P.hand = hand; P.mode = mode; PS.mode = mode; savePS();
+  if (S.focus !== hand) setFocus(hand);
+  var A = sec >= 0 && SEC[sec] ? SEC[sec].s : 0, B = sec >= 0 && SEC[sec] ? SEC[sec].e : (v.duration || 1e9);
+  S.A = A; S.B = B; S.loopOn = mode === 'watch'; renderTimelineLayer();
+  var E = S.vevents, k0 = -1, k1 = -1;
+  for (var i = 0; i < E.length; i++) if (E[i].t >= A - 0.01 && E[i].t < B) { if (k0 < 0) k0 = i; k1 = i; }
+  if (k0 < 0) { toast(HN[hand] + ' spielt in ' + secName(sec) + ' nichts'); return; }
+  P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
+  P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
+  clearTimeout(P.auto); P.auto = null;
+  $('pracbtn').classList.add('on'); updateUI();
+  if (mode === 'watch') {
+    v.muted = false; seekDisp(A);
+    play();
+    toast(secName(sec) + ' · ' + HN[hand] + ': läuft in Schleife');
+    return;
+  }
+  var begin = function () {
+    if (mode === 'wait') {
+      v.muted = false; v.pause();
+      toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');
+      micTarget(k0, null);
+    } else {
+      /* Musik nur auf Wunsch (mit Kopfhörern), sonst hört das Mikro die Lautsprecher mit */
+      v.muted = !PS.music; v.pause();
+      var lead = Math.max(0.6, Math.min(2, beatGrid().p * 2));
+      seekDisp(Math.max(0, P.ev[0].t - lead * (S.speed || 1)));
+      M.E = []; $('micbar').style.display = 'none';
+      var go2 = function () { P.nextK = 0; P.open = []; var p = v.play(); if (p && p.catch) p.catch(function () {}); };
+      if (PS.count) countIn(go2); else go2();
+    }
+  };
+  if (!M.on) { P.byMic = true; micStart(begin); } else begin();
+}
+function pracStop() {
+  if (!P.active) return;
+  P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null;
+  v.muted = false; S.loopOn = false; hideRes(); $('pracbtn').classList.remove('on');
+  if (P.byMic && M.on) micStop(); P.byMic = false;
+  updateUI(); renderTimelineLayer();
+}
+/* Warte-Modus mit Musik: nach dem richtigen Ton läuft das Video bis kurz vor den nächsten Ton */
+function pracFlow(k) {
+  var E = S.vevents; if (!E[k]) return;
+  var to = E[k].t - 0.05;
+  if (to - T() < 0.12) { micTarget(k, k - 1); return; }
+  P.flowTo = to; P.flowK = k; M.E = []; M.adv = false;
+  $('micbar').style.display = 'flex'; micShow([], null, 'good', 'Richtig. Hör zu …', 'Super');
+  var p = v.play(); if (p && p.catch) p.catch(function () {});
+}
+function pracOnOk(k) {
+  if (!P.active || P.mode !== 'wait') return false;
+  if (!P.bad[k]) P.hit[k] = true;
+  if (k >= P.k1) { setTimeout(pracFinish, 380); return true; }
+  if (PS.flow) { setTimeout(function () { if (P.active) pracFlow(k + 1); }, 160); return true; }
+  return false;
+}
+function pracOnWrong(k) { if (P.active && P.mode === 'wait') P.bad[k] = true; }
+/* Mitspielen: jedes Ereignis hat ein Zeitfenster; getroffen, wenn alle Töne darin neu angeschlagen werden */
+function followTick(L, Ls, tm) {
+  var tv = T(), sp = S.speed || 1;
+  /* Fenster je Ton: höchstens bis zur Mitte zum vorigen/nächsten gleichen Ton, sonst landet ein Anschlag beim falschen Ton */
+  function same(a, b) { for (var i = 0; i < a.ps.length; i++) if (b.ps.indexOf(a.ps[i]) >= 0) return true; return false; }
+  function win(j) {
+    var e = P.ev[j]; if (e.w0 != null) return e;
+    var lo = e.t - 0.24 * sp, hi = e.t + 0.42 * sp, i;
+    for (i = j - 1; i >= 0 && P.ev[i].t > lo - 0.5; i--) if (same(e, P.ev[i])) { lo = Math.max(lo, (e.t + P.ev[i].t) / 2); break; }
+    for (i = j + 1; i < P.ev.length && P.ev[i].t < hi + 0.5; i++) if (same(e, P.ev[i])) { hi = Math.min(hi, Math.max(e.t + 0.06 * sp, (e.t + P.ev[i].t) / 2)); break; }
+    e.w0 = lo; e.w1 = hi; return e;
+  }
+  while (P.nextK < P.ev.length && win(P.nextK).w0 <= tv) {
+    /* pre 0: der Vergleich beginnt erst beim Öffnen, sonst zählt das Ausklingen des vorigen gleichen Tons als Anschlag */
+    var e = P.ev[P.nextK], s = new window.KTSession({ pre: 0, fast: true });
+    s.hist = M.ses.hist.slice(); s.setTarget(e.ps, tm, P.nextK > 0 ? P.ev[P.nextK - 1].ps : null);
+    P.open.push({ j: P.nextK, e: e, ses: s, close: e.w1 });
+    P.nextK++;
+  }
+  M.ses.observe(L, tm, Ls);
+  P.open = P.open.filter(function (o) {
+    var r = o.ses.push(L, tm, Ls);
+    if (r.status === 'ok') {
+      var ats = Object.keys(o.ses.at || {}).map(function (q) { return o.ses.at[q]; }), ta = ats.length ? Math.min.apply(null, ats) : tm;
+      /* genauer Zeitpunkt: der letzte Anschlag (10-ms-Raster) kurz vor der Erkennung */
+      var on = M.ses.ons, tOn = ta - 0.06;
+      for (var q2 = on.length - 1; q2 >= 0; q2--) if (on[q2] <= ta + 0.01 && on[q2] >= ta - 0.16) { tOn = on[q2]; break; }
+      var off = (tv - (tm - tOn + (M.lat || 0.03)) * sp - o.e.t) / sp;   /* Sekunden, + = zu spät */
+      P.hit[o.j] = true; P.offs.push(off); flashKeys(o.e.ps, true);
+      timingChip(off);
+      return false;
+    }
+    if (tv > o.close) { P.bad[o.j] = true; flashKeys(o.e.ps, false, 0.6); return false; }
+    return true;
+  });
+}
+function timingChip(off) {
+  var el = $('tchip'), txt = Math.abs(off) <= 0.12 ? 'Perfekt' : off < 0 ? 'Zu früh' : 'Zu spät';
+  el.textContent = txt; el.className = 'glass ' + (Math.abs(off) <= 0.12 ? 'good' : 'meh'); el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, 650);
+}
+function pracTick() {
+  if (!P.active) return;
+  if (P.flowTo != null && !v.paused && T() >= P.flowTo) { var k = P.flowK; P.flowTo = null; v.pause(); seekDisp(S.vevents[k].t + 0.015); micTarget(k, k - 1); }
+  if (P.mode === 'play' && !v.paused && T() >= S.B - 0.02 && P.nextK >= P.ev.length) {
+    v.pause(); P.open.forEach(function (o) { P.bad[o.j] = true; }); P.open = []; pracFinish();
+  }
+}
+function pracFinish() {
+  if (!P.active) return;
+  v.pause(); P.flowTo = null; M.E = []; $('micbar').style.display = 'none';
+  var n = P.ev.length, good = 0;
+  for (var j = 0; j < n; j++) { var k = P.mode === 'play' ? j : P.ev[j].k; if (P.hit[k]) good++; }
+  var pct = n ? good / n : 0, stars = pct >= 0.95 ? 3 : pct >= 0.8 ? 2 : pct >= 0.5 ? 1 : 0;
+  setStars(P.sec, P.hand, stars);
+  var det = P.mode === 'play' ? good + ' von ' + n + ' Tönen im Takt getroffen' : good + ' von ' + n + ' Tönen beim ersten Versuch richtig';
+  var det2 = '';
+  if (P.mode === 'play' && P.offs.length) {
+    var early = P.offs.filter(function (o) { return o < -0.12; }).length, late = P.offs.filter(function (o) { return o > 0.12; }).length;
+    det2 = 'Timing: ' + (P.offs.length - early - late) + ' genau, ' + early + ' zu früh, ' + late + ' zu spät';
+  }
+  var sp = S.speed || 1, tempoMsg = '';
+  if (P.mode === 'play' && PS.auto) {
+    var ns = sp;
+    if (pct >= 0.9) ns = Math.min(1, Math.round((sp + 0.05) * 100) / 100); else if (pct < 0.6) ns = Math.max(0.3, Math.round((sp - 0.05) * 100) / 100);
+    if (ns !== sp) { S.speed = ns; v.playbackRate = ns; syncSpeedUI(); tempoMsg = 'Tempo jetzt ' + Math.round(ns * 100) + ' %'; }
+    else tempoMsg = 'Tempo ' + Math.round(sp * 100) + ' %';
+  } else if (P.mode === 'play') tempoMsg = 'Tempo ' + Math.round(sp * 100) + ' %';
+  showRes({ title: secName(P.sec) + ' · ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '' });
+}
+function showRes(r) {
+  $('rtitle').textContent = r.title; $('rstars').innerHTML = starStr(r.stars); $('rpct').textContent = r.pct + ' %';
+  $('rdet').textContent = r.det; $('rdet2').textContent = r.det2 || ''; $('rdet3').textContent = r.det3 || '';
+  var nx = r.stars >= 2 ? nextStep(P.sec, P.hand) : null;
+  $('rnext').textContent = nx ? 'Weiter: ' + secName(nx.sec) + ' · ' + HS[nx.hand] : 'Nochmal üben';
+  $('rnext').dataset.mode = nx ? 'next' : 'again';
+  $('rmsg').textContent = r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
+  $('resc').style.display = 'flex';
+  /* Mitspielen mit Auto-Tempo: nach kurzer Pause automatisch weiter, Hände bleiben auf den Tasten */
+  if (P.mode === 'play' && PS.auto) {
+    var left = 4, b = $('ragain'); b.textContent = 'Nochmal (' + left + ')';
+    clearInterval(P.auto); P.auto = setInterval(function () { left--; if (left <= 0) { clearInterval(P.auto); P.auto = null; pracStart(P.sec, P.hand, P.mode); } else b.textContent = 'Nochmal (' + left + ')'; }, 1000);
+  } else $('ragain').textContent = 'Nochmal';
+}
+function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
+$('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode); };
+$('rnext').onclick = function () {
+  hideRes();
+  if (this.dataset.mode === 'next') { var nx = nextStep(P.sec, P.hand); if (nx) { pracStart(nx.sec, nx.hand, P.mode); return; } }
+  pracStart(P.sec, P.hand, P.mode);
+};
+$('rdone').onclick = function () { pracStop(); openPractice(); };
+
+/* ---- Übungs-Blatt ---- */
+function openPractice() {
+  if (S.demo) { toast('Erst ein Video wählen'); return; }
+  if (!SEC.length) buildSections();
+  var h = '', st = streakInfo();
+  $('pstat').innerHTML = '<span class="flame">' + ICO.flame + '</span>' + (st.days ? st.days + (st.days === 1 ? ' Tag' : ' Tage') + ' in Folge · heute ' + st.today + ' min' : st.today ? 'Heute ' + st.today + ' min geübt' : 'Heute noch nicht geübt. Ab 1 Minute zählt der Tag.');
+  var tEl = $('toast'); if (tEl) tEl.style.display = 'none';
+  ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) b.classList.toggle('on', PS.mode === m); });
+  $('pflow').classList.toggle('on', PS.flow); $('pauto').classList.toggle('on', PS.auto); $('pcount').classList.toggle('on', PS.count); $('pmetro').classList.toggle('on', PS.metro); $('pmusic').classList.toggle('on', PS.music);
+  $('rowflow').style.display = PS.mode === 'wait' ? '' : 'none'; $('rowauto').style.display = PS.mode === 'play' ? '' : 'none'; $('rowmusic').style.display = PS.mode === 'play' ? '' : 'none'; $('rowcount').style.display = PS.mode === 'watch' ? 'none' : '';
+  var tot = 0, got = 0;
+  SEC.forEach(function (s, i) {
+    h += '<div class="prow"><div class="pl"><b>Teil ' + (i + 1) + '</b><small>' + fmt(s.s, 0) + ' – ' + fmt(s.e, 0) + '</small></div><div class="ps">';
+    STEPS.forEach(function (hd) { var n = starsOf(i, hd); tot += 3; got += n; h += '<button class="stp' + (n >= 2 ? ' done' : '') + '" data-s="' + i + '" data-h="' + hd + '"><span>' + HS[hd] + '</span>' + starStr(n) + '</button>'; });
+    h += '</div></div>';
+  });
+  var nAll = starsOf(-1, 'B');
+  h += '<div class="prow all"><div class="pl"><b>Ganzes Stück</b><small>Beide Hände</small></div><div class="ps"><button class="stp wide' + (nAll >= 2 ? ' done' : '') + '" data-s="-1" data-h="B"><span>Durchspielen</span>' + starStr(nAll) + '</button></div></div>';
+  $('plist').innerHTML = h;
+  $('pprog').style.width = (tot ? Math.round(got / tot * 100) : 0) + '%'; $('pprogt').textContent = got + ' von ' + tot + ' Sternen';
+  var fo = firstOpenStep(); $('pgo').textContent = 'Weiter lernen: ' + secName(fo.sec) + ' · ' + HS[fo.hand]; $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
+  Array.prototype.forEach.call(document.querySelectorAll('#plist .stp'), function (b) { b.onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); }; });
+  $('psheet').style.display = 'block';
+}
+$('pracbtn').onclick = function () { if (P.active) { pracStop(); } openPractice(); };
+$('pgo').onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); };
+$('psheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
+Array.prototype.forEach.call(document.querySelectorAll('#pmodes button'), function (b) { b.onclick = function () { PS.mode = this.dataset.m; savePS(); openPractice(); }; });
+[['pflow', 'flow'], ['pauto', 'auto'], ['pcount', 'count'], ['pmetro', 'metro'], ['pmusic', 'music']].forEach(function (q) { $(q[0]).onclick = function () { PS[q[1]] = !PS[q[1]]; savePS(); this.classList.toggle('on', PS[q[1]]); }; });
+
+/* ---- Übungszeit und Serie ---- */
+var PT = { acc: 0, last: 0 };
+function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function getDays() { try { return JSON.parse(localStorage.getItem('kt:days') || '{}'); } catch (e) { return {}; } }
+function practiceClock(dt) {
+  var active = !S.demo && (!v.paused || (M.on && P.active));
+  if (!active) return;
+  PT.acc += dt;
+  if (PT.acc >= 10) { var d = getDays(), k = dayKey(); d[k] = (d[k] || 0) + PT.acc; PT.acc = 0; try { localStorage.setItem('kt:days', JSON.stringify(d)); } catch (e) {} }
+}
+function streakInfo() {
+  var d = getDays(), n = 0, day = new Date(), today = Math.round((d[dayKey()] || 0) / 60);
+  if ((d[dayKey(day)] || 0) < 60) day.setDate(day.getDate() - 1);
+  while ((d[dayKey(day)] || 0) >= 60) { n++; day.setDate(day.getDate() - 1); }
+  return { days: n, today: today };
+}
+
+/* ============ Bibliothek: Videos bleiben im Handy gespeichert ============ */
+var LIB = { db: null };
+function libDB() {
+  return new Promise(function (res, rej) {
+    if (LIB.db) { res(LIB.db); return; }
+    if (!window.indexedDB) { rej(new Error('no idb')); return; }
+    var r = indexedDB.open('kt-lib', 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore('v'); };
+    r.onsuccess = function () { LIB.db = r.result; res(LIB.db); };
+    r.onerror = function () { rej(r.error); };
+  });
+}
+function libList() { try { return JSON.parse(localStorage.getItem('kt:lib') || '[]'); } catch (e) { return []; } }
+function libSave(L) { try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) {} }
+function libAdd(file) {
+  var id = S.songId, L = libList().filter(function (x) { return x.id !== id; });
+  L.unshift({ id: id, name: prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), got: 0, tot: 0, saved: false });
+  libSave(L);
+  if (file.size < 600e6) libDB().then(function (db) {
+    return new Promise(function (res, rej) { var tx = db.transaction('v', 'readwrite'); tx.objectStore('v').put(file, id); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; });
+  }).then(function () { var L2 = libList(), it = L2.filter(function (x) { return x.id === id; })[0]; if (it) { it.saved = true; libSave(L2); } }).catch(function () {});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+}
+function libTouch() {
+  var L = libList(), it = L.filter(function (x) { return x.id === S.songId; })[0]; if (!it) return;
+  var p = getProg(), got = 0; Object.keys(p.st).forEach(function (k) { if (k !== 'allB') got += p.st[k]; });
+  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * 3; libSave(L);
+}
+function libOpen(id) {
+  var it = libList().filter(function (x) { return x.id === id; })[0];
+  libDB().then(function (db) { return new Promise(function (res, rej) { var r = db.transaction('v').objectStore('v').get(id); r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); })
+    .then(function (f) { if (!f) throw new Error('weg'); var file = f instanceof File ? f : new File([f], (it && it.file) || 'video.mp4', { type: (it && it.type) || 'video/mp4' }); openFile(file); })
+    .catch(function () { toast('Dieses Video ist nicht mehr gespeichert. Bitte neu wählen.'); $('file').click(); });
+}
+function libRemove(id) {
+  libSave(libList().filter(function (x) { return x.id !== id; }));
+  libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
+  renderLib();
+}
+function renderLib() {
+  var L = libList(), box = $('lib'), st = streakInfo();
+  $('streak').innerHTML = st.days ? '<span class="flame">' + ICO.flame + '</span>' + st.days + (st.days === 1 ? ' Tag' : ' Tage') + ' in Folge geübt' : '';
+  if (!L.length) { box.style.display = 'none'; $('cards').style.display = ''; return; }
+  $('cards').style.display = 'none'; box.style.display = 'block';
+  box.innerHTML = '<h4>Deine Stücke</h4>' + L.slice(0, 5).map(function (it) {
+    var pct = it.tot ? Math.round(it.got / it.tot * 100) : 0;
+    return '<div class="lit" data-id="' + encodeURIComponent(it.id) + '"><div class="lt"><b>' + it.name.replace(/</g, '&lt;') + '</b><small>' + (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt') + (it.saved ? '' : ' · nicht gespeichert') + '</small><i class="lb"><i style="width:' + pct + '%"></i></i></div><button class="lx" aria-label="Entfernen">×</button></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.lit'), function (el) {
+    var id = decodeURIComponent(el.dataset.id);
+    el.onclick = function (e) { if (e.target.classList.contains('lx')) { e.stopPropagation(); libRemove(id); return; } libOpen(id); };
+  });
+}
+
 /* ============ Start ============ */
 S.notes = makeDemo(); finishNotes(true);
-applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI();
+applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI(); renderLib();
 requestAnimationFrame(tick);
-window.__kt = { fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
+window.__kt = { P: P, SEC: function () { return SEC; }, pracStart: pracStart, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
 })();

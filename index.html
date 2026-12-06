@@ -153,6 +153,52 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
   #toast{top:calc(12px + env(safe-area-inset-top))}
   #micbar{left:6px;right:6px;top:6px}
 }
+
+/* Üben */
+#psheet{position:fixed;inset:0;z-index:31;display:none;background:rgba(2,3,6,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#psheet .p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#171c2b,#0f1320);border-radius:24px 24px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:640px;margin:0 auto}
+#psheet .grab{width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:6px auto 10px}
+#psheet h3{margin:0 0 2px;font-size:21px}
+#psheet h4{margin:16px 0 8px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)}
+#pstat,#streak{display:flex;align-items:center;gap:6px;color:#ffd8a8;font-size:13px;font-weight:600;min-height:18px}
+.flame{display:inline-flex}
+.pbar{height:8px;border-radius:5px;background:rgba(255,255,255,.08);margin:10px 0 4px;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc25c,#ff8a3d);border-radius:5px;transition:width .4s}
+#pprogt{font-size:12px;color:var(--mut)}
+.seg2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg2 button{border:1px solid var(--line);background:var(--glass);color:var(--tx);border-radius:14px;padding:10px 6px;text-align:center;font:inherit;cursor:pointer}
+.seg2 button b{display:block;font-size:14px}.seg2 button small{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+.seg2 button.on{background:linear-gradient(135deg,#ffc25c,#ff8a3d);border-color:transparent;color:#1a1305}.seg2 button.on small{color:#4a3213}
+.prow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.prow .pl{flex:0 0 64px}.prow .pl b{display:block;font-size:14px}.prow .pl small{font-size:11px;color:var(--mut)}
+.prow.all .pl{flex-basis:96px}
+.ps{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stp{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--tx);border-radius:12px;padding:6px 4px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
+.stp span{font-size:12px;font-weight:700}.stp.done{border-color:rgba(255,194,92,.5);background:rgba(255,194,92,.1)}
+.stp.wide{grid-column:1/4}
+.st{color:#ffc25c;font-size:13px;letter-spacing:1px}.st0{color:rgba(255,255,255,.22);font-size:13px;letter-spacing:1px}
+.cta{width:100%;height:52px;margin-top:16px;border:0;border-radius:16px;background:linear-gradient(135deg,#ffc25c,#ff8a3d);color:#1a1305;font:800 16px system-ui;cursor:pointer;box-shadow:0 10px 28px rgba(255,138,61,.35)}
+#resc{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;background:rgba(2,3,6,.6);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);padding:20px}
+.rcard{width:min(360px,100%);background:linear-gradient(180deg,#1b2133,#11162a);border:1px solid var(--line);border-radius:24px;padding:22px 20px 14px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#rtitle{font-size:13px;color:var(--mut);font-weight:600}
+#rstars{font-size:40px;margin:6px 0 0;line-height:1}#rstars .st,#rstars .st0{font-size:40px;letter-spacing:4px}
+#rpct{font-size:34px;font-weight:800;margin-top:6px}
+#rmsg{font-size:15px;font-weight:700;margin-top:2px}
+#rdet,#rdet2,#rdet3{font-size:13px;color:var(--mut);margin-top:6px}
+.rbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:16px}.rbtns .cta{margin:0;height:48px;font-size:14px}
+.ghost{height:48px;border-radius:16px;border:1px solid var(--line);background:var(--glass);color:var(--tx);font:700 14px system-ui;cursor:pointer}
+.link{margin-top:10px;background:none;border:0;color:var(--mut);font:600 14px system-ui;padding:8px 16px;cursor:pointer}
+#cnt{position:absolute;inset:0;z-index:7;display:none;align-items:center;justify-content:center;font:900 96px system-ui;color:#fff;text-shadow:0 0 30px rgba(255,194,92,.9);pointer-events:none}
+#cnt.pop{animation:cpop .5s ease-out}
+@keyframes cpop{from{transform:scale(1.5);opacity:.3}to{transform:scale(1);opacity:1}}
+#tchip{position:absolute;left:50%;top:38%;transform:translateX(-50%);z-index:6;display:none;padding:6px 14px;border-radius:14px;font:800 15px system-ui;pointer-events:none}
+#tchip.good{color:#6ff0c4;border-color:rgba(111,240,196,.6)}#tchip.meh{color:#ffc25c;border-color:rgba(255,194,92,.6)}
+#pracbtn.on{background:linear-gradient(135deg,#ffc25c,#ff8a3d);color:#1a1305}
+#lib{display:none;margin:0 0 12px}#lib h4{margin:6px 0 8px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)}
+.lit{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line);margin-bottom:8px;cursor:pointer}
+.lit .lt{flex:1;min-width:0}.lit b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lit small{font-size:12px;color:var(--mut)}
+.lb{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}.lb i{display:block;height:100%;background:linear-gradient(90deg,#ffc25c,#ff8a3d)}
+.lx{width:32px;height:32px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:var(--mut);font-size:18px;cursor:pointer}
+#streak{margin:0 0 10px}
 /* Einstellungen */
 #sheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(2,3,6,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 #sheet .p{position:absolute;left:0;right:0;bottom:0;max-height:90dvh;overflow:auto;background:linear-gradient(180deg,#171c2b,#0f1320);border-radius:24px 24px 0 0;padding:8px 18px calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:600px;margin:0 auto}
@@ -179,6 +225,7 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
       <div><b>Klavier Trainer</b><span id="fname">Noten sehen, Tempo steuern, üben</span></div>
     </div>
     <div class="acts">
+      <button class="ib glass" id="pracbtn" title="Üben: Abschnitte, Lernweg, Mitspielen" data-i="target" style="display:none"></button>
       <button class="ib glass" id="vidbtn" title="Video zeigen" data-i="video" style="display:none"></button>
       <label class="ib glass" title="Video wählen" data-i="folder"><input id="file" type="file" accept="video/*,audio/*" hidden></label>
       <button class="ib glass" id="setbtn" title="Einstellungen" data-i="sliders"></button>
@@ -196,12 +243,16 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
   <main id="stagewrap">
     <canvas id="stage"></canvas>
     <div id="chip" class="glass"><i></i><span></span></div>
+    <div id="cnt"></div>
+    <div id="tchip" class="glass"></div>
     <div id="micbar" class="glass"><div class="mrow"><b id="mtitle">Spiele jetzt</b><span id="mstat"></span></div><div id="mnotes"></div><div id="mhear"></div></div>
     <div id="empty"><div class="box">
       <div class="logo2"><svg width="34" height="34" viewBox="0 0 24 24" fill="#1A1305" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8 5v8M12 5v8M16 5v8" stroke="#FFB547" stroke-width="1.6"/></svg></div>
       <h2>Klavier lernen,<br>Ton für Ton.</h2>
       <p>Wähle ein Piano-Video. Die App zeigt dir jede Taste und jede Hand und hört mit, ob du richtig spielst.</p>
-      <div class="cards">
+      <div id="streak"></div>
+      <div id="lib"></div>
+      <div class="cards" id="cards">
         <div class="card2"><i data-i="folder"></i><div><b>Video wählen</b><span>Aus deiner Galerie</span></div></div>
         <div class="card2"><i data-i="mic"></i><div><b>Mithören</b><span>Ich höre dir zu und springe weiter</span></div></div>
       </div>
@@ -260,6 +311,35 @@ body{background:radial-gradient(1100px 620px at 50% -12%,#1b2540 0%,#0b0e16 58%,
   <div class="set"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0"></div>
   <h4>App</h4>
   <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen</small></label><button class="mini" id="upd">Prüfen</button></div>
+</div></div>
+<div id="psheet"><div class="p">
+  <div class="grab"></div>
+  <h3>Üben</h3>
+  <div id="pstat"></div>
+  <div class="pbar"><i id="pprog"></i></div><div id="pprogt"></div>
+  <h4>Modus</h4>
+  <div class="seg2" id="pmodes">
+    <button data-m="wait"><b>Warten</b><small>Wartet auf deinen Ton</small></button>
+    <button data-m="play"><b>Mitspielen</b><small>Im Takt, mit Punkten</small></button>
+    <button data-m="watch"><b>Ansehen</b><small>Schleife ohne Mikro</small></button>
+  </div>
+  <div class="set" id="rowflow"><label>Musik zwischen den Tönen<small>Wie bei flowkey: das Video spielt weiter bis zum nächsten Ton</small></label><button class="sw" id="pflow"></button></div>
+  <div class="set" id="rowauto"><label>Auto-Tempo<small>Schneller, wenn es klappt, langsamer, wenn nicht</small></label><button class="sw" id="pauto"></button></div>
+  <div class="set" id="rowmusic"><label>Musik mitspielen<small>Nur mit Kopfhörern, sonst hört das Mikro die Musik mit</small></label><button class="sw" id="pmusic"></button></div>
+  <div class="set" id="rowcount"><label>Einzählen<small>4 Klicks vor dem Start</small></label><button class="sw" id="pcount"></button></div>
+  <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="pmetro"></button></div>
+  <h4>Lernweg</h4>
+  <div id="plist"></div>
+  <button class="cta" id="pgo">Weiter lernen</button>
+</div></div>
+<div id="resc"><div class="rcard">
+  <div id="rtitle"></div>
+  <div id="rstars"></div>
+  <div id="rpct"></div>
+  <div id="rmsg"></div>
+  <div id="rdet"></div><div id="rdet2"></div><div id="rdet3"></div>
+  <div class="rbtns"><button id="ragain" class="ghost">Nochmal</button><button id="rnext" class="cta">Weiter</button></div>
+  <button id="rdone" class="link">Fertig</button>
 </div></div>
 <div id="toast"></div>
 

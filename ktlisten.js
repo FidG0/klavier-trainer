@@ -224,7 +224,7 @@ OnsetDetector.prototype.feed = function (x) {
   }
   return out;
 };
-function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 18, pre: 0.15 }, opt || {}); this.reset(); }
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 18, pre: 0.15, snr: 12 }, opt || {}); this.reset(); }
 Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; this.hist = []; };
 /* Spektren merken, um neue Anschläge von noch klingenden Tönen zu unterscheiden */
 Session.prototype.observe = function (L, t, Ls) { var h = this.hist; if (h.length && h[h.length - 1].t >= t) return; h.push({ t: t, L: Float32Array.from(L), S: Ls ? Float32Array.from(Ls) : null }); while (h.length && t - h[0].t > 2) h.shift(); };
@@ -250,7 +250,7 @@ Session.prototype.push = function (L, t, Ls) {
   if (!this.at) this.at = {};
   var amax = 0; for (var qq = 0; qq < A.length; qq++) if (A[qq] > amax) amax = A[qq];
   /* Anstieg zählt nur, wo der Teilton jetzt auch kräftig ist (nicht Rauschen auf leiser Stelle) */
-  function attack(p) { var a = -99; for (var h = (short && p < 27 ? 1 : 0); h < 3; h++) { if (A[p * 5 + h] < amax - o.rel) continue; var d = A[p * 5 + h] - Lb[p * 5 + h]; if (d > a) a = d; } return a; }
+  function attack(p) { var a = -99; for (var h = (short && p < 27 ? 1 : 0); h < 3; h++) { if (A[p * 5 + h] < amax - o.rel || A[p * 5 + h] < o.snr) continue; var d = A[p * 5 + h] - Lb[p * 5 + h]; if (d > a) a = d; } return a; }
   function strong(p) { for (var h = 0; h < 3; h++) if (A[p * 5 + h] >= amax - o.rel - 6) return true; return false; }
   var ringing = t - this.rt < o.ring, ok = [], eligible = t >= this.rt - o.pre;
   var idx = E.map(function (m, k) { return k; }).sort(function (a, b) { return E[a] - E[b]; });
@@ -271,11 +271,12 @@ Session.prototype.push = function (L, t, Ls) {
     /* mit dem langen, frequenzgenauen Fenster gegenprüfen: ist der Ton selbst lauter geworden (nicht nur der Nachbar)? */
     var lg = true;
     if (short && self.at[k] != null && o.attL > 0) { var Lp = self.lp[k], best = -99; for (var h3 = 0; h3 < 3; h3++) { var dv3 = L[p * 5 + h3] - Lp[p * 5 + h3]; if (dv3 > best) best = dv3; } lg = best >= o.attL; }
-    ok[k] = g && lg && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p));
+    /* fast (Mitspielen im Takt): der nächste Ton kommt oft schon nach 0,2 s, da reicht der saubere Anschlag */
+    ok[k] = (g || o.fast) && lg && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p));
   });
   res.ok = ok; var all = ok.every(Boolean);
   if (all) this.okRun++; else this.okRun = 0;
-  if (this.okRun >= 2) { this.done = true; this.used = t; this.at = {}; this.lp = {}; this.wc = null; res.status = 'ok'; return res; }
+  if (this.okRun >= (o.fast ? 1 : 2)) { this.done = true; this.used = t; this.at = {}; this.lp = {}; this.wc = null; res.status = 'ok'; return res; }
   /* falsch: kräftiger neuer Anschlag eines nicht verlangten Tons, oder angefangen und Töne fehlen */
   if (eligible && H0) {
     var cand = [], eLo = Math.min.apply(null, E), eHi = Math.max.apply(null, E), LbL = this.ago(t, 0.3);
@@ -284,8 +285,14 @@ Session.prototype.push = function (L, t, Ls) {
       if ([12, 19, 24, 28].some(function (d) { return E.indexOf(m - d) >= 0 || R.indexOf(m - d) >= 0; })) continue;   /* Oberton eines Ziel- oder Vortons */
       if (m < Math.min(33, eLo - 2) || m < eLo - 14 || m > eHi + 14) continue;   /* weit weg vom Stück: Rumpeln, Rauschen */
       var aq = A[q * 5] - Lb[q * 5], aq2 = A[q * 5 + 1] - Lb[q * 5 + 1];
-      if (Math.max(aq, aq2) < att + 3) continue;
+      if (Math.max(aq, aq2) < att + 3 || Math.max(A[q * 5], A[q * 5 + 1]) < o.snr + 3) continue;   /* deutlich über dem Rauschen */
       if (LbL && Math.max(L[q * 5] - LbL[q * 5], L[q * 5 + 1] - LbL[q * 5 + 1]) < 3) continue;   /* auch im langen Fenster lauter (kein Rauschen) */
+      /* tiefe Töne liegen im Spektrum eng: ein lauter Zielton daneben färbt auf den Nachbarn ab */
+      var leak = false, Lq = Math.max(L[q * 5], L[q * 5 + 1]);
+      for (var dd = -3; dd <= 3 && !leak; dd++) { if (!dd || (Math.abs(dd) >= 2 && m >= 52) || m >= 72) continue; if ((E.indexOf(m + dd) >= 0 || R.indexOf(m + dd) >= 0) && L[(q + dd) * 5] >= Lq - 2) leak = true; }
+      /* im vollen Akkord: Geist eine Oktave unter einem lauten Zielton */
+      if (!leak && E.length >= 3 && E.indexOf(m + 12) >= 0 && q + 12 < 88 && L[(q + 12) * 5] > Lq + 6) leak = true;
+      if (leak) continue;
       var Hq = Float32Array.from(H0); E.forEach(function (mm) { if (mm < m) V.cancel(Hq, mm - 21, P); });
       if (V.scoreAt(Hq, q, P) >= P.Tc + 3) cand.push({ m: m, a: Math.max(aq, aq2) });
     }
