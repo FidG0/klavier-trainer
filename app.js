@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.5.3';
+var VERSION = '3.5.4';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1270,6 +1270,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     up[hk].forEach(function (n) {
       if (!n.hf) return;
       var i = n.hf - 1, on = n.s <= t + 0.01 && n.e > t, soon = n.s - t;
+      if (vis.split) { var sg = hk === 'L' ? vis.a : vis.b, ku = keyU(n.p); if (ku < sg.s - 0.3 || ku > sg.s + sg.w + 0.3) return; }   /* Taste liegt nicht in der eigenen Hälfte */
       /* nur Töne der aktuellen Handlage; beim Umsetzen ist die Hand in der Luft */
       /* frisch angeschlagen: der Finger bleibt auf der Taste, auch wenn die Hand schon zur nächsten Lage aufbricht (wie beim Daumenuntersatz) */
       var fresh = on && t - n.s < Math.min(0.3, (n.e - n.s) * 0.8) && (n.hb === ps.b || (ps.mv && ps.from === n.hb));
@@ -1335,7 +1336,9 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     var cr = Math.cos(-h.rot), sr = Math.sin(-h.rot);
     function toHand(x, y) { var dx = x - wx, dy = y - wy; return [wx + dx * cr - dy * sr, wy + dx * sr + dy * cr]; }
     /* weiter Griff (z. B. Oktave): Daumen und kleiner Finger spreizen sich weit ab, wie bei einer echten Hand */
-    var gu = tg.filter(function (g) { return g; }).map(function (g) { return keyU(g.n.p); }), spr = gu.length > 1 ? clamp((Math.max.apply(null, gu) - Math.min.apply(null, gu) - 3) / 3, 0, 1) : 0;
+    var gu = tg.filter(function (g) { return g && (g.on || g.soon < 0.1); }).map(function (g) { return keyU(g.n.p); }), sprT = gu.length > 1 ? clamp((Math.max.apply(null, gu) - Math.min.apply(null, gu) - 3) / 3, 0, 1) : 0, spr;
+    /* Spreizung baut sich weich auf und ab (lässt ein Finger los, schnappt die Hand nicht zusammen) */
+    if (h.spr == null || Math.abs(t - (h.lastT2 || 0)) > 0.5) { h.spr = sprT; h.sprv = 0; } h.lastT2 = t; spring(h, 'spr', Math.max(sprT, h.spr > 0.3 && tg.some(function (g) { return g && g.on; }) ? h.spr * 0.98 : 0), 7, dt); spr = clamp(h.spr, 0, 1);
     var pose = [];
     function rotOf(i) { return HF[i].rot * (1 + spr * ([2.5, 1.3, 1, 1.25, 2.7][i] - 1)); }
     for (var i = 0; i < 5; i++) {
@@ -1352,9 +1355,10 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
           if (er < bestE) { bestE = er; bestY = yy; g.res = (ex0 - hp[0]); }
         }
         var hq = toHand(lx, bestY); lx = hq[0]; ly = hq[1];
-        g.lift = g.on && (g.hold || t - g.n.s > 0.06) && Math.abs(g.res) * U / kw > 0.4;
+        g.lift = g.on && (g.hold || t - g.n.s > 0.06) && Math.abs(g.res) * U / kw > (g.hold ? 0.4 : 0.6);
         if (g.lift) { /* Hand ist schon zu weit weg: Finger löst sich von der Taste */ lx = lx * 0.5 + f.rx * 0.5; ly = ly * 0.5 + f.ry * 0.5 - 12; }
         else if (g.on) { press = true; }
+        else if (Math.abs(g.res) * U / kw > 0.6 && g.soon > 0.1) { /* Taste noch außer Reichweite: Finger bleibt locker in der Hand, statt sich hinzustrecken */ var rl = clamp((g.soon - 0.1) / 0.12, 0, 1); lx = lx * (1 - rl) + f.rx * rl; ly = ly * (1 - rl) + (f.ry - 6) * rl; }
         else { /* kurz vor dem Anschlag: knapp über der Taste schweben */ var hov = clamp(g.soon / 0.35, 0, 1); ly += 10 * hov; lx = lx * (1 - hov * 0.3) + f.rx * hov * 0.3; }
       } else { lx = f.rx; ly = f.ry; }
       if (tip.x == null) { tip.x = lx; tip.y = ly; }
@@ -1394,7 +1398,10 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;
     /* beim Umsetzen hebt sich die Hand kurz an (etwas größer), dann ist der Sprung als Bewegung lesbar */
     var lift = ps.mv ? Math.sin(Math.PI * (ps.f || 0)) * Math.min(0.06, 0.012 * (ps.d || 0)) : 0;
-    cx.save(); cx.translate(h.x, h.y); cx.scale(side * (1 + lift), 1 + lift);
+    cx.save();
+    /* geteilte Ansicht: jede Hand bleibt in ihrer eigenen Tastatur-Hälfte, nichts ragt in den Trennbalken */
+    if (vis.split) { var sx0 = hk === 'L' ? 0 : HXU(vis.b.s, 'R'), sx1 = hk === 'L' ? HXU(vis.a.s + vis.a.w, 'L') : W; cx.beginPath(); cx.rect(sx0, 0, sx1 - sx0, H); cx.clip(); }
+    cx.translate(h.x, h.y); cx.scale(side * (1 + lift), 1 + lift);
     cx.translate(wx * U, wy * U); cx.rotate(h.rot); cx.translate(-wx * U, -wy * U);
     /* Leuchten unter gedrückten Fingerkuppen */
     cx.globalCompositeOperation = 'lighter';
