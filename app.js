@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.5.4';
+var VERSION = '3.5.5';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -103,7 +103,7 @@ function openFile(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; v.playbackRate = 1; S.speed = 1;
-  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v5:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v6:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   $('fname').textContent = prettyName(f.name); S.songId = f.name + ':' + f.size; SEC = []; if (P.active) pracStop(); libAdd(f);
   $('empty').style.display = 'none'; stopDemo();
@@ -117,7 +117,7 @@ function saveSong() {
   if (S.demo) return;
   try {
     localStorage.setItem(S.key, JSON.stringify({
-      v: 2, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f]; }), A: S.A, B: S.B
+      v: 2, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
     }));
   } catch (e) {}
 }
@@ -125,7 +125,7 @@ function loadSong() {
   try {
     var d = JSON.parse(localStorage.getItem(S.key) || 'null');
     if (!d || !d.n || !d.n.length) return false;
-    S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5] }; });
+    S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; });
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
 }
@@ -221,7 +221,7 @@ function analyze() {
     }
     if (!res && S.preset) {
       var p = S.preset; S.preset = null; S.raw = null; S.backend = 'video'; $('fname').textContent = p.name;
-      S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0 }; });
+      S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
       finishNotes(true); saveSong(); busy(false);
       toast(S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); return 'done';
     }
@@ -412,6 +412,8 @@ function finishNotes(fresh) {
   if (needH) { var keepH = S.notes.map(function (n) { return n.h; }); assignHands(); S.notes.forEach(function (n, i) { if (keepH[i]) n.h = keepH[i]; }); }
   if (!S.demo && splitHands()) needF = true;
   var fx = fixHands(); if (fx) needF = true;
+  /* mit dem Originalvideo geprüft (echte Hände des Pianisten): diese Zuteilung steht fest */
+  S.notes.forEach(function (n) { if (n.hx && n.h0 && n.h !== n.h0) { n.h = n.h0; needF = true; } });
   if (fresh || needH || needF) { S.notes.forEach(function (n) { n.f = null; }); fingering('L'); fingering('R'); }
   applyView(); updateUI(); dirty();
   buildSections(); renderTimelineLayer();
@@ -727,6 +729,7 @@ function fitSeg(st, lo, hi, minW, maxW, t) {
     var nw = Math.max(st.w, Math.min(maxW, hi - lo)), ns = lo < st.s ? lo : hi - nw;
     if (hi - lo > nw) ns = ctr - nw / 2;
     st.w = nw; st.s = ns; st.shrink = null;
+  } else if (st.w < need - 0.5) { st.w = need; st.s = ctr - need / 2; st.shrink = null;   /* Mindestbreite gestiegen (z. B. Handy gedreht) */
   } else if (st.w > need * 1.35 + 1) {
     if (st.shrink == null) st.shrink = t;
     if (t - st.shrink > 3.5) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
@@ -736,6 +739,8 @@ function fitSeg(st, lo, hi, minW, maxW, t) {
 function autoView(t) {
   var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
+  /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
+  var Hc = cv.clientHeight || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
   for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + (one ? 3.5 : 5); q++) {
     var n = Nn[q]; if (n.e < t - 0.6) continue; if (one && n.h && n.h !== S.focus) continue;
     var u0 = wl[n.p], u1 = wl[n.p] + (isBlack[n.p] ? 0.58 : 1);

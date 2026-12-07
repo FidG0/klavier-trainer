@@ -1,16 +1,16 @@
 /* Service Worker: Offline-Betrieb und automatische Updates.
    Seiten und Skripte: immer erst Netz (neueste Version), sonst Cache.
    Große KI-Dateien: aus dem Cache, im Hintergrund erneuert. */
-var V = 'kt-v16';
+var V = 'kt-v17';
 var CORE = ['./', 'index.html', 'app.js', 'ktlisten.js', 'ktvideo.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'hand.webp', 'hand.png', 'f-ui.woff2', 'f-display.woff2'];
-var HEAVY = ['bp.bundle.js', 'model-data.js'];
+var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k !== V && k !== HV; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', function (e) {
   if (u.origin !== location.origin) return;
   var heavy = HEAVY.some(function (h) { return u.pathname.slice(-h.length) === h; });
   if (heavy) {
-    e.respondWith(caches.open(V).then(function (c) {
+    e.respondWith(caches.open(HV).then(function (c) {
       return c.match(r).then(function (m) {
         var f = fetch(r).then(function (res) { if (res.ok) c.put(r, res.clone()); return res; }).catch(function () { return m; });
         return m || f;
