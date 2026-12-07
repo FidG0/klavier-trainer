@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.4.0';
+var VERSION = '3.4.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -734,9 +734,9 @@ function fitSeg(st, lo, hi, minW, maxW, t) {
 }
 function autoView(t) {
   var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
-  var minW = clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
-  for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + 5; q++) {
-    var n = Nn[q]; if (n.e < t - 0.6) continue;
+  var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
+  for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + (one ? 3.5 : 5); q++) {
+    var n = Nn[q]; if (n.e < t - 0.6) continue; if (one && n.h && n.h !== S.focus) continue;
     var u0 = wl[n.p], u1 = wl[n.p] + (isBlack[n.p] ? 0.58 : 1);
     lo = Math.min(lo, u0); hi = Math.max(hi, u1);
     var rr = r[n.h] || r.R; rr[0] = Math.min(rr[0], u0); rr[1] = Math.max(rr[1], u1);
@@ -1010,7 +1010,7 @@ HIMG.onerror = function () { if (HIMG.src.indexOf('hand.png') < 0) HIMG.src = 'h
 var HF = HFN.map(function (n, i) {
   var m = HM[n], bx = m.base[0] - HA[0], by = m.base[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
   var vx = tx - bx, vy = ty - by;
-  return { n: n, m: m, bx: bx, by: by, tx: tx, ty: ty, L: Math.hypot(vx, vy), phi: Math.atan2(vy, vx), rot: [0.5, 0.3, 0.24, 0.24, 0.36][i], kmin: i === 0 ? 0.84 : 0.82, kmax: i === 0 ? 1.08 : 1.04, rest: i === 0 ? 0.94 : 0.9 };
+  return { n: n, m: m, bx: bx, by: by, tx: tx, ty: ty, L: Math.hypot(vx, vy), phi: Math.atan2(vy, vx), rot: [0.5, 0.3, 0.24, 0.24, 0.36][i], kmin: i === 0 ? 0.93 : 0.94, kmax: i === 0 ? 1.08 : 1.05, rest: 1 };
 });
 /* Ruhe-Fingerspitzen (leicht gekrümmt) relativ zum Anker */
 HF.forEach(function (f) { f.rx = f.bx + (f.tx - f.bx) * f.rest; f.ry = f.by + (f.ty - f.by) * f.rest; });
@@ -1108,7 +1108,7 @@ function fingerDP(ev, side) {
 function splitHands() {
   var N = S.notes.filter(function (n) { return n.h === 'L' || n.h === 'R'; }); if (N.length < 4) return 0;
   N.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
-  var ev = []; N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.035) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
+  var ev = []; N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
   ev.forEach(function (e) { e.n.sort(function (a, b) { return a.p - b.p; }); });
   function cen(arr) { if (!arr.length) return null; var s = 0; arr.forEach(function (n) { s += n.p; }); return s / arr.length; }
   var prev = null;
@@ -1159,7 +1159,7 @@ function planHand(hk) {
   var ord = [0, 1, 2, 3, 4].sort(function (x, y) { return o[x] - o[y]; });
   var rc = (Math.min.apply(null, o) + Math.max.apply(null, o)) / 2;
   var ev = [];
-  N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.035) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
+  N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
   fingerDP(ev, side);
   /* Handlage je Ereignis: wo die Hand liegen kann, damit jeder Finger seinen Ton erreicht */
   ev.forEach(function (e) {
@@ -1229,7 +1229,9 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       if (!n.hf) return;
       var i = n.hf - 1, on = n.s <= t + 0.01 && n.e > t, soon = n.s - t;
       /* nur Töne der aktuellen Handlage; beim Umsetzen ist die Hand in der Luft */
-      if ((ps.mv && ps.f < 0.55) || n.hb !== ps.b || (!on && (soon > 0.25 || soon < 0))) return;
+      if ((ps.mv && ps.f < 0.55) || (!on && (soon > 0.25 || soon < 0))) return;
+      /* klingt noch aus der vorigen Lage: nur halten, wenn der Finger ohne Verrenken hinkommt */
+      if (n.hb !== ps.b && !(on && !ps.mv && Math.abs(keyU(n.p) - (ps.P + side * HF[n.hf - 1].rx / HKEY)) < 1.2)) return;
       var g = { n: n, on: on, soon: soon, x: HXU(keyU(n.p), hk), y: isBlack[n.p] ? yB : yW }, c = tg[i];   /* eigene Tastatur-Hälfte, auch bei geteilter Ansicht */
       if (!c || (on && !c.on) || (on === c.on && (on ? n.s > c.n.s : soon < c.soon))) tg[i] = g;
     });
@@ -1257,7 +1259,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     /* weiter Griff (z. B. Oktave): Daumen und kleiner Finger spreizen sich weit ab, wie bei einer echten Hand */
     var gu = tg.filter(function (g) { return g; }).map(function (g) { return keyU(g.n.p); }), spr = gu.length > 1 && Math.max.apply(null, gu) - Math.min.apply(null, gu) > 5 ? 1 : 0;
     var pose = [];
-    function rotOf(i) { return HF[i].rot * (spr ? [1.75, 1.2, 1, 1.15, 1.7][i] : 1); }
+    function rotOf(i) { return HF[i].rot * (spr ? [1.9, 1.2, 1, 1.15, 2.15][i] : 1); }
     for (var i = 0; i < 5; i++) {
       var f = HF[i], g = tg[i], tip = h.tips[i], lx, ly, press = false;
       if (g) {
@@ -1280,7 +1282,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       var vx = tip.x - f.bx, vy = tip.y - f.by, ang = Math.atan2(vy, vx), len = Math.hypot(vx, vy), da = ang - f.phi;
       while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       da = clamp(da, -rotOf(i), rotOf(i));
-      var k = clamp(len / f.L, f.kmin, f.kmax * (spr ? 1.08 : 1)) * (press ? 0.965 : 1);
+      var k = clamp(len / f.L, f.kmin, f.kmax * (spr ? 1.08 : 1)) * (press ? 0.985 : 1);
       tip.press = press;
       pose.push({ i: i, a: f.phi + da, k: k, press: press });
     }
