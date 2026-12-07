@@ -60,6 +60,7 @@ Analyzer.prototype.track = function (E) {
 Analyzer.prototype.run = function (x) {
   var N = this.N, re = this.re, im = this.im, w = this.win, i;
   var mean = 0; for (i = 0; i < N; i++) mean += x[i]; mean /= N;
+  var ss = 0; for (i = N - Math.min(N, 4096); i < N; i++) ss += (x[i] - mean) * (x[i] - mean); var rms = 10 * Math.log10(ss / Math.min(N, 4096) + 1e-12);
   for (i = 0; i < N; i++) { re[i] = (x[i] - mean) * w[i]; im[i] = 0; }
   fftInPlace(re, im);
   var mag = this.mag, M = N / 2; for (i = 0; i < M; i++) mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]) / N * 4;
@@ -74,7 +75,27 @@ Analyzer.prototype.run = function (x) {
     if (r) for (var b = r[0]; b <= r[1]; b++) if (mag[b] > m) m = mag[b];
     L[p * 5 + h] = 20 * Math.log10((m + 1e-9) / floor);
   }
-  return { L: L, floor: floor };
+  /* Genauigkeit: liegt die Spitze wirklich auf dem Ton (in Cent)? Ein gestimmtes Klavier trifft das,
+     Sprache und Nachbartöne meist nicht (deren Spitze liegt daneben oder am Rand des Fensters). */
+  var prec = new Float32Array(NP), kk = Math.pow(2, this.tune / 1200);
+  for (p = 0; p < NP; p++) {
+    var best = 99;
+    for (h = 0; h < 3; h++) {
+      var rr = this.hb[p][h]; if (!rr) continue;
+      var kb = -1, mx = 0; for (b = rr[0]; b <= rr[1]; b++) if (mag[b] > mx) { mx = mag[b]; kb = b; }
+      if (kb <= rr[0] || kb >= rr[1] || mx < floor * 6) continue;
+      var y0 = Math.log(mag[kb - 1] + 1e-12), y1 = Math.log(mx), y2 = Math.log(mag[kb + 1] + 1e-12), den = y0 - 2 * y1 + y2;
+      var dd = den < 0 ? 0.5 * (y0 - y2) / den : 0, fr = (kb + dd) * this.bin, ce = Math.abs(1200 * Math.log(fr / (hz(p + P0) * kk * (h + 1))) / Math.LN2);
+      if (ce < best) best = ce;
+    }
+    prec[p] = best;
+  }
+  /* stärkste tiefe Spitze (80 bis 1000 Hz), fein: gleitet sie von Bild zu Bild, ist es eher Stimme als Klavier */
+  var pb0 = Math.max(2, Math.floor(80 / this.bin)), pb1 = Math.min(M - 2, Math.floor(1000 / this.bin)), pkb = -1, pkm = 0;
+  for (b = pb0; b <= pb1; b++) if (mag[b] > pkm) { pkm = mag[b]; pkb = b; }
+  if (pkb > 0 && pkm > floor * 10) { var q0 = Math.log(mag[pkb - 1] + 1e-12), q1 = Math.log(pkm), q2 = Math.log(mag[pkb + 1] + 1e-12), qd = q0 - 2 * q1 + q2; L.pk = (pkb + (qd < 0 ? 0.5 * (q0 - q2) / qd : 0)) * this.bin; } else L.pk = 0;
+  L.prec = prec; L.rms = rms;
+  return { L: L, floor: floor, prec: prec, rms: rms };
 };
 /* Tonhöhenwerte: Mischung aus Grundton und Obertönen, Oktav-Geister gedämpft */
 function pitchScores(L) {
@@ -195,7 +216,7 @@ var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H']
 function nm(p) { return NAMES[p % 12] + (Math.floor(p / 12) - 1); }
 /* Anschlag-Erkennung: Spektralfluss (log-Betrag, 1024er Fenster, 10-ms-Schritt) */
 function OnsetDetector(sr, th) {
-  this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 5.5;
+  this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 1.8;
   this.buf = new Float32Array(this.N); this.fill = 0; this.t = 0; this.prev = null; this.fl = []; this.last = -9; this.lvl = [];
   this.w = new Float32Array(this.N); for (var i = 0; i < this.N; i++) this.w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (this.N - 1));
   this.re = new Float32Array(this.N); this.im = new Float32Array(this.N);
@@ -224,7 +245,7 @@ OnsetDetector.prototype.feed = function (x) {
   }
   return out;
 };
-function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12 }, opt || {}); this.reset(); }
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12, needOnset: 0, peak: 0, lvl: 26, lvlAbs: -50, voice: 4, vpairs: 5, vhold: 0.15, vrange: 25 }, opt || {}); this.reset(); }
 Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; this.hist = []; };
 /* Spektren merken, um neue Anschläge von noch klingenden Tönen zu unterscheiden */
 Session.prototype.observe = function (L, t, Ls) { var h = this.hist; if (h.length && h[h.length - 1].t >= t) return; h.push({ t: t, L: Float32Array.from(L), S: Ls ? Float32Array.from(Ls) : null }); while (h.length && t - h[0].t > 2) h.shift(); };
@@ -239,8 +260,23 @@ Session.prototype.pending = function () { for (var i = 0; i < this.ons.length; i
 Session.prototype.ago = function (t, d, key) { var h = this.hist, best = null; for (var i = h.length - 1; i >= 0; i--) if (h[i].t <= t - d + 0.031) { best = h[i]; break; } return best ? best[key || 'L'] : null; };
 Session.prototype.push = function (L, t, Ls) {
   var o = this.o, res = { status: 'listen', ok: [], heard: [], wrong: [] };
+  /* kein neuer Ton-Ausschnitt seit dem letzten Aufruf: nichts neu bewerten (sonst zählt dasselbe Stück doppelt) */
+  if (this.lastT != null && t <= this.lastT) return res; this.lastT = t;
+  if (L.rms != null) { var dtl = this.lvT == null ? 0 : t - this.lvT; this.lvT = t; this.lvMax = this.lvMax == null ? L.rms : Math.max(L.rms, this.lvMax - 0.4 * dtl); }
   this.observe(L, t, Ls);
+  /* Stimme: die Grundspitze gleitet ständig (Sprechmelodie, Vibrato); ein Klavierton steht still */
+  if (o.voice && L.pk != null) {
+    var vh = this.vh = this.vh || []; vh.push(L.pk); if (vh.length > 7) vh.shift();
+    /* letzte zusammenhängende Kette (gleicher Teilton): wie stark und wie weit gleitet sie */
+    var dc = [], lo = vh[vh.length - 1], hi = lo;
+    for (var vi = vh.length - 1; vi > 0; vi--) { if (!vh[vi] || !vh[vi - 1]) break; var c = Math.abs(1200 * Math.log(vh[vi] / vh[vi - 1]) / Math.LN2); if (c >= 90) break; dc.push(c); lo = Math.min(lo, vh[vi - 1]); hi = Math.max(hi, vh[vi - 1]); }
+    dc.sort(function (x, y) { return x - y; });
+    var sp = dc.length >= (o.vpairs || 3) && dc[dc.length >> 1] > o.voice && lo > 0 && 1200 * Math.log(hi / lo) / Math.LN2 > (o.vrange || 0);
+    if (sp) this.vUntil = t + (o.vhold || 0.25);
+  }
+  var voiced = this.vUntil != null && t < this.vUntil; res.voice = voiced;
   var E = this.E, R = this.R; if (!E.length) return res;
+  if (voiced) { this.at = {}; this.lp = {}; this.okRun = 0; this.wc = null; return res; }
   res.ok = E.map(function () { return false; });
   /* Anschlag: mit kurzem Fenster (Ls) schnell und genau, sonst mit dem langen Fenster */
   var short = !!Ls, A = short ? Ls : L, Lb = short ? this.ago(t, Math.min(0.15, Math.max(0.09, t - (this.rt - o.pre))), 'S') : this.ago(t, Math.min(0.3, Math.max(0.12, t - (this.rt - o.pre))));
@@ -267,7 +303,16 @@ Session.prototype.push = function (L, t, Ls) {
     /* Oktave tiefer frisch angeschlagen und nicht verlangt: dann stammt der Anstieg wohl von dort */
     if (a >= att && p >= 12 && E.indexOf(E[k] - 12) < 0) { var a2 = A[(p - 12) * 5] - Lb[(p - 12) * 5]; if (a2 >= att + 2 && A[(p - 12) * 5] > A[p * 5] - 6) a = Math.min(a, att - 0.1); }
     var LbL0 = self.ago(t, 0.25), rise = LbL0 ? Math.max(L[p * 5] - LbL0[p * 5], L[p * 5 + 1] - LbL0[p * 5 + 1]) : 0;
-    if (eligible && a >= att && (g || rise >= 0.5) && self.at[k] == null) { self.at[k] = t; (self.lp = self.lp || {})[k] = self.ago(t, 0.06) || L; }
+    /* Bestätigung durch einen Anschlag im Gesamtklang (Hammer auf Saite) kurz davor: Reden, Rauschen, Ausklingen haben das selten */
+    var onsOK = true;
+    if (o.needOnset) { onsOK = false; for (var oi = self.ons.length - 1; oi >= 0; oi--) { var od = t - self.ons[oi]; if (od >= -0.03 && od <= o.needOnset) { onsOK = true; break; } if (od > o.needOnset) break; } }
+    /* echter Ton ist im langen Fenster eine Spitze gegenüber den Halbton-Nachbarn */
+    var peakOK = true;
+    if (o.peak) { var Lk = Math.max(L[p * 5], L[p * 5 + 1]); for (var dq = -1; dq <= 1; dq += 2) { var qq = p + dq; if (qq < 0 || qq > 87 || E.indexOf(qq + 21) >= 0) continue; if (Math.max(L[qq * 5], L[qq * 5 + 1]) > Lk + o.peak) peakOK = false; } }
+    var prOK = !o.precise || !L.prec || L.prec[p] <= o.precise;
+    /* laut genug im Vergleich zu dem, was hier sonst gespielt wird (leises Klopfen, Rascheln, Reden im Hintergrund zählt nicht) */
+    if (L.rms != null && o.lvl) { var need = Math.max(o.lvlAbs, (self.lvMax == null ? -99 : self.lvMax) - o.lvl); if (L.rms < need) prOK = false; }
+    if (eligible && prOK && peakOK && (onsOK || (a >= att + (o.noOnsetExtra || 5) && g)) && a >= att && (g || rise >= 0.5) && self.at[k] == null) { self.at[k] = t; (self.lp = self.lp || {})[k] = self.ago(t, 0.06) || L; }
     /* mit dem langen, frequenzgenauen Fenster gegenprüfen: ist der Ton selbst lauter geworden (nicht nur der Nachbar)? */
     var lg = true;
     if (short && self.at[k] != null && o.attL > 0) { var Lp = self.lp[k], best = -99; for (var h3 = 0; h3 < 3; h3++) { var dv3 = L[p * 5 + h3] - Lp[p * 5 + h3]; if (dv3 > best) best = dv3; } lg = best >= o.attL; }

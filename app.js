@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.4.1';
+var VERSION = '3.5.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -103,7 +103,7 @@ function openFile(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; v.playbackRate = 1; S.speed = 1;
-  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v4:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v5:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   $('fname').textContent = prettyName(f.name); S.songId = f.name + ':' + f.size; SEC = []; if (P.active) pracStop(); libAdd(f);
   $('empty').style.display = 'none'; stopDemo();
@@ -408,6 +408,7 @@ function finishNotes(fresh) {
   S.notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
   buildEvents();
   var needH = S.notes.some(function (n) { return !n.h; }), needF = S.notes.some(function (n) { return n.f == null; });
+  S.notes.forEach(function (n) { if (n.h0 === undefined) n.h0 = n.h || ''; });   /* Hinweis aus dem Video merken */
   if (needH) { var keepH = S.notes.map(function (n) { return n.h; }); assignHands(); S.notes.forEach(function (n, i) { if (keepH[i]) n.h = keepH[i]; }); }
   if (!S.demo && splitHands()) needF = true;
   var fx = fixHands(); if (fx) needF = true;
@@ -1116,12 +1117,12 @@ function splitHands() {
     var n = e.n.length; e.opt = [];
     for (var k = 0; k <= n; k++) {
       var L = e.n.slice(0, k), R = e.n.slice(k), c = 0;
-      L.forEach(function (x) { if (x.h !== 'L') c += 1; }); R.forEach(function (x) { if (x.h !== 'R') c += 1; });
+      L.forEach(function (x) { if (x.h0 && x.h0 !== 'L') c += 0.8; }); R.forEach(function (x) { if (x.h0 && x.h0 !== 'R') c += 0.8; });
       if (L.length && L[L.length - 1].p - L[0].p > 12) c += 20; if (R.length && R[R.length - 1].p - R[0].p > 12) c += 20;
       e.opt.push({ k: k, L: L, R: R, c: c, cl: cen(L), cr: cen(R), loR: R.length ? R[0].p : null, hiL: L.length ? L[L.length - 1].p : null });
     }
     e.best = e.opt.map(function (o) {
-      if (!prev) return { v: o.c, from: -1, cl: o.cl, cr: o.cr, hl: o.L, hr: o.R };
+      if (!prev) { var m0 = {}; o.L.forEach(function (x) { m0[x.p] = { h: 'L', t: e.s }; }); o.R.forEach(function (x) { m0[x.p] = { h: 'R', t: e.s }; }); return { v: o.c, from: -1, cl: o.cl, cr: o.cr, hl: o.L, hr: o.R, mem: m0 }; }
       var bv = 1e18, bi = -1, bs = null;
       prev.opt.forEach(function (po, pi) {
         var pb = prev.best[pi], t = 0, cl = o.cl != null ? o.cl : pb.cl, cr = o.cr != null ? o.cr : pb.cr;
@@ -1133,12 +1134,34 @@ function splitHands() {
         /* Hände wechseln die Seite: die rechte Hand landet deutlich unter der linken */
         if (o.loR != null && cl != null && o.loR < cl - 2) t += 3;
         if (o.hiL != null && cr != null && o.hiL > cr + 2) t += 3;
+        /* Muster einer Hand: spielt gerade nur eine Hand und kann sie den Ton noch greifen (Oktave), bleibt er bei ihr */
+        var lastL = -9, lastR = -9; pb.hl.forEach(function (x) { if (x.s > lastL) lastL = x.s; }); pb.hr.forEach(function (x) { if (x.s > lastR) lastR = x.s; });
+        function reach(arr, add) { var ps = arr.filter(function (x) { return e.s - x.s < 0.9; }).map(function (x) { return x.p; }).concat(add.map(function (x) { return x.p; })); return Math.max.apply(null, ps) - Math.min.apply(null, ps) <= 12; }
+        if (!o.L.length && e.s - lastL < 0.7 && e.s - lastR > 1.2 && reach(pb.hl, o.R)) t += 1.8;
+        if (!o.R.length && e.s - lastR < 0.7 && e.s - lastL > 1.2 && reach(pb.hr, o.L)) t += 1.8;
+        /* Puls einer Hand: spielt eine Hand gleichmäßige Achtel (Begleitmuster) und dieser Ton kommt genau im nächsten Schlag, gehört er zu ihr */
+        function pulse(arr) { var ts = []; arr.forEach(function (x) { if (!ts.some(function (q) { return Math.abs(q - x.s) < 0.07; })) ts.push(x.s); }); ts.sort(function (a, b) { return a - b; }); if (ts.length < 2) return null; var t2 = ts[ts.length - 1], d = t2 - ts[ts.length - 2], g = e.s - t2; if (d < 0.1 || d > 0.5 || Math.abs(g - d) > 0.36 * d) return null; var lp = arr.filter(function (x) { return Math.abs(x.s - t2) < 0.07; }).map(function (x) { return x.p; }); return lp; }
+        var plL = pulse(pb.hl), plR = pulse(pb.hr);
+        function near(lp, add) { return lp && add.every(function (x) { return lp.some(function (q) { return Math.abs(q - x.p) <= 12; }); }); }
+        /* nur wenn die andere Hand gerade einen Ton hält (Melodie liegt, Begleitung läuft weiter) */
+        var holdR = pb.hr.some(function (x) { return x.e > e.s + 0.06; }), holdL = pb.hl.some(function (x) { return x.e > e.s + 0.06; });
+        if (plL && holdR && !holdL && !o.L.length && near(plL, o.R)) t += 2.2;
+        if (plR && holdL && !holdR && !o.R.length && near(plR, o.L)) t += 2.2;
+        /* wiederkehrendes Motiv: derselbe Ton kam vor kurzem von der anderen Hand */
+        if (pb.mem) { o.L.forEach(function (x) { var m = pb.mem[x.p]; if (m && m.h === 'R' && e.s - m.t < 6) t += 0.7; }); o.R.forEach(function (x) { var m = pb.mem[x.p]; if (m && m.h === 'L' && e.s - m.t < 6) t += 0.7; }); }
+        /* Handwechsel ohne Grund kostet: dieselbe Hand hätte es greifen können */
+        var pL = po.L.length, pR = po.R.length;
+        if (e.s - prev.s < 0.7) {
+          if (o.L.length && !o.R.length && pR && !pL && reach(po.R, o.L)) t += 0.6;
+          if (o.R.length && !o.L.length && pL && !pR && reach(po.L, o.R)) t += 0.6;
+        }
         var v = pb.v + t;
         if (v < bv) { bv = v; bi = pi; bs = { cl: cl, cr: cr }; }
       });
-      var hl = o.L.length ? o.L : prev.best[bi].hl.filter(function (x) { return x.e > e.s; });
-      var hr = o.R.length ? o.R : prev.best[bi].hr.filter(function (x) { return x.e > e.s; });
-      return { v: bv + o.c, from: bi, cl: bs.cl, cr: bs.cr, hl: hl, hr: hr };
+      var hl = o.L.length ? o.L.concat(prev.best[bi].hl.filter(function (x) { return e.s - x.s < 1.3; })) : prev.best[bi].hl.filter(function (x) { return e.s - x.s < 1.3; });
+      var hr = o.R.length ? o.R.concat(prev.best[bi].hr.filter(function (x) { return e.s - x.s < 1.3; })) : prev.best[bi].hr.filter(function (x) { return e.s - x.s < 1.3; });
+      var mem = Object.assign({}, prev.best[bi].mem || {}); o.L.forEach(function (x) { mem[x.p] = { h: 'L', t: e.s }; }); o.R.forEach(function (x) { mem[x.p] = { h: 'R', t: e.s }; });
+      return { v: bv + o.c, from: bi, cl: bs.cl, cr: bs.cr, hl: hl, hr: hr, mem: mem };
     });
     prev = e;
   });
@@ -1164,7 +1187,7 @@ function planHand(hk) {
   /* Handlage je Ereignis: wo die Hand liegen kann, damit jeder Finger seinen Ton erreicht */
   ev.forEach(function (e) {
     var I0 = -1e9, I1 = 1e9, sum = 0;
-    e.n.forEach(function (n) { var f = n.hf - 1, u = keyU(n.p) - o[f]; sum += u; I0 = Math.max(I0, u - reach[f] * 0.8); I1 = Math.min(I1, u + reach[f] * 0.8); });
+    e.n.forEach(function (n) { var f = n.hf - 1, u = keyU(n.p) - o[f]; sum += u; I0 = Math.max(I0, u - reach[f] * 0.9); I1 = Math.min(I1, u + reach[f] * 0.9); });
     e.id = sum / e.n.length; if (I0 > I1) I0 = I1 = e.id; e.I0 = I0; e.I1 = I1;
     e.blk = e.n.some(function (n) { return isBlack[n.p]; });
   });
@@ -1176,10 +1199,18 @@ function planHand(hk) {
     } else { cur = { j0: e.I0, j1: e.I1, ev: [e], t0: e.s, t1: e.s, ids: e.id, nb: e.blk ? 1 : 0 }; B.push(cur); }
   });
   B.forEach(function (b) { b.P = clamp(b.ids / b.ev.length, b.j0, b.j1); b.up = Math.min(1, b.nb / b.ev.length * 1.6); b.ev.forEach(function (e) { e.n.forEach(function (n) { n.hb = b; }); }); });
+  /* Lage glätten: innerhalb dessen, was erreichbar ist, liegt die Hand näher an der vorigen und nächsten Lage (weniger Hin und Her) */
+  B.forEach(function (b) { b.c = b.P; });
+  for (var it = 0; it < 12; it++) for (var k = 0; k < B.length; k++) {
+    var b = B[k], pb = B[k - 1], nb = B[k + 1], s = 0.4 * b.c, w = 0.4;
+    if (pb && b.t0 - pb.t1 < 1) { s += 0.3 * pb.P; w += 0.3; }
+    if (nb && nb.t0 - b.t1 < 1) { s += 0.3 * nb.P; w += 0.3; }
+    b.P = clamp(s / w, b.j0, b.j1);
+  }
   for (var k = 0; k < B.length; k++) {
     var b = B[k], nb = B[k + 1];
     if (!nb) { b.dep = 1e9; b.arr = 1e9; break; }
-    var md = clamp(0.1 + 0.03 * Math.abs(nb.P - b.P), 0.12, 0.32), arr = nb.t0 - 0.03, dep = Math.max(b.t1 + 0.07, arr - md);
+    var md = clamp(0.14 + 0.04 * Math.abs(nb.P - b.P), 0.16, 0.5), arr = nb.t0 - 0.025, dep = Math.max(b.t1 + 0.045, arr - md);
     if (dep > arr - 0.06) dep = arr - 0.06;
     if (dep < b.t1) dep = Math.min(b.t1 + 0.02, arr - 0.02);
     b.dep = dep; b.arr = Math.max(arr, dep + 0.03);
@@ -1222,7 +1253,10 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     }
     if (h.dr == null || Math.abs(t - (h.lastT || 0)) > 0.5) { h.dr = drift; h.drv = 0; }
     spring(h, 'dr', drift, 12, dt);
-    h.x = HXU(ps.P + h.dr, hk);
+    /* Nachführen: trifft ein drückender Finger seine Taste nicht (zu kurz, Winkel am Anschlag), rutscht die ganze Hand nach */
+    if (h.fx == null || Math.abs(t - (h.lastT || 0)) > 0.5) { h.fx = 0; h.fxv = 0; h.fxT = 0; }
+    spring(h, 'fx', h.fxT || 0, 14, dt);
+    h.x = HXU(ps.P + h.dr + h.fx, hk);
     /* Fingerziele: was klingt, drückt; was gleich kommt (in derselben Handlage), schwebt darüber */
     var tg = [null, null, null, null, null];
     up[hk].forEach(function (n) {
@@ -1269,9 +1303,9 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
         for (var sy = 0; sy <= 8; sy++) {
           var yy = y0 + (y1 - y0) * sy / 8, hp = toHand(lx, yy), vx0 = hp[0] - f.bx, vy0 = hp[1] - f.by, a0 = Math.atan2(vy0, vx0) - f.phi;
           while (a0 > Math.PI) a0 -= 2 * Math.PI; while (a0 < -Math.PI) a0 += 2 * Math.PI;
-          a0 = clamp(a0, -rotOf(i), rotOf(i)); var l0 = clamp(Math.hypot(vx0, vy0) / f.L, f.kmin, f.kmax * (spr ? 1.08 : 1)) * f.L;
+          a0 = clamp(a0, -rotOf(i), rotOf(i)); var l0 = clamp(Math.hypot(vx0, vy0) / f.L, f.kmin, f.kmax * (spr ? [1.2, 1.08, 1.08, 1.1, 1.2][i] : 1)) * f.L;
           var ex0 = f.bx + Math.cos(f.phi + a0) * l0, ey0 = f.by + Math.sin(f.phi + a0) * l0, er = Math.abs(ex0 - hp[0]) + Math.abs(ey0 - hp[1]) * 0.25 + 0.08 * Math.abs(yy - ly);
-          if (er < bestE) { bestE = er; bestY = yy; }
+          if (er < bestE) { bestE = er; bestY = yy; g.res = (ex0 - hp[0]); }
         }
         var hq = toHand(lx, bestY); lx = hq[0]; ly = hq[1];
         if (g.on) { press = true; }
@@ -1282,10 +1316,17 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       var vx = tip.x - f.bx, vy = tip.y - f.by, ang = Math.atan2(vy, vx), len = Math.hypot(vx, vy), da = ang - f.phi;
       while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       da = clamp(da, -rotOf(i), rotOf(i));
-      var k = clamp(len / f.L, f.kmin, f.kmax * (spr ? 1.08 : 1)) * (press ? 0.985 : 1);
+      var k = clamp(len / f.L, f.kmin, f.kmax * (spr ? [1.2, 1.08, 1.08, 1.1, 1.2][i] : 1)) * (press ? 0.985 : 1);
       tip.press = press;
       pose.push({ i: i, a: f.phi + da, k: k, press: press });
     }
+    /* Rest-Fehler der drückenden Finger messen (in Tasten), nächstes Bild schiebt die Hand so weit nach */
+    var es = 0, en = 0;
+    tg.forEach(function (g) {
+      if (!g || g.res == null || !(g.on || g.soon < 0.18)) return;
+      var err = side * g.res * U / kw; if (Math.abs(err) > 0.2) { es += err - (err > 0 ? 0.15 : -0.15); en++; }
+    });
+    h.fxT = clamp(en ? (h.fxT || 0) - 0.5 * es / en : (h.fxT || 0) * 0.9, -2.2, 2.2);
     /* zeichnen: Finger (hinten nach vorn), dann Handrücken darüber */
     if (window.__hd) window.__hd.push({ P: +(ps.P + h.dr).toFixed(3), t: +t.toFixed(3), w: +performance.now().toFixed(1), hk: hk, x: +h.x.toFixed(2), y: +h.y.toFixed(2), kw: +kw.toFixed(3), c60: +CX(60).toFixed(2), U: U,
       f: pose.map(function (p, i) { var g = tg[i], f = HF[i]; var ex1 = f.bx + Math.cos(p.a) * f.L * p.k - wx, ey1 = f.by + Math.sin(p.a) * f.L * p.k - wy, ex = wx + ex1 * Math.cos(h.rot) - ey1 * Math.sin(h.rot), ey = wy + ex1 * Math.sin(h.rot) + ey1 * Math.cos(h.rot);
@@ -1371,7 +1412,7 @@ function micShow(E, okf, cls, hear, title) {
   $('mtitle').textContent = title || 'Spiel jetzt';
   $('mstat').textContent = 'Ton ' + (P.active ? (M.i - P.k0 + 1) + ' von ' + (P.k1 - P.k0 + 1) : (M.i + 1) + ' von ' + S.vevents.length) + (M.ok || M.bad ? ', ' + M.ok + ' richtig' + (M.bad ? ', ' + M.bad + ' daneben' : '') : '');
   $('mnotes').innerHTML = E.map(function (p, k) { return '<i' + (okf && okf[k] ? ' class="ok"' : '') + '>' + nmo(p) + '</i>'; }).join('');
-  $('mhear').textContent = hear || '';
+  $('mhear').textContent = hear === 'Spiele die leuchtenden Tasten' ? '' : (hear || '');
 }
 function micTarget(k, prevK) {
   if (k < 0) k = 0; if (k >= S.vevents.length) return P.active ? pracFinish() : micDone();
@@ -1419,6 +1460,7 @@ function micTick() {
     var msg = heard ? 'Gehört: ' + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : 'Nicht alles gehört. Es fehlt: ' + (miss || M.E.map(nmo).join(' + '));
     micShow(M.E, r.ok, 'bad', msg + (M.fails >= 3 ? '. Zu schwer? Tippe ⏭ zum Überspringen' : '. Nochmal!'), 'Falsch');
     M.hide = now + 2600;
+  } else if (r.voice && !M.hide) { micShow(M.E, r.ok, '', 'Stimme gehört. Ich warte auf die Tasten');
   } else if (now > M.hide && M.hide) { M.hide = 0; micShow(M.E, r.ok, '', 'Spiele die leuchtenden Tasten'); }
   else if (!M.hide) { var okc = r.ok.filter(Boolean).length; if (okc) micShow(M.E, r.ok, '', okc + ' von ' + M.E.length + ' erkannt'); }
 }
@@ -1426,7 +1468,7 @@ function micTick() {
 var MR = { on: false, chunks: [], n: 0, log: [], t0: 0 };
 function recLog(ev, d) { if (!MR.on || !M.sr) return; var o = { t: +((M.total / M.sr) - MR.t0).toFixed(3), ev: ev }; for (var k in d) o[k] = d[k]; MR.log.push(o); }
 function recStart() {
-  var go = function () { MR.on = true; MR.chunks = []; MR.n = 0; MR.log = []; MR.t0 = M.total / M.sr; recLog('start', { song: S.fname || S.songId || '', i: M.i, E: M.E }); $('mrec').textContent = 'Stopp und teilen'; $('mrec').classList.add('rec'); $('micbar').classList.add('rec'); toast('Aufnahme läuft. Spiel 30 bis 60 Sekunden wie immer, dann Stopp.'); };
+  var go = function () { MR.on = true; MR.chunks = []; MR.n = 0; MR.log = []; MR.t0 = M.total / M.sr; recLog('start', { song: S.fname || S.songId || '', i: M.i, E: M.E }); $('mrec').textContent = 'Stopp'; $('mrec').classList.add('rec'); $('micbar').classList.add('rec'); toast('Aufnahme läuft. Spiel 30 bis 60 Sekunden wie immer, dann Stopp.'); };
   if (M.on) go(); else micStart(function () { go(); micResync(); });
 }
 function recStop() {
@@ -1444,9 +1486,14 @@ function recStop() {
   MR.chunks = [];
   var d = new Date(), name = 'Mikrotest-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2) + '.wav';
   var blob = new Blob([buf], { type: 'audio/wav' }), file = null; try { file = new File([blob], name, { type: 'audio/wav' }); } catch (e) {}
-  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: 'Mikro-Test Klavier Trainer' }).catch(function () { dl(); });
-  } else dl();
+  /* nichts automatisch speichern: erst fragen, dann teilen */
+  var tE = $('toast'); clearTimeout(toastT); tE.innerHTML = 'Aufnahme fertig (' + Math.round(n / sr) + ' s). <button id="rsend">An Claude senden</button><button id="rdrop">Verwerfen</button>'; tE.style.display = 'block';
+  $('rdrop').onclick = function () { tE.style.display = 'none'; blob = null; };
+  $('rsend').onclick = function () {
+    tE.style.display = 'none';
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Mikro-Test Klavier Trainer' }).catch(function () {});
+    else dl();
+  };
   function dl() { var u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(u); el.remove(); }, 4000); toast('Gespeichert: ' + name); }
 }
 function micStart(cb) {
@@ -2013,5 +2060,5 @@ $('hset').onclick = function () { $('setbtn').click(); };
 S.notes = makeDemo(); finishNotes(true);
 applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI(); renderLib();
 requestAnimationFrame(tick);
-window.__kt = { ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
+window.__kt = { plans: function () { return handPlans(); }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
 })();

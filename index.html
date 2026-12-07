@@ -80,22 +80,24 @@ button{cursor:pointer}
 #v{width:100%;display:block;max-height:34dvh;object-fit:contain;background:#000}
 
 /* Mithören */
-#micbar{position:absolute;left:10px;right:10px;top:10px;z-index:6;display:none;flex-direction:column;align-items:center;gap:4px;padding:8px 12px 9px;border-radius:18px;
-  background:rgba(21,18,43,.9);box-shadow:0 0 0 1px var(--line2),0 10px 30px rgba(5,3,20,.5);transition:box-shadow .2s,background .2s}
-#micbar .mrow{display:flex;gap:10px;align-items:baseline;justify-content:center;font-size:12px;color:var(--mut);width:100%}
-#micbar .mrow b{font-weight:700;color:var(--elf);font-size:12.5px}
+#micbar{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);top:6px;z-index:6;display:none;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 9px;padding:4px 10px 4px 5px;border-radius:14px;pointer-events:none;
+  background:rgba(21,18,43,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+#micbar .mrow{display:flex;gap:7px;align-items:baseline;font-size:11.5px;color:var(--mut)}
+#micbar .mrow b{font-weight:700;color:var(--elf);font-size:12.5px;margin-right:6px}
 #mnotes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#mnotes i{font-style:normal;font:700 17px/1 var(--sans);padding:7px 11px;border-radius:11px;background:var(--elf);color:var(--saal);box-shadow:inset 0 -3px 0 var(--elf2);transition:transform .15s,background .15s}
+#mnotes i{font-style:normal;font:700 13px/1 var(--sans);padding:4px 7px;border-radius:11px;background:var(--elf);color:var(--saal);box-shadow:inset 0 -3px 0 var(--elf2);transition:transform .15s,background .15s}
 #mnotes i.ok{background:var(--ok);box-shadow:inset 0 -3px 0 #2fae7c;transform:translateY(1px)}
-#mhear{font-size:12.5px;color:var(--mut);min-height:16px;text-align:center}
+
 #micbar.good{box-shadow:0 0 0 2px var(--ok),0 10px 30px rgba(5,3,20,.5)}
 #micbar.bad{box-shadow:0 0 0 2px var(--bad),0 10px 30px rgba(5,3,20,.5)}
+#mhear{flex-basis:100%;text-align:center;font-size:12px;color:var(--mut)}
+#mhear:empty{display:none}
 #micbar.bad #mhear{color:#ffc2c8;font-weight:600}
 #micbar.rec #mtitle::after{content:'  ● Aufnahme';color:#ff5a5f;font-weight:800}
 #cnt{position:absolute;inset:0;z-index:7;display:none;align-items:center;justify-content:center;font:600 120px/1 var(--serif);color:var(--elf);text-shadow:0 0 40px rgba(210,58,85,.8);pointer-events:none}
 #cnt.pop{animation:cpop .5s ease-out}
 @keyframes cpop{from{transform:scale(1.4);opacity:.2}to{transform:scale(1);opacity:1}}
-#tchip{position:absolute;left:50%;top:36%;transform:translateX(-50%);z-index:6;display:none;padding:7px 16px;border-radius:999px;font:700 16px var(--sans);pointer-events:none;background:rgba(21,18,43,.86)}
+#tchip{position:absolute;left:50%;top:96px;transform:translateX(-50%);z-index:6;display:none;padding:7px 16px;border-radius:999px;font:700 16px var(--sans);pointer-events:none;background:rgba(21,18,43,.86)}
 #tchip.good{color:var(--ok);box-shadow:0 0 0 1px var(--ok)}#tchip.meh{color:var(--mess);box-shadow:0 0 0 1px var(--mess)}
 
 /* Analyse */
@@ -275,7 +277,7 @@ input[type=range]{accent-color:var(--mess);width:46%}
   .play{width:50px;height:50px;border-radius:25px}.play svg{width:24px;height:24px}
   #spdc,#abc{display:grid;place-items:center;font-weight:700;font-size:12.5px;color:var(--elf2)}
   #toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
-  #micbar{left:8px;right:8px;top:8px}
+  #micbar{top:6px}
   .home{max-width:640px}
   #democv{height:170px}
 }
@@ -307,7 +309,7 @@ input[type=range]{accent-color:var(--mess);width:46%}
     <div id="chip"><i></i><span></span></div>
     <div id="cnt"></div>
     <div id="tchip"></div>
-    <div id="micbar"><div class="mrow"><b id="mtitle">Spiel jetzt</b><span id="mstat"></span></div><div id="mnotes"></div><div id="mhear"></div></div>
+    <div id="micbar"><div id="mnotes"></div><div class="mrow"><b id="mtitle">Spiel jetzt</b><span id="mstat"></span></div><div id="mhear"></div></div>
     <div id="busy"><div class="box">
       <div id="scanv"></div>
       <h3 id="busyh">Analysiere den Ton</h3>
