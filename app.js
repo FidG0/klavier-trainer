@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.5.0';
+var VERSION = '3.5.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
