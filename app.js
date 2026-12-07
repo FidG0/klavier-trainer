@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.5.2';
+var VERSION = '3.5.3';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -802,10 +802,11 @@ function frame(dt) {
   var vt = viewTarget(t), kf = 1 - Math.exp(-dt * 6.5);
   if (vt.split) {
     if (!vis.split) { vis.split = true; vis.a = { s: vt.a.s, w: vt.a.w }; vis.b = { s: vt.b.s, w: vt.b.w }; }
-    vis.a.s += (vt.a.s - vis.a.s) * kf; vis.a.w += (vt.a.w - vis.a.w) * kf; vis.b.s += (vt.b.s - vis.b.s) * kf; vis.b.w += (vt.b.w - vis.b.w) * kf;
+    spring(vis.a, 's', vt.a.s, 4.2, dt); spring(vis.a, 'w', vt.a.w, 3.6, dt); spring(vis.b, 's', vt.b.s, 4.2, dt); spring(vis.b, 'w', vt.b.w, 3.6, dt);
   } else {
     if (vis.split) { vis.split = false; vis.s = vt.s; vis.w = vt.w; }
-    vis.s += (vt.s - vis.s) * kf; vis.w += (vt.w - vis.w) * kf;
+    if (Math.abs(vt.s - vis.s) > 30 || dt > 0.3) { vis.s = vt.s; vis.w = vt.w; vis.sv = vis.wv = 0; }
+    else { spring(vis, 's', vt.s, 4.2, dt); spring(vis, 'w', vt.w, 3.6, dt); }
   }
   var GAP = vis.split ? 14 : 0, start = vis.s, nW = vis.split ? vis.a.w + vis.b.w : vis.w, kw = (W - GAP) / nW;
   function PX(u0, du) {
@@ -1258,8 +1259,12 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     spring(h, 'dr', drift, 12, dt);
     /* Nachführen: trifft ein drückender Finger seine Taste nicht (zu kurz, Winkel am Anschlag), rutscht die ganze Hand nach */
     if (h.fx == null || Math.abs(t - (h.lastT || 0)) > 0.5) { h.fx = 0; h.fxv = 0; h.fxT = 0; }
-    spring(h, 'fx', h.fxT || 0, 14, dt);
-    h.x = HXU(ps.P + h.dr + h.fx, hk);
+    spring(h, 'fx', h.fxT || 0, 7, dt);
+    /* die Hand gleitet: Zielposition (Plan + Drehung + Nachführen) wird weich angefahren, ohne Ruck und ohne Zittern */
+    var psL = planAt(PL, t + 0.11) || ps, pxT = psL.P + h.dr + h.fx;   /* etwas vorausschauen: die Feder hinkt sonst hinterher */
+    if (h.px == null || Math.abs(t - (h.lastT || 0)) > 0.5) { h.px = pxT; h.pxv = 0; }
+    spring(h, 'px', pxT, (h.maxRes || 0) > 0.35 ? 30 : 15, dt);   /* muss gleich angeschlagen werden und die Hand ist noch weit weg: schneller hin */
+    h.x = HXU(h.px, hk);
     /* Fingerziele: was klingt, drückt; was gleich kommt (in derselben Handlage), schwebt darüber */
     var tg = [null, null, null, null, null];
     up[hk].forEach(function (n) {
@@ -1289,7 +1294,10 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
        Probiert wenige Lagen durch und nimmt die mit dem kleinsten Rest (kleine Vorliebe für die Ruhelage). */
     var sprO = gu0.length > 1 ? clamp((spn - 3) / 3, 0, 1) : 0;
     var opt = tg.filter(function (g) { return g && !g.hold && (g.on || g.soon < 0.2); });
-    if (opt.length && !(ps.mv && ps.f < 0.55)) {
+    var optKey = opt.map(function (g) { return tg.indexOf(g) + ':' + g.n.p; }).join(',') + '|' + Math.round((ps.P + h.dr) * 4);
+    if (opt.length && optKey === h.optKey) { wantUp = h.optUp; }
+    else if (opt.length && !(ps.mv && ps.f < 0.55)) {
+      h.optKey = optKey;
       var wy0 = HM.palm.off[1] + HM.palm.h * 0.92 - HA[1], ro = h.rot || 0, cro = Math.cos(-ro), sro = Math.sin(-ro), bestC = 1e18, bdx = 0, bup = wantUp;
       var reachErr = function (i, g, hx, hy) {
         var f = HF[i], rmax = f.rot * (1 + sprO * ([2.5, 1.3, 1, 1.25, 2.7][i] - 1)), lx0 = side * (g.x - hx) / U, bk = isBlack[g.n.p];
@@ -1305,13 +1313,13 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       for (var ui = 0; ui <= 5; ui++) for (var dj = -8; dj <= 8; dj++) {
         var upC = ui * 0.4, dxC = dj * 0.25, hx = HXU(ps.P + h.dr + dxC, hk), hy = restY + (upY - restY) * upC, c = 0;
         opt.forEach(function (g) { var i = tg.indexOf(g); c += (g.on ? 1 : 0.6) * reachErr(i, g, hx, hy); });
-        c += HKEY * (0.06 * Math.abs(dxC) + 0.05 * Math.abs(upC - wantUp));
+        c += HKEY * (0.06 * Math.abs(dxC) + 0.05 * Math.abs(upC - wantUp) + 0.1 * Math.abs(dxC - (h.fxT || 0)) + 0.06 * Math.abs(upC - (h.optUp || 0)));
         if (c < bestC) { bestC = c; bdx = dxC; bup = upC; }
       }
-      h.fxT = bdx; wantUp = bup;
-    } else h.fxT = (h.fxT || 0) * 0.9;
+      h.fxT = bdx; wantUp = bup; h.optUp = bup;
+    } else if (!opt.length) { h.fxT = (h.fxT || 0) * 0.9; h.optKey = null; h.optUp = 0; }
     if (h.up == null || h.lastT == null || Math.abs(t - h.lastT) > 0.5) { h.up = wantUp; h.upv = 0; }
-    h.lastT = t; spring(h, 'up', wantUp, 16, dt);
+    h.lastT = t; spring(h, 'up', wantUp, 9, dt);
     h.y = restY + (upY - restY) * clamp(h.up, 0, 2);
     var sc = handCanvas(h, U, dpr), A = h.xA, B = h.xB;
     A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, h.cA.width, h.cA.height);
@@ -1358,8 +1366,9 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       tip.press = press; if (press && g) FKEY[g.n.p] = nowS;
       pose.push({ i: i, a: f.phi + da, k: k, press: press });
     }
+    h.maxRes = 0; tg.forEach(function (g) { if (g && !g.hold && g.res != null && (g.on ? t - g.n.s < 0.1 : g.soon < 0.15)) h.maxRes = Math.max(h.maxRes, Math.abs(g.res) * U / kw); });
     /* zeichnen: Finger (hinten nach vorn), dann Handrücken darüber */
-    if (window.__hd) window.__hd.push({ fresh: up[hk].filter(function (n) { return n.s <= t + 0.01 && n.e > t && t - n.s < 0.25; }).map(function (n) { return [n.p, +(t - n.s).toFixed(3), n.hf || 0, n.hb === ps.b ? 1 : 0, ps.mv ? +ps.f.toFixed(2) : -1]; }), P: +(ps.P + h.dr).toFixed(3), t: +t.toFixed(3), w: +performance.now().toFixed(1), hk: hk, x: +h.x.toFixed(2), y: +h.y.toFixed(2), kw: +kw.toFixed(3), c60: +CX(60).toFixed(2), U: U,
+    if (window.__hd) window.__hd.push({ px: +h.px.toFixed(3), vs: +vis.s.toFixed(3), vw: +vis.w.toFixed(3), fresh: up[hk].filter(function (n) { return n.s <= t + 0.01 && n.e > t && t - n.s < 0.25; }).map(function (n) { return [n.p, +(t - n.s).toFixed(3), n.hf || 0, n.hb === ps.b ? 1 : 0, ps.mv ? +ps.f.toFixed(2) : -1]; }), P: +(ps.P + h.dr).toFixed(3), t: +t.toFixed(3), w: +performance.now().toFixed(1), hk: hk, x: +h.x.toFixed(2), y: +h.y.toFixed(2), kw: +kw.toFixed(3), c60: +CX(60).toFixed(2), U: U,
       f: pose.map(function (p, i) { var g = tg[i], f = HF[i]; var ex1 = f.bx + Math.cos(p.a) * f.L * p.k - wx, ey1 = f.by + Math.sin(p.a) * f.L * p.k - wy, ex = wx + ex1 * Math.cos(h.rot) - ey1 * Math.sin(h.rot), ey = wy + ex1 * Math.sin(h.rot) + ey1 * Math.cos(h.rot);
         return [+(p.a - f.phi).toFixed(3), +p.k.toFixed(3), g ? g.n.p : 0, g && g.on ? 1 : 0, +(h.x + side * ex * U).toFixed(1), +(h.y + ey * U).toFixed(1), g ? +g.x.toFixed(1) : 0, g && g.res != null ? +(g.res * U / kw).toFixed(2) : 0, g && g.lift ? 1 : 0, +(p.a - f.phi).toFixed(2), +rotOf(i).toFixed(2)]; }), rot: +h.rot.toFixed(3), fx: +(h.fx || 0).toFixed(2) });
     var order = [4, 3, 2, 1, 0];
