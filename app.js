@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.5.5';
+var VERSION = '3.5.6';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -103,7 +103,7 @@ function openFile(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; v.playbackRate = 1; S.speed = 1;
-  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v6:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   $('fname').textContent = prettyName(f.name); S.songId = f.name + ':' + f.size; SEC = []; if (P.active) pracStop(); libAdd(f);
   $('empty').style.display = 'none'; stopDemo();
