@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.5.6';
+var VERSION = '3.5.7';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -797,6 +797,7 @@ function emit(x, y, kw, hk) {
     var a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7, sp = (50 + Math.random() * 130) * sc;
     parts.push({ x: x + (Math.random() - 0.5) * kw * 0.5, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.6, max: 1, r: (1.2 + Math.random() * 2.4) * sc, c: Math.random() < 0.5 ? col : COLS[hk].light });
   }
+  if (parts.length < 280) parts.push({ ring: true, x: x, y: y, vx: 0, vy: 0, life: 0.55, max: 0.55, r: kw * 0.5, c: COLS[hk].light });
 }
 
 function frame(dt) {
@@ -881,15 +882,17 @@ function frame(dt) {
     var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
     var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
     var c1 = blk ? mixc(col.rgb, BLACK, 0.28) : col.light, c2 = blk ? mixc(col.rgb, BLACK, 0.42) : col.rgb, c3 = blk ? mixc(col.rgb, BLACK, 0.55) : col.mid;
-    var gr = cx.createLinearGradient(xx, 0, xx + ww, 0);
-    gr.addColorStop(0, rgba(c1, 1)); gr.addColorStop(0.5, rgba(c2, 1)); gr.addColorStop(1, rgba(c3, 1));
+    /* Glas-Note: dunklere Kanten, helle Mitte, wie ein beleuchteter Glasstab */
+    var gr = cx.createLinearGradient(xx, 0, xx + ww, 0), hi = mixc(c1, [255, 255, 255], blk ? 0.08 : 0.32);
+    gr.addColorStop(0, rgba(c2, 1)); gr.addColorStop(0.46, rgba(hi, 1)); gr.addColorStop(1, rgba(c3, 1));
     var r = Math.min(8, ww * 0.38);
     if ((near || on) && S.set.fx) { cx.shadowColor = rgba(col.rgb, on ? 1 : 0.75); cx.shadowBlur = Math.min(20, kw * 0.6 + (on ? 10 : 4)); }
     rrect(cx, xx + pad, yB - bh, ww, bh, r); cx.fillStyle = gr; cx.fill();
     cx.shadowBlur = 0; cx.shadowColor = 'transparent';
     cx.lineWidth = 1; cx.strokeStyle = blk ? rgba(col.light, 0.75) : 'rgba(255,255,255,.55)'; cx.stroke();
-    /* Glanzkante oben */
-    cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.12 : 0.3) + ')'; rrect(cx, xx + pad + 2, yB - bh + 1.5, Math.max(1, ww - 4), Math.min(4, bh * 0.18), 2); cx.fill();
+    /* Lichtstreifen im Glas (senkrecht, leicht links) und Glanzkante oben */
+    if (bh > 14 && ww >= 8) { var sw2 = Math.max(1.5, ww * 0.14), sy0 = yB - bh + Math.min(5, bh * 0.12), sh2 = Math.max(4, bh * 0.58 - 4); cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.18 : 0.42) + ')'; rrect(cx, xx + pad + ww * 0.24, sy0, sw2, sh2, sw2 / 2); cx.fill(); }
+    cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.12 : 0.28) + ')'; rrect(cx, xx + pad + 2, yB - bh + 1.5, Math.max(1, ww - 4), Math.min(3, bh * 0.14), 2); cx.fill();
     if (S.set.names && ww >= 9) {
       var nm = NAMES[n.p % 12], fs = clamp(ww * 0.5, 8, 16);
       cx.font = '800 ' + fs + 'px Schibsted, system-ui';
@@ -968,6 +971,11 @@ function frame(dt) {
   /* Funken */
   for (i = parts.length - 1; i >= 0; i--) {
     var pt = parts[i]; pt.life -= dt; if (pt.life <= 0) { parts.splice(i, 1); continue; }
+    if (pt.ring) {   /* Welle auf der Trefferlinie */
+      var fr = 1 - pt.life / pt.max, rr = pt.r * (1 + fr * 1.6);
+      cx.save(); cx.translate(pt.x, pt.y); cx.scale(1, 0.42); cx.lineWidth = Math.max(1.5, pt.r * 0.12) * (1 - fr); cx.strokeStyle = rgba(pt.c, 0.9 * (1 - fr));
+      cx.beginPath(); cx.arc(0, 0, rr, 0, 6.3); cx.stroke(); cx.restore(); continue;
+    }
     pt.vy += 220 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
     var al = clamp(pt.life * 1.6, 0, 1); cx.fillStyle = rgba(pt.c, al); cx.beginPath(); cx.arc(pt.x, pt.y, pt.r, 0, 6.3); cx.fill();
   }
@@ -1490,6 +1498,7 @@ function micTick() {
   var N = 16384, win = new Float32Array(N), rl = M.ring.length, st = (M.wpos - N + rl * 2) % rl;
   for (var j = 0; j < N; j++) win[j] = M.ring[(st + j) % rl];
   var t = M.total / M.sr, L = M.an.run(win).L, Ls = Float32Array.from(M.an2.run(win.subarray(N - 4096)).L);
+  if (L.rms != null) { var mb = $('micbar'); if (mb) mb.style.setProperty('--lv', clamp((L.rms + 62) / 40, 0.12, 1).toFixed(2)); }
   /* Verlauf immer mitschreiben: so erkennt die App, ob ein Ton neu angeschlagen wurde */
   if (M.live < 0 || t < M.live + 0.7) { M.ses.observe(L, t, Ls); return; }   /* Mikro fährt hoch: das Einschalten ist kein Anschlag */
   if (P.active && P.mode === 'play') { if (!v.paused && !MET.cnt) followTick(L, Ls, t); else M.ses.observe(L, t, Ls); return; }
@@ -1501,13 +1510,14 @@ function micTick() {
   if (r.status === 'ok') {
     recLog('ok', { k: M.i });
     M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super'); flashKeys(M.E, true);
+    P.combo = (M.fails ? 0 : (P.combo || 0) + 1); hitFx(P.combo >= 5 ? 'Stark' : 'Richtig', 'good');
     var k = M.i; M.hide = now + 400;
     if (pracOnOk(k)) return;
     setTimeout(function () { if (M.on && M.i === k) micTarget(k + 1, k); }, 260);
     M.i = k;
   } else if (r.status === 'wrong') {
     recLog('wrong', { k: M.i, heard: r.wrong || [], missing: r.missing || [] });
-    M.bad++; M.fails = (M.fails || 0) + 1; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
+    M.bad++; M.fails = (M.fails || 0) + 1; P.combo = 0; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
     var msg = heard ? 'Gehört: ' + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : 'Nicht alles gehört. Es fehlt: ' + (miss || M.E.map(nmo).join(' + '));
     micShow(M.E, r.ok, 'bad', msg + (M.fails >= 3 ? '. Zu schwer? Tippe ⏭ zum Überspringen' : '. Nochmal!'), 'Falsch');
@@ -1666,7 +1676,9 @@ function buildSections() {
 /* Fortschritt je Stück: Sterne je Abschnitt und Hand */
 function progKey() { return 'kt:prog:' + (S.songId || S.key || 'x'); }
 function getProg() { try { var p = JSON.parse(localStorage.getItem(progKey()) || 'null'); if (p && p.n === SEC.length) return p; } catch (e) {} return { n: SEC.length, st: {} }; }
+var PROGV = 0;
 function setStars(sec, hand, stars) {
+  PROGV++;
   var p = getProg(), k = (sec < 0 ? 'all' : sec) + hand;
   if ((p.st[k] || 0) < stars) p.st[k] = stars;
   try { localStorage.setItem(progKey(), JSON.stringify(p)); } catch (e) {}
@@ -1862,9 +1874,16 @@ function followTick(L, Ls, tm) {
   });
 }
 function timingChip(off) {
-  var el = $('tchip'), txt = Math.abs(off) <= 0.12 ? 'Perfekt' : off < 0 ? 'Zu früh' : 'Zu spät';
-  el.textContent = txt; el.className = 'glass ' + (Math.abs(off) <= 0.12 ? 'good' : 'meh'); el.style.display = 'block';
-  clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, 650);
+  var good = Math.abs(off) <= 0.12;
+  P.combo = good ? (P.combo || 0) + 1 : 0;
+  hitFx(good ? 'Perfekt' : off < 0 ? 'Zu früh' : 'Zu spät', good ? 'good' : 'meh');
+}
+/* Rückmeldung über der Trefferlinie: Wort plus Serie richtiger Töne */
+function hitFx(txt, kind) {
+  var el = $('tchip'), c = P.combo || 0;
+  el.innerHTML = '<b>' + txt + '</b>' + (c >= 3 ? '<span>' + c + ' in Folge</span>' : '');
+  el.className = kind; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, 900);
 }
 function pracTick() {
   if (!P.active) return;
@@ -1893,7 +1912,15 @@ function pracFinish() {
     if (ns !== sp) { S.speed = ns; v.playbackRate = ns; syncSpeedUI(); tempoMsg = 'Tempo jetzt ' + Math.round(ns * 100) + ' %'; }
     else tempoMsg = 'Tempo ' + Math.round(sp * 100) + ' %';
   } else if (P.mode === 'play') tempoMsg = 'Tempo ' + Math.round(sp * 100) + ' %';
-  showRes({ title: secName(P.sec) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '' });
+  /* je Hand zählen und die kniffligen Stellen merken */
+  var hs = { L: [0, 0], R: [0, 0] }, tricky = [];
+  for (var j2 = 0; j2 < n; j2++) {
+    var e2 = P.ev[j2], k2 = P.mode === 'play' ? j2 : e2.k, ok2 = !!P.hit[k2], ve = S.vevents[e2.k], hh = {};
+    if (ve) ve.idx.forEach(function (ix) { var nn = S.vnotes[ix]; if (nn && nn.h) hh[nn.h] = 1; });
+    Object.keys(hh).forEach(function (hk) { if (hs[hk]) { hs[hk][1]++; if (ok2) hs[hk][0]++; } });
+    if (!ok2 && tricky.length < 3 && (!tricky.length || e2.t - tricky[tricky.length - 1].t > 1.2)) tricky.push({ t: e2.t, ps: e2.ps });
+  }
+  showRes({ title: secName(P.sec) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky });
 }
 function showRes(r) {
   $('rtitle').textContent = r.title;
@@ -1901,6 +1928,14 @@ function showRes(r) {
   var rp = $('rpct'), t0 = performance.now(), target = r.pct;
   (function cnt() { var f = Math.min(1, (performance.now() - t0) / 700); f = 1 - Math.pow(1 - f, 3); rp.textContent = Math.round(target * f) + ' %'; if (f < 1) requestAnimationFrame(cnt); })();
   $('rdet').textContent = r.det; $('rdet2').textContent = r.det2 || ''; $('rdet3').textContent = r.det3 || '';
+  /* Balken je Hand und knifflige Stellen zum Antippen */
+  var hb = '';
+  if (r.hands) ['L', 'R'].forEach(function (hk) { var q = r.hands[hk]; if (!q[1]) return; var pc = Math.round(q[0] / q[1] * 100); hb += '<div class="rh ' + hk + '"><span>' + HN[hk] + '</span><b>' + pc + ' %</b><i><em style="width:' + pc + '%"></em></i></div>'; });
+  $('rhands').innerHTML = hb;
+  var tk = (r.tricky || []).map(function (q) { return '<button class="tk" data-t="' + q.t.toFixed(2) + '">' + fmt(q.t, 0) + '<small>' + q.ps.slice(0, 3).map(nmo).join(' ') + '</small></button>'; }).join('');
+  $('rtricky').innerHTML = tk ? '<p>Knifflige Stellen</p><div>' + tk + '</div>' : '';
+  Array.prototype.forEach.call(document.querySelectorAll('#rtricky .tk'), function (b) { b.onclick = function () { var tt = +this.dataset.t; hideRes(); pracStop(); seekDisp(Math.max(0, tt - 1.2)); toast('Stelle bei ' + fmt(tt, 0) + ': langsam anschauen, dann nochmal üben'); }; });
+  $('resc').classList.toggle('win', r.stars >= 2);
   var nx = r.stars >= 2 ? nextStep(P.sec, P.hand) : null;
   var HW = { R: 'rechte Hand', L: 'linke Hand', B: 'beide Hände' };
   $('rnext').textContent = nx ? (nx.sec === P.sec ? 'Weiter: ' + HW[nx.hand] : 'Weiter: ' + secName(nx.sec)) : 'Nochmal üben';
@@ -1997,7 +2032,9 @@ function libAdd(file) {
 function libTouch() {
   var L = libList(), it = L.filter(function (x) { return x.id === S.songId; })[0]; if (!it) return;
   var p = getProg(), got = 0; Object.keys(p.st).forEach(function (k) { if (k !== 'allB') got += p.st[k]; });
-  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * 3; libSave(L);
+  /* Sterne: je Teil und Hand bis zu 3 (vorher wurde nur 3 je Teil gerechnet, dann stand z. B. 18 von 39 statt von 117) */
+  var secs = SEC.map(function (s, i) { return STEPS.every(function (hd) { return starsOf(i, hd) >= 2; }) ? 2 : STEPS.some(function (hd) { return starsOf(i, hd) > 0; }) ? 1 : 0; });
+  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0; libSave(L);
 }
 function libOpen(id) {
   var it = libList().filter(function (x) { return x.id === id; })[0];
@@ -2011,16 +2048,21 @@ function libRemove(id) {
   renderLib();
 }
 function weekHTML() {
-  var d = getDays(), now = new Date(), wd = (now.getDay() + 6) % 7, st = streakInfo(), h = '<div class="week">';
-  ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].forEach(function (lb, i) {
+  /* zwei Kacheln: Tagesziel als Ring, Serie als Flamme (mit der Woche darunter) */
+  var d = getDays(), now = new Date(), wd = (now.getDay() + 6) % 7, st = streakInfo(), goal = 15, mins = st.today, f = Math.min(1, mins / goal), C = 150.8;
+  var ring = '<svg class="gring" viewBox="0 0 58 58" role="img" aria-label="Heute ' + mins + ' von ' + goal + ' Minuten"><circle cx="29" cy="29" r="24" class="gb"/><circle cx="29" cy="29" r="24" class="gf" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - f)).toFixed(1) + '" transform="rotate(-90 29 29)"/>' + (f >= 1 ? '<path d="M20 29l6 6 12-13" class="gok"/>' : '<text x="29" y="34" text-anchor="middle">' + mins + '</text>') + '</svg>';
+  var week = '<div class="week">';
+  ['M', 'D', 'M', 'D', 'F', 'S', 'S'].forEach(function (lb, i) {
     var day = new Date(now); day.setDate(now.getDate() - wd + i);
     var on = (d[dayKey(day)] || 0) >= 60;
-    h += '<span class="wd' + (on ? ' on' : '') + (i === wd ? ' today' : '') + '"><i></i>' + lb + '</span>';
+    week += '<span class="wd' + (on ? ' on' : '') + (i === wd ? ' today' : '') + '" title="' + ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][i] + '"><i></i>' + lb + '</span>';
   });
-  h += '</div><div class="sk"><b>' + (st.days ? st.days + (st.days === 1 ? ' Tag' : ' Tage') + ' am Stück' : st.today ? 'Heute ' + st.today + ' min' : 'Heute üben?') + '</b><span>' +
-    (st.days ? 'heute ' + st.today + ' min geübt' : 'Schon eine Minute zählt') + '</span></div>';
-  return h;
+  week += '</div>';
+  return '<div class="tile tgoal">' + ring + '<div><b>' + mins + ' min</b><span>' + (f >= 1 ? 'Tagesziel geschafft' : 'von ' + goal + ' heute') + '</span></div></div>' +
+    '<div class="tile tflame"><span class="flm' + (st.days ? ' lit' : '') + '">' + FLAME + '</span><div><b>' + (st.days ? st.days + (st.days === 1 ? ' Tag' : ' Tage') : 'Neue Serie') + '</b><span>' + (st.days ? 'Serie hält' : 'Eine Minute reicht') + '</span>' + week + '</div></div>';
 }
+var FLAME = '<svg viewBox="0 0 46 52" aria-hidden="true"><defs><linearGradient id="flg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#D23A55"/><stop offset=".55" stop-color="#FFA04C"/><stop offset="1" stop-color="#FFE7A8"/></linearGradient></defs><path d="M23 2c4 9 14 14 14 28a14 14 0 0 1-28 0c0-7 3-11 7-15 0 5 2 8 5 9-1-9 0-15 2-22z" fill="url(#flg)"/><path d="M23 27c3 4 6 6 6 10a6 6 0 0 1-12 0c0-3 2-6 6-10z" fill="#FFF6DE"/></svg>';
+function greet() { var h = new Date().getHours(); return h < 5 ? 'Noch wach?' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Schön, dass du da bist' : h < 22 ? 'Guten Abend' : 'Noch eine Runde?'; }
 function thumbOf(id) { try { return localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) { return ''; } }
 /* Vorschaubild: ein Bild aus dem Video, an einer Stelle mit vielen Noten, mit eigenem Video-Element (stört die Wiedergabe nicht) */
 function captureThumb(url, id) {
@@ -2038,7 +2080,15 @@ function captureThumb(url, id) {
   };
 }
 function curSecIdx() { var t = T(); for (var i = 0; i < SEC.length; i++) if (t >= SEC[i].s - 0.05 && t < SEC[i].e) return i; return -1; }
+function secBar() {
+  var b = $('secbar'); if (!b) return;
+  if (S.demo || !SEC.length) { b.innerHTML = ''; b.style.display = 'none'; return; }
+  var cur = P.active ? P.sec : curSecIdx(), key = SEC.length + ':' + cur + ':' + PROGV + ':' + (S.songId || '');
+  if (b._k === key) return; b._k = key; b.style.display = '';
+  b.innerHTML = SEC.map(function (s, i) { var dn = STEPS.every(function (hd) { return starsOf(i, hd) >= 2; }); return '<i class="' + (dn ? 'dn' : '') + (i === cur ? ' cu' : '') + '" data-s="' + i + '" title="Teil ' + (i + 1) + '"></i>'; }).join('');
+}
 function updateSub() {
+  secBar();
   var el = $('fsub'); if (!el) return;
   if (S.demo) { el.textContent = ''; return; }
   if (P.active) { el.textContent = secName(P.sec) + ', ' + HN[P.hand]; return; }
@@ -2046,27 +2096,30 @@ function updateSub() {
 }
 function showHome() {
   if (M.on) micStop(); if (!v.paused) v.pause();
+  try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
   $('empty').style.display = 'block'; $('empty').scrollTop = 0; renderLib();
 }
 function renderLib() {
   var L = libList(), box = $('lib');
-  $('streak').innerHTML = weekHTML();
+  $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet();
   $('intro').style.display = L.length ? 'none' : '';
   if (!L.length) { box.style.display = 'none'; startDemo(); return; }
   stopDemo();
   box.style.display = 'block';
   var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
-  var it = L[0], pct = it.tot ? Math.round(it.got / it.tot * 100) : 0, th = thumbOf(it.id), open = !S.demo && S.songId === it.id;
-  var h = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></div><div class="hb">' +
-    '<p class="hl">' + (open ? 'Gerade geöffnet' : 'Zuletzt geübt') + '</p><h3>' + esc(it.name) + '</h3>' +
-    '<div class="prog"><span class="pb"><i style="width:' + pct + '%"></i></span><span>' + (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch keine Sterne') + '</span></div>' +
-    '<button class="key" data-go="1">' + (open ? 'Zurück zum Stück' : it.tot ? 'Weiter üben' : 'Stück öffnen') + '</button></div></div>';
+  var it = L[0], th = thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
+  /* Teile des Stücks als kleine Tasten: gold = geschafft, hell = jetzt dran */
+  var keys = secs.length ? '<div class="skeys" aria-label="' + secs.filter(function (x) { return x === 2; }).length + ' von ' + secs.length + ' Teilen geschafft">' + secs.map(function (x, i) { return '<i class="' + (x === 2 ? 'dn' : i === cur ? 'cu' : x ? 'st' : '') + '"></i>'; }).join('') + '</div>' : '';
+  var sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt');
+  var h = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '><span class="hpill">' + (open ? 'Gerade geöffnet' : 'Weiter, wo du warst') + '</span></div><div class="hb">' +
+    '<h3>' + esc(it.name) + '</h3><p class="hsub">' + sub + '</p>' + keys +
+    '<button class="key shine" data-go="1">' + ICO.play + '<span>' + (open ? 'Zurück zum Stück' : secs.length ? 'Teil ' + (cur + 1) + ' spielen' : 'Stück öffnen') + '</span></button></div></div>';
   if (L.length > 1) {
-    h += '<div class="shead"><h4>Deine Stücke</h4><label class="addv">' + ICO.plus + 'Video<input type="file" accept="video/*,audio/*" hidden class="addin"></label></div>';
+    h += '<div class="shead"><h4>Deine Stücke</h4><span>' + L.length + ' Stücke</span></div><div class="lgrid">';
     h += L.slice(1, 12).map(function (x) {
       var t2 = thumbOf(x.id);
       return '<div class="lit" data-id="' + encodeURIComponent(x.id) + '"><span class="lth"' + (t2 ? ' style="background-image:url(' + t2 + ')"' : '') + '></span><div class="lt"><b>' + esc(x.name) + '</b><small>' + (x.tot ? x.got + ' von ' + x.tot + ' Sternen' : 'Noch nicht geübt') + (x.saved ? '' : ', nicht gespeichert') + '</small></div><button class="lx" aria-label="Entfernen">×</button></div>';
-    }).join('');
+    }).join('') + '</div>';
   }
   box.innerHTML = h;
   var go = function (id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; dirty(); return; } libOpen(id); };
@@ -2106,11 +2159,12 @@ function drawDemo() {
   g.globalCompositeOperation = 'source-over';
 }
 $('homebtn').onclick = showHome;
+$('secbar').onclick = function (e) { var s = e.target.dataset && e.target.dataset.s; if (s == null || !SEC[+s]) return; if (P.active) pracStop(); seekDisp(SEC[+s].s); updateSub(); };
 $('hset').onclick = function () { $('setbtn').click(); };
 
 /* ============ Start ============ */
 S.notes = makeDemo(); finishNotes(true);
 applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI(); renderLib();
 requestAnimationFrame(tick);
-window.__kt = { plans: function () { return handPlans(); }, hf: function () { return { HF: HF, HKEY: HKEY, HA: HA, palm: HM.palm }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
+window.__kt = { plans: function () { return handPlans(); }, hf: function () { return { HF: HF, HKEY: HKEY, HA: HA, palm: HM.palm }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
 })();
