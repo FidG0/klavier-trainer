@@ -319,7 +319,8 @@ input[type=range]{accent-color:var(--mess);width:46%}
 .tile .wd{display:block;font-size:0}.tile .wd i{display:block;width:10px;height:10px;border-radius:3px;box-shadow:none;background:rgba(246,239,227,.26)}
 .tile .wd.on i{background:linear-gradient(180deg,#FFB86A,#D23A55);box-shadow:0 0 6px rgba(255,160,76,.6)}
 .tile .wd.today i{box-shadow:0 0 0 1.5px var(--mess)}
-.hero{border-radius:26px;background:#17132F;box-shadow:inset 0 0 0 1px rgba(226,190,114,.40),0 22px 50px rgba(4,2,16,.6);margin:0 0 22px}
+.hero{border-radius:26px;background:#17132F;box-shadow:0 22px 50px rgba(4,2,16,.6);margin:0 0 22px;position:relative}
+.hero::before{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(226,190,114,.40);pointer-events:none;z-index:2}   /* goldener Rand über dem Vorschaubild, ringsum gleich */
 .hero .th{aspect-ratio:16/8}
 .hero .th::after{background:linear-gradient(transparent,#17132F)}
 .hpill{position:absolute;left:12px;top:12px;z-index:1;padding:5px 11px;border-radius:999px;background:rgba(15,12,34,.74);box-shadow:inset 0 0 0 1px rgba(226,190,114,.35);font-size:12px;font-weight:700;color:var(--mess)}
@@ -497,6 +498,7 @@ input[type=range]{accent-color:var(--mess);width:46%}
   <h4>Ansicht</h4>
   <div class="set"><label>Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
   <div class="set"><label>Hände</label><button class="sw on" id="tHands"></button></div>
+  <div class="set"><label>Aussehen der Hände</label><select id="sHandStyle"><option value="crystal">Kristall (leuchtend)</option><option value="skin">Haut</option></select></div>
   <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames"></button></div>
   <div class="set"><label>Effekte<small>Funken und Leuchten</small></label><button class="sw on" id="tFx"></button></div>
   <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost"></button></div>
