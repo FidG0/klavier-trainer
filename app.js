@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.9.0';
+var VERSION = '4.0.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -2192,6 +2192,7 @@ window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   if (vis1('resc')) { hideRes(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
+  if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
   if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
   if (vis1('psheet')) { $('psheet').style.display = 'none'; return true; }
   if (vis1('empty')) return false;
@@ -2451,5 +2452,11 @@ $('hset').onclick = function () { $('setbtn').click(); };
 S.notes = makeDemo(); finishNotes(true);
 applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI(); renderLib();
 requestAnimationFrame(tick);
+/* Installieren am PC (Chrome, Edge) */
+var PWA = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA = e; var r = $('rowpwa'); if (r && !window.KTNative) r.style.display = ''; });
+window.addEventListener('appinstalled', function () { PWA = null; var r = $('rowpwa'); if (r) r.style.display = 'none'; });
+if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PWA.userChoice.then(function () { PWA = null; $('rowpwa').style.display = 'none'; }); } };
+window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
 window.__kt = { handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
 })();

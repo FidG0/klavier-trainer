@@ -1,0 +1,40 @@
+/* Klavier Trainer: eigener Klavierklang aus freien Aufnahmen (Salamander Grand Piano, Alexander Holm, CC BY 3.0).
+   Alle 30 Stützpunkte liegen in piano/. Dazwischen wird die Tonhöhe umgerechnet. Funktioniert live und beim Aufnehmen. */
+(function (root) {
+'use strict';
+var NAMES = ['A0', 'C1', 'Ds1', 'Fs1', 'A1', 'C2', 'Ds2', 'Fs2', 'A2', 'C3', 'Ds3', 'Fs3', 'A3', 'C4', 'Ds4', 'Fs4', 'A4', 'C5', 'Ds5', 'Fs5', 'A5', 'C6', 'Ds6', 'Fs6', 'A6', 'C7', 'Ds7', 'Fs7', 'A7', 'C8'];
+var CREDIT = 'Klavierklang: Salamander Grand Piano von Alexander Holm, CC BY 3.0 (creativecommons.org/licenses/by/3.0)';
+function midiOf(n) { var m = /^([A-G])(s?)(\d)$/.exec(n), base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]]; return 12 * (+m[3] + 1) + base + (m[2] ? 1 : 0); }
+function Piano(ctx, dest) {
+  this.ctx = ctx; this.buf = {}; this.ready = false;
+  var c = ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.25;
+  this.out = c.createGain(); this.out.gain.value = 0.9; this.dry = c.createGain(); this.dry.gain.value = 0.82; this.wet = c.createGain(); this.wet.gain.value = 0.2;
+  this.bus = c.createGain(); this.bus.connect(this.dry); this.dry.connect(comp);
+  /* kleiner Saal: abklingendes Rauschen als Nachhall */
+  var len = Math.floor(c.sampleRate * 1.9), ir = c.createBuffer(2, len, c.sampleRate);
+  for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch), seed = 12345 + ch * 777; for (var i = 0; i < len; i++) { seed = (seed * 1664525 + 1013904223) >>> 0; var r = (seed / 4294967296) * 2 - 1; d[i] = r * Math.pow(1 - i / len, 2.6); } }
+  this.rev = c.createConvolver(); this.rev.buffer = ir; this.bus.connect(this.rev); this.rev.connect(this.wet); this.wet.connect(comp);
+  comp.connect(this.out); this.out.connect(dest || c.destination);
+}
+Piano.prototype.load = function (base, onProg) {
+  var self = this, done = 0;
+  return Promise.all(NAMES.map(function (n) {
+    return fetch(base + n + '.mp3').then(function (r) { if (!r.ok) throw new Error('piano ' + n); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (res, rej) { self.ctx.decodeAudioData(ab, res, rej); }); })
+      .then(function (b) { self.buf[midiOf(n)] = b; done++; if (onProg) onProg(done / NAMES.length); });
+  })).then(function () { self.keys = Object.keys(self.buf).map(Number).sort(function (a, b) { return a - b; }); self.ready = true; });
+};
+/* Ton m (MIDI) ab Zeitpunkt t (Zeit der Audio-Uhr), bis Zeitpunkt te losgelassen, Anschlagstärke vel 0..1 */
+Piano.prototype.note = function (m, t, te, vel) {
+  if (!this.ready) return;
+  var k = this.keys, best = k[0], i; for (i = 0; i < k.length; i++) if (Math.abs(k[i] - m) < Math.abs(best - m)) best = k[i];
+  var c = this.ctx, s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter();
+  s.buffer = this.buf[best]; s.playbackRate.value = Math.pow(2, (m - best) / 12);
+  vel = Math.max(0.05, Math.min(1, vel)); var amp = 0.12 + 0.88 * Math.pow(vel, 1.5);
+  lp.type = 'lowpass'; lp.frequency.value = 2600 + 12000 * vel; lp.Q.value = 0.3;
+  var hold = Math.max(te, t + 0.5), rel = 0.28 + (m < 48 ? 0.25 : 0);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + 0.004); g.gain.setValueAtTime(amp, hold); g.gain.exponentialRampToValueAtTime(0.0008, hold + rel);
+  s.connect(lp); lp.connect(g); g.connect(this.bus); s.start(t); s.stop(hold + rel + 0.05);
+};
+root.KTPiano = { Piano: Piano, CREDIT: CREDIT };
+})(window);

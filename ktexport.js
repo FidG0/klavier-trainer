@@ -1,0 +1,136 @@
+/* Klavier Trainer: Lernvideo aufnehmen. Bild der Ansicht plus eigener Klavierton (nie der Ton des Originalvideos).
+   Nur für Stücke, die dir gehören oder gemeinfrei sind. Ton: Salamander Grand Piano, CC BY 3.0 (Namensnennung steht im Video). */
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+/* Namen, die auf geschützte Stücke oder fremde Bearbeitungen hindeuten: keine Aufnahme */
+var BLOCK = /c418|aria math|minecraft|gabriel|nintendo|zelda|disney|ghibli|zimmer|yiruma|pokemon|mario|undertale|beanie|chezile|ed sheeran|taylor swift|coldplay|beatles|queen\b/i;
+var X = { fmt: 'land', busy: false, blob: null, url: null, ext: 'webm', piano: null, actx: null };
+function C() { return window.KTCore; }
+function pickMime() {
+  var L = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  for (var i = 0; i < L.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(L[i])) return L[i];
+  return '';
+}
+function fmtT(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+function safeName(s) { return (s || 'Klavier-Lernvideo').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[^A-Za-z0-9ÄÖÜäöüß .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Klavier-Lernvideo'; }
+function shownName() { var f = $('fname'); return (f && f.textContent || '').trim(); }
+function allNames() { var S = C().S; return [S.name, S.preset && S.preset.name, shownName()].filter(Boolean).join(' | '); }
+function title() { return safeName(shownName() || C().S.name); }
+function descText() { return title() + '\nLernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.\n' + window.KTPiano.CREDIT + '\nNoten: gemeinfrei oder eigenes Stück.'; }
+
+function refresh() {
+  var S = C().S, name = allNames(), blocked = BLOCK.test(name), ok = $('xok').checked, has = S.notes && S.notes.length > 20 && !S.demo;
+  var d = $('xwarn');
+  if (!has) d.textContent = 'Erst ein Video wählen, aus dem die Noten gelesen sind.';
+  else if (blocked) d.textContent = 'Das sieht nach einem geschützten Stück aus („' + (shownName() || name).slice(0, 40) + '“). Dafür nimmt die App nicht auf. Nutze gemeinfreie Stücke (zum Beispiel Bach, Beethoven, Chopin) oder eigene.';
+  else d.textContent = '';
+  $('xgo').disabled = !(has && !blocked && ok) || X.busy;
+  $('xinfo').textContent = 'Während der Aufnahme füllt die Ansicht das Fenster. Am PC im Vollbild (F11) wird das Bild am schärfsten. Der Ton wird neu aus den Noten gespielt, der Originalton ist stumm.';
+}
+function openSheet() { $('xsheet').style.display = 'block'; refresh(); }
+function closeSheet() { $('xsheet').style.display = 'none'; }
+
+/* Während der Aufnahme füllt die Zeichenfläche das Fenster im Seitenverhältnis des Videos */
+var SLOT = { land: { top: 96, bot: 56, W: 1920, H: 1080 }, port: { top: 220, bot: 150, W: 1080, H: 1920 } };
+function recLayout(on) {
+  var sw = $('stagewrap'), b = document.body;
+  if (!on) { b.classList.remove('recfull'); sw.style.cssText = ''; return; }
+  var f = SLOT[X.fmt], a = f.W / (f.H - f.top - f.bot), iw = window.innerWidth, ih = window.innerHeight, bw = Math.min(iw, ih * a), bh = bw / a;
+  b.classList.add('recfull');
+  sw.style.cssText = 'position:fixed;z-index:20;border-radius:0;left:' + Math.round((iw - bw) / 2) + 'px;top:' + Math.round((ih - bh) / 2) + 'px;width:' + Math.round(bw) + 'px;height:' + Math.round(bh) + 'px;';
+}
+function ensureAudio(prog) {
+  if (X.actx && X.piano && X.piano.ready) return Promise.resolve();
+  var AC = window.AudioContext || window.webkitAudioContext; X.actx = new AC();
+  X.dest = X.actx.createMediaStreamDestination(); X.piano = new window.KTPiano.Piano(X.actx, X.dest);
+  X.piano.out.connect(X.actx.destination);
+  return X.actx.resume().then(function () { return X.piano.load('piano/', prog); });
+}
+
+function start() {
+  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; });
+  X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
+  ensureAudio(function (f) { $('xprog').textContent = 'Klavierklang wird geladen … ' + Math.round(f * 100) + ' %'; }).then(function () {
+    var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
+    var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, oldFocus = S.focus, oldMuted = v.muted;
+    K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true);
+    var stream = ec.captureStream(60); X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: land ? 14e6 : 12e6, audioBitsPerSecond: 192000 } : {}), chunks = [];
+    X.ext = /mp4/.test(mime) ? 'mp4' : 'webm';
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    var stopReq = false, ni = 0, base = null, raf = 0, tick = 0, t0 = 0, doneFlag = false;
+    var tt = title(), credit = window.KTPiano.CREDIT;
+    function draw() {
+      raf = requestAnimationFrame(draw);
+      var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1B1740'); bg.addColorStop(1, '#0E0C24'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      var top = SLOT[X.fmt].top, bot = SLOT[X.fmt].bot, aw = W, ah = H - top - bot, sc = Math.min(aw / cv.width, ah / cv.height), dw = cv.width * sc, dh = cv.height * sc;
+      g.drawImage(cv, (W - dw) / 2, top + (ah - dh) / 2, dw, dh);
+      g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
+      g.font = '600 ' + (land ? 46 : 62) + 'px "DM Serif Display", Georgia, serif';
+      var tx = land ? 48 : W / 2, ty = land ? top / 2 : top / 2 - 20, shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…'; g.fillText(shown, tx, ty);
+      if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
+      g.fillStyle = '#ACA5CC'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
+      if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText('Klavierklang: Salamander Grand Piano,', W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
+    }
+    function schedule() {
+      var K2 = C(), now = X.actx.currentTime;
+      if (base == null) return;
+      base = now - (K2.T() - tS);
+      while (ni < notes.length) {
+        var n = notes[ni], at = base + (n.s - tS);
+        if (at > now + 1.6) break;
+        if (at >= now - 0.02) X.piano.note(n.p, Math.max(at, now + 0.01), base + (n.e - tS), n.a > 0 && n.a <= 1 ? n.a : 0.8);
+        ni++;
+      }
+      $('xtime').textContent = 'Aufnahme läuft, ' + fmtT(K2.T() - tS) + ' von ' + fmtT(tE - tS);
+      if (!doneFlag && (stopReq || K2.T() >= tE || v.ended)) finish();
+    }
+    function finish() {
+      doneFlag = true; clearInterval(tick); v.pause();
+      setTimeout(function () { rec.stop(); }, 900);
+    }
+    rec.onstop = function () {
+      cancelAnimationFrame(raf); $('xstop').style.display = 'none';
+      var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
+      recLayout(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
+      var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
+      $('xprog').textContent = stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ').';
+      openSheet();
+    };
+    $('xprev').style.display = 'none'; $('xres').style.display = 'none';
+    $('xstop').style.display = 'flex'; $('xtime').textContent = 'Aufnahme startet …';
+    $('xstop').onclick = function () { stopReq = true; };
+    setTimeout(function () { rec.start(1000); draw(); }, 500);
+    setTimeout(function () {
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+      var go = function () { v.removeEventListener('playing', go); base = X.actx.currentTime - (K.T() - tS); tick = setInterval(schedule, 120); };
+      v.addEventListener('playing', go);
+    }, 1300);
+  }).catch(function (e) { recLayout(false); X.busy = false; $('xprog').textContent = 'Das hat nicht geklappt: ' + (e && e.message || e); refresh(); });
+}
+
+function save() {
+  if (!X.blob) return; var a = document.createElement('a'); a.href = X.url; a.download = title() + '.' + X.ext; document.body.appendChild(a); a.click(); a.remove();
+}
+function share() {
+  if (!X.blob) return;
+  var f = new File([X.blob], title() + '.' + X.ext, { type: X.blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: title(), text: descText() }).catch(function () {});
+  else { save(); C().toast('Teilen geht hier nicht, die Datei wird gespeichert'); }
+}
+function copy() {
+  var t = descText();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { C().toast('Beschreibung kopiert'); }, function () { C().toast('Kopieren ging nicht'); });
+}
+function init() {
+  if (!$('xsheet') || !window.KTCore) return;
+  $('xopen').onclick = function () { $('sheet').style.display = 'none'; openSheet(); };
+  $('xsheet').onclick = function (e) { if (e.target === this && !X.busy) closeSheet(); };
+  $('xok').onchange = refresh;
+  Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.fmt = this.dataset.f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o === b); }); }; });
+  $('xgo').onclick = start; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
+  window.KTExport = { start: start, refresh: refresh, state: X };
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

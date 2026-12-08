@@ -183,13 +183,13 @@ button{cursor:pointer}
 .st{color:var(--mess);letter-spacing:1px}.st0{color:var(--lack3);letter-spacing:1px}
 
 /* Blätter */
-#sheet,#psheet,#wsheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(9,7,22,.62)}
+#sheet,#psheet,#wsheet,#xsheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(9,7,22,.62)}
 #psheet{z-index:31}
-#sheet .p,#psheet .p,#wsheet .p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;max-width:620px;margin:0 auto;background:var(--lack);border-radius:26px 26px 0 0;
+#sheet .p,#psheet .p,#wsheet .p,#xsheet .p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;max-width:620px;margin:0 auto;background:var(--lack);border-radius:26px 26px 0 0;
   padding:8px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(5,3,20,.6);animation:up .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--lack3);margin:6px auto 12px}
-#sheet h3,#psheet h3,#wsheet h3{margin:0 0 4px;font:600 28px/1.1 var(--serif)}
+#sheet h3,#psheet h3,#wsheet h3,#xsheet h3{margin:0 0 4px;font:600 28px/1.1 var(--serif)}
 #sheet h4,#psheet h4{margin:22px 0 6px;font:600 18px/1.2 var(--serif);color:var(--elf2)}
 .set{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
 .set label{flex:1;font-size:15px;font-weight:500}
@@ -427,6 +427,26 @@ input[type=range]{accent-color:var(--mess);width:46%}
 .wgoal button{flex:1;min-width:56px;padding:10px 0;border-radius:14px;border:0;background:var(--lack2);color:var(--elf2);font:600 14px var(--ui,inherit)}
 .wgoal button.on{background:var(--elf);color:#1c1736}
 .wsheet-note{margin:12px 0 0;font-size:13px;color:var(--mut)}
+
+#xsheet{z-index:33}
+body.recfull #app>*:not(#stagewrap){visibility:hidden}
+@media(min-width:1000px) and (min-height:700px){.home{max-width:760px}}
+#xsheet .p{padding:22px 20px 26px}
+#xsheet .seg2{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+.xchk{display:flex;gap:12px;align-items:flex-start;margin:14px 0 6px;font-size:14px;line-height:1.4;color:var(--elf2)}
+.xchk input{width:22px;height:22px;margin-top:1px;flex:none;accent-color:#E2BE72}
+#xinfo{margin:6px 0 0;font-size:13px;color:var(--mut)}
+#xwarn{margin:8px 0 0;font-size:13.5px;color:#FF9AA8;line-height:1.4}
+#xprog{margin:10px 0 0;font-size:13.5px;color:var(--elf2)}
+#xprev{display:none;width:100%;max-height:34dvh;margin-top:12px;border-radius:14px;background:#000}
+#xres{display:none;gap:8px;margin-top:12px;flex-wrap:wrap}
+#xres .mini{flex:1;min-width:110px}
+#xgo{margin-top:14px}
+#xgo:disabled{opacity:.4}
+#xstop{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:50;display:none;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(20,16,44,.92);box-shadow:0 0 0 1px rgba(255,92,110,.5);color:var(--elf);font-size:13.5px}
+#xstop::before{content:"";width:10px;height:10px;border-radius:50%;background:#FF5C6E;animation:xp 1s infinite}
+@keyframes xp{50%{opacity:.25}}
+#xstop button{border:0;border-radius:999px;background:#FF5C6E;color:#fff;font-weight:700;padding:8px 14px}
 </style>
 </head>
 <body>
@@ -524,7 +544,10 @@ input[type=range]{accent-color:var(--mess);width:46%}
   <h4>Video</h4>
   <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo"></button></div>
   <div class="set"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0"></div>
+  <h4>Video</h4>
+  <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
   <h4>App</h4>
+  <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
   <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikro und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
   <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen</small></label><button class="mini" id="upd">Prüfen</button></div>
 </div></div>
@@ -549,6 +572,16 @@ input[type=range]{accent-color:var(--mess);width:46%}
   <button class="key" id="pgo">Weiter lernen</button>
 </div></div>
 <div id="wsheet"><div class="p"><h3>Deine Woche</h3><div id="wbody"></div></div></div>
+<div id="xsheet"><div class="p"><div class="grab"></div><h3>Video aufnehmen</h3>
+  <p id="xinfo"></p>
+  <div class="seg2" id="xfmt"><button class="on" data-f="land"><b>Querformat</b><small>1920 x 1080, YouTube</small></button><button data-f="port"><b>Hochformat</b><small>1080 x 1920, TikTok, Shorts</small></button></div>
+  <label class="xchk"><input type="checkbox" id="xok"><span>Ich bestätige: Dieses Stück gehört mir oder ist gemeinfrei, und die Noten stammen nicht aus einer geschützten Bearbeitung. Der Ton wird neu gespielt, nicht aus dem Video übernommen.</span></label>
+  <div id="xwarn"></div><div id="xprog"></div>
+  <video id="xprev" controls playsinline></video>
+  <button class="key" id="xgo" disabled>Aufnahme starten</button>
+  <div id="xres"><button class="mini" id="xsave">Speichern</button><button class="mini" id="xshare">Teilen</button><button class="mini" id="xcopy">Beschreibung kopieren</button></div>
+</div></div>
+<div id="xstop"><span id="xtime"></span><button>Stoppen</button></div>
 <div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite">
   <div id="rtitle"></div>
   <div id="rstars"></div>
@@ -564,5 +597,7 @@ input[type=range]{accent-color:var(--mess);width:46%}
 <script src="ktlisten.js"></script>
 <script src="ktvideo.js"></script>
 <script src="app.js"></script>
+<script src="ktpiano.js"></script>
+<script src="ktexport.js"></script>
 </body>
 </html>
