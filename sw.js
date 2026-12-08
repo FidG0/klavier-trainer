@@ -1,8 +1,8 @@
 /* Service Worker: Offline-Betrieb und automatische Updates.
    Seiten und Skripte: immer erst Netz (neueste Version), sonst Cache.
    Große KI-Dateien: aus dem Cache, im Hintergrund erneuert. */
-var V = 'kt-v23';
-var CORE = ['./', 'index.html', 'app.js', 'ktlisten.js', 'ktvideo.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'f-ui.woff2', 'f-display.woff2'];
+var V = 'kt-v24';
+var CORE = ['./', 'index.html', 'app.js', 'ktlisten.js', 'ktvideo.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'hand.webp', 'hand.png', 'f-ui.woff2', 'f-display.woff2'];
 var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 
 self.addEventListener('install', function (e) {
