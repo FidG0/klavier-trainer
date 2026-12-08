@@ -260,7 +260,7 @@ OnsetDetector.prototype.feed = function (x) {
   }
   return out;
 };
-function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12, needOnset: 0, peak: 0, lvl: 26, lvlAbs: -50, voice: 4, vpairs: 5, vhold: 0.15, vrange: 25, tonal: 24, tonA: 8, tonK: 4 }, opt || {}); this.reset(); }
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12, needOnset: 0, peak: 0, lvl: 26, lvlAbs: -50, voice: 4, vpairs: 5, vhold: 0.15, vrange: 25, tonal: 24, tonA: 8, tonK: 4, wsus: 20, reAtt: 4, tonLow: 8 }, opt || {}); this.reset(); }
 Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; this.hist = []; };
 /* Spektren merken, um neue Anschläge von noch klingenden Tönen zu unterscheiden */
 Session.prototype.observe = function (L, t, Ls) { var h = this.hist; if (h.length && h[h.length - 1].t >= t) return; h.push({ t: t, L: Float32Array.from(L), S: Ls ? Float32Array.from(Ls) : null }); while (h.length && t - h[0].t > 2) h.shift(); };
@@ -339,13 +339,18 @@ Session.prototype.push = function (L, t, Ls) {
     var prOK = !o.precise || !L.prec || L.prec[p] <= o.precise;
     /* laut genug im Vergleich zu dem, was hier sonst gespielt wird (leises Klopfen, Rascheln, Reden im Hintergrund zählt nicht) */
     if (L.rms != null && o.lvl) { var need = Math.max(o.lvlAbs, (self.lvMax == null ? -99 : self.lvMax) - o.lvl); if (L.rms < need) prOK = false; }
-    if (TA && tonal(p) < TA) prOK = false;
-    if (eligible && prOK && peakOK && (onsOK || (a >= att + (o.noOnsetExtra || 5) && g)) && a >= att && (g || rise >= 0.5) && self.at[k] == null) { self.at[k] = t; (self.lp = self.lp || {})[k] = self.ago(t, 0.06) || L; }
+    var lowX = E[k] < 60 ? (o.tonLow || 0) : 0;   /* tiefe Töne: dort liegen Rumpeln und Wind, also strenger */
+    if (TA && tonal(p) < TA + lowX) prOK = false;
+    /* erneut angeschlagener, noch klingender Ton: der Anstieg ist kleiner. Gilt, wenn im Gesamtklang gerade ein Anschlag war
+       und der Ton sehr klar als Klavierton dasteht */
+    var aNeed = att;
+    if (o.reAtt && g && a >= att - o.reAtt && TQ && tonal(p) >= TQ + 12) { for (var oi2 = self.ons.length - 1; oi2 >= 0; oi2--) { var od2 = t - self.ons[oi2]; if (od2 >= -0.03 && od2 <= 0.15) { aNeed = att - o.reAtt; break; } if (od2 > 0.15) break; } }
+    if (eligible && prOK && peakOK && (onsOK || (a >= att + (o.noOnsetExtra || 5) && g)) && a >= aNeed && (g || rise >= 0.5) && self.at[k] == null) { self.at[k] = t; (self.lp = self.lp || {})[k] = self.ago(t, 0.06) || L; }
     /* mit dem langen, frequenzgenauen Fenster gegenprüfen: ist der Ton selbst lauter geworden (nicht nur der Nachbar)? */
     var lg = true;
     if (short && self.at[k] != null && o.attL > 0) { var Lp = self.lp[k], best = -99; for (var h3 = 0; h3 < 3; h3++) { var dv3 = L[p * 5 + h3] - Lp[p * 5 + h3]; if (dv3 > best) best = dv3; } lg = best >= o.attL; }
     /* fast (Mitspielen im Takt): der nächste Ton kommt oft schon nach 0,2 s, da reicht der saubere Anschlag */
-    ok[k] = (g || o.fast) && lg && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p)) && (!TK || tonal(p) >= TK);
+    ok[k] = (g || o.fast) && lg && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p)) && (!TK || tonal(p) >= TK + lowX);
   });
   ok.forEach(function (v, k) { if (v) self.conf[k] = true; });
   res.ok = ok; var all = ok.every(Boolean);

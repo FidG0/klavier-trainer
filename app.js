@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.7.0';
+var VERSION = '3.7.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1420,8 +1420,9 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
   /* Schatten (ohne Weichzeichner, schnell), weiches Leuchten und scharfer Umriss in Handfarbe */
   var ow = Math.max(1.2, Math.min(2.6, kw * 0.07)), al0 = cx.globalAlpha;
   cx.globalAlpha = al0 * 0.18; cx.drawImage(h.cB, ox + kw * 0.05, oy + kw * 0.2, cw, ch);
-  cx.globalAlpha = al0 * 0.16; for (var q = 0; q < 8; q++) { var an = q * Math.PI / 4 + 0.39; cx.drawImage(h.cB, ox + Math.cos(an) * ow * 2.6, oy + Math.sin(an) * ow * 2.6, cw, ch); }
-  cx.globalAlpha = al0; for (var q2 = 0; q2 < 8; q2++) { var an2 = q2 * Math.PI / 4; cx.drawImage(h.cB, ox + Math.cos(an2) * ow, oy + Math.sin(an2) * ow, cw, ch); }
+  /* weniger Kopien als früher (die Hand ist größer, das kostet sonst Zeit auf dem Handy): 5 fürs Leuchten, 6 für den Umriss */
+  cx.globalAlpha = al0 * 0.2; for (var q = 0; q < 5; q++) { var an = q * Math.PI * 2 / 5 + 0.3; cx.drawImage(h.cB, ox + Math.cos(an) * ow * 2.6, oy + Math.sin(an) * ow * 2.6, cw, ch); }
+  cx.globalAlpha = al0; for (var q2 = 0; q2 < 6; q2++) { var an2 = q2 * Math.PI / 3; cx.drawImage(h.cB, ox + Math.cos(an2) * ow, oy + Math.sin(an2) * ow, cw, ch); }
   cx.drawImage(h.cA, ox, oy, cw, ch);
   cx.restore();
 }
