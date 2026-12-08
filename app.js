@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.8.0';
+var VERSION = '3.9.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -2130,6 +2130,10 @@ function pracFinish() {
   if (P.mode === 'play' && P.offs.length) {
     var early = P.offs.filter(function (o) { return o < -0.12; }).length, late = P.offs.filter(function (o) { return o > 0.12; }).length;
     det2 = 'Timing: ' + (P.offs.length - early - late) + ' genau, ' + early + ' zu früh, ' + late + ' zu spät';
+    var mean = P.offs.reduce(function (a, b) { return a + b; }, 0) / P.offs.length, off = (early + late) / P.offs.length, tip = '';
+    if (Math.abs(mean) >= 0.05 && (early + late) >= 3) tip = 'Im Schnitt ' + Math.round(Math.abs(mean) * 1000) + ' ms ' + (mean < 0 ? 'zu früh.' : 'zu spät.');
+    if (off > 0.4 && (S.speed || 1) > 0.55) tip += (tip ? ' ' : '') + 'Probier ' + Math.round(Math.max(0.5, (S.speed || 1) - 0.15) * 100) + ' % Tempo' + (PS.metro ? '.' : ' mit Metronom.');
+    if (tip) det2 += '. ' + tip;
   }
   var sp = S.speed || 1, tempoMsg = '';
   if (P.mode === 'play' && PS.auto) {
@@ -2187,6 +2191,7 @@ function ktAwake(on) { try { if (window.KTNative && KTNative.keepAwake) KTNative
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   if (vis1('resc')) { hideRes(); return true; }
+  if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
   if (vis1('psheet')) { $('psheet').style.display = 'none'; return true; }
   if (vis1('empty')) return false;
@@ -2245,6 +2250,28 @@ function practiceClock(dt) {
   PT.acc += dt;
   if (PT.acc >= 10) { var d = getDays(), k = dayKey(); d[k] = (d[k] || 0) + PT.acc; PT.acc = 0; try { localStorage.setItem('kt:days', JSON.stringify(d)); } catch (e) {} }
 }
+function getGoal() { var g = 15; try { g = parseInt(localStorage.getItem('kt:goal'), 10) || 15; } catch (e) {} return g; }
+/* Wochenübersicht: Minuten je Tag, Vergleich mit der Vorwoche, Tagesziel einstellbar */
+function openWeek() {
+  var d = getDays(), now = new Date(), wd = (now.getDay() + 6) % 7, goal = getGoal(), mx = goal, tot = 0, last = 0, best = 0, bars = '';
+  var mins = [], i, day;
+  for (i = 0; i < 7; i++) { day = new Date(now); day.setDate(now.getDate() - wd + i); mins.push(Math.round((d[dayKey(day)] || 0) / 60)); day = new Date(now); day.setDate(now.getDate() - wd + i - 7); last += Math.round((d[dayKey(day)] || 0) / 60); }
+  mins.forEach(function (m) { tot += m; if (m > mx) mx = m; if (m > best) best = m; });
+  ['M', 'D', 'M', 'D', 'F', 'S', 'S'].forEach(function (lb, i) {
+    var m = mins[i], h = m ? Math.max(6, Math.round(m / mx * 100)) : 4;
+    bars += '<div class="col' + (m >= goal ? ' on' : '') + (i === wd ? ' today' : '') + '"><em>' + (m || '') + '</em><i style="height:' + h + '%"></i><b>' + lb + '</b></div>';
+  });
+  var diff = tot - last, cmp = !last ? (tot ? 'Deine erste volle Woche' : 'Noch nichts geübt') : diff > 0 ? diff + ' min mehr als letzte Woche' : diff < 0 ? (-diff) + ' min weniger als letzte Woche' : 'Genauso viel wie letzte Woche';
+  var days = mins.filter(function (m) { return m >= 1; }).length;
+  $('wbody').innerHTML = '<div class="wbars">' + bars + '</div>' +
+    '<div class="wsum"><div><b>' + tot + ' min</b><span>diese Woche</span></div><div><b>' + days + ' von 7</b><span>Tage geübt</span></div></div>' +
+    '<p class="wsheet-note">' + cmp + (best ? ', bester Tag ' + best + ' min' : '') + '.</p>' +
+    '<p class="wsheet-note">Tagesziel in Minuten:</p><div class="wgoal">' + [5, 10, 15, 20, 30].map(function (g) { return '<button data-g="' + g + '"' + (g === goal ? ' class="on"' : '') + '>' + g + '</button>'; }).join('') + '</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#wbody .wgoal button'), function (b) { b.onclick = function () { try { localStorage.setItem('kt:goal', this.dataset.g); } catch (e) {} $('streak').innerHTML = weekHTML(); openWeek(); }; });
+  $('wsheet').style.display = 'block';
+}
+$('wsheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
+$('streak').onclick = function () { openWeek(); };
 function streakInfo() {
   var d = getDays(), n = 0, day = new Date(), today = Math.round((d[dayKey()] || 0) / 60);
   if ((d[dayKey(day)] || 0) < 60) day.setDate(day.getDate() - 1);
@@ -2293,9 +2320,15 @@ function libRemove(id) {
   libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
   renderLib();
 }
+var REM = false;
+/* Erinnerung nur in der App: abends, wenn die Serie hängt und heute noch nichts geübt wurde */
+function remindOnce() {
+  if (REM) return; REM = true;
+  try { var st = streakInfo(), d = getDays(); if (new Date().getHours() >= 17 && st.days > 0 && (d[dayKey()] || 0) < 60) setTimeout(function () { toast('Deine Serie von ' + st.days + (st.days === 1 ? ' Tag' : ' Tagen') + ' hält mit einer Minute heute'); }, 1200); } catch (e) {}
+}
 function weekHTML() {
   /* zwei Kacheln: Tagesziel als Ring, Serie als Flamme (mit der Woche darunter) */
-  var d = getDays(), now = new Date(), wd = (now.getDay() + 6) % 7, st = streakInfo(), goal = 15, mins = st.today, f = Math.min(1, mins / goal), C = 150.8;
+  var d = getDays(), now = new Date(), wd = (now.getDay() + 6) % 7, st = streakInfo(), goal = getGoal(), mins = st.today, f = Math.min(1, mins / goal), C = 150.8;
   var ring = '<svg class="gring" viewBox="0 0 58 58" role="img" aria-label="Heute ' + mins + ' von ' + goal + ' Minuten"><circle cx="29" cy="29" r="24" class="gb"/><circle cx="29" cy="29" r="24" class="gf" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - f)).toFixed(1) + '" transform="rotate(-90 29 29)"/>' + (f >= 1 ? '<path d="M20 29l6 6 12-13" class="gok"/>' : '<text x="29" y="34" text-anchor="middle">' + mins + '</text>') + '</svg>';
   var week = '<div class="week">';
   ['M', 'D', 'M', 'D', 'F', 'S', 'S'].forEach(function (lb, i) {
@@ -2347,7 +2380,7 @@ function showHome() {
 }
 function renderLib() {
   var L = libList(), box = $('lib');
-  $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet();
+  $('streak').innerHTML = weekHTML(); remindOnce(); var gr = $('greet'); if (gr) gr.textContent = greet();
   $('intro').style.display = L.length ? 'none' : '';
   if (!L.length) { box.style.display = 'none'; startDemo(); return; }
   stopDemo();

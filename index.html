@@ -183,13 +183,13 @@ button{cursor:pointer}
 .st{color:var(--mess);letter-spacing:1px}.st0{color:var(--lack3);letter-spacing:1px}
 
 /* Blätter */
-#sheet,#psheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(9,7,22,.62)}
+#sheet,#psheet,#wsheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(9,7,22,.62)}
 #psheet{z-index:31}
-#sheet .p,#psheet .p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;max-width:620px;margin:0 auto;background:var(--lack);border-radius:26px 26px 0 0;
+#sheet .p,#psheet .p,#wsheet .p{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;max-width:620px;margin:0 auto;background:var(--lack);border-radius:26px 26px 0 0;
   padding:8px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(5,3,20,.6);animation:up .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--lack3);margin:6px auto 12px}
-#sheet h3,#psheet h3{margin:0 0 4px;font:600 28px/1.1 var(--serif)}
+#sheet h3,#psheet h3,#wsheet h3{margin:0 0 4px;font:600 28px/1.1 var(--serif)}
 #sheet h4,#psheet h4{margin:22px 0 6px;font:600 18px/1.2 var(--serif);color:var(--elf2)}
 .set{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
 .set label{flex:1;font-size:15px;font-weight:500}
@@ -409,6 +409,24 @@ input[type=range]{accent-color:var(--mess);width:46%}
 .stp{background:rgba(246,239,227,.05);box-shadow:inset 0 0 0 1px var(--line)}
 .stp.go{box-shadow:inset 0 0 0 2px var(--mess)}
 @media (orientation:landscape) and (max-height:540px){#secbar{display:none}#addbig{left:auto;right:calc(18px + env(safe-area-inset-right));transform:none;bottom:calc(12px + env(safe-area-inset-bottom));height:48px}#addbig:active{transform:scale(.96)}.hero .th{aspect-ratio:auto;height:38vh}}
+
+#wsheet{z-index:32}
+#wsheet .p{padding:22px 20px 26px}
+.wbars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:150px;margin:18px 0 6px;position:relative}
+.wbars .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;font-size:12px;color:var(--mut)}
+.wbars .col i{display:block;width:100%;max-width:34px;border-radius:9px 9px 4px 4px;background:var(--lack3);min-height:4px}
+.wbars .col.on i{background:linear-gradient(180deg,#FFE7A8,#E2BE72)}
+.wbars .col.today b{color:var(--elf)}
+.wbars .col b{font-weight:600}
+.wbars .col em{font-style:normal;font-size:11px;color:var(--mut2)}
+.wsum{display:flex;gap:10px;margin-top:14px}
+.wsum div{flex:1;padding:12px;border-radius:16px;background:var(--lack2)}
+.wsum b{display:block;font:600 22px/1.1 var(--serif);color:var(--elf)}
+.wsum span{font-size:12.5px;color:var(--mut)}
+.wgoal{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.wgoal button{flex:1;min-width:56px;padding:10px 0;border-radius:14px;border:0;background:var(--lack2);color:var(--elf2);font:600 14px var(--ui,inherit)}
+.wgoal button.on{background:var(--elf);color:#1c1736}
+.wsheet-note{margin:12px 0 0;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -530,6 +548,7 @@ input[type=range]{accent-color:var(--mess);width:46%}
   <div id="plist" class="path"></div>
   <button class="key" id="pgo">Weiter lernen</button>
 </div></div>
+<div id="wsheet"><div class="p"><h3>Deine Woche</h3><div id="wbody"></div></div></div>
 <div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite">
   <div id="rtitle"></div>
   <div id="rstars"></div>
