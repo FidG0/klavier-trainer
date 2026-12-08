@@ -93,7 +93,22 @@ Analyzer.prototype.run = function (x) {
   /* stärkste tiefe Spitze (80 bis 1000 Hz), fein: gleitet sie von Bild zu Bild, ist es eher Stimme als Klavier */
   var pb0 = Math.max(2, Math.floor(80 / this.bin)), pb1 = Math.min(M - 2, Math.floor(1000 / this.bin)), pkb = -1, pkm = 0;
   for (b = pb0; b <= pb1; b++) if (mag[b] > pkm) { pkm = mag[b]; pkb = b; }
-  if (pkb > 0 && pkm > floor * 10) { var q0 = Math.log(mag[pkb - 1] + 1e-12), q1 = Math.log(pkm), q2 = Math.log(mag[pkb + 1] + 1e-12), qd = q0 - 2 * q1 + q2; L.pk = (pkb + (qd < 0 ? 0.5 * (q0 - q2) / qd : 0)) * this.bin; } else L.pk = 0;
+  /* nur eine echte, schmale Spitze zählt als Stimme; breites Rauschen (Wind, Rumpeln) hat zwar ein Maximum, aber keine Spitze */
+  var pkOK = false;
+  if (pkb > 24 && pkm > floor * 10) { var nb2 = [], b2; for (b2 = pkb - 22; b2 <= pkb + 22; b2++) if (b2 < pkb - 4 || b2 > pkb + 4) nb2.push(mag[b2]); nb2.sort(function (a, b) { return a - b; }); pkOK = 20 * Math.log10(pkm / (nb2[nb2.length >> 1] + 1e-12)) >= (this.pkProm == null ? 12 : this.pkProm); }
+  if (pkOK) { var q0 = Math.log(mag[pkb - 1] + 1e-12), q1 = Math.log(pkm), q2 = Math.log(mag[pkb + 1] + 1e-12), qd = q0 - 2 * q1 + q2; L.pk = (pkb + (qd < 0 ? 0.5 * (q0 - q2) / qd : 0)) * this.bin; } else L.pk = 0;
+  /* Tonalität: steht der Teilton als schmale Spitze über seiner direkten Umgebung? Ein Klavierton klingt stehend und schmal,
+     Wind, Rumpeln, Stampfen und Rascheln sind breit und füllen die Umgebung mit auf. Wert in dB über dem Median der Nachbarschaft. */
+  var prom = new Float32Array(NP * 5), nb = this.nbuf || (this.nbuf = new Float32Array(64)), G = 4, W = 22;
+  if (N >= 8192) for (p = 0; p < NP; p++) for (h = 0; h < 5; h++) {
+    var r3 = this.hb[p][h]; if (!r3) continue;
+    var kb3 = -1, mx3 = 0; for (b = r3[0]; b <= r3[1]; b++) if (mag[b] > mx3) { mx3 = mag[b]; kb3 = b; }
+    if (kb3 < W + 1 || kb3 > M - W - 2 || mx3 < floor * 3) continue;
+    var c3 = 0; for (b = kb3 - W; b <= kb3 + W; b++) if (b < kb3 - G || b > kb3 + G) nb[c3++] = mag[b];
+    var sub = Array.prototype.slice.call(nb, 0, c3).sort(function (a, b) { return a - b; });
+    prom[p * 5 + h] = 20 * Math.log10(mx3 / (sub[c3 >> 1] + 1e-12));
+  }
+  L.prom = prom;
   L.prec = prec; L.rms = rms;
   return { L: L, floor: floor, prec: prec, rms: rms };
 };
@@ -245,12 +260,12 @@ OnsetDetector.prototype.feed = function (x) {
   }
   return out;
 };
-function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12, needOnset: 0, peak: 0, lvl: 26, lvlAbs: -50, voice: 4, vpairs: 5, vhold: 0.15, vrange: 25 }, opt || {}); this.reset(); }
+function Session(opt) { this.o = Object.assign({ judge: 0.6, ring: 1.6, lag: 0.12, att: 4, atts: 8, attL: 1.5, rel: 21, pre: 0.15, snr: 12, needOnset: 0, peak: 0, lvl: 26, lvlAbs: -50, voice: 4, vpairs: 5, vhold: 0.15, vrange: 25, tonal: 24, tonA: 8, tonK: 4 }, opt || {}); this.reset(); }
 Session.prototype.reset = function () { this.E = []; this.R = []; this.rt = -9; this.okRun = 0; this.ons = []; this.used = -9; this.grp = -9; this.done = false; this.hist = []; };
 /* Spektren merken, um neue Anschläge von noch klingenden Tönen zu unterscheiden */
 Session.prototype.observe = function (L, t, Ls) { var h = this.hist; if (h.length && h[h.length - 1].t >= t) return; h.push({ t: t, L: Float32Array.from(L), S: Ls ? Float32Array.from(Ls) : null }); while (h.length && t - h[0].t > 2) h.shift(); };
 Session.prototype.before = function (g0) { var h = this.hist, best = null; for (var i = h.length - 1; i >= 0; i--) if (h[i].t < g0 - 0.005) { best = h[i]; break; } return best ? best.L : null; };
-Session.prototype.setTarget = function (E, t, prevE) { this.E = E.slice(); this.R = prevE ? prevE.slice() : []; this.rt = t; this.okRun = 0; this.done = false; this.at = {}; this.wc = null; };
+Session.prototype.setTarget = function (E, t, prevE) { this.E = E.slice(); this.R = prevE ? prevE.slice() : []; this.rt = t; this.okRun = 0; this.done = false; this.at = {}; this.conf = {}; this.wc = null; };
 Session.prototype.addOnset = function (t) { this.ons.push(t); if (this.ons.length > 40) this.ons.shift(); };
 /* nächster noch nicht benutzter Anschlag */
 Session.prototype.pending = function () { for (var i = 0; i < this.ons.length; i++) if (this.ons[i] > this.used + 0.09) return this.ons[i]; return -9; };
@@ -276,17 +291,29 @@ Session.prototype.push = function (L, t, Ls) {
   }
   var voiced = this.vUntil != null && t < this.vUntil; res.voice = voiced;
   var E = this.E, R = this.R; if (!E.length) return res;
-  if (voiced) { this.at = {}; this.lp = {}; this.okRun = 0; this.wc = null; return res; }
+  if (voiced) { this.at = {}; this.conf = {}; this.lp = {}; this.okRun = 0; this.wc = null; return res; }
   res.ok = E.map(function () { return false; });
   /* Anschlag: mit kurzem Fenster (Ls) schnell und genau, sonst mit dem langen Fenster */
   var short = !!Ls, A = short ? Ls : L, Lb = short ? this.ago(t, Math.min(0.15, Math.max(0.09, t - (this.rt - o.pre))), 'S') : this.ago(t, Math.min(0.3, Math.max(0.12, t - (this.rt - o.pre))));
   if (!Lb) return res;
   var att = short ? o.atts : o.att;
   var P = V.VDEF, H0 = V.prep(L, P), self = this;
-  if (!this.at) this.at = {};
+  if (!this.at) this.at = {}; if (!this.conf) this.conf = {}; this.conf = {};
   var amax = 0; for (var qq = 0; qq < A.length; qq++) if (A[qq] > amax) amax = A[qq];
   /* Anstieg zählt nur, wo der Teilton jetzt auch kräftig ist (nicht Rauschen auf leiser Stelle) */
   function attack(p) { var a = -99; for (var h = (short && p < 27 ? 1 : 0); h < 3; h++) { if (A[p * 5 + h] < amax - o.rel || A[p * 5 + h] < o.snr) continue; var d = A[p * 5 + h] - Lb[p * 5 + h]; if (d > a) a = d; } return a; }
+  /* Tonalität des Tons: die zwei deutlichsten der ersten drei Teiltöne zusammen (dB über ihrer Umgebung).
+     Wind, Rumpeln, Stampfen, Rasseln, Kamera anfassen: meist unter 15. Klaviertöne: fast immer über 25. */
+  var PR = L.prom;
+  function tonal(p) {
+    if (!PR) return 99;
+    /* tiefe Töne: Grundton ist am Handy schwach, die Obertöne 2 bis 5 tragen; daher dort alle fünf Teiltöne ansehen */
+    var n = p + 21 < 60 ? 5 : 3, b1 = 0, b2 = 0;
+    for (var h = 0; h < n; h++) { var v = PR[p * 5 + h]; if (v > b1) { b2 = b1; b1 = v; } else if (v > b2) b2 = v; }
+    /* ganz hohe Töne: Obertöne liegen über dem, was ein Handy-Mikro sauber aufnimmt; dort zählt der Grundton fast allein */
+    return p + 21 >= 84 ? b1 + Math.max(b2, 0.6 * b1) : b1 + b2;
+  }
+  var TQ = o.tonal || 0, TA = TQ ? TQ - (o.tonA || 0) : 0, TK = TQ ? TQ - (o.tonK == null ? 3 : o.tonK) : 0;
   function strong(p) { for (var h = 0; h < 3; h++) if (A[p * 5 + h] >= amax - o.rel - 6) return true; return false; }
   var ringing = t - this.rt < o.ring, ok = [], eligible = t >= this.rt - o.pre;
   var idx = E.map(function (m, k) { return k; }).sort(function (a, b) { return E[a] - E[b]; });
@@ -312,16 +339,18 @@ Session.prototype.push = function (L, t, Ls) {
     var prOK = !o.precise || !L.prec || L.prec[p] <= o.precise;
     /* laut genug im Vergleich zu dem, was hier sonst gespielt wird (leises Klopfen, Rascheln, Reden im Hintergrund zählt nicht) */
     if (L.rms != null && o.lvl) { var need = Math.max(o.lvlAbs, (self.lvMax == null ? -99 : self.lvMax) - o.lvl); if (L.rms < need) prOK = false; }
+    if (TA && tonal(p) < TA) prOK = false;
     if (eligible && prOK && peakOK && (onsOK || (a >= att + (o.noOnsetExtra || 5) && g)) && a >= att && (g || rise >= 0.5) && self.at[k] == null) { self.at[k] = t; (self.lp = self.lp || {})[k] = self.ago(t, 0.06) || L; }
     /* mit dem langen, frequenzgenauen Fenster gegenprüfen: ist der Ton selbst lauter geworden (nicht nur der Nachbar)? */
     var lg = true;
     if (short && self.at[k] != null && o.attL > 0) { var Lp = self.lp[k], best = -99; for (var h3 = 0; h3 < 3; h3++) { var dv3 = L[p * 5 + h3] - Lp[p * 5 + h3]; if (dv3 > best) best = dv3; } lg = best >= o.attL; }
     /* fast (Mitspielen im Takt): der nächste Ton kommt oft schon nach 0,2 s, da reicht der saubere Anschlag */
-    ok[k] = (g || o.fast) && lg && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p));
+    ok[k] = (g || o.fast) && lg && self.at[k] != null && t - self.at[k] <= 0.7 && (!short || strong(p)) && (!TK || tonal(p) >= TK);
   });
+  ok.forEach(function (v, k) { if (v) self.conf[k] = true; });
   res.ok = ok; var all = ok.every(Boolean);
   if (all) this.okRun++; else this.okRun = 0;
-  if (this.okRun >= (o.fast ? 1 : 2)) { this.done = true; this.used = t; this.at = {}; this.lp = {}; this.wc = null; res.status = 'ok'; return res; }
+  if (this.okRun >= (o.fast ? 1 : 2)) { this.done = true; this.used = t; this.at = {}; this.conf = {}; this.lp = {}; this.wc = null; res.status = 'ok'; return res; }
   /* falsch: kräftiger neuer Anschlag eines nicht verlangten Tons, oder angefangen und Töne fehlen */
   if (eligible && H0) {
     var cand = [], eLo = Math.min.apply(null, E), eHi = Math.max.apply(null, E), LbL = this.ago(t, 0.3);
@@ -341,18 +370,32 @@ Session.prototype.push = function (L, t, Ls) {
       /* echter Ton ist eine Spitze: ist ein Nachbar (z. B. ein noch klingender Basston) lauter, ist das nur Übersprechen */
       for (var d2 = -(m < 52 ? 3 : 2); d2 <= (m < 52 ? 3 : 2) && !leak; d2++) { if (!d2 || q + d2 < 0 || q + d2 >= 88) continue; if (Math.max(L[(q + d2) * 5], L[(q + d2) * 5 + 1]) > Lq + 1) leak = true; }
       if (leak) continue;
+      if (TQ && tonal(q) < TQ + (o.tonalW || 3)) continue;   /* falscher Ton muss erst recht ein klarer Ton sein, kein Geräusch */
       var Hq = Float32Array.from(H0); E.forEach(function (mm) { if (mm < m) V.cancel(Hq, mm - 21, P); });
       if (V.scoreAt(Hq, q, P) >= P.Tc + 3) cand.push({ m: m, a: Math.max(aq, aq2) });
     }
-    if (cand.length && !this.wc) this.wc = { t: t, m: cand.sort(function (x, y) { return y.a - x.a; }).map(function (c) { return c.m; }) };
-    var anyAt = Object.keys(this.at).map(function (k) { return self.at[k]; }), t0 = anyAt.length ? Math.min.apply(null, anyAt) : null;
+    if (cand.length && !this.wc) { this.wc = { t: t, m: cand.sort(function (x, y) { return y.a - x.a; }).map(function (c) { return c.m; }), lv: {}, gap: {} }; this.wc.m.forEach(function (m) { var q = m - 21; self.wc.lv[m] = Math.max(A[q * 5], A[q * 5 + 1]); self.wc.gap[m] = 0; }); }
+    /* hält der gehörte falsche Ton? Ein Klavierton klingt weiter, ein Schlag (Stampfen, Klopfen) fällt sofort zusammen */
+    else if (this.wc && this.wc.lv && TQ && !o.noGap) this.wc.m.forEach(function (m) { var q = m - 21; if (Math.max(A[q * 5], A[q * 5 + 1]) < self.wc.lv[m] - (o.wsus || 14)) self.wc.gap[m]++; });
+    /* "angefangen, aber Töne fehlen" nur, wenn mindestens ein Zielton wirklich sicher gehört wurde und ein anderer nie:
+       ein kurzer Anstieg durch Geräusch allein ist noch kein Spielversuch */
+    var confK = Object.keys(this.conf), anyAt = (o.tonal && !o.noConf ? confK.filter(function (k) { return self.at[k] != null; }) : Object.keys(this.at)).map(function (k) { return self.at[k]; });
+    if (o.tonal && !o.noConf && confK.length >= E.length) anyAt = [];
+    var t0 = anyAt.length ? Math.min.apply(null, anyAt) : null;
     /* alle Zieltöne schon angeschlagen und nur die Gegenprüfung fehlt noch: etwas länger warten */
     var allAt = E.every(function (m, k) { return self.at[k] != null; }), extra = allAt ? 0.5 : 0;
+    /* gehörter falscher Ton muss beim Melden noch klingen: ein Klavierton hält, ein Schlag oder Klappern ist dann schon weg */
+    if (TQ && this.wc && t - this.wc.t >= o.judge * 0.75 + extra) { this.wc.m = this.wc.m.filter(function (m) { return tonal(m - 21) >= TQ - 3 && !(self.wc.gap && self.wc.gap[m] > 1); }); if (!this.wc.m.length) this.wc = null; }
     var wrongNow = (this.wc && t - this.wc.t >= o.judge * 0.75 + extra) || (t0 != null && t - t0 >= o.judge + 0.45 + extra);
+    /* Anschläge ohne sichere Bestätigung verfallen still: neuer Versuch, ohne "falsch" zu melden (sonst bleibt ein halb erkannter Akkord hängen) */
+    if (!wrongNow && !all && o.tonal && !o.noConf) {
+      var allAt0 = Object.keys(this.at).map(function (k) { return self.at[k]; });
+      if (allAt0.length && t - Math.min.apply(null, allAt0) >= o.judge + 0.45 + extra) { this.at = {}; this.conf = {}; this.lp = {}; this.okRun = 0; }
+    }
     if (wrongNow && !all) {
       res.status = 'wrong'; res.wrong = this.wc ? this.wc.m.slice(0, 3) : []; res.heard = res.wrong.slice();
       res.missing = E.filter(function (m, k) { return !ok[k]; });
-      this.used = t; this.at = {}; this.lp = {}; this.wc = null; this.okRun = 0; this.rt = t + 0.15;
+      this.used = t; this.at = {}; this.conf = {}; this.lp = {}; this.wc = null; this.okRun = 0; this.rt = t + 0.15;
     }
   }
   return res;
