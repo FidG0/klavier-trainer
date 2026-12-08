@@ -12,6 +12,16 @@ function pickMime() {
   for (var i = 0; i < L.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(L[i])) return L[i];
   return '';
 }
+function isNative() { return !!(window.KTNative && window.KTNative.shareFile); }
+function isMobile() { try { return isNative() || (window.matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700); } catch (e) { return false; } }
+var LOCK = null;
+function awake(on) {
+  try { if (window.KTNative && KTNative.keepAwake) KTNative.keepAwake(!!on); } catch (e) {}
+  try {
+    if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { LOCK = l; }, function () {});
+    else if (!on && LOCK) { LOCK.release(); LOCK = null; }
+  } catch (e) {}
+}
 function fmtT(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function safeName(s) { return (s || 'Klavier-Lernvideo').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[^A-Za-z0-9ÄÖÜäöüß .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Klavier-Lernvideo'; }
 function shownName() { var f = $('fname'); return (f && f.textContent || '').trim(); }
@@ -26,9 +36,11 @@ function refresh() {
   else if (blocked) d.textContent = 'Das sieht nach einem geschützten Stück aus („' + (shownName() || name).slice(0, 40) + '“). Dafür nimmt die App nicht auf. Nutze gemeinfreie Stücke (zum Beispiel Bach, Beethoven, Chopin) oder eigene.';
   else d.textContent = '';
   $('xgo').disabled = !(has && !blocked && ok) || X.busy;
-  $('xinfo').textContent = 'Während der Aufnahme füllt die Ansicht das Fenster. Am PC im Vollbild (F11) wird das Bild am schärfsten. Der Ton wird neu aus den Noten gespielt, der Originalton ist stumm.';
+  var tip = (X.fmt === 'land' && window.innerHeight > window.innerWidth) ? 'Für Querformat das Handy quer halten, sonst wird das Bild unscharf. ' : '';
+  $('xinfo').textContent = tip + (isMobile() ? 'Bildschirm anlassen und die App während der Aufnahme nicht verlassen. ' : '') + 'Während der Aufnahme füllt die Ansicht den Bildschirm. ' + (isMobile() ? '' : 'Am PC im Vollbild (F11) wird das Bild am schärfsten. ') + 'Der Ton wird neu aus den Noten gespielt, der Originalton ist stumm.';
 }
-function openSheet() { $('xsheet').style.display = 'block'; refresh(); }
+function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); }
+function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; refresh(); }
 function closeSheet() { $('xsheet').style.display = 'none'; }
 
 /* Während der Aufnahme füllt die Zeichenfläche das Fenster im Seitenverhältnis des Videos */
@@ -54,9 +66,9 @@ function start() {
   ensureAudio(function (f) { $('xprog').textContent = 'Klavierklang wird geladen … ' + Math.round(f * 100) + ' %'; }).then(function () {
     var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
     var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, oldFocus = S.focus, oldMuted = v.muted;
-    K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true);
-    var stream = ec.captureStream(60); X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
-    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: land ? 14e6 : 12e6, audioBitsPerSecond: 192000 } : {}), chunks = [];
+    K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
+    var mob = isMobile(), dur = tE - tS, stream = ec.captureStream(mob ? 30 : 60); X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: isNative() ? Math.max(2.2e6, Math.min(6e6, 55e6 * 8 / dur)) : mob ? 8e6 : (land ? 14e6 : 12e6), audioBitsPerSecond: 192000 } : {}), chunks = [];
     X.ext = /mp4/.test(mime) ? 'mp4' : 'webm';
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     var stopReq = false, ni = 0, base = null, raf = 0, tick = 0, t0 = 0, doneFlag = false;
@@ -93,7 +105,7 @@ function start() {
     rec.onstop = function () {
       cancelAnimationFrame(raf); $('xstop').style.display = 'none';
       var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
-      recLayout(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
+      recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
       $('xprog').textContent = stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ').';
       openSheet();
@@ -107,14 +119,21 @@ function start() {
       var go = function () { v.removeEventListener('playing', go); base = X.actx.currentTime - (K.T() - tS); tick = setInterval(schedule, 120); };
       v.addEventListener('playing', go);
     }, 1300);
-  }).catch(function (e) { recLayout(false); X.busy = false; $('xprog').textContent = 'Das hat nicht geklappt: ' + (e && e.message || e); refresh(); });
+  }).catch(function (e) { recLayout(false); awake(false); X.busy = false; $('xprog').textContent = 'Das hat nicht geklappt: ' + (e && e.message || e); refresh(); });
 }
 
+function viaNative() {
+  if (!isNative() || !X.blob) return false;
+  if (X.blob.size > 70e6) { C().toast('Das Video ist zu groß für die App. Öffne die Seite im Chrome und nimm dort auf.'); return true; }
+  var fr = new FileReader(), nm = title() + '.' + X.ext;
+  fr.onload = function () { try { var r = String(fr.result); KTNative.shareFile(r.slice(r.indexOf('base64,') + 7), nm, (X.blob.type || 'video/webm').split(';')[0]); } catch (e) { C().toast('Teilen ging nicht'); } };
+  fr.readAsDataURL(X.blob); return true;
+}
 function save() {
-  if (!X.blob) return; var a = document.createElement('a'); a.href = X.url; a.download = title() + '.' + X.ext; document.body.appendChild(a); a.click(); a.remove();
+  if (!X.blob || viaNative()) return; var a = document.createElement('a'); a.href = X.url; a.download = title() + '.' + X.ext; document.body.appendChild(a); a.click(); a.remove();
 }
 function share() {
-  if (!X.blob) return;
+  if (!X.blob || viaNative()) return;
   var f = new File([X.blob], title() + '.' + X.ext, { type: X.blob.type });
   if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: title(), text: descText() }).catch(function () {});
   else { save(); C().toast('Teilen geht hier nicht, die Datei wird gespeichert'); }
@@ -128,7 +147,7 @@ function init() {
   $('xopen').onclick = function () { $('sheet').style.display = 'none'; openSheet(); };
   $('xsheet').onclick = function (e) { if (e.target === this && !X.busy) closeSheet(); };
   $('xok').onchange = refresh;
-  Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.fmt = this.dataset.f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o === b); }); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.touched = true; setFmt(this.dataset.f); refresh(); }; });
   $('xgo').onclick = start; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
   window.KTExport = { start: start, refresh: refresh, state: X };
 }
