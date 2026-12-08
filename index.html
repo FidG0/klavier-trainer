@@ -198,6 +198,7 @@ button{cursor:pointer}
 .sw::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--elf);transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .sw.on{background:var(--ok)}.sw.on::after{transform:translateX(20px)}
 .mini{border:0;border-radius:12px;background:var(--lack3);padding:10px 14px;font-weight:600;font-size:14px}
+a.mini{color:var(--elf);text-decoration:none;display:inline-block}
 #mrec.rec{background:var(--filz);color:#fff}
 select{background:var(--lack3);border:0;border-radius:12px;padding:10px 12px;max-width:52%}
 input[type=range]{accent-color:var(--mess);width:46%}
@@ -504,6 +505,7 @@ input[type=range]{accent-color:var(--mess);width:46%}
   <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo"></button></div>
   <div class="set"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0"></div>
   <h4>App</h4>
+  <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikro und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
   <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen</small></label><button class="mini" id="upd">Prüfen</button></div>
 </div></div>
 <div id="psheet"><div class="p">

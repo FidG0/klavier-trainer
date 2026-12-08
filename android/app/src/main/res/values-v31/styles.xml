@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="KtTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/saal</item>
+        <item name="android:statusBarColor">@color/saal</item>
+        <item name="android:navigationBarColor">@color/saal</item>
+        <item name="android:colorAccent">#D23A55</item>
+        <item name="android:windowSplashScreenBackground">@color/saal</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+    </style>
+</resources>
