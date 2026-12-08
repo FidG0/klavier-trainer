@@ -1422,7 +1422,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     if (window.__hd) window.__hd.push({ t: +t.toFixed(3), hk: hk, P: +ps.P.toFixed(2), px: +h.X.toFixed(2), x: HXU(h.X, hk), y: +Yd.toFixed(2), kw: kw, vs: +vis.s.toFixed(2), vw: +vis.w.toFixed(2), rot: +h.a.toFixed(3), fx: 0, up: 0, spr: 0, fan: [0, 0, 0, 0, 0], f: dbg });
     /* ---- Zeichnen ---- */
     var S2 = function (px, py) { var w = h2w(px, py, h.X, Yd, h.a, sd); return [HXU(w[0], hk), keyBot - w[1] * kw]; };
-    var alpha = 1 - 0.7 * h.idle;
+    var alpha = 1 - 0.85 * h.idle;
     /* ruhende Hand außerhalb des Bildes: gar nicht zeichnen (kein halber Handrand am Bildschirmrand) */
     var hsx = HXU(h.X, hk); if (h.idle > 0.6 && (hsx < -kw * 1.5 || hsx > W + kw * 1.5)) return;
     cx.save();
