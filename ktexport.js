@@ -8,7 +8,7 @@ var BLOCK = /c418|aria math|minecraft|gabriel|nintendo|zelda|disney|ghibli|zimme
 var X = { fmt: 'land', busy: false, blob: null, url: null, ext: 'webm', piano: null, actx: null };
 function C() { return window.KTCore; }
 function pickMime() {
-  var L = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  var L = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   for (var i = 0; i < L.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(L[i])) return L[i];
   return '';
 }
