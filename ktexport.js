@@ -68,7 +68,7 @@ function start() {
     var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, oldFocus = S.focus, oldMuted = v.muted;
     K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
     var mob = isMobile(), dur = tE - tS, stream = ec.captureStream(mob ? 30 : 60); X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
-    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: isNative() ? Math.max(2.2e6, Math.min(6e6, 55e6 * 8 / dur)) : mob ? 8e6 : (land ? 14e6 : 12e6), audioBitsPerSecond: 192000 } : {}), chunks = [];
+    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: mob ? 8e6 : (land ? 14e6 : 12e6), audioBitsPerSecond: 192000 } : {}), chunks = [];
     X.ext = /mp4/.test(mime) ? 'mp4' : 'webm';
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     var stopReq = false, ni = 0, base = null, raf = 0, tick = 0, t0 = 0, doneFlag = false;
@@ -122,18 +122,43 @@ function start() {
   }).catch(function (e) { recLayout(false); awake(false); X.busy = false; $('xprog').textContent = 'Das hat nicht geklappt: ' + (e && e.message || e); refresh(); });
 }
 
-function viaNative() {
+function viaNative(action) {
   if (!isNative() || !X.blob) return false;
-  if (X.blob.size > 70e6) { C().toast('Das Video ist zu groß für die App. Öffne die Seite im Chrome und nimm dort auf.'); return true; }
-  var fr = new FileReader(), nm = title() + '.' + X.ext;
-  fr.onload = function () { try { var r = String(fr.result); KTNative.shareFile(r.slice(r.indexOf('base64,') + 7), nm, (X.blob.type || 'video/webm').split(';')[0]); } catch (e) { C().toast('Teilen ging nicht'); } };
+  var nm = title() + '.' + X.ext, mime = (X.blob.type || 'video/webm').split(';')[0], N = window.KTNative;
+  if (N.fileBegin) {   /* neue App-Hülle: in Stücken, ohne Größengrenze */
+    if (!N.fileBegin(nm, mime)) { C().toast('Das hat nicht geklappt'); return true; }
+    var step = 786432, pos = 0, total = X.blob.size;
+    $('xprog').textContent = action === 'save' ? 'Wird gespeichert …' : 'Wird vorbereitet …';
+    (function next() {
+      if (pos >= total) { N.fileEnd(action); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var r = String(fr.result);
+        if (!N.fileChunk(r.slice(r.indexOf('base64,') + 7))) { $('xprog').textContent = 'Das hat nicht geklappt.'; return; }
+        pos += step; $('xprog').textContent = (action === 'save' ? 'Wird gespeichert … ' : 'Wird vorbereitet … ') + Math.min(100, Math.round(pos / total * 100)) + ' %';
+        setTimeout(next, 0);
+      };
+      fr.readAsDataURL(X.blob.slice(pos, pos + step));
+    })();
+    return true;
+  }
+  /* ältere App-Hülle: alles auf einmal, nur für kleinere Videos */
+  if (X.blob.size > 40e6) { C().toast('Bitte die App neu installieren, dann klappt das auch bei großen Videos'); return true; }
+  var fr = new FileReader();
+  fr.onload = function () { try { var r = String(fr.result); N.shareFile(r.slice(r.indexOf('base64,') + 7), nm, mime); } catch (e) { C().toast('Teilen ging nicht'); } };
   fr.readAsDataURL(X.blob); return true;
 }
+window.KTNativeDone = function (what, info) {
+  var p = $('xprog');
+  if (what === 'gespeichert') { p.textContent = info === 'teilen' ? 'Wähle im Menü, wo es hin soll.' : 'Gespeichert in ' + info + ' (in der Galerie zu finden).'; C().toast('Video gespeichert'); }
+  else if (what === 'geteilt') p.textContent = 'Fertig.';
+  else { p.textContent = 'Das hat nicht geklappt: ' + info; }
+};
 function save() {
-  if (!X.blob || viaNative()) return; var a = document.createElement('a'); a.href = X.url; a.download = title() + '.' + X.ext; document.body.appendChild(a); a.click(); a.remove();
+  if (!X.blob || viaNative('save')) return; var a = document.createElement('a'); a.href = X.url; a.download = title() + '.' + X.ext; document.body.appendChild(a); a.click(); a.remove();
 }
 function share() {
-  if (!X.blob || viaNative()) return;
+  if (!X.blob || viaNative('share')) return;
   var f = new File([X.blob], title() + '.' + X.ext, { type: X.blob.type });
   if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: title(), text: descText() }).catch(function () {});
   else { save(); C().toast('Teilen geht hier nicht, die Datei wird gespeichert'); }
