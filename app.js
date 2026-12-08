@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.7.1';
+var VERSION = '3.7.2';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1388,13 +1388,50 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
   A.setTransform(sc, 0, 0, sc, -HBOX.x0 * sc, -HBOX.y0 * sc); A.imageSmoothingEnabled = true; A.imageSmoothingQuality = 'high';
   [4, 3, 2, 1, 0].forEach(function (i) {
     var n = HFN[i], m = HM[n], fg = h.fg[i], bx = m.base[0] - HA[0], by = m.base[1] - HA[1];
-    var phN = Math.atan2(-Math.cos(fg.th), Math.sin(fg.th)), k = fg.ln / HAND.L[i];
-    A.save(); A.translate(bx, by); A.rotate(phN); A.scale(k, 1); A.rotate(-HAND.ph[i]); A.translate(-bx, -by);
-    A.drawImage(HIMG, m.ax, 0, m.w, m.h, m.off[0] - HA[0], m.off[1] - HA[1], m.w, m.h);
+    var phN = Math.atan2(-Math.cos(fg.th), Math.sin(fg.th)), k = fg.ln / HAND.L[i], ph = HAND.ph[i];
+    var d = phN - ph; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    var tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1], Lr = Math.hypot(tx - bx, ty - by);
+    /* Der Finger biegt sich aus seinem Grundgelenk heraus: der Teil am Handteller bleibt dran, die Drehung kommt
+       weich über das untere Fingerstück (beim Daumen: der Mittelhandknochen), die Spitze landet genau am Ziel. */
+    var tipTx;
+    if (Math.abs(d) < 0.05) {
+      A.save(); A.translate(bx, by); A.rotate(phN); A.scale(k, 1); A.rotate(-ph); A.translate(-bx, -by);
+      A.drawImage(HIMG, m.ax, 0, m.w, m.h, m.off[0] - HA[0], m.off[1] - HA[1], m.w, m.h);
+      tipTx = [bx, by, phN, k, Lr];
+    } else {
+      var ns = Math.max(4, Math.min(i === 0 ? 24 : 12, Math.ceil(Math.abs(d) / (i === 0 ? 0.025 : 0.03)))), zone = i === 0 ? 0.55 : 0.4, gS = [];
+      for (var j = 0; j < ns; j++) { var uu = Math.min(1, ((j + 0.5) / ns) / zone); gS.push(uu * uu * (3 - 2 * uu)); }
+      /* Biegung so wählen, dass die Linie Wurzel zur Spitze genau die Zielrichtung hat */
+      var D = d, kk = k;
+      for (var it = 0; it < 3; it++) {
+        var cxs = 0, cys = 0; for (j = 0; j < ns; j++) { var th2 = ph + D * gS[j]; cxs += Math.cos(th2); cys += Math.sin(th2); }
+        var al = Math.atan2(cys, cxs), err = phN - al; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
+        D += err / Math.max(0.3, gS.reduce(function (a, b) { return a + b; }, 0) / ns);
+        kk = k * ns / Math.max(1e-3, Math.hypot(cxs, cys));
+      }
+      var step = Lr / ns, W = 220, ov = 3.5;
+      /* Stück unterhalb der Wurzel (liegt am Handteller): bleibt in Fotorichtung */
+      A.save(); A.translate(bx, by); A.rotate(ph); A.scale(kk, 1); A.beginPath(); A.rect(-200, -W, 200 + ov, 2 * W); A.clip(); A.rotate(-ph); A.translate(-bx, -by);
+      A.drawImage(HIMG, m.ax, 0, m.w, m.h, m.off[0] - HA[0], m.off[1] - HA[1], m.w, m.h); A.restore();
+      var px = bx, py = by;
+      for (j = 0; j < ns; j++) {
+        var th3 = ph + D * gS[j], last = j === ns - 1, len = last ? 400 : step;
+        A.save(); A.translate(px, py); A.rotate(th3); A.scale(kk, 1); A.beginPath(); A.rect(-ov, -W, len + 2 * ov, 2 * W); A.clip();
+        A.translate(-j * step, 0); A.rotate(-ph); A.translate(-bx, -by);
+        A.drawImage(HIMG, m.ax, 0, m.w, m.h, m.off[0] - HA[0], m.off[1] - HA[1], m.w, m.h);
+        A.restore();
+        if (last) tipTx = [px, py, th3, kk, (Lr - j * step)];
+        px += Math.cos(th3) * step * kk; py += Math.sin(th3) * step * kk;
+      }
+      A.save();
+    }
     if (fg.pr > 0.05) {   /* gedrückt: Fingerkuppe wird etwas dunkler, der Druck ist sichtbar */
+      A.restore(); A.save();
+      var tc = Math.cos(tipTx[2]), ts = Math.sin(tipTx[2]), ex = tipTx[0] + tc * tipTx[4] * tipTx[3], ey = tipTx[1] + ts * tipTx[4] * tipTx[3];
       A.globalCompositeOperation = 'source-atop';
-      var tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1], rg = A.createRadialGradient(tx, ty + 18, 4, tx, ty + 18, 46);
-      rg.addColorStop(0, 'rgba(150,70,45,' + (0.32 * fg.pr) + ')'); rg.addColorStop(1, 'rgba(150,70,45,0)'); A.fillStyle = rg; A.fillRect(tx - 60, ty - 40, 120, 130);
+      /* Kuppe: von der Spitze 18 Foto-Punkte zurück zur Hand */
+      var gx = ex - tc * 18 * tipTx[3], gy = ey - ts * 18 * tipTx[3], rg = A.createRadialGradient(gx, gy, 4, gx, gy, 46);
+      rg.addColorStop(0, 'rgba(150,70,45,' + (0.32 * fg.pr) + ')'); rg.addColorStop(1, 'rgba(150,70,45,0)'); A.fillStyle = rg; A.fillRect(gx - 60, gy - 60, 120, 120);
       A.globalCompositeOperation = 'source-over';
     }
     A.restore();
