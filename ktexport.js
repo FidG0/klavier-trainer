@@ -67,8 +67,8 @@ function start() {
     var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
     var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, oldFocus = S.focus, oldMuted = v.muted;
     K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
-    var mob = isMobile(), dur = tE - tS, stream = ec.captureStream(mob ? 30 : 60); X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
-    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: mob ? 8e6 : (land ? 14e6 : 12e6), audioBitsPerSecond: 192000 } : {}), chunks = [];
+    var mob = isMobile(), dur = tE - tS, strong = (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 8) >= 6, fps = (!mob || strong) ? 60 : 30, stream = ec.captureStream(fps); X.fps = fps; X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+    var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: fps === 30 ? 8e6 : mob ? 12e6 : (land ? 14e6 : 12e6), audioBitsPerSecond: 192000 } : {}), chunks = [];
     X.ext = /mp4/.test(mime) ? 'mp4' : 'webm';
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     var stopReq = false, ni = 0, base = null, raf = 0, tick = 0, t0 = 0, doneFlag = false;
@@ -107,7 +107,7 @@ function start() {
       var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
       recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
-      $('xprog').textContent = stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ').';
+      $('xprog').textContent = stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).';
       openSheet();
     };
     $('xprev').style.display = 'none'; $('xres').style.display = 'none';
