@@ -27,15 +27,19 @@ function safeName(s) { return (s || 'Klavier-Lernvideo').replace(/\.[a-z0-9]{2,4
 function shownName() { var f = $('fname'); return (f && f.textContent || '').trim(); }
 function allNames() { var S = C().S; return [S.name, S.preset && S.preset.name, shownName()].filter(Boolean).join(' | '); }
 function title() { return safeName(shownName() || C().S.name); }
+function fileName() { return title() + (X.priv ? ' privat' : '') + '.' + X.ext; }
 function descText() { return title() + '\nLernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.\n' + window.KTPiano.CREDIT + '\nNoten: gemeinfrei oder eigenes Stück.'; }
 
 function refresh() {
   var S = C().S, name = allNames(), blocked = BLOCK.test(name), ok = $('xok').checked, has = S.notes && S.notes.length > 20 && !S.demo;
   var d = $('xwarn');
   if (!has) d.textContent = 'Erst ein Video wählen, aus dem die Noten gelesen sind.';
-  else if (blocked) d.textContent = 'Das sieht nach einem geschützten Stück aus („' + (shownName() || name).slice(0, 40) + '“). Dafür nimmt die App nicht auf. Nutze gemeinfreie Stücke (zum Beispiel Bach, Beethoven, Chopin) oder eigene.';
+  else if (blocked) d.textContent = 'Geschütztes Stück („' + (shownName() || name).slice(0, 40) + '“): wird als private Aufnahme gespeichert. Zum Üben und für Freunde ok, aber nicht hochladen.';
+  else if (!ok) d.textContent = 'Ohne Haken wird es eine private Aufnahme, nur für dich.';
   else d.textContent = '';
-  $('xgo').disabled = !(has && !blocked && ok) || X.busy;
+  d.style.color = blocked ? '' : '#ACA5CC';
+  $('xgo').disabled = !has || X.busy;
+  $('xgo').textContent = (blocked || !ok) ? 'Privat aufnehmen' : 'Aufnahme starten';
   var tip = (X.fmt === 'land' && window.innerHeight > window.innerWidth) ? 'Für Querformat das Handy quer halten, sonst wird das Bild unscharf. ' : '';
   $('xinfo').textContent = tip + (isMobile() ? 'Bildschirm anlassen und die App während der Aufnahme nicht verlassen. ' : '') + 'Während der Aufnahme füllt die Ansicht den Bildschirm. ' + (isMobile() ? '' : 'Am PC im Vollbild (F11) wird das Bild am schärfsten. ') + 'Der Ton wird neu aus den Noten gespielt, der Originalton ist stumm.';
 }
@@ -62,6 +66,7 @@ function ensureAudio(prog) {
 
 function start() {
   var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; });
+  X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
   ensureAudio(function (f) { $('xprog').textContent = 'Klavierklang wird geladen … ' + Math.round(f * 100) + ' %'; }).then(function () {
     var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
@@ -107,7 +112,7 @@ function start() {
       var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
       recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
-      $('xprog').textContent = stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).';
+      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).');
       openSheet();
     };
     $('xprev').style.display = 'none'; $('xres').style.display = 'none';
@@ -124,7 +129,7 @@ function start() {
 
 function viaNative(action) {
   if (!isNative() || !X.blob) return false;
-  var nm = title() + '.' + X.ext, mime = (X.blob.type || 'video/webm').split(';')[0], N = window.KTNative;
+  var nm = fileName(), mime = (X.blob.type || 'video/webm').split(';')[0], N = window.KTNative;
   if (N.fileBegin) {   /* neue App-Hülle: in Stücken, ohne Größengrenze */
     if (!N.fileBegin(nm, mime)) { C().toast('Das hat nicht geklappt'); return true; }
     var step = 786432, pos = 0, total = X.blob.size;
@@ -155,12 +160,12 @@ window.KTNativeDone = function (what, info) {
   else { p.textContent = 'Das hat nicht geklappt: ' + info; }
 };
 function save() {
-  if (!X.blob || viaNative('save')) return; var a = document.createElement('a'); a.href = X.url; a.download = title() + '.' + X.ext; document.body.appendChild(a); a.click(); a.remove();
+  if (!X.blob || viaNative('save')) return; var a = document.createElement('a'); a.href = X.url; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
 }
 function share() {
   if (!X.blob || viaNative('share')) return;
-  var f = new File([X.blob], title() + '.' + X.ext, { type: X.blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: title(), text: descText() }).catch(function () {});
+  var f = new File([X.blob], fileName(), { type: X.blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share(X.priv ? { files: [f], title: title() } : { files: [f], title: title(), text: descText() }).catch(function () {});
   else { save(); C().toast('Teilen geht hier nicht, die Datei wird gespeichert'); }
 }
 function copy() {
