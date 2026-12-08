@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '3.7.2';
+var VERSION = '3.8.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -2000,17 +2000,18 @@ function drawFeedback(X, Wd, keyTop, keyH) {
 }
 
 /* ---- Übung starten / beenden ---- */
-function pracStart(sec, hand, mode) {
+function pracStart(sec, hand, mode, spot) {
   if (S.demo || !S.notes.length) { toast('Erst ein Video wählen'); return; }
   if (!SEC.length) buildSections();
   hideRes(); $('psheet').style.display = 'none';
-  P.sec = sec; P.hand = hand; P.mode = mode; PS.mode = mode; savePS();
+  P.sec = sec; P.hand = hand; P.mode = mode; P.spot = spot || null; PS.mode = mode; savePS();
   if (S.focus !== hand) setFocus(hand);
   var A = sec >= 0 && SEC[sec] ? SEC[sec].s : 0, B = sec >= 0 && SEC[sec] ? SEC[sec].e : (v.duration || 1e9);
+  if (spot) { A = spot.A; B = spot.B; }
   S.A = A; S.B = B; S.loopOn = mode === 'watch'; renderTimelineLayer();
   var E = S.vevents, k0 = -1, k1 = -1;
   for (var i = 0; i < E.length; i++) if (E[i].t >= A - 0.01 && E[i].t < B) { if (k0 < 0) k0 = i; k1 = i; }
-  if (k0 < 0) { toast(HN[hand] + ' spielt in ' + secName(sec) + ' nichts'); return; }
+  if (k0 < 0) { toast(HN[hand] + ' spielt in ' + (spot ? 'dieser Stelle' : secName(sec)) + ' nichts'); return; }
   P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
   clearTimeout(P.auto); P.auto = null;
@@ -2123,7 +2124,7 @@ function pracFinish() {
   var n = P.ev.length, good = 0;
   for (var j = 0; j < n; j++) { var k = P.mode === 'play' ? j : P.ev[j].k; if (P.hit[k]) good++; }
   var pct = n ? good / n : 0, stars = pct >= 0.95 ? 3 : pct >= 0.8 ? 2 : pct >= 0.5 ? 1 : 0;
-  setStars(P.sec, P.hand, stars);
+  if (!P.spot) setStars(P.sec, P.hand, stars);
   var det = P.mode === 'play' ? good + ' von ' + n + ' Tönen im Takt getroffen' : good + ' von ' + n + ' Tönen beim ersten Versuch richtig';
   var det2 = '';
   if (P.mode === 'play' && P.offs.length) {
@@ -2145,7 +2146,7 @@ function pracFinish() {
     Object.keys(hh).forEach(function (hk) { if (hs[hk]) { hs[hk][1]++; if (ok2) hs[hk][0]++; } });
     if (!ok2 && tricky.length < 3 && (!tricky.length || e2.t - tricky[tricky.length - 1].t > 1.2)) tricky.push({ t: e2.t, ps: e2.ps });
   }
-  showRes({ title: secName(P.sec) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky });
+  showRes({ title: (P.spot ? 'Stelle bei ' + fmt(P.spot.t, 0) : secName(P.sec)) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky });
 }
 function showRes(r) {
   $('rtitle').textContent = r.title;
@@ -2158,19 +2159,25 @@ function showRes(r) {
   if (r.hands) ['L', 'R'].forEach(function (hk) { var q = r.hands[hk]; if (!q[1]) return; var pc = Math.round(q[0] / q[1] * 100); hb += '<div class="rh ' + hk + '"><span>' + HN[hk] + '</span><b>' + pc + ' %</b><i><em style="width:' + pc + '%"></em></i></div>'; });
   $('rhands').innerHTML = hb;
   var tk = (r.tricky || []).map(function (q) { return '<button class="tk" data-t="' + q.t.toFixed(2) + '">' + fmt(q.t, 0) + '<small>' + q.ps.slice(0, 3).map(nmo).join(' ') + '</small></button>'; }).join('');
-  $('rtricky').innerHTML = tk ? '<p>Knifflige Stellen</p><div>' + tk + '</div>' : '';
-  Array.prototype.forEach.call(document.querySelectorAll('#rtricky .tk'), function (b) { b.onclick = function () { var tt = +this.dataset.t; hideRes(); pracStop(); seekDisp(Math.max(0, tt - 1.2)); toast('Stelle bei ' + fmt(tt, 0) + ': langsam anschauen, dann nochmal üben'); }; });
+  $('rtricky').innerHTML = tk ? '<p>Knifflige Stellen: tippen und nur diese Stelle üben</p><div>' + tk + '</div>' : '';
+  Array.prototype.forEach.call(document.querySelectorAll('#rtricky .tk'), function (b) { b.onclick = function () {
+      /* Nur diese Stelle üben: ein Stück davor bis kurz danach, im Warte-Modus ohne Zeitdruck */
+      var tt = +this.dataset.t, sec = P.sec, hand = P.hand, mode = P.mode === 'watch' ? 'watch' : 'wait';
+      var sa = sec >= 0 && SEC[sec] ? SEC[sec].s : 0, sb = sec >= 0 && SEC[sec] ? SEC[sec].e : (v.duration || 1e9);
+      hideRes(); pracStop();
+      pracStart(sec, hand, mode, { A: Math.max(sa, tt - 1.6), B: Math.min(sb, tt + 2.4), t: tt });
+    }; });
   $('resc').classList.toggle('win', r.stars >= 2);
-  var nx = r.stars >= 2 ? nextStep(P.sec, P.hand) : null;
+  var nx = !P.spot && r.stars >= 2 ? nextStep(P.sec, P.hand) : null;
   var HW = { R: 'rechte Hand', L: 'linke Hand', B: 'beide Hände' };
-  $('rnext').textContent = nx ? (nx.sec === P.sec ? 'Weiter: ' + HW[nx.hand] : 'Weiter: ' + secName(nx.sec)) : 'Nochmal üben';
-  $('rnext').dataset.mode = nx ? 'next' : 'again';
-  $('rmsg').textContent = r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
+  $('rnext').textContent = P.spot ? (P.sec < 0 ? 'Ganzes Stück üben' : 'Ganzen ' + secName(P.sec) + ' üben') : nx ? (nx.sec === P.sec ? 'Weiter: ' + HW[nx.hand] : 'Weiter: ' + secName(nx.sec)) : 'Nochmal üben';
+  $('rnext').dataset.mode = P.spot ? 'whole' : nx ? 'next' : 'again';
+  $('rmsg').textContent = P.spot ? (r.stars >= 2 ? 'Die Stelle sitzt. Jetzt im Zusammenhang.' : 'Nochmal nur die Stelle, ohne Druck.') : r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
   $('resc').style.display = 'flex';
   /* Mitspielen mit Auto-Tempo: nach kurzer Pause automatisch weiter, Hände bleiben auf den Tasten */
   if (P.mode === 'play' && PS.auto) {
     var left = 4, b = $('ragain'); b.textContent = 'Nochmal (' + left + ')';
-    clearInterval(P.auto); P.auto = setInterval(function () { left--; if (left <= 0) { clearInterval(P.auto); P.auto = null; pracStart(P.sec, P.hand, P.mode); } else b.textContent = 'Nochmal (' + left + ')'; }, 1000);
+    clearInterval(P.auto); P.auto = setInterval(function () { left--; if (left <= 0) { clearInterval(P.auto); P.auto = null; pracStart(P.sec, P.hand, P.mode, P.spot); } else b.textContent = 'Nochmal (' + left + ')'; }, 1000);
   } else $('ragain').textContent = 'Nochmal';
 }
 /* Zurück-Taste (Android-App): erst offene Fenster schließen, dann zur Startseite, auf der Startseite die App verlassen */
@@ -2187,9 +2194,10 @@ window.ktBack = function () {
   showHome(); return true;
 };
 function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
-$('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode); };
+$('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode, P.spot); };
 $('rnext').onclick = function () {
   hideRes();
+  if (this.dataset.mode === 'whole') { pracStart(P.sec, P.hand, P.mode === 'play' ? 'wait' : P.mode); return; }
   if (this.dataset.mode === 'next') { var nx = nextStep(P.sec, P.hand); if (nx) { pracStart(nx.sec, nx.hand, P.mode); return; } }
   pracStart(P.sec, P.hand, P.mode);
 };
@@ -2410,5 +2418,5 @@ $('hset').onclick = function () { $('setbtn').click(); };
 S.notes = makeDemo(); finishNotes(true);
 applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI(); renderLib();
 requestAnimationFrame(tick);
-window.__kt = { handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
+window.__kt = { handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis };
 })();
