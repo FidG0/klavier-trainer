@@ -1,7 +1,7 @@
 /* Service Worker: Offline-Betrieb und automatische Updates.
    Seiten und Skripte: immer erst Netz (neueste Version), sonst Cache.
    Große KI-Dateien: aus dem Cache, im Hintergrund erneuert. */
-var V = 'kt-v33';
+var V = 'kt-v34';
 var CORE = ['./', 'index.html', 'app.js', 'ktlisten.js', 'ktvideo.js', 'ktpiano.js', 'ktexport.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'hand.webp', 'hand.png', 'f-ui.woff2', 'f-display.woff2'];
 var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm', '.mp3'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 
@@ -18,6 +18,7 @@ self.addEventListener('fetch', function (e) {
   if (r.method !== 'GET') return;
   var u = new URL(r.url);
   if (u.origin !== location.origin) return;
+  if (/\.(exe|apk)$/.test(u.pathname)) return;   /* Downloads nie in den Offline-Speicher */
   var heavy = HEAVY.some(function (h) { return u.pathname.slice(-h.length) === h; });
   if (heavy) {
     e.respondWith(caches.open(HV).then(function (c) {

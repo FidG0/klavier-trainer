@@ -1,0 +1,60 @@
+{
+  "name": "klavier-trainer",
+  "productName": "Klavier Trainer",
+  "version": "1.0.0",
+  "description": "Klavier Trainer für Windows",
+  "main": "main.js",
+  "author": "Marvin",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "pe-library": "^2.0.3",
+    "png2icons": "^2.0.1",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "de.fidg0.klaviertrainer",
+    "productName": "Klavier Trainer",
+    "copyright": "Marvin",
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "afterPack": "./afterpack.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Klavier Trainer",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "artifactName": "Klavier-Trainer-Setup-${version}.${ext}",
+      "language": "1031",
+      "installerLanguages": [
+        "de_DE"
+      ],
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
