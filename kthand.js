@@ -14,6 +14,8 @@ var F = [
   { n: 'pinky', base: [350, 240], tip: [354.0, 103.9], w: 37, pip: 0.44, dip: 0.72 }
 ];
 var CMC = [150, 425];
+/* Stärke der Beuge-Schattierung: Mittel- und Endglied dunkler (dk), heller Knöchel (kn), Schatten gleich hinter dem Knöchel (ks) */
+var B3 = { dk: 0.4, kn: 0.34, ks: 0.28 };
 /* Finger etwas länger: Langfinger +5 %, Daumen +3 % (gleich wie FLEN in app.js) */
 [1.03, 1.05, 1.05, 1.05, 1.05].forEach(function (s, i) { var f = F[i]; f.tip = [f.base[0] + (f.tip[0] - f.base[0]) * s, f.base[1] + (f.tip[1] - f.base[1]) * s]; });
 /* Fingerwurzeln tiefer in die Hand (gleich wie FDB in app.js) */
@@ -113,9 +115,13 @@ function palmGeom(bs, pose) {
   /* Wenn der Daumen weit absteht, rutscht der Ballen etwas zum Handgelenk (er bleibt an der Hand) */
   var P = bs[4], Iw = WM.index[0] / 2, Tw = WM.thumb[0] / 2, Pw = WM.pinky[0] / 2;
   var thO = [M[0] + out[0] * 24, M[1] + out[1] * 24];
-  var pk1 = P.at(-0.28, Pw + 4), ek = function (t) { return [pk1[0] + (356 - pk1[0]) * Math.sqrt(t), pk1[1] + (432 - pk1[1]) * t]; };
+  /* abgespreizter kleiner Finger: der fünfte Mittelhandknochen geht halb mit, die Handkante läuft gerade in den Finger über (Foto Dezember 2026) */
+  var dP = Math.max(0, (pose.d ? pose.d[4] : 0)), F4 = F[4], ab = F4.ph + dP * 0.6, ub = [Math.cos(ab), Math.sin(ab)], nb = [-ub[1], ub[0]], n0 = [-Math.sin(F4.ph), Math.cos(F4.ph)];
+  var Bf = [P.B[0] + n0[0] * dP * 14, P.B[1] + n0[1] * dP * 14], dB = 0.28 * P.La;
+  var pk1 = [Bf[0] - ub[0] * dB + nb[0] * (Pw + 4), Bf[1] - ub[1] * dB + nb[1] * (Pw + 4)], wc = [356 + dP * 12, 432];
+  var ek = function (t) { return [pk1[0] + (wc[0] - pk1[0]) * Math.sqrt(t), pk1[1] + (wc[1] - pk1[1]) * t]; };
   var palm = [
-    [338, 466], [356, 432], ek(0.62), ek(0.3), pk1, P.at(-0.05, Pw + 1)   /* Handkante gleichmäßig vom Grundgelenk des kleinen Fingers zum Handgelenk, egal wie tief es liegt */
+    [338, 466], wc, ek(0.62), ek(0.3), pk1, P.at(-0.05, Pw + 1)   /* Handkante gleichmäßig vom Grundgelenk des kleinen Fingers zum Handgelenk, egal wie tief es liegt */
   ];
   /* Oberkante: Knöchelbogen, über jedem Grundgelenk eine Kuppe, dazwischen die Mulden */
   for (var q = 4; q >= 1; q--) {
@@ -167,7 +173,21 @@ function draw(c, pose, styleName, L, refl, O) {
   if (O) {
     /* 0) Schatten, äußerer Glow und dünne Kontur in der Handfarbe: als Linien um die Handform, die Haut deckt danach die Innenseite ab */
     c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
-    c.save(); c.translate(O.sx, O.sy); c.fillStyle = 'rgba(6,4,20,.2)'; shapes(function () { c.fill(); }); c.restore();
+    if (O.hx != null) {
+      /* Schatten nach Höhe: Handrücken und Knöchel liegen hoch (Schatten weit weg), die Kuppe auf der Taste wirft ihn direkt darunter.
+         So sieht man, welche Finger gebeugt auf der Taste stehen und welche darüber schweben. Zwei Lagen für einen weichen Rand. */
+      (O.hl || [[1, 0.09], [0.72, 0.09], [0.45, 0.1]]).forEach(function (ly) {
+        var kx = O.hx * ly[0], ky = O.hy * ly[0];
+        c.save(); c.fillStyle = 'rgba(6,4,20,' + ly[1] + ')';
+        order.forEach(function (j) {
+          var b = bs[j], pr = pose.pr ? pose.pr[j] || 0 : 0, fl = b.fx ? b.fx.fl : 0, zt = (1 - pr) * (0.42 - 0.22 * fl), z0 = j === 0 ? 0.75 : 1;
+          var sb = Object.create(b); sb.at = function (s, o) { var p = b.at(s, o), e = s <= 0 ? 0 : Math.pow(Math.min(1, s), 1.25), z = z0 + (zt - z0) * e; return [p[0] + kx * z, p[1] + ky * z]; };
+          fingerPath(c, sb); c.fill();
+        });
+        c.translate(kx, ky); c.beginPath(); spline(c, G.palm, true); c.closePath(); c.fill(); webPath(c, G.web); c.fill();
+        c.restore();
+      });
+    } else { c.save(); c.translate(O.sx, O.sy); c.fillStyle = 'rgba(6,4,20,.2)'; shapes(function () { c.fill(); }); c.restore(); }
     c.strokeStyle = rgba(O.col, 0.12); c.lineWidth = O.ow * 7; shapes(function () { c.stroke(); });
     c.strokeStyle = rgba(O.col, 0.16); c.lineWidth = O.ow * 4; shapes(function () { c.stroke(); });
     c.strokeStyle = rgba(O.col, 1); c.lineWidth = O.ow * 2; shapes(function () { c.stroke(); });
@@ -260,16 +280,16 @@ function draw(c, pose, styleName, L, refl, O) {
     /* Gebeugte Glieder zeigen nach unten, weg vom Licht: Mittel- und Endglied werden je nach Neigung dunkler,
        das Mittelgelenk tritt als heller Knöchel hervor */
     if (JOINTS && b.fx.a > 0.02) {
-      var cut = b.fx.cut, dk2 = (1 - b.fx.cs[1]) * 0.17, dk3 = (1 - b.fx.cs[b.fx.cs.length - 1]) * 0.17;
+      var cut = b.fx.cut, dk2 = (1 - b.fx.cs[1]) * B3.dk, dk3 = (1 - b.fx.cs[b.fx.cs.length - 1]) * B3.dk;
       var za = b.at(cut[1], 0), zb = b.at(1, 0), sgg = c.createLinearGradient(za[0], za[1], zb[0], zb[1]);
       sgg.addColorStop(0, rgba(S.dark, 0)); sgg.addColorStop(0.3, rgba(S.dark, dk2)); sgg.addColorStop(0.75, rgba(S.dark, (dk2 + dk3) / 2)); sgg.addColorStop(1, rgba(S.dark, dk3 * 0.8));
       c.fillStyle = sgg; c.fillRect(R[0], R[1], R[2], R[3]);
       var kn = b.at(cut[1], Wd * 0.04), knr = Wd * 0.62, kng = c.createRadialGradient(kn[0], kn[1] - 2, 1, kn[0], kn[1], knr);
-      kng.addColorStop(0, rgba(S.light, 0.2 * b.fx.fl)); kng.addColorStop(0.6, rgba(S.light, 0.07 * b.fx.fl)); kng.addColorStop(1, rgba(S.light, 0));
+      kng.addColorStop(0, rgba(S.light, B3.kn * b.fx.fl)); kng.addColorStop(0.6, rgba(S.light, B3.kn * 0.35 * b.fx.fl)); kng.addColorStop(1, rgba(S.light, 0));
       c.fillStyle = kng; c.fillRect(kn[0] - knr, kn[1] - knr, knr * 2, knr * 2);
       /* unterhalb des Knöchels (zur Kuppe hin) liegt das Mittelglied im Schatten des Gelenks */
       var ks0 = b.at(cut[1] - 0.02, 0), ks1 = b.at(cut[1] + 0.13, 0), ksg = c.createLinearGradient(ks0[0], ks0[1], ks1[0], ks1[1]);
-      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.18, rgba(S.joint, 0.15 * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
+      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.18, rgba(S.joint, B3.ks * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
     }
     /* Nagel: schmaler als die Kuppe, mit Nagelbett, heller Kante und Glanz */
     var kc = pose.k ? pose.k[j] : 1, fsh = JOINTS ? 1 : Math.max(0.55, Math.min(1, (kc - 0.7) / 0.3)), capR = wt * 0.47, nl = Math.min(b.La * 0.21, wt * 0.95) * fsh, nw = wt * 0.66, sT = 1 - capR * 0.28 / b.La, sB = sT - nl / b.La;
@@ -326,5 +346,5 @@ function draw(c, pose, styleName, L, refl, O) {
   c.restore();
 }
 /* Länge und Richtung im Modell (für den Planer) */
-window.KTHand = { draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones, setJoints: function (v) { JOINTS = !!v; } };
+window.KTHand = { B3: B3, draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones, setJoints: function (v) { JOINTS = !!v; } };
 })();
