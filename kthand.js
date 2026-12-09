@@ -16,6 +16,9 @@ var F = [
 var CMC = [150, 425];
 /* Finger etwas länger: Langfinger +5 %, Daumen +3 % (gleich wie FLEN in app.js) */
 [1.03, 1.05, 1.05, 1.05, 1.05].forEach(function (s, i) { var f = F[i]; f.tip = [f.base[0] + (f.tip[0] - f.base[0]) * s, f.base[1] + (f.tip[1] - f.base[1]) * s]; });
+/* Fingerwurzeln tiefer in die Hand (gleich wie FDB in app.js) */
+var FDB = 34;
+F.forEach(function (f, i) { if (!i) return; var dx = f.tip[0] - f.base[0], dy = f.tip[1] - f.base[1], L = Math.hypot(dx, dy); f.base = [f.base[0] - dx / L * FDB, f.base[1] - dy / L * FDB]; });
 F.forEach(function (f) { f.L = Math.hypot(f.tip[0] - f.base[0], f.tip[1] - f.base[1]); f.ph = Math.atan2(f.tip[1] - f.base[1], f.tip[0] - f.base[0]); });
 /* Breitenverlauf eines Fingers von der Wurzel (0) zur Spitze (1): Gelenke etwas dicker, zur Kuppe schmaler */
 /* gemessene Breiten (Foto) an den Stellen 0,05 / 0,15 / 0,3 / 0,45 / 0,6 / 0,75 / 0,85 von der Wurzel zur Spitze */
@@ -78,8 +81,9 @@ function palmGeom(bs, pose) {
   /* Wenn der Daumen weit absteht, rutscht der Ballen etwas zum Handgelenk (er bleibt an der Hand) */
   var P = bs[4], Iw = WM.index[0] / 2, Tw = WM.thumb[0] / 2, Pw = WM.pinky[0] / 2;
   var thO = [M[0] + out[0] * 24, M[1] + out[1] * 24];
+  var pk1 = P.at(-0.28, Pw + 4), ek = function (t) { return [pk1[0] + (356 - pk1[0]) * Math.sqrt(t), pk1[1] + (432 - pk1[1]) * t]; };
   var palm = [
-    [338, 466], [356, 432], [356, 388], [362, 335], P.at(-0.28, Pw + 4), P.at(-0.05, Pw + 1)
+    [338, 466], [356, 432], ek(0.62), ek(0.3), pk1, P.at(-0.05, Pw + 1)   /* Handkante gleichmäßig vom Grundgelenk des kleinen Fingers zum Handgelenk, egal wie tief es liegt */
   ];
   /* Oberkante: Knöchelbogen, über jedem Grundgelenk eine Kuppe, dazwischen die Mulden */
   for (var q = 4; q >= 1; q--) {

@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.8.0';
+var VERSION = '4.8.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1157,6 +1157,9 @@ var HKEY = 78.3, HA = [241.7, 230], HFN = ['thumb', 'index', 'middle', 'ring', '
 /* Finger etwas länger (Wunsch Dezember 2026): Langfinger +5 %, Daumen +3 %; muss zu kthand.js (FLEN) passen */
 var FLEN = [1.03, 1.05, 1.05, 1.05, 1.05];
 HFN.forEach(function (k, i) { var f = HM[k]; f.tip = [f.base[0] + (f.tip[0] - f.base[0]) * FLEN[i], f.base[1] + (f.tip[1] - f.base[1]) * FLEN[i]]; });
+/* Fingerwurzeln tiefer in die Hand (wie bei Marvins Hand): Finger länger, Handfläche oben kürzer; muss zu FDB in kthand.js passen */
+var FDB = 34;
+HFN.forEach(function (k, i) { if (!i) return; var f = HM[k], dx = f.tip[0] - f.base[0], dy = f.tip[1] - f.base[1], L = Math.hypot(dx, dy); f.base = [f.base[0] - dx / L * FDB, f.base[1] - dy / L * FDB]; });
 var HIMG = new Image(), HOK = false;
 HIMG.onload = function () { HOK = true; dirty(); };
 HIMG.src = 'hand.webp';
@@ -1236,7 +1239,7 @@ function poseFor(tg, Xp, sd, dxr, full, aPrev) {
   for (var ix = 0; ix < steps; ix++) {
     var X = Xp + (steps > 1 ? (ix / (steps - 1) - 0.5) * 2 * dxr : 0);
     for (var iy = 0; iy < HGY.length; iy++) for (var ia = 0; ia < HGA.length; ia++) {
-      var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + 1.2 * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
+      var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
       for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
       if (!best || cost < best.cost) best = { X: X, Y: Y, a: a, cost: cost, mx: mx };
     }
@@ -1246,7 +1249,7 @@ function poseFor(tg, Xp, sd, dxr, full, aPrev) {
   if (full && best && best.mx > 0.05) {
     var Y00 = Y0s(sd);
     var ev2 = function (X, Y, a) {
-      var cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y00) * (Y - Y00) + 1.2 * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
+      var cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y00) * (Y - Y00) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
       for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
       return { X: X, Y: Y, a: a, cost: cost, mx: mx };
     };
@@ -1270,6 +1273,7 @@ function spring(o, k, target, w, dt) {          /* kritisch gedämpfte Feder: we
   o[k] = (f * x + dt * v + hhoo * target) * det; o[k + 'v'] = (v + hoo * (target - x)) * det;
 }
 var HPL = { sig: '', L: null, R: null };
+var KROT = 12;   /* Kosten fürs Schiefhalten der Hand: lieber Finger spreizen als die ganze Hand drehen */
 var KA = 8, WA = 16, WA2 = 40, GLF = 3;   /* GLF: Finger fürs Glissando */   /* Handneigung: Vorliebe, die jetzige zu behalten; Federstärke normal und bei Eile */
 function keyU(p) { return wl[p] + (isBlack[p] ? 0.29 : 0.5); }
 /* ---- Fingersatz nach den Regeln, die Klavierlehrer und Parncutt et al. (1997) beschreiben ----
