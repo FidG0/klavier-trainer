@@ -46,14 +46,14 @@ function spline(c, P, closed, start) {
 }
 /* Lage eines Fingers in der aktuellen Stellung: Wurzel B, Richtung u (Einheitsvektor), sichtbare Länge L */
 /* Gelenke wie bei einer echten Hand: Grundgelenk, Mittelgelenk und Endgelenk beugen sich gekoppelt
-   (Endgelenk etwa 70 %, Grundgelenk etwa 45 % des Mittelgelenks; Daumen: Grundgelenk 50 % des Endgelenks).
+   (Knick vor allem im Mittelgelenk: Endgelenk 65 %, Grundgelenk 15 % davon; Daumen: Grundgelenk 30 % des Endgelenks).
    Von oben gesehen wird jedes Glied um den Kosinus seiner Neigung kürzer: das Grundglied kaum, das Mittelglied deutlich,
    das Endglied steht fast senkrecht (man sieht vor allem die Kuppe, der Nagel wird kurz). Die sichtbare Gesamtlänge
    (aus dem Planer) bestimmt, wie weit sich der Finger beugt. */
 var JOINTS = true;
 function flexBones(f, i, k) {
   var La = f.L, capR = WM[f.n][6] * 0.47, sEnd = 1 - capR / La, th = i === 0;
-  var cut = th ? [0, f.pip, sEnd] : [0, f.pip, f.dip, sEnd], cpl = th ? [0.5, 1.5] : [0.45, 1.45, 2.15];
+  var cut = th ? [0, f.pip, sEnd] : [0, f.pip, f.dip, sEnd], cpl = th ? [0.3, 1.3] : [0.15, 1.15, 1.8];   /* Beugung vor allem im Mittelgelenk (Grundgelenk 15 %, Endgelenk 65 % davon) */
   var ls = []; for (var q = 1; q < cut.length; q++) ls.push((cut[q] - cut[q - 1]) * La);
   var target = k * La - capR, full = 0; ls.forEach(function (l) { full += l; });
   function proj(a) { var s = 0; for (var q = 0; q < ls.length; q++) s += ls[q] * Math.max(0.12, Math.cos(cpl[q] * a)); return s; }
@@ -269,7 +269,7 @@ function draw(c, pose, styleName, L, refl, O) {
       c.fillStyle = kng; c.fillRect(kn[0] - knr, kn[1] - knr, knr * 2, knr * 2);
       /* unterhalb des Knöchels (zur Kuppe hin) liegt das Mittelglied im Schatten des Gelenks */
       var ks0 = b.at(cut[1] - 0.02, 0), ks1 = b.at(cut[1] + 0.13, 0), ksg = c.createLinearGradient(ks0[0], ks0[1], ks1[0], ks1[1]);
-      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.22, rgba(S.joint, 0.07 * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
+      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.18, rgba(S.joint, 0.15 * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
     }
     /* Nagel: schmaler als die Kuppe, mit Nagelbett, heller Kante und Glanz */
     var kc = pose.k ? pose.k[j] : 1, fsh = JOINTS ? 1 : Math.max(0.55, Math.min(1, (kc - 0.7) / 0.3)), capR = wt * 0.47, nl = Math.min(b.La * 0.21, wt * 0.95) * fsh, nw = wt * 0.66, sT = 1 - capR * 0.28 / b.La, sB = sT - nl / b.La;
