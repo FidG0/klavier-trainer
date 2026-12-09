@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.5.0';
+var VERSION = '4.5.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1175,13 +1175,13 @@ function fingerTo(i, tx, ya, yb, X, Y, a, sd, yPref, txb) {
 }
 /* Handlage für eine Gruppe von Zielen: die Hand rutscht ein Stück, schiebt sich vor oder zurück und dreht im Handgelenk,
    bis alle Finger ihre Tasten erreichen. Kleine Vorliebe für die geplante Lage und die Ruhehaltung. */
-var HGY = [-0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],   /* um die Ruhelage, mal Handgröße */   /* bei schwarzen Tasten schiebt sich die Hand weiter in die Tasten */ HGA = [-0.24, -0.12, 0, 0.12, 0.24];
-function poseFor(tg, Xp, sd, dxr, full) {
+var HGY = [-0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],   /* um die Ruhelage, mal Handgröße */   /* bei schwarzen Tasten schiebt sich die Hand weiter in die Tasten */ HGA = [-0.24, -0.18, -0.12, -0.06, 0, 0.06, 0.12, 0.18, 0.24];
+function poseFor(tg, Xp, sd, dxr, full, aPrev) {
   var best = null, steps = full ? 7 : 5;
   for (var ix = 0; ix < steps; ix++) {
     var X = Xp + (steps > 1 ? (ix / (steps - 1) - 0.5) * 2 * dxr : 0);
     for (var iy = 0; iy < HGY.length; iy++) for (var ia = 0; ia < HGA.length; ia++) {
-      var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + 1.2 * a * a, mx = 0;
+      var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + 1.2 * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
       for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
       if (!best || cost < best.cost) best = { X: X, Y: Y, a: a, cost: cost, mx: mx };
     }
@@ -1193,6 +1193,7 @@ function spring(o, k, target, w, dt) {          /* kritisch gedämpfte Feder: we
   o[k] = (f * x + dt * v + hhoo * target) * det; o[k + 'v'] = (v + hoo * (target - x)) * det;
 }
 var HPL = { sig: '', L: null, R: null };
+var KA = 8, WA = 16, WA2 = 40;   /* Handneigung: Vorliebe, die jetzige zu behalten; Federstärke normal und bei Eile */
 function keyU(p) { return wl[p] + (isBlack[p] ? 0.29 : 0.5); }
 /* ---- Fingersatz nach den Regeln, die Klavierlehrer und Parncutt et al. (1997) beschreiben ----
    Spannen zwischen zwei Fingern (Halbtöne, rechte Hand, tieferer Finger zuerst):
@@ -1624,7 +1625,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       h.optKey = key;
       var L2 = list.slice(), sol = null;
       for (var tries = 0; tries < 3; tries++) {
-        sol = L2.length ? poseFor(L2, Xp, sd, jump ? 0 : ps.mv ? 0.35 : 0.8, true) : { X: Xp, Y: Y0s(sd), a: 0, mx: 0 };
+        sol = L2.length ? poseFor(L2, Xp, sd, jump ? 0 : ps.mv ? 0.35 : 0.8, true, reset ? null : (h.aT != null ? h.aT : h.a)) : { X: Xp, Y: Y0s(sd), a: 0, mx: 0 };
         if (sol.mx <= 0.4 || L2.length < 2) break;
         /* nicht alles erreichbar: den Ton loslassen, der am wenigsten zählt (ältester), wie ein Pianist mit Pedal */
         var worst = null; L2.forEach(function (g) { if (!worst || g.w < worst.w || (g.w === worst.w && g.n.s < worst.n.s)) worst = g; });
@@ -1640,7 +1641,9 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     var late = false, Yn = h.Y - 0.9 * HAND.s * (h.idle || 0); list.forEach(function (g) { if (g.w >= 1 && fingerTo(g.i, g.x, g.ya, g.yb, h.X, Yn, h.a, sd, null, g.xb).r > 0.25) late = true; });
     spring(h, 'off', offT, fastM || late ? 40 : 20, dt); h.X = ps.P + h.off;
     spring(h, 'Y', so.Y + (jump ? -0.35 : 0), late ? 40 : 24, dt);
-    spring(h, 'a', so.a, late ? 40 : 22, dt);
+    /* Neigung im Handgelenk: zwei Federn hintereinander, so fährt sie weich an und bremst weich ab (kein Ruck beim Start) */
+    if (h.aT == null || reset) { h.aT = h.a; h.aTv = 0; }
+    spring(h, 'aT', so.a, late ? WA2 : WA, dt); spring(h, 'a', h.aT, late ? WA2 : WA, dt);
     spring(h, 'idle', anyNear ? 0 : 1, 3.5, dt);   /* ruhende Hand tritt zurück */
     var Yd = h.Y - 0.9 * HAND.s * h.idle;
     /* ---- Finger: Richtung und sichtbare Länge federn zum Ziel ---- */
