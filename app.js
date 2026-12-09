@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.3.0';
+var VERSION = '4.4.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1037,14 +1037,15 @@ var FKEY = {}, HDRAW = -9;                        /* welche Tasten gerade ein Fi
    Rechte Hand; die linke ist gespiegelt. Jeder Finger: Wurzel (Knöchel, beim Daumen das Sattelgelenk), Richtung und
    sichtbare Länge. Gekrümmte Finger sehen von oben kürzer aus, gestreckte länger: so erreicht ein Finger nahe und ferne
    Tasten, ohne sich zu verbiegen oder zu dehnen. Der Planer rechnet mit genau denselben Grenzen wie die Zeichnung. */
-var HM = {"thumb":{"tip":[53.8,149.1],"base":[114.3,333.4],"off":[35,151],"w":142,"h":224,"ax":0},"index":{"tip":[121.8,40.9],"base":[168.8,247.1],"off":[103,41],"w":101,"h":245,"ax":146},"middle":{"tip":[197.1,23.0],"base":[241.7,199.0],"off":[177,24],"w":82,"h":208,"ax":251},"ring":{"tip":[271.5,34.3],"base":[309.1,212.8],"off":[239,35],"w":86,"h":212,"ax":337},"pinky":{"tip":[363.8,71.0],"base":[358.2,263.5],"off":[315,71],"w":72,"h":244,"ax":427},"palm":{"off":[91,163],"w":276,"h":304,"ax":503}};
-/* Foto einer echten Hand (rechte Hand von oben, Finger einzeln ausgeschnitten), 78,3 Bildpunkte je weiße Taste */
+var HM = {"thumb":{"tip":[76.3,217.8],"base":[114.3,333.4],"off":[35,151],"w":142,"h":224,"ax":0},"index":{"tip":[138.1,57.6],"base":[176,224],"off":[103,41],"w":101,"h":245,"ax":146},"middle":{"tip":[197.1,23.0],"base":[241.7,199.0],"off":[177,24],"w":82,"h":208,"ax":251},"ring":{"tip":[270.1,38.4],"base":[306,209],"off":[239,35],"w":86,"h":212,"ax":337},"pinky":{"tip":[354.0,103.9],"base":[350,240],"off":[315,71],"w":72,"h":244,"ax":427},"palm":{"off":[91,163],"w":276,"h":304,"ax":503}};
+/* Knochen der Hand in Bildpunkten (78,3 je weiße Taste bei Handgröße 1). Fingerlängen ab dem Knöchel wie bei einer echten Hand:
+   Zeigefinger 94 %, Ringfinger 96 %, kleiner Finger 75 %, Daumenglieder 67 % des Mittelfingers; Knöchel im Bogen. */
 var HKEY = 78.3, HA = [241.7, 230], HFN = ['thumb', 'index', 'middle', 'ring', 'pinky'];
 var HIMG = new Image(), HOK = false;
 HIMG.onload = function () { HOK = true; dirty(); };
 HIMG.src = 'hand.webp';
 HIMG.onerror = function () { if (HIMG.src.indexOf('hand.png') < 0) HIMG.src = 'hand.png'; };
-var HBOX = { x0: -HA[0] - 190, y0: -HA[1] - 170, x1: 420 - HA[0] + 190, y1: 470 - HA[1] };
+var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 482 - HA[1] };   /* Zeichenfläche: Hand in jeder Stellung plus Rand für Kontur und Leuchten */
 /* Das Handmodell kommt aus genau diesem Foto: Fingerwurzeln, Fingerlängen und Richtungen wie abgebildet.
    Bewegen darf sich jeder Finger so weit, wie es bei einer echten Hand natürlich aussieht:
    etwas zur Seite drehen (Daumen viel, Mittelfinger wenig) und etwas kürzer (gekrümmt) oder länger (gestreckt) wirken. */
@@ -1055,7 +1056,7 @@ var HBOX = { x0: -HA[0] - 190, y0: -HA[1] - 170, x1: 420 - HA[0] + 190, y1: 470 
    Daumen rund 20 Grad und Zeigefinger rund 11 Grad zur Daumenseite gespreizt, kleiner Finger 16 Grad nach außen,
    Daumen spielt weiße Tasten ganz vorn, Zeige- und Mittelfinger weit hinten; die linke Hand liegt etwas weiter vorn.
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
-var HSTY = { s: 1.3, y0: -0.5, deep: 1, a0: -0.3, rest: [-0.18, -0.21, 0, 0.02, 0], yL: -0.35 };
+var HSTY = { s: 1.4, y0: 0.05, deep: 1, a0: -0.3, rest: [-0.18, -0.21, 0, 0.02, 0], yL: -0.35 };
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -1066,7 +1067,7 @@ function buildHand(st) {
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
-  var OUT = [0.42, 0.19, 0.2, 0.19, 0.18], IN = [0.12, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
+  var OUT = [0.62, 0.19, 0.2, 0.19, 0.18], IN = [0.12, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
   HFN.forEach(function (n, i) {
     var m = HM[n], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
     var dx = (tx - bx) / HKEY, dy = -(ty - by) / HKEY, th = Math.atan2(dx, dy);
@@ -1480,23 +1481,28 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     if (fi === 0) {   /* Daumen: Länge im Modell ab Sattelgelenk, gezeichnet werden nur die Glieder ab dem Grundgelenk */
       var Lc = HAND.L[0] * HKEY / HAND.s, dCM = Math.hypot(HM.thumb.base[0] - TCMC[0], HM.thumb.base[1] - TCMC[1]);
       pose.thumb = dd; pose.k[0] = clamp((kk * Lc - dCM) / Math.max(1, Lc - dCM), 0.6, 1);
-    } else { pose.d[fi] = dd; pose.k[fi] = kk; }
+    } else { pose.d[fi] = dd; pose.k[fi] = kk * (1 - 0.04 * fg0.pr); }   /* Anschlag: das Endglied beugt sich minimal, von oben wirkt der Finger etwas kürzer */
     pose.pr[fi] = fg0.pr;
   }
   if (window.KTHand) {
     A.save(); A.translate(-HA[0], -HA[1]);
     var LA = h.xL; LA.setTransform(A.getTransform());
-    KTHand.draw(A, pose, S.set.skin || 'warm', LA);
+    var Uu = kw * HAND.s / HKEY, owp = Math.max(0.9, Math.min(1.7, kw * 0.05)) / Uu;   /* Konturbreite in Bildpunkten der Hand */
+    KTHand.draw(A, pose, S.set.skin || 'warm', LA, hk === 'L' ? [255, 189, 115] : [138, 216, 255], { col: col, ow: owp, sx: kw * 0.05 / Uu, sy: kw * 0.18 / Uu });
     A.restore();
   }
-  /* Silhouette in Handfarbe für Umriss und Leuchten */
-  B.setTransform(1, 0, 0, 1, 0, 0); B.globalCompositeOperation = 'source-over'; B.clearRect(0, 0, h.cB.width, h.cB.height);
-  B.drawImage(h.cA, 0, 0); B.globalCompositeOperation = 'source-in'; B.fillStyle = rgba(col, 1); B.fillRect(0, 0, h.cB.width, h.cB.height); B.globalCompositeOperation = 'source-over';
   var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;
   cx.save();
   if (vis.split) { var x0 = hk === 'L' ? 0 : vis.a.w * kw + (vis.g || 0), x1 = hk === 'L' ? vis.a.w * kw : W; cx.beginPath(); cx.rect(x0, 0, x1 - x0, H); cx.clip(); }
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), keyBot - Yd * kw); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
+  /* Kontaktschatten: wo eine Kuppe auf der Taste aufliegt, ein kleiner weicher Schatten */
+  for (var ci = 0; ci < 5; ci++) {
+    var cf = h.fg[ci]; if (cf.pr < 0.05) continue;
+    var cm = HAND.mcp[ci], cxp = (cm[0] + Math.sin(cf.th) * cf.ln) * kw, cyp = -(cm[1] + Math.cos(cf.th) * cf.ln) * kw + kw * 0.12, cr = kw * 0.42;
+    var csg = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, cr); csg.addColorStop(0, 'rgba(12,8,30,' + (0.32 * cf.pr) + ')'); csg.addColorStop(1, 'rgba(12,8,30,0)');
+    cx.fillStyle = csg; cx.fillRect(cxp - cr, cyp - cr, cr * 2, cr * 2);
+  }
   /* Leuchten unter gedrückten Fingerkuppen */
   cx.globalCompositeOperation = 'lighter';
   for (var i = 0; i < 5; i++) {
@@ -1506,12 +1512,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     cx.fillStyle = rg2; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
   }
   cx.globalCompositeOperation = 'source-over';
-  /* Schatten (ohne Weichzeichner, schnell), weiches Leuchten und scharfer Umriss in Handfarbe */
-  var ow = Math.max(1.2, Math.min(2.6, kw * 0.07)), al0 = cx.globalAlpha;
-  cx.globalAlpha = al0 * 0.18; cx.drawImage(h.cB, ox + kw * 0.05, oy + kw * 0.2, cw, ch);
-  /* weniger Kopien als früher (die Hand ist größer, das kostet sonst Zeit auf dem Handy): 5 fürs Leuchten, 6 für den Umriss */
-  cx.globalAlpha = al0 * 0.2; for (var q = 0; q < 5; q++) { var an = q * Math.PI * 2 / 5 + 0.3; cx.drawImage(h.cB, ox + Math.cos(an) * ow * 2.6, oy + Math.sin(an) * ow * 2.6, cw, ch); }
-  cx.globalAlpha = al0; for (var q2 = 0; q2 < 6; q2++) { var an2 = q2 * Math.PI / 3; cx.drawImage(h.cB, ox + Math.cos(an2) * ow, oy + Math.sin(an2) * ow, cw, ch); }
+  /* Schatten, Glow und Kontur sind schon in der Hand gezeichnet (eine Kopie statt vieler, schneller auf dem Handy) */
   cx.drawImage(h.cA, ox, oy, cw, ch);
   cx.restore();
 }
@@ -1547,7 +1548,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       } else {
         if (soon <= 0 || soon > 0.36 || jump) return;
         if (n.hb !== ps.b && !(ps.mv && n.hb === ps.to)) return;
-        w = 0.5;                                            /* kommt gleich: Finger schwebt schon darüber */
+        w = soon < 0.16 ? 1 : 0.5;                          /* kommt gleich: Finger schwebt darüber, kurz vorher zählt er voll (Anschlag genau mit dem Ton) */
       }
       var yr = keyYR(n.p, i), g = { i: i, n: n, on: on, w: w, x: ku, xb: keyXb(n.p), ya: yr[0], yb: yr[1] }, c0 = tg[i];
       if (!c0 || w > c0.w || (w === c0.w && (on ? n.s > c0.n.s : n.s < c0.n.s))) tg[i] = g;

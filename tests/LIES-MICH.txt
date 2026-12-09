@@ -1,0 +1,16 @@
+Tests für die Hände (Klavier Trainer 4.4.0)
+
+Benötigt: Python 3, Playwright, Google Chrome und das Testvideo (C418 Aria Math, Gabriel Piano).
+Das Video liegt nicht im Projekt, weil es fremde Rechte hat. Pfad in den Skripten anpassen.
+
+1. Referenzstelle 2:01,8 (wie im Referenzbild):
+   python3 referenzstelle.py <App-Ordner> 121.8
+   Erwartet: links Daumen auf Fis3, rechts Daumen auf E4 und kleiner Finger auf E5, alle "trifft".
+
+2. Ganzes Stück Bild für Bild aufzeichnen (30 Bilder pro Sekunde):
+   python3 haende_messen.py <App-Ordner> messung.json 0 170
+   python3 haende_auswerten.py messung.json     (gedehnte Finger, Töne ohne Finger, Sprünge)
+   python3 oktaven_auswerten.py messung.json    (Fingersatz 1-5 bei Oktaven, beide Kuppen auf der Taste)
+
+Stand 4.4.0: gedehnt 0 %, Töne kurz ohne Finger 1,9 %, Oktaven 100 % mit 1 und 5, 97 % beide Kuppen auf der Taste,
+gedrückte Finger neben der Taste 3 von 9870 Bildern.
