@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.2.2';
+var VERSION = '4.2.3';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1057,7 +1057,7 @@ var HBOX = { x0: -HA[0] - 190, y0: -HA[1] - 170, x1: 420 - HA[0] + 190, y1: 470 
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 var HSTY = { s: 1.3, y0: -0.5, deep: 1, a0: -0.3, rest: [-0.18, -0.21, 0, 0.02, 0], yL: -0.35 };
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
-var TCMC = [190, 450];
+var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
   var s = st.s, f = st.fan || 1, rest = st.rest || [0, 0, 0, 0, 0];
   var H = { mcp: [], L: [], th0: [], thA: [], thB: [], ph: [], s: s, deep: st.deep, a0: st.a0 || 0, yL: st.yL || 0,
@@ -1066,7 +1066,7 @@ function buildHand(st) {
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
-  var OUT = [0.32, 0.19, 0.2, 0.19, 0.18], IN = [0.05, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
+  var OUT = [0.42, 0.19, 0.2, 0.19, 0.18], IN = [0.08, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
   HFN.forEach(function (n, i) {
     var m = HM[n], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
     var dx = (tx - bx) / HKEY, dy = -(ty - by) / HKEY, th = Math.atan2(dx, dy);
@@ -1397,13 +1397,13 @@ function handCanvas(h, U, dpr) {
    Über die Fläche liegt ein feines Gitter. Jeder Gitterpunkt dreht um das Sattelgelenk, am Daumen ganz, zur Handmitte,
    zum Zeigefinger und zum Handgelenk hin immer weniger. Die Haut dehnt und staucht sich dadurch weich, ohne Knick oder Kante.
    Das verformte Bild wird je Daumenstellung zwischengespeichert. */
-var PW = { C: TCMC, pu: 0.12, ua: -1.2, ub: -2.3, r0: 50, sag: 45, sy0: 290, sy1: 370, gx0: 40, gx1: 250, gy0: 140, gy1: 480, nx: 12, ny: 17, bx: -60, by: 80, bw: 480, bh: 430, cache: {}, keys: [], src: null, alpha: null };
+var PW = { C: TCMC, ia: 0.28, pu: -0.05, ua: -1.2, ub: -2.3, r0: 40, sag: 55, spmax: 2.3, sy0: 290, sy1: 370, gx0: -40, gx1: 250, gy0: 120, gy1: 480, nx: 14, ny: 18, bx: -160, by: 60, bw: 600, bh: 450, cache: {}, keys: [], src: null, alpha: null };
 /* Wie stark ein Punkt der Handfläche mit dem Daumen mitdreht: nach seiner Richtung vom Sattelgelenk aus.
    Auf der Linie zum Zeigefinger-Knöchel gar nicht, über den ganzen Daumen voll, zum Handgelenk hin auslaufend.
    Das Handgelenk selbst bleibt ganz liegen. */
 function pwWeight(x, y) {
   var sm = function (q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, C = PW.C;
-  if (PW.tt == null) { PW.tt = Math.atan2(HM.thumb.tip[1] - C[1], HM.thumb.tip[0] - C[0]); PW.ti = Math.atan2(HM.index.base[1] - C[1], HM.index.base[0] - C[0]); }
+  if (PW.tt == null) { PW.tt = Math.atan2(HM.thumb.tip[1] - C[1], HM.thumb.tip[0] - C[0]); PW.ti = Math.atan2(HM.index.base[1] - C[1], HM.index.base[0] - C[0]) + PW.ia; }
   var dx = x - C[0], dy = y - C[1], r = Math.hypot(dx, dy), u = Math.atan2(dy, dx) - PW.tt;
   while (u > Math.PI) u -= 2 * Math.PI; while (u < -Math.PI) u += 2 * Math.PI;
   var ui = PW.ti - PW.tt, w;
@@ -1421,7 +1421,7 @@ function pwBuild(rot) {
   var W = function (x, y) {
     var w = pwWeight(x, y), an = rot * w, c = Math.cos(an), s = Math.sin(an), dx = x - C[0], dy = y - C[1], px = C[0] + dx * c - dy * s, py = C[1] + dx * s + dy * c;
     /* Kuhle: beim Spreizen sinkt die Schwimmhaut zwischen Daumen und Zeigefinger rund ein, statt sich gerade zu spannen */
-    var sp = Math.min(1, Math.max(0, -rot) / 0.4), q = clamp((y - P.sy0) / (P.sy1 - P.sy0), 0, 1), A = sp * P.sag * 4 * w * (1 - w) * (1 - q * q * (3 - 2 * q));
+    var sp = Math.min(P.spmax, Math.max(0, -rot) / 0.4), q = clamp((y - P.sy0) / (P.sy1 - P.sy0), 0, 1), A = sp * P.sag * 4 * w * (1 - w) * (1 - q * q * (3 - 2 * q));
     if (A > 0) { var vx = C[0] - px, vy = C[1] - py, l = Math.hypot(vx, vy) || 1; px += vx / l * A; py += vy / l * A; }
     return [px, py];
   };
