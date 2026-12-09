@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.2.3';
+var VERSION = '4.2.4';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1066,7 +1066,7 @@ function buildHand(st) {
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
-  var OUT = [0.42, 0.19, 0.2, 0.19, 0.18], IN = [0.08, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
+  var OUT = [0.42, 0.19, 0.2, 0.19, 0.18], IN = [0.12, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
   HFN.forEach(function (n, i) {
     var m = HM[n], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
     var dx = (tx - bx) / HKEY, dy = -(ty - by) / HKEY, th = Math.atan2(dx, dy);
