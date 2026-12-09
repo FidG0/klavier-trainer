@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.5.1';
+var VERSION = '4.5.2';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -708,6 +708,7 @@ tl.onpointermove = function (e) { if (drag) tlSeek(e); };
 tl.onpointerup = tl.onpointercancel = function () { drag = false; if (!v.paused) armStop(); if (M.on) setTimeout(micResync, 60); };
 
 /* ============ Bühne ============ */
+var HZB = [0.75, 40, 0.17, 0.35];   /* Platz unter den Tasten für die Handgelenke: Anteil der Tastenhöhe, mindestens, höchstens, Beginn des Ausblendens */
 var NEON = true;   /* Neon-Aussehen (Standard) oder klassisch */
 var AUR = { c: null, t: -9, fx: null };
 var vis = { s: 14, w: 20 }, followC = 34, autoLo = 14, autoHi = 34;
@@ -841,7 +842,7 @@ function frame(dt) {
     return -1e5;
   }
   var handsOn = S.set.hands;
-  var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * 0.42, 26, H * 0.12) : 8;   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * HZB[0], HZB[1], H * HZB[2]) : 8;   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
@@ -1553,7 +1554,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     A.save(); A.translate(-HA[0], -HA[1]);
     var LA = h.xL; LA.setTransform(A.getTransform());
     var Uu = kw * HAND.s / HKEY, owp = Math.max(0.9, Math.min(1.7, kw * 0.05)) / Uu;   /* Konturbreite in Bildpunkten der Hand */
-    KTHand.draw(A, pose, S.set.skin || 'warm', LA, hk === 'L' ? [255, 189, 115] : [138, 216, 255], { col: col, ow: owp, sx: kw * 0.05 / Uu, sy: kw * 0.18 / Uu, fade: [HA[1] + (Yd * kw + (H - keyBot) * 0.1) / Uu, HA[1] + (Yd * kw + (H - keyBot) * 0.98) / Uu] });
+    KTHand.draw(A, pose, S.set.skin || 'warm', LA, hk === 'L' ? [255, 189, 115] : [138, 216, 255], { col: col, ow: owp, sx: kw * 0.05 / Uu, sy: kw * 0.18 / Uu, fade: [HA[1] + (Yd * kw + (H - keyBot) * HZB[3]) / Uu, HA[1] + (Yd * kw + (H - keyBot) * 1.02) / Uu] });
     A.restore();
   }
   var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;
@@ -2611,6 +2612,7 @@ var PWA = null;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA = e; var r = $('rowpwa'); if (r && !window.KTNative && !window.KTDesktop) r.style.display = ''; });
 window.addEventListener('appinstalled', function () { PWA = null; var r = $('rowpwa'); if (r) r.style.display = 'none'; });
 if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PWA.userChoice.then(function () { PWA = null; $('rowpwa').style.display = 'none'; }); } };
+window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
 window.__kt = { handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();
