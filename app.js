@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.2.0';
+var VERSION = '4.2.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1057,7 +1057,7 @@ var HBOX = { x0: -HA[0] - 190, y0: -HA[1] - 170, x1: 420 - HA[0] + 190, y1: 470 
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 var HSTY = { s: 1.3, y0: -0.5, deep: 1, a0: -0.3, rest: [-0.18, -0.21, 0, 0.02, 0], yL: -0.35 };
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
-var TCMC = [180, 405];
+var TCMC = [190, 450];
 function buildHand(st) {
   var s = st.s, f = st.fan || 1, rest = st.rest || [0, 0, 0, 0, 0];
   var H = { mcp: [], L: [], th0: [], thA: [], thB: [], ph: [], s: s, deep: st.deep, a0: st.a0 || 0, yL: st.yL || 0,
@@ -1066,7 +1066,7 @@ function buildHand(st) {
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
-  var OUT = [0.36, 0.19, 0.2, 0.19, 0.18], IN = [0.24, 0.22, 0.23, 0.27, 0.52];
+  var OUT = [0.32, 0.19, 0.2, 0.19, 0.18], IN = [0.22, 0.22, 0.23, 0.27, 0.52];
   HFN.forEach(function (n, i) {
     var m = HM[n], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
     var dx = (tx - bx) / HKEY, dy = -(ty - by) / HKEY, th = Math.atan2(dx, dy);
@@ -1393,27 +1393,62 @@ function handCanvas(h, U, dpr) {
   h.cB = document.createElement('canvas'); h.cB.width = w; h.cB.height = hh; h.xB = h.cB.getContext('2d');
   return sc;
 }
-/* Handfläche: der Daumenballen und die Haut zwischen Daumen und Zeigefinger drehen mit dem Daumen um das Sattelgelenk mit.
-   Dafür wird die Fläche um das Gelenk in schmale Fächer geteilt: am Daumen dreht ein Fächer ganz mit, zur Handmitte
-   und zum Handgelenk hin immer weniger. So dehnt und staucht sich die Haut weich, ohne Kante. */
-var PFAN = (function () {
-  var cx0 = TCMC[0] - HA[0], cy0 = TCMC[1] - HA[1], tip = HM.thumb.tip, th = Math.atan2(tip[1] - TCMC[1], tip[0] - TCMC[0]);
-  var U0 = -1.9, U1 = 0.5, N = 16, sm = function (x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  var w = function (u) { if (u <= U0 || u >= U1) return 0; if (u > 0.05) return sm((U1 - u) / (U1 - 0.05)); if (u < -0.9) return sm((u - U0) / (-0.9 - U0)); return 1; };
-  return { cx: cx0, cy: cy0, th: th, U0: U0, U1: U1, N: N, w: w };
-})();
-function drawPalm(A, rot) {
-  var pm = HM.palm, F = PFAN, R = 520;
-  function img() { A.drawImage(HIMG, pm.ax, 0, pm.w, pm.h, pm.off[0] - HA[0], pm.off[1] - HA[1], pm.w, pm.h); }
-  if (Math.abs(rot) < 0.004) { img(); return; }
-  /* fester Teil: alles außerhalb des Fächers */
-  A.save(); A.beginPath(); A.rect(-2000, -2000, 4000, 4000);
-  A.moveTo(F.cx, F.cy); A.arc(F.cx, F.cy, R, F.th + F.U0, F.th + F.U1); A.closePath(); A.clip('evenodd'); img(); A.restore();
-  for (var k = 0; k < F.N; k++) {
-    var ua = F.U0 + (F.U1 - F.U0) * k / F.N, ub = F.U0 + (F.U1 - F.U0) * (k + 1) / F.N, ra = rot * F.w(ua), rb = rot * F.w(ub), rm = rot * F.w((ua + ub) / 2);
-    A.save(); A.beginPath(); A.moveTo(F.cx, F.cy); A.arc(F.cx, F.cy, R, F.th + ua + ra - 0.008, F.th + ub + rb + 0.008); A.closePath(); A.clip();
-    A.translate(F.cx, F.cy); A.rotate(rm); A.translate(-F.cx, -F.cy); img(); A.restore();
+/* Handfläche: Daumenballen und die Haut zwischen Daumen und Zeigefinger gehen mit dem Daumen mit.
+   Über die Fläche liegt ein feines Gitter. Jeder Gitterpunkt dreht um das Sattelgelenk, am Daumen ganz, zur Handmitte,
+   zum Zeigefinger und zum Handgelenk hin immer weniger. Die Haut dehnt und staucht sich dadurch weich, ohne Knick oder Kante.
+   Das verformte Bild wird je Daumenstellung zwischengespeichert. */
+var PW = { C: TCMC, x0: 140, x1: 240, y0: 215, y1: 290, y2: 400, y3: 462, gx0: 60, gx1: 250, gy0: 150, gy1: 480, nx: 10, ny: 15, bx: -40, by: 90, bw: 460, bh: 420, cache: {}, keys: [], src: null, alpha: null };
+function pwWeight(x, y) {
+  var sm = function (q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
+  return (1 - sm((x - PW.x0) / (PW.x1 - PW.x0))) * sm((y - PW.y0) / (PW.y1 - PW.y0)) * (1 - sm((y - PW.y2) / (PW.y3 - PW.y2)));
+}
+function pwBuild(rot) {
+  var pm = HM.palm, P = PW;
+  if (!P.src) {
+    P.src = document.createElement('canvas'); P.src.width = pm.w; P.src.height = pm.h;
+    var sg = P.src.getContext('2d'); sg.drawImage(HIMG, pm.ax, 0, pm.w, pm.h, 0, 0, pm.w, pm.h);
+    try { P.alpha = sg.getImageData(0, 0, pm.w, pm.h).data; } catch (e) { P.alpha = null; }
   }
+  var cv = document.createElement('canvas'); cv.width = P.bw; cv.height = P.bh; var g = cv.getContext('2d'), ox = P.bx, oy = P.by, C = P.C;
+  var W = function (x, y) { var an = rot * pwWeight(x, y), c = Math.cos(an), s = Math.sin(an), dx = x - C[0], dy = y - C[1]; return [C[0] + dx * c - dy * s, C[1] + dx * s + dy * c]; };
+  var nx = P.nx, ny = P.ny, sx = (P.gx1 - P.gx0) / nx, sy = (P.gy1 - P.gy0) / ny, cells = [], i, j;
+  for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+    var xa = P.gx0 + i * sx, ya = P.gy0 + j * sy;
+    if (Math.max(pwWeight(xa, ya), pwWeight(xa + sx, ya), pwWeight(xa, ya + sy), pwWeight(xa + sx, ya + sy)) > 1e-3) cells.push([xa, ya]);
+  }
+  /* unverformter Teil: alles außer den bewegten Gitterzellen */
+  g.save(); g.beginPath(); g.rect(-10, -10, P.bw + 20, P.bh + 20);
+  cells.forEach(function (q) { g.rect(q[0] - ox, q[1] - oy, sx, sy); });
+  g.clip('evenodd'); g.drawImage(P.src, pm.off[0] - ox, pm.off[1] - oy); g.restore();
+  function solid(x, y) {   /* deckt das Foto hier ganz? Nur dann die Dreiecke leicht überlappen (sonst sieht man Linien im weichen Rand) */
+    if (!P.alpha) return true; var px = Math.round(x - pm.off[0]), py = Math.round(y - pm.off[1]);
+    if (px < 0 || py < 0 || px >= pm.w || py >= pm.h) return false; return P.alpha[(py * pm.w + px) * 4 + 3] > 250;
+  }
+  function tri(s0, s1, s2) {
+    var d0 = W(s0[0], s0[1]), d1 = W(s1[0], s1[1]), d2 = W(s2[0], s2[1]), ex = solid((s0[0] + s1[0] + s2[0]) / 3, (s0[1] + s1[1] + s2[1]) / 3) ? 0.7 : 0.25;
+    var mx = (d0[0] + d1[0] + d2[0]) / 3, my = (d0[1] + d1[1] + d2[1]) / 3;
+    var e = function (d) { var vx = d[0] - mx, vy = d[1] - my, l = Math.hypot(vx, vy) || 1; return [d[0] + vx / l * ex - ox, d[1] + vy / l * ex - oy]; };
+    var q0 = e(d0), q1 = e(d1), q2 = e(d2);
+    g.save(); g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.lineTo(q2[0], q2[1]); g.closePath(); g.clip();
+    var x0 = s0[0], y0 = s0[1], x1 = s1[0], y1 = s1[1], x2 = s2[0], y2 = s2[1], u0 = d0[0] - ox, v0 = d0[1] - oy, u1 = d1[0] - ox, v1 = d1[1] - oy, u2 = d2[0] - ox, v2 = d2[1] - oy;
+    var den = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    var ta = ((u1 - u0) * (y2 - y0) - (u2 - u0) * (y1 - y0)) / den, tc = ((u2 - u0) * (x1 - x0) - (u1 - u0) * (x2 - x0)) / den;
+    var tb = ((v1 - v0) * (y2 - y0) - (v2 - v0) * (y1 - y0)) / den, td = ((v2 - v0) * (x1 - x0) - (v1 - v0) * (x2 - x0)) / den;
+    g.transform(ta, tb, tc, td, u0 - ta * x0 - tc * y0, v0 - tb * x0 - td * y0);
+    g.drawImage(P.src, pm.off[0], pm.off[1]); g.restore();
+  }
+  cells.forEach(function (q) { var xa = q[0], ya = q[1], xb = xa + sx, yb = ya + sy; tri([xa, ya], [xb, ya], [xb, yb]); tri([xa, ya], [xb, yb], [xa, yb]); });
+  return cv;
+}
+function drawPalm(A, rot) {
+  var pm = HM.palm;
+  if (Math.abs(rot) < 0.004) { A.drawImage(HIMG, pm.ax, 0, pm.w, pm.h, pm.off[0] - HA[0], pm.off[1] - HA[1], pm.w, pm.h); return; }
+  var q = Math.round(rot / 0.008), cv = PW.cache[q];
+  if (!cv) {
+    cv = PW.cache[q] = pwBuild(q * 0.008); PW.keys.push(q);
+    if (PW.keys.length > 18) delete PW.cache[PW.keys.shift()];   /* nur die letzten Stellungen behalten (Speicher) */
+  }
+  A.drawImage(cv, PW.bx - HA[0], PW.by - HA[1]);
 }
 function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr), A = h.xA, B = h.xB;
