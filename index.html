@@ -447,14 +447,55 @@ body.recfull #app>*:not(#stagewrap){visibility:hidden}
 #xstop::before{content:"";width:10px;height:10px;border-radius:50%;background:#FF5C6E;animation:xp 1s infinite}
 @keyframes xp{50%{opacity:.25}}
 #xstop button{border:0;border-radius:999px;background:#FF5C6E;color:#fff;font-weight:700;padding:8px 14px}
+
+/* ===== Neon-Aussehen (Standard): violettes Leuchten wie im Entwurf ===== */
+body.neon{--neo:#A46BFF;--neo2:#7B3CFF;--neoP:#E063FF;--saal:#0D0920;--lack:#191235;--lack2:#221848;
+  background:radial-gradient(130% 55% at 50% -8%,#2A1652 0%,rgba(13,9,32,0) 60%),radial-gradient(120% 40% at 50% 108%,#24124A 0%,rgba(13,9,32,0) 60%),#0D0920}
+body.neon #app{background:transparent}
+#fthumb{display:none}
+body.neon #fthumb{display:block;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:#2A1E55 center/cover no-repeat;box-shadow:0 0 0 1px rgba(170,120,255,.4),0 0 14px rgba(140,80,255,.35);margin:0 4px 0 2px}
+body.neon #fthumb:not([style*="url"]){display:none}
+body.neon .top .acts .ib,body.neon #homebtn{background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(170,125,255,.28);border-radius:14px}
+body.neon #homebtn{background:transparent;box-shadow:none}
+body.neon #favbtn.on{color:#FF6FA8;box-shadow:inset 0 0 0 1px rgba(255,111,168,.6),0 0 14px rgba(255,90,160,.35)}
+body.neon #favbtn.on svg path{fill:currentColor}
+body.neon #secbar i::after{background:rgba(170,140,255,.16)}
+body.neon #secbar i.dn::after{background:linear-gradient(90deg,#8E5BFF,#C27BFF)}
+body.neon #secbar i.cu::after{background:#F3E9FF;box-shadow:0 0 10px rgba(200,150,255,.95),0 0 3px #fff}
+body.neon .seg{background:rgba(22,15,48,.85);box-shadow:inset 0 0 0 1px rgba(160,110,255,.22)}
+body.neon .seg button.on{background:linear-gradient(180deg,#4A2C9A,#2E1A66);box-shadow:inset 0 0 0 1px rgba(196,150,255,.75),0 0 18px rgba(140,80,255,.45)!important}
+body.neon #stagewrap{background:#0B071C;border-radius:26px;box-shadow:0 0 0 1px rgba(170,120,255,.38),0 0 26px rgba(130,70,255,.28),inset 0 0 36px rgba(120,60,255,.14)}
+body.neon #tlw{background:rgba(22,14,48,.9);box-shadow:0 0 0 1px rgba(170,120,255,.5),0 0 16px rgba(130,70,255,.3)}
+body.neon .play{background:radial-gradient(circle at 50% 30%,#E79BFF,#A54BFF 55%,#5E1FCC);box-shadow:0 0 0 6px rgba(160,90,255,.14),0 0 30px rgba(170,90,255,.6),inset 0 -4px 0 #4A169E;animation:glowv 2.6s ease-in-out infinite}
+@keyframes glowv{0%,100%{box-shadow:0 0 0 6px rgba(160,90,255,.16),0 0 30px rgba(170,90,255,.55),inset 0 -4px 0 #4A169E}50%{box-shadow:0 0 0 12px rgba(160,90,255,0),0 0 40px rgba(190,100,255,.75),inset 0 -4px 0 #4A169E}}
+body.neon .sp{background:rgba(22,15,48,.85);box-shadow:inset 0 0 0 1px rgba(160,110,255,.22)}
+body.neon .sp button.on{background:linear-gradient(180deg,#5A34B8,#3A1F80);color:#fff;box-shadow:0 0 14px rgba(150,90,255,.5)}
+body.neon .pill{background:rgba(22,15,48,.85);box-shadow:inset 0 0 0 1px rgba(160,110,255,.25)}
+body.neon .pill.on{box-shadow:inset 0 0 0 1px rgba(200,150,255,.8),0 0 12px rgba(150,90,255,.45)}
+
+/* Vollbild-Modus: nur Bühne, Zeitleiste und Wiedergabe */
+body.fsmode .top,body.fsmode #secbar,body.fsmode #focus,body.fsmode .trow,body.fsmode .row2{display:none!important}
+body.neon #fsbtn{color:var(--elf2)}
+body.fsmode #fsbtn{color:#fff;box-shadow:inset 0 0 0 1px rgba(200,150,255,.8),0 0 12px rgba(150,90,255,.45)}
+.lt .fav{font-style:normal;color:#FF6FA8}
+
+/* Neon auch auf Startseite, Ergebnissen und Hinweisen: Gold wird Lavendel, Rot wird Violett */
+body.neon{--mess:#C9A6FF;--mess2:#8C63E0;--filz:#A54BFF;--filz2:#7B2FE0}
+body.neon .key{background:linear-gradient(180deg,#FBF8FF,#E3D8FA);box-shadow:0 4px 0 #9C86D6,0 0 22px rgba(150,90,255,.35),0 12px 26px rgba(4,2,16,.45)}
+body.neon #addbig{background:radial-gradient(circle at 50% 20%,#D98BFF,#9B45FF 60%,#6A22D6)!important;box-shadow:0 0 0 1px rgba(230,180,255,.5),0 0 28px rgba(160,80,255,.6),0 10px 24px rgba(4,2,16,.5)!important}
+body.neon .hero{background:#150E30;box-shadow:0 0 0 1px rgba(170,120,255,.32),0 0 26px rgba(130,70,255,.22),0 22px 50px rgba(4,2,16,.6)}
+body.neon .hpill{box-shadow:inset 0 0 0 1px rgba(190,140,255,.45)}
+body.neon .tile{box-shadow:inset 0 0 0 1px rgba(170,120,255,.28),0 0 16px rgba(130,70,255,.12)}
+body.neon #toast{background:linear-gradient(180deg,#3B2380,#2A1866);color:#F4ECFF;box-shadow:0 0 0 1px rgba(200,150,255,.6),0 0 22px rgba(150,80,255,.45),0 14px 40px rgba(5,3,20,.55)}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="top">
     <button class="ib" id="homebtn" title="Zur Startseite" aria-label="Zur Startseite" data-i="back"></button>
-    <div class="ttl"><b id="fname">Klavier Trainer</b><span id="fsub"></span></div>
+    <span id="fthumb" aria-hidden="true"></span><div class="ttl"><b id="fname">Klavier Trainer</b><span id="fsub"></span></div>
     <div class="acts">
+      <button class="ib" id="favbtn" title="Als Favorit merken" aria-label="Als Favorit merken" data-i="heart" style="display:none"></button>
       <button class="ib" id="pracbtn" title="Üben" aria-label="Üben" data-i="target" style="display:none"></button>
       <button class="ib" id="vidbtn" title="Video zeigen" aria-label="Video zeigen" data-i="video" style="display:none"></button>
       <label class="ib" id="filelbl" title="Video wählen" data-i="folder"><input id="file" type="file" accept="video/*,audio/*" hidden></label>
@@ -497,6 +538,7 @@ body.recfull #app>*:not(#stagewrap){visibility:hidden}
       <button class="rb" id="next" title="Nächster Ton" aria-label="Nächster Ton" data-i="next"></button>
       <button class="rb sm" id="stepmode" title="Nach jedem Ton anhalten" aria-label="Nach jedem Ton anhalten" data-i="step"></button>
       <button class="rb sm" id="micbtn" title="Mithören" aria-label="Mithören" data-i="mic"></button>
+      <button class="rb sm" id="fsbtn" title="Vollbild" aria-label="Vollbild" data-i="expand"></button>
       <button class="rb sm" id="spdc" title="Tempo">1x</button>
       <button class="rb sm" id="abc" title="Abschnitt wiederholen">A·B</button>
     </div>
@@ -537,6 +579,7 @@ body.recfull #app>*:not(#stagewrap){visibility:hidden}
   <div class="set"><label>Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
   <div class="set"><label>Hände</label><button class="sw on" id="tHands"></button></div>
   <div class="set"><label>Aussehen der Hände</label><select id="sHandStyle"><option value="photo">Gezeichnete Hand</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+  <div class="set"><label>Aussehen der App</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
   <div class="set" id="rowskin"><label>Hautton</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
   <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames"></button></div>
   <div class="set"><label>Effekte<small>Funken und Leuchten</small></label><button class="sw on" id="tFx"></button></div>

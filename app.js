@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.4.0';
+var VERSION = '4.5.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -28,6 +28,8 @@ var ICO = {
   handL: svg('<g transform="translate(24 0) scale(-1 1)"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></g>'),
   hands: svg('<g stroke-width="3.6" transform="translate(12 5.5) scale(-.5 .5)"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></g><g stroke-width="3.6" transform="translate(12 5.5) scale(.5)"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></g>'),
   star: '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.85 5.9 6.45.86-4.72 4.48 1.2 6.4L12 17.1l-5.78 3.14 1.2-6.4L2.7 9.36l6.45-.86z" fill="currentColor"/></svg>',
+  heart: svg('<path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.6 5 6.9 5c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.3 0 5.3 3.3 3.9 6.4C19 15.6 12 20 12 20z"/>'),
+  expand: svg('<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>'),
   loop: svg('<path d="M17 3l3 3-3 3"/><path d="M20 6H9a5 5 0 0 0-5 5"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h11a5 5 0 0 0 5-5"/>')
 };
 Array.prototype.forEach.call(document.querySelectorAll('[data-i]'), function (el) { el.insertAdjacentHTML('afterbegin', ICO[el.dataset.i] || ''); });
@@ -706,6 +708,8 @@ tl.onpointermove = function (e) { if (drag) tlSeek(e); };
 tl.onpointerup = tl.onpointercancel = function () { drag = false; if (!v.paused) armStop(); if (M.on) setTimeout(micResync, 60); };
 
 /* ============ Bühne ============ */
+var NEON = true;   /* Neon-Aussehen (Standard) oder klassisch */
+var AUR = { c: null, t: -9, fx: null };
 var vis = { s: 14, w: 20 }, followC = 34, autoLo = 14, autoHi = 34;
 var hands = { L: { cx: null, dy: 0, tips: [] }, R: { cx: null, dy: 0, tips: [] } };
 ['L', 'R'].forEach(function (k) { for (var i = 0; i < 5; i++) hands[k].tips.push({ x: null, y: null, on: false, note: null }); });
@@ -837,17 +841,43 @@ function frame(dt) {
     return -1e5;
   }
   var handsOn = S.set.hands;
-  var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(kw * 3.1, 36, H * (H < 420 ? 0.22 : 0.24)) : 8;
+  var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * 0.42, 26, H * 0.12) : 8;   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
   function CX(m) { return PX(wl[m], isBlack[m] ? 0.29 : 0.5); }
 
   /* Hintergrund */
-  var bg = cx.createLinearGradient(0, 0, 0, keyTop); bg.addColorStop(0, '#120F26'); bg.addColorStop(1, '#1B1735');
+  var bg = cx.createLinearGradient(0, 0, 0, keyTop);
+  if (NEON) { bg.addColorStop(0, '#0A0619'); bg.addColorStop(1, '#170E33'); } else { bg.addColorStop(0, '#120F26'); bg.addColorStop(1, '#1B1735'); }
   cx.fillStyle = bg; cx.fillRect(0, 0, W, H);
   var spot = cx.createRadialGradient(W / 2, keyTop, 0, W / 2, keyTop, Math.max(W, keyTop) * 0.75);
-  spot.addColorStop(0, 'rgba(246,239,227,.055)'); spot.addColorStop(1, 'rgba(246,239,227,0)'); cx.fillStyle = spot; cx.fillRect(0, 0, W, keyTop);
+  spot.addColorStop(0, NEON ? 'rgba(160,100,255,.12)' : 'rgba(246,239,227,.055)'); spot.addColorStop(1, 'rgba(160,100,255,0)'); cx.fillStyle = spot; cx.fillRect(0, 0, W, keyTop);
+  if (NEON) {
+    /* violette Schleier an den Seiten: klein vorgemalt (15 mal pro Sekunde) und hochgezogen, das spart viel Rechenzeit */
+    var aw = Math.max(8, Math.ceil(W / 4)), ah = Math.max(8, Math.ceil(keyTop / 4));
+    if (!AUR.c) AUR.c = document.createElement('canvas');
+    if (AUR.c.width !== aw || AUR.c.height !== ah || nowS - AUR.t > 1 / 15 || nowS < AUR.t || AUR.fx !== S.set.fx) {
+      AUR.c.width = aw; AUR.c.height = ah; AUR.t = nowS; AUR.fx = S.set.fx;
+      var ac = AUR.c.getContext('2d'); ac.clearRect(0, 0, aw, ah); ac.globalCompositeOperation = 'lighter';
+      [[0, 1], [aw, -1]].forEach(function (sd0) {
+        var ag = ac.createRadialGradient(sd0[0], ah * 0.72, 0, sd0[0], ah * 0.72, Math.max(aw * 0.55, ah * 0.6));
+        ag.addColorStop(0, 'rgba(130,60,255,.2)'); ag.addColorStop(1, 'rgba(130,60,255,0)'); ac.fillStyle = ag; ac.fillRect(0, 0, aw, ah);
+        if (S.set.fx) {
+          ac.lineCap = 'round';
+          for (var wv = 0; wv < 3; wv++) {
+            var ph0 = nowS * (0.25 + wv * 0.07) + wv * 2.1, x0 = sd0[0] + sd0[1] * aw * (0.05 + wv * 0.07);
+            ac.strokeStyle = 'rgba(' + (wv === 1 ? '200,90,255' : '120,80,255') + ',' + (0.07 - wv * 0.015) + ')';
+            ac.lineWidth = (10 + wv * 6) / 4;
+            ac.beginPath(); ac.moveTo(x0, ah);
+            ac.bezierCurveTo(x0 + sd0[1] * Math.sin(ph0) * aw * 0.12, ah * 0.7, x0 + sd0[1] * (aw * 0.1 + Math.cos(ph0 * 1.3) * aw * 0.08), ah * 0.4, x0 + sd0[1] * Math.sin(ph0 * 0.8) * aw * 0.06, ah * 0.08);
+            ac.stroke();
+          }
+        }
+      });
+    }
+    cx.globalCompositeOperation = 'lighter'; cx.drawImage(AUR.c, 0, 0, W, keyTop); cx.globalCompositeOperation = 'source-over';
+  }
   var m;
   for (m = FIRST; m <= LAST; m++) {
     if (isBlack[m]) continue;
@@ -889,6 +919,19 @@ function frame(dt) {
     var bm = cx.createLinearGradient(0, keyTop, 0, keyTop - Math.min(keyTop, 70 + kw * 3.5));
     bm.addColorStop(0, rgba(col, 0.34 + 0.25 * fl)); bm.addColorStop(1, rgba(col, 0));
     cx.fillStyle = bm; cx.fillRect(bx - kw * 0.1, keyTop - Math.min(keyTop, 70 + kw * 3.5), bw + kw * 0.2, Math.min(keyTop, 70 + kw * 3.5));
+    if (NEON && S.set.fx) {
+      /* leuchtende Rauchbänder steigen aus der gespielten Taste auf */
+      var sx0 = bx + bw / 2, sh0 = Math.min(keyTop * 0.42, kw * 9), age0 = clamp((t - an.s) / 0.6, 0, 1), seed = +p;
+      cx.lineCap = 'round';
+      for (var rb = 0; rb < 3; rb++) {
+        var ph1 = nowS * (1.1 + rb * 0.35) + seed * 0.7 + rb * 1.9, sw0 = kw * (0.6 + rb * 0.35), hgt = sh0 * (0.55 + 0.45 * age0) * (1 - rb * 0.18);
+        cx.strokeStyle = rgba(col, (0.3 - rb * 0.07) * (0.6 + 0.4 * fl));
+        cx.lineWidth = Math.max(1.5, kw * (0.16 + rb * 0.12));
+        cx.beginPath(); cx.moveTo(sx0, keyTop);
+        cx.bezierCurveTo(sx0 + Math.sin(ph1) * sw0, keyTop - hgt * 0.35, sx0 - Math.cos(ph1 * 0.8) * sw0 * 1.3, keyTop - hgt * 0.7, sx0 + Math.sin(ph1 * 1.3) * sw0 * 0.8, keyTop - hgt);
+        cx.stroke();
+      }
+    }
   });
   cx.globalCompositeOperation = 'source-over';
   /* Balken: kräftige, gefüllte Blöcke; Töne auf schwarzen Tasten etwas dunkler, Name unten am Block */
@@ -902,6 +945,11 @@ function frame(dt) {
     gr.addColorStop(0, rgba(c2, 1)); gr.addColorStop(0.46, rgba(hi, 1)); gr.addColorStop(1, rgba(c3, 1));
     var r = Math.min(8, ww * 0.38);
     if ((near || on) && S.set.fx) { cx.shadowColor = rgba(col.rgb, on ? 1 : 0.75); cx.shadowBlur = Math.min(20, kw * 0.6 + (on ? 10 : 4)); }
+    if (NEON && S.set.fx) {
+      /* Neon-Schein um jede Note: zwei weiche Ringe, viel billiger als Schattenunschärfe */
+      if (near || on) { cx.fillStyle = rgba(col.rgb, 0.08); rrect(cx, xx + pad - 6, yB - bh - 6, ww + 12, bh + 12, r + 6); cx.fill(); }
+      cx.fillStyle = rgba(col.rgb, 0.16); rrect(cx, xx + pad - 2.5, yB - bh - 2.5, ww + 5, bh + 5, r + 2.5); cx.fill();
+    }
     rrect(cx, xx + pad, yB - bh, ww, bh, r); cx.fillStyle = gr; cx.fill();
     cx.shadowBlur = 0; cx.shadowColor = 'transparent';
     cx.lineWidth = 1; cx.strokeStyle = blk ? rgba(col.light, 0.75) : 'rgba(255,255,255,.55)'; cx.stroke();
@@ -922,8 +970,9 @@ function frame(dt) {
   });
 
   /* Tastatur */
-  var gW = cx.createLinearGradient(0, keyTop, 0, keyBot); gW.addColorStop(0, '#FBF6EC'); gW.addColorStop(0.62, '#F1E9DA'); gW.addColorStop(1, '#D3C7B0');
-  var gB = cx.createLinearGradient(0, keyTop, 0, keyTop + keyH * 0.62); gB.addColorStop(0, '#3A3550'); gB.addColorStop(0.7, '#16132A'); gB.addColorStop(1, '#0B0918');
+  var gW = cx.createLinearGradient(0, keyTop, 0, keyBot), gB = cx.createLinearGradient(0, keyTop, 0, keyTop + keyH * 0.62);
+  if (NEON) { gW.addColorStop(0, '#F7F3FF'); gW.addColorStop(0.6, '#ECE6FA'); gW.addColorStop(0.9, '#CFC3F0'); gW.addColorStop(1, '#B6A6EA'); gB.addColorStop(0, '#3A3060'); gB.addColorStop(0.7, '#150F2E'); gB.addColorStop(1, '#0A0718'); }
+  else { gW.addColorStop(0, '#FBF6EC'); gW.addColorStop(0.62, '#F1E9DA'); gW.addColorStop(1, '#D3C7B0'); gB.addColorStop(0, '#3A3550'); gB.addColorStop(0.7, '#16132A'); gB.addColorStop(1, '#0B0918'); }
   for (m = FIRST; m <= LAST; m++) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
     var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
@@ -972,9 +1021,18 @@ function frame(dt) {
   }
   /* Filzleiste: der rote Filz über den Tasten, hier landen die Noten */
   var fz = Math.max(3, Math.min(7, keyH * 0.045)), fy = keyTop - fz;
-  var fg = cx.createLinearGradient(0, fy, 0, keyTop); fg.addColorStop(0, '#E04A63'); fg.addColorStop(1, '#8E1D33');
-  cx.fillStyle = fg; cx.fillRect(0, fy, W, fz);
-  cx.fillStyle = 'rgba(255,255,255,.18)'; cx.fillRect(0, fy, W, 1);
+  if (NEON) {
+    /* Leuchtlinie: violett und pink, mit weichem Schein nach oben */
+    var ng0 = cx.createLinearGradient(0, 0, W, 0); ng0.addColorStop(0, '#8A4DFF'); ng0.addColorStop(0.5, '#E26BFF'); ng0.addColorStop(1, '#8A4DFF');
+    var gl0 = cx.createLinearGradient(0, fy - kw * 1.6, 0, keyTop); gl0.addColorStop(0, 'rgba(190,110,255,0)'); gl0.addColorStop(1, 'rgba(190,110,255,.32)');
+    cx.fillStyle = gl0; cx.fillRect(0, fy - kw * 1.6, W, kw * 1.6 + fz);
+    cx.fillStyle = ng0; cx.fillRect(0, fy, W, fz);
+    cx.fillStyle = 'rgba(255,240,255,.75)'; cx.fillRect(0, fy + fz * 0.35, W, Math.max(1, fz * 0.3));
+  } else {
+    var fg = cx.createLinearGradient(0, fy, 0, keyTop); fg.addColorStop(0, '#E04A63'); fg.addColorStop(1, '#8E1D33');
+    cx.fillStyle = fg; cx.fillRect(0, fy, W, fz);
+    cx.fillStyle = 'rgba(255,255,255,.18)'; cx.fillRect(0, fy, W, 1);
+  }
   /* Leuchten auf den Tasten */
   cx.globalCompositeOperation = 'lighter';
   Object.keys(active).forEach(function (p) {
@@ -997,9 +1055,13 @@ function frame(dt) {
   cx.globalCompositeOperation = 'source-over';
 
   /* Unterkante: Tastaturgehäuse */
-  var cs = cx.createLinearGradient(0, keyBot, 0, H); cs.addColorStop(0, '#221E40'); cs.addColorStop(1, '#141127');
+  var cs = cx.createLinearGradient(0, keyBot, 0, H);
+  if (NEON) { cs.addColorStop(0, '#1A1036'); cs.addColorStop(1, '#0B071C'); } else { cs.addColorStop(0, '#221E40'); cs.addColorStop(1, '#141127'); }
   cx.fillStyle = cs; cx.fillRect(0, keyBot, W, H - keyBot);
-  cx.fillStyle = 'rgba(223,186,108,.28)'; cx.fillRect(0, keyBot, W, 1);
+  if (NEON) {
+    var lg0 = cx.createLinearGradient(0, keyBot, 0, keyBot + Math.min(16, H - keyBot)); lg0.addColorStop(0, 'rgba(170,100,255,.45)'); lg0.addColorStop(1, 'rgba(170,100,255,0)');
+    cx.fillStyle = lg0; cx.fillRect(0, keyBot, W, Math.min(16, H - keyBot)); cx.fillStyle = 'rgba(205,150,255,.9)'; cx.fillRect(0, keyBot, W, 1.5);
+  } else { cx.fillStyle = 'rgba(223,186,108,.28)'; cx.fillRect(0, keyBot, W, 1); }
 
   /* Trennfuge der geteilten Tastatur */
   if (GAP > 0.5) {
@@ -1056,7 +1118,9 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 482 - HA[1]
    Daumen rund 20 Grad und Zeigefinger rund 11 Grad zur Daumenseite gespreizt, kleiner Finger 16 Grad nach außen,
    Daumen spielt weiße Tasten ganz vorn, Zeige- und Mittelfinger weit hinten; die linke Hand liegt etwas weiter vorn.
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
-var HSTY = { s: 1.4, y0: 0.05, deep: 1, a0: -0.3, rest: [-0.18, -0.21, 0, 0.02, 0], yL: -0.35 };
+/* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
+var FADE = [-0.1, 0.75];
+var HSTY = { s: 1.4, y0: 0.75, deep: 1, a0: -0.3, rest: [-0.18, -0.21, 0, 0.02, 0], yL: -0.35 };
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -1488,7 +1552,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     A.save(); A.translate(-HA[0], -HA[1]);
     var LA = h.xL; LA.setTransform(A.getTransform());
     var Uu = kw * HAND.s / HKEY, owp = Math.max(0.9, Math.min(1.7, kw * 0.05)) / Uu;   /* Konturbreite in Bildpunkten der Hand */
-    KTHand.draw(A, pose, S.set.skin || 'warm', LA, hk === 'L' ? [255, 189, 115] : [138, 216, 255], { col: col, ow: owp, sx: kw * 0.05 / Uu, sy: kw * 0.18 / Uu });
+    KTHand.draw(A, pose, S.set.skin || 'warm', LA, hk === 'L' ? [255, 189, 115] : [138, 216, 255], { col: col, ow: owp, sx: kw * 0.05 / Uu, sy: kw * 0.18 / Uu, fade: [HA[1] + (Yd * kw + (H - keyBot) * 0.1) / Uu, HA[1] + (Yd * kw + (H - keyBot) * 0.98) / Uu] });
     A.restore();
   }
   var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;
@@ -1875,7 +1939,7 @@ $('micbtn').onclick = function () { if (P.active) { pracStop(); if (M.on) micSto
 
 /* ============ Einstellungen ============ */
 function applySettingsUI() {
-  $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : 'photo'; $('sSkin').value = S.set.skin || 'warm'; $('rowskin').style.display = S.set.handStyle === 'crystal' ? 'none' : '';
+  $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : 'photo'; $('sSkin').value = S.set.skin || 'warm'; $('sLook').value = S.set.look === 'classic' ? 'classic' : 'neon'; $('rowskin').style.display = S.set.handStyle === 'crystal' ? 'none' : '';
   $('sens').value = S.set.sens; $('sWidth').value = String(S.set.width); $('sFall').value = String(S.set.fall); if ($('sFall').selectedIndex < 0) { var fo = Array.prototype.map.call($('sFall').options, function (o) { return +o.value; }); $('sFall').value = String(fo.reduce(function (b, x) { return Math.abs(x - S.set.fall) < Math.abs(b - S.set.fall) ? x : b; })); } $('sSync').value = S.set.sync;
   [['tHands', 'hands'], ['tNames', 'names'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
@@ -1887,6 +1951,7 @@ function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set
 bindToggle('tHands', 'hands'); bindToggle('tNames', 'names'); bindToggle('tFx', 'fx'); bindToggle('tGhost', 'ghost'); bindToggle('tVideo', 'video');
 $('sWidth').onchange = function () { S.set.width = this.value; saveSettings(); dirty(); };
 $('sHandStyle').onchange = function () { S.set.handStyle = this.value; $('rowskin').style.display = this.value === 'crystal' ? 'none' : ''; saveSettings(); dirty(); };
+$('sLook').onchange = function () { S.set.look = this.value; saveSettings(); applyLook(); };
 $('sSkin').onchange = function () { S.set.skin = this.value; saveSettings(); dirty(); };
 $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSettings(); dirty(); };
 $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
@@ -2453,9 +2518,9 @@ function renderLib() {
     '<button class="key shine" data-go="1">' + ICO.play + '<span>' + (open ? 'Zurück zum Stück' : secs.length ? 'Teil ' + (cur + 1) + ' spielen' : 'Stück öffnen') + '</span></button></div></div>';
   if (L.length > 1) {
     h += '<div class="shead"><h4>Deine Stücke</h4><span>' + L.length + ' Stücke</span></div><div class="lgrid">';
-    h += L.slice(1, 12).map(function (x) {
+    var FV = favList(); h += L.slice(1).sort(function (p, q) { return (FV.indexOf(p.id) < 0) - (FV.indexOf(q.id) < 0); }).slice(0, 11).map(function (x) {
       var t2 = thumbOf(x.id);
-      return '<div class="lit" data-id="' + encodeURIComponent(x.id) + '"><span class="lth"' + (t2 ? ' style="background-image:url(' + t2 + ')"' : '') + '></span><div class="lt"><b>' + esc(x.name) + '</b><small>' + (x.tot ? x.got + ' von ' + x.tot + ' Sternen' : 'Noch nicht geübt') + (x.saved ? '' : ', nicht gespeichert') + '</small></div><button class="lx" aria-label="Entfernen">×</button></div>';
+      return '<div class="lit" data-id="' + encodeURIComponent(x.id) + '"><span class="lth"' + (t2 ? ' style="background-image:url(' + t2 + ')"' : '') + '></span><div class="lt"><b>' + (FV.indexOf(x.id) >= 0 ? '<i class="fav">♥</i> ' : '') + esc(x.name) + '</b><small>' + (x.tot ? x.got + ' von ' + x.tot + ' Sternen' : 'Noch nicht geübt') + (x.saved ? '' : ', nicht gespeichert') + '</small></div><button class="lx" aria-label="Entfernen">×</button></div>';
     }).join('') + '</div>';
   }
   box.innerHTML = h;
@@ -2509,11 +2574,40 @@ $('hset').onclick = function () { $('setbtn').click(); };
 S.notes = makeDemo(); finishNotes(true);
 applySettingsUI(); applyFocusUI(); syncSpeedUI(); updateUI(); renderLib();
 requestAnimationFrame(tick);
+
+/* ============ Aussehen, Favoriten, Vollbild, Vorschaubild oben ============ */
+function applyLook() { NEON = S.set.look !== 'classic'; document.body.classList.toggle('neon', NEON); dirty(); }
+function favList() { try { return JSON.parse(localStorage.getItem('kt:fav') || '[]'); } catch (e) { return []; } }
+function isFav(id) { return favList().indexOf(id) >= 0; }
+function updTop() {
+  var fb = $('favbtn'), th = $('fthumb'), has = !S.demo && !!S.songId;
+  if (fb) { fb.style.display = has ? '' : 'none'; fb.classList.toggle('on', has && isFav(S.songId)); fb.title = fb.classList.contains('on') ? 'Favorit (antippen zum Entfernen)' : 'Als Favorit merken'; }
+  if (th) { var u = has ? thumbOf(S.songId) : ''; th.style.backgroundImage = u ? 'url(' + u + ')' : ''; }
+}
+$('favbtn').onclick = function () {
+  var L = favList(), i = L.indexOf(S.songId);
+  if (i >= 0) { L.splice(i, 1); toast('Aus den Favoriten entfernt'); } else { L.unshift(S.songId); toast('Als Favorit gemerkt'); }
+  try { localStorage.setItem('kt:fav', JSON.stringify(L.slice(0, 100))); } catch (e) {}
+  updTop();
+};
+/* Vollbild: echtes Vollbild, wo der Browser es erlaubt, sonst nur die Bühne groß (Kopf und Leisten ausgeblendet) */
+$('fsbtn').onclick = function () {
+  var on = !document.body.classList.contains('fsmode');
+  document.body.classList.toggle('fsmode', on);
+  try {
+    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+  } catch (e) {}
+  setTimeout(function () { renderTimelineLayer(); dirty(); }, 120);
+};
+document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && document.body.classList.contains('fsmode')) { document.body.classList.remove('fsmode'); setTimeout(function () { renderTimelineLayer(); dirty(); }, 120); } });
+setInterval(updTop, 1500);
+applyLook(); updTop();
 /* Installieren am PC (Chrome, Edge) */
 var PWA = null;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA = e; var r = $('rowpwa'); if (r && !window.KTNative && !window.KTDesktop) r.style.display = ''; });
 window.addEventListener('appinstalled', function () { PWA = null; var r = $('rowpwa'); if (r) r.style.display = 'none'; });
 if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PWA.userChoice.then(function () { PWA = null; $('rowpwa').style.display = 'none'; }); } };
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();

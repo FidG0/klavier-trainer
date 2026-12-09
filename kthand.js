@@ -266,8 +266,11 @@ function draw(c, pose, styleName, L, refl, O) {
   c.fillStyle = tg2; c.fillRect(TM[0] - 32, TM[1] - 32, 64, 64);
   /* Handgelenk läuft weich aus */
   c.globalCompositeOperation = 'destination-out';
-  var wf = c.createLinearGradient(0, 405, 0, 478); wf.addColorStop(0, 'rgba(0,0,0,0)'); wf.addColorStop(0.45, 'rgba(0,0,0,.18)'); wf.addColorStop(0.8, 'rgba(0,0,0,.7)'); wf.addColorStop(1, 'rgba(0,0,0,1)');
-  c.fillStyle = wf; c.fillRect(-60, 400, 520, 140);
+  /* Ausblenden: quer zur Hand, standardmäßig am Handgelenk; die App gibt die Tastenkante vor (O.fade = [Beginn, Ende] in Bildpunkten der Hand) */
+  var fa = O && O.fade ? O.fade[0] : 405, fb = O && O.fade ? O.fade[1] : 478;
+  fb = Math.min(fb, 478); fa = Math.min(fa, fb - 20);
+  var wf = c.createLinearGradient(0, fa, 0, fb); wf.addColorStop(0, 'rgba(0,0,0,0)'); wf.addColorStop(0.45, 'rgba(0,0,0,.2)'); wf.addColorStop(0.8, 'rgba(0,0,0,.72)'); wf.addColorStop(1, 'rgba(0,0,0,1)');
+  c.fillStyle = wf; c.fillRect(-160, fa - 2, 680, 600);
   c.restore();
 }
 /* Länge und Richtung im Modell (für den Planer) */
