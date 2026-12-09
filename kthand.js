@@ -14,6 +14,8 @@ var F = [
   { n: 'pinky', base: [350, 240], tip: [354.0, 103.9], w: 37, pip: 0.44, dip: 0.72 }
 ];
 var CMC = [150, 425];
+/* Finger etwas länger: Langfinger +5 %, Daumen +3 % (gleich wie FLEN in app.js) */
+[1.03, 1.05, 1.05, 1.05, 1.05].forEach(function (s, i) { var f = F[i]; f.tip = [f.base[0] + (f.tip[0] - f.base[0]) * s, f.base[1] + (f.tip[1] - f.base[1]) * s]; });
 F.forEach(function (f) { f.L = Math.hypot(f.tip[0] - f.base[0], f.tip[1] - f.base[1]); f.ph = Math.atan2(f.tip[1] - f.base[1], f.tip[0] - f.base[0]); });
 /* Breitenverlauf eines Fingers von der Wurzel (0) zur Spitze (1): Gelenke etwas dicker, zur Kuppe schmaler */
 /* gemessene Breiten (Foto) an den Stellen 0,05 / 0,15 / 0,3 / 0,45 / 0,6 / 0,75 / 0,85 von der Wurzel zur Spitze */

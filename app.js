@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.6.0';
+var VERSION = '4.7.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -418,6 +418,8 @@ function finishNotes(fresh) {
   /* mit dem Originalvideo geprüft (echte Hände des Pianisten): diese Zuteilung steht fest */
   S.notes.forEach(function (n) { if (n.hx && n.h0 && n.h !== n.h0) { n.h = n.h0; needF = true; } });
   if (fresh || needH || needF) { S.notes.forEach(function (n) { n.f = null; }); fingering('L'); fingering('R'); }
+  /* neues Stück: Kamera und Trennlinie neu beginnen (nichts vom vorigen Stück oder der Demo mitnehmen), Ausschnitt springt sofort richtig */
+  AV.s = null; AV.w = null; AV.split = false; AV.a = {}; AV.b = {}; AV.off = null; AV.on = null; AV.t = -9; vis.a = null;
   applyView(); updateUI(); dirty();
   buildSections(); renderTimelineLayer();
   fingerTemplates();
@@ -755,9 +757,10 @@ function rbot(c, x, y, w, h, r) {
 /* Automatischer Ausschnitt: ruhig. Er verschiebt sich nur, wenn Töne sonst nicht zu sehen wären,
    und wird erst nach einer Weile wieder enger. So springt die Tastatur nicht ständig.
    Im Hochformat mit weit auseinanderliegenden Händen: geteilte Tastatur (links | rechts), damit die Tasten groß bleiben. */
+var SPLIT_IN = 4.9, SPLIT_OUT = 4.2, SPLIT_PAD = 2.5;   /* Trennlinie: ab 0,7 Oktaven Lücke, Luft zur Linie */
 var AV = { s: null, w: null, t: -9, shrink: null, split: false, a: {}, b: {}, off: null };
-function fitSeg(st, lo, hi, minW, maxW, t) {
-  lo -= 1.7; hi += 1.7;   /* Rand: gut eine Taste Luft links und rechts, damit Hand und Finger nicht am Rand kleben */
+function fitSeg(st, lo, hi, minW, maxW, t, padL, padR) {
+  lo -= padL == null ? 1.7 : padL; hi += padR == null ? 1.7 : padR;   /* Rand: gut eine Taste Luft links und rechts, damit Hand und Finger nicht am Rand kleben */
   maxW = Math.max(maxW, Math.min(maxW * 1.2, hi - lo));   /* lieber etwas kleiner als einen Ton am Rand abschneiden */
   var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
   if (st.s == null) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
@@ -777,11 +780,21 @@ function autoView(t) {
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
   var Hc = cv.clientHeight || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
-  for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= t + Math.max(2.4, (S.set.fall || 3) * 1.3); q++) {   /* nur Töne, die gleich auf dem Bildschirm erscheinen: so passt alles mit Rand hinein */
-    var n = Nn[q]; if (n.e < t - 0.6) continue; if (one && n.h && n.h !== S.focus) continue;
-    var u0 = wl[n.p], u1 = wl[n.p] + (isBlack[n.p] ? 0.58 : 1);
-    lo = Math.min(lo, u0); hi = Math.max(hi, u1);
-    var rr = r[n.h] || r.R; rr[0] = Math.min(rr[0], u0); rr[1] = Math.max(rr[1], u1);
+  var tEnd = t + Math.max(2.4, (S.set.fall || 3) * 1.3);
+  function scan(tE) {
+    for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= tE; q++) {   /* nur Töne, die gleich auf dem Bildschirm erscheinen: so passt alles mit Rand hinein */
+      var n = Nn[q]; if (n.e < t - 0.6) continue; if (one && n.h && n.h !== S.focus) continue;
+      var u0 = wl[n.p], u1 = wl[n.p] + (isBlack[n.p] ? 0.58 : 1);
+      lo = Math.min(lo, u0); hi = Math.max(hi, u1);
+      var rr = r[n.h] || r.R; rr[0] = Math.min(rr[0], u0); rr[1] = Math.max(rr[1], u1);
+    }
+  }
+  scan(tEnd);
+  /* Noch kein Ton in Sicht (Anfang des Stücks, lange Pause): weiter vorausschauen bis zu den nächsten Tönen.
+     So steht der Ausschnitt schon richtig, bevor der erste Ton kommt, statt genau beim Einsatz zu zoomen. */
+  if (hi < 0 && Nn && Nn.length) {
+    var qn = lowerBound(Nn, t); while (qn < Nn.length && one && Nn[qn].h && Nn[qn].h !== S.focus) qn++;
+    if (qn < Nn.length && Nn[qn].s - t < 15) scan(Nn[qn].s + 2.4);
   }
   if (Math.abs(t - AV.t) > 1.5) { AV.s = null; AV.a = {}; AV.b = {}; AV.split = false; AV.off = null; }
   AV.t = t;
@@ -794,15 +807,18 @@ function autoView(t) {
   var portrait = (cv.clientHeight || 600) > Wc * 1.15, wide = hi - lo + 2.8 > clamp(Math.round(Wc / 19), 14, 30);
   /* zum Teilen braucht es klar getrennte Hände; geteilt bleibt es, solange sie halbwegs getrennt sind */
   var both = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0, gapLR = r.R[0] - r.L[1];
-  var want = both && (AV.split ? (gapLR >= 2 && hi - lo + 2.8 > clamp(Math.round(Wc / 19), 14, 30) * 0.85) : (wide && gapLR >= 5));
+  /* Trennlinie nur, wenn zwischen den Händen wirklich Platz verschwendet würde: mehr als 0,7 Oktaven (4,9 weiße Tasten) frei.
+     Kleiner Puffer beim Zurückgehen (4,2), damit sie nicht flackert. */
+  var want = both && (AV.split ? (gapLR >= SPLIT_OUT && hi - lo + 2.8 > clamp(Math.round(Wc / 19), 14, 30) * 0.85) : (wide && gapLR > SPLIT_IN));
   /* erst teilen, wenn es eine Weile nötig ist, und erst zurück, wenn es lange nicht mehr nötig ist (kein Hin und Her) */
   if (want) { AV.off = null; if (AV.on == null) AV.on = t; } else AV.on = null;
-  if (AV.split && !want) { if (AV.off == null) AV.off = t; if (t - AV.off > 5) { AV.split = false; AV.s = null; AV.off = null; } }
+  if (AV.split && !want) { if (AV.off == null) AV.off = t; if (t - AV.off > 2.5) { AV.split = false; AV.s = null; AV.off = null; } }
   if (!AV.split && want && (t - AV.on > 1.6 || AV.s == null)) { AV.split = true; AV.a = {}; AV.b = {}; }
   if (AV.split) {
     /* jede Hälfte zeigt alle Töne ihrer Hand (weite Griffe wie G1 bis G3 passen hinein) */
-    if (r.L[1] > 0) fitSeg(AV.a, r.L[0], r.L[1], 8, 15, t);
-    if (r.R[1] > 0) fitSeg(AV.b, r.R[0], r.R[1], 8, 15, t);
+    /* zur Trennlinie hin mehr Luft (SPLIT_PAD Tasten), damit Noten und Finger nicht an der Linie kleben */
+    if (r.L[1] > 0) fitSeg(AV.a, r.L[0], r.L[1], 8, 15, t, 1.7, SPLIT_PAD);
+    if (r.R[1] > 0) fitSeg(AV.b, r.R[0], r.R[1], 8, 15, t, SPLIT_PAD, 1.7);
     if (AV.a.s == null) { AV.a.s = Math.max(0, AV.b.s - 9); AV.a.w = 8; }
     if (AV.b.s == null) { AV.b.s = Math.min(TW - 8, AV.a.s + AV.a.w + 1); AV.b.w = 8; }
     /* beide Hälften gleich breit: die Fuge bleibt fest in der Mitte. Verbreitert wird nach außen, die Innenkanten bleiben. */
@@ -1132,6 +1148,9 @@ var HM = {"thumb":{"tip":[76.3,217.8],"base":[114.3,333.4],"off":[35,151],"w":14
 /* Knochen der Hand in Bildpunkten (78,3 je weiße Taste bei Handgröße 1). Fingerlängen ab dem Knöchel wie bei einer echten Hand:
    Zeigefinger 94 %, Ringfinger 96 %, kleiner Finger 75 %, Daumenglieder 67 % des Mittelfingers; Knöchel im Bogen. */
 var HKEY = 78.3, HA = [241.7, 230], HFN = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+/* Finger etwas länger (Wunsch Dezember 2026): Langfinger +5 %, Daumen +3 %; muss zu kthand.js (FLEN) passen */
+var FLEN = [1.03, 1.05, 1.05, 1.05, 1.05];
+HFN.forEach(function (k, i) { var f = HM[k]; f.tip = [f.base[0] + (f.tip[0] - f.base[0]) * FLEN[i], f.base[1] + (f.tip[1] - f.base[1]) * FLEN[i]]; });
 var HIMG = new Image(), HOK = false;
 HIMG.onload = function () { HOK = true; dirty(); };
 HIMG.src = 'hand.webp';
@@ -1222,7 +1241,7 @@ function spring(o, k, target, w, dt) {          /* kritisch gedämpfte Feder: we
   o[k] = (f * x + dt * v + hhoo * target) * det; o[k + 'v'] = (v + hoo * (target - x)) * det;
 }
 var HPL = { sig: '', L: null, R: null };
-var KA = 8, WA = 16, WA2 = 40;   /* Handneigung: Vorliebe, die jetzige zu behalten; Federstärke normal und bei Eile */
+var KA = 8, WA = 16, WA2 = 40, GLF = 3;   /* GLF: Finger fürs Glissando */   /* Handneigung: Vorliebe, die jetzige zu behalten; Federstärke normal und bei Eile */
 function keyU(p) { return wl[p] + (isBlack[p] ? 0.29 : 0.5); }
 /* ---- Fingersatz nach den Regeln, die Klavierlehrer und Parncutt et al. (1997) beschreiben ----
    Spannen zwischen zwei Fingern (Halbtöne, rechte Hand, tieferer Finger zuerst):
@@ -1249,8 +1268,10 @@ function fingerDP(ev, side) {
   /* Kandidaten je Ereignis: Finger in Tonhöhen-Reihenfolge (rechts: tief = Daumen, links: tief = kleiner Finger) */
   var combos = {};
   function combs(n) { if (combos[n]) return combos[n]; var r = []; (function rec(s, k, acc) { if (acc.length === n) { r.push(acc.slice()); return; } for (var f = s; f <= 5; f++) { acc.push(f); rec(f + 1, k, acc); acc.pop(); } })(1, n, []); return (combos[n] = r); }
+  ev.forEach(function (e) { e.gl = e.n.length === 1 && !!e.n[0].gl; });
   var st = ev.map(function (e) {
     var ps = e.n.slice().sort(function (x, y) { return (x.p - y.p) * side; });
+    if (e.gl) return { e: e, ps: ps, cand: [{ fs: [GLF], c: 0 }] };
     var m = Math.min(ps.length, 5), cand = combs(m).map(function (c) {
       var fs = [], cost = 0;
       ps.forEach(function (n, i) { fs.push(c[Math.min(i, m - 1)]); });
@@ -1393,13 +1414,31 @@ function evOK(e, X, sd, tol) {
   }
   return false;
 }
+/* Glissando: viele Einzeltöne sehr schnell hintereinander (unter 0,05 s Abstand) in eine Richtung, Schritt für Schritt.
+   Ein Pianist wischt dann mit einem Finger (Fingernagel) über die Tasten: jeder Ton ist ein eigener Anschlag, alle mit demselben Finger. */
+function markGliss(N) {
+  N.forEach(function (n) { n.gl = false; });
+  var i = 0;
+  while (i < N.length) {
+    var j = i, dir = 0;
+    while (j + 1 < N.length && N[j + 1].s - N[j].s < 0.05) {
+      var dp = N[j + 1].p - N[j].p, d0 = dp > 0 ? 1 : dp < 0 ? -1 : 0;
+      if (!d0 || Math.abs(dp) > 3 || (dir && d0 !== dir)) break;
+      dir = d0; j++;
+    }
+    if (j - i + 1 >= 6) for (var k = i; k <= j; k++) N[k].gl = true;
+    i = Math.max(j, i + 1);
+  }
+}
 /* ---- Handplan: wo jede Hand wann liegt, für das ganze Stück im Voraus ----
    Eine Lage bleibt, solange alle Töne mit dem Handmodell erreichbar sind (dieselben Grenzen wie beim Zeichnen).
    Erst wenn das nicht mehr geht, setzt die Hand um: so spät wie möglich und rechtzeitig vor dem nächsten Ton. */
 function planHand(hk) {
   var sd = hk === 'R' ? 1 : -1, N = S.notes.filter(function (n) { return n.h === hk; }).sort(function (x, y) { return x.s - y.s; });
+  markGliss(N);
   var ev = [];
-  N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
+  /* Töne, die fast gleichzeitig beginnen, sind ein Griff. Ausnahme Glissando: dort ist jeder Ton ein eigener Anschlag. */
+  N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06 && !n.gl && !e.n[0].gl) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
   fingerDP(ev, sd);
   var rt = [0, 1, 2, 3, 4].map(function (i) { return restTip(i)[0]; });
   ev.forEach(function (e) {
@@ -2646,5 +2685,5 @@ window.addEventListener('appinstalled', function () { PWA = null; var r = $('row
 if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PWA.userChoice.then(function () { PWA = null; $('rowpwa').style.display = 'none'; }); } };
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();

@@ -178,19 +178,50 @@
         }
       }
     }
-    /* Nahtstellen zwischen direkt aufeinanderfolgenden Blöcken (gleiche Taste, kurz nacheinander) */
-    var colv = new Float32Array(rows);
+    /* Nahtstellen zwischen direkt aufeinanderfolgenden Blöcken (gleiche Taste, kurz nacheinander).
+       Eine echte Naht ist über die ganze Blockbreite dunkel. Ein dunkler Fleck in einer Block-Struktur (z. B. Lava-Muster)
+       trifft nur einzelne Spalten: der darf den Ton nicht in zwei teilen. Deshalb fünf Spalten quer über den Block prüfen. */
+    var colv = new Float32Array(rows * 5), OFS = [-0.3, -0.15, 0, 0.15, 0.3];
     for (var k = 0; k < nk; k++) {
       var any = 0, sxk = 0; for (r = 0; r < rows; r++) if (lit[k * rows + r]) { any++; sxk += cxs[k * rows + r]; }
       if (any < 4) continue;
-      var xc = Math.round(sxk / any);
-      for (r = 0; r < rows; r++) { var jj = ((c.y0 + r) * W + xc) * 4, R2 = d[jj], G2 = d[jj + 1], B2 = d[jj + 2]; colv[r] = R2 > G2 ? (R2 > B2 ? R2 : B2) : (G2 > B2 ? G2 : B2); }
+      var xc = sxk / any, bw = ks[k].b ? ww * 0.55 : ww * 0.85;
+      for (var ci = 0; ci < 5; ci++) {
+        var xcol = Math.max(0, Math.min(W - 1, Math.round(xc + OFS[ci] * bw)));
+        for (r = 0; r < rows; r++) { var jj = ((c.y0 + r) * W + xcol) * 4, R2 = d[jj], G2 = d[jj + 1], B2 = d[jj + 2]; colv[ci * rows + r] = R2 > G2 ? (R2 > B2 ? R2 : B2) : (G2 > B2 ? G2 : B2); }
+      }
       for (r = 1; r < rows - 1; r++) {
         if (!lit[k * rows + r]) continue;
-        var ml = 0, mr = 0;
-        for (var q2 = Math.max(0, r - 3); q2 < r; q2++) if (colv[q2] > ml) ml = colv[q2];
-        for (q2 = r + 1; q2 <= Math.min(rows - 1, r + 3); q2++) if (colv[q2] > mr) mr = colv[q2];
-        if (colv[r] < 0.72 * Math.min(ml, mr)) lit[k * rows + r] = 0;
+        var dips = 0;
+        for (ci = 0; ci < 5; ci++) {
+          var o0 = ci * rows, ml = 0, mr = 0;
+          for (var q2 = Math.max(0, r - 3); q2 < r; q2++) if (colv[o0 + q2] > ml) ml = colv[o0 + q2];
+          for (q2 = r + 1; q2 <= Math.min(rows - 1, r + 3); q2++) if (colv[o0 + q2] > mr) mr = colv[o0 + q2];
+          if (colv[o0 + r] < 0.72 * Math.min(ml, mr)) dips++;
+        }
+        if (dips >= 4) lit[k * rows + r] = 0;
+      }
+    }
+    /* Löcher im Block schließen: Ist eine Zeile innen dunkel, aber an beiden Rändern des Blocks noch hell, ist das ein Fleck
+       im Muster des Blocks oder der Rand eines Nachbarblocks, und keine Naht (echte Blöcke haben runde Ecken: an einer Naht
+       werden zuerst die Ränder dunkel). */
+    for (k = 0; k < nk; k++) {
+      var any2 = 0, sx2 = 0; for (r = 0; r < rows; r++) if (lit[k * rows + r]) { any2++; sx2 += cxs[k * rows + r]; }
+      if (any2 < 4) continue;
+      var xm = sx2 / any2, bw2 = ks[k].b ? ww * 0.55 : ww * 0.85, xl = Math.max(0, Math.round(xm - 0.36 * bw2)), xr = Math.min(W - 1, Math.round(xm + 0.36 * bw2));
+      for (r = 1; r < rows - 1; r++) {
+        if (lit[k * rows + r]) continue;
+        var up = -1, dn = -1;
+        for (var q3 = r - 1; q3 >= Math.max(0, r - 3); q3--) if (lit[k * rows + q3]) { up = q3; break; }
+        for (q3 = r + 1; q3 <= Math.min(rows - 1, r + 3); q3++) if (lit[k * rows + q3]) { dn = q3; break; }
+        if (up < 0 || dn < 0) continue;
+        var edgesBright = true;
+        for (q3 = up + 1; q3 < dn; q3++) {
+          var yy = c.y0 + q3, jl = (yy * W + xl) * 4, jr = (yy * W + xr) * 4;
+          var vl = Math.max(d[jl], d[jl + 1], d[jl + 2]), vr = Math.max(d[jr], d[jr + 1], d[jr + 2]);
+          if (!(vl > th && vr > th)) { edgesBright = false; break; }
+        }
+        if (edgesBright) for (q3 = up + 1; q3 < dn; q3++) { lit[k * rows + q3] = 1; cxs[k * rows + q3] = xm; }
       }
     }
     /* senkrechte Läufe je Taste → Unterkante (Notenanfang) und Oberkante (Notenende) */
@@ -360,6 +391,12 @@
       }
     }
     notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+    /* Weiße Schrift (Titel, Name des Kanals), die über die farbigen Blöcke läuft, ist kein Ton:
+       sind die Blöcke eines Videos deutlich farbig, fallen fast farblose „Töne“ heraus. */
+    function sat(q) { if (!q) return null; var mx = Math.max(q[0], q[1], q[2]), mn = Math.min(q[0], q[1], q[2]); return mx > 0 ? (mx - mn) / mx : 0; }
+    var sats = notes.map(function (q) { return sat(q.rgb); }).filter(function (x) { return x != null; }).sort(function (x, y) { return x - y; });
+    var satMed = sats.length ? sats[sats.length >> 1] : 0;
+    if (sats.length > 40 && satMed > 0.45) { var nb0 = notes.length; var lim = Math.min(0.25, satMed * 0.4), wd = []; notes = notes.filter(function (q) { var s1 = sat(q.rgb); if (s1 != null && s1 <= lim) { wd.push([+q.s.toFixed(2), q.p, +s1.toFixed(2)]); return false; } return true; }); this.whiteDropped = wd; }
     /* Artefakte: kurze Splitter neben einem Nachbarton, der gleichzeitig beginnt */
     var expObs = (c.y1 - c.y0) / v * (this.frames / Math.max(1, (this.tLast - this.tFirst))), drop = [];
     notes.forEach(function (n, i) {
