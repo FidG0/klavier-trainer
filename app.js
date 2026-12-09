@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.7.0';
+var VERSION = '4.7.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -106,7 +106,7 @@ function openFile(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; v.playbackRate = 1; S.speed = 1;
-  S.noPreset = false; S.demo = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   $('fname').textContent = prettyName(f.name); S.songId = f.name + ':' + f.size; SEC = []; if (P.active) pracStop(); libAdd(f);
   $('empty').style.display = 'none'; stopDemo(); ktAwake(true);
@@ -116,11 +116,13 @@ function openFile(f) {
   else { finishNotes(false); analyze(); }
   dirty();
 }
+/* Stand der eingebauten Tonlisten (songs.js). Wird eine Liste korrigiert, steigt die Zahl: gespeicherte alte Fassungen werden dann ersetzt. */
+var PRESET_REV = { 'aria-math': 2, 'beanie': 1 }, PRESET_OLD_N = { 1344: 'aria-math' };
 function saveSong() {
   if (S.demo) return;
   try {
     localStorage.setItem(S.key, JSON.stringify({
-      v: 2, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
+      v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
     }));
   } catch (e) {}
 }
@@ -128,6 +130,10 @@ function loadSong() {
   try {
     var d = JSON.parse(localStorage.getItem(S.key) || 'null');
     if (!d || !d.n || !d.n.length) return false;
+    /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
+    var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
+    if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
+    S.presetRev = d.pr || null;
     S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; });
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
@@ -223,10 +229,10 @@ function analyze() {
       return 'done';
     }
     if (!res && S.preset) {
-      var p = S.preset; S.preset = null; S.raw = null; S.backend = 'video'; $('fname').textContent = p.name;
+      var p = S.preset; S.preset = null; S.raw = null; S.backend = 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
       S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
       finishNotes(true); saveSong(); busy(false);
-      toast(S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); return 'done';
+      toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
     }
     S.raw = res; S.backend = res.backend;
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
