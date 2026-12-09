@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.8.1';
+var VERSION = '4.9.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1184,7 +1184,7 @@ function buildHand(st) {
   var s = st.s, f = st.fan || 1, rest = st.rest || [0, 0, 0, 0, 0];
   var H = { mcp: [], L: [], th0: [], thA: [], thB: [], ph: [], s: s, deep: st.deep, a0: st.a0 || 0, yL: st.yL || 0,
     /* sichtbare Länge: gekrümmt kürzer, aber nie länger als die gestreckte Hand im Foto (sonst sehen Gelenke gedehnt aus) */
-    cA: [0.86, 0.82, 0.82, 0.82, 0.84], cB: [1, 1, 1, 1, 1], c0: [0.98, 0.97, 0.97, 0.97, 0.97],
+    cA: [0.86, 0.72, 0.72, 0.72, 0.75], cB: [1, 1, 1, 1, 1], c0: [0.98, 0.9, 0.9, 0.9, 0.91],
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
@@ -1651,7 +1651,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     if (fi === 0) {   /* Daumen: Länge im Modell ab Sattelgelenk, gezeichnet werden nur die Glieder ab dem Grundgelenk */
       var Lc = HAND.L[0] * HKEY / HAND.s, dCM = Math.hypot(HM.thumb.base[0] - TCMC[0], HM.thumb.base[1] - TCMC[1]);
       pose.thumb = dd; pose.k[0] = clamp((kk * Lc - dCM) / Math.max(1, Lc - dCM), 0.6, 1);
-    } else { pose.d[fi] = dd; pose.k[fi] = kk * (1 - 0.04 * fg0.pr); }   /* Anschlag: das Endglied beugt sich minimal, von oben wirkt der Finger etwas kürzer */
+    } else { pose.d[fi] = dd; pose.k[fi] = kk * (1 - 0.08 * fg0.pr); }   /* Anschlag: das Endglied beugt sich minimal, von oben wirkt der Finger etwas kürzer */
     pose.pr[fi] = fg0.pr;
   }
   if (window.KTHand) {

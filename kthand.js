@@ -43,23 +43,53 @@ function spline(c, P, closed, start) {
   }
 }
 /* Lage eines Fingers in der aktuellen Stellung: Wurzel B, Richtung u (Einheitsvektor), sichtbare Länge L */
+/* Gelenke wie bei einer echten Hand: Grundgelenk, Mittelgelenk und Endgelenk beugen sich gekoppelt
+   (Endgelenk etwa 70 %, Grundgelenk etwa 45 % des Mittelgelenks; Daumen: Grundgelenk 50 % des Endgelenks).
+   Von oben gesehen wird jedes Glied um den Kosinus seiner Neigung kürzer: das Grundglied kaum, das Mittelglied deutlich,
+   das Endglied steht fast senkrecht (man sieht vor allem die Kuppe, der Nagel wird kurz). Die sichtbare Gesamtlänge
+   (aus dem Planer) bestimmt, wie weit sich der Finger beugt. */
+var JOINTS = true;
+function flexBones(f, i, k) {
+  var La = f.L, capR = WM[f.n][6] * 0.47, sEnd = 1 - capR / La, th = i === 0;
+  var cut = th ? [0, f.pip, sEnd] : [0, f.pip, f.dip, sEnd], cpl = th ? [0.5, 1.5] : [0.45, 1.45, 2.15];
+  var ls = []; for (var q = 1; q < cut.length; q++) ls.push((cut[q] - cut[q - 1]) * La);
+  var target = k * La - capR, full = 0; ls.forEach(function (l) { full += l; });
+  function proj(a) { var s = 0; for (var q = 0; q < ls.length; q++) s += ls[q] * Math.max(0.12, Math.cos(cpl[q] * a)); return s; }
+  var a = 0;
+  if (JOINTS && target < full - 0.01) { var lo = 0, hi = 1.4; for (var it = 0; it < 22; it++) { var m = (lo + hi) / 2; if (proj(m) > target) lo = m; else hi = m; } a = (lo + hi) / 2; }
+  var cs = cpl.map(function (c) { return JOINTS ? Math.max(0.12, Math.cos(c * a)) : k; });
+  var acc = [0]; for (q = 0; q < ls.length; q++) acc.push(acc[q] + ls[q] * cs[q]);
+  return { La: La, capR: capR, sEnd: sEnd, cut: cut, cs: cs, acc: acc, a: a, fl: Math.min(1, a / 0.9),
+    P: function (s) {
+      if (s <= 0) return s * La * (JOINTS ? 1 : k);
+      for (var q = 1; q < cut.length; q++) if (s <= cut[q]) return acc[q - 1] + (s - cut[q - 1]) * La * cs[q - 1];
+      return acc[acc.length - 1] + (s - sEnd) * La * (JOINTS ? 1 : k);
+    } };
+}
 function bones(pose) {
   var out = [], tr = pose.thumb || 0;
   for (var i = 0; i < 5; i++) {
-    var f = F[i], B, ph, L;
-    if (i === 0) { B = rot(f.base, CMC, tr); ph = f.ph + tr; L = f.L * (pose.k ? pose.k[0] : 1); }
-    else { B = f.base; ph = f.ph + (pose.d ? pose.d[i] : 0); L = f.L * (pose.k ? pose.k[i] : 1); }
+    var f = F[i], B, ph, k = pose.k ? pose.k[i] : 1;
+    if (i === 0) { B = rot(f.base, CMC, tr); ph = f.ph + tr; }
+    else { B = f.base; ph = f.ph + (pose.d ? pose.d[i] : 0); }
     var u = [Math.cos(ph), Math.sin(ph)], nrm = [-u[1], u[0]];   /* nrm zeigt zur Kleinfingerseite (rechte Hand: nach rechts) */
-    out.push({ f: f, B: B, u: u, n: nrm, L: L, ph: ph, at: function (s, o) { return [this.B[0] + this.u[0] * this.L * s + this.n[0] * o, this.B[1] + this.u[1] * this.L * s + this.n[1] * o]; } });
+    var fx = flexBones(f, i, k);
+    out.push({ f: f, B: B, u: u, n: nrm, L: f.L * k, La: fx.La, fx: fx, ph: ph, at: function (s, o) { var d = this.fx.P(s); return [this.B[0] + this.u[0] * d + this.n[0] * o, this.B[1] + this.u[1] * d + this.n[1] * o]; } });
   }
   return out;
 }
 /* Umriss eines Fingers: links hoch, runde Kuppe, rechts zurück */
 function fingerPath(c, b) {
-  var wm = WM[b.f.n], Lp = [], Rp = [], capR = wm[6] * 0.47, sEnd = 1 - capR / b.L, i;
+  var wm = WM[b.f.n], Lp = [], Rp = [], capR = wm[6] * 0.47, sEnd = 1 - capR / b.La, i;
   /* Daumen: geht ohne Naht über den Mittelhandknochen in den Ballen über (breiter zum Handgelenk hin) */
   var pts = b.f.n === 'thumb' ? [[-0.95, 30], [-0.82, 50], [-0.66, 64], [-0.46, 70], [-0.26, 64], [-0.08, 58]] : [[-0.16, wm[0]]];
-  for (i = 0; i < WS.length; i++) if (WS[i] < sEnd) pts.push([WS[i], wm[i]]);
+  for (i = 0; i < WS.length; i++) if (WS[i] < sEnd) {
+    var wv = wm[i];
+    /* gebeugtes Mittelgelenk: der Knöchel tritt seitlich etwas hervor */
+    if (JOINTS && b.fx && b.f.n !== 'thumb') wv *= 1 + 0.07 * b.fx.fl * Math.max(0, 1 - Math.abs(WS[i] - b.f.pip) / 0.09);
+    pts.push([WS[i], wv]);
+  }
+  if (JOINTS && b.fx && b.fx.fl > 0.05 && b.f.n !== 'thumb') { pts.push([b.f.pip, halfW(b.f, b.f.pip) * 2 * (1 + 0.08 * b.fx.fl)]); pts.sort(function (p, q) { return p[0] - q[0]; }); }
   pts.push([sEnd, wm[6] * 0.94]);
   pts.forEach(function (q) { Lp.push(b.at(q[0], q[1] / 2)); Rp.push(b.at(q[0], -q[1] / 2)); });
   var hl = wm[6] * 0.94 / 2, cc = b.at(sEnd, 0), P = Lp.slice();
@@ -200,7 +230,7 @@ function draw(c, pose, styleName, L, refl, O) {
     c.save(); fingerPath(c, b); c.clip();
     var joints = th ? [[b.f.pip, 3, 0.56]] : [[b.f.pip, 3, 0.6], [b.f.dip, 2, 0.48]];
     joints.forEach(function (jt) {
-      var kj = pose.k ? pose.k[j] : 1, curl = Math.max(0, Math.min(1, (1 - kj) / 0.18));
+      var kj = pose.k ? pose.k[j] : 1, curl = JOINTS ? b.fx.fl : Math.max(0, Math.min(1, (1 - kj) / 0.18));
       var p = b.at(jt[0] - 0.01, Wd * 0.06), hg = c.createRadialGradient(p[0], p[1], 1, p[0], p[1], Wd * 0.55);
       hg.addColorStop(0, rgba(S.light, 0.2 + 0.22 * curl)); hg.addColorStop(1, rgba(S.light, 0)); c.fillStyle = hg; c.fillRect(p[0] - Wd, p[1] - Wd, Wd * 2, Wd * 2);
       c.lineCap = 'round';
@@ -214,7 +244,7 @@ function draw(c, pose, styleName, L, refl, O) {
     /* Jedes Fingerglied leicht gewölbt: weiches Licht in der Mitte des Glieds, so wirkt der Finger gegliedert statt wie eine Röhre */
     var segs = th ? [[0.02, b.f.pip], [b.f.pip, 0.97]] : [[0.04, b.f.pip], [b.f.pip, b.f.dip], [b.f.dip, 0.97]];
     segs.forEach(function (sg) {
-      var sm = (sg[0] + sg[1]) / 2, cpos = b.at(sm, Wd * 0.1), ra = (sg[1] - sg[0]) * b.L * 0.5, rb = Wd * 0.3;
+      var sm = (sg[0] + sg[1]) / 2, cpos = b.at(sm, Wd * 0.1), ra = Math.max(4, (b.fx.P(sg[1]) - b.fx.P(sg[0])) * 0.5), rb = Wd * 0.3;
       c.save(); c.translate(cpos[0], cpos[1]); c.rotate(b.ph); c.scale(ra / rb, 1);
       var eg = c.createRadialGradient(0, 0, 0, 0, 0, rb); eg.addColorStop(0, rgba(S.light, 0.2)); eg.addColorStop(1, rgba(S.light, 0));
       c.fillStyle = eg; c.fillRect(-rb, -rb, rb * 2, rb * 2); c.restore();
@@ -225,8 +255,22 @@ function draw(c, pose, styleName, L, refl, O) {
       jg.addColorStop(0, rgba(S.joint, 0)); jg.addColorStop(0.5, rgba(S.joint, 0.07)); jg.addColorStop(1, rgba(S.joint, 0));
       c.fillStyle = jg; c.fillRect(R[0], R[1], R[2], R[3]);
     });
+    /* Gebeugte Glieder zeigen nach unten, weg vom Licht: Mittel- und Endglied werden je nach Neigung dunkler,
+       das Mittelgelenk tritt als heller Knöchel hervor */
+    if (JOINTS && b.fx.a > 0.02) {
+      var cut = b.fx.cut, dk2 = (1 - b.fx.cs[1]) * 0.3, dk3 = (1 - b.fx.cs[b.fx.cs.length - 1]) * 0.3;
+      var za = b.at(cut[1], 0), zb = b.at(1, 0), sgg = c.createLinearGradient(za[0], za[1], zb[0], zb[1]);
+      sgg.addColorStop(0, rgba(S.dark, 0)); sgg.addColorStop(0.3, rgba(S.dark, dk2)); sgg.addColorStop(0.75, rgba(S.dark, (dk2 + dk3) / 2)); sgg.addColorStop(1, rgba(S.dark, dk3 * 0.8));
+      c.fillStyle = sgg; c.fillRect(R[0], R[1], R[2], R[3]);
+      var kn = b.at(cut[1], Wd * 0.04), knr = Wd * 0.62, kng = c.createRadialGradient(kn[0], kn[1] - 2, 1, kn[0], kn[1], knr);
+      kng.addColorStop(0, rgba(S.light, 0.42 * b.fx.fl)); kng.addColorStop(0.6, rgba(S.light, 0.12 * b.fx.fl)); kng.addColorStop(1, rgba(S.light, 0));
+      c.fillStyle = kng; c.fillRect(kn[0] - knr, kn[1] - knr, knr * 2, knr * 2);
+      /* unterhalb des Knöchels (zur Kuppe hin) liegt das Mittelglied im Schatten des Gelenks */
+      var ks0 = b.at(cut[1] - 0.02, 0), ks1 = b.at(cut[1] + 0.13, 0), ksg = c.createLinearGradient(ks0[0], ks0[1], ks1[0], ks1[1]);
+      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.22, rgba(S.joint, 0.16 * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
+    }
     /* Nagel: schmaler als die Kuppe, mit Nagelbett, heller Kante und Glanz */
-    var kc = pose.k ? pose.k[j] : 1, fsh = Math.max(0.55, Math.min(1, (kc - 0.7) / 0.3)), capR = wt * 0.47, nl = Math.min(b.L * 0.21, wt * 0.95) * fsh, nw = wt * 0.66, sT = 1 - capR * 0.28 / b.L, sB = sT - nl / b.L;
+    var kc = pose.k ? pose.k[j] : 1, fsh = JOINTS ? 1 : Math.max(0.55, Math.min(1, (kc - 0.7) / 0.3)), capR = wt * 0.47, nl = Math.min(b.La * 0.21, wt * 0.95) * fsh, nw = wt * 0.66, sT = 1 - capR * 0.28 / b.La, sB = sT - nl / b.La;
     var nb0 = b.at(sB + 0.012, nw * 0.4), nb1 = b.at(sB + 0.012, -nw * 0.4), nbm = b.at(sB - 0.008, 0);
     var nt0 = b.at(sT - 0.035, nw * 0.48), nt1 = b.at(sT - 0.035, -nw * 0.48), ntm = b.at(sT + 0.006, 0);
     var md0 = b.at((sB + sT) / 2, nw * 0.53), md1 = b.at((sB + sT) / 2, -nw * 0.53);
@@ -241,7 +285,7 @@ function draw(c, pose, styleName, L, refl, O) {
     var pr = pose.pr ? pose.pr[j] : 0;
     if (pr > 0.05 && refl) {
       c.globalCompositeOperation = 'screen';   /* Licht hellt auf, statt die Haut grau zu färben */
-      var tp = b.at(1 - capR * 0.6 / b.L, 0), rgc = c.createRadialGradient(tp[0], tp[1], 2, tp[0], tp[1], Wd * 0.95);
+      var tp = b.at(1 - capR * 0.6 / b.La, 0), rgc = c.createRadialGradient(tp[0], tp[1], 2, tp[0], tp[1], Wd * 0.95);
       rgc.addColorStop(0, rgba(refl, 0.42 * pr)); rgc.addColorStop(0.6, rgba(refl, 0.14 * pr)); rgc.addColorStop(1, rgba(refl, 0));
       c.fillStyle = rgc; c.fillRect(tp[0] - Wd, tp[1] - Wd, Wd * 2, Wd * 2);
       var s0 = b.at(0.86, Wd * 0.55), s1 = b.at(0.86, -Wd * 0.55), rim = c.createLinearGradient(s0[0], s0[1], s1[0], s1[1]);
@@ -250,7 +294,7 @@ function draw(c, pose, styleName, L, refl, O) {
       c.moveTo(q0[0], q0[1]); c.lineTo(q1[0], q1[1]); c.lineTo(q2[0], q2[1]); c.lineTo(q3[0], q3[1]); c.closePath(); c.clip(); c.fillStyle = rim; c.fillRect(R[0], R[1], R[2], R[3]); c.restore();
       c.globalCompositeOperation = 'source-over';
     }
-    if (pr > 0.05) { var kp = b.at(1 - capR / b.L, 0), kg = c.createRadialGradient(kp[0], kp[1], 2, kp[0], kp[1], Wd * 0.8); kg.addColorStop(0, 'rgba(150,62,42,' + 0.16 * pr + ')'); kg.addColorStop(1, 'rgba(150,62,42,0)'); c.fillStyle = kg; c.fillRect(kp[0] - Wd, kp[1] - Wd, Wd * 2, Wd * 2); }
+    if (pr > 0.05) { var kp = b.at(1 - capR / b.La, 0), kg = c.createRadialGradient(kp[0], kp[1], 2, kp[0], kp[1], Wd * 0.8); kg.addColorStop(0, 'rgba(150,62,42,' + 0.16 * pr + ')'); kg.addColorStop(1, 'rgba(150,62,42,0)'); c.fillStyle = kg; c.fillRect(kp[0] - Wd, kp[1] - Wd, Wd * 2, Wd * 2); }
     c.restore();
   });
   /* 5) Knöchel auf dem Handrücken: helle Kuppen, dahinter eine kleine Mulde */
@@ -280,5 +324,5 @@ function draw(c, pose, styleName, L, refl, O) {
   c.restore();
 }
 /* Länge und Richtung im Modell (für den Planer) */
-window.KTHand = { draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones };
+window.KTHand = { draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones, setJoints: function (v) { JOINTS = !!v; } };
 })();
