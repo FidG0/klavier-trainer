@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.7.1';
+var VERSION = '4.8.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -117,7 +117,7 @@ function openFile(f) {
   dirty();
 }
 /* Stand der eingebauten Tonlisten (songs.js). Wird eine Liste korrigiert, steigt die Zahl: gespeicherte alte Fassungen werden dann ersetzt. */
-var PRESET_REV = { 'aria-math': 2, 'beanie': 1 }, PRESET_OLD_N = { 1344: 'aria-math' };
+var PRESET_REV = { 'aria-math': 3, 'beanie': 2 }, PRESET_OLD_N = { 1344: 'aria-math', 854: 'beanie' };
 function saveSong() {
   if (S.demo) return;
   try {
@@ -1185,7 +1185,8 @@ function buildHand(st) {
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
-  var OUT = [0.62, 0.19, 0.2, 0.19, 0.18], IN = [0.12, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
+  /* Zeige-, Mittel- und Ringfinger etwas weiter spreizbar (Dezember 2026): Pianisten greifen z. B. Cis-E-Gis-Cis mit 5-3-2-1 */
+  var OUT = [0.62, 0.33, 0.34, 0.33, 0.18], IN = [0.12, 0.36, 0.37, 0.41, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
   HFN.forEach(function (n, i) {
     var m = HM[n], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
     var dx = (tx - bx) / HKEY, dy = -(ty - by) / HKEY, th = Math.atan2(dx, dy);
@@ -1231,13 +1232,35 @@ function fingerTo(i, tx, ya, yb, X, Y, a, sd, yPref, txb) {
    bis alle Finger ihre Tasten erreichen. Kleine Vorliebe für die geplante Lage und die Ruhehaltung. */
 var HGY = [-0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],   /* um die Ruhelage, mal Handgröße */   /* bei schwarzen Tasten schiebt sich die Hand weiter in die Tasten */ HGA = [-0.24, -0.18, -0.12, -0.06, 0, 0.06, 0.12, 0.18, 0.24];
 function poseFor(tg, Xp, sd, dxr, full, aPrev) {
-  var best = null, steps = full ? 7 : 5;
+  var best = null, steps = full ? 9 : 5;
   for (var ix = 0; ix < steps; ix++) {
     var X = Xp + (steps > 1 ? (ix / (steps - 1) - 0.5) * 2 * dxr : 0);
     for (var iy = 0; iy < HGY.length; iy++) for (var ia = 0; ia < HGA.length; ia++) {
       var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + 1.2 * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
       for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
       if (!best || cost < best.cost) best = { X: X, Y: Y, a: a, cost: cost, mx: mx };
+    }
+  }
+  /* Feinsuche um die beste grobe Stellung: das Raster ist grob (0,3 Handgrößen, 0,06 rad); weite Griffe auf schwarzen Tasten
+     (z. B. Cis-Oktave mit Terz und Quinte) liegen oft zwischen den Rasterpunkten */
+  if (full && best && best.mx > 0.05) {
+    var Y00 = Y0s(sd);
+    var ev2 = function (X, Y, a) {
+      var cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y00) * (Y - Y00) + 1.2 * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
+      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
+      return { X: X, Y: Y, a: a, cost: cost, mx: mx };
+    };
+    var SX = [0.16, 0.08, 0.04], SY = [0.15, 0.07, 0.035], SA = [0.06, 0.03, 0.015];
+    for (var rd = 0; rd < 3; rd++) {
+      var moved = true, guard = 0;
+      while (moved && guard++ < 6) {
+        moved = false;
+        [[SX[rd], 0, 0], [-SX[rd], 0, 0], [0, SY[rd] * HAND.s, 0], [0, -SY[rd] * HAND.s, 0], [0, 0, SA[rd]], [0, 0, -SA[rd]]].forEach(function (d) {
+          var X = best.X + d[0], Y = best.Y + d[1], aa = clamp(best.a + d[2], -0.3, 0.3);
+          if (Math.abs(X - Xp) > dxr + 0.3) return;
+          var c = ev2(X, Y, aa); if (c.cost < best.cost - 1e-6) { best = c; moved = true; }
+        });
+      }
     }
   }
   return best;
@@ -1255,7 +1278,7 @@ function keyU(p) { return wl[p] + (isBlack[p] ? 0.29 : 0.5); }
 var FSPAN = { '12': [-5, -3, 1, 5, 8, 10], '13': [-4, -2, 3, 7, 9, 11], '14': [-3, -1, 5, 9, 10, 12], '15': [-1, 1, 7, 10, 13, 15],
   '23': [1, 1, 1, 2, 3, 5], '24': [1, 1, 3, 4, 5, 7], '25': [2, 2, 5, 6, 8, 10], '34': [1, 1, 1, 2, 2, 4], '35': [1, 1, 3, 4, 5, 7], '45': [1, 1, 1, 2, 3, 5] };
 /* Regelgewichte des Fingersatzes (aus dem Video eines echten Pianisten abgeglichen, siehe tests/) */
-var FP = { same: 4, str: 3, rel1: 2, rel2: 1, imp: 0, impC: 14, oct: 1.5, octC: 5, ffp: 0, ffpC: 0.5, cross: 1.5, crossB: 0, t34: 1, bT1: 0, bT1c: 1, bT5: 1.5, bT5c: 0.5, weak: 0.35, rep: 5.25, rep2: 4, seqW: 3, rest: 0.25, keep: 0, fig: 2, vid: 8 };
+var FP = { same: 4, str: 3, rel1: 2, rel2: 1, imp: 0, impC: 14, oct: 1.5, octC: 5, ffp: 0, ffpC: 0.5, cross: 1.5, crossB: 0, t34: 1, bT1: 0, bT1c: 1, bT5: 1.5, bT5c: 0.5, weak: 0.35, rep: 5.25, rep2: 4, seqW: 3, rest: 0.25, keep: 0, fig: 2, vid: 50 };
 function spanCost(fa, pa, fb, pb, side, seq) {
   if (fa === fb) return pa === pb ? FP.keep : FP.same + Math.abs(pa - pb) * 0.6;   /* derselbe Finger auf anderem Ton: nur zum Umsetzen */
   var f1 = Math.min(fa, fb), f2 = Math.max(fa, fb), p1 = fa < fb ? pa : pb, p2 = fa < fb ? pb : pa;
@@ -1703,7 +1726,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       h.optKey = key;
       var L2 = list.slice(), sol = null;
       for (var tries = 0; tries < 3; tries++) {
-        sol = L2.length ? poseFor(L2, Xp, sd, jump ? 0 : ps.mv ? 0.35 : 0.8, true, reset ? null : (h.aT != null ? h.aT : h.a)) : { X: Xp, Y: Y0s(sd), a: 0, mx: 0 };
+        sol = L2.length ? poseFor(L2, Xp, sd, jump ? 0 : ps.mv ? 0.35 : 1.6, true, reset ? null : (h.aT != null ? h.aT : h.a)) : { X: Xp, Y: Y0s(sd), a: 0, mx: 0 };
         if (sol.mx <= 0.4 || L2.length < 2) break;
         /* nicht alles erreichbar: den Ton loslassen, der am wenigsten zählt (ältester), wie ein Pianist mit Pedal */
         var worst = null; L2.forEach(function (g) { if (!worst || g.w < worst.w || (g.w === worst.w && g.n.s < worst.n.s)) worst = g; });
@@ -2691,5 +2714,5 @@ window.addEventListener('appinstalled', function () { PWA = null; var r = $('row
 if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PWA.userChoice.then(function () { PWA = null; $('rowpwa').style.display = 'none'; }); } };
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();

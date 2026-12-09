@@ -28,3 +28,13 @@ Gegen die geprüfte Liste (Toleranz 0,16 s): vorher etwa 1312 richtig und 100 zu
 Die Live-Erkennung schwankt zwischen Durchläufen leicht (± etwa 10 Töne).
 
 Nicht geprüft: die gespeicherte Liste von Beanie.
+
+# Tonprüfung Beanie (Version 4.8.0)
+
+Video mit 60 Bildern pro Sekunde, Blöcke fallen 97 Pixel pro Sekunde. 862 Töne aus dem Video, 854 in der Liste.
+Jede Abweichung in der Bildspalte nachgemessen.
+- Geisterton B4 104,6 s (zwischen den Blöcken von A4 und H4) entfernt.
+- Alle anderen Abweichungen waren Fehler des Prüfprogramms (Tastenkarte am Rand um 5 bis 8 Pixel verschoben, lange Blöcke an der Leuchtstelle zerteilt).
+- Hand falsch zugeordnet (laut Video eindeutig): A4 15,7 und 16,9 s (rechts), Dis4 21,9 s, A4 57,8 s, Gis4 64,3 s, A4 104,5 s (links), Gis3 131,6 s (rechts) korrigiert;
+  dazu 9 Töne bei Beanie und 8 bei Aria Math, die die App selbst falsch umgeteilt hatte, als geprüft festgelegt.
+- Unklar gelassen (Hände überkreuzt oder Bild verwischt): 5 bei Beanie, 3 bei Aria Math.

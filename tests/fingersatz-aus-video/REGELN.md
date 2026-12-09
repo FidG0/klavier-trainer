@@ -42,3 +42,11 @@ Für jeden Ton wurde im Video erkannt, welcher Finger auf der Taste liegt. Das s
 2. `keys.py` und `keymap.py` bestimmen die Tastenlage aus dem Medianbild.
 3. `assign.py` ordnet jedem Ton den Finger zu, dessen Spitze am nächsten an der Taste liegt. Als sicher gilt ein Ton, wenn der Abstand unter einer halben Tastenbreite liegt und der nächste Finger mindestens 0,3 Tasten weiter weg ist.
 4. `evalfp.py` und `tune2.py` vergleichen den Fingersatz der App mit dem Video und gleichen die Regelwerte ab.
+
+## Stand 4.8.0
+- Vorlagen: Aria Math 1186 von 1323 Tönen (90 %), Beanie 793 von 853 (93 %).
+  Neu: unklare Töne, bei denen Drückbewegung im Video (Finger wird beim Drücken im Bild kürzer) und Regeln denselben Finger sagen (an bekannten Tönen 97 bis 99 % richtig).
+- Vorgabe der Vorlage stark (vid 50): Die App weicht nur noch ab, wo die Vorlage einen unspielbaren Griff ergibt (2 von 793, 3 von 1186).
+- Handmodell: Zeige-, Mittel- und Ringfinger 0,14 rad weiter spreizbar; Feinsuche der Handstellung zwischen den Rasterpunkten;
+  Spielraum der Feinlage 1,6 statt 0,8 Tasten. Beanie: Töne ohne Finger von etwa 7 % auf 2,9 %.
+- Ohne Vorlage treffen die Regeln 91,7 % (Aria Math) und 84,3 % (Beanie). Getestet und verworfen: Messung am vorletzten Anschlag (Handlage), stärkere Strafe für den kleinen Finger auf Schwarz.
