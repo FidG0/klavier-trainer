@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.2.4';
+var VERSION = '4.3.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1391,6 +1391,7 @@ function handCanvas(h, U, dpr) {
   if (h.cA && w <= h.cA.width && hh <= h.cA.height && w > h.cA.width * 0.7) return sc;   /* nicht bei jedem Zoom-Schritt neu anlegen */
   h.cA = document.createElement('canvas'); h.cA.width = w; h.cA.height = hh; h.xA = h.cA.getContext('2d');
   h.cB = document.createElement('canvas'); h.cB.width = w; h.cB.height = hh; h.xB = h.cB.getContext('2d');
+  h.cL = document.createElement('canvas'); h.cL.width = w; h.cL.height = hh; h.xL = h.cL.getContext('2d');   /* Schattenebene der gezeichneten Hand */
   return sc;
 }
 /* Handfläche: Daumenballen und die Haut zwischen Daumen und Zeigefinger gehen mit dem Daumen mit.
@@ -1470,26 +1471,24 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
   A.setTransform(sc, 0, 0, sc, -HBOX.x0 * sc, -HBOX.y0 * sc); A.imageSmoothingEnabled = true; A.imageSmoothingQuality = 'high';
   /* Jeder Finger ist ein steifes Stück, das sich in seinem Grundgelenk dreht (Daumen: im Sattelgelenk am Handgelenk).
      Kürzer heißt gekrümmt (von oben gesehen), länger als im Foto wird nichts. */
-  var thumbRot = 0;
-  [0, 4, 3, 2, 1].forEach(function (i) {   /* Daumen zuerst: liegt er nah am Zeigefinger, dann darunter, nie darauf */
-    var n = HFN[i], m = HM[n], fg = h.fg[i], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1];
-    var phN = Math.atan2(-Math.cos(fg.th), Math.sin(fg.th)), k = Math.min(1, fg.ln / HAND.L[i]), ph = HAND.ph[i];
-    var d = phN - ph; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    if (i === 0) thumbRot = d;
-    var tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1], Lr = Math.hypot(tx - bx, ty - by);
-    A.save(); A.translate(bx, by); A.rotate(phN); A.scale(k, 1); A.rotate(-ph); A.translate(-bx, -by);
-    A.drawImage(HIMG, m.ax, 0, m.w, m.h, m.off[0] - HA[0], m.off[1] - HA[1], m.w, m.h);
+  /* Gezeichnete Hand: Knochen aus dem Handmodell, Haut aus glatten Kurven (kthand.js) */
+  var pose = { thumb: 0, d: [0, 0, 0, 0, 0], k: [1, 1, 1, 1, 1], pr: [0, 0, 0, 0, 0] };
+  for (var fi = 0; fi < 5; fi++) {
+    var fg0 = h.fg[fi], phN0 = Math.atan2(-Math.cos(fg0.th), Math.sin(fg0.th)), dd = phN0 - HAND.ph[fi];
+    while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI;
+    var kk = Math.min(1, fg0.ln / HAND.L[fi]);
+    if (fi === 0) {   /* Daumen: Länge im Modell ab Sattelgelenk, gezeichnet werden nur die Glieder ab dem Grundgelenk */
+      var Lc = HAND.L[0] * HKEY / HAND.s, dCM = Math.hypot(HM.thumb.base[0] - TCMC[0], HM.thumb.base[1] - TCMC[1]);
+      pose.thumb = dd; pose.k[0] = clamp((kk * Lc - dCM) / Math.max(1, Lc - dCM), 0.6, 1);
+    } else { pose.d[fi] = dd; pose.k[fi] = kk; }
+    pose.pr[fi] = fg0.pr;
+  }
+  if (window.KTHand) {
+    A.save(); A.translate(-HA[0], -HA[1]);
+    var LA = h.xL; LA.setTransform(A.getTransform());
+    KTHand.draw(A, pose, S.set.skin || 'warm', LA);
     A.restore();
-    if (fg.pr > 0.05) {   /* gedrückt: Fingerkuppe wird etwas dunkler, der Druck ist sichtbar */
-      A.save();
-      var tc = Math.cos(phN), ts = Math.sin(phN), ex = bx + tc * Lr * k, ey = by + ts * Lr * k;
-      A.globalCompositeOperation = 'source-atop';
-      var gx = ex - tc * 18 * k, gy = ey - ts * 18 * k, rg = A.createRadialGradient(gx, gy, 4, gx, gy, 46);
-      rg.addColorStop(0, 'rgba(150,70,45,' + (0.32 * fg.pr) + ')'); rg.addColorStop(1, 'rgba(150,70,45,0)'); A.fillStyle = rg; A.fillRect(gx - 60, gy - 60, 120, 120);
-      A.restore();
-    }
-  });
-  drawPalm(A, thumbRot);
+  }
   /* Silhouette in Handfarbe für Umriss und Leuchten */
   B.setTransform(1, 0, 0, 1, 0, 0); B.globalCompositeOperation = 'source-over'; B.clearRect(0, 0, h.cB.width, h.cB.height);
   B.drawImage(h.cA, 0, 0); B.globalCompositeOperation = 'source-in'; B.fillStyle = rgba(col, 1); B.fillRect(0, 0, h.cB.width, h.cB.height); B.globalCompositeOperation = 'source-over';
@@ -1608,7 +1607,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     var alpha = 1 - 0.85 * h.idle;
     /* ruhende Hand außerhalb des Bildes: gar nicht zeichnen (kein halber Handrand am Bildschirmrand) */
     var hsx = HXU(h.X, hk); if (h.idle > 0.6 && (hsx < -kw * 1.5 || hsx > W + kw * 1.5)) return;
-    if (!crystal) { if (HOK) drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha); return; }
+    if (!crystal) { if (window.KTHand || HOK) drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha); return; }
     cx.save();
     if (vis.split) { var x0 = hk === 'L' ? 0 : vis.a.w * kw + (vis.g || 0), x1 = hk === 'L' ? vis.a.w * kw : W; cx.beginPath(); cx.rect(x0, 0, x1 - x0, H); cx.clip(); }
     cx.globalAlpha = alpha;
@@ -1875,7 +1874,7 @@ $('micbtn').onclick = function () { if (P.active) { pracStop(); if (M.on) micSto
 
 /* ============ Einstellungen ============ */
 function applySettingsUI() {
-  $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : 'photo';
+  $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : 'photo'; $('sSkin').value = S.set.skin || 'warm'; $('rowskin').style.display = S.set.handStyle === 'crystal' ? 'none' : '';
   $('sens').value = S.set.sens; $('sWidth').value = String(S.set.width); $('sFall').value = String(S.set.fall); if ($('sFall').selectedIndex < 0) { var fo = Array.prototype.map.call($('sFall').options, function (o) { return +o.value; }); $('sFall').value = String(fo.reduce(function (b, x) { return Math.abs(x - S.set.fall) < Math.abs(b - S.set.fall) ? x : b; })); } $('sSync').value = S.set.sync;
   [['tHands', 'hands'], ['tNames', 'names'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
@@ -1886,7 +1885,8 @@ function applySettingsUI() {
 function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set[key]; saveSettings(); applySettingsUI(); dirty(); }; }
 bindToggle('tHands', 'hands'); bindToggle('tNames', 'names'); bindToggle('tFx', 'fx'); bindToggle('tGhost', 'ghost'); bindToggle('tVideo', 'video');
 $('sWidth').onchange = function () { S.set.width = this.value; saveSettings(); dirty(); };
-$('sHandStyle').onchange = function () { S.set.handStyle = this.value; saveSettings(); dirty(); };
+$('sHandStyle').onchange = function () { S.set.handStyle = this.value; $('rowskin').style.display = this.value === 'crystal' ? 'none' : ''; saveSettings(); dirty(); };
+$('sSkin').onchange = function () { S.set.skin = this.value; saveSettings(); dirty(); };
 $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSettings(); dirty(); };
 $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
 $('sens').onchange = function () {

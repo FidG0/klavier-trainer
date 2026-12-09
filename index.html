@@ -536,7 +536,8 @@ body.recfull #app>*:not(#stagewrap){visibility:hidden}
   <h4>Ansicht</h4>
   <div class="set"><label>Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
   <div class="set"><label>Hände</label><button class="sw on" id="tHands"></button></div>
-  <div class="set"><label>Aussehen der Hände</label><select id="sHandStyle"><option value="photo">Echte Hand</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+  <div class="set"><label>Aussehen der Hände</label><select id="sHandStyle"><option value="photo">Gezeichnete Hand</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+  <div class="set" id="rowskin"><label>Hautton</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
   <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames"></button></div>
   <div class="set"><label>Effekte<small>Funken und Leuchten</small></label><button class="sw on" id="tFx"></button></div>
   <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost"></button></div>
@@ -596,6 +597,7 @@ body.recfull #app>*:not(#stagewrap){visibility:hidden}
 <div id="toast"></div>
 <script src="ktlisten.js"></script>
 <script src="ktvideo.js"></script>
+<script src="kthand.js"></script>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>
