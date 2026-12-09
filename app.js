@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.2.1';
+var VERSION = '4.2.2';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1066,7 +1066,7 @@ function buildHand(st) {
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
-  var OUT = [0.32, 0.19, 0.2, 0.19, 0.18], IN = [0.22, 0.22, 0.23, 0.27, 0.52];
+  var OUT = [0.32, 0.19, 0.2, 0.19, 0.18], IN = [0.05, 0.22, 0.23, 0.27, 0.52];   /* Daumen nach innen höchstens bis an den Zeigefinger */
   HFN.forEach(function (n, i) {
     var m = HM[n], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1], tx = m.tip[0] - HA[0], ty = m.tip[1] - HA[1];
     var dx = (tx - bx) / HKEY, dy = -(ty - by) / HKEY, th = Math.atan2(dx, dy);
@@ -1397,10 +1397,18 @@ function handCanvas(h, U, dpr) {
    Über die Fläche liegt ein feines Gitter. Jeder Gitterpunkt dreht um das Sattelgelenk, am Daumen ganz, zur Handmitte,
    zum Zeigefinger und zum Handgelenk hin immer weniger. Die Haut dehnt und staucht sich dadurch weich, ohne Knick oder Kante.
    Das verformte Bild wird je Daumenstellung zwischengespeichert. */
-var PW = { C: TCMC, x0: 140, x1: 240, y0: 215, y1: 290, y2: 400, y3: 462, gx0: 60, gx1: 250, gy0: 150, gy1: 480, nx: 10, ny: 15, bx: -40, by: 90, bw: 460, bh: 420, cache: {}, keys: [], src: null, alpha: null };
+var PW = { C: TCMC, pu: 0.12, ua: -1.2, ub: -2.3, r0: 50, sag: 45, sy0: 290, sy1: 370, gx0: 40, gx1: 250, gy0: 140, gy1: 480, nx: 12, ny: 17, bx: -60, by: 80, bw: 480, bh: 430, cache: {}, keys: [], src: null, alpha: null };
+/* Wie stark ein Punkt der Handfläche mit dem Daumen mitdreht: nach seiner Richtung vom Sattelgelenk aus.
+   Auf der Linie zum Zeigefinger-Knöchel gar nicht, über den ganzen Daumen voll, zum Handgelenk hin auslaufend.
+   Das Handgelenk selbst bleibt ganz liegen. */
 function pwWeight(x, y) {
-  var sm = function (q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
-  return (1 - sm((x - PW.x0) / (PW.x1 - PW.x0))) * sm((y - PW.y0) / (PW.y1 - PW.y0)) * (1 - sm((y - PW.y2) / (PW.y3 - PW.y2)));
+  var sm = function (q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, C = PW.C;
+  if (PW.tt == null) { PW.tt = Math.atan2(HM.thumb.tip[1] - C[1], HM.thumb.tip[0] - C[0]); PW.ti = Math.atan2(HM.index.base[1] - C[1], HM.index.base[0] - C[0]); }
+  var dx = x - C[0], dy = y - C[1], r = Math.hypot(dx, dy), u = Math.atan2(dy, dx) - PW.tt;
+  while (u > Math.PI) u -= 2 * Math.PI; while (u < -Math.PI) u += 2 * Math.PI;
+  var ui = PW.ti - PW.tt, w;
+  if (u >= ui) w = 0; else if (u >= PW.pu) w = sm((ui - u) / (ui - PW.pu)); else if (u >= PW.ua) w = 1; else if (u >= PW.ub) w = sm((u - PW.ub) / (PW.ua - PW.ub)); else w = 0;
+  return w * sm(r / PW.r0) * (1 - sm((y - 415) / 25));
 }
 function pwBuild(rot) {
   var pm = HM.palm, P = PW;
@@ -1410,7 +1418,13 @@ function pwBuild(rot) {
     try { P.alpha = sg.getImageData(0, 0, pm.w, pm.h).data; } catch (e) { P.alpha = null; }
   }
   var cv = document.createElement('canvas'); cv.width = P.bw; cv.height = P.bh; var g = cv.getContext('2d'), ox = P.bx, oy = P.by, C = P.C;
-  var W = function (x, y) { var an = rot * pwWeight(x, y), c = Math.cos(an), s = Math.sin(an), dx = x - C[0], dy = y - C[1]; return [C[0] + dx * c - dy * s, C[1] + dx * s + dy * c]; };
+  var W = function (x, y) {
+    var w = pwWeight(x, y), an = rot * w, c = Math.cos(an), s = Math.sin(an), dx = x - C[0], dy = y - C[1], px = C[0] + dx * c - dy * s, py = C[1] + dx * s + dy * c;
+    /* Kuhle: beim Spreizen sinkt die Schwimmhaut zwischen Daumen und Zeigefinger rund ein, statt sich gerade zu spannen */
+    var sp = Math.min(1, Math.max(0, -rot) / 0.4), q = clamp((y - P.sy0) / (P.sy1 - P.sy0), 0, 1), A = sp * P.sag * 4 * w * (1 - w) * (1 - q * q * (3 - 2 * q));
+    if (A > 0) { var vx = C[0] - px, vy = C[1] - py, l = Math.hypot(vx, vy) || 1; px += vx / l * A; py += vy / l * A; }
+    return [px, py];
+  };
   var nx = P.nx, ny = P.ny, sx = (P.gx1 - P.gx0) / nx, sy = (P.gy1 - P.gy0) / ny, cells = [], i, j;
   for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
     var xa = P.gx0 + i * sx, ya = P.gy0 + j * sy;
@@ -1457,7 +1471,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
   /* Jeder Finger ist ein steifes Stück, das sich in seinem Grundgelenk dreht (Daumen: im Sattelgelenk am Handgelenk).
      Kürzer heißt gekrümmt (von oben gesehen), länger als im Foto wird nichts. */
   var thumbRot = 0;
-  [4, 3, 2, 1, 0].forEach(function (i) {
+  [0, 4, 3, 2, 1].forEach(function (i) {   /* Daumen zuerst: liegt er nah am Zeigefinger, dann darunter, nie darauf */
     var n = HFN[i], m = HM[n], fg = h.fg[i], B0 = i === 0 ? TCMC : m.base, bx = B0[0] - HA[0], by = B0[1] - HA[1];
     var phN = Math.atan2(-Math.cos(fg.th), Math.sin(fg.th)), k = Math.min(1, fg.ln / HAND.L[i]), ph = HAND.ph[i];
     var d = phN - ph; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
