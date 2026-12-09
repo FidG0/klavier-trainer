@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.9.0';
+var VERSION = '4.9.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1184,7 +1184,7 @@ function buildHand(st) {
   var s = st.s, f = st.fan || 1, rest = st.rest || [0, 0, 0, 0, 0];
   var H = { mcp: [], L: [], th0: [], thA: [], thB: [], ph: [], s: s, deep: st.deep, a0: st.a0 || 0, yL: st.yL || 0,
     /* sichtbare Länge: gekrümmt kürzer, aber nie länger als die gestreckte Hand im Foto (sonst sehen Gelenke gedehnt aus) */
-    cA: [0.86, 0.72, 0.72, 0.72, 0.75], cB: [1, 1, 1, 1, 1], c0: [0.98, 0.9, 0.9, 0.9, 0.91],
+    cA: [0.86, 0.7, 0.7, 0.7, 0.73], cB: [1, 1, 1, 1, 1], c0: [0.97, 0.86, 0.86, 0.86, 0.88],
     w: [0.98, 0.8, 0.83, 0.78, 0.67], Y0: st.y0 };
   /* Spielraum über die Ruhehaltung hinaus, wie bei einer echten Hand: Daumen (im Sattelgelenk) weit, Zeigefinger und kleiner Finger
      etwas, Mittel- und Ringfinger wenig. Zur Daumenseite bzw. zur Kleinfingerseite, im Bogenmaß. */
@@ -1234,13 +1234,17 @@ function fingerTo(i, tx, ya, yb, X, Y, a, sd, yPref, txb) {
 /* Handlage für eine Gruppe von Zielen: die Hand rutscht ein Stück, schiebt sich vor oder zurück und dreht im Handgelenk,
    bis alle Finger ihre Tasten erreichen. Kleine Vorliebe für die geplante Lage und die Ruhehaltung. */
 var HGY = [-0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],   /* um die Ruhelage, mal Handgröße */   /* bei schwarzen Tasten schiebt sich die Hand weiter in die Tasten */ HGA = [-0.24, -0.18, -0.12, -0.06, 0, 0.06, 0.12, 0.18, 0.24];
+/* Finger möglichst in ihrer natürlichen Haltung: lieber die ganze Hand zur Taste bewegen (und gespreizt halten),
+   als einen Finger weit seitlich oder lang zu strecken. So gleitet die Hand bei Oktaven mit, statt dass die Finger hin und her greifen. */
+var KDEV = 6;
+function fdev(i, f) { var dth = f.th - HAND.th0[i], dl = f.ln / HAND.L[i] - HAND.c0[i]; return KDEV * (dth * dth * (i === 0 ? 0.35 : 1) + 0.6 * dl * dl); }
 function poseFor(tg, Xp, sd, dxr, full, aPrev) {
   var best = null, steps = full ? 9 : 5;
   for (var ix = 0; ix < steps; ix++) {
     var X = Xp + (steps > 1 ? (ix / (steps - 1) - 0.5) * 2 * dxr : 0);
     for (var iy = 0; iy < HGY.length; iy++) for (var ia = 0; ia < HGA.length; ia++) {
       var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
-      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
+      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0) + fdev(g.i, f)); if (g.w >= 1 && f.r > mx) mx = f.r; }
       if (!best || cost < best.cost) best = { X: X, Y: Y, a: a, cost: cost, mx: mx };
     }
   }
@@ -1250,7 +1254,7 @@ function poseFor(tg, Xp, sd, dxr, full, aPrev) {
     var Y00 = Y0s(sd);
     var ev2 = function (X, Y, a) {
       var cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y00) * (Y - Y00) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
-      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0)); if (g.w >= 1 && f.r > mx) mx = f.r; }
+      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0) + fdev(g.i, f)); if (g.w >= 1 && f.r > mx) mx = f.r; }
       return { X: X, Y: Y, a: a, cost: cost, mx: mx };
     };
     var SX = [0.16, 0.08, 0.04], SY = [0.15, 0.07, 0.035], SA = [0.06, 0.03, 0.015];
@@ -1466,13 +1470,22 @@ function markGliss(N) {
 /* ---- Handplan: wo jede Hand wann liegt, für das ganze Stück im Voraus ----
    Eine Lage bleibt, solange alle Töne mit dem Handmodell erreichbar sind (dieselben Grenzen wie beim Zeichnen).
    Erst wenn das nicht mehr geht, setzt die Hand um: so spät wie möglich und rechtzeitig vor dem nächsten Ton. */
+var OCT = { L: [], R: [] };
+function octNear(hk, t) { var A = OCT[hk]; if (!A || !A.length) return false; var lo = 0, hi = A.length; while (lo < hi) { var m = (lo + hi) >> 1; if (A[m] < t) lo = m + 1; else hi = m; } return (lo < A.length && A[lo] - t < 0.9) || (lo > 0 && t - A[lo - 1] < 0.9); }
+function octNow(hk, n) { return !!n.oct; }
 function planHand(hk) {
   var sd = hk === 'R' ? 1 : -1, N = S.notes.filter(function (n) { return n.h === hk; }).sort(function (x, y) { return x.s - y.s; });
   markGliss(N);
+  OCT[hk] = [];
   var ev = [];
   /* Töne, die fast gleichzeitig beginnen, sind ein Griff. Ausnahme Glissando: dort ist jeder Ton ein eigener Anschlag. */
   N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06 && !n.gl && !e.n[0].gl) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
   fingerDP(ev, sd);
+  /* Zeiten der Oktavgriffe (Daumen und kleiner Finger, eine Oktave oder mehr): dazwischen bleibt die Hand gespreizt */
+  ev.forEach(function (e) {
+    var f1 = e.n.filter(function (n) { return n.hf === 1; }), f5 = e.n.filter(function (n) { return n.hf === 5; });
+    if (f1.length && f5.length && Math.abs(f1[0].p - f5[0].p) >= 11) { OCT[hk].push(e.s); f1.forEach(function (n) { n.oct = true; }); f5.forEach(function (n) { n.oct = true; }); }
+  });
   var rt = [0, 1, 2, 3, 4].map(function (i) { return restTip(i)[0]; });
   ev.forEach(function (e) {
     var c = 0; e.n.forEach(function (n) { c += keyU(n.p) - sd * rt[n.hf - 1]; }); c /= e.n.length;
@@ -1756,9 +1769,12 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     var tips = [], dbg = [];
     for (var i = 0; i < 5; i++) {
       var fg = h.fg[i], g = tg[i], thT = HAND.th0[i] + (h.idle * 0.04 * (i - 2)), lnT = HAND.c0[i] * HAND.L[i] * (1 - 0.05 * h.idle), prT = 0, r = 0;
+      /* Oktavfolge: Daumen und kleiner Finger bleiben zwischen den Oktaven gespreizt, die ganze Hand gleitet weiter */
+      if (!g && (i === 0 || i === 4) && octNear(hk, t) && h.oct && h.oct[i]) { thT = h.oct[i][0]; lnT = h.oct[i][1]; }
       if (g) {
         var f = fingerTo(i, g.x, g.ya, g.yb, h.X, Yd, h.a, sd, fg.y, g.xb);
         r = f.r; thT = f.th; lnT = f.ln; fg.y = f.y;
+        if ((i === 0 || i === 4) && g.on && octNow(hk, g.n)) { h.oct = h.oct || []; h.oct[i] = [f.th, f.ln]; }
         if (g.on && r < 0.45) prT = 1;
         else if (g.on) { lnT *= 0.97; }                         /* kommt nicht hin: Finger hebt ab statt daneben zu drücken */
         else lnT = Math.max(HAND.cA[i] * HAND.L[i], lnT - 0.12);   /* schwebt: etwas angehoben */

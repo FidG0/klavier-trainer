@@ -24,6 +24,8 @@ F.forEach(function (f) { f.L = Math.hypot(f.tip[0] - f.base[0], f.tip[1] - f.bas
 /* gemessene Breiten (Foto) an den Stellen 0,05 / 0,15 / 0,3 / 0,45 / 0,6 / 0,75 / 0,85 von der Wurzel zur Spitze */
 var WS = [0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.85];
 var WM = { thumb: [56, 56, 55, 55, 54, 50, 47], index: [54, 53, 51, 51, 49, 44.5, 42], middle: [44, 44, 44.5, 45, 45, 45, 41.5], ring: [41, 40, 41.5, 44, 43.5, 41.5, 38], pinky: [33, 33, 34.5, 39, 37, 37, 34.5] };
+/* Finger etwas voller (weichere, weniger knochige Hand); der Daumen bleibt */
+['index', 'middle', 'ring', 'pinky'].forEach(function (k) { WM[k] = WM[k].map(function (w) { return w * 1.06; }); });
 
 function halfW(f, s) {   /* halbe Fingerbreite an der Stelle s (wie im Umriss) */
   var wm = WM[f.n]; if (s <= WS[0]) return wm[0] / 2; if (s >= WS[WS.length - 1]) return wm[wm.length - 1] / 2;
@@ -86,10 +88,10 @@ function fingerPath(c, b) {
   for (i = 0; i < WS.length; i++) if (WS[i] < sEnd) {
     var wv = wm[i];
     /* gebeugtes Mittelgelenk: der Knöchel tritt seitlich etwas hervor */
-    if (JOINTS && b.fx && b.f.n !== 'thumb') wv *= 1 + 0.07 * b.fx.fl * Math.max(0, 1 - Math.abs(WS[i] - b.f.pip) / 0.09);
+    if (JOINTS && b.fx && b.f.n !== 'thumb') wv *= 1 + 0.03 * b.fx.fl * Math.max(0, 1 - Math.abs(WS[i] - b.f.pip) / 0.09);
     pts.push([WS[i], wv]);
   }
-  if (JOINTS && b.fx && b.fx.fl > 0.05 && b.f.n !== 'thumb') { pts.push([b.f.pip, halfW(b.f, b.f.pip) * 2 * (1 + 0.08 * b.fx.fl)]); pts.sort(function (p, q) { return p[0] - q[0]; }); }
+  if (JOINTS && b.fx && b.fx.fl > 0.05 && b.f.n !== 'thumb') { pts.push([b.f.pip, halfW(b.f, b.f.pip) * 2 * (1 + 0.035 * b.fx.fl)]); pts.sort(function (p, q) { return p[0] - q[0]; }); }
   pts.push([sEnd, wm[6] * 0.94]);
   pts.forEach(function (q) { Lp.push(b.at(q[0], q[1] / 2)); Rp.push(b.at(q[0], -q[1] / 2)); });
   var hl = wm[6] * 0.94 / 2, cc = b.at(sEnd, 0), P = Lp.slice();
@@ -189,13 +191,13 @@ function draw(c, pose, styleName, L, refl, O) {
   for (i = 1; i < 5; i++) {
     var B = bs[i].B, s0 = [236 + (i - 2.5) * 14, 448], m0 = [(s0[0] + B[0]) / 2, (s0[1] + B[1]) / 2 + 6];
     var tg = c.createLinearGradient(s0[0], s0[1], B[0], B[1]); tg.addColorStop(0, rgba(S.light, 0)); tg.addColorStop(0.65, rgba(S.light, 0.16)); tg.addColorStop(1, rgba(S.light, 0));
-    c.strokeStyle = tg; [16, 10, 5].forEach(function (lw) { c.lineWidth = lw; c.globalAlpha = 0.4; c.beginPath(); c.moveTo(s0[0], s0[1]); c.quadraticCurveTo(m0[0], m0[1], B[0], B[1] + 22); c.stroke(); }); c.globalAlpha = 1;
+    c.strokeStyle = tg; [16, 10].forEach(function (lw) { c.lineWidth = lw; c.globalAlpha = 0.2; c.beginPath(); c.moveTo(s0[0], s0[1]); c.quadraticCurveTo(m0[0], m0[1], B[0], B[1] + 22); c.stroke(); }); c.globalAlpha = 1;
   }
   /* Rinnen zwischen den Mittelhandknochen: ganz leicht dunkler, so wirkt der Handrücken gewölbt und plastisch */
   for (i = 1; i < 4; i++) {
     var ma = bs[i].at(0.02, WM[bs[i].f.n][0] / 2), mb = bs[i + 1].at(0.02, -WM[bs[i + 1].f.n][0] / 2), mt = [(ma[0] + mb[0]) / 2, (ma[1] + mb[1]) / 2 + 10], mw = [236 + (i - 1.5) * 14, 440];
     var gg = c.createLinearGradient(mt[0], mt[1], mw[0], mw[1]); gg.addColorStop(0, rgba(S.dark, 0.13)); gg.addColorStop(0.55, rgba(S.dark, 0.06)); gg.addColorStop(1, rgba(S.dark, 0));
-    c.strokeStyle = gg; [14, 8].forEach(function (lw) { c.lineWidth = lw; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(mt[0], mt[1]); c.quadraticCurveTo((mt[0] + mw[0]) / 2, (mt[1] + mw[1]) / 2, mw[0], mw[1]); c.stroke(); }); c.globalAlpha = 1;
+    c.strokeStyle = gg; [14, 8].forEach(function (lw) { c.lineWidth = lw; c.globalAlpha = 0.32; c.beginPath(); c.moveTo(mt[0], mt[1]); c.quadraticCurveTo((mt[0] + mw[0]) / 2, (mt[1] + mw[1]) / 2, mw[0], mw[1]); c.stroke(); }); c.globalAlpha = 1;
   }
   /* Kuhle: die Haut sinkt ein, zur tiefsten Stelle etwas dunkler */
   var W = G.web, wd = [(W.c1[0] + W.c2[0]) / 2 * 0.55 + (W.Pi[0] + W.Pt[0]) / 2 * 0.45, (W.c1[1] + W.c2[1]) / 2 * 0.55 + (W.Pi[1] + W.Pt[1]) / 2 * 0.45];
@@ -232,12 +234,12 @@ function draw(c, pose, styleName, L, refl, O) {
     joints.forEach(function (jt) {
       var kj = pose.k ? pose.k[j] : 1, curl = JOINTS ? b.fx.fl : Math.max(0, Math.min(1, (1 - kj) / 0.18));
       var p = b.at(jt[0] - 0.01, Wd * 0.06), hg = c.createRadialGradient(p[0], p[1], 1, p[0], p[1], Wd * 0.55);
-      hg.addColorStop(0, rgba(S.light, 0.2 + 0.22 * curl)); hg.addColorStop(1, rgba(S.light, 0)); c.fillStyle = hg; c.fillRect(p[0] - Wd, p[1] - Wd, Wd * 2, Wd * 2);
+      hg.addColorStop(0, rgba(S.light, 0.12 + 0.1 * curl)); hg.addColorStop(1, rgba(S.light, 0)); c.fillStyle = hg; c.fillRect(p[0] - Wd, p[1] - Wd, Wd * 2, Wd * 2);
       c.lineCap = 'round';
       for (var q = 0; q < jt[1]; q++) {
         var cen = (jt[1] - 1) / 2, s = jt[0] + (q - cen) * 0.017, hw = Wd * jt[2] / 2 * (1 - Math.abs(q - cen) * 0.22);
         var p0 = b.at(s, hw), p1 = b.at(s, -hw * 0.9), pm = b.at(s - 0.014, hw * 0.05);
-        c.strokeStyle = rgba(S.joint, q === Math.round(cen) ? 0.34 : 0.22); c.lineWidth = q === Math.round(cen) ? 1.6 : 1.1;
+        c.strokeStyle = rgba(S.joint, q === Math.round(cen) ? 0.22 : 0.13); c.lineWidth = q === Math.round(cen) ? 1.6 : 1.1;
         c.beginPath(); c.moveTo(p0[0], p0[1]); c.quadraticCurveTo(pm[0], pm[1], p1[0], p1[1]); c.stroke();
       }
     });
@@ -258,16 +260,16 @@ function draw(c, pose, styleName, L, refl, O) {
     /* Gebeugte Glieder zeigen nach unten, weg vom Licht: Mittel- und Endglied werden je nach Neigung dunkler,
        das Mittelgelenk tritt als heller Knöchel hervor */
     if (JOINTS && b.fx.a > 0.02) {
-      var cut = b.fx.cut, dk2 = (1 - b.fx.cs[1]) * 0.3, dk3 = (1 - b.fx.cs[b.fx.cs.length - 1]) * 0.3;
+      var cut = b.fx.cut, dk2 = (1 - b.fx.cs[1]) * 0.17, dk3 = (1 - b.fx.cs[b.fx.cs.length - 1]) * 0.17;
       var za = b.at(cut[1], 0), zb = b.at(1, 0), sgg = c.createLinearGradient(za[0], za[1], zb[0], zb[1]);
       sgg.addColorStop(0, rgba(S.dark, 0)); sgg.addColorStop(0.3, rgba(S.dark, dk2)); sgg.addColorStop(0.75, rgba(S.dark, (dk2 + dk3) / 2)); sgg.addColorStop(1, rgba(S.dark, dk3 * 0.8));
       c.fillStyle = sgg; c.fillRect(R[0], R[1], R[2], R[3]);
       var kn = b.at(cut[1], Wd * 0.04), knr = Wd * 0.62, kng = c.createRadialGradient(kn[0], kn[1] - 2, 1, kn[0], kn[1], knr);
-      kng.addColorStop(0, rgba(S.light, 0.42 * b.fx.fl)); kng.addColorStop(0.6, rgba(S.light, 0.12 * b.fx.fl)); kng.addColorStop(1, rgba(S.light, 0));
+      kng.addColorStop(0, rgba(S.light, 0.2 * b.fx.fl)); kng.addColorStop(0.6, rgba(S.light, 0.07 * b.fx.fl)); kng.addColorStop(1, rgba(S.light, 0));
       c.fillStyle = kng; c.fillRect(kn[0] - knr, kn[1] - knr, knr * 2, knr * 2);
       /* unterhalb des Knöchels (zur Kuppe hin) liegt das Mittelglied im Schatten des Gelenks */
       var ks0 = b.at(cut[1] - 0.02, 0), ks1 = b.at(cut[1] + 0.13, 0), ksg = c.createLinearGradient(ks0[0], ks0[1], ks1[0], ks1[1]);
-      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.22, rgba(S.joint, 0.16 * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
+      ksg.addColorStop(0, rgba(S.joint, 0)); ksg.addColorStop(0.22, rgba(S.joint, 0.07 * b.fx.fl)); ksg.addColorStop(1, rgba(S.joint, 0)); c.fillStyle = ksg; c.fillRect(R[0], R[1], R[2], R[3]);
     }
     /* Nagel: schmaler als die Kuppe, mit Nagelbett, heller Kante und Glanz */
     var kc = pose.k ? pose.k[j] : 1, fsh = JOINTS ? 1 : Math.max(0.55, Math.min(1, (kc - 0.7) / 0.3)), capR = wt * 0.47, nl = Math.min(b.La * 0.21, wt * 0.95) * fsh, nw = wt * 0.66, sT = 1 - capR * 0.28 / b.La, sB = sT - nl / b.La;
@@ -301,10 +303,10 @@ function draw(c, pose, styleName, L, refl, O) {
   c.save(); c.globalCompositeOperation = 'source-atop';
   for (i = 1; i < 5; i++) {
     var K = bs[i].at(0.0, 0), r = WM[bs[i].f.n][0] * 0.55, kg2 = c.createRadialGradient(K[0] - 3, K[1] - 5, 1, K[0], K[1], r);
-    kg2.addColorStop(0, rgba(S.light, 0.46)); kg2.addColorStop(0.55, rgba(S.light, 0.13)); kg2.addColorStop(1, rgba(S.light, 0));
+    kg2.addColorStop(0, rgba(S.light, 0.26)); kg2.addColorStop(0.55, rgba(S.light, 0.08)); kg2.addColorStop(1, rgba(S.light, 0));
     c.fillStyle = kg2; c.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
     var Dp = bs[i].at(-0.2, 0), dg = c.createRadialGradient(Dp[0], Dp[1], 1, Dp[0], Dp[1], r);
-    dg.addColorStop(0, rgba(S.dark, 0.1)); dg.addColorStop(1, rgba(S.dark, 0)); c.fillStyle = dg; c.fillRect(Dp[0] - r, Dp[1] - r, r * 2, r * 2);
+    dg.addColorStop(0, rgba(S.dark, 0.05)); dg.addColorStop(1, rgba(S.dark, 0)); c.fillStyle = dg; c.fillRect(Dp[0] - r, Dp[1] - r, r * 2, r * 2);
   }
   /* Zwischen den Fingern: kleine Schatten, so wachsen die Finger plastisch aus der Hand */
   for (i = 1; i < 4; i++) {
