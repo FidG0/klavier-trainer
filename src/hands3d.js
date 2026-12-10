@@ -15,7 +15,7 @@ import {
    Die Kamera ist parallel (keine Fluchtpunkte), nur gekippt: so bleibt jede Taste genau unter ihrer Notenspalte.
    Von vorn gesehen wird alles um seine Höhe mal COS nach oben geschoben; die Tastenfläche selbst liegt dort,
    wo sie in der Draufsicht lag. Deshalb stimmen Planer, Noten und Tasten weiter Pixel für Pixel. */
-export const TILT = 50 * Math.PI / 180, SIN = Math.sin(TILT), COS = Math.cos(TILT);
+export const TILT = 38 * Math.PI / 180, SIN = Math.sin(TILT), COS = Math.cos(TILT);
 
 const NT = 16;                 /* Punkte rund um einen Finger */
 const NP = 64;                 /* Punkte am Rand der Handfläche */
@@ -93,7 +93,7 @@ void main(){
   vec3 L = normalize(vec3(-0.62, 0.32, 0.72));   /* Hauptlicht von links: Finger bekommen eine klare Schattenseite */
   float d = dot(n, L);
   /* drei Hauttöne mit weichen Übergängen (Toon, aber nicht hart wie ein Comic) */
-  float soft = vF > 4.5 ? 0.05 : 0.035;   /* harte Toon-Schattierung (Masterprompt 3.3) */
+  float soft = vF > 4.5 ? 0.11 : 0.09;   /* drei Stufen mit weichen Übergängen wie auf den Bildern */
   vec3 c = mix(uShadow, uMid, smoothstep(0.3 - soft, 0.3 + soft, d));
   c = mix(c, uBase, smoothstep(0.62 - soft, 0.62 + soft, d));
   c = mix(c, uLightC, smoothstep(0.9 - soft, 0.9 + soft, d));
@@ -128,15 +128,15 @@ void main(){
   /* Knöchel auf dem Handrücken etwas heller */
   if (vF > 4.5 && vF < 5.5) {
     float kn = smoothstep(121.0, 130.0, vZ); c = mix(c, uLightC, kn * 0.3); c = mix(c, c * uPink, kn * 0.35);
-    /* Sehnen vom Knöchel zum Handgelenk: feine dunkle Rinne neben einem hellen Grat (Zeichentrick-Linien wie auf Bild 7) */
-    vec2 P = vec2(vMx, vMy), Wc = vec2(262.0, 440.0);
-    for (int q = 0; q < 4; q++) {
-      vec2 A = uKn[q], ab = Wc - A; float tt = clamp(dot(P - A, ab) / dot(ab, ab), 0.06, 0.7);
-      float dd = length(P - (A + ab * tt));
-      c = mix(c, uShadow, smoothstep(5.0, 1.5, dd) * 0.12 * (1.0 - tt));
-      c = mix(c, uLightC, smoothstep(10.0, 6.0, dd) * smoothstep(4.0, 7.0, dd) * 0.1 * (1.0 - tt));
-    }
   }
+  /* Glanzlicht: weicher heller Fleck oben auf Handrücken und Fingern (glänzendes Zeichentrick-Material) */
+  {
+    vec3 Hh = normalize(normalize(vec3(-0.62, 0.32, 0.72)) + vec3(0.0, -0.35, 1.0));
+    float sp = pow(max(dot(n, Hh), 0.0), 26.0);
+    c = mix(c, mix(uLightC, vec3(1.0), 0.55), smoothstep(0.35, 0.75, sp) * 0.55 * step(vF, 5.5));
+  }
+  /* Handgelenk dunkelt zum Auslaufen hin ab, damit kein heller Stummel bleibt */
+  c = mix(c, uShadow * 0.55, smoothstep(392.0, 470.0, vMy) * 0.75);
   /* farbiges Licht der klingenden Tasten fällt von unten auf Kuppen und Finger */
   vec3 kl = vec3(0.0);
   for (int j = 0; j < 16; j++) {
@@ -320,12 +320,12 @@ class HandMesh {
         /* gebeugtes Mittelgelenk: Knöchel tritt etwas hervor */
         if (!th) w *= 1 + 0.035 * fx.fl * Math.max(0, 1 - Math.abs(s - b.f.pip) / 0.09);
         const jw = Math.max(Math.exp(-Math.pow((s - b.f.pip) / 0.05, 2)), Math.exp(-Math.pow((s - b.f.dip) / 0.05, 2)), Math.exp(-Math.pow(s / 0.06, 2)));
-        const sl = th ? 0.92 : 0.86;   /* RESONANCE: etwas kräftigere Finger, die Hand wirkt geschlossener */
+        const sl = (th ? 0.92 : 0.9) * (1 - 0.2 * Math.max(0, Math.min(1, s / Math.max(0.3, fs.sEnd))));   /* kräftig an der Wurzel, schmaler zur Kuppe */
         const tg = tang(s); ring(r, C(s, CC), tg, w * sl, w * sl * (th && s < 0 ? 0.55 : 0.8), s, 1, jw);
       }
       /* Kuppe: halbe Kugel am Ende des Endglieds */
       const se = fs.sEnd, ce = C(se, this.ce || (this.ce = [0, 0, 0])), te0 = tang(se - 0.02), te = this.te || (this.te = [0, 0, 0]); te[0] = te0[0]; te[1] = te0[1]; te[2] = te0[2];
-      const hw0 = KH.halfW(b.f, se) * 0.9 * (th ? 0.92 : 0.86), nS = fs.S.length;
+      const hw0 = KH.halfW(b.f, se) * 0.9 * (th ? 0.92 : 0.9) * 0.8, nS = fs.S.length;
       for (let q = 1; q <= CAPN; q++) {
         const ph = q / CAPN * Math.PI / 2, cr = Math.cos(ph), sr = Math.sin(ph);
         const c = CC; c[0] = ce[0] + te[0] * fs.capR * sr; c[1] = ce[1] + te[1] * fs.capR * sr; c[2] = ce[2] + te[2] * fs.capR * sr;
@@ -433,7 +433,7 @@ export class Hands3D {
       uRim: v3([164, 107, 255]), uOut: v3([58, 38, 34]), uKey: v3([255, 255, 255]), uPink: v3([255, 214, 214]), uKeyY: { value: [0, 1e5] },
       uPr: { value: [0, 0, 0, 0, 0] }, uSEnd: { value: [1, 1, 1, 1, 1] }, uPip: { value: [0.5, 0.5, 0.5, 0.5, 0.5] }, uDip: { value: [0.7, 0.7, 0.7, 0.7, 0.7] },
       uKn: { value: new Float32Array(8) }, uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 }, uKw: { value: 20 },
-      uFade: { value: [1e5, 1e5 + 1] }, uWf: { value: [470, 556] }, uAlpha: { value: 1 }, uRimK: { value: 1 }, uHullK: { value: 1 }, uOw: { value: 3 }, uSh: { value: [0, 0] }, uFlat: { value: 0 }, uSin: { value: SIN }, uCos: { value: COS }
+      uFade: { value: [1e5, 1e5 + 1] }, uWf: { value: [440, 505] }, uAlpha: { value: 1 }, uRimK: { value: 1 }, uHullK: { value: 1 }, uOw: { value: 3 }, uSh: { value: [0, 0] }, uFlat: { value: 0 }, uSin: { value: SIN }, uCos: { value: COS }
     };
     this.hands = {};
     this.used = {};
@@ -492,7 +492,7 @@ export class Hands3D {
     } else { c3(u.uLightC.value, sk.light); c3(u.uBase.value, sk.top); c3(u.uMid.value, sk.mid); c3(u.uShadow.value, sk.dark); c3(u.uNail.value, sk.nail); c3(u.uOut.value, [58, 38, 34]); c3(u.uPink.value, [255, 214, 214]); }
     u.uHullK.value = o.hullK || 1; h.shadow.visible = !o.ghost; h.glow.visible = !o.ghost;
     if (o.ghost && !h.ghostSet) {   /* Geisterhand schreibt keine Tiefe: sie darf die echte Hand nie verdecken oder Löcher stanzen */
-      h.ghostSet = true; [h.body, h.hull].forEach((me) => { me.material.depthWrite = false; me.renderOrder += 10; });
+      h.ghostSet = true; [h.body, h.hull].forEach((me) => { me.renderOrder += 10; me.material.blending = 2; me.material.depthWrite = false; });   /* addiert nur Licht: die Geisterhand kann nichts abdunkeln */   /* nach der echten Hand zeichnen: verdeckt sich selbst sauber, stanzt aber keine Löcher */
     }
     if (o.keyY) { u.uKeyY.value[0] = o.keyY[0]; u.uKeyY.value[1] = o.keyY[1]; }
     for (let i = 0; i < 5; i++) u.uPr.value[i] = pose.pr ? pose.pr[i] || 0 : 0;

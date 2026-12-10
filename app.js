@@ -1,6 +1,7 @@
 (function () {
 'use strict';
-var VERSION = '6.0.0';
+var VERSION = '6.1.0';
+if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
@@ -759,9 +760,10 @@ var INTRO = {};
 v.addEventListener('play', function () {
   if (!document.body.classList.contains('neon') || !S.set.fx || T() > 1.5 || INTRO[S.songId]) return;
   INTRO[S.songId] = 1;
-  var el = $('intro'), txt = ($('fname').textContent || '').slice(0, 40);
-  el.innerHTML = ''; txt.split('').forEach(function (ch, i) { var sp = document.createElement('span'); sp.textContent = ch === ' ' ? '\u00a0' : ch; sp.style.setProperty('--r', ((i * 0.618) % 1).toFixed(2)); sp.style.animationDelay = (i * 0.035) + 's'; el.appendChild(sp); });
-  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); el.innerHTML = ''; }, 2400 + txt.length * 35);
+  var el = $('intro'), txt = ($('fname').textContent || '').slice(0, 60), cur = $('fsub') ? $('fsub').textContent : '';
+  /* gut lesbare Titelkarte: blendet ruhig ein und aus, nichts fällt oder fliegt */
+  el.innerHTML = '<div class="ti"><b></b>' + (cur ? '<small></small>' : '') + '</div>'; el.querySelector('b').textContent = txt; if (cur) el.querySelector('small').textContent = cur;
+  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); el.innerHTML = ''; }, 2300);
 }); v.addEventListener('pause', calmArm);
 document.addEventListener('pointerdown', calmArm, true);
 v.addEventListener('pause', function () { if (M.on) { M.deaf = performance.now() + 550; setTimeout(function () { if (v.paused) micResync(); }, 120); } });
@@ -1420,7 +1422,7 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 482 - HA[1]
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 /* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
 var FADE = [-0.1, 0.75];
-var HSTY = { s: 1.4, y0: 0.75, deep: 1, a0: -0.3, rest: [-0.14, -0.1, 0, -0.05, -0.12], yL: -0.35 };   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
+var HSTY = { s: 1.55, y0: 0.75, deep: 1, a0: -0.3, rest: [-0.14, -0.1, 0, -0.05, -0.12], yL: -0.35 };   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -1924,7 +1926,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     /* Hauttöne: Standard aus dem Masterprompt; die Einstellung „hell“ oder „kräftig“ verschiebt sie */
     var sk0 = S.set.skin && S.set.skin !== 'warm' ? KTHand.STYLES[S.set.skin] : null, sk3 = sk0 ? { light: sk0.light, top: sk0.top, mid: sk0.bot, dark: sk0.dark, nail: sk0.nail } : null;
     var fd3 = [H - 10, H + 2];   /* das Handgelenk blendet die Hand selbst aus (am Modell gemessen), hier nur der Bühnenrand */
-    KTStage3D.hand(hk, pose, M3, { U: U3, col: col, key: col, alpha: alpha, skin: sk3, tint: 0.86, ow: Math.max(1, Math.min(1.7, kw * 0.055)), fade: fd3, keyY: [ST3.kt - kw * 0.4, keyBot + kw * 0.4] });
+    KTStage3D.hand(hk, pose, M3, { U: U3, col: col, key: col, alpha: alpha, skin: sk3, tint: 0.66, ow: Math.max(1, Math.min(1.7, kw * 0.055)), fade: fd3, keyY: [ST3.kt - kw * 0.4, keyBot + kw * 0.4] });
     /* Geisterhand: etwa 0,6 s (echte Zeit, also tempoabhängig) vor einem großen Lagenwechsel: helle Kontur, kaum Fläche, kein Leuchten */
     var gh = h.ghost;
     if (gh && gh.a > 0.02) {
@@ -3299,7 +3301,6 @@ function onbUI() {
   var i = ONB.i, last = i === ONB.n - 1;
   $('onbn').textContent = (i + 1) + ' / ' + ONB.n;
   Array.prototype.forEach.call($('onbdots').children, function (d, k) { d.classList.toggle('on', k === i); });
-  $('onbback').style.visibility = i ? 'visible' : 'hidden';
   document.querySelector('.onb-btns').hidden = last; $('onbgo').hidden = !last; $('onblater').hidden = !last; $('onbskip').style.visibility = last ? 'hidden' : 'visible';
   var v1 = $('onbv'); try { if (i === 0 && !document.body.classList.contains('rm')) { var p = v1.play(); if (p && p.catch) p.catch(function () {}); } else v1.pause(); } catch (e) {}
 }
@@ -3308,7 +3309,7 @@ function onbUI() {
   tr.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i !== ONB.i) { ONB.i = i; onbUI(); } }, 80); }, { passive: true });
 })();
 $('onbnext').onclick = function () { onbGo(ONB.i + 1); };
-$('onbback').onclick = function () { onbGo(ONB.i - 1); };
+$('onbback').onclick = onbClose;   /* wie auf den Bildern: links Überspringen, rechts Weiter */
 $('onbskip').onclick = onbClose; $('onblater').onclick = onbClose;
 $('file4').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (!f) return; onbClose(); openFile(f); };
 $('onbagain').onclick = function () { $('sheet').style.display = 'none'; onbOpen(); };
@@ -3324,11 +3325,11 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [50.5, 30], key: [50.5, 60], finger: [47, 70] }, T = { t1: [57, 22], t2: [10, 46], t3: [10, 82] };
+  var A = { note: [71, 42], key: [71, 56.5], finger: [72.5, 66] }, T = { t1: [78, 32], t2: [40, 46], t3: [40, 74] };
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
-  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 12, T.t2[1] + 2.5]) + ln(A.finger, [T.t3[0] + 13, T.t3[1] + 2.5]) + mk(A.note) + mk(A.key) + mk(A.finger);
+  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 11, T.t2[1] + 2.5]) + ln(A.finger, [T.t3[0] + 12, T.t3[1] + 2.5]) + mk(A.note) + mk(A.key) + mk(A.finger);
   Object.keys(T).forEach(function (k) { var el = document.querySelector('.onb-map .' + k); if (el) { el.style.left = T[k][0] + '%'; el.style.top = T[k][1] + '%'; } });
 })();
 
@@ -3437,6 +3438,7 @@ setInterval(function () { if (!document.hidden) saveLast(); }, 20000);
 window.addEventListener('online', function () { var o = $('offl'); if (o) o.hidden = true; });
 window.addEventListener('offline', function () { var o = $('offl'); if (o) o.hidden = false; });
 (function startFlow() {
+  if (window.KTSplash) KTSplash.status('Spielumgebung wird vorbereitet …');
   var prevVer = null, onbSeen = true, lv = null, hasData = false;
   try {
     prevVer = localStorage.getItem('kt:ver'); localStorage.setItem('kt:ver', VERSION);

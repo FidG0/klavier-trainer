@@ -245,7 +245,8 @@ vec3 scene(vec2 p){
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
-  float mx = max(c.r, max(c.g, c.b)); if (mx > 0.62) c *= 0.62 / mx;   /* begrenzen, ohne die Farbe auszubleichen */
+  c *= 0.42 + 0.58 * exp(-(1.0 - v) * 3.5);   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
+  float mx = max(c.r, max(c.g, c.b)); if (mx > 0.5) c *= 0.5 / mx;   /* begrenzen, ohne die Farbe auszubleichen */
   return mix(c, gMoonC, gMoon);
 }
 void main(){
@@ -300,7 +301,7 @@ void main(){
 #ifdef GLOW
   if (d <= 0.0) discard;
   /* kräftiger Schein um jede Note, nah an der Linie und beim Klingen stärker */
-  float a = (0.3 + 0.25 * near + 0.45 * on) * (exp(-d / 3.5) * 0.75 + exp(-d / 10.0) * 0.18) * uFx;
+  float a = (0.5 + 0.3 * near + 0.5 * on) * (exp(-d / 3.5) * 0.8 + exp(-d / 11.0) * 0.32) * uFx;   /* kräftigerer Schein wie auf den Bildern */
   float above = -c.y - hs.y;
   if (above > 0.0) a += 0.3 * exp(-above / 10.0) * smoothstep(hs.x, hs.x * 0.15, abs(c.x)) * uFx;   /* Spur nach oben */
   gl_FragColor = vec4(mix(col, vec3(1.0), 0.08) * a, 0.0);
@@ -444,7 +445,7 @@ const FRAG_SHADE = `varying vec2 vP; varying vec2 vS; void main(){ float a = 0.2
 
 /* ---------- Trefferlinie: flackert leicht, wird bei jedem Ton hell, eine Lichtwelle läuft nach beiden Seiten ---------- */
 const FRAG_LINE = `
-uniform float uTime, uFz, uGlowH, uFx, uSweep; uniform vec3 uUi, uMid;
+uniform float uTime, uFz, uGlowH, uFx, uSweep; uniform vec3 uUi, uMid, uLc, uRc;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
 varying vec2 vP; varying vec2 vS;
 float hash1(float x){ return fract(sin(x * 91.3) * 43758.5); }
@@ -472,14 +473,16 @@ void main(){
   /* Lichtwelle über die ganze Linie, wenn ein Teil geschafft ist */
   if (uSweep < 1.2) { float sx = uSweep * vS.x * 1.4 - vS.x * 0.2; float sw = exp(-pow((vP.x - sx) / (vS.x * 0.08), 2.0)) * (1.0 - uSweep / 1.2); wave += sw * 2.0; wc += mix(uUi, vec3(1.0), 0.5) * sw * 2.0; }
   if (vP.y < yb) {
-    float h = (yb - vP.y) / max(1.0, uGlowH * (1.0 + 0.6 * boost) * (0.75 + 0.5 * fl));
+    /* Feuersaum über die ganze Linie: links in der Farbe der linken Hand, rechts der rechten, mit flackernden Zungen */
+    vec3 side = mix(uLc, uRc, smoothstep(0.32, 0.68, u));
+    float h = (yb - vP.y) / max(1.0, uGlowH * (1.0 + 0.7 * boost) * (0.5 + 1.25 * fl * fl));
     float g = clamp(1.0 - h, 0.0, 1.0); g = g * g;
-    vec3 gc = mix(uUi, bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
-    a = 0.38 * g * g * (1.0 + 1.4 * clamp(boost, 0.0, 1.5)); c = gc * a;
+    vec3 gc = mix(mix(uUi, side, 0.75), bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
+    a = 0.85 * g * (0.55 + 0.45 * g) * (1.0 + 1.5 * clamp(boost, 0.0, 1.5)); c = gc * a;
     c += wc * 0.5 * exp(-(yb - vP.y) / 5.0) * uFx;
   } else {
     float y = (vP.y - yb) / max(1.0, uFz);
-    vec3 band = mix(uUi * 0.85, uMid, 1.0 - abs(u - 0.5) * 2.0);
+    vec3 band = mix(mix(uLc, uRc, smoothstep(0.3, 0.7, u)), uMid, 0.35 * (1.0 - abs(u - 0.5) * 2.0));
     band = mix(band, vec3(1.0, 0.96, 1.0), 0.9 * (1.0 - smoothstep(0.0, 0.32, abs(y - 0.5))));
     band += bc * 0.6 + wc * 0.9 * uFx;
     c = band; a = 1.0;
@@ -617,7 +620,7 @@ function init(canvas) {
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
   layer('shade', 1, [['aRect', 4]], VERT_RECT, FRAG_SHADE, { uPad: { value: 0 } }, 5);
   layer('keyB', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 6);
-  const ul = Object.assign({ uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3() }, act);
+  const ul = Object.assign({ uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3(), uLc: v3(), uRc: v3() }, act);
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
   layer('beam', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_BEAM, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.3, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 } }, 8.5, null, { blending: AdditiveBlending });
@@ -801,9 +804,9 @@ function end(P) {
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
   upd(M.keyW, NK.w, ['aRect', 'aK', 'aCol']); upd(M.keyB, NK.b, ['aRect', 'aK', 'aCol']);
   setRect(M.shade, 0, P.keyTop, W, P.keyH * 0.16);
-  const glowH = P.kw * (0.9 + 0.6 * (P.energy == null ? 0.5 : P.energy)), ul = M.line.u;
+  const glowH = P.kw * (1.5 + 0.9 * (P.energy == null ? 0.5 : P.energy)), ul = M.line.u;
   setRect(M.line, 0, P.keyTop - P.fz - glowH, W, glowH + P.fz);
-  ul.uTime.value = P.time; ul.uSweep.value = P.time - sweepT; ul.uFz.value = P.fz; ul.uGlowH.value = glowH; ul.uFx.value = P.fx ? 1 : 0; c3(ul.uUi.value, P.ui); c3(ul.uMid.value, P.mid);
+  ul.uTime.value = P.time; ul.uSweep.value = P.time - sweepT; ul.uFz.value = P.fz; ul.uGlowH.value = glowH; ul.uFx.value = P.fx ? 1 : 0; c3(ul.uUi.value, P.ui); c3(ul.uMid.value, P.mid); c3(ul.uLc.value, P.L || P.ui); c3(ul.uRc.value, P.R || P.ui);
   const na = Math.min(16, P.actN || 0), av = M.act.uAct.value, ac = M.act.uActCol.value;
   for (let j = 0; j < na; j++) { const a = P.act[j]; av[j * 4] = a[0]; av[j * 4 + 1] = a[1]; av[j * 4 + 2] = a[2]; av[j * 4 + 3] = a[4] || 0; ac[j * 3] = a[3][0] / 255; ac[j * 3 + 1] = a[3][1] / 255; ac[j * 3 + 2] = a[3][2] / 255; }
   M.act.uActN.value = na;

@@ -1,7 +1,7 @@
 # Bilder für die Einführung: die echte neue Bühne mit dem eigenen Demo-Stück (keine fremden Inhalte)
 import sys, os, json
 from playwright.sync_api import sync_playwright
-OUT = '/tmp/onbr/'; theme = sys.argv[1] if len(sys.argv) > 1 else 'kristall'; fps = 24; secs = float(sys.argv[2]) if len(sys.argv) > 2 else 8
+OUT = '/tmp/onbr/'; theme = sys.argv[1] if len(sys.argv) > 1 else 'kristall'; fps = 30; secs = float(sys.argv[2]) if len(sys.argv) > 2 else 8
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     pg = b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2).new_page()
