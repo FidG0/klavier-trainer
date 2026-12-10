@@ -21,7 +21,7 @@ const NT = 16;                 /* Punkte rund um einen Finger */
 const NP = 64;                 /* Punkte am Rand der Handfläche */
 const PK = [1.0, 1.0, 0.975, 0.93, 0.86, 0.77, 0.66, 0.54, 0.41, 0.28, 0.14];   /* Ringe der Handfläche von außen nach innen */
 const PZ = [70, 110, 132, 146, 154, 158, 161, 163, 164, 165, 165.5];              /* Höhe dieser Ringe (Bildpunkte des Fotos) */
-const WR = 7, WT = 20;         /* Handgelenk: Ringe, Punkte rundum */
+const WR = 14, WT = 20, WSL = 8;   /* Handgelenk und Unterarm: Ringe, Punkte rundum; ab Ring WSL der Ärmel */
 const CAPN = 5;
 const TH_W = [30, 50, 64, 70, 64, 58];   /* Daumen: Breite vom Handgelenk bis zum Grundgelenk */
 
@@ -63,7 +63,7 @@ uniform vec2 uKn[4];
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw;
 float band(float d, float t){ float e = max(0.01, fwidth(d) * 1.2); return smoothstep(t - e, t + e, d); }
 void main(){
-  float fade = uAlpha * (1.0 - smoothstep(uFade.x, uFade.y, vY)) * (1.0 - smoothstep(452.0, 600.0, vMy));
+  float fade = uAlpha * (1.0 - smoothstep(uFade.x, uFade.y, vY));
 #ifdef MIRRORH
   float mfd = clamp(1.0 - (vY - uKeyY.y) / 90.0, 0.0, 1.0) * step(uKeyY.y, vY);
   gl_FragColor = vec4(mix(uBase, uRim, 0.25) * 0.3 * fade * mfd * mfd, 0.3 * fade * mfd * mfd);
@@ -77,7 +77,7 @@ void main(){
 #endif
 #ifdef HULL
   /* am Handgelenk keine Kontur: dort läuft die Hand ins Durchsichtige aus (und von vorn sähe man in die offene Röhre) */
-  if (vF > 5.5 || vMy > 428.0) discard;   /* auch die Unterkante der Handfläche geht ohne Linie ins Handgelenk über */
+  if ((vF > 4.5 && vF < 6.5 && vMy > 428.0 && vMy < 520.0) || (vF > 5.5 && vMy < 470.0)) discard;   /* Übergang Hand zu Arm ohne Linie */
   gl_FragColor = vec4(uOut * fade, fade);
   return;
 #endif
@@ -144,6 +144,16 @@ void main(){
   float low = exp(-max(0.0, vZ) / 60.0) * step(vF, 5.5) * (1.0 - smoothstep(330.0, 420.0, vMy));   /* nur Finger und vordere Hand, nicht das Handgelenk */
   c += kl * low * 0.55;
   c = mix(c, c * (vec3(0.6) + kl * 0.8), min(1.0, length(kl)) * low * 0.25);
+  /* Ärmel: dunkler Stoff mit zwei Tönen, Bündchen-Kante und Randlicht in der Handfarbe */
+  if (vF > 6.5) {
+    vec3 cloth = mix(vec3(0.07, 0.06, 0.1), vec3(0.17, 0.15, 0.24), smoothstep(0.35, 0.45, d));
+    cloth = mix(cloth, vec3(0.24, 0.21, 0.32), smoothstep(0.82, 0.88, d) * 0.6);
+    cloth = mix(cloth, vec3(0.03, 0.03, 0.05), smoothstep(12.0, 3.0, abs(vUV.x - 770.0)) * 0.6);   /* Naht am Bündchen */
+    float frc = 1.0 - clamp(n.z, 0.0, 1.0);
+    cloth += uRim * smoothstep(0.45, 0.95, frc) * 0.6 * uRimK;
+    gl_FragColor = vec4(cloth * fade, fade);
+    return;
+  }
   /* Randlicht in der Handfarbe des Themas, kräftig */
   float fr = 1.0 - clamp(n.z, 0.0, 1.0);
   float rim = smoothstep(0.35, 0.85, fr) * uRimK;
@@ -197,7 +207,7 @@ class HandMesh {
       const a = wo + r * WT + j, b = wo + r * WT + (j + 1) % WT, c = a + WT, d = b + WT;
       idx.push(a, c, b, b, c, d);
     }
-    for (let k = 0; k < this.nWr; k++) this.fi[wo + k] = 6;
+    for (let k = 0; k < this.nWr; k++) this.fi[wo + k] = Math.floor(k / WT) >= WSL ? 7 : 6;
     this.po = po; this.wo = wo;
 
     const g = new BufferGeometry();
@@ -348,14 +358,21 @@ class HandMesh {
     }
     const kc = po + PK.length * NP * 3;
     P[kc] = cx0; P[kc + 1] = cy0; P[kc + 2] = PZ[PZ.length - 1] * (0.78 + 0.22 * (1 - smooth(380, 470, cy0))); UV[kc] = 0; UV[kc + 1] = 1; UV[kc + 2] = 0;
-    /* Handgelenk: weiche Röhre nach unten, läuft aus */
+    /* Handgelenk und Unterarm bis aus dem Bild, mit dunklem Ärmel (wie auf den Bildern 4, 6 und 7);
+       der Arm läuft nach außen, die Haut geht am Bündchen in den Stoff über */
     const wo = this.wo * 3;
+    const RY = [400, 460, 520, 580, 640, 690, 735, 760, 768, 840, 940, 1060, 1200, 1400];
     for (let r = 0; r < WR; r++) {
-      const t = r / (WR - 1), y = 400 + t * 280, hw = 76 - 12 * t, hh = 44 - 6 * t, zc = 118 - 50 * t;
+      const y = RY[r], t = Math.min(1, (y - 400) / 800), sl = r >= WSL;
+      const out = Math.pow(Math.max(0, y - 470) / 100, 1.3) * 62;   /* der Arm läuft nach außen zur Bildecke */
+      let hw = 74 - 4 * t, hh = 42;
+      if (sl) { hw = 96 + 10 * t; hh = 58; }                      /* Ärmel weiter als der Arm */
+      if (r === WSL - 1) { hw = 74; hh = 42; }
+      const zc = 120 - 30 * t;
       for (let j = 0; j < WT; j++) {
         const an = j / WT * Math.PI * 2, k = wo + (r * WT + j) * 3;
-        P[k] = 262 + Math.sin(an) * hw; P[k + 1] = y; P[k + 2] = zc + Math.cos(an) * hh;
-        UV[k] = 0; UV[k + 1] = Math.cos(an); UV[k + 2] = 0;
+        P[k] = 262 + out + Math.sin(an) * hw; P[k + 1] = y; P[k + 2] = zc + Math.cos(an) * hh;
+        UV[k] = y; UV[k + 1] = Math.cos(an); UV[k + 2] = 0;
       }
     }
     const g = this.g;

@@ -106,6 +106,26 @@ vec3 crystals(vec2 p, vec3 c, vec2 base, float sc, float seed, float bright, vec
   }
   return c;
 }
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+/* Kirschblütenzweig oben links (wie auf Bild 2): dunkler Ast, leuchtende Blüten, ein paar fallende Blätter */
+vec3 blossom(vec2 p, vec3 c){
+  vec2 A = vec2(-0.04, 0.02) * uRes.x, B = vec2(0.22, 0.12) * uRes.x, C = vec2(0.38, 0.1) * uRes.x, D = vec2(0.12, 0.2) * uRes.x, E = vec2(0.28, 0.02) * uRes.x;
+  float br = min(min(sdSeg(p, A, B) - 3.5, sdSeg(p, B, C) - 2.0), min(sdSeg(p, mix(A, B, 0.4), D) - 2.0, sdSeg(p, mix(A, B, 0.7), E) - 1.6));
+  if (br < 0.0) c = vec3(0.05, 0.03, 0.07);
+  vec2 g = floor(p / 8.0); float h = hash(g + 31.0);
+  if (br < 16.0 && h > 0.45) {
+    vec2 o = hash2(g) * 8.0, q = p - g * 8.0 - o; float r = length(q), an = atan(q.y, q.x);
+    float pet = smoothstep(3.6, 2.6, r * (0.8 + 0.2 * cos(an * 5.0 + h * 6.0)));
+    vec3 pk = mix(vec3(0.95, 0.45, 0.85), vec3(1.0, 0.85, 0.95), smoothstep(2.0, 0.0, r));
+    c = mix(c, pk * 0.85, pet);
+    c += vec3(0.8, 0.3, 0.7) * 0.12 * exp(-r / 5.0);
+  }
+  /* fallende Blütenblätter */
+  vec2 fp = vec2(p.x - uTime * 9.0, p.y - uTime * 16.0); vec2 fg = floor(fp / 70.0); float fh = hash(fg + 77.0);
+  if (fh > 0.82 && p.x < uRes.x * 0.55 && p.y < uKeyTop * 0.6) { vec2 o = hash2(fg) * 70.0; float d0 = length((fp - fg * 70.0 - o) * vec2(1.0, 1.8));
+    c = mix(c, vec3(1.0, 0.6, 0.9) * 0.8, smoothstep(2.6, 1.4, d0)); }
+  return c;
+}
 vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
@@ -143,6 +163,7 @@ vec3 scene(vec2 p){
       c += mix(uSp, vec3(1.0), 0.2) * 0.30 * col0 * smoothstep(0.25, 0.6, sh) * (1.0 - w * 0.6);
       c += uL * 0.10 * exp(-pow((x - 0.12) / 0.08, 2.0)) * smoothstep(0.3, 0.7, sh) + uR * 0.10 * exp(-pow((x - 0.9) / 0.07, 2.0)) * smoothstep(0.3, 0.7, sh);
     }
+    c = blossom(p, c);
     c = crystals(p, c, vec2(uRes.x * 0.07, uKeyTop * 0.70), uRes.x * 0.2, 3.0, 0.8, uUi);
     c = crystals(p, c, vec2(uRes.x * 0.95, uKeyTop * 0.66), uRes.x * 0.17, 7.0, 0.7, uUi);
     for (int s = 0; s < 2; s++) {

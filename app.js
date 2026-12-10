@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '5.5.0';
+var VERSION = '5.6.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -737,7 +737,7 @@ v.addEventListener('play', function () {
   el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); el.innerHTML = ''; }, 2400 + txt.length * 35);
 }); v.addEventListener('pause', calmArm);
 document.addEventListener('pointerdown', calmArm, true);
-v.addEventListener('pause', function () { if (M.on) setTimeout(function () { if (v.paused) micResync(); }, 120); });
+v.addEventListener('pause', function () { if (M.on) { M.deaf = performance.now() + 550; setTimeout(function () { if (v.paused) micResync(); }, 120); } });
 v.onloadedmetadata = function () { $('vidbtn').style.display = v.videoWidth ? 'grid' : 'none'; $('pracbtn').style.display = 'grid'; applySettingsUI(); updateUI(); renderTimelineLayer(); dirty(); };
 $('vidbtn').onclick = function () { S.set.video = !S.set.video; saveSettings(); applySettingsUI(); };
 
@@ -2291,7 +2291,7 @@ function micShow(E, okf, cls, hear, title) {
 function micTarget(k, prevK) {
   if (k < 0) k = 0; if (k >= S.vevents.length) return P.active ? pracFinish() : micDone();
   if (P.active && P.mode === 'wait' && k > P.k1) return pracFinish();
-  M.fails = 0; M.adv = false; M.i = k; M.E = evPitches(k); M.ses.setTarget(M.E, M.total / M.sr, prevK != null ? evPitches(prevK) : null);
+  M.fails = 0; M.adv = false; M.i = k; M.E = evPitches(k); M.prevE = prevK != null ? evPitches(prevK) : null; M.ses.setTarget(M.E, M.total / M.sr, M.prevE);
   recLog('target', { k: k, E: M.E, vt: +S.vevents[k].t.toFixed(3) });
   if (!v.paused) v.pause();
   seekDisp(S.vevents[k].t + 0.015); armStopOff(); updateUI();
@@ -2316,6 +2316,13 @@ function micTick() {
   /* Verlauf immer mitschreiben: so erkennt die App, ob ein Ton neu angeschlagen wurde */
   if (M.live < 0 || t < M.live + 0.7) { M.ses.observe(L, t, Ls); return; }   /* Mikro fährt hoch: das Einschalten ist kein Anschlag */
   if (P.active && P.mode === 'play') { if (!v.paused && !MET.cnt) followTick(L, Ls, t); else M.ses.observe(L, t, Ls); return; }
+  /* Gleich nach dem Anhalten des Videos klingt der Handylautsprecher noch nach (und hängt etwas hinterher).
+     Das Mikro würde diesen Ton als deinen nehmen und endlos weiterschalten. Darum kurz nur zuhören und danach
+     nur Töne zählen, die neu angeschlagen werden. */
+  if (M.deaf) {
+    if (performance.now() < M.deaf || !v.paused) { M.ses.observe(L, t, Ls); return; }
+    M.deaf = 0; if (M.E && M.E.length) M.ses.setTarget(M.E, t, M.prevE || null);
+  }
   if (!v.paused || !M.E.length || M.i >= S.vevents.length) { M.ses.observe(L, t, Ls); return; }
   if (M.an.track(M.E)) L = M.an.run(win).L;
   var r = M.ses.push(L, t, Ls);
@@ -2673,7 +2680,7 @@ function pracStop() {
 /* Warte-Modus mit Musik: nach dem richtigen Ton läuft das Video bis kurz vor den nächsten Ton */
 function pracFlow(k) {
   var E = S.vevents; if (!E[k]) return;
-  var to = E[k].t - 0.05;
+  var to = E[k].t - 0.2;   /* früher anhalten: der Handylautsprecher hängt etwas hinterher, sonst klingt der nächste Ton noch an */
   if (to - T() < 0.12) { micTarget(k, k - 1); return; }
   P.flowTo = to; P.flowK = k; M.E = []; M.adv = false;
   $('micbar').style.display = 'flex'; micShow([], null, 'good', 'Richtig. Hör zu …', 'Super');
