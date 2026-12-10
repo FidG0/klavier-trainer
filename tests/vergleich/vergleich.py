@@ -6,6 +6,7 @@ Aufruf:
   python3 vergleich.py <App-Ordner> <Video> <Referenz-Ordner> <Ausgabe-Ordner> [Zeiten] [Themen]
   Zeiten: Sekunden mit Komma getrennt, Standard 32.1,101,121
   Themen: Themen-Schlüssel mit Komma, Standard: das automatisch gewählte
+  Achtes Argument 'neu': mit der neuen Grafikchip-Bühne
 Die Referenzbilder werden der Reihe nach verwendet (bild1..., bild2...). Sie bleiben außerhalb des Repos.
 """
 import asyncio, subprocess, sys, time, os, glob
@@ -14,7 +15,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 app, video, refdir, out = sys.argv[1:5]
 times = [float(x) for x in (sys.argv[5] if len(sys.argv) > 5 else '32.1,101,121').split(',')]
-themes = (sys.argv[6].split(',') if len(sys.argv) > 6 else [None])
+themes = (sys.argv[6].split(',') if len(sys.argv) > 6 and sys.argv[6] else [None])
+NEU = len(sys.argv) > 7 and sys.argv[7] == 'neu'   # 'neu': mit der neuen Grafikchip-Bühne
 os.makedirs(out, exist_ok=True)
 refs = sorted(glob.glob(os.path.join(refdir, '*.jpg')) + glob.glob(os.path.join(refdir, '*.png')))
 PORT = 8931
@@ -38,6 +40,9 @@ async def main():
                 if await pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"):
                     break
             await pg.wait_for_timeout(2500)
+            if NEU:
+                await pg.evaluate('window.__kt.set3d(1)')
+                await pg.wait_for_timeout(3000)
             for th in themes:
                 if th:
                     await pg.evaluate("window.__kt.setTheme(%r)" % th)

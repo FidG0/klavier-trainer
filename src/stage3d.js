@@ -115,7 +115,7 @@ void main(){
   float d = sdRound(c, hs, r);
   float blk = vInfo.x, on = vInfo.y, near = vInfo.z;
   vec3 col = vCol;
-  vec3 light = mix(col, vec3(1.0), 0.55), mid = col * 0.8;
+  vec3 light = mix(col, vec3(1.0), 0.28), mid = col * 0.78;   /* satter als in 2D: das Leuchten kommt danach noch dazu */
   vec3 c1 = blk > 0.5 ? col * 0.72 : light, c2 = blk > 0.5 ? col * 0.58 : col, c3 = blk > 0.5 ? col * 0.45 : mid;
 #ifdef GLOW
   /* eigener Durchgang, addiert: Scheine benachbarter Noten verdunkeln sich nicht gegenseitig */
@@ -127,13 +127,15 @@ void main(){
   if (d > 0.0) discard;
 #endif
   float u = vP.x / max(1.0, vS.x);
-  vec3 hi = mix(c1, vec3(1.0), blk > 0.5 ? 0.08 : 0.32);
+  vec3 hi = mix(c1, vec3(1.0), blk > 0.5 ? 0.08 : 0.22);
   vec3 g = u < 0.46 ? mix(c2, hi, u / 0.46) : mix(hi, c3, (u - 0.46) / 0.54);
   /* Lichtstreifen leicht links, Glanzkante oben */
   float sx = smoothstep(0.20, 0.24, u) * (1.0 - smoothstep(0.34, 0.38, u));
   float sy = smoothstep(0.0, 6.0, vP.y) * (1.0 - smoothstep(vS.y * 0.6, vS.y * 0.7, vP.y));
   g = mix(g, vec3(1.0), (blk > 0.5 ? 0.18 : 0.42) * sx * sy * step(14.0, vS.y));
   g = mix(g, vec3(1.0), (blk > 0.5 ? 0.12 : 0.28) * (1.0 - smoothstep(1.5, 4.0, vP.y)));
+  /* heller Lichtkern in der Mitte, wie ein leuchtender Faden im Glas */
+  g = mix(g, mix(col, vec3(1.0), 0.8), (blk > 0.5 ? 0.25 : 0.45) * exp(-pow((u - 0.5) / 0.16, 2.0)));
   /* lange Noten: ruhiger Lichtstrom im Inneren */
   float flow = 0.5 + 0.5 * sin(vP.y * 0.06 - uTime * 2.2);
   g += col * 0.10 * flow * smoothstep(60.0, 140.0, vS.y) * uFx;
@@ -145,7 +147,7 @@ void main(){
   g = mix(g, blk > 0.5 ? mix(col, vec3(1.0), 0.55) : vec3(1.0), edge * (blk > 0.5 ? 0.6 : 0.55));
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   /* für das Leuchten zählt nur ein Teil des Kerns, sonst überstrahlt die Note ihren Namen */
-  if (uBloom > 0.5) g = col * (0.25 + 0.55 * on * playZone);
+  if (uBloom > 0.5) g = col * (0.45 + 0.55 * on * playZone);
   gl_FragColor = vec4(g * aa, aa);
 }`;
 
@@ -281,7 +283,8 @@ function init(canvas) {
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
   ['grid', 'note', 'label', 'keyW', 'shade', 'keyB', 'line'].forEach((k) => blendPre(M[k].mesh.material));
 
-  /* Leuchten nur aus Noten und Trefferlinie: erst diese allein weich zeichnen, dann zum ganzen Bild dazugeben.
+  /* Beim Addieren wird hell nicht einfach abgeschnitten (sonst wird Orange gelb), sondern im Farbton gehalten.
+     Leuchten nur aus Noten und Trefferlinie: erst diese allein weich zeichnen, dann zum ganzen Bild dazugeben.
      So strahlen die weißen Tasten nicht, und die Notennamen bleiben lesbar. */
   bloomComposer = new EffectComposer(R);
   bloomComposer.renderToScreen = false;
@@ -291,9 +294,9 @@ function init(canvas) {
   composer = new EffectComposer(R);
   composer.addPass(new RenderPass(scene, cam));
   const mixPass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 0.85 } },
+    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; gl_FragColor = vec4(b.rgb + g * uK, 1.0); }'
+    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), clamp((m - 1.0) * 0.25, 0.0, 0.35)); gl_FragColor = vec4(c, 1.0); }'
   }, 'tDiffuse');
   mixPass.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
   M.mix = mixPass;
