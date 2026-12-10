@@ -16,6 +16,7 @@ var F = [
 var CMC = [150, 425];
 /* Stärke der Beuge-Schattierung: Mittel- und Endglied dunkler (dk), heller Knöchel (kn), Schatten gleich hinter dem Knöchel (ks) */
 var B3 = { dk: 0.4, kn: 0.34, ks: 0.28 };
+var KNR = 0;   /* Knöchellinie höher ziehen (Fotopunkte); nur die Referenzhand setzt das beim Zeichnen */
 /* Finger etwas länger: Langfinger +5 %, Daumen +3 % (gleich wie FLEN in app.js) */
 [1.03, 1.05, 1.05, 1.05, 1.05].forEach(function (s, i) { var f = F[i]; f.tip = [f.base[0] + (f.tip[0] - f.base[0]) * s, f.base[1] + (f.tip[1] - f.base[1]) * s]; });
 /* Fingerwurzeln tiefer in die Hand (gleich wie FDB in app.js) */
@@ -121,16 +122,16 @@ function palmGeom(bs, pose) {
   var pk1 = [Bf[0] - ub[0] * dB + nb[0] * (Pw + 4), Bf[1] - ub[1] * dB + nb[1] * (Pw + 4)], wc = [356 + dP * 12, 432];
   var ek = function (t) { return [pk1[0] + (wc[0] - pk1[0]) * Math.sqrt(t), pk1[1] + (wc[1] - pk1[1]) * t]; };
   var palm = [
-    [338, 466], wc, ek(0.62), ek(0.3), pk1, P.at(-0.05, Pw + 1)   /* Handkante gleichmäßig vom Grundgelenk des kleinen Fingers zum Handgelenk, egal wie tief es liegt */
+    [338, 466], wc, ek(0.62), ek(0.3), pk1, P.at(-0.05 + KNR / P.La * 0.8, Pw + 1)   /* Handkante gleichmäßig vom Grundgelenk des kleinen Fingers zum Handgelenk, egal wie tief es liegt */
   ];
   /* Oberkante: Knöchelbogen, über jedem Grundgelenk eine Kuppe, dazwischen die Mulden */
   for (var q = 4; q >= 1; q--) {
-    var Bq = bs[q], top = Bq.at(0.05, 0);
+    var Bq = bs[q], eq = KNR / Bq.La, top = Bq.at(0.05 + eq, 0);
     palm.push(top);
-    if (q > 1) { var Bn = bs[q - 1], m1 = Bq.at(0.02, -WM[Bq.f.n][0] / 2), m2 = Bn.at(0.02, WM[Bn.f.n][0] / 2); palm.push([(m1[0] + m2[0]) / 2, (m1[1] + m2[1]) / 2 + 3]); }
+    if (q > 1) { var Bn = bs[q - 1], en = KNR / Bn.La, m1 = Bq.at(0.02 + eq, -WM[Bq.f.n][0] / 2), m2 = Bn.at(0.02 + en, WM[Bn.f.n][0] / 2); palm.push([(m1[0] + m2[0]) / 2, (m1[1] + m2[1]) / 2 + 3]); }
   }
   palm = palm.concat([
-    I.at(-0.07, -Iw - 2), I.at(-0.3, -Iw * 0.2), T.at(-0.3, Tw * 0.3), T.at(-0.7, 2), T.at(-0.9, -12), [185, 470], [212, 473], [255, 473]
+    I.at(-0.07 + KNR / I.La * 0.8, -Iw - 2), I.at(-0.3, -Iw * 0.2), T.at(-0.3, Tw * 0.3), T.at(-0.7, 2), T.at(-0.9, -12), [185, 470], [212, 473], [255, 473]
   ]);
   /* Schwimmhaut: von der Daumenseite des Zeigefingers in runder Kuhle zur Innenseite des Daumens, tangential an beide */
   var spread = Math.max(0, -tr);
@@ -144,7 +145,10 @@ function palmGeom(bs, pose) {
   return { palm: palm, web: web, cu: cu, out: out, M: M, mid: mid };
 }
 function webPath(c, w) {
-  c.beginPath(); c.moveTo(w.Pi[0], w.Pi[1]);
+  c.beginPath(); webSub(c, w);
+}
+function webSub(c, w) {
+  c.moveTo(w.Pi[0], w.Pi[1]);
   c.bezierCurveTo(w.c1[0], w.c1[1], w.c2[0], w.c2[1], w.Pt[0], w.Pt[1]);
   for (var i = 0; i < w.inner.length; i++) c.lineTo(w.inner[i][0], w.inner[i][1]);
   c.closePath();
@@ -345,6 +349,148 @@ function draw(c, pose, styleName, L, refl, O) {
   c.fillStyle = wf; c.fillRect(-160, fa - 2, 680, 600);
   c.restore();
 }
+/* ---- Referenz-Stil (10.12.2026): so wie die Hände auf Marvins Referenzbildern der Spielansicht (Spezifikation 8.1) ----
+   Gezeichnete Hand von oben mit fast gestreckten Fingern. Dunkle runde Kontur, innen an der Lichtseite ein heller Saum,
+   weiche Verläufe (Knöchel hell, zum Handgelenk dunkler; Licht kommt von links), deutlich in der Handfarbe getönt,
+   dunkle Fugen zwischen den Fingern, unter dem Handgelenk nur zwei dünne Unterarmlinien. Kein Nagel, keine Falten.
+   c: Zielfläche, M und N: Hilfsflächen gleicher Größe (gleiche Verschiebung wie c). Alles in Fotokoordinaten. */
+function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function mulc(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function rgbi(c, a) { return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a + ')'; }
+function hueOf(c) {
+  var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h;
+  if (d < 0.08) return -1;
+  if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+  h *= 60; return h < 0 ? h + 360 : h;
+}
+/* neutrale Haut #E8B394 (Spezifikation), Farbstich je Zone nach den Messwerten der Referenz */
+var SKIN0 = [232, 179, 148];
+function refPalette(col, skin) {
+  var sk = skin || SKIN0, h = hueOf(col);
+  /* warme Handfarben (Rot, Orange, Pink) tönen kräftig wie im Bild; kalte (Grün, Türkis, Blau) nur leicht: die Haut bleibt Haut */
+  var wk = h < 0 ? 0.45 : (h <= 55 || h >= 285) ? 1 : (h < 80 || h > 260) ? 0.62 : 0.38;
+  var t = function (k) { return mixc(sk, col, Math.min(0.9, k * wk)); };
+  /* Pink (rechte Hand im Glut-Thema): Handrücken nur leicht, Finger kräftig getönt (Spezifikation 8.1: 13 bis 26 % bzw. 50 bis 100 %) */
+  if (wk > 0.9 && (h >= 285 || h < 12)) return {
+    knuckle: mixc(t(0.3), [255, 205, 200], 0.2), base: t(0.24), wrist: mulc(t(0.3), 0.93), wrist2: mulc(t(0.4), 0.76),
+    light: mixc(t(0.45), [255, 214, 222], 0.38), shade: mulc(t(0.78), 0.88), finger: t(0.74), tip: mixc(t(0.55), [255, 214, 228], 0.38),
+    line: mixc(mulc(col, 0.3), [40, 10, 22], 0.45), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
+    arm: mixc(t(0.4), [110, 50, 60], 0.5), armFill: mixc(mulc(col, 0.12), [40, 26, 30], 0.7)
+  };
+  return {
+    knuckle: mixc(t(0.3), [255, 214, 150], 0.2), base: t(0.34), wrist: mulc(t(0.42), 0.92), wrist2: mulc(t(0.5), 0.74),
+    light: mixc(t(0.2), [255, 236, 186], 0.55), shade: mulc(t(0.62), 0.8), finger: t(0.46), tip: mixc(t(0.36), [255, 232, 150], 0.48),
+    line: mixc(mulc(col, wk > 0.9 ? 0.4 : 0.3), [40, 12, 16], 0.3), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
+    arm: mixc(t(0.45), [120, 64, 40], 0.45), armFill: mixc(mulc(col, 0.12), [40, 26, 22], 0.7)
+  };
+}
+function drawRef(c, M, N, pose, O) {
+  /* Referenzbild: kräftigere Finger (etwa 0,9 Tastenbreiten) als im Foto; nur beim Zeichnen, der Planer bleibt gleich */
+  var fwm = O.fwm || 1, WM0 = {};
+  if (fwm !== 1) Object.keys(WM).forEach(function (k) { WM0[k] = WM[k]; var m = k === 'thumb' ? 1 + (fwm - 1) * 0.5 : fwm; WM[k] = WM[k].map(function (w) { return w * m; }); });
+  try { return drawRef0(c, M, N, pose, O); } finally { if (fwm !== 1) Object.keys(WM0).forEach(function (k) { WM[k] = WM0[k]; }); }
+}
+/* Handgelenk nach Referenz: kürzerer Handrücken, zum Gelenk schmaler (O.wy Anhebung, O.wt Verjüngung, in Fotopunkten) */
+function wristT(p, O) {
+  var wy = O.wy || 0, wt = O.wt || 0; if (!wy && !wt) return p;
+  var t = Math.max(0, Math.min(1, (p[1] - 400) / 70));
+  return [262 + (p[0] - 262) * (1 - wt * t), p[1] - wy * t];
+}
+function drawRef0(c, M, N, pose, O) {
+  var J0 = JOINTS; JOINTS = false;   /* gestreckte Finger: die sichtbare Länge kürzt den Finger gleichmäßig, ohne Gelenkknicke */
+  KNR = O.kn || 0;
+  var bs = bones(pose), G = palmGeom(bs, pose);
+  JOINTS = J0; KNR = 0;
+  if (O.wy || O.wt) G.palm = G.palm.map(function (p) { return wristT(p, O); });
+  var P = O.pal, ow = O.ow, order = [0, 4, 3, 2, 1], i, j, dev = c.getTransform(), CW = c.canvas.width, CH = c.canvas.height, BIG = CW + CH + 400;
+  /* Licht von links auf dem Bildschirm: bei der rechten Hand ist das die Daumenseite, bei der gespiegelten linken die Kleinfingerseite */
+  var Ls = O.mir ? 1 : -1;   /* Richtung zur Lichtseite in Fotokoordinaten (x) */
+  var shapes = function (x, fn) { order.forEach(function (q) { fingerPath(x, bs[q]); fn(); }); x.beginPath(); spline(x, G.palm, true); x.closePath(); fn(); webPath(x, G.web); fn(); };
+  /* 1) Haut auf M: eine Fläche ohne Nähte, dann Verläufe nur auf der Haut */
+  M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-over'; M.clearRect(0, 0, CW, CH); M.restore();
+  M.save(); M.setTransform(dev);
+  var gv = M.createLinearGradient(0, 205, 0, 476);
+  gv.addColorStop(0, rgbi(P.knuckle, 1)); gv.addColorStop(0.42, rgbi(P.base, 1)); gv.addColorStop(0.86, rgbi(P.wrist, 1)); gv.addColorStop(1, rgbi(P.wrist2, 1));
+  M.fillStyle = gv; shapes(M, function () { M.fill(); });
+  M.globalCompositeOperation = 'source-atop';
+  /* waagerecht: Lichtseite heller, Gegenseite dunkler (etwa 3 Tastenbreiten Übergang) */
+  var xl = Ls > 0 ? 400 : 70, xr = Ls > 0 ? 70 : 400, gh = M.createLinearGradient(xl, 0, xr, 0);
+  gh.addColorStop(0, rgbi(P.light, 0.42)); gh.addColorStop(0.35, rgbi(P.light, 0)); gh.addColorStop(0.68, rgbi(P.shade, 0)); gh.addColorStop(1, rgbi(P.shade, 0.5));
+  M.fillStyle = gh; M.fillRect(-200, -100, 800, 700);
+  /* Handrücken leicht gewölbt: in der Mitte etwas heller */
+  var rb = M.createRadialGradient(262 + Ls * 18, 318, 8, 258, 330, 150); rb.addColorStop(0, rgbi(P.light, 0.22)); rb.addColorStop(0.7, rgbi(P.light, 0)); rb.addColorStop(1, rgbi(P.shade, 0.12));
+  M.fillStyle = rb; M.fillRect(60, 150, 400, 360);
+  /* Finger: kräftiger getönt, zur Kuppe heller, rund wie ein Zylinder (Lichtseite hell, Gegenseite dunkel) */
+  for (i = 0; i < 5; i++) {
+    var b = bs[i], wm = WM[b.f.n][3], R = fbox(b), pr = pose.pr ? pose.pr[i] || 0 : 0;
+    M.save(); fingerPath(M, b); M.clip();
+    var p0 = b.at(i === 0 ? -0.2 : 0.02, 0), p1 = b.at(1, 0), gf = M.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+    gf.addColorStop(0, rgbi(P.finger, 0)); gf.addColorStop(0.3, rgbi(P.finger, 0.5)); gf.addColorStop(0.72, rgbi(P.finger, 0.45)); gf.addColorStop(1, rgbi(P.tip, 0.8 + 0.2 * pr));
+    M.fillStyle = gf; M.fillRect(R[0], R[1], R[2], R[3]);
+    var sl = Ls;   /* nrm zeigt zur Kleinfingerseite (+x im Foto), Ls ebenso */
+    var e0 = b.at(0.5, sl * wm * 0.62), e1 = b.at(0.5, -sl * wm * 0.62), cy = M.createLinearGradient(e0[0], e0[1], e1[0], e1[1]);
+    cy.addColorStop(0, rgbi(P.light, 0.34)); cy.addColorStop(0.28, rgbi(P.light, 0)); cy.addColorStop(0.7, rgbi(P.shade, 0)); cy.addColorStop(1, rgbi(P.shade, 0.42));
+    M.fillStyle = cy; M.fillRect(R[0], R[1], R[2], R[3]);
+    M.restore();
+  }
+  /* Knöchel: angedeutete helle Kuppen (die dunklen Fugen zwischen den Fingern entstehen beim Übereinanderlegen, Schritt 6) */
+  for (i = 1; i < 5; i++) {
+    var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.55, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
+    kg.addColorStop(0, rgbi(P.light, 0.22)); kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+  }
+  M.restore();
+  /* 2) Saum innen: heller Lichtsaum an der Lichtseite, dunklerer Rand an der Gegenseite (Schatten der Umgebung nach innen) */
+  N.save(); N.setTransform(1, 0, 0, 1, 0, 0); N.globalCompositeOperation = 'source-over'; N.clearRect(0, 0, CW, CH); N.fillStyle = '#000'; N.fillRect(0, 0, CW, CH);
+  N.globalCompositeOperation = 'destination-out'; N.drawImage(M.canvas, 0, 0); N.restore();
+  var ld = -Ls;   /* der Saum entsteht an der Lichtseite: die Umgebung dort wird zur Hand hin verschoben */
+  M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-atop';
+  M.shadowColor = rgbi(P.light, 0.95); M.shadowBlur = O.rim; M.shadowOffsetX = BIG + ld * O.rim * 0.7; M.shadowOffsetY = O.rim * 0.25; M.drawImage(N.canvas, -BIG, 0);
+  M.shadowColor = rgbi(P.shade, 0.75); M.shadowBlur = O.rim * 1.7; M.shadowOffsetX = BIG - ld * O.rim * 0.9; M.shadowOffsetY = -O.rim * 0.2; M.drawImage(N.canvas, -BIG, 0);
+  M.restore();
+  /* 3) Unterarm: nur zwei dünne helle Linien mit dunkler Fläche dazwischen, läuft nach unten aus */
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  var wa = wristT([190, 468], O), wb = wristT([334, 466], O), ux = 0.3 * 1, ul = (O.arm || 120) + (O.wy || 0), wa2 = [wa[0] + ux * ul - 6, wa[1] + ul], wb2 = [wb[0] + ux * ul + 8, wb[1] + ul];
+  var af = c.createLinearGradient(0, 455, 0, 470 + ul); af.addColorStop(0, rgbi(P.armFill, 0.9)); af.addColorStop(0.55, rgbi(P.armFill, 0.6)); af.addColorStop(1, rgbi(P.armFill, 0));
+  c.fillStyle = af; c.beginPath(); c.moveTo(wa[0], wa[1] - 14); c.lineTo(wb[0], wb[1] - 14); c.lineTo(wb2[0], wb2[1]); c.lineTo(wa2[0], wa2[1]); c.closePath(); c.fill();
+  var al = c.createLinearGradient(0, 460, 0, 470 + ul); al.addColorStop(0, rgbi(P.arm, 0.95)); al.addColorStop(0.6, rgbi(P.arm, 0.55)); al.addColorStop(1, rgbi(P.arm, 0));
+  var dl = c.createLinearGradient(0, 460, 0, 470 + ul); dl.addColorStop(0, rgbi(P.line, 0.9)); dl.addColorStop(0.6, rgbi(P.line, 0.5)); dl.addColorStop(1, rgbi(P.line, 0));
+  [[wa, wa2], [wb, wb2]].forEach(function (s2) {
+    c.strokeStyle = dl; c.lineWidth = ow * 2.6; c.beginPath(); c.moveTo(s2[0][0], s2[0][1] - 10); c.lineTo(s2[1][0], s2[1][1]); c.stroke();
+    c.strokeStyle = al; c.lineWidth = ow * 1.05; c.beginPath(); c.moveTo(s2[0][0], s2[0][1] - 10); c.lineTo(s2[1][0], s2[1][1]); c.stroke();
+  });
+  c.restore();
+  /* 4) Leuchten in der Handfarbe um die ganze Hand (Schatten der Handform, ohne die Form selbst) */
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (O.glow > 0) {
+    c.shadowColor = rgbi(O.col, O.ga); c.shadowBlur = O.glow; c.shadowOffsetX = BIG; c.drawImage(M.canvas, -BIG, 0);
+    c.shadowColor = rgbi(O.col, O.ga * 0.8); c.shadowBlur = O.glow * 0.35; c.drawImage(M.canvas, -BIG, 0);
+  }
+  c.restore();
+  /* 5) Kontur um die ganze Hand: dicker Strich unter der Haut, die Haut deckt die Innenhälfte */
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = rgbi(P.line, 1); c.lineWidth = ow * 2;
+  shapes(c, function () { c.stroke(); });
+  c.restore();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(M.canvas, 0, 0); c.restore();
+  /* 6) Finger übereinander wie gezeichnet: jeder Finger bekommt seine Kontur außerhalb der Handfläche (dunkle Fuge zum Nachbarn),
+        dann deckt seine eigene Haut die Innenhälfte. Über dem Handrücken keine Linie. */
+  for (var oi = 0; oi < order.length; oi++) {
+    j = order[oi]; var bj = bs[j];
+    c.save();
+    c.beginPath(); c.rect(-600, -400, 1600, 1400); spline(c, G.palm, true); c.closePath(); c.clip('evenodd');
+    c.beginPath(); c.rect(-600, -400, 1600, 1400); webSub(c, G.web); c.clip('evenodd');
+    c.lineJoin = 'round'; c.strokeStyle = rgbi(oi ? P.line : P.line, 1); c.lineWidth = ow * 2; fingerPath(c, bj); c.stroke();
+    c.restore();
+    c.save(); fingerPath(c, bj); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(M.canvas, 0, 0); c.restore();
+  }
+  /* 7) ausblenden (App gibt den Bereich vor: [Beginn, Ende] in Fotopunkten) */
+  if (O.fade) {
+    c.save(); c.globalCompositeOperation = 'destination-out';
+    var fa = O.fade[0], fb = Math.max(O.fade[1], fa + 10), wf = c.createLinearGradient(0, fa, 0, fb);
+    wf.addColorStop(0, 'rgba(0,0,0,0)'); wf.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = wf; c.fillRect(-300, fa, 1100, 900);
+    c.restore();
+  }
+  return { bs: bs, G: G };
+}
 /* Länge und Richtung im Modell (für den Planer) */
-window.KTHand = { B3: B3, draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; } };
+window.KTHand = { B3: B3, draw: draw, drawRef: drawRef, refPalette: refPalette, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; } };
 })();

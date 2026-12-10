@@ -703,7 +703,7 @@ void main(){
 }`;
 const FRAG_KEY3 = `
 uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine;
-uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
 #ifdef MIRROR
@@ -717,8 +717,12 @@ void main(){
     vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.85, vQ.y));          /* Elfenbein #F4F1EC zu #D9D4CC */
     top *= 0.94 + 0.06 * smoothstep(0.0, 0.12, ex);                 /* weiche Kanten */
     top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
-    vec3 front = uW1 * 0.78, sd = uW2 * 0.6;
+    vec3 front = mix(vec3(0.6, 0.41, 0.35), vec3(0.89, 0.85, 0.81), smoothstep(0.55, 1.0, vQ.z)), sd = uW2 * 0.6;   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
     c = top * topF + front * frontF + sd * max(0.0, side);
+    /* Referenz: links leicht warm (#FAD6BA), rechts leicht rosa (#F4D0DF), hinten ein Lichtsaum der Trefferlinie */
+    float sxp = clamp(vX / max(1.0, uW), 0.0, 1.0); vec3 tnt = mix(uLt, uRt, smoothstep(0.38, 0.62, sxp));
+    c = mix(c, mix(tnt, vec3(1.0), 0.3), 0.15 * (topF + frontF));
+    c = mix(c, mix(tnt, vec3(1.0, 0.97, 0.92), 0.55), smoothstep(0.92, 1.0, vQ.y) * 0.8 * topF);
     /* gedrückt: die Taste leuchtet von innen in der Handfarbe, an der Linie am stärksten */
     /* gedrückt: die Taste glüht von innen, hinten an der Linie fast weiß */
     vec3 glow = mix(vCol, vec3(1.0), 0.22 + 0.3 * fl + 0.35 * smoothstep(0.55, 1.0, vQ.y));
@@ -773,7 +777,7 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.22 }, uH: { value: 800 }, uW: { value: 400 },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.16 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
       uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] } };
     this.u = u;
@@ -815,12 +819,13 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
   show(v) { this.w.visible = this.b.visible = this.star.visible = this.kglow.visible = v; this.mw.visible = this.mb.visible = v && this.refl; this.on = v; }
   set(P, nw, nb, act) {
     const u = this.u, kw = P.kw;
-    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * 0.55; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
-    u.uFront.value = P.keyBot + kw * 0.55 * COS; u.uH.value = P.H; u.uW.value = P.W;
+    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * 0.3; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
+    u.uFront.value = P.keyBot + kw * 0.3 * COS; u.uH.value = P.H; u.uW.value = P.W;
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
     c(u.uW0.value, [243, 225, 208]); c(u.uW1.value, [230, 216, 202]); c(u.uW2.value, [223, 208, 195]);   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
+    if (P.L) c(u.uLt.value, P.L); if (P.R) { const r = P.R; c(u.uRt.value, [r[0] * 0.55 + 230 * 0.45, r[1] * 0.55 + 204 * 0.45, r[2] * 0.55 + 255 * 0.45]); }
     c(u.uB0.value, [30, 28, 38]); c(u.uB1.value, [14, 13, 18]); c(u.uB2.value, [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
     u.uAct.value = act.uAct.value; u.uActCol.value = act.uActCol.value; u.uActN.value = act.uActN.value;
     [this.w, this.mw].forEach((m) => { m.geometry.instanceCount = nw; }); [this.b, this.mb].forEach((m) => { m.geometry.instanceCount = nb; });
