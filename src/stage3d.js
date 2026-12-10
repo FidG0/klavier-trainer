@@ -424,7 +424,7 @@ void main(){
   if (uStyle > 3.5) { vec2 qa = abs(c) - hs; float bx = length(max(qa, 0.0)) + min(max(qa.x, qa.y), 0.0); d = max(bx, (abs(c.x) + abs(c.y) - (hs.x + hs.y - min(3.2, hs.x * 0.45))) * 0.7071); }   /* Runde 18 (Prüfer r24, Referenz Thema 5): Kristall mit abgeschrägten Ecken statt runder */
   /* Runde 18 (Prüfer r24, Referenzbilder 4 bis 7: Noten oben fast durchsichtig, unten hell; Teich-Note L 47 oben, 252 an der Unterkante): Lichtverlauf zur Unterkante */
   float ybv = vS.y - vP.y, ftL = max(34.0, min(vS.y * 0.5, 95.0));
-  float ft = (uStyle > 1.5 && uStyle < 2.5) ? 1.0 : (uStyle > 3.5 ? mix(0.28, 1.0, 1.0 - smoothstep(80.0, 135.0, ybv)) * (0.84 + 0.16 * exp(-ybv / 30.0)) : mix(0.26, 1.0, exp(-max(0.0, ybv - 8.0) / ftL)));   /* Runde 19 (eigene Messung Referenz Thema 5: Kristall-Noten gleichmäßig Bernstein #9D5340 über rund 95 pt ab der Unterkante, erst darüber dunkel): Kristall mit hellem Plateau statt stetigem Abfall */
+  float ft = (uStyle > 1.5 && uStyle < 2.5) ? 1.0 : (uStyle > 3.5 ? mix(0.5, 1.0, 1.0 - smoothstep(80.0, 135.0, ybv)) * (0.84 + 0.16 * exp(-ybv / 30.0)) : mix(0.2, 1.0, exp(-max(0.0, ybv - 8.0) / ftL)));   /* Runde 19 (eigene Messung Referenz Thema 5: Kristall-Noten gleichmäßig Bernstein #9D5340 über rund 95 pt ab der Unterkante, erst darüber dunkel): Kristall mit hellem Plateau statt stetigem Abfall */ /* Prüfer r25: oben #3E2622 zu dunkel, Boden 50 % */
   float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, near = vInfo.z;
   vec3 col = vCol;
 #ifdef GLOW
@@ -455,7 +455,7 @@ void main(){
     s = 0.3 * fc.y;
     float sh = clamp(0.35 + 0.75 * (fc.y - 0.5) + 0.6 * fc.z, 0.0, 1.0), lo = smoothstep(0.0, vS.x * 2.5, yb);   /* lo: zur Unterkante hin heller wie im Bild */
     float eg = exp(-fc.x * 7.0);   /* Licht fängt sich an den Schnittkanten jeder Fläche */
-    vec3 face = col * mix(0.36, 1.0, pow(sh, 1.3)) * mix(1.12, 0.86, lo);   /* Runde 19: Flächen von dunklem bis hellem Bernstein, Median Referenz #9D5340 */
+    vec3 face = col * mix(0.34, 0.94, pow(sh, 1.3)) * mix(1.12, 0.86, lo);   /* Runde 19: Flächen von dunklem bis hellem Bernstein, Median Referenz #9D5340 */
     face = mix(face, mix(col, vec3(1.0), 0.15), eg * 0.32);
     face += col * 0.38 * pow(abs(nx), 5.0);   /* die Glaskanten links und rechts leuchten wie im Bild */
     g = mix(g, face * dk, 0.95);
@@ -518,7 +518,7 @@ void main(){
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
   float ftk = max(ft, on * 0.85);   /* klingend leuchtet die ganze Note */
-  g *= ftk; alpha *= mix(uStyle > 3.5 ? 0.38 : 0.6, 1.0, ftk);   /* Runde 19: Kristall oben durchscheinend wie Referenz Thema 5 */
+  if (uStyle > 3.5) { g *= ftk; alpha *= mix(0.38, 1.0, ftk); } else { g *= mix(0.45, 1.0, ftk); alpha *= mix(0.3, 1.0, ftk); }   /* Runde 19: Kristall oben durchscheinend wie Referenz Thema 5; Prüfer r25: lange Mondnacht-Noten oben bräunlich #794D3C, wirken nicht wie Glas: oben mehr Durchsicht statt dunkler Farbe */
   if (ft < 0.999) g = mix(g, mix(col, vec3(1.0), 0.55), exp(-yb / 3.5) * 0.45 * (1.0 - on));   /* heller Kern 6 bis 8 pt an der Unterkante, dort steht der Name im Bild */
   if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone + (uStyle > 3.5 ? 0.1 : 0.34) * exp(-nx * nx * 12.0)) * (1.0 - fog) * (0.35 + 0.65 * smoothstep(2.0, 7.0, vP.y)) * max(ft, on);   /* Runde 18: Bloom folgt dem Lichtverlauf */   /* Runde 17: das obere Ende strahlt kaum in den Bloom, sonst füllt der Schein die Fuge zur Note darüber */   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
@@ -827,20 +827,20 @@ void main(){
   float ray = pow(abs(cos(an * 4.0)), 26.0) * (0.12 + 0.88 * pow(abs(cos(an * 2.0)), 6.0));   /* Runde 17 (Prüfer r23: schräge Strahlen benachbarter Noten kreuzten sich zu einem X und machten an der Linie eine Lichtwand): Schrägstrahlen schwach, senkrecht und waagerecht bleiben */
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
-  float qy = q.y + 0.12, hc = exp(-(q.x * q.x * 70.0 + qy * qy * 20.0)), hh = exp(-(q.x * q.x * 24.0 + qy * qy * 10.0));   /* Runde 18 (Prüfer r24: heller Fleck 400 bis 570 pt² statt 90 bis 180 pt²): Hof 40 % kleiner */
-  /* Runde 18 (Prüfer r24, Referenzbilder 3 und 5, Video): beim frischen Anschlag ein Fächer aus feinen Funkenlinien, 15 bis 25 pt nach oben */
   float hit = clamp((vCol.a - 0.95) / 1.1, 0.0, 1.0), fan = 0.0;
+  float qy = q.y + 0.12, hc = exp(-(q.x * q.x * mix(70.0, 26.0, hit) + qy * qy * mix(20.0, 14.0, hit)))   /* Runde 19 (Prüfer r25, Video: weißglühender Fleck etwa eine Tastenbreite und mehr): beim frischen Anschlag Kern rund 20 pt breit, danach wieder knapp */, hh = exp(-(q.x * q.x * 24.0 + qy * qy * 10.0));   /* Runde 18 (Prüfer r24: heller Fleck 400 bis 570 pt² statt 90 bis 180 pt²): Hof 40 % kleiner */
+  /* Runde 18 (Prüfer r24, Referenzbilder 3 und 5, Video): beim frischen Anschlag ein Fächer aus feinen Funkenlinien, 15 bis 25 pt nach oben */
   if (hit > 0.02) {
     vec2 fp = vec2(q.x * vS.x, -qy * vS.y) * 0.5 / 1.3;   /* in Punkten, y nach oben */
     float sd = floor(uTime * 7.0);
-    for (int i = 0; i < 11; i++) {
-      float fi = float(i), th = (fh1(fi + sd * 1.7) - 0.5) * 1.9, ln = 18.0 + 10.0 * fh1(fi * 3.1 + sd);
+    for (int i = 0; i < 14; i++) {
+      float fi = float(i), th = (fh1(fi + sd * 1.7) - 0.5) * 1.9, ln = 20.0 + 14.0 * fh1(fi * 3.1 + sd);
       vec2 dv = vec2(sin(th), cos(th)); float tt = dot(fp, dv);
       if (tt > 2.0 && tt < ln) { float dd = length(fp - dv * tt); fan += exp(-dd * dd * 1.5) * (1.0 - tt / ln) * (0.5 + 0.5 * fh1(fi + 9.0 + sd)); }
     }
     fan *= hit;
   }   /* Runde 14 (Prüfer r19: heller Hof 43 bis 60 pt statt 22 bis 30 pt): weißer Kern nur noch eine Tastenbreite, Hof etwa zwei Tastenbreiten in voller Notenfarbe */   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
-  vec3 col = mix(vCol.rgb, vec3(1.0), 0.1) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.85 + mix(vCol.rgb, vec3(1.0), 0.6) * fan * 2.4;   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
+  vec3 col = mix(vCol.rgb, vec3(1.0), 0.1) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.85 + mix(vCol.rgb, vec3(1.0), 0.6) * fan * 3.0;   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
 

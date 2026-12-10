@@ -444,17 +444,18 @@ class RigHand {
     this.restP = {}; for (const n in this.B) this.restP[n] = this.B[n].position.clone();
     this.root.matrix.identity(); this.root.updateMatrixWorld(true);
     this.rp = {}; for (const n in this.B) this.rp[n] = new Vector3().setFromMatrixPosition(this.B[n].matrixWorld);
-    this.U = { uRimC: { value: new Color(1, 1, 1) }, uRimK: { value: 0.7 }, uKeyC: { value: new Color(1, 1, 1) }, uPr: { value: 0 } };
+    this.U = { uRimC: { value: new Color(1, 1, 1) }, uRimK: { value: 0.7 }, uKeyC: { value: new Color(1, 1, 1) }, uPr: { value: 0 }, uEdgeM: { value: new Color(0.86, 0.6, 0.4) }, uEdgeK: { value: 0.5 } };
     /* Toon-Haut nach Masterprompt: drei Schattierungsstufen, Hautton mit Farbstich der Notenfarbe, weiches Randlicht, dünne Kontur */
-    const gm3 = new DataTexture(new Uint8Array([150, 150, 150, 255, 196, 196, 196, 255, 232, 232, 232, 255, 255, 255, 255, 255]), 4, 1, RGBAFormat); gm3.minFilter = gm3.magFilter = LinearFilter;   /* weiche Stufen wie im Referenzbild */ gm3.needsUpdate = true;
+    const gm3 = new DataTexture(new Uint8Array([128, 128, 128, 255, 182, 182, 182, 255, 228, 228, 228, 255, 255, 255, 255, 255]), 4, 1, RGBAFormat); gm3.minFilter = gm3.magFilter = LinearFilter;   /* weiche Stufen wie im Referenzbild */ gm3.needsUpdate = true;
     const m = new MeshToonMaterial({ color: 0xe8c9a8, gradientMap: gm3, side: FrontSide, transparent: true, depthWrite: true });   /* nur Außenseite: kein dunkles Inneres an der offenen Handgelenkkante */
     const U = this.U;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPy = position.y;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy; uniform vec3 uRimC; uniform float uRimK; uniform float uPr;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy; uniform vec3 uRimC; uniform float uRimK; uniform float uPr; uniform vec3 uEdgeM; uniform float uEdgeK;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n  { float fe = 1.0 - abs(normalize(vNormal).z); diffuseColor.rgb *= mix(vec3(1.0), uEdgeM, smoothstep(0.3, 0.85, fe) * uEdgeK); }   /* Runde 19: Randtönung vor dem Licht, die Lichtkante bleibt obenauf */')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(normalize(vNormal).z), 2.0); totalEmissiveRadiance += uRimC * (smoothstep(0.35, 0.75, fr) * 0.8 + smoothstep(0.62, 0.9, fr) * 0.55) * uRimK; }   /* Runde 16 (Prüfer r21: hellste 5 % #F0B381 statt #FDDA87): schmale helle Lichtkante außen dazu */')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= 1.0 - smoothstep(0.042, 0.058, vPy);');
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  { float L = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)); gl_FragColor.rgb = max(vec3(0.0), vec3(L) + (gl_FragColor.rgb - vec3(L)) * mix(1.75, 1.05, smoothstep(0.5, 0.85, L))); }   /* Runde 19 (Prüfer r24: Hände flach, Vorlage Licht #FCD199 bis Schatten #C67440): Schattenseite warm und satt statt grau */\n  gl_FragColor.a *= 1.0 - smoothstep(0.042, 0.058, vPy);');
     };
     /* Kontur: dieselbe Haut, nach außen geschoben, nur Rückseiten, dunkles Braun mit etwas Notenfarbe */
     const om = new MeshBasicMaterial({ color: 0x3a2622, side: BackSide, transparent: true, depthWrite: false });
@@ -659,10 +660,11 @@ export class Hands3D {
       const t = o.tint || 0, skin = C3([250, 214, 190]), nc = C3(o.col || [255, 255, 255]);
       const cool = Math.max(0, Math.min(1, ((o.col || [0, 0, 0])[2] - (o.col || [0, 0, 0])[0]) / 160)), ncl = nc.clone().lerp(new Color(1, 1, 1), 0.18 * (1 - cool));
       const pinkish = Math.max(0, Math.min(1, ((o.col || [0, 0, 0])[2] - (o.col || [0, 0, 0])[1]) / 90));   /* Pink braucht mehr Anteil, sonst wirkt es lachsfarben */
-      rg.mat.color.copy(C3([247, 197, 162])).lerp(ncl, o.ghost ? 0.5 : 0.27 + 0.22 * cool + 0.14 * pinkish * (1 - cool));
+      rg.mat.color.copy(C3([250, 204, 150])).lerp(ncl, o.ghost ? 0.5 : 0.27 + 0.22 * cool + 0.14 * pinkish * (1 - cool));
       if (cool > 0.3) { const hsl = {}; rg.mat.color.getHSL(hsl); rg.mat.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.05), hsl.l); }   /* blaue Hände: Farbe statt Grau */   /* kühle Notenfarben brauchen mehr Anteil, sonst wird die Haut grau */   /* Ausgabe der Bühne ist ohne Umrechnung: Farben direkt, sonst wirken sie zu satt */   /* Hautton #E8C9A8 mit Farbstich der Notenfarbe (Masterprompt 9, Referenzbild) */
       rg.omat.color.copy(C3([92, 36, 18])).lerp(nc, 0.12); rg.omat.opacity = (o.alpha == null ? 1 : o.alpha) * (o.ghost ? 0 : 1); rg.ol.visible = !o.ghost;
-      rg.U.uRimC.value.copy(nc).lerp(new Color(1, 0.97, 0.82), 0.5); rg.U.uRimK.value = (o.ghost ? 0.9 : 0.32) * (o.rim == null ? 1 : Math.max(0.4, o.rim));
+      rg.U.uRimC.value.copy(nc).lerp(new Color(1, 0.97, 0.82), 0.5); rg.U.uRimK.value = (o.ghost ? 0.9 : 0.46) * (o.rim == null ? 1 : Math.max(0.4, o.rim));
+      rg.U.uEdgeM.value.setRGB(0.86, 0.6, 0.4).lerp(new Color(0.62, 0.68, 0.94), cool); rg.U.uEdgeK.value = o.ghost ? 0 : 0.5;   /* Runde 19: zum Rand hin sattes Orangebraun (kühle Hände: sattes Blau) */
       rg.mat.opacity = o.alpha == null ? 1 : o.alpha; rg.mat.depthWrite = !o.ghost; rg.mat.blending = o.ghost ? 2 : 1;
       rg.root.visible = true; rg.used = true;
       h.body.visible = false; h.hull.visible = false; h.glow.visible = false; h.shadow.visible = false; if (h.mirrorG) h.mirrorG.visible = false;

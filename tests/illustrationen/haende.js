@@ -27,8 +27,10 @@ function leuchtWerkstoff(o, arm) {
   m.toneMapped = false;
   const U = { uD: { value: new THREE.Color(o.dunkel) }, uM1: { value: new THREE.Color(o.f1) }, uM2: { value: new THREE.Color(o.f2) },
     uR: { value: new THREE.Color(o.rand) }, uX: { value: new THREE.Vector2(o.x0, o.x1) } };
+  const RR = UEBER.R || [8.0, 1.0, 20.0, 3.6];
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n' + sh.fragmentShader;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vArmY; varying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;')
@@ -46,7 +48,7 @@ function leuchtWerkstoff(o, arm) {
           vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (0.64 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(0.84, 1.14, fz);
           kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, 1.35), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 14.0) * 0.8);
-          vec3 c = kern + rand * (pow(fr, 4.0) * 1.7 + pow(fr, 11.0) * 2.3);
+          vec3 c = kern + rand * (pow(fr, RW0) * RK0 + pow(fr, RW1) * RK1);   /* Runde 19 (Prüfer r25: Hände in Einführung 1 etwa 30 % weicher als die Referenz): schmalerer Schein, hellere scharfe Lichtkante */
           c += mix(mitte, vec3(1.0, 0.97, 0.92), 0.3) * smoothstep(0.85, 1.3, licht) * 0.6 + mix(mitte, vec3(1.0, 0.96, 0.9), 0.5) * pow(fz, 8.0) * 0.55;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
@@ -288,8 +290,12 @@ export async function haende(ebene) {
   [0, 2, 4].forEach((i) => { const t = unter(tR[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0x4f6bff); } });
   [0, 2, 4].forEach((i) => { const t = unter(tL[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0xff7a2f); } });
   /* Nachbartasten glimmen schwächer */
-  for (const t of kb.tasten) if (!getroffen.has(t) && !t.schwarz) {
-    /* übrige Tasten bleiben dunkel */
+  /* Runde 19 (Prüfer r24: Klaviatur wirkte nur 133 pt breit, Referenz Einführung 1 zeigt sie über die volle Breite): die übrigen Tasten schimmern je nach Lage, links Orange, Mitte Violett, rechts Blau */
+  const KG = UEBER.KG || [0.5, 0.05, 0.24];
+  for (const t of kb.tasten) if (!getroffen.has(t)) {
+    const ax = Math.abs(t.x), k = KG[0] * Math.min(1, Math.max(0, (ax - KG[1]) / (KG[2] - KG[1]))) * (t.schwarz ? 0.35 : 1);
+    const m = t.m.material.clone(); const ziel = new THREE.Color(t.x < 0 ? 0xff7a2f : 0x3a70ff);
+    m.emissive = m.emissive.clone().lerp(ziel, k); m.emissiveIntensity = (m.emissiveIntensity || 1); t.m.material = m;
   }
   /* keine Lichtflächen mehr auf den Tasten */
 
@@ -303,7 +309,8 @@ export async function haende(ebene) {
   const cam = new THREE.PerspectiveCamera(K.fov, W / H, 0.01, 20);
   cam.position.set(...K.pos); cam.lookAt(...K.ziel);
   if (ROH) { scene.background = new THREE.Color(0x202030); }
-  nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : 0.55, radius: 0.4, schwelle: 0.95 });
+  const BL = UEBER.B || [0.4, 0.28];
+  nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : BL[0], radius: BL[1], schwelle: 0.95 });   /* Runde 19: Bloom knapper, die Hände bleiben scharf (vorher 0,55 und 0,4) */
   ctx3.comp.render();
   await warten(50);
   /* Lage der Hände auf dem Bild für den weichen Schein */
