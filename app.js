@@ -1232,7 +1232,7 @@ function frame(dt) {
         p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
         if (dtn > lead) return;
         var on = dtn <= 0.01, a0 = on ? 1 : clamp((1 - dtn / lead) * 1.6, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;   /* schneller voll lesbar */
-        a0 = Math.min(1, a0 * 3) * (0.45 + 0.55 * a0);   /* Runde 6 (Prüfer): ein vorgemerkter Name ist nie kaum sichtbar, er wird nur noch heller */
+        a0 = Math.min(1, a0 * 3) * (0.62 + 0.38 * a0);   /* Runde 9 (Prüfer r13: Vorschau-Name kaum lesbar). Runde 6 (Prüfer): ein vorgemerkter Name ist nie kaum sichtbar, er wird nur noch heller */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
         var fs = clamp(kw * 0.6, 8, 12);   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });

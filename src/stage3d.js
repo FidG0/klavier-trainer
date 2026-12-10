@@ -173,10 +173,10 @@ vec3 artLive(vec2 p, vec3 c){
       float cs = L == 0 ? 96.0 : 61.0; vec2 bp = vec2(p.x + t * (L == 0 ? 2.5 : -4.0), p.y - t * (L == 0 ? 3.0 : 5.5)); vec2 bc = floor(bp / cs); float bh = hash(bc + float(L) * 31.0);
       if (bh > (L == 0 ? 0.55 : 0.68)) {   /* Runde 8 (Prüfer r12): Lichtkugeln halb so groß und seltener */
         vec2 o = (0.25 + 0.5 * hash2(bc + 5.0)) * cs; float rad = cs * (L == 0 ? 0.08 + 0.07 * bh : 0.05 + 0.04 * bh), dd = length(bp - bc * cs - o);
-        float disc = smoothstep(rad, rad * 0.72, dd), rim = exp(-pow((dd - rad * 0.86) / (rad * 0.12), 2.0)) * 0.35;
+        float disc = exp(-dd * dd / (rad * rad) * 2.4), rim = 0.0;   /* Runde 9 (Prüfer r13: hartkantig wie Staub auf der Linse): weich auslaufend */
         vec3 bcol = bh > 0.8 ? uSp : (hash(bc + 11.0) > 0.5 ? uL : uR);
         float tw = 0.75 + 0.25 * sin(t * 0.6 + bh * 40.0);
-        c += mix(bcol, vec3(1.0), 0.3) * (disc + rim) * (L == 0 ? 0.16 : 0.12) * tw * smoothstep(0.05, 0.35, v);
+        c += mix(bcol, vec3(1.0, 0.82, 0.6), 0.3) * (disc + rim) * (L == 0 ? 0.2 : 0.15) * tw * smoothstep(0.05, 0.35, v);
       }
     }
     if (uScene > 1.5 && uScene < 2.5) c += vec3(0.15, 0.055, 0.035) * (1.0 - smoothstep(0.0, 0.6, v)) * 0.9;   /* Glut: warmer Nebel oben statt Schwarz (Prüfer r11: #0B0304) */
@@ -187,7 +187,7 @@ vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
-  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.7 + 0.3 * smoothstep(0.6, 0.86, v) : 1.0;   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
+  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 + 0.15 * smoothstep(0.6, 0.86, v) : 1.0;   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
@@ -429,6 +429,7 @@ void main(){
   g += mix(col, vec3(1.0), 0.12) * s * 0.3 * dk;   /* Runde 5: Innenmuster nur noch als feines Schimmern in der Notenfarbe */
   /* Lichtkern: heller Faden in der Mitte */
   g += col * 0.1 * exp(-nx * nx * 9.0);
+  g = mix(g, mix(col, vec3(1.0), 0.55), 0.42 * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte */
   /* unten leuchtet die Note am stärksten (dort steht der Name) */
   float bot = exp(-yb / max(6.0, vS.x * 1.2));
   g = mix(g, mix(col, vec3(1.0), 0.32), bot * 0.55);
@@ -455,7 +456,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
-  if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone) * (1.0 - fog);   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
+  if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone + 0.22 * exp(-nx * nx * 16.0)) * (1.0 - fog);   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   gl_FragColor = vec4(g * aa * alpha, aa * alpha);
 }`;
@@ -488,8 +489,8 @@ void main(){
   float m = 1.0 - smoothstep(-blur, blur, sd);
   float core = exp(-pow(c.x / max(1.0, b.x * 0.55), 2.0));   /* hellere Mitte wie eine nasse Lichtspur */
   float streak = 0.7 + 0.3 * noise(vec2(vScr.x * 0.3, vScr.y * 0.025 - uTime * 0.4));
-  float fade = exp(-t * 1.15) * smoothstep(0.0, 4.0, d);
-  float a = m * fade * streak * (0.4 + 0.2 * core + 0.35 * vOn);   /* Runde 7 (Prüfer r11: gespiegelte Noten kaum zu sehen) */
+  float fade = exp(-t * 0.85) * smoothstep(0.0, 4.0, d);
+  float a = m * fade * streak * (0.55 + 0.3 * core + 0.5 * vOn);   /* Runde 9 (Prüfer r13: Spiegelzone ohne sichtbare Notenspiegelung) */   /* Runde 7 (Prüfer r11: gespiegelte Noten kaum zu sehen) */
   gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.08 + 0.2 * vOn * core) * a, 0.0);
 }`;
 
@@ -745,8 +746,8 @@ void main(){
   float ray = pow(abs(cos(an * 4.0)), 26.0) * (0.5 + 0.5 * pow(abs(cos(an * 2.0)), 6.0));
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
-  float qy = q.y + 0.14, hc = exp(-(q.x * q.x * 30.0 + qy * qy * 9.0)), hh = exp(-(q.x * q.x * 16.0 + qy * qy * 6.0));   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
-  vec3 col = mix(vCol.rgb, vec3(1.0), 0.55) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 2.6 + vCol.rgb * hh * 0.45;   /* Runde 7: ohne Bloom etwas heißer im Kern */
+  float qy = q.y + 0.14, hc = exp(-(q.x * q.x * 20.0 + qy * qy * 7.0)), hh = exp(-(q.x * q.x * 7.0 + qy * qy * 4.0));   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
+  vec3 col = mix(vCol.rgb, vec3(1.0), 0.55) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.7;   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
 
@@ -1042,7 +1043,7 @@ function end(P) {
       B.aCol.array[k] = rgb[0] / 255; B.aCol.array[k + 1] = rgb[1] / 255; B.aCol.array[k + 2] = rgb[2] / 255; B.aCol.array[k + 3] = (0.45 + 0.55 * hit) * (lv >= 2 ? 1 : 0.6);
       const fs = P.kw * (3.0 + 2.6 * hit);
       F.aRect.array[k] = a[0] - fs * 1.3; F.aRect.array[k + 1] = P.keyTop - P.fz * 0.5 - fs * 0.78; F.aRect.array[k + 2] = fs * 2.6; F.aRect.array[k + 3] = fs * 1.56;   /* 1,3-fach, passt zu q * 1.3 im Shader */
-      F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.8 + 0.7 * hit;
+      F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.95 + 0.9 * hit;   /* Runde 9: klingende Töne halten einen hellen Kontakt, der Anschlag blitzt stärker */
       nb++;
     }
     M.beam.u.uTime.value = P.time;

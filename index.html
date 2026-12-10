@@ -1572,6 +1572,7 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 #app{padding-top:max(14px,calc(6px + env(safe-area-inset-top)))!important}   /* Runde 5: Kopf nicht am oberen Rand (Prüfer r8: Vorschaubild 4,5 pt, Soll 13 bis 15 pt) */
 .onb-p[data-p="0"] .onb-txt{margin-bottom:34px!important}   /* Runde 8 (Prüfer r12): Text auf Seite 1 etwa 26 pt tiefer wie im Referenzbild */
 .onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(100px,14vh,186px) + env(safe-area-inset-top))!important}   /* Runde 8 (Prüfer r12): Seite 4 Kopf und Auswahl etwas tiefer */
+#v-prog .vhead{padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:14px;min-height:44px}   /* Runde 8 (Prüfer r12): Titel auf gleicher Höhe wie bei Lieder */
 .onb-scene.onb-map{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important;mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important}   /* Runde 8: "Taste" lag im Auslauf und wirkte grau */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
@@ -2069,7 +2070,7 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
   <h4 id="sg-fx"><span data-i="sparkle"></span>Grafik und Effekte</h4>
   <div class="sgrp">
     <div class="set"><label>Effekt-Bühne<small>Leuchtende Noten, gezeichnete Hände, Bilder je Thema, Funken und Spiegelung. Nur ausschalten, wenn das Handy ruckelt.</small></label><button class="sw" id="t3d" aria-label="Effekt-Bühne"></button></div>
-    <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch: wird sparsamer, wenn das Handy nicht mehr hinterherkommt</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
+    <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch passt sich dem Handy an. Hoch zeigt immer alle Effekte, Sparsam schont den Akku.</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
     <div class="set"><label>Effekte<small>Alle Lichteffekte an der Linie, aus für die ruhigste Ansicht</small></label><button class="sw on" id="tFx" aria-label="Effekte"></button></div>
     <div class="set"><label>Leuchten (Bloom)</label><button class="sw on" id="tBloom" aria-label="Leuchten"></button></div>
     <div class="set"><label>Funken und Partikel</label><button class="sw on" id="tPart" aria-label="Partikel"></button></div>
