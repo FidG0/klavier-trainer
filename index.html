@@ -526,6 +526,18 @@ body.calm .top,body.calm #secbar,body.calm #focus,body.calm .trow,body.calm .tra
 @media (prefers-reduced-motion:reduce){#intro span{animation:none;opacity:0}}
 body.neon .seg,body.neon .pill,body.neon .sp,body.neon .top .acts .ib,body.neon #homebtn,body.neon #tlw{background:rgba(26,18,48,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 body.neon .trow,body.neon .sp button,body.neon .pill{font-variant-numeric:tabular-nums}
+
+/* ===== Bedienung wie auf den Bildern: Abspielknopf als leuchtender Glasring, Tempo als einzelne Chips, Zeitleiste ohne Kasten ===== */
+body.neon .play{animation:none;background:radial-gradient(circle at 50% 40%,rgba(60,36,110,.95),rgba(22,12,48,.95) 70%);color:#fff;
+  box-shadow:0 0 0 2px rgba(var(--acL),.95),0 0 0 6px rgba(var(--ac),.18),0 0 22px rgba(var(--ac),.85),0 0 48px rgba(var(--ac),.45),inset 0 0 22px rgba(var(--ac),.55)}
+body.neon .play svg{filter:drop-shadow(0 0 6px rgba(var(--acL),.9))}
+body.neon .sp{background:transparent;box-shadow:none;gap:6px;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.neon .sp button{background:rgba(26,18,48,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);border-radius:13px;height:42px;color:#E7DDFF;font-weight:500}
+body.neon .sp button.on{background:linear-gradient(180deg,rgba(var(--acD),.95),rgba(var(--acDD),.95));color:#fff;box-shadow:inset 0 0 0 1.5px rgba(var(--acL),.95),0 0 14px rgba(var(--ac),.6)}
+body.neon #tlw{background:transparent!important;box-shadow:none!important}
+body.neon #tl{height:38px}
+body.neon .seg button.on{box-shadow:inset 0 0 0 1.5px rgba(var(--acL),.9),0 0 18px rgba(var(--ac),.55)!important}
+body.neon #fthumb{width:46px;height:46px;flex:0 0 46px;border-radius:12px}
 </style>
 </head>
 <body>

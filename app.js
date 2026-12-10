@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '5.4.1';
+var VERSION = '5.5.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -858,7 +858,8 @@ function rbot(c, x, y, w, h, r) {
 var SPLIT_IN = 9.1, SPLIT_OUT = 8.4, SPLIT_PAD = 3.6;   /* Trennlinie: erst ab 1,3 Oktaven (9,1 weiße Tasten) ohne Töne zwischen den Händen, viel Luft zur Linie */
 var AV = { s: null, w: null, t: -9, shrink: null, split: false, a: {}, b: {}, off: null };
 function fitSeg(st, lo, hi, minW, maxW, t, padL, padR) {
-  lo -= padL == null ? 1.7 : padL; hi += padR == null ? 1.7 : padR;   /* Rand: gut eine Taste Luft links und rechts, damit Hand und Finger nicht am Rand kleben */
+  var nb = ST3.on;   /* neue Bühne: enger am Geschehen wie auf den Bildern */
+  lo -= padL == null ? (nb ? 1.1 : 1.7) : padL; hi += padR == null ? (nb ? 1.1 : 1.7) : padR;   /* Rand: gut eine Taste Luft links und rechts, damit Hand und Finger nicht am Rand kleben */
   maxW = Math.max(maxW, Math.min(maxW * 1.2, hi - lo));   /* lieber etwas kleiner als einen Ton am Rand abschneiden */
   var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
   if (st.s == null) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
@@ -867,9 +868,9 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR) {
     if (hi - lo > nw) ns = ctr - nw / 2;
     st.w = nw; st.s = ns; st.shrink = null;
   } else if (st.w < need - 0.5) { st.w = need; st.s = ctr - need / 2; st.shrink = null;   /* Mindestbreite gestiegen (z. B. Handy gedreht) */
-  } else if (st.w > need * 1.35 + 1) {
+  } else if (st.w > need * (nb ? 1.12 : 1.35) + (nb ? 0.5 : 1)) {
     if (st.shrink == null) st.shrink = t;
-    if (t - st.shrink > 3.5) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
+    if (t - st.shrink > (nb ? 1.8 : 3.5)) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
   } else st.shrink = null;
   st.s = clamp(st.s, 0, TW - st.w);
 }
@@ -878,7 +879,8 @@ function autoView(t) {
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
   var Hc = cv.clientHeight || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
-  var tEnd = t + Math.max(2.4, (S.set.fall || 3) * 1.3);
+  /* neue Bühne: näher dran wie auf den Bildern (breite Noten, große Hände); die Kamera schaut nur auf die nächsten Töne und fährt früh genug mit */
+  var tEnd = ST3.on ? t + Math.max(1.4, (S.set.fall || 3) * 0.62) : t + Math.max(2.4, (S.set.fall || 3) * 1.3);
   function scan(tE) {
     for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= tE; q++) {   /* nur Töne, die gleich auf dem Bildschirm erscheinen: so passt alles mit Rand hinein */
       var n = Nn[q]; if (n.e < t - 0.6) continue; if (one && n.h && n.h !== S.focus) continue;
@@ -1013,7 +1015,7 @@ function frame(dt) {
   }
   var handsOn = S.set.hands;
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail && !document.body.classList.contains('recfull');
-  var keyH = clamp(kw * 4.7, 62, H * (H < 420 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 1.05 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  var keyH = clamp(kw * (tilt0 ? 5.6 : 4.7), 62, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 1.05 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
@@ -1117,7 +1119,7 @@ function frame(dt) {
     var chords = {}, nowAct = {};
     bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
-      var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) * (blk ? 0.82 : 0.7), col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* 70 % der Tastenbreite (Masterprompt 6.1) */
+      var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) * (blk ? 0.9 : 0.86), col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* breite Glasnoten wie auf den Bildern */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
       var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
@@ -1125,7 +1127,7 @@ function frame(dt) {
         /* Name unten in der Note: helle Schrift mit dunkler Kontur in der Handfarbe, bei C mit Oktave */
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1;
         if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(ww * 0.8, 9, 18), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
+        var fs = clamp(ww * 0.78, 10, 24), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
         if (tw > ww + 9) fs = Math.max(8, fs * (ww + 9) / tw);
         if (fs >= 7 && bh >= fs + 4) KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, fs * 0.36), fs, mixc(WHITE, col.rgb, 0.08), 0.97, mixc(col.dark, BLACK, 0.45));
       }
@@ -1249,7 +1251,7 @@ function frame(dt) {
         cx.fillStyle = 'rgba(8,10,14,.86)';
         if (isBlack[m]) { cx.font = '800 ' + clamp(kw * 0.3, 8, 12) + 'px Schibsted, system-ui'; cx.fillText(NAMES[m % 12], lx + Wd(m) / 2, keyTop + bkH - 7); }
         else { cx.font = '800 ' + clamp(kw * 0.42, 10, 18) + 'px Schibsted, system-ui'; cx.fillText(NAMES[m % 12], lx + kw / 2, keyBot - 9); }
-      } else if (!isBlack[m] && m % 12 === 0) {
+      } else if (!isBlack[m] && m % 12 === 0 && !(G3 && handsOn)) {   /* auf der neuen Bühne lägen die Namen über den 3D-Händen */
         cx.fillStyle = 'rgba(30,30,40,.4)'; cx.font = '700 ' + clamp(kw * 0.3, 8, 12) + 'px Schibsted, system-ui'; cx.fillText('C' + (Math.floor(m / 12) - 1), lx + kw / 2, keyBot - 8);
       }
     }
@@ -1889,7 +1891,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     /* Hauttöne: Standard aus dem Masterprompt; die Einstellung „hell“ oder „kräftig“ verschiebt sie */
     var sk0 = S.set.skin && S.set.skin !== 'warm' ? KTHand.STYLES[S.set.skin] : null, sk3 = sk0 ? { light: sk0.light, top: sk0.top, mid: sk0.bot, dark: sk0.dark, nail: sk0.nail } : null;
     var fd3 = [H - 10, H + 2];   /* das Handgelenk blendet die Hand selbst aus (am Modell gemessen), hier nur der Bühnenrand */
-    KTStage3D.hand(hk, pose, M3, { U: U3, col: col, key: col, alpha: alpha, skin: sk3, ow: Math.max(1, Math.min(1.5, kw * 0.055)), fade: fd3, keyY: [ST3.kt - kw * 0.4, keyBot + kw * 0.4] });
+    KTStage3D.hand(hk, pose, M3, { U: U3, col: col, key: col, alpha: alpha, skin: sk3, ow: Math.max(1.4, Math.min(2.4, kw * 0.085)), fade: fd3, keyY: [ST3.kt - kw * 0.4, keyBot + kw * 0.4] });
     /* Geisterhand: 0,6 s vor einem großen Lagenwechsel zeigt eine durchscheinende Hand, wo es hingeht */
     var gh = h.ghost;
     if (gh && gh.a > 0.02) {

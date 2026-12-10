@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Hands3D } from './hands3d.js';
 
 const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 300 };   /* höchstens 300 Funken (Masterprompt 10.2) */
-const GLOW = 14;                       /* Rand um jede Note für ihren Schein, in Pixeln */
+const GLOW = 24;                       /* Rand um jede Note für ihren Schein, in Pixeln */
 const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
 const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
@@ -90,6 +90,22 @@ vec4 shard(vec2 p, vec2 c, float ang, float len, float wid){
   if (t > 0.78) face *= 1.15;
   return vec4(d, face, t, q.x / max(1.0, wid));
 }
+float gMoon = 0.0; vec3 gMoonC = vec3(0.0);
+/* leuchtende Kristallgruppe: Facetten, helle Kanten, Schein (für Kristall und Mondnacht) */
+vec3 crystals(vec2 p, vec3 c, vec2 base, float sc, float seed, float bright, vec3 kc){
+  for (int k = 0; k < 5; k++) {
+    float fk = float(k), h = hash(vec2(fk, seed));
+    float ang = -0.55 + 0.28 * fk + (h - 0.5) * 0.3, len = sc * (0.55 + 0.6 * h) * (k == 2 ? 1.4 : 1.0), wid = len * 0.2;
+    vec4 s = shard(p, base + vec2((fk - 2.0) * sc * 0.16, 0.0), ang, len, wid);
+    if (s.x < 0.0) {
+      vec3 cc = mix(kc * 0.28, kc * 0.95, s.z) * (0.45 + 0.7 * s.y);
+      cc += mix(kc, vec3(1.0), 0.35) * 0.8 * smoothstep(-2.0, 0.0, s.x);   /* helle Kante */
+      cc += mix(kc, vec3(1.0), 0.3) * 0.6 * smoothstep(0.08, 0.0, abs(s.w)) * s.z;   /* leuchtende Ader in der Mitte */
+      c = mix(c, cc * bright, 0.95);
+    } else c += kc * 0.22 * bright * exp(-s.x / (sc * 0.12));
+  }
+  return c;
+}
 vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
@@ -111,7 +127,7 @@ vec3 scene(vec2 p){
       float cr = fbm(q * 2.6 + 4.0), cr2 = fbm(q * 7.0 + 1.3);
       float lum = 0.62 + 0.25 * sph - 0.22 * smoothstep(0.45, 0.7, cr) - 0.08 * cr2;
       vec3 mcol = mix(vec3(0.78, 0.80, 0.95), vec3(1.0, 0.98, 1.0), sph) * lum;
-      c = mix(c, mcol, smoothstep(mr, mr - 1.5, md));
+      gMoon = smoothstep(mr, mr - 1.5, md); gMoonC = mcol * 1.15;
     }
     float cl = fbm(vec2(p.x / uRes.x * 3.0 - t * 0.02, p.y / uKeyTop * 6.0));
     c = mix(c, c * 0.7 + vec3(0.06, 0.05, 0.12), smoothstep(0.55, 0.75, cl) * smoothstep(0.45, 0.15, v) * 0.6);
@@ -127,6 +143,8 @@ vec3 scene(vec2 p){
       c += mix(uSp, vec3(1.0), 0.2) * 0.30 * col0 * smoothstep(0.25, 0.6, sh) * (1.0 - w * 0.6);
       c += uL * 0.10 * exp(-pow((x - 0.12) / 0.08, 2.0)) * smoothstep(0.3, 0.7, sh) + uR * 0.10 * exp(-pow((x - 0.9) / 0.07, 2.0)) * smoothstep(0.3, 0.7, sh);
     }
+    c = crystals(p, c, vec2(uRes.x * 0.07, uKeyTop * 0.70), uRes.x * 0.2, 3.0, 0.8, uUi);
+    c = crystals(p, c, vec2(uRes.x * 0.95, uKeyTop * 0.66), uRes.x * 0.17, 7.0, 0.7, uUi);
     for (int s = 0; s < 2; s++) {
       float dx = s == 0 ? x : 1.0 - x;
       float band = exp(-pow((dx - 0.05 - 0.05 * noise(vec2(v * 3.0 - t * 0.1, float(s) * 5.0))) / 0.06, 2.0)) * smoothstep(0.1, 0.8, v);
@@ -184,7 +202,10 @@ vec3 scene(vec2 p){
     /* Kristall: Kristallgruppen an den Seiten, funkelnde Splitter */
     c = mix(vec3(0.025, 0.02, 0.07), vec3(0.07, 0.04, 0.16), v);
     c += uSp * 0.07 * fbm(vec2(x * asp * 1.5, v * 2.0 + t * 0.03));
-    for (int k = 0; k < 9; k++) {
+    c = crystals(p, c, vec2(-uRes.x * 0.02, uKeyTop * 0.55), uRes.x * 0.32, 11.0, 1.0, uSp);
+    c = crystals(p, c, vec2(uRes.x * 1.02, uKeyTop * 0.48), uRes.x * 0.3, 5.0, 1.0, uSp);
+    c = crystals(p, c, vec2(uRes.x * 0.5, uKeyTop * 0.02), uRes.x * 0.26, 2.0, 0.85, uSp);
+    for (int k = 0; k < 0; k++) {
       float fk = float(k), side = k < 4 ? 0.0 : (k < 8 ? 1.0 : 0.5);
       vec2 base = side < 0.25 ? vec2(-0.02 * uRes.x, uKeyTop * (0.38 + 0.07 * fk)) : (side > 0.75 ? vec2(uRes.x * 1.02, uKeyTop * (0.3 + 0.08 * (fk - 4.0))) : vec2(uRes.x * 0.5, -0.02 * uKeyTop));
       float ang = side < 0.25 ? -1.15 + 0.32 * fk : (side > 0.75 ? 1.15 - 0.32 * (fk - 4.0) : 3.14159);
@@ -203,7 +224,8 @@ vec3 scene(vec2 p){
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
-  return uScene > 0.5 && uScene < 1.5 ? min(c, vec3(0.85)) : min(c, vec3(0.42));
+  float mx = max(c.r, max(c.g, c.b)); if (mx > 0.62) c *= 0.62 / mx;   /* begrenzen, ohne die Farbe auszubleichen */
+  return mix(c, gMoonC, gMoon);
 }
 void main(){
   vec2 p = vP; vec3 c;
@@ -256,11 +278,11 @@ void main(){
   vec3 col = vCol;
 #ifdef GLOW
   if (d <= 0.0) discard;
-  float a = (near + on > 0.0 ? 0.42 + 0.3 * on : 0.2) * exp(-d / 5.5) * uFx;
-  /* kurze Bewegungsspur nach oben */
+  /* kräftiger Schein um jede Note, nah an der Linie und beim Klingen stärker */
+  float a = (0.3 + 0.25 * near + 0.45 * on) * (exp(-d / 3.5) * 0.75 + exp(-d / 10.0) * 0.18) * uFx;
   float above = -c.y - hs.y;
-  if (above > 0.0) a += 0.22 * exp(-above / 8.0) * smoothstep(hs.x, hs.x * 0.2, abs(c.x)) * uFx;
-  gl_FragColor = vec4(col * a, 0.0);
+  if (above > 0.0) a += 0.3 * exp(-above / 10.0) * smoothstep(hs.x, hs.x * 0.15, abs(c.x)) * uFx;   /* Spur nach oben */
+  gl_FragColor = vec4(mix(col, vec3(1.0), 0.08) * a, 0.0);
   return;
 #else
   if (d > 0.0) discard;
@@ -269,55 +291,57 @@ void main(){
   float yb = vS.y - vP.y;                         /* Abstand zur Unterkante */
   float cyl = sqrt(max(0.0, 1.0 - nx * nx));
   float yw = vP.y / max(1.0, vS.x);               /* Höhe in Notenbreiten */
-  float dk = blk > 0.5 ? 0.78 : 1.0;
-  /* farbiges Glas: innen dunkler und durchscheinend, zur Mitte heller */
-  vec3 g = mix(col * 0.28, col * 0.72, cyl) * dk;
-  /* Innenstruktur je Thema */
+  float dk = blk > 0.5 ? 0.85 : 1.0;
+  vec3 hot = mix(col, vec3(1.0), 0.55);           /* heißes Licht in der Notenfarbe */
+  /* farbiges Glas: kräftig gesättigt, zur Mitte heller, durchscheinend */
+  vec3 g = mix(col * 0.55, col * 1.05, cyl) * dk;
+  /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
   float s = 0.0;
   if (uStyle > 3.5) {
-    vec2 fc = facet(vec2(u * 1.6, yw * 0.9) + vec2(vInfo.w * 3.1, 0.0));
-    s = 0.35 * smoothstep(0.08, 0.0, fc.x) + 0.25 * fc.y;
-    g = mix(g, col * (0.45 + 0.55 * fc.y) * dk, 0.55);
+    vec2 fc = facet(vec2(u * 1.7, yw * 0.85) + vec2(vInfo.w * 3.1, 0.0));
+    s = 0.75 * smoothstep(0.07, 0.0, fc.x) + 0.35 * fc.y;
+    g = mix(g, col * (0.55 + 0.75 * fc.y) * dk, 0.6);
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
-    s = 0.55 * smoothstep(0.08, 0.0, abs(w1 - w2));
+    s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.25 * cyl;
   } else if (uStyle > 1.5) {
     float fl = fbm(vec2(u * 3.0, yw * 1.3 + uTime * 1.6));
-    s = 0.7 * smoothstep(0.45, 0.85, fl * (0.6 + 0.5 * cyl));
+    s = 1.0 * smoothstep(0.42, 0.8, fl * (0.6 + 0.5 * cyl));
   } else {
-    float ph = yw * 2.4 - uTime * 1.5 + vInfo.w * 1.7;
-    float x1 = 0.5 + 0.30 * sin(ph), x2 = 0.5 + 0.30 * sin(ph + 3.14159);
-    float k1 = exp(-pow((u - x1) / 0.07, 2.0)) * (0.55 + 0.45 * cos(ph)), k2 = exp(-pow((u - x2) / 0.07, 2.0)) * (0.55 - 0.45 * cos(ph));
-    s = 0.75 * (k1 + k2);
-    s += 0.5 * step(0.985, hash(floor(vP / 3.0) + floor(uTime * 4.0))) * cyl;
+    float ph = yw * 2.2 - uTime * 1.4 + vInfo.w * 1.7;
+    float x1 = 0.5 + 0.32 * sin(ph), x2 = 0.5 + 0.32 * sin(ph + 3.14159), x3 = 0.5 + 0.18 * sin(ph * 1.7 + 1.3);
+    float k1 = exp(-pow((u - x1) / 0.06, 2.0)) * (0.6 + 0.4 * cos(ph)), k2 = exp(-pow((u - x2) / 0.06, 2.0)) * (0.6 - 0.4 * cos(ph));
+    s = 1.0 * (k1 + k2) + 0.35 * exp(-pow((u - x3) / 0.04, 2.0));
+    s += 0.8 * step(0.982, hash(floor(vP / 2.5) + floor(uTime * 5.0))) * cyl;   /* funkelnde Lichtpunkte im Glas */
   }
   s *= uFx > 0.5 ? 1.0 : 0.5;
-  g += mix(col, vec3(1.0), 0.55) * s * dk;
-  /* Lichtkern: senkrechter heller Faden, unten am hellsten */
-  g += mix(col, vec3(1.0), 0.6) * 0.16 * exp(-nx * nx * 9.0);
-  float bot = exp(-yb / max(6.0, vS.x * 1.1));
-  g = mix(g, mix(col, vec3(1.0), 0.32) * dk, bot * 0.6);
-  /* Kante: Glas bricht das Licht am Rand */
-  float edge = 1.0 - smoothstep(0.0, 1.8, -d), rim = 1.0 - smoothstep(0.0, vS.x * 0.24, -d);
-  g += col * rim * 0.45;
-  g = mix(g, mix(col, vec3(1.0), 0.7), edge * 0.9);
-  /* Glanzstreifen links oben */
+  g += hot * s * 0.8 * dk;
+  /* Lichtkern: heller Faden in der Mitte */
+  g += hot * 0.28 * exp(-nx * nx * 7.0);
+  /* unten leuchtet die Note am stärksten (dort steht der Name) */
+  float bot = exp(-yb / max(6.0, vS.x * 1.2));
+  g = mix(g, mix(col, vec3(1.0), 0.45), bot * 0.65);
+  /* Kante: helles Glas bricht das Licht */
+  float edge = 1.0 - smoothstep(0.0, 1.6, -d), rim = 1.0 - smoothstep(0.0, vS.x * 0.22, -d);
+  g += col * rim * 0.6;
+  g = mix(g, mix(col, vec3(1.0), 0.78), edge);
+  /* Glanzstreifen */
   float sx = smoothstep(0.16, 0.2, u) * (1.0 - smoothstep(0.27, 0.31, u)) * smoothstep(0.0, 8.0, vP.y) * (1.0 - smoothstep(vS.y * 0.55, vS.y * 0.7, vP.y));
-  g = mix(g, vec3(1.0), 0.22 * sx * step(14.0, vS.y));
-  /* klingend: der gespielte Teil wird hell */
-  float playZone = 1.0 - smoothstep(0.0, max(10.0, min(vS.y * 0.4, 60.0)), yb);
-  g = mix(g, mix(col, vec3(1.0), 0.72), on * playZone * 0.8);
-  /* Nebel über den nächsten Sekunden: weiter oben liegende Noten treten zurück */
-  float fog = clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0) * 0.55;
+  g = mix(g, vec3(1.0), 0.3 * sx * step(14.0, vS.y));
+  /* klingend: der gespielte Teil glüht fast weiß */
+  float playZone = 1.0 - smoothstep(0.0, max(12.0, min(vS.y * 0.45, 70.0)), yb);
+  g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
+  g += hot * on * 0.25;
+  /* Nebel weit oben */
+  float fog = clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0) * 0.4;
   g *= 1.0 - fog;
-  /* Farbschwach-Modus: links Streifen, rechts Punkte (Hand auch ohne Farbe erkennbar) */
   if (pat > 0.5 && pat < 1.5) g = mix(g, g * 0.55, step(0.5, fract((vP.x + vP.y) / 7.0)) * 0.8);
   if (pat > 1.5) { vec2 dp = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.22, 0.16, length(dp)) * 0.55); }
   float aa = clamp(-d + 0.5, 0.0, 1.0);
-  float alpha = mix(0.86, 1.0, max(edge, max(bot, on * playZone)));
-  if (uBloom > 0.5) g = col * (0.32 + 0.4 * s + 0.4 * edge + 0.6 * on * playZone) * (1.0 - fog);
-  g += (hash(gl_FragCoord.xy) - 0.5) * 0.03;      /* 3 % Rauschen gegen Streifen im Verlauf */
-  g = min(g, vec3(0.97));                         /* weiße Kerne bleiben unter reinem Weiß */
+  /* Glas: Mitte durchscheinend, Rand und unten fest */
+  float alpha = mix(0.78, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
+  if (uBloom > 0.5) g = col * (0.18 + 0.7 * s + 0.6 * edge + 0.35 * bot + 1.1 * on * playZone) * (1.0 - fog);
+  g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   gl_FragColor = vec4(g * aa * alpha, aa * alpha);
 }`;
 
@@ -367,7 +391,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   if (aa <= 0.0) discard;
   /* Leuchten-Durchgang bei schräger Klaviatur: nur gedrückte Tasten strahlen */
-  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.6 : 0.85) * (0.75 + 0.5 * fl); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }
+  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.9 : 1.3) * (0.85 + 0.6 * fl); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }
   float v = vP.y / max(1.0, vS.y), u = vP.x / max(1.0, vS.x);
   vec3 c;
   if (blk < 0.5) {
@@ -430,12 +454,12 @@ void main(){
     float h = (yb - vP.y) / max(1.0, uGlowH * (1.0 + 0.6 * boost) * (0.75 + 0.5 * fl));
     float g = clamp(1.0 - h, 0.0, 1.0); g = g * g;
     vec3 gc = mix(uUi, bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
-    a = 0.42 * g * (1.0 + 1.0 * clamp(boost, 0.0, 1.5)); c = gc * a;
+    a = 0.38 * g * g * (1.0 + 1.4 * clamp(boost, 0.0, 1.5)); c = gc * a;
     c += wc * 0.5 * exp(-(yb - vP.y) / 5.0) * uFx;
   } else {
     float y = (vP.y - yb) / max(1.0, uFz);
     vec3 band = mix(uUi * 0.85, uMid, 1.0 - abs(u - 0.5) * 2.0);
-    band = mix(band, vec3(1.0, 0.94, 1.0), 0.75 * (1.0 - smoothstep(0.0, 0.25, abs(y - 0.5))));
+    band = mix(band, vec3(1.0, 0.96, 1.0), 0.9 * (1.0 - smoothstep(0.0, 0.32, abs(y - 0.5))));
     band += bc * 0.6 + wc * 0.9 * uFx;
     c = band; a = 1.0;
   }
@@ -490,6 +514,30 @@ void main(){
   else a = exp(-pow((r - 0.85) / 0.06, 2.0));                                                         /* Ring auf der Linie */
   a *= vCol.a;
   gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), vKind > 0.5 && vKind < 1.5 ? 0.55 : 0.25) * a, 0.0);
+}`;
+
+/* ---------- Lichtsäulen über klingenden Tasten (wie auf den Bildern) ---------- */
+const VERT_BEAM = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
+const FRAG_BEAM = `
+uniform float uTime;
+varying vec2 vP; varying vec2 vS; varying vec4 vCol;   /* Farbe, Stärke */
+void main(){
+  float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5), h = 1.0 - vP.y / max(1.0, vS.y);
+  float core = exp(-x * x * 40.0), soft = exp(-x * x * 5.0);
+  float fl = 0.85 + 0.15 * sin(uTime * 23.0 + vS.x) * sin(uTime * 7.0 + h * 9.0);
+  float a = (core * 0.85 + soft * 0.12) * pow(1.0 - h, 1.8) * vCol.a * fl;
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), core * 0.45) * a, 0.0);
+}`;
+/* ---------- Lichtstern an der Linie: 8 Strahlen und ein waagerechter Lichtstreif ---------- */
+const VERT_FLARE = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
+const FRAG_FLARE = `
+varying vec2 vP; varying vec2 vS; varying vec4 vCol;
+void main(){
+  vec2 q = (vP - vS * 0.5) / (vS * 0.5); float r = length(q), an = atan(q.y, q.x);
+  float ray = pow(abs(cos(an * 4.0)), 26.0) * (0.5 + 0.5 * pow(abs(cos(an * 2.0)), 6.0));
+  float a = ray * exp(-r * 2.6) * 1.4 + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;
+  a *= vCol.a;
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), 0.55) * a, 0.0);
 }`;
 
 /* ---------- Aufbau ---------- */
@@ -550,6 +598,8 @@ function init(canvas) {
   layer('keyB', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 6);
   const ul = Object.assign({ uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3() }, act);
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
+  layer('beam', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_BEAM, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.3, null, { blending: AdditiveBlending });
+  layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 } }, 8.5, null, { blending: AdditiveBlending });
   layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, {}, 9, null, { blending: AdditiveBlending });
   M.act = act;
 
@@ -557,12 +607,12 @@ function init(canvas) {
   bloomComposer = new EffectComposer(R);
   bloomComposer.renderToScreen = false;
   bloomComposer.addPass(new RenderPass(scene, cam));
-  bloom = new UnrealBloomPass(new Vector2(256, 256), 1.05, 0.55, 0.0);
+  bloom = new UnrealBloomPass(new Vector2(256, 256), 1.1, 0.22, 0.32);   /* nur helle Kerne strahlen: knackig statt neblig */
   bloomComposer.addPass(bloom);
   composer = new EffectComposer(R);
   composer.addPass(new RenderPass(scene, cam));
   const mixPass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.35 } },
+    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.15 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), clamp((m - 1.0) * 0.25, 0.0, 0.35)); gl_FragColor = vec4(c, 1.0); }'
   }, 'tDiffuse');
@@ -727,13 +777,31 @@ function end(P) {
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
   upd(M.keyW, NK.w, ['aRect', 'aK', 'aCol']); upd(M.keyB, NK.b, ['aRect', 'aK', 'aCol']);
   setRect(M.shade, 0, P.keyTop, W, P.keyH * 0.16);
-  const glowH = P.kw * (1.3 + 0.7 * (P.energy == null ? 0.5 : P.energy)), ul = M.line.u;
+  const glowH = P.kw * (0.9 + 0.6 * (P.energy == null ? 0.5 : P.energy)), ul = M.line.u;
   setRect(M.line, 0, P.keyTop - P.fz - glowH, W, glowH + P.fz);
   ul.uTime.value = P.time; ul.uSweep.value = P.time - sweepT; ul.uFz.value = P.fz; ul.uGlowH.value = glowH; ul.uFx.value = P.fx ? 1 : 0; c3(ul.uUi.value, P.ui); c3(ul.uMid.value, P.mid);
   const na = Math.min(16, P.actN || 0), av = M.act.uAct.value, ac = M.act.uActCol.value;
   for (let j = 0; j < na; j++) { const a = P.act[j]; av[j * 4] = a[0]; av[j * 4 + 1] = a[1]; av[j * 4 + 2] = a[2]; av[j * 4 + 3] = a[4] || 0; ac[j * 3] = a[3][0] / 255; ac[j * 3 + 1] = a[3][1] / 255; ac[j * 3 + 2] = a[3][2] / 255; }
   M.act.uActN.value = na;
   stepSparks(dt);
+  /* Lichtsäulen und Lichtsterne an jeder klingenden Taste */
+  {
+    const B = M.beam.A, F = M.flare.A, en = P.energy == null ? 0.6 : P.energy;
+    let nb = 0;
+    for (let j = 0; j < na && lv >= 1; j++) {
+      const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nb * 4;
+      const hit = Math.exp(-age / 0.13);                 /* Blitz halbiert sich nach etwa 0,13 s */
+      const bh = P.keyTop * (0.28 + 0.22 * en) * (1 + 0.4 * hit), bw = P.kw * 1.6;
+      B.aRect.array[k] = a[0] - bw / 2; B.aRect.array[k + 1] = P.keyTop - bh; B.aRect.array[k + 2] = bw; B.aRect.array[k + 3] = bh;
+      B.aCol.array[k] = rgb[0] / 255; B.aCol.array[k + 1] = rgb[1] / 255; B.aCol.array[k + 2] = rgb[2] / 255; B.aCol.array[k + 3] = (0.45 + 0.55 * hit) * (lv >= 2 ? 1 : 0.6);
+      const fs = P.kw * (3.0 + 2.6 * hit);
+      F.aRect.array[k] = a[0] - fs; F.aRect.array[k + 1] = P.keyTop - P.fz * 0.5 - fs * 0.6; F.aRect.array[k + 2] = fs * 2; F.aRect.array[k + 3] = fs * 1.2;
+      F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.8 + 0.7 * hit;
+      nb++;
+    }
+    M.beam.u.uTime.value = P.time;
+    upd(M.beam, nb, ['aRect', 'aCol']); upd(M.flare, nb, ['aRect', 'aCol']);
+  }
   /* an jeder klingenden Taste funkelt es weiter, solange der Ton klingt */
   if (P.fx && dt > 0) for (let j = 0; j < na; j++) {
     const a = P.act[j], rgb = a[3];
@@ -742,6 +810,7 @@ function end(P) {
   }
   const tilt = !!P.tilt;
   if (tilt) hands.deck.set(P, NK.w, NK.b, M.act); else hands.deck.show(false);
+  hands.act(M.act, P.kw);
   hands.end(P);
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2) {
@@ -771,4 +840,4 @@ function rain(rgbA, rgbB, n) { for (let i = 0; i < n; i++) { const c = i % 2 ? r
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { dbg: () => hands, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { dbg: () => hands, dbgM: () => M, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
