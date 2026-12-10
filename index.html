@@ -17,6 +17,12 @@
 <style>
 @font-face{font-family:'Bodoni';src:url(f-display.woff2) format('woff2-variations');font-weight:400 900;font-display:swap}
 @font-face{font-family:'Schibsted';src:url(f-ui.woff2) format('woff2-variations');font-weight:400 900;font-display:swap}
+/* Schriften aus dem Masterprompt (Teil 9.3, frei unter Open Font License): Outfit für Bedienung und Zahlen, Cormorant Garamond für den Songtitel */
+@font-face{font-family:'Outfit';src:url(f-outfit-400.woff2) format('woff2');font-weight:400 500;font-display:swap}
+@font-face{font-family:'Outfit';src:url(f-outfit-600.woff2) format('woff2');font-weight:600 700;font-display:swap}
+@font-face{font-family:'Outfit';src:url(f-outfit-800.woff2) format('woff2');font-weight:800 900;font-display:swap}
+@font-face{font-family:'Cormorant';src:url(f-corm-600.woff2) format('woff2');font-weight:500 700;font-display:swap}
+@font-face{font-family:'Cormorant';src:url(f-corm-600i.woff2) format('woff2');font-weight:500 700;font-style:italic;font-display:swap}
 :root{
   /* Flügel bei Nacht */
   --saal:#15122B;--lack:#211D3E;--lack2:#2B2652;--lack3:#36305F;
@@ -24,7 +30,7 @@
   --filz:#D23A55;--filz2:#B42A44;--mess:#DFBA6C;--mess2:#A88540;
   --rh:#5DB9FF;--lh:#FFA04C;--ok:#57D9A3;--bad:#FF6B7A;
   --line:rgba(246,239,227,.09);--line2:rgba(246,239,227,.16);
-  --serif:'Bodoni',Didot,'Bodoni 72',Georgia,serif;--sans:'Schibsted',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --serif:'Cormorant','Bodoni',Georgia,serif;--sans:'Outfit','Schibsted',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   /* alte Namen, die das Skript noch nutzt */
   --tx:var(--elf);--glass:var(--lack);--L2:var(--lh);--R2:var(--rh);--gold1:var(--mess);--gold2:var(--mess)
 }
@@ -497,12 +503,12 @@ body.neon{background:radial-gradient(120% 60% at 50% 0%,rgba(var(--ac),.10),tran
 body.neon #stagewrap{margin:0 calc(-10px - env(safe-area-inset-right)) 0 calc(-10px - env(safe-area-inset-left));border-radius:0;box-shadow:none;
   -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 100%);mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 100%)}
 body.neon #focus{position:relative;z-index:2;margin-bottom:-14px}
-body.neon #fname{font:italic 600 21px/1.1 Bodoni,Georgia,serif;letter-spacing:.2px;color:#F6F0FF;text-shadow:0 0 14px rgba(var(--ac),.35)}
+body.neon #fname{font:600 24px/1.05 Cormorant,Bodoni,Georgia,serif;letter-spacing:.3px;color:#F6F0FF;text-shadow:0 0 14px rgba(var(--ac),.35)}
 body.neon .seg,body.neon .pill,body.neon .sp,body.neon .top .acts .ib,body.neon #homebtn{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 body.neon .seg{background:rgba(20,14,44,.55);box-shadow:inset 0 0 0 1px rgba(var(--ac),.22),inset 0 1px 0 rgba(255,255,255,.06)}
-body.neon .seg button{font-family:Bodoni,Georgia,serif;font-size:15.5px;font-weight:600;letter-spacing:.2px}
+body.neon .seg button{font-family:var(--sans);font-size:15px;font-weight:500;letter-spacing:.2px}
 body.neon .trans{padding-bottom:13px}
-body.neon .trans .rb:not(.play){position:relative;width:50px;height:44px;border-radius:15px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(var(--ac),.26),inset 0 1px 0 rgba(255,255,255,.07)}
+body.neon .trans .rb:not(.play){position:relative;width:50px;height:44px;border-radius:15px;background:rgba(26,18,48,.7);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 body.neon .trans .rb.on:not(.play){background:linear-gradient(180deg,rgb(var(--acD)),rgb(var(--acDD)));color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--acL),.8),0 0 14px rgba(var(--ac),.45)}
 body.neon .trans .rb[data-cap]::after{content:attr(data-cap);position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);white-space:nowrap;font:500 10px/1 var(--sans);color:rgba(236,226,255,.62);pointer-events:none}
 body.neon .play{box-shadow:0 0 0 2px rgba(var(--acL),.55),0 0 0 7px rgba(var(--ac),.14),0 0 34px rgba(var(--ac),.55),inset 0 -4px 0 rgba(0,0,0,.18)}
@@ -515,9 +521,11 @@ body.calm .top,body.calm #secbar,body.calm #focus,body.calm .trow,body.calm .tra
 /* Start: der Liedtitel erscheint und zerfällt in Licht */
 #intro{position:absolute;inset:0;display:none;place-items:center;pointer-events:none;z-index:3;padding:0 24px;text-align:center}
 #intro.on{display:grid}
-#intro span{display:inline-block;font:italic 600 clamp(26px,8vw,44px)/1.1 Bodoni,Georgia,serif;color:#fff;text-shadow:0 0 18px rgba(var(--ac),.9),0 0 40px rgba(var(--ac),.5);opacity:0;animation:introL 2.4s cubic-bezier(.3,.1,.3,1) forwards}
+#intro span{display:inline-block;font:600 clamp(28px,9vw,48px)/1.1 Cormorant,Bodoni,Georgia,serif;color:#fff;text-shadow:0 0 18px rgba(var(--ac),.9),0 0 40px rgba(var(--ac),.5);opacity:0;animation:introL 2.4s cubic-bezier(.3,.1,.3,1) forwards}
 @keyframes introL{0%{opacity:0;filter:blur(8px);transform:translateY(8px)}22%{opacity:1;filter:blur(0);transform:none}58%{opacity:1;filter:blur(0);transform:none}100%{opacity:0;filter:blur(10px);transform:translateY(calc(-40px - var(--r) * 50px)) scale(1.25) rotate(calc(var(--r) * 30deg - 15deg))}}
 @media (prefers-reduced-motion:reduce){#intro span{animation:none;opacity:0}}
+body.neon .seg,body.neon .pill,body.neon .sp,body.neon .top .acts .ib,body.neon #homebtn,body.neon #tlw{background:rgba(26,18,48,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+body.neon .trow,body.neon .sp button,body.neon .pill{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>

@@ -14,7 +14,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Hands3D } from './hands3d.js';
 
-const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 360 };
+const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 300 };   /* höchstens 300 Funken (Masterprompt 10.2) */
 const GLOW = 14;                       /* Rand um jede Note für ihren Schein, in Pixeln */
 const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
@@ -74,7 +74,7 @@ const addv = (V, a, b) => V.replace('varying vec2 vS;', 'varying vec2 vS; ' + a)
 
 /* ---------- Hintergrund-Szenen (Teil 9 des Plans): alles aus Code, höchstens 40 % hell, langsam bewegt ---------- */
 const FRAG_BG = `
-uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uScene, uEnergy;
+uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uScene, uEnergy, uFloor, uRefl;
 uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
 varying vec2 vP; varying vec2 vS;
@@ -220,10 +220,11 @@ void main(){
       if (j >= uActN) break;
       float dx = (p.x - uAct[j].x) / max(1.0, uAct[j].y * 0.8);
       float sh = 0.75 + 0.25 * sin(p.y * 0.35 - uTime * 3.0 + float(j));
-      c += uActCol[j] * 0.30 * exp(-dx * dx) * exp(-d / 40.0) * sh * uFx * clamp(uAct[j].z, 0.0, 1.0);
+      c += uActCol[j] * 0.30 * exp(-dx * dx) * exp(-d / 40.0) * sh * uRefl * clamp(uAct[j].z, 0.0, 1.0);
     }
-    if (d < 1.5) c = mix(c, mix(uUi, vec3(1.0), 0.35), 0.9);
+    if (d < 1.5 && uFloor < 0.5) c = mix(c, mix(uUi, vec3(1.0), 0.35), 0.9);
   }
+  c += (hash(p) - 0.5) * 0.03 * 0.4;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -249,13 +250,16 @@ vec2 facet(vec2 p){
 }
 void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
-  float r = min(10.0, vS.x * 0.42);
+  float r = vS.x * 0.2;                         /* Eckenradius 20 % der Breite */
   float d = sdRound(c, hs, r);
   float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, near = vInfo.z;
   vec3 col = vCol;
 #ifdef GLOW
   if (d <= 0.0) discard;
-  float a = (near + on > 0.0 ? 0.36 + 0.34 * on : 0.17) * exp(-d / 5.0) * uFx;
+  float a = (near + on > 0.0 ? 0.42 + 0.3 * on : 0.2) * exp(-d / 5.5) * uFx;
+  /* kurze Bewegungsspur nach oben */
+  float above = -c.y - hs.y;
+  if (above > 0.0) a += 0.22 * exp(-above / 8.0) * smoothstep(hs.x, hs.x * 0.2, abs(c.x)) * uFx;
   gl_FragColor = vec4(col * a, 0.0);
   return;
 #else
@@ -312,6 +316,8 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   float alpha = mix(0.86, 1.0, max(edge, max(bot, on * playZone)));
   if (uBloom > 0.5) g = col * (0.32 + 0.4 * s + 0.4 * edge + 0.6 * on * playZone) * (1.0 - fog);
+  g += (hash(gl_FragCoord.xy) - 0.5) * 0.03;      /* 3 % Rauschen gegen Streifen im Verlauf */
+  g = min(g, vec3(0.97));                         /* weiße Kerne bleiben unter reinem Weiß */
   gl_FragColor = vec4(g * aa * alpha, aa * alpha);
 }`;
 
@@ -345,7 +351,7 @@ void main(){
 /* ---------- Tasten: Elfenbein und Klavierlack, gedrückt sinkt die Taste ein ---------- */
 const VERT_KEY = addv(VERT_RECT, 'attribute vec4 aK; attribute vec3 aCol; varying vec4 vK; varying vec3 vCol;', 'vK = aK; vCol = aCol;');
 const FRAG_KEY = `
-uniform vec3 uW0, uW1, uW2, uW3, uB0, uB1, uB2; uniform float uTime;
+uniform vec3 uW0, uW1, uW2, uW3, uB0, uB1, uB2; uniform float uTime, uBloom;
 varying vec2 vP; varying vec2 vS; varying vec4 vK; varying vec3 vCol;   /* vK: schwarz, gedrückt, Blitz */
 ${NOISE}
 float sdBot(vec2 p, vec2 s, float r){
@@ -360,6 +366,8 @@ void main(){
   float d = sdBot(vP, vS, r);
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   if (aa <= 0.0) discard;
+  /* Leuchten-Durchgang bei schräger Klaviatur: nur gedrückte Tasten strahlen */
+  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.6 : 0.85) * (0.75 + 0.5 * fl); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }
   float v = vP.y / max(1.0, vS.y), u = vP.x / max(1.0, vS.x);
   vec3 c;
   if (blk < 0.5) {
@@ -476,7 +484,8 @@ varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr;
 void main(){
   float r = length(vQ), a;
   if (vKind < 0.5) a = exp(-vQ.x * vQ.x * 6.0) * (1.0 - smoothstep(0.2, 1.0, abs(vQ.y))) ;          /* Funke mit Spur */
-  else if (vKind < 1.5) a = (exp(-abs(vQ.x) * 14.0) * exp(-abs(vQ.y) * 2.0) + exp(-abs(vQ.y) * 14.0) * exp(-abs(vQ.x) * 2.0)) * 0.9 + exp(-r * r * 10.0) * 0.8;   /* Stern */
+  else if (vKind < 1.5) { float an = atan(vQ.y, vQ.x), ray = pow(abs(cos(an * 4.0)), 18.0) * (0.6 + 0.4 * pow(abs(cos(an * 2.0)), 6.0));
+    a = ray * exp(-r * 2.2) * 1.1 + exp(-r * r * 12.0) * 0.9; }   /* Stern mit 8 Strahlen */
   else if (vKind < 2.5) a = exp(-r * r * 7.0);                                                     /* Lichtpunkt */
   else a = exp(-pow((r - 0.85) / 0.06, 2.0));                                                         /* Ring auf der Linie */
   a *= vCol.a;
@@ -487,7 +496,7 @@ void main(){
 function buildAtlas() {
   const cw = 128, ch = 64, cols = 4, rows = Math.ceil(ATLAS.length / cols), cv = document.createElement('canvas'); cv.width = cw * cols; cv.height = ch * rows;
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
-  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 44px Bodoni, Georgia, serif'; g.lineJoin = 'round';
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 44px Outfit, Schibsted, system-ui';   /* Notennamen kompakt und fett (Masterprompt 9.3) */ g.lineJoin = 'round';
   ATLAS.forEach((n, i) => {
     const x = (i % cols) * cw + cw / 2, y = Math.floor(i / cols) * ch + 48;
     g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#ff0000'; g.lineWidth = 7; g.strokeText(n, x, y);
@@ -523,7 +532,7 @@ function init(canvas) {
 
   const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
   const v3 = () => ({ value: [0, 0, 0] });
-  const ub = Object.assign({ uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 },
+  const ub = Object.assign({ uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
     uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
@@ -535,7 +544,7 @@ function init(canvas) {
   const glowMesh = new Mesh(M.note.g, gm); glowMesh.frustumCulled = false; glowMesh.renderOrder = 1.5; scene.add(glowMesh); M.noteGlow = { mesh: glowMesh };
   layer('arc', CAP.arc, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_ARC, { uPad: { value: 0 } }, 2.5, null, { blending: AdditiveBlending });
   layer('label', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4], ['aOut', 3]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3, labelScene);
-  const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
+  const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uBloom: { value: 0 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
   layer('shade', 1, [['aRect', 4]], VERT_RECT, FRAG_SHADE, { uPad: { value: 0 } }, 5);
   layer('keyB', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 6);
@@ -562,6 +571,7 @@ function init(canvas) {
   composer.addPass(mixPass);
   /* Hände über der Bühne, Notennamen zuletzt */
   hands = new Hands3D(R);
+  hands.deck.link(M.keyW, M.keyB);
   const hp = new RenderPass(hands.scene, hands.cam); hp.clear = false; hp.clearDepth = true; composer.addPass(hp); M.handPass = hp;
   const lp = new RenderPass(labelScene, cam); lp.clear = false; composer.addPass(lp);
   composer.addPass(new OutputPass());
@@ -641,10 +651,11 @@ function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   const sc = Math.max(0.6, Math.min(1.7, kw / 22)), en = e == null ? 0.6 : e, k = big ? 2.2 : 1;
   spawn(x, y, 0, 0, low ? 0.4 : 0.26, kw * (low ? 1.7 : 1.15) * k, 1, rgb, 0);
   spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
-  const n = Math.round((lvl >= 3 ? 14 : lvl === 2 ? 8 : 3) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));
+  /* Glutfunken steigen mit Auftrieb aus der Linie, 30 bis 120 px hoch, verglühen in 0,4 bis 1,2 s (Hoch alle, Mittel die Hälfte, Sparsam ein Viertel) */
+  const n = Math.round(14 * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 2.4 : 1.5), sp = (90 + Math.random() * 220) * sc * (low ? 0.6 : high ? 1.25 : 1) * (big ? 1.5 : 1);
-    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, (low ? 0.5 : 0.3) + Math.random() * 0.5, (high ? 0.8 : 1.1 + Math.random() * 1.4) * sc, 0, rgb, 260);
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 1.6 : 1.0), sp = (40 + Math.random() * 90) * (low ? 0.7 : high ? 1.3 : 1) * (big ? 1.6 : 1);
+    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + Math.random() * 0.8, (high ? 0.9 : 1.1 + Math.random() * 1.2) * sc, 0, rgb, -30);
   }
   if (lvl >= 2) for (let i = 0; i < (lvl >= 3 ? 5 : 2); i++) spawn(x + (Math.random() - 0.5) * kw, y - Math.random() * kw, (Math.random() - 0.5) * 20, -20 - Math.random() * 40, 0.9 + Math.random() * 0.8, (2 + Math.random() * 2.5) * sc, 2, rgb, -10);
 }
@@ -668,8 +679,14 @@ function stepSparks(dt) {
     else if (k === 2) al = Math.sin(f * Math.PI) * 0.9;
     p[j] = SP.x[i]; p[j + 1] = SP.y[i]; p[j + 2] = sz; p[j + 3] = k;
     const spd = Math.hypot(SP.vx[i], SP.vy[i]);
-    v[j] = SP.vx[i]; v[j + 1] = SP.vy[i]; v[j + 2] = k === 0 ? 1 + Math.min(5, spd * 0.012) : 1; v[j + 3] = 0;
-    c[j] = SP.r[i]; c[j + 1] = SP.gg[i]; c[j + 2] = SP.b[i]; c[j + 3] = al;
+    v[j] = SP.vx[i]; v[j + 1] = SP.vy[i]; v[j + 2] = k === 0 ? 1 + Math.min(4, spd * 0.015) : 1; v[j + 3] = 0;
+    if (k === 0) {
+      /* Glut: weiß beim Entstehen, dann Notenfarbe, zum Schluss dunkles Rot */
+      const w0 = Math.max(0, (f - 0.82) / 0.18), r0 = Math.max(0, (0.35 - f) / 0.35);
+      c[j] = SP.r[i] + (1 - SP.r[i]) * w0; c[j + 1] = SP.gg[i] + (1 - SP.gg[i]) * w0; c[j + 2] = SP.b[i] + (1 - SP.b[i]) * w0;
+      c[j] += (0.55 - c[j]) * r0; c[j + 1] += (0.08 - c[j + 1]) * r0; c[j + 2] += (0.06 - c[j + 2]) * r0;
+    } else { c[j] = SP.r[i]; c[j + 1] = SP.gg[i]; c[j + 2] = SP.b[i]; }
+    c[j + 3] = al;
     n++;
   }
   SP.live = n;
@@ -694,7 +711,8 @@ function end(P) {
   let dt = P.time - lastT; lastT = P.time; if (!(dt > 0) || dt > 0.1) dt = dt > 0.1 ? 0.1 : 0;
   const u = M.bg.u;
   setRect(M.bg, 0, 0, W, H);
-  u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = P.time; u.uFx.value = P.fx ? 1 : 0;
+  const lv = P.fx ? (P.fxl || 3) : 0;
+  u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = lv >= 2 ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uRefl.value = lv >= 3 ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
   u.uScene.value = SCENES[P.scene] || 0; u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
@@ -703,7 +721,7 @@ function end(P) {
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']);
-  M.veil.u.uTime.value = P.time; upd(M.veil, N.veil, ['aRect', 'aCol', 'aInfo']);
+  M.veil.u.uTime.value = P.time; upd(M.veil, lv >= 2 ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
   c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]);
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
@@ -716,20 +734,32 @@ function end(P) {
   for (let j = 0; j < na; j++) { const a = P.act[j]; av[j * 4] = a[0]; av[j * 4 + 1] = a[1]; av[j * 4 + 2] = a[2]; av[j * 4 + 3] = a[4] || 0; ac[j * 3] = a[3][0] / 255; ac[j * 3 + 1] = a[3][1] / 255; ac[j * 3 + 2] = a[3][2] / 255; }
   M.act.uActN.value = na;
   stepSparks(dt);
+  /* an jeder klingenden Taste funkelt es weiter, solange der Ton klingt */
+  if (P.fx && dt > 0) for (let j = 0; j < na; j++) {
+    const a = P.act[j], rgb = a[3];
+    if (Math.random() < dt * 7) spawn(a[0] + (Math.random() - 0.5) * P.kw * 0.4, P.keyTop - 1, 0, 0, 0.2, P.kw * (0.7 + Math.random() * 0.4), 1, rgb, 0);
+    if (Math.random() < dt * 10 * (lv >= 3 ? 1 : lv === 2 ? 0.5 : 0.25)) { const an = -Math.PI / 2 + (Math.random() - 0.5) * 0.9, sp = 30 + Math.random() * 80; spawn(a[0] + (Math.random() - 0.5) * P.kw * 0.5, P.keyTop - 1, Math.cos(an) * sp, Math.sin(an) * sp, 0.4 + Math.random() * 0.8, 1 + Math.random(), 0, rgb, -30); }
+  }
+  const tilt = !!P.tilt;
+  if (tilt) hands.deck.set(P, NK.w, NK.b, M.act); else hands.deck.show(false);
   hands.end(P);
   M.handPass.enabled = hands.visible();
-  if (P.fx) {
-    const hide = [M.bg, M.grid, M.keyW, M.shade, M.keyB];
+  if (P.fx && lv >= 2) {
+    const hide = tilt ? [M.bg, M.grid, M.shade] : [M.bg, M.grid, M.keyW, M.shade, M.keyB];
     hide.forEach((L) => { L.mesh.visible = false; });
-    M.note.u.uBloom.value = 1;
+    M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1;
     bloomComposer.render();
     hide.forEach((L) => { L.mesh.visible = true; });
-    M.note.u.uBloom.value = 0;
+    M.note.u.uBloom.value = 0; M.keyW.u.uBloom.value = 0;
+    if (tilt) { M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = false; }
     composer.render();
+    M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = true;
   } else {
+    if (tilt) { M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = false; }
     R.render(scene, cam); R.autoClear = false;
     if (hands.visible()) { R.clearDepth(); R.render(hands.scene, hands.cam); }
     R.render(labelScene, cam); R.autoClear = true;
+    M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = true;
   }
 }
 
@@ -741,4 +771,4 @@ function rain(rgbA, rgbB, n) { for (let i = 0; i < n; i++) { const c = i % 2 ? r
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { dbg: () => hands, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };

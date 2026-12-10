@@ -8,13 +8,19 @@
    Handfarbe des Themas, Notenlicht auf gedrückten Kuppen, Schatten nach Höhe auf den Tasten. */
 import {
   Scene, OrthographicCamera, BufferGeometry, BufferAttribute, Mesh, ShaderMaterial, Group, Matrix4,
-  BackSide, FrontSide, LessDepth
+  BackSide, FrontSide, LessDepth, BoxGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Vector3
 } from 'three';
+
+/* Blick schräg von vorn auf Klaviatur und Hände, wie auf den Bildern (Winkel zur Tastenebene).
+   Die Kamera ist parallel (keine Fluchtpunkte), nur gekippt: so bleibt jede Taste genau unter ihrer Notenspalte.
+   Von vorn gesehen wird alles um seine Höhe mal COS nach oben geschoben; die Tastenfläche selbst liegt dort,
+   wo sie in der Draufsicht lag. Deshalb stimmen Planer, Noten und Tasten weiter Pixel für Pixel. */
+export const TILT = 50 * Math.PI / 180, SIN = Math.sin(TILT), COS = Math.cos(TILT);
 
 const NT = 16;                 /* Punkte rund um einen Finger */
 const NP = 64;                 /* Punkte am Rand der Handfläche */
 const PK = [1.0, 1.0, 0.975, 0.93, 0.86, 0.77, 0.66, 0.54, 0.41, 0.28, 0.14];   /* Ringe der Handfläche von außen nach innen */
-const PZ = [26, 50, 68, 80, 88, 93, 97, 99.5, 101, 102, 102.5];              /* Höhe dieser Ringe (Bildpunkte des Fotos) */
+const PZ = [30, 58, 78, 92, 100, 105, 108, 110, 111, 112, 112.5];              /* Höhe dieser Ringe (Bildpunkte des Fotos) */
 const WR = 7, WT = 20;         /* Handgelenk: Ringe, Punkte rundum */
 const CAPN = 5;
 const TH_W = [30, 50, 64, 70, 64, 58];   /* Daumen: Breite vom Handgelenk bis zum Grundgelenk */
@@ -22,8 +28,9 @@ const TH_W = [30, 50, 64, 70, 64, 58];   /* Daumen: Breite vom Handgelenk bis zu
 const VERT = `
 attribute vec3 aUV;            /* Stelle entlang des Fingers, Lage rundum (1 oben), Gelenk */
 attribute float aF;            /* 0..4 Finger, 5 Handfläche, 6 Handgelenk */
-uniform float uOw, uFlat;
+uniform float uOw, uFlat, uSin, uCos;
 uniform vec2 uSh;              /* Schattenversatz je Höhe */
+uniform vec2 uKeyY;            /* Tastenbereich auf dem Bildschirm (Schatten nur dort) */
 varying vec3 vN; varying vec3 vUV; varying float vF; varying float vY; varying float vZ;
 void main(){
   vec3 p = position;
@@ -36,42 +43,56 @@ void main(){
   vec4 w = modelMatrix * vec4(p, 1.0);
 #ifdef SHADOW
   float h = max(0.0, w.z);
-  w.xy += uSh * h; w.z = -3000.0;
+  vZ = h;
+  w.xy += uSh * h; w.z = 0.35;      /* knapp über den weißen Tasten; gleiche Höhe: kein doppeltes Abdunkeln */
 #endif
-  vN = normalize(mat3(modelMatrix) * normal);
-  vUV = aUV; vF = aF; vY = -w.y; vZ = position.z;
+  vN = normalize(normalMatrix * normal);   /* Blickraum: z zeigt zur Kamera */
+  vUV = aUV; vF = aF; vY = -(w.y * uSin + w.z * uCos);
+#ifndef SHADOW
+  vZ = position.z;
+#endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 const FRAG = `
-uniform vec3 uLightC, uBase, uMid, uShadow, uNail, uRim, uOut, uKey;
+uniform vec3 uLightC, uBase, uMid, uShadow, uNail, uRim, uOut, uKey, uPink; uniform vec2 uKeyY;
 uniform float uPr[5]; uniform float uSEnd[5]; uniform float uPip[5]; uniform float uDip[5];
 uniform vec2 uFade; uniform float uAlpha, uRimK;
 varying vec3 vN; varying vec3 vUV; varying float vF; varying float vY; varying float vZ;
 float band(float d, float t){ float e = max(0.01, fwidth(d) * 1.2); return smoothstep(t - e, t + e, d); }
 void main(){
   float fade = uAlpha * (1.0 - smoothstep(uFade.x, uFade.y, vY));
+#ifdef MIRRORH
+  float mfd = clamp(1.0 - (vY - uKeyY.y) / 90.0, 0.0, 1.0) * step(uKeyY.y, vY);
+  gl_FragColor = vec4(mix(uBase, uRim, 0.25) * 0.3 * fade * mfd * mfd, 0.3 * fade * mfd * mfd);
+  return;
+#endif
 #ifdef SHADOW
-  gl_FragColor = vec4(0.0, 0.0, 0.0, 0.26 * fade);
+  /* 15 % deckend, nahe an der Taste dunkler und schärfer; nur auf der Klaviatur */
+  float onKeys = step(uKeyY.x, vY) * step(vY, uKeyY.y);
+  gl_FragColor = vec4(0.0, 0.0, 0.0, mix(0.34, 0.15, smoothstep(0.0, 30.0, vZ)) * fade * onKeys);
   return;
 #endif
 #ifdef HULL
+  /* am Handgelenk keine Kontur: dort läuft die Hand ins Durchsichtige aus (und von vorn sähe man in die offene Röhre) */
+  if (vF > 5.5) discard;
   gl_FragColor = vec4(uOut * fade, fade);
   return;
 #endif
 #ifdef GLOWH
+  if (vF > 5.5) discard;
   gl_FragColor = vec4(uRim * 0.15 * fade * uRimK, 0.0);
   return;
 #endif
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
-  vec3 L = normalize(vec3(-0.35, 0.5, 0.8));
+  vec3 L = normalize(vec3(-0.42, 0.3, 0.86));   /* Hauptlicht oben vorn links (Masterprompt 9.1) */
   float d = dot(n, L);
   /* drei Hauttöne mit weichen Übergängen (Toon, aber nicht hart wie ein Comic) */
   float soft = vF > 4.5 ? 0.12 : 0.05;
-  vec3 c = mix(uShadow, uMid, smoothstep(0.22 - soft, 0.22 + soft, d));
-  c = mix(c, uBase, smoothstep(0.5 - soft, 0.5 + soft, d));
-  c = mix(c, uLightC, smoothstep(0.84 - soft, 0.84 + soft, d));
+  vec3 c = mix(uShadow, uMid, smoothstep(0.3 - soft, 0.3 + soft, d));
+  c = mix(c, uBase, smoothstep(0.62 - soft, 0.62 + soft, d));
+  c = mix(c, uLightC, smoothstep(0.9 - soft, 0.9 + soft, d));
   int fi = int(vF + 0.5);
   float pr = 0.0, sEnd = 1.0, pip = 0.5, dip = 0.75;
   for (int i = 0; i < 5; i++) if (i == fi) { pr = uPr[i]; sEnd = uSEnd[i]; pip = uPip[i]; dip = uDip[i]; }
@@ -89,12 +110,15 @@ void main(){
       float cr = max(exp(-pow((s - pip) / 0.012, 2.0)), 0.7 * exp(-pow((s - dip) / 0.01, 2.0)));
       c = mix(c, uShadow, cr * smoothstep(0.45, 0.85, top) * 0.55);
     }
+    /* warmes Rosa in den Kuppen und auf den Knöcheln (Masterprompt 5.1) */
+    c = mix(c, c * uPink, smoothstep(sEnd - 0.14, sEnd + 0.02, s) * 0.55);
+    if (fi > 0) c = mix(c, c * uPink, exp(-pow((s - pip) / 0.05, 2.0)) * smoothstep(0.3, 0.9, top) * 0.4);
     /* Notenlicht: die gedrückte Kuppe leuchtet in der Farbe ihrer Taste */
     float tip = smoothstep(sEnd - 0.25, sEnd + 0.05, s);
     c = mix(c, mix(uKey, vec3(1.0), 0.35), pr * tip * 0.45);
   }
   /* Knöchel auf dem Handrücken etwas heller */
-  if (vF > 4.5 && vF < 5.5) c = mix(c, uLightC, smoothstep(98.0, 108.0, vZ) * 0.35);
+  if (vF > 4.5 && vF < 5.5) { float kn = smoothstep(104.0, 114.0, vZ); c = mix(c, uLightC, kn * 0.3); c = mix(c, c * uPink, kn * 0.35); }
   /* Randlicht in der Handfarbe des Themas */
   float fr = 1.0 - clamp(n.z, 0.0, 1.0);
   float rim = smoothstep(0.42, 0.9, fr) * uRimK;
@@ -171,26 +195,30 @@ class HandMesh {
     /* Schein in der Handfarbe um die Kontur (addiert, schreibt keine Tiefe) */
     this.glow = mk({ GLOWH: 1 }, BackSide, 1.5, false); this.glow.material.blending = 2;
     this.group.add(this.shadow, this.glow, this.hull, this.body);
+    /* Spiegelbild der Hand im glänzenden Boden */
+    this.mirror = mk({ MIRRORH: 1 }, FrontSide, -0.5, false); this.mirrorG = new Group(); this.mirrorG.matrixAutoUpdate = false; this.mirrorG.add(this.mirror); H.scene.add(this.mirrorG);
     H.scene.add(this.group);
     this.on = false;
   }
 
   /* Hand aus der Stellung bauen (Koordinaten wie die 2D-Hand: Fotopunkte, y nach unten, z nach oben) */
-  build(pose) {
+  build(pose, U, hb) {
     /* gleiche Stellung wie im letzten Bild: nichts neu bauen */
-    const sig = this.sig || (this.sig = new Float64Array(16));
-    let same = sig[15] === 1 && sig[0] === (pose.thumb || 0);
-    for (let i = 0; i < 5; i++) { if (sig[1 + i] !== pose.d[i] || sig[6 + i] !== pose.k[i]) same = false; }
+    const sig = this.sig || (this.sig = new Float64Array(32));
+    const pv = (i) => (pose.pr ? pose.pr[i] || 0 : 0), bv = (i) => (pose.bk ? pose.bk[i] || 0 : 0);
+    let same = sig[31] === 1 && sig[0] === (pose.thumb || 0) && sig[30] === U && sig[29] === hb;
+    for (let i = 0; i < 5 && same; i++) { if (sig[1 + i] !== pose.d[i] || sig[6 + i] !== pose.k[i] || sig[11 + i] !== pv(i) || sig[16 + i] !== bv(i)) same = false; }
     if (same) return;
-    sig[0] = pose.thumb || 0; for (let i = 0; i < 5; i++) { sig[1 + i] = pose.d[i]; sig[6 + i] = pose.k[i]; } sig[15] = 1;
+    sig[0] = pose.thumb || 0; sig[30] = U; sig[29] = hb; sig[31] = 1;
+    for (let i = 0; i < 5; i++) { sig[1 + i] = pose.d[i]; sig[6 + i] = pose.k[i]; sig[11 + i] = pv(i); sig[16 + i] = bv(i); }
     const KH = window.KTHand, bs = KH.bones(pose), P = this.pos, UV = this.uv;
     for (let f = 0; f < 5; f++) {
       const b = bs[f], fx = b.fx, La = fx.La, fs = this.fs[f], o = f * this.nFin * 3, th = f === 0;
       const sn = this.sn || (this.sn = [0, 0, 0]); for (let q = 0; q < fx.cs.length; q++) sn[q] = Math.sqrt(Math.max(0, 1 - fx.cs[q] * fx.cs[q]));
       const cut = fx.cut, nSeg = cut.length - 1;
-      const zb = th ? 58 : 80;
+      const zb = th ? 62 : 92;
       /* Höhe: jedes gebeugte Glied geht um seine Neigung nach unten */
-      const Z = (s) => {
+      const Z0 = (s) => {
         if (s <= 0) return th ? zb - 8 * Math.max(0, -s) : zb;
         let z = zb;
         for (let q = 1; q <= nSeg; q++) {
@@ -199,6 +227,19 @@ class HandMesh {
           z -= (e - a) * La * sn[q - 1];
         }
         return z - (s - fs.sEnd) * La * sn[nSeg - 1];
+      };
+      /* Kuppe auf die Taste: gedrückt liegt sie auf (schwarze Taste höher), sonst schwebt sie etwas darüber.
+         Die Korrektur wächst vom Grundgelenk zur Spitze, so bleibt die Hand eine Hand. */
+      const prF = pose.pr ? pose.pr[f] || 0 : 0, bkF = pose.bk ? pose.bk[f] || 0 : 0;
+      const zT = fs.capR * 0.78 + bkF * (hb || 0) / (U || 1) + (1 - prF) * (th ? 16 : 24);
+      const ztip = Z0(fs.sEnd), corr = zT - ztip;
+      /* sichtbar gebeugt: das Mittelgelenk bildet einen Bogen (fängt Licht), Mittel- und Endglied gehen steil zur Taste */
+      const pip = b.f.pip, arch = th ? 6 : 16 * (0.6 + 0.4 * prF);
+      const s0 = pip * 0.5;
+      const Z = (s) => {
+        if (s <= 0) return Z0(s);
+        const t = Math.min(1, Math.max(0, (s - s0) / (fs.sEnd - s0))), e = t * t * (3 - 2 * t);
+        return Z0(s) + corr * e + arch * Math.exp(-Math.pow((s - pip) / 0.2, 2));
       };
       const C = (s, o2) => { const d = fx.P(s); o2[0] = b.B[0] + b.u[0] * d; o2[1] = b.B[1] + b.u[1] * d; o2[2] = Z(s); return o2; };
       const CA = this.ca || (this.ca = [0, 0, 0]), CB = this.cb || (this.cb = [0, 0, 0]), CC = this.cc || (this.cc = [0, 0, 0]), TT = this.tt || (this.tt = [0, 0, 0]);
@@ -239,7 +280,8 @@ class HandMesh {
       for (let q = 1; q <= CAPN; q++) {
         const ph = q / CAPN * Math.PI / 2, cr = Math.cos(ph), sr = Math.sin(ph);
         const c = CC; c[0] = ce[0] + te[0] * fs.capR * sr; c[1] = ce[1] + te[1] * fs.capR * sr; c[2] = ce[2] + te[2] * fs.capR * sr;
-        ring(nS + q - 1, c, te, Math.max(0.3, hw0 * cr), Math.max(0.3, hw0 * 0.8 * cr), se + fs.capR / La * sr, 1, 0);
+        const flat = 1 - 0.22 * prF * sr;   /* gedrückt: Kuppe leicht platt */
+        ring(nS + q - 1, c, te, Math.max(0.3, hw0 * cr * (1 + 0.06 * prF)), Math.max(0.3, hw0 * 0.8 * cr * flat), se + fs.capR / La * sr, 1, 0);
       }
     }
     /* Handfläche: Umriss aus der 2D-Hand, mit Schwimmhaut zwischen Daumen und Zeigefinger */
@@ -328,13 +370,16 @@ export class Hands3D {
   constructor(R) {
     this.R = R;
     this.scene = new Scene();
-    this.cam = new OrthographicCamera(0, 1, 0, -1, -5000, 5000);
-    const st = { light: [255, 214, 188], top: [236, 184, 150], mid: [217, 156, 124], dark: [173, 114, 93], nail: [241, 196, 176] };
+    this.cam = new OrthographicCamera(0, 1, 0, -1, -1e5, 1e5);
+    this.cam.position.set(0, 0, 0); this.cam.up.set(0, SIN, COS); this.cam.lookAt(new Vector3(0, COS, -SIN));
+    this.deck = new Deck(this.scene);
+    /* Hauttöne aus dem Masterprompt 5.1: Licht #F6E2C6, Mittelton #E8C9A8, Schatten #C99D80, Kontur #3A2622 */
+    const st = { light: [246, 226, 198], top: [238, 212, 182], mid: [232, 201, 168], dark: [201, 157, 128], nail: [248, 228, 214] };
     this.U = {
       uLightC: v3(st.light), uBase: v3(st.top), uMid: v3(st.mid), uShadow: v3(st.dark), uNail: v3(st.nail),
-      uRim: v3([164, 107, 255]), uOut: v3([58, 38, 34]), uKey: v3([255, 255, 255]),
+      uRim: v3([164, 107, 255]), uOut: v3([58, 38, 34]), uKey: v3([255, 255, 255]), uPink: v3([255, 214, 214]), uKeyY: { value: [0, 1e5] },
       uPr: { value: [0, 0, 0, 0, 0] }, uSEnd: { value: [1, 1, 1, 1, 1] }, uPip: { value: [0.5, 0.5, 0.5, 0.5, 0.5] }, uDip: { value: [0.7, 0.7, 0.7, 0.7, 0.7] },
-      uFade: { value: [1e5, 1e5 + 1] }, uAlpha: { value: 1 }, uRimK: { value: 1 }, uOw: { value: 3 }, uSh: { value: [0, 0] }, uFlat: { value: 0 }
+      uFade: { value: [1e5, 1e5 + 1] }, uAlpha: { value: 1 }, uRimK: { value: 1 }, uOw: { value: 3 }, uSh: { value: [0, 0] }, uFlat: { value: 0 }, uSin: { value: SIN }, uCos: { value: COS }
     };
     this.hands = {};
     this.used = {};
@@ -355,35 +400,191 @@ export class Hands3D {
   }
   begin() { this.used = {}; }
   warm(R) {
-    if (!window.KTHand || !window.KTHand.palmGeom) return;
-    ['L', 'R', 'Lg', 'Rg'].forEach((k) => { const h = this.ensure(k); h.build({ thumb: 0, d: [0, 0, 0, 0, 0], k: [1, 1, 1, 1, 1], pr: [0, 0, 0, 0, 0] }); h.group.visible = true; });
+    this.deck.show(true);
+    this.deck.refl = true; this.deck.show(true);
+    if (window.KTHand && window.KTHand.palmGeom) ['L', 'R', 'Lg', 'Rg'].forEach((k) => { const h = this.ensure(k); h.build({ thumb: 0, d: [0, 0, 0, 0, 0], k: [1, 1, 1, 1, 1], pr: [0, 0, 0, 0, 0] }, 1, 0); h.group.visible = true; h.mirrorG.visible = true; });
     R.compile(this.scene, this.cam);
-    for (const k in this.hands) this.hands[k].group.visible = false;
+    for (const k in this.hands) { this.hands[k].group.visible = false; this.hands[k].mirrorG.visible = false; }
+    this.deck.show(false);
   }
   /* pose wie in der 2D-Hand; m = [a, b, c, d, e, f]: Fotopunkt -> Bildschirm (CSS-Pixel); o: Farben, Ausblenden, Maßstab */
   set(k, pose, m, o) {
     if (!window.KTHand || !window.KTHand.palmGeom) return;
     const h = this.ensure(k);
-    h.build(pose);
     const U = o.U || 1;
-    /* Bildschirm: x nach rechts, y nach unten; Welt: y nach oben, z zur Kamera */
-    this.mat.set(m[0], m[2], 0, m[4], -m[1], -m[3], 0, -m[5], 0, 0, U, 0, 0, 0, 0, 1);
+    h.build(pose, U, this.deck.hb);
+    /* Bildschirm (Draufsicht): x nach rechts, y nach unten. Welt: y nach hinten (gestreckt, damit die gekippte Kamera
+       die Tastenfläche genau dort zeigt, wo sie in der Draufsicht lag), z nach oben */
+    this.mat.set(m[0], m[2], 0, m[4], -m[1] / SIN, -m[3] / SIN, 0, -m[5] / SIN, 0, 0, U, 0, 0, 0, 0, 1);
     h.group.matrix.copy(this.mat); h.group.matrixWorldNeedsUpdate = true;
+    /* Spiegelbild: an der Bodenebene vor den Tasten gespiegelt */
+    const z0 = -this.deck.u.uZw.value * 1.05;
+    this.mflip = this.mflip || new Matrix4();
+    this.mflip.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 2 * z0, 0, 0, 0, 1);
+    h.mirrorG.matrix.multiplyMatrices(this.mflip, this.mat); h.mirrorG.matrixWorldNeedsUpdate = true;
+    h.mirrorG.visible = !!this.deck.refl && o.alpha > 0.5;
     const u = h.U;
     const c3 = (a, c) => { a[0] = c[0] / 255; a[1] = c[1] / 255; a[2] = c[2] / 255; };
     c3(u.uRim.value, o.col); c3(u.uKey.value, o.key || o.col);
-    if (o.skin) { c3(u.uLightC.value, o.skin.light); c3(u.uBase.value, o.skin.top); c3(u.uMid.value, o.skin.bot); c3(u.uShadow.value, o.skin.dark); c3(u.uNail.value, o.skin.nail); }
+    if (o.skin) { c3(u.uLightC.value, o.skin.light); c3(u.uBase.value, o.skin.top); c3(u.uMid.value, o.skin.mid); c3(u.uShadow.value, o.skin.dark); c3(u.uNail.value, o.skin.nail); }
+    if (o.keyY) { u.uKeyY.value[0] = o.keyY[0]; u.uKeyY.value[1] = o.keyY[1]; }
     for (let i = 0; i < 5; i++) u.uPr.value[i] = pose.pr ? pose.pr[i] || 0 : 0;
     u.uFade.value[0] = o.fade ? o.fade[0] : 1e5; u.uFade.value[1] = o.fade ? o.fade[1] : 1e5 + 1;
     u.uAlpha.value = o.alpha == null ? 1 : o.alpha;
     u.uOw.value = (o.ow || 1.6) / U;
     /* Licht von oben links vorn: Schatten fällt nach rechts unten, je höher, desto weiter */
-    u.uSh.value[0] = 0.10; u.uSh.value[1] = -0.30;
+    /* Licht oben vorn links: Schatten fallen nach hinten rechts auf die Tasten */
+    u.uSh.value[0] = 0.18; u.uSh.value[1] = 0.6;
     u.uRimK.value = o.rim == null ? 1 : o.rim;
     h.group.visible = true;
     this.used[k] = true;
   }
-  end() { for (const k in this.hands) if (!this.used[k]) this.hands[k].group.visible = false; }
-  visible() { for (const k in this.used) return true; return false; }
+  end() { for (const k in this.hands) if (!this.used[k]) { this.hands[k].group.visible = false; this.hands[k].mirrorG.visible = false; } }
+  visible() { if (this.deck.on) return true; for (const k in this.used) return true; return false; }
   resize(W, H) { this.cam.left = 0; this.cam.right = W; this.cam.top = 0; this.cam.bottom = -H; this.cam.updateProjectionMatrix(); }
+}
+
+/* ---------- Klaviatur in 3D: Elfenbein und Klavierlack, Tasten kippen beim Drücken vorn nach unten ---------- */
+const VERT_KEY3 = `
+attribute vec4 aRect; attribute vec4 aK; attribute vec3 aCol;
+uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk;
+varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
+void main(){
+  vec3 q = position + 0.5;
+  float blk = aK.x, pr = clamp(aK.y, 0.0, 1.0);
+  float x = aRect.x + q.x * aRect.z;
+  float yb = blk > 0.5 ? uKeyTop + uHb * uC * 0.9 : uKeyTop;      /* hinten (schwarze Tasten etwas vor, damit sie nicht über die Linie ragen) */
+  float yf = aRect.y + aRect.w;                                    /* vorn, Draufsicht */
+  float ytd = mix(yf, yb, q.y);
+  float top = blk > 0.5 ? uHb : 0.0, bot = -uZw;
+  float z = mix(bot, top, q.z) - pr * uDp * (1.0 - q.y);           /* gedrückt: vorn tiefer */
+  vec3 w = vec3(x, -ytd / uS, z);
+#ifdef MIRROR
+  /* Spiegelbild im glänzenden Boden vor der Klaviatur: an der Bodenebene gespiegelt */
+  w.z = -2.0 * uZw * 1.05 - w.z;
+#endif
+  vN = normalize(normalMatrix * normal); vON = normal; vQ = q; vK = aK; vCol = aCol; vX = x;
+  vMy = -(w.y * uS + w.z * uC);
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}`;
+const FRAG_KEY3 = `
+uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA;
+varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
+void main(){
+#ifdef MIRROR
+  if (vMy < uFront) discard;   /* Spiegelbild nur auf dem Boden, nicht hinter den Tasten */
+#endif
+  float blk = vK.x, pr = clamp(vK.y, 0.0, 1.0), fl = vK.z;
+  vec3 c;
+  float topF = step(0.5, vON.z), frontF = step(0.5, -vON.y), side = 1.0 - topF - frontF;
+  float ex = min(vQ.x, 1.0 - vQ.x);                                 /* Abstand zur Seitenkante 0..0,5 */
+  if (blk < 0.5) {
+    vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.85, vQ.y));          /* Elfenbein #F4F1EC zu #D9D4CC */
+    top *= 0.94 + 0.06 * smoothstep(0.0, 0.12, ex);                 /* weiche Kanten */
+    top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
+    vec3 front = uW1 * 0.78, sd = uW2 * 0.6;
+    c = top * topF + front * frontF + sd * max(0.0, side);
+    /* gedrückt: die Taste leuchtet von innen in der Handfarbe, an der Linie am stärksten */
+    vec3 glow = mix(vCol, vec3(1.0), 0.18 + 0.25 * fl);
+    c = mix(c, glow * (0.82 + 0.25 * vQ.y), pr * 0.82 * (topF + 0.7 * frontF));   /* gedrückt 70 bis 90 % in der Handfarbe */
+  } else {
+    c = mix(uB2, uB0, vQ.y) * topF + uB1 * 1.6 * frontF + uB2 * max(0.0, side);
+    /* Klavierlack: schmaler Glanzstreifen vorn und eine Spiegelung der Leuchtlinie hinten */
+    float gl = exp(-pow((vQ.y - 0.16) / 0.05, 2.0)) * smoothstep(0.08, 0.2, ex);
+    c += vec3(0.32) * gl * topF + uLine * 0.25 * smoothstep(0.75, 1.0, vQ.y) * topF;
+    c += vec3(0.12) * (1.0 - smoothstep(0.0, 0.06, ex)) * topF;
+    c = mix(c, mix(vCol, vCol * 0.55, 1.0 - vQ.y), pr * 0.85 * (topF + frontF));
+    c += vCol * pr * 0.25 * topF;
+  }
+  /* Lichthof dezent auf den Nachbartasten, Spiegelstreifen im Lack nimmt die Notenfarben auf */
+  vec3 halo = vec3(0.0);
+  for (int j = 0; j < 16; j++) {
+    if (j >= uActN) break;
+    float dx = (vX - uAct[j].x) / max(1.0, uKw);
+    halo += uActCol[j] * exp(-dx * dx * 0.7) * clamp(uAct[j].z, 0.0, 1.2);
+  }
+  c += halo * (blk < 0.5 ? 0.10 : 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0))) * (topF + 0.5 * frontF) * (1.0 - pr);
+#ifdef MIRROR
+  float fd = clamp(1.0 - (vMy - uFront) / (uKw * 3.2), 0.0, 1.0);
+  gl_FragColor = vec4(c * uMirA * fd * fd, 1.0) * 1.0;
+  gl_FragColor.a = uMirA * fd * fd;
+  gl_FragColor.rgb = c * gl_FragColor.a;
+  return;
+#endif
+  gl_FragColor = vec4(c, 1.0);
+}`;
+/* Kontaktblitz und Stern liegen auf der Taste unter der Fingerkuppe: die Finger davor verdecken sie richtig */
+const VERT_STAR = `
+attribute vec4 aS; attribute vec4 aC;    /* x, Tiefe (Draufsicht), Höhe, Größe | Farbe, Stärke */
+uniform float uS;
+varying vec2 vQ; varying vec4 vC;
+void main(){
+  vec2 q = position.xy * 2.0 - 1.0;
+  vec3 w = vec3(aS.x + q.x * aS.w, -(aS.y) / uS - q.y * aS.w, aS.z);
+  vQ = q; vC = aC;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}`;
+const FRAG_STAR = `
+varying vec2 vQ; varying vec4 vC;
+void main(){
+  float r = length(vQ), an = atan(vQ.y, vQ.x);
+  float ray = pow(abs(cos(an * 4.0)), 22.0) * (0.55 + 0.45 * pow(abs(cos(an * 2.0)), 8.0));
+  float a = (ray * exp(-r * 2.4) * 1.2 + exp(-r * r * 14.0)) * vC.a;
+  gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.5) * a, 0.0);
+}`;
+class Deck {
+  constructor(scene) {
+    this.scene = scene; this.on = false; this.hb = 8;
+    const box = new BoxGeometry(1, 1, 1);
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.28 },
+      uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
+      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] } };
+    this.u = u;
+    const mk = (mirror) => {
+      const g = new InstancedBufferGeometry();
+      g.setIndex(box.index); g.setAttribute('position', box.attributes.position); g.setAttribute('normal', box.attributes.normal);
+      g.instanceCount = 0;
+      const m = new ShaderMaterial({ vertexShader: VERT_KEY3, fragmentShader: FRAG_KEY3, uniforms: u, depthTest: true, depthWrite: !mirror, defines: mirror ? { MIRROR: 1 } : {}, transparent: !!mirror });
+      if (mirror) { m.premultipliedAlpha = true; m.side = 1; }
+      const me = new Mesh(g, m); me.frustumCulled = false; me.renderOrder = mirror ? -1 : 0; me.visible = false; scene.add(me); return me;
+    };
+    this.w = mk(false); this.b = mk(false); this.mw = mk(true); this.mb = mk(true);
+    /* Sterne auf den Tasten */
+    const sg = new InstancedBufferGeometry();
+    sg.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); sg.setIndex([0, 1, 2, 0, 2, 3]);
+    this.sS = new InstancedBufferAttribute(new Float32Array(16 * 4), 4); this.sC = new InstancedBufferAttribute(new Float32Array(16 * 4), 4);
+    sg.setAttribute('aS', this.sS); sg.setAttribute('aC', this.sC); sg.instanceCount = 0;
+    const sm = new ShaderMaterial({ vertexShader: VERT_STAR, fragmentShader: FRAG_STAR, uniforms: { uS: { value: SIN } }, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+    this.star = new Mesh(sg, sm); this.star.frustumCulled = false; this.star.renderOrder = 0.5; this.star.visible = false; scene.add(this.star);
+  }
+  /* die Tasten-Puffer der Bühne mitbenutzen: dieselben Rechtecke, Farben und Druckwerte */
+  link(w, b) {
+    ['aRect', 'aK', 'aCol'].forEach((n) => { [this.w, this.mw].forEach((m) => m.geometry.setAttribute(n, w.A[n])); [this.b, this.mb].forEach((m) => m.geometry.setAttribute(n, b.A[n])); });
+  }
+  show(v) { this.w.visible = this.b.visible = this.star.visible = v; this.mw.visible = this.mb.visible = v && this.refl; this.on = v; }
+  set(P, nw, nb, act) {
+    const u = this.u, kw = P.kw;
+    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * 0.55; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
+    u.uFront.value = P.keyBot + kw * 0.55 * COS;
+    const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
+    /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
+    c(u.uW0.value, [244, 241, 236]); c(u.uW1.value, [226, 221, 213]); c(u.uW2.value, [217, 212, 204]);
+    c(u.uB0.value, [30, 28, 38]); c(u.uB1.value, [14, 13, 18]); c(u.uB2.value, [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
+    u.uAct.value = act.uAct.value; u.uActCol.value = act.uActCol.value; u.uActN.value = act.uActN.value;
+    [this.w, this.mw].forEach((m) => { m.geometry.instanceCount = nw; }); [this.b, this.mb].forEach((m) => { m.geometry.instanceCount = nb; });
+    this.refl = (P.fxl || 0) >= 3 && P.fx;
+    /* Kontaktblitz und Stern unter jeder frisch angeschlagenen Kuppe */
+    let ns = 0; const S = this.sS.array, C = this.sC.array;
+    for (let j = 0; j < Math.min(16, P.actN || 0); j++) {
+      const a = P.act[j], age = a[4] || 0; if (age > 0.6 || !P.fx) continue;
+      const blk = a[5] ? 1 : 0, ytd = blk ? P.keyTop + P.keyH * 0.62 * 0.72 : P.keyTop + P.keyH * 0.8, z = blk ? this.hb + 0.6 : 0.6;
+      const k = ns * 4, st = age < 0.25 ? 1 - age / 0.25 : 0, fl = Math.exp(-age / 0.06);
+      S[k] = a[0]; S[k + 1] = ytd; S[k + 2] = z; S[k + 3] = kw * (0.9 + 0.9 * st + 0.6 * fl);
+      C[k] = a[3][0] / 255; C[k + 1] = a[3][1] / 255; C[k + 2] = a[3][2] / 255; C[k + 3] = Math.max(st, fl) * 1.1;
+      ns++;
+    }
+    this.star.geometry.instanceCount = ns; this.sS.needsUpdate = true; this.sC.needsUpdate = true;
+    this.show(true);
+  }
 }
