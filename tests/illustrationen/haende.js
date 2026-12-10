@@ -42,9 +42,9 @@ function leuchtWerkstoff(o, arm) {
           float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
           float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
           vec3 mitte = mix(uM1, uM2, t);
-          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) + mitte * 0.85 * smoothstep(0.3, 1.0, licht);   /* Runde 14: Hände innen kräftiger (Referenz: neonhell) */
+          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.55, licht)) * (0.72 + 0.4 * smoothstep(0.35, 1.1, licht));   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 9.0));
-          vec3 c = kern + rand * (pow(fr, 2.3) * 2.0 + pow(fr, 8.0) * 1.6);   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante */
+          vec3 c = kern + rand * (pow(fr, 4.5) * 2.2 + pow(fr, 12.0) * 2.4);   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
           gl_FragColor = vec4(c, a);
@@ -156,8 +156,8 @@ function vordergrundMalen(c, lagen) {
   const ctx = c.getContext('2d'), rnd = zufall(777);
   /* weicher additiver Schein in Handfarbe */
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, lagen[0][0], lagen[0][1] + 20, 300, [255, 110, 60], 0.3);
-  leuchte(ctx, lagen[1][0], lagen[1][1] + 20, 300, [70, 110, 255], 0.32);
+  leuchte(ctx, lagen[0][0], lagen[0][1] + 20, 300, [255, 110, 60], 0.12);   /* Runde 15: der große Schein über den Händen machte sie milchig */
+  leuchte(ctx, lagen[1][0], lagen[1][1] + 20, 300, [70, 110, 255], 0.13);
   ctx.restore();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.save(); ctx.translate(PW * 0.505, PH * 0.402); ctx.scale(2.2, 0.5); leuchte(ctx, 0, 0, 130, [190, 120, 255], 0.5); ctx.restore();
@@ -300,7 +300,7 @@ export async function haende(ebene) {
   const cam = new THREE.PerspectiveCamera(K.fov, W / H, 0.01, 20);
   cam.position.set(...K.pos); cam.lookAt(...K.ziel);
   if (ROH) { scene.background = new THREE.Color(0x202030); }
-  nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : 0.7, radius: 0.45, schwelle: 0.92 });
+  nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : 0.55, radius: 0.4, schwelle: 0.95 });
   ctx3.comp.render();
   await warten(50);
   /* Lage der Hände auf dem Bild für den weichen Schein */

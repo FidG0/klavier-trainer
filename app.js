@@ -1231,20 +1231,31 @@ function frame(dt) {
       Object.keys(nameAt).forEach(function (p) {
         p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
         if (dtn > lead) return;
-        var on = dtn <= 0.01, fin = clamp((lead - dtn) / 0.1, 0, 1); if (!on && fin < 0.04) return;
-        var a0 = on ? 1 : fin * (0.72 + 0.28 * clamp(1 - dtn / lead, 0, 1));   /* Runde 14 (Prüfer r19: Plättchen als leere Ringe beim Einblenden): Ring, Fläche und Buchstabe kommen zusammen in 0,1 s, danach nie unter 72 % */
+        var on = dtn <= 0.01, fin = clamp((lead - dtn) / 0.12, 0, 1); if (!on && fin < 0.04) return;
+        var a0 = on ? 1 : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.55 + 0.45 * (1 - (1 - fin) * (1 - fin));   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(kw * 0.64, 8, 12);   /* Runde 13: Versalhöhe näher an 6 pt (Spezifikation) */   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
-        LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
+        var fs = clamp(kw * 0.68, 8, 12);   /* Runde 15 (Prüfer r20: Versalhöhe 5,5 pt, Spezifikation 6 pt) */
+        LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, sc: sc, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
-      var bwOf = function (b) { var w = Math.min(Math.max(b.fs * 0.95, KTStage3D.labelWidth(b.li, b.fs) + 2.4), kw * 0.66); return b.bwMax ? Math.min(w, b.bwMax) : w; };   /* Runde 14 (Prüfer r19: außen 12,5 statt 9 pt): Plättchen innen etwa 8,7 pt, mit Ring gut 10 pt */
-      var bwEff = function (b) { return Math.max(bwOf(b), Math.min(b.bwMax || kw * 0.98, kw * 0.98, KTStage3D.labelWidth(b.li, b.fs) + 3.4)) + 2.6; };   /* sichtbar: Pille plus dunkler Ring, breite Namen wie „Gis“ eingerechnet */   /* Runde 11 (Prüfer r16: Kreise an Nachbartasten stoßen fast aneinander): mit dunklem Ring höchstens 0,85 W */
+      /* Runde 15 (Prüfer r20: Plättchen queroval 13 x 11 pt, in Runde 19 rund): ein Buchstabe sitzt immer in einem Kreis (innen etwa 0,66 Tastenbreiten, Spezifikation 9 pt),
+         nur mehrbuchstabige Namen wie „Gis“ werden zur Pille; wird es eng, schrumpft der Kreis als Ganzes und bleibt rund */
+      var D0 = clamp(kw * 0.66, 8.6, 12);
+      var geo = function (b) {
+        var d = Math.min(D0, b.cap || 99), k = d / D0, fs = b.fs * k, lw = KTStage3D.labelWidth(b.li, fs), w = d, h = d;
+        if (lw + 1.4 > d) {
+          var wm = Math.min(b.cap || 99, b.blk ? kw * 1.35 : kw * 0.98);
+          w = Math.min(lw + 2.6, wm); if (lw + 2.6 > w) fs = Math.max(7.5, fs * (w - 2.6) / lw);
+          if (w < d + 0.8) { w = d; fs = Math.min(fs, b.fs * k * (d - 1.4) / Math.max(1, lw)); }
+        }
+        return { w: w, h: h, fs: fs };
+      };
+      var bwEff = function (b) { return geo(b).w + 2.0; };   /* sichtbar: Fläche plus dunkler Ring */
       LB.sort(function (a, b) { return a.cx - b.cx; });
       LB.forEach(function (b, i) {
         var nb = [LB[i - 1], LB[i + 1]].filter(Boolean);
         /* Oktavzahl nur, wenn daneben Platz ist */
-        if (b.li !== b.li0 && KTStage3D.labelWidth(b.li, b.fs) + 4 > kw * 0.8) b.li = b.li0;   /* Oktavzahl nie hineinquetschen */
-        if (b.li !== b.li0 && nb.some(function (o) { return Math.abs(o.cx - b.cx) < (Math.max(b.fs * 0.95, KTStage3D.labelWidth(b.li, b.fs) + 3.4) + bwOf(o)) / 2 + 1.5; })) b.li = b.li0;
+        if (b.li !== b.li0 && KTStage3D.labelWidth(b.li, b.fs) + 2.6 > kw * 0.8) b.li = b.li0;   /* Oktavzahl nie hineinquetschen */
+        if (b.li !== b.li0 && nb.some(function (o) { return Math.abs(o.cx - b.cx) < (bwEff(b) + bwEff(o)) / 2 + 2; })) b.li = b.li0;
       });
       LB.forEach(function (b, i) {
         /* Name einer schwarzen Taste, der an einen weißen Nachbarn stößt, rückt eine Zeile höher */
@@ -1252,17 +1263,19 @@ function frame(dt) {
         var nb = [LB[i - 1], LB[i + 1]].filter(function (o) { return o && !o.blk; });
         if (nb.some(function (o) { return Math.abs(o.cx - b.cx) < (bwEff(b) + bwEff(o)) / 2 + 1.5; })) b.lift = 1;
       });
-      /* Runde 11 (Prüfer r16: „H C D E“ stoßen aneinander): Nachbarn in derselben Reihe behalten mindestens 1,5 pt Luft zwischen den Ringen, die Kreise werden dafür etwas schmaler */
-      var row0 = LB.filter(function (b) { return !b.lift; });
-      for (var rq = 1; rq < row0.length; rq++) { var ra = row0[rq - 1], rc = row0[rq], rd = rc.cx - ra.cx; if (rd < (bwEff(ra) + bwEff(rc)) / 2 + 1.5) { var mw = Math.max(7.5, rd - 4.1); ra.bwMax = Math.min(ra.bwMax || 99, mw); rc.bwMax = Math.min(rc.bwMax || 99, mw); } }
+      /* Nachbarn in derselben Reihe behalten mindestens 2 pt Luft zwischen den Ringen, die Kreise werden dafür als Ganzes kleiner */
+      [0, 1].forEach(function (lf) {
+        var rw = LB.filter(function (b) { return b.lift === lf; });
+        for (var rq = 1; rq < rw.length; rq++) { var ra = rw[rq - 1], rc = rw[rq], rd = rc.cx - ra.cx; if (rd < (bwEff(ra) + bwEff(rc)) / 2 + 2) { var mw = Math.max(7.2, rd - 4.0); ra.cap = Math.min(ra.cap || 99, mw); rc.cap = Math.min(rc.cap || 99, mw); } }
+      });
       LB.forEach(function (b) {
-        var bw = bwOf(b), fs = b.bwMax ? Math.min(b.fs, Math.max(7, bw / 0.95)) : b.fs, bhh = fs * 0.98, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
-        var lw0 = KTStage3D.labelWidth(li, fs); if (lw0 + 2.4 > bw) { bw = Math.min(b.bwMax || kw * 0.98, kw * 0.98, lw0 + 3.4); if (lw0 + 2.4 > bw) fs = Math.max(7, fs * (bw - 2.4) / lw0); }   /* Runde 10 (Prüfer r14: "Gis" ragte aus der Plakette): Pille breiter, sonst Schrift kleiner */
-        var row = keyTop - bhh - Math.max(10, kw * 0.75) - (b.blk ? bhh * 0.15 : 0) - b.lift * (bhh + 2);
+        var g = geo(b), bw = g.w * b.sc, bhh = g.h * b.sc, fs = g.fs * b.sc, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
+        var rowC = keyTop - D0 * 0.5 - Math.max(10, kw * 0.75) - (b.blk ? D0 * 0.15 : 0) - b.lift * (D0 + 2.5);   /* Mitte der Reihe: fest, auch während das Plättchen aufwächst */
+        var row = rowC - bhh * 0.5;
         /* Runde 14: Reihe gut 10 pt über der Linie, darunter bleibt der weiße Anschlagpunkt sichtbar (Prüfer r19: Plättchen verschwand im Weiß) */
         /* Runde 13 (Prüfer r18: Buchstabe 3,7:1; Spezifikation und Zuschnitt: helles Plättchen #FDFBF6 bzw. #FFD8DC, Buchstabe dunkel in Notenfarbe #B2855D / #7F4A5D): mindestens 4,5:1 */
-        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, mixc(col.rgb, [255, 255, 255], on ? 0.8 : 0.7), (on ? 1 : 0.92) * a0);
-        var lc = mixc(col.rgb, [58, 28, 40], 0.58); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.37, fs, lc, a0, lc);
+        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, mixc(col.rgb, [255, 255, 255], on ? 0.8 : 0.7), (on ? 1 : 0.94) * a0);
+        var lc = mixc(col.rgb, [58, 28, 40], 0.6); KTStage3D.label(li, b.cx, rowC + fs * 0.37, fs, lc, a0, lc);
       });
     }
     if (ST3.lvl >= 2) Object.keys(chords).forEach(function (ck) {
@@ -1897,6 +1910,10 @@ function planHand(hk) {
     if (!n2) { b2.dep = 1e9; b2.arr = 1e9; break; }
     var d2 = Math.abs(n2.P - b2.P), gp = n2.t0 - b2.t1, md = clamp(0.14 + 0.04 * d2, 0.16, 0.5), arr = n2.t0 - 0.03, dep = Math.max(b2.t1 + 0.08, arr - md);
     if (gp < 0.4) { dep = b2.t1 + Math.min(0.1, gp * (d2 < 2.5 ? 0.45 : 0.3)); arr = n2.t0 - 0.015; }   /* schnelle Figur: gleich nach dem Anschlag losgleiten, die ganze Lücke nutzen */
+    /* Runde 15 (Prüfer r20: Hand 25 pt neben der noch klingenden Oktave): erst losfahren, wenn die gehaltenen Töne dieser Lage ausklingen, solange danach Zeit für den Weg bleibt */
+    var endB = 0; b2.ev.forEach(function (e) { e.n.forEach(function (n) { if (n.e > endB) endB = n.e; }); });
+    var mdMin = clamp(0.1 + 0.035 * d2, 0.12, 0.3);
+    if (endB > dep && !(gp < 0.4 && d2 < 2.5)) dep = Math.max(dep, Math.min(endB - 0.03, arr - mdMin));   /* schnelle kleine Figuren gleiten weiter durch die ganze Lücke */
     if (dep > arr - 0.05) dep = arr - 0.05;
     if (dep < b2.t1 + 0.02) dep = Math.min(b2.t1 + 0.02, arr - 0.02);
     b2.dep = dep; b2.arr = Math.max(arr, dep + 0.03);
@@ -3327,7 +3344,9 @@ function renderProg() {
   ks.forEach(function (k) { var t = new Date(k + 'T12:00:00').getTime(); run = prev && t - prev < 1.5 * 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
   W.m.forEach(function (m) { wk += m; if (m > mx) mx = m; });
   var h = Math.floor(tot / 3600), mi = Math.round(tot % 3600 / 60);
-  var bars = ['M', 'D', 'M', 'D', 'F', 'S', 'S'].map(function (lb, i) { var m = W.m[i]; return '<div class="col' + (m >= goal ? ' on' : '') + (i === W.wd ? ' today' : '') + '"><em>' + (m || '') + '</em><i style="height:' + (m ? Math.max(6, Math.round(m / mx * 100)) : 4) + '%"></i><b>' + lb + '</b></div>'; }).join('');
+  var bars = ['M', 'D', 'M', 'D', 'F', 'S', 'S'].map(function (lb, i) { var m = W.m[i]; return '<div class="col' + (m >= goal ? ' on' : '') + (i === W.wd ? ' today' : '') + '"><em>' + (m || '') + '</em><i style="height:' + (m ? Math.max(6, Math.round(m / mx * 70)) : 4) + '%"></i><b>' + lb + '</b></div>'; }).join('');
+  /* Runde 15 (Prüfer r20: Karte „Diese Woche“ 210 pt hoch und fast leer): gestrichelte Ziellinie, und solange nichts geübt ist, ein kurzer Hinweis */
+  bars += '<div class="wgl" style="bottom:' + (20 + Math.round(goal / mx * 0.7 * 130)) + 'px"><span>Ziel ' + goal + ' min</span></div>' + (wk ? '' : '<p class="wempty">Noch keine Minute diese Woche. Spiel ein Stück, dann wächst hier dein Tag.</p>');
   $('pgbody').innerHTML = '<div class="stgrid">' +
     '<div class="stc"><b>' + wk + ' min</b><span>diese Woche</span></div><div class="stc"><b>' + (h ? h + ' h ' : '') + mi + ' min</b><span>insgesamt geübt</span></div>' +
     '<div class="stc"><b>' + ls.got + (ls.tot ? ' / ' + ls.tot : '') + '</b><span>Sterne</span></div><div class="stc"><b>' + ls.done + (ls.parts ? ' / ' + ls.parts : '') + '</b><span>Teile geschafft</span></div>' +

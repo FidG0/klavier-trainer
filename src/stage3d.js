@@ -317,6 +317,8 @@ vec3 scene(vec2 p){
       float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); c += mix(uSp, vec3(1.0), 0.6) * 0.5 * tw * smoothstep(1.6, 0.0, dd); }
   }
   if (uArtMix > 0.005 && uArtMix <= 0.995) c = mix(c, artLive(p, artC(p) * artK), uArtMix);   /* Bild blendet weich ein */
+  /* Runde 15 (Prüfer r20: Mond flach, Helligkeit 170 bis 196; Referenz Thema 6: hell mit Lichthof): die Mondscheibe des Bildes wird nicht mit abgedunkelt */
+  float moonK = (uScene > 0.5 && uScene < 1.5) ? smoothstep(0.6, 0.78, min(c.r, min(c.g, c.b))) * uArtMix : 0.0; vec3 moonC = c;
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
@@ -324,6 +326,7 @@ vec3 scene(vec2 p){
   dkA = mix(dkA, 0.8, uArtMix);   /* gemaltes Bild: oben nur leicht dunkler (Runde 6: etwas heller, Referenz Bühnenmitte etwa 27 von 255) */
   c *= dkA + (1.0 - dkA) * exp(-(1.0 - v) * 3.5);   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
   float lim = mix(0.5, 0.82, uArtMix);   /* der Mond darf auf dem Bild hell bleiben */
+  c = mix(c, moonC * 1.06, moonK); lim = mix(lim, 0.96, moonK);
   float mx = max(c.r, max(c.g, c.b)); if (mx > lim) c *= lim / mx;   /* begrenzen, ohne die Farbe auszubleichen */
   return mix(c, gMoonC, gMoon);
 }
@@ -547,8 +550,8 @@ void main(){
   vec2 c = vP - vS * 0.5, b = vS * 0.5 - 3.0; float r = min(b.x, b.y);
   vec2 q = abs(c) - b + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   float inside = 1.0 - smoothstep(-0.6, 0.6, d);
-  float ring = (1.0 - inside) * (1.0 - smoothstep(0.7, 1.7, d));   /* Runde 10 (Prüfer r15): dunkler Ring, das helle Plättchen verschwand sonst im weißen Anschlagblitz */
-  float glow = exp(-max(d - 1.2, 0.0) / 1.4) * (1.0 - inside) * (1.0 - ring) * (1.0 - smoothstep(2.0, 2.95, d));   /* Runde 6 (Prüfer): Schein läuft vor dem Rand aus, kein rechteckiger Hof */
+  float ring = (1.0 - inside) * (1.0 - smoothstep(0.55, 1.35, d));   /* Runde 15: Ring knapp 1 pt, damit zwischen Nachbarn 2 pt Luft bleiben */   /* Runde 10 (Prüfer r15): dunkler Ring, das helle Plättchen verschwand sonst im weißen Anschlagblitz */
+  float glow = exp(-max(d - 1.0, 0.0) / 1.3) * (1.0 - inside) * (1.0 - ring) * (1.0 - smoothstep(1.8, 2.9, d));   /* Runde 6 (Prüfer): Schein läuft vor dem Rand aus, kein rechteckiger Hof */
   vec3 fill = mix(vec3(1.0), vCol.rgb, 0.12 + 0.18 * smoothstep(-b.y, b.y, c.y));
   float aI = inside, aR = ring * 0.78, aG = glow * 0.5;
   vec3 rgb = fill * aI + mix(vCol.rgb, vec3(0.02, 0.01, 0.04), 0.84) * aR + vCol.rgb * aG;
@@ -637,6 +640,7 @@ void main(){
   }
   /* Runde 6 (Referenzbilder 2, 4, 5, 7): Flammen nur bei Glut und Klassik; Teich mit Wellenringen, Kristall und Mondnacht mit Funkeln */
   bool flames = uScene < 0.5 || (uScene > 1.5 && uScene < 2.5);
+  bool glut = uScene > 1.5 && uScene < 2.5;
   float boost = 0.0, wave = 0.0, rings = 0.0, blk = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0), rc = vec3(0.0);
   float ylc = vS.y - uFz * 0.5;
   for (int j = 0; j < 16; j++) {
@@ -661,6 +665,7 @@ void main(){
     /* Feuersaum über die ganze Linie: links in der Farbe der linken Hand, rechts der rechten, mit flackernden Zungen */
     vec3 side = mix(uLc, uRc, smoothstep(0.32, 0.68, u));
     float gh = flames ? uGlowH * (1.0 + 0.7 * boost) * (0.5 + 1.25 * fl * fl) : uGlowH * (0.2 + 0.2 * boost) * (0.85 + 0.3 * fl);   /* ohne Flammen: schmaler Lichtsaum */
+    float bk = glut ? 0.22 + 0.78 * clamp(boost, 0.0, 1.0) : 1.0; gh *= bk;   /* Runde 15 (Prüfer r20, Referenz Thema 3: zwischen den Noten 4 pt über der Linie R 90 bis 158, 8 pt R 60 bis 100; App R 255 über 20 pt): Glut brennt hoch nur an klingenden Tasten, dazwischen ein schmaler Saum */
     float h = (yb - vP.y) / max(1.0, gh);
     float g = clamp(1.0 - h, 0.0, 1.0); g = g * g;
     vec3 gc = mix(mix(uUi, side, 0.75), bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
@@ -683,12 +688,12 @@ void main(){
       c += mix(rc, vec3(rings), 0.5) * 1.6;   /* Ringe in Notenfarbe, aufgehellt */
     }
     if (uFx > 0.5 && flames) {
-      float d = yb - vP.y, Hf = uGlowH * 0.85 * (1.0 + 0.35 * clamp(boost, 0.0, 1.5));
+      float d = yb - vP.y, Hf = glut ? uGlowH * (0.2 + 0.75 * clamp(boost, 0.0, 1.2)) : uGlowH * 0.85 * (1.0 + 0.35 * clamp(boost, 0.0, 1.5));
       float n = fbm(vec2(vP.x * 0.075, d * 0.05 - uTime * 2.1)) * 0.75 + 0.25 * noise(vec2(vP.x * 0.21 + 7.0, d * 0.11 - uTime * 3.3));
       float tongue = n - d / Hf * 0.85;
       float fl2 = smoothstep(0.02, 0.2, tongue);
       vec3 fcol = mix(side * vec3(0.9, 0.55, 0.6), mix(side, vec3(1.0, 0.9, 0.75), 0.35), exp(-d / 5.0));
-      float halo = exp(-d / (uGlowH * 0.55)) * 0.52;   /* Prüfer Runde 1: Lichthof 12 bis 20 pt über der Linie deutlich heller */
+      float halo = exp(-d / (uGlowH * (glut ? 0.12 + 0.33 * clamp(boost, 0.0, 1.0) : 0.55))) * 0.52;   /* Prüfer Runde 1: Lichthof 12 bis 20 pt über der Linie deutlich heller */
       c = max(c, side * halo) + fcol * fl2 * (0.58 + 0.24 * fl);
       a = clamp(max(a, max(halo, fl2 * 0.95)), 0.0, 1.0);
     }
@@ -877,8 +882,8 @@ function init(canvas) {
   const mixPass = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.15 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), clamp((m - 1.5) * 0.3, 0.0, 0.35)); gl_FragColor = vec4(c, 1.0); }'
-  }, 'tDiffuse');
+    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) { float mn = min(c.r, min(c.g, c.b)); c = mix(c / m, vec3(1.0), max(clamp((m - 1.5) * 0.3, 0.0, 0.35), smoothstep(1.25, 2.3, mn))); } gl_FragColor = vec4(c, 1.0); }'
+  }, 'tDiffuse');   /* Runde 15 (Prüfer r20: hellstes Pixel am Anschlag nur 255/186/213): wo alle drei Kanäle überlaufen (der weiße Kern), wird es echtes Weiß; satte Farben behalten ihren Ton */
   mixPass.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
   M.mix = mixPass;
   composer.addPass(mixPass);

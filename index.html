@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="f-outfit-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="f-play-600i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="f-play-vi.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="f-corm-600i.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="start/splash.webp" as="image" type="image/webp">
 <title>Klavier Trainer</title>
@@ -1287,7 +1288,7 @@ body.neon #fname{font-size:20px!important}
 
 /* Titelschrift wie im Referenzbild: Playfair Display kursiv (freie Lizenz, liegt in der App) */
 :root{--serif:'Playfair','Cormorant','Bodoni',Georgia,serif}
-#splash .sp-word{font-family:'Playfair','Cormorant',Georgia,serif!important;font-weight:600!important;font-style:italic;letter-spacing:-.5px!important;-webkit-text-stroke:0!important;
+#splash .sp-word{font-family:'PlayfairL','Playfair','Cormorant',Georgia,serif!important;font-weight:500!important;font-style:italic;letter-spacing:-.5px!important;-webkit-text-stroke:0!important;
   background:linear-gradient(180deg,#F2EBF0 30%,#CC78F9 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;font-size:clamp(54px,16.5vw,80px)!important}
 body.neon #fname,.onb-txt h2,.hero h3,.hero b,#welcome h2,.wordmark,#hword,.vhead h2,#sheet h3{font-family:var(--serif)!important;font-style:italic}
 /* ===== Prüfrunde 1 (Referenz-Spezifikation): Schriften, Kopf, Leiste, Einführung ===== */
@@ -1562,6 +1563,11 @@ body.neon #tl{height:46px!important}
 .onb-list .ol>span[data-i="hands2"] svg{width:93px!important;height:53px!important}
 .onb-list .ol>span[data-i="gauge"] svg{width:86px!important;height:81px!important;stroke-width:1.4!important}
 .onb-list .ol b{font-size:16.5px!important}
+/* Runde 15: Wochendiagramm mit Ziellinie und Hinweis, solange nichts geübt ist */
+.pg-week .wbars{position:relative}
+.pg-week .wgl{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed rgba(206,184,255,.38);pointer-events:none}
+.pg-week .wgl span{position:absolute;right:0;top:-18px;font:600 11px/1 var(--ui);color:var(--tx3)}
+.pg-week .wempty{position:absolute;left:10px;right:10px;top:40px;margin:0;text-align:center;font:400 13.5px/1.45 var(--ui);color:var(--tx2)}
 .lvl button.on{box-shadow:0 0 0 1px rgba(215,155,241,.5),0 0 22px rgba(190,118,253,.55),inset 0 1px 0 rgba(255,255,255,.2)!important}
 .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 3px #FFB25A,0 0 0 9px rgba(255,160,60,.18),0 0 38px rgba(255,140,40,.75),0 0 80px rgba(255,120,40,.35)!important;background:radial-gradient(circle at 50% 38%,#5A2A9E,#24104F 72%)!important}
 body.home-on::after{display:block!important;content:'';position:fixed;left:0;right:0;bottom:0;height:calc(124px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(11,10,41,0) 0,rgba(11,10,41,.9) 42%,#0B0A29 58%);z-index:21;pointer-events:none}   /* Runde 4: unter der Leiste schaut kein Inhalt mehr hervor */   /* 6.5.0 Runde 4: Breite wird alle 90 ms neu gesetzt; die Übergangsanimation startete dabei immer neu und der Balken blieb bei gut einem Drittel stehen */

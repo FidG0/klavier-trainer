@@ -702,7 +702,7 @@ void main(){
 #endif
 }`;
 const FRAG_KEY3 = `
-uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine;
+uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
@@ -717,7 +717,7 @@ void main(){
     vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.5, vQ.y));   /* Runde 13: Spezifikation hell bis zur Mitte (#F3E1D0, #F1E2D2), erst vorn dunkler (#DFD0C3) */          /* Elfenbein #F4F1EC zu #D9D4CC */
     top *= 0.94 + 0.06 * smoothstep(0.0, 0.12, ex);                 /* weiche Kanten */
     top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
-    vec3 front = mix(vec3(0.6, 0.41, 0.35), vec3(0.89, 0.85, 0.81), smoothstep(0.55, 1.0, vQ.z)), sd = uW2 * 0.6;   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
+    vec3 front = mix(uFr0, uFr1, smoothstep(0.55, 1.0, vQ.z)), sd = uW2 * 0.6;   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
     c = top * topF + front * frontF + sd * max(0.0, side);
     /* Referenz: links leicht warm (#FAD6BA), rechts leicht rosa (#F4D0DF), hinten ein Lichtsaum der Trefferlinie */
     float sxp = clamp(vX / max(1.0, uW), 0.0, 1.0); vec3 tnt = mix(uLt, uRt, smoothstep(0.38, 0.62, sxp));
@@ -779,7 +779,7 @@ class Deck {
     const box = new BoxGeometry(1, 1, 1);
     const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.16 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
-      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] } };
+      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] } };
     this.u = u;
     const mk = (mirror) => {
       const g = new InstancedBufferGeometry();
@@ -826,7 +826,10 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
-    c(u.uW0.value, [244, 228, 212]); c(u.uW1.value, [241, 226, 210]); c(u.uW2.value, [223, 208, 195]);   /* Runde 13 (Prüfer r18: Weiß dumpf, gemessen #E4CDB8): Mitte genau #F1E2D2 wie Spezifikation */   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
+    const cold = P.scene === 'mondnacht' || P.scene === 'kristall', pond = P.scene === 'teich';   /* Runde 15 (Prüfer r20, Referenzbilder 4 bis 7: in den kalten Themen kühles Weiß bzw. Lavendel statt Elfenbein) */
+    if (cold) { c(u.uW0.value, [238, 231, 246]); c(u.uW1.value, [233, 225, 243]); c(u.uW2.value, [208, 198, 224]); c(u.uFr0.value, [104, 92, 134]); c(u.uFr1.value, [222, 216, 236]); }
+    else if (pond) { c(u.uW0.value, [236, 236, 241]); c(u.uW1.value, [231, 231, 237]); c(u.uW2.value, [206, 205, 216]); c(u.uFr0.value, [98, 98, 116]); c(u.uFr1.value, [220, 220, 228]); }
+    else { c(u.uW0.value, [244, 228, 212]); c(u.uW1.value, [241, 226, 210]); c(u.uW2.value, [223, 208, 195]); c(u.uFr0.value, [153, 105, 89]); c(u.uFr1.value, [227, 217, 207]); }   /* Runde 13 (Prüfer r18: Weiß dumpf, gemessen #E4CDB8): Mitte genau #F1E2D2 wie Spezifikation */   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
     if (P.L) c(u.uLt.value, P.L); if (P.R) { const r = P.R; c(u.uRt.value, [r[0] * 0.55 + 230 * 0.45, r[1] * 0.55 + 204 * 0.45, r[2] * 0.55 + 255 * 0.45]); }
     c(u.uB0.value, [30, 28, 38]); c(u.uB1.value, [14, 13, 18]); c(u.uB2.value, [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
     u.uAct.value = act.uAct.value; u.uActCol.value = act.uActCol.value; u.uActN.value = act.uActN.value;
