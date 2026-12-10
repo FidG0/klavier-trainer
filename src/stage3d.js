@@ -5,7 +5,7 @@
    Gebaut mit: npx esbuild src/stage3d.js --bundle --minify --format=iife --outfile=ktstage3d.js */
 import {
   WebGLRenderer, Scene, OrthographicCamera, InstancedBufferGeometry, InstancedBufferAttribute,
-  BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Vector2, LinearSRGBColorSpace, NoToneMapping
+  BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, Texture, LinearFilter, LinearMipmapLinearFilter, Vector2, LinearSRGBColorSpace, NoToneMapping
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -77,6 +77,7 @@ const FRAG_BG = `
 uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uScene, uEnergy, uFloor, uRefl;
 uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
+uniform sampler2D uArt; uniform float uArtMix, uArtA;
 varying vec2 vP; varying vec2 vS;
 ${NOISE}
 float ridge(float x, float s, float h){ return h * (0.55 * fbm(vec2(x * s, s)) + 0.45 * abs(sin(x * s * 1.7 + s))); }
@@ -128,11 +129,53 @@ vec3 blossom(vec2 p, vec3 c){
     c = mix(c, vec3(1.0, 0.6, 0.9) * 0.8, smoothstep(2.6, 1.4, d0)); }
   return c;
 }
+/* 6.5.0 Runde 5 (Video-Messlatte): gemaltes Bühnenbild je Thema, füllt die Bühne wie "cover"; im Querformat ein Streifen um den Horizont */
+vec3 artC(vec2 p){
+  float sa = uRes.x / max(1.0, uKeyTop); vec2 uv;
+  if (sa > uArtA) { float bh = uArtA / sa, cy = clamp(0.62, bh * 0.5, 1.0 - bh * 0.5); uv = vec2(p.x / max(1.0, uRes.x), cy - bh * 0.5 + p.y / max(1.0, uKeyTop) * bh); }
+  else { float bw = sa / uArtA; uv = vec2(0.5 - bw * 0.5 + p.x / max(1.0, uRes.x) * bw, p.y / max(1.0, uKeyTop)); }
+  return texture2D(uArt, uv).rgb;
+}
+/* was sich auf dem Bild bewegt: Glut steigt, Sterne funkeln, Blütenblätter fallen, Glühwürmchen, Ringwellen bei jedem Ton */
+vec3 artLive(vec2 p, vec3 c){
+  float v = p.y / max(1.0, uKeyTop), t = uTime;
+  if (uScene > 1.5 && uScene < 2.5) {
+    vec2 ep = vec2(p.x, p.y + t * 34.0); vec2 ec = floor(ep / 24.0); float eh = hash(ec);
+    if (eh > 0.9 && uFx > 0.5) { vec2 o = hash2(ec) * 24.0; o.x += sin(t * 1.3 + eh * 30.0) * 7.0;
+      float dd = length((ep - ec * 24.0 - o) * vec2(1.0, 0.6)); c += mix(uL, vec3(1.0, 0.85, 0.45), 0.5) * 0.7 * smoothstep(1.8, 0.0, dd) * smoothstep(0.0, 0.6, v); }
+  } else if (uScene > 0.5 && uScene < 1.5) {
+    vec2 sc = floor(p / 9.0); float st = hash(sc + 4.0);
+    if (st > 0.988 && v < 0.55) { vec2 o = (hash2(sc) - 0.5) * 5.0; float dd = length(fract(p / 9.0) * 9.0 - 4.5 - o);
+      c += vec3(0.85, 0.85, 1.0) * 0.5 * max(0.0, sin(t * (1.0 + st * 3.0) + st * 40.0)) * smoothstep(1.4, 0.0, dd); }
+    vec2 fp = vec2(p.x - t * 11.0, p.y - t * 18.0); vec2 fg = floor(fp / 64.0); float fh = hash(fg + 77.0);
+    if (fh > 0.8 && uFx > 0.5) { vec2 o = hash2(fg) * 64.0; float d0 = length((fp - fg * 64.0 - o) * vec2(1.0, 1.8));
+      c = mix(c, vec3(1.0, 0.68, 0.9) * 0.85, smoothstep(2.8, 1.4, d0) * 0.8); }
+  } else if (uScene > 2.5 && uScene < 3.5) {
+    vec2 fc = floor(p / 44.0); float fh = hash(fc + 3.0);
+    if (fh > 0.86 && uFx > 0.5) { vec2 o = hash2(fc) * 44.0 + vec2(sin(t * 0.7 + fh * 20.0), cos(t * 0.5 + fh * 9.0)) * 9.0;
+      float dd = length(p - fc * 44.0 - o); c += mix(uSp, vec3(0.9, 1.0, 0.7), 0.5) * (0.5 + 0.5 * sin(t * 2.0 + fh * 50.0)) * (0.9 * smoothstep(2.2, 0.0, dd) + 0.25 * exp(-dd / 6.0)); }
+    for (int j = 0; j < 16; j++) {
+      if (j >= uActN) break;
+      float age = uAct[j].w; if (age > 1.6) continue;
+      vec2 q = vec2(p.x - uAct[j].x, (p.y - uKeyTop) * 2.6);
+      float rr = age * uRes.x * 0.12; float ring = exp(-pow((length(q) - rr) / 3.0, 2.0)) * (1.0 - age / 1.6);
+      c += uActCol[j] * 0.35 * ring * uFx;
+    }
+  } else {
+    vec2 fc = floor(p / 22.0); float fh = hash(fc + 9.0);
+    if (fh > 0.93) { vec2 o = hash2(fc) * 22.0; float dd = length(p - fc * 22.0 - o);
+      float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); vec2 q = abs(p - fc * 22.0 - o);
+      c += mix(uSp, vec3(1.0), 0.6) * 0.7 * tw * (smoothstep(1.6, 0.0, dd) + 0.5 * smoothstep(0.7, 0.0, min(q.x, q.y)) * smoothstep(6.0, 0.0, max(q.x, q.y))); }
+  }
+  return c;
+}
 vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
-  if (uScene < 0.5) {
+  if (uArtMix > 0.995) {
+    c = artLive(p, artC(p) * 0.92);
+  } else if (uScene < 0.5) {
     float r = length(p - vec2(uRes.x * 0.5, uKeyTop)) / (max(uRes.x, uKeyTop) * 0.75);
     c += uUi * 0.12 * clamp(1.0 - r, 0.0, 1.0);
   } else if (uScene < 1.5) {
@@ -246,12 +289,15 @@ vec3 scene(vec2 p){
     if (fh > 0.94) { vec2 o = hash2(fc) * 26.0; float dd = length(p - fc * 26.0 - o);
       float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); c += mix(uSp, vec3(1.0), 0.6) * 0.5 * tw * smoothstep(1.6, 0.0, dd); }
   }
+  if (uArtMix > 0.005 && uArtMix <= 0.995) c = mix(c, artLive(p, artC(p) * 0.92), uArtMix);   /* Bild blendet weich ein */
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
   float dkA = (uScene > 1.5 && uScene < 2.5) ? 0.8 : (uScene > 0.5 && uScene < 1.5 ? 0.7 : 0.42);   /* Mondnacht: Himmel und Berge sichtbar (Spezifikation) */   /* Glut ist auf dem Referenzbild oben kaum dunkler */
+  dkA = mix(dkA, 0.74, uArtMix);   /* gemaltes Bild: oben nur leicht dunkler */
   c *= dkA + (1.0 - dkA) * exp(-(1.0 - v) * 3.5);   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
-  float mx = max(c.r, max(c.g, c.b)); if (mx > 0.5) c *= 0.5 / mx;   /* begrenzen, ohne die Farbe auszubleichen */
+  float lim = mix(0.5, 0.82, uArtMix);   /* der Mond darf auf dem Bild hell bleiben */
+  float mx = max(c.r, max(c.g, c.b)); if (mx > lim) c *= lim / mx;   /* begrenzen, ohne die Farbe auszubleichen */
   return mix(c, gMoonC, gMoon);
 }
 void main(){
@@ -313,9 +359,10 @@ void main(){
 #ifdef GLOW
   if (d <= 0.0) discard;
   /* kräftiger Schein um jede Note, nah an der Linie und beim Klingen stärker */
-  float a = (0.5 + 0.3 * near + 0.5 * on) * (exp(-d / 4.5) * 1.0 + exp(-d / 12.0) * 0.55) * uFx;   /* kräftigerer Schein wie auf den Bildern */
+  float a = (0.72 + 0.35 * near + 0.6 * on) * (exp(-d / 5.0) * 1.0 + exp(-d / 13.0) * 0.7) * uFx;   /* 6.5.0 Runde 5 (Video-Messlatte): Neon-Schein, Leuchtweite 8 bis 14 px wie Spezifikation */
   float above = -c.y - hs.y;
   if (above > 0.0) a += 0.3 * exp(-above / 10.0) * smoothstep(hs.x, hs.x * 0.15, abs(c.x)) * uFx;   /* Spur nach oben */
+  if (uBloom > 0.5) a *= 0.22;   /* Runde 5: der Schein strahlt nicht noch einmal im Bloom, sonst bleicht er die Noten aus */
   gl_FragColor = vec4(mix(col, vec3(1.0), 0.08) * a, 0.0);
   return;
 #else
@@ -328,13 +375,13 @@ void main(){
   float dk = blk > 0.5 ? 0.85 : 1.0;
   vec3 hot = mix(col, vec3(1.0), 0.38);           /* heißes Licht in der Notenfarbe (6.5.0 Runde 3: weniger weiß, Kern satt wie Referenz #F39B3E) */
   /* farbiges Glas: kräftig gesättigt, zur Mitte heller, durchscheinend */
-  vec3 g = mix(col * 0.55, col * 1.05, cyl) * dk;
+  vec3 g = mix(col * 0.7, col * 0.88, pow(cyl, 1.3)) * dk;   /* Runde 5: satt wie im Video; unter 1 bleiben, der Bloom legt das Leuchten drauf, sonst bleicht er die Farbe aus */   /* Runde 5: leuchtet wie eine Neonröhre, Mitte hell, Rand satt */
   /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
   float s = 0.0;
   if (uStyle > 3.5) {
     vec2 fc = facet(vec2(u * 1.7, yw * 0.85) + vec2(vInfo.w * 3.1, 0.0));
     s = 0.75 * smoothstep(0.07, 0.0, fc.x) + 0.35 * fc.y;
-    g = mix(g, col * (0.55 + 0.75 * fc.y) * dk, 0.6);
+    g = mix(g, col * (0.7 + 0.6 * fc.y) * dk, 0.35);
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
     s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.25 * cyl;
@@ -350,9 +397,9 @@ void main(){
   }
   if (uStyle > 1.5 && uStyle < 2.5) s *= 0.55;   /* Glut: Marmor dezenter (Referenz) */
   s *= uFx > 0.5 ? 1.0 : 0.5;
-  g += hot * s * 0.8 * dk;
+  g += mix(col, vec3(1.0), 0.12) * s * 0.3 * dk;   /* Runde 5: Innenmuster nur noch als feines Schimmern in der Notenfarbe */
   /* Lichtkern: heller Faden in der Mitte */
-  g += hot * 0.2 * exp(-nx * nx * 7.0);
+  g += col * 0.1 * exp(-nx * nx * 9.0);
   /* unten leuchtet die Note am stärksten (dort steht der Name) */
   float bot = exp(-yb / max(6.0, vS.x * 1.2));
   g = mix(g, mix(col, vec3(1.0), 0.32), bot * 0.55);
@@ -363,7 +410,7 @@ void main(){
   g = mix(g, seam, edge);
   /* Glanzstreifen */
   float sx = smoothstep(0.16, 0.2, u) * (1.0 - smoothstep(0.27, 0.31, u)) * smoothstep(0.0, 8.0, vP.y) * (1.0 - smoothstep(vS.y * 0.55, vS.y * 0.7, vP.y));
-  g = mix(g, vec3(1.0), 0.3 * sx * step(14.0, vS.y));
+  g = mix(g, vec3(1.0), 0.14 * sx * step(14.0, vS.y));
   /* klingend: der gespielte Teil glüht fast weiß */
   float playZone = 1.0 - smoothstep(0.0, max(12.0, min(vS.y * 0.45, 70.0)), yb);
   g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
@@ -374,10 +421,10 @@ void main(){
   if (pat > 0.5 && pat < 1.5) g = mix(g, g * 0.55, step(0.5, fract((vP.x + vP.y) / 7.0)) * 0.8);
   if (pat > 1.5) { vec2 dp = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.22, 0.16, length(dp)) * 0.55); }
   /* außen 1 px dunkle Trennkante wie auf dem Referenzbild (#2B0B0C), der helle Saum liegt direkt innen daneben */
-  g = mix(g, vec3(0.17, 0.045, 0.05), (1.0 - smoothstep(0.6, 1.3, -d)) * 0.9);
+  g = mix(g, vec3(0.17, 0.045, 0.05), (1.0 - smoothstep(0.6, 1.3, -d)) * 0.55);
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   /* Glas: Mitte durchscheinend, Rand und unten fest */
-  float alpha = mix(0.78, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
+  float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
   if (uBloom > 0.5) g = col * (0.18 + 0.7 * s + 0.6 * edge + 0.35 * bot + 1.1 * on * playZone) * (1.0 - fog);
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   gl_FragColor = vec4(g * aa * alpha, aa * alpha);
@@ -645,7 +692,7 @@ function init(canvas) {
 
   const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
   const v3 = () => ({ value: [0, 0, 0] });
-  const ub = Object.assign({ uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
+  const ub = Object.assign({ uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
     uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
@@ -680,7 +727,7 @@ function init(canvas) {
   const mixPass = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.15 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), clamp((m - 1.0) * 0.25, 0.0, 0.35)); gl_FragColor = vec4(c, 1.0); }'
+    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), clamp((m - 1.5) * 0.3, 0.0, 0.35)); gl_FragColor = vec4(c, 1.0); }'
   }, 'tDiffuse');
   mixPass.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
   M.mix = mixPass;
@@ -820,6 +867,21 @@ function stepSparks(dt) {
 const c3 = (o, c) => { o[0] = c[0] / 255; o[1] = c[1] / 255; o[2] = c[2] / 255; return o; };
 function upd(L, n, names) { L.g.instanceCount = n; names.forEach((nm) => { const a = L.A[nm]; a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, n) * a.itemSize); }); }
 
+/* 6.5.0 Runde 5: gemalte Bühnenbilder (bg/<thema>.webp), erst bei Bedarf geladen, weich eingeblendet */
+const ART = { key: '', tex: {}, load: {}, mix: 0 };
+function artFor(key, dt, u, on) {
+  const want = on && key && key !== 'klassik' ? key : '';
+  if (want && !ART.tex[want] && !ART.load[want]) {
+    ART.load[want] = 1; const im = new Image();
+    im.onload = () => { const t = new Texture(im); t.flipY = false; t.minFilter = LinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; ART.tex[want] = t; };
+    im.onerror = () => { ART.load[want] = 2; };
+    im.src = 'bg/' + want + '.webp';
+  }
+  if (want !== ART.key) { if (ART.mix > 0.02) { ART.mix = Math.max(0, ART.mix - (dt || 0.016) * 4); u.uArtMix.value = ART.mix; return; } ART.key = want; ART.mix = 0; }
+  const tex = want && ART.tex[want];
+  if (tex) { u.uArt.value = tex; ART.mix = Math.min(1, ART.mix + Math.max(dt || 0, 0.016) * 3); } else ART.mix = 0;
+  u.uArtMix.value = tex ? ART.mix : 0;
+}
 /* P: W, H, pr, keyTop, keyBot, keyH, kw, fz, fx, fxl, time, scene, fogY, bgTop, bgBot, ui, sp, L, R, mid, bed0, bed1, white[4], black[3], act[], actN */
 function end(P) {
   if (!ok) return;
@@ -839,6 +901,7 @@ function end(P) {
   FL.part = P.part !== false; FL.veil = P.veil !== false; FL.refl = P.refl !== false; FL.bgm = P.bgm !== false && !P.rm; FL.bloom = P.bloom !== false; FL.rm = !!P.rm;
   u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = lv >= 2 && FL.bgm ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uRefl.value = lv >= 3 && FL.refl ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
   u.uScene.value = SCENES[P.scene] || 0; u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
+  artFor(P.scene, dt, u, P.art !== false);
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);

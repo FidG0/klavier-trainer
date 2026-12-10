@@ -136,7 +136,11 @@ function applyTheme(instant, force) {
   st.setProperty('--wineB', mixc(rv, WHITE, 0.25).join(','));
   st.setProperty('--seg0', mixc(rv, sb, 0.77).join(','));
   st.setProperty('--seg1', mixc(rv, sb, 0.63).join(','));
-  st.setProperty('--segC', mixc(rv, WHITE, 0.12).join(','));
+  st.setProperty('--segC', mixc(rv, sb, 0.22).join(','));   /* Runde 5: aktive Abschnittsmarke gedämpft wie auf der Referenz (Prüfer: grell) */
+  /* Runde 5: Akzent für Abspielkopf, Tempo-Chip und Abschnittsnummern je Thema (Prüfer: überall dasselbe Pink) */
+  THM.ph = ({ glut: [226, 68, 133], mondnacht: [156, 60, 252], teich: [94, 247, 200], kristall: [87, 199, 255] })[key] || [226, 68, 133];
+  st.setProperty('--ph', THM.ph.join(','));
+  if (typeof tlDims === 'object' && tlDims) tlDims.w = -1;
   st.setProperty('--thb', mixc(to.L, BLACK, 0.22).join(','));
   st.setProperty('--stb', mixc(to.bg, [24, 16, 22], 0.5).join(','));
   document.body.dataset.theme = key;
@@ -890,13 +894,14 @@ function renderTimelineLayer() {
   }
   if (SEC.length > 1) {
     /* Abschnitte: feine Trenner, oben ein Messingstrich je nach Sternen */
-    c.fillStyle = refTL ? 'rgba(157,80,117,.32)' : 'rgba(246,239,227,.16)';
+    var phD = mixc(THM.ph || [226, 68, 133], [60, 40, 70], 0.35);
+    c.fillStyle = refTL ? rgba(phD, 0.32) : 'rgba(246,239,227,.16)';
     SEC.forEach(function (s, i) { if (i) c.fillRect(s.s / dur * W, refTL ? 3 * d.dpr : 0, Math.max(1, d.dpr), H); });
     c.font = (refTL ? '600 ' + 8.5 * d.dpr : '600 ' + 9.5 * d.dpr) + 'px Schibsted, system-ui'; c.textBaseline = 'top'; c.textAlign = 'left';
     SEC.forEach(function (s, i) {
       var x0 = s.s / dur * W, x1 = s.e / dur * W, n = starsOf(i, 'R') + starsOf(i, 'L') + starsOf(i, 'B');
       if (n) { c.fillStyle = 'rgba(223,186,108,' + (0.35 + 0.65 * n / 9) + ')'; c.fillRect(x0 + d.dpr, 0, Math.max(1, (x1 - x0) * n / 9 - 2 * d.dpr), (refTL ? 1.5 : 2.5) * d.dpr); }
-      if (x1 - x0 > 14 * d.dpr) { c.fillStyle = n >= 6 ? '#DFBA6C' : refTL ? '#9D5075' : 'rgba(246,239,227,.42)'; c.fillText(String(i + 1), x0 + (refTL ? 3 : 4) * d.dpr, (refTL ? 3 : 5) * d.dpr); }
+      if (x1 - x0 > 14 * d.dpr) { c.fillStyle = n >= 6 ? '#DFBA6C' : refTL ? rgba(phD, 1) : 'rgba(246,239,227,.42)'; c.fillText(String(i + 1), x0 + (refTL ? 3 : 4) * d.dpr, (refTL ? 3 : 5) * d.dpr); }
     });
   }
   if (S.A != null) flag(S.A / dur * W, 'A');
@@ -907,10 +912,10 @@ function drawTimeline() {
   if (tl.width !== tlDims.w || tl.height !== tlDims.h) renderTimelineLayer();
   tcx.clearRect(0, 0, tl.width, tl.height); tcx.drawImage(tlLayer, 0, 0);
   var dur = v.duration || 1, dpr = Math.min(window.devicePixelRatio || 1, 3), x = (S.demo ? 0 : v.currentTime) / dur * tl.width;
-  var ph = document.body.classList.contains('neon') ? [226, 68, 133] : [210, 58, 85];   /* Referenz: Abspielkopf pink #E24485 */
+  var ph = document.body.classList.contains('neon') ? (THM.ph || [226, 68, 133]) : [210, 58, 85];   /* Referenz: Abspielkopf pink #E24485, je Thema eigener Akzent */
   var g = tcx.createLinearGradient(x - 12 * dpr, 0, x, 0); g.addColorStop(0, rgba(ph, 0)); g.addColorStop(1, rgba(ph, 0.28));
   tcx.fillStyle = g; tcx.fillRect(x - 12 * dpr, 0, 12 * dpr, tl.height);
-  tcx.fillStyle = ph[1] === 68 ? '#E24485' : '#E04A63'; tcx.fillRect(x - dpr, 0, 2 * dpr, tl.height);
+  tcx.fillStyle = rgba(ph, 1); tcx.fillRect(x - dpr, 0, 2 * dpr, tl.height);
   tcx.beginPath(); tcx.moveTo(x - 4 * dpr, 0); tcx.lineTo(x + 4 * dpr, 0); tcx.lineTo(x + 4 * dpr, 3 * dpr); tcx.lineTo(x, 7 * dpr); tcx.lineTo(x - 4 * dpr, 3 * dpr); tcx.closePath(); tcx.fill();
 }
 var drag = false;
@@ -1227,14 +1232,15 @@ function frame(dt) {
         if (dtn > lead) return;
         var on = dtn <= 0.01, a0 = on ? 1 : clamp((1 - dtn / lead) * 1.6, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;   /* schneller voll lesbar */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(kw * 0.7, 8.5, 13);
+        var fs = clamp(kw * 0.6, 8, 12);   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
-      var bwOf = function (b) { return Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 5), kw * 0.92); };
+      var bwOf = function (b) { return Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 4), kw * 0.8); };
       LB.sort(function (a, b) { return a.cx - b.cx; });
       LB.forEach(function (b, i) {
         var nb = [LB[i - 1], LB[i + 1]].filter(Boolean);
         /* Oktavzahl nur, wenn daneben Platz ist */
+        if (b.li !== b.li0 && KTStage3D.labelWidth(b.li, b.fs) + 4 > kw * 0.8) b.li = b.li0;   /* Oktavzahl nie hineinquetschen */
         if (b.li !== b.li0 && nb.some(function (o) { return Math.abs(o.cx - b.cx) < (Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 5) + bwOf(o)) / 2 + 1.5; })) b.li = b.li0;
       });
       LB.forEach(function (b, i) {
@@ -1247,7 +1253,7 @@ function frame(dt) {
         var fs = b.fs, bw = bwOf(b), bhh = fs * 1.36, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
         var row = keyTop - bhh - Math.max(5, kw * 0.35) - (b.blk ? bhh * 0.15 : 0) - b.lift * (bhh + 2);
         KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.92) * a0);
-        var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.35, fs * 0.92, lc, a0, lc);
+        var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.37, fs, lc, a0, lc);
       });
     }
     if (ST3.lvl >= 2) Object.keys(chords).forEach(function (ck) {
@@ -1462,8 +1468,32 @@ function frame(dt) {
       cx.fillText(fn, CX(+p), keyTop + keyH * (isBlack[+p] ? 0.3 : 0.62));
     });
   }
+  heroSnap(G3, keyTop, keyBot, t);
   prevT = t;
   perfRec(_p0, _p1, performance.now());
+}
+/* Runde 5: Startseitenbild aus der eigenen Bühne statt des unscharfen Videobilds (Prüfer r8: Hero ohne Wirkung).
+   Einmal je Lied und Thema, 2,5 s nach dem Start, wenn genug Noten fallen; Bühne und Hände zusammen. */
+var HERO = { id: '', t0: 0, ok: false };
+function heroOf(id) { try { return localStorage.getItem('kt:hero:' + id) || ''; } catch (e) { return ''; } }
+function heroSnap(G3, keyTop, keyBot, t) {
+  if (!G3 || !S.songId || S.demo || v.paused || !ST3.cv || !S.notes) { HERO.t0 = 0; return; }
+  if (HERO.id !== S.songId + '|' + THM.key) { HERO.id = S.songId + '|' + THM.key; HERO.t0 = 0; try { HERO.ok = localStorage.getItem('kt:heroT:' + S.songId) === THM.key; } catch (e) { HERO.ok = true; } }
+  if (HERO.ok) return;
+  var now = performance.now(); if (!HERO.t0) { HERO.t0 = now; return; }
+  if (now - HERO.t0 < 2500) return;
+  var cnt = 0, fall = S.set.fall || 2.2; S.notes.forEach(function (n) { if (n.s > t && n.s < t + fall) cnt++; }); if (cnt < 5) return;
+  HERO.ok = true;
+  try {
+    var a = ST3.cv, wC = a.clientWidth, hC = a.clientHeight; if (!wC || !hC) return;
+    var y1 = Math.min(hC, keyTop + (keyBot - keyTop) * 0.75), y0 = Math.max(0, y1 - wC / 2.0);   /* Noten und Bild oben, Trefferlinie bei gut zwei Dritteln, Tasten laufen unten aus */
+    var o = document.createElement('canvas'); o.width = 720; o.height = Math.round(720 * (y1 - y0) / wC);
+    var g = o.getContext('2d'), sa = a.width / wC, sb = cv.width / Math.max(1, cv.clientWidth);
+    g.drawImage(a, 0, y0 * sa, wC * sa, (y1 - y0) * sa, 0, 0, o.width, o.height);
+    g.drawImage(cv, 0, y0 * sb, wC * sb, (y1 - y0) * sb, 0, 0, o.width, o.height);
+    localStorage.setItem('kt:hero:' + S.songId, o.toDataURL('image/jpeg', 0.8));
+    localStorage.setItem('kt:heroT:' + S.songId, THM.key);
+  } catch (e) {}
 }
 
 /* ============ Hände (schlicht: Handballen + Finger als Linien zum Ton) ============ */
@@ -1507,7 +1537,7 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 610 - HA[1]
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 /* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
 var FADE = [-0.1, 0.75];
-var HSTY = { s: 1.16, y0: 1.05, deep: 1, a0: -0.22, rest: [-0.55, -0.15, 0, 0.08, 0.04], yL: -0.2 };   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
+var HSTY = { s: 1.16, y0: 1.15, deep: 1, a0: -0.22, rest: [-0.48, -0.15, 0, 0.08, 0.04], yL: 0 };   /* 6.5.0 Runde 5: Hände tiefer, Finger auf den Tasten wie im Video, linke Hand nicht mehr weiter vorn (Prüfer: Fingerkuppe auf der Hinterkante), Daumen etwas näher */   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -3118,6 +3148,7 @@ function libOpen(id) {
 }
 function libRemove(id) {
   libSave(libList().filter(function (x) { return x.id !== id; }));
+  try { localStorage.removeItem('kt:hero:' + id); localStorage.removeItem('kt:heroT:' + id); } catch (e) {}   /* Runde 5: Bühnenfoto gehört zum Stück */
   libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
   renderLib();
 }
@@ -3199,7 +3230,7 @@ function renderLib() {
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
   if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; startDemo(); renderLibView(); return; }
   stopDemo(); box.style.display = 'block';
-  var it = L[0], th = thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
+  var it = L[0], th = heroOf(it.id) || thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   var sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt');
   box.innerHTML = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '" style="--hg:' + songGlow(it.id) + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ' weiter üben"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></div>' +
     '<span class="hpill">' + (open ? 'Gerade geöffnet' : 'Weiter üben') + '</span><div class="hb"><h3>' + esc(it.name) + '</h3><p class="hsub">' + sub + '</p>' +
@@ -3474,11 +3505,11 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [50, 40], key: [50.6, 66], finger: [46.6, 58.5] }, T = { t1: [56, 31], t2: [18, 44], t3: [14, 80] };
+  var A = { note: [50, 40], key: [50.6, 66], finger: [39, 59.5] }, T = { t1: [56, 31], t2: [58, 84], t3: [12, 44] };   /* Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
-  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 11, T.t2[1] + 2.5]) + ln(A.finger, [T.t3[0] + 12, T.t3[1] + 2.5]) + mk(A.note) + mk(A.key) + mk(A.finger);
+  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 1, T.t2[1]]) + ln(A.finger, [T.t3[0] + 12, T.t3[1] + 2.5]) + mk(A.note) + mk(A.key) + mk(A.finger);
   Object.keys(T).forEach(function (k) { var el = document.querySelector('.onb-map .' + k); if (el) { el.style.left = T[k][0] + '%'; el.style.top = T[k][1] + '%'; } });
 })();
 

@@ -1485,7 +1485,7 @@ body.neon #tl{height:46px!important}
   body.neon .tmid{display:flex;gap:6px}
   body.neon .tchip{display:inline-grid;place-items:center;height:20px;min-width:42px;padding:0 8px;border:0;border-radius:7px;background:linear-gradient(180deg,#221A33,#1F172F);box-shadow:inset 0 0 0 1px #362E46;color:#BBB8C2;font:500 11px/1 var(--ui);font-variant-numeric:tabular-nums;position:relative;cursor:pointer}
   body.neon .tchip::before{content:'';position:absolute;inset:-9px -3px}
-  body.neon .tchip.on{color:#F3E6F1;background:linear-gradient(180deg,#2A1730,#231329);box-shadow:inset 0 0 0 1.2px #E24485,0 0 8px rgba(226,68,133,.35)}
+  body.neon .tchip.on{color:#F3E6F1;background:linear-gradient(180deg,#2A1730,#231329);box-shadow:inset 0 0 0 1.2px rgb(var(--ph,226,68,133)),0 0 8px rgba(var(--ph,226,68,133),.35)}
   body.neon .trans{padding:7px 1px 6px!important;justify-content:space-between!important}
   body.neon .trans .rb:not(.play){position:relative;width:37px!important;height:37px!important;border-radius:11px!important;background:linear-gradient(180deg,#231B35,#1F172F)!important;border:0!important;box-shadow:inset 0 0 0 1px #362E46,inset 0 1px 0 rgba(255,255,255,.05)!important;color:#fff}
   body.neon .trans .rb:not(.play)::before{content:'';position:absolute;inset:-6px -4px}
@@ -1547,16 +1547,18 @@ body.neon #tl{height:46px!important}
 .onb-list .ol>span[data-i="hands2"] svg{width:70px!important;height:40px!important;stroke-width:1.35!important}
 .lvl button.on{box-shadow:0 0 0 1px rgba(215,155,241,.5),0 0 22px rgba(190,118,253,.55),inset 0 1px 0 rgba(255,255,255,.2)!important}
 .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 3px #FFB25A,0 0 0 9px rgba(255,160,60,.18),0 0 38px rgba(255,140,40,.75),0 0 80px rgba(255,120,40,.35)!important;background:radial-gradient(circle at 50% 38%,#5A2A9E,#24104F 72%)!important}
-body.home-on::after{display:block!important;content:'';position:fixed;left:0;right:0;bottom:0;height:calc(48px + env(safe-area-inset-bottom));background:#0B0A29;z-index:21;pointer-events:none}   /* Runde 4: unter der Leiste schaut kein Inhalt mehr hervor */   /* 6.5.0 Runde 4: Breite wird alle 90 ms neu gesetzt; die Übergangsanimation startete dabei immer neu und der Balken blieb bei gut einem Drittel stehen */
+body.home-on::after{display:block!important;content:'';position:fixed;left:0;right:0;bottom:0;height:calc(124px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(11,10,41,0) 0,rgba(11,10,41,.9) 42%,#0B0A29 58%);z-index:21;pointer-events:none}   /* Runde 4: unter der Leiste schaut kein Inhalt mehr hervor */   /* 6.5.0 Runde 4: Breite wird alle 90 ms neu gesetzt; die Übergangsanimation startete dabei immer neu und der Balken blieb bei gut einem Drittel stehen */
 /* 6.5.0 Runde 4: Fuß der Einführung ohne harte Kante, Punkte und Knöpfe höher wie im Referenzbild; Erfolgskreis kräftiger */
 .onb-bot{padding-bottom:calc(26px + env(safe-area-inset-bottom))!important;gap:22px!important}
 .onb-bot:has(#onbgo:not([hidden]))::before{display:none}
 .onb-bot:has(#onbgo:not([hidden])){padding-bottom:calc(8px + env(safe-area-inset-bottom))!important;gap:10px!important}   /* Seite 4 braucht den Platz für alle drei Stufen */
-.onb-bot::before{content:'';position:absolute;left:-50vw;right:-50vw;top:-96px;height:96px;pointer-events:none;background:linear-gradient(180deg,rgba(8,3,23,0),rgba(8,3,23,.85) 70%,#080317)}
+.onb-bot::before{content:'';position:absolute;left:-50vw;right:-50vw;top:-40px;height:40px;pointer-events:none;background:linear-gradient(180deg,rgba(8,3,23,0),rgba(8,3,23,.85) 70%,#080317)}
 .onb-btns .key,.onb-btns .ghost{min-height:48px!important}
 #onb .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 1.5px #FEECBC,0 0 0 4.5px #FFA845,0 0 14px 5px rgba(255,170,70,.7),0 0 40px rgba(255,140,40,.55),0 0 80px rgba(255,120,40,.3)!important;background:#461A68!important}
 #onb .onb-badge svg.tick{width:58px!important;height:58px!important}
 .lvl button{min-height:70px!important}
+.onb-txt{z-index:6!important}   /* Runde 5: der Fußverlauf lag über der letzten Textzeile (3/4 unlesbar, Prüfer r8) */
+#app{padding-top:max(14px,calc(6px + env(safe-area-inset-top)))!important}   /* Runde 5: Kopf nicht am oberen Rand (Prüfer r8: Vorschaubild 4,5 pt, Soll 13 bis 15 pt) */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
