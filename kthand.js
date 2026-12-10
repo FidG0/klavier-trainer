@@ -87,7 +87,7 @@ function bones(pose) {
 function fingerPath(c, b) {
   var wm = WM[b.f.n], Lp = [], Rp = [], capR = wm[6] * 0.47, sEnd = 1 - capR / b.La, i;
   /* Daumen: geht ohne Naht über den Mittelhandknochen in den Ballen über (breiter zum Handgelenk hin) */
-  var pts = b.f.n === 'thumb' ? [[-0.95, 30], [-0.82, 50], [-0.66, 64], [-0.46, 70], [-0.26, 64], [-0.08, 58]] : [[-0.16, wm[0]]];
+  var pts = b.f.n === 'thumb' ? (WRT ? [[-0.99, 6], [-0.86, 40]] : [[-0.95, 30], [-0.82, 50]]).concat([ [-0.66, 64], [-0.46, 70], [-0.26, 64], [-0.08, 58]]) : [[-0.16, wm[0]]];   /* Runde 10: mit Handgelenk läuft der Ballen unten spitz in die Kontur aus, keine Stufe */
   for (i = 0; i < WS.length; i++) if (WS[i] < sEnd) {
     var wv = wm[i];
     /* gebeugtes Mittelgelenk: der Knöchel tritt seitlich etwas hervor */
@@ -100,6 +100,7 @@ function fingerPath(c, b) {
   var hl = wm[6] * 0.94 / 2, cc = b.at(sEnd, 0), P = Lp.slice();
   for (var t = 1; t < 8; t++) { var an = t / 8 * PI; P.push([cc[0] + b.n[0] * hl * Math.cos(an) + b.u[0] * capR * Math.sin(an), cc[1] + b.n[1] * hl * Math.cos(an) + b.u[1] * capR * Math.sin(an)]); }
   P = P.concat(Rp.slice().reverse());
+  if (WRT && b.f.n === 'thumb') P = P.map(function (p) { return wristT(p, WRT); });   /* Runde 10: der Ballen wird mit dem Handgelenk schmaler, sonst steht unten eine Zacke über die Kontur */
   c.beginPath(); spline(c, P, false); c.closePath();
 }
 /* Handfläche mit Daumenballen und Schwimmhaut */
@@ -389,12 +390,15 @@ function drawRef(c, M, N, pose, O) {
   /* Referenzbild: kräftigere Finger (etwa 0,9 Tastenbreiten) als im Foto; nur beim Zeichnen, der Planer bleibt gleich */
   var fwm = O.fwm || 1, WM0 = {};
   if (fwm !== 1) Object.keys(WM).forEach(function (k) { WM0[k] = WM[k]; var m = k === 'thumb' ? 1 + (fwm - 1) * 0.5 : fwm; WM[k] = WM[k].map(function (w) { return w * m; }); });
-  try { return drawRef0(c, M, N, pose, O); } finally { if (fwm !== 1) Object.keys(WM0).forEach(function (k) { WM[k] = WM0[k]; }); }
+  WRT = (O.wy || O.wt) ? O : null;
+  try { return drawRef0(c, M, N, pose, O); } finally { WRT = null; if (fwm !== 1) Object.keys(WM0).forEach(function (k) { WM[k] = WM0[k]; }); }
 }
 /* Handgelenk nach Referenz: kürzerer Handrücken, zum Gelenk schmaler (O.wy Anhebung, O.wt Verjüngung, in Fotopunkten) */
+var WRT = null;
 function wristT(p, O) {
   var wy = O.wy || 0, wt = O.wt || 0; if (!wy && !wt) return p;
-  var t = Math.max(0, Math.min(1, (p[1] - 400) / 70));
+  var t = Math.max(0, Math.min(1, (p[1] - 340) / 130));   /* Runde 10: über die ganze untere Handhälfte, die Seiten laufen gerade zum Gelenk statt unten rund einzuknicken */
+  t = t * t * (3 - 2 * t);
   return [262 + (p[0] - 262) * (1 - wt * t), p[1] - wy * t];
 }
 function drawRef0(c, M, N, pose, O) {
@@ -402,7 +406,8 @@ function drawRef0(c, M, N, pose, O) {
   KNR = O.kn || 0;
   var bs = bones(pose), G = palmGeom(bs, pose);
   JOINTS = J0; KNR = 0;
-  if (O.wy || O.wt) G.palm = G.palm.map(function (p) { return wristT(p, O); });
+  /* Runde 10 (Prüfer r14, Referenzhand): Handgelenk mit klaren Ecken statt rundem Fäustlingsboden, die Unterarmlinien setzen genau dort an */
+  if (O.wy || O.wt) { var nP = G.palm.length; G.palm.splice(nP - 3, 3, [185, 468], [193, 474], [255, 476], [327, 472]); G.palm = G.palm.map(function (p) { return wristT(p, O); }); }
   var P = O.pal, ow = O.ow, order = [0, 4, 3, 2, 1], i, j, dev = c.getTransform(), CW = c.canvas.width, CH = c.canvas.height, BIG = CW + CH + 400;
   /* Licht von links auf dem Bildschirm: bei der rechten Hand ist das die Daumenseite, bei der gespiegelten linken die Kleinfingerseite */
   var Ls = O.mir ? 1 : -1;   /* Richtung zur Lichtseite in Fotokoordinaten (x) */
@@ -447,11 +452,12 @@ function drawRef0(c, M, N, pose, O) {
   M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-atop';
   M.shadowColor = rgbi(P.rim || P.light, 0.95); M.shadowBlur = O.rim; M.shadowOffsetX = BIG + ld * O.rim * 0.7; M.shadowOffsetY = O.rim * 0.25; M.drawImage(N.canvas, -BIG, 0);
   if (P.rim) { M.shadowBlur = O.rim * 1.6; M.shadowOffsetX = BIG + ld * O.rim * 1.1; M.drawImage(N.canvas, -BIG, 0); M.shadowColor = rgbi(P.rim, 0.55); M.shadowBlur = O.rim * 2.2; M.shadowOffsetX = BIG; M.shadowOffsetY = O.rim * 0.6; M.drawImage(N.canvas, -BIG, 0); }   /* Runde 8: kalte Farbe als deutliche Lichtkante (Lichtseite) und schwacher Saum rundum */
+  M.shadowColor = rgbi(P.rim || mixc(P.light, [255, 255, 255], 0.3), 0.42); M.shadowBlur = O.rim * 0.6; M.shadowOffsetX = BIG; M.shadowOffsetY = 0; M.drawImage(N.canvas, -BIG, 0);   /* Runde 10 (Prüfer r13/r14): feiner heller Innensaum rundum, die Hand wirkt nicht mehr wie ein flacher Aufkleber */
   M.shadowColor = rgbi(P.shade, 0.75); M.shadowBlur = O.rim * 1.7; M.shadowOffsetX = BIG - ld * O.rim * 0.9; M.shadowOffsetY = -O.rim * 0.2; M.drawImage(N.canvas, -BIG, 0);
   M.restore();
   /* 3) Unterarm: nur zwei dünne helle Linien mit dunkler Fläche dazwischen, läuft nach unten aus */
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-  var wa = wristT([190, 468], O), wb = wristT([334, 466], O), ux = 0.3 * 1, ul = (O.arm || 120) + (O.wy || 0), wa2 = [wa[0] + ux * ul - 6, wa[1] + ul], wb2 = [wb[0] + ux * ul + 8, wb[1] + ul];
+  var wa = wristT([186, 462], O), wb = wristT([338, 459], O), ux = 0.12,   /* Runde 10 (Prüfer r14, Referenzhand): die Linien laufen aus der Handkante weiter, nicht innen unter dem Ballen */ ul = (O.arm || 120) + (O.wy || 0), wa2 = [wa[0] + ux * ul - 7, wa[1] + ul], wb2 = [wb[0] + ux * ul + 9, wb[1] + ul];
   var af = c.createLinearGradient(0, 455, 0, 470 + ul); var afa = O.afa || 0; af.addColorStop(0, rgbi(P.armFill, 0.9 + 0.1 * afa)); af.addColorStop(0.55, rgbi(P.armFill, 0.6 + 0.38 * afa)); af.addColorStop(1, rgbi(P.armFill, 0));
   c.fillStyle = af; c.beginPath(); c.moveTo(wa[0], wa[1] - 14); c.lineTo(wb[0], wb[1] - 14); c.lineTo(wb2[0], wb2[1]); c.lineTo(wa2[0], wa2[1]); c.closePath(); c.fill();
   var al = c.createLinearGradient(0, 460, 0, 470 + ul); al.addColorStop(0, rgbi(P.arm, 0.95)); al.addColorStop(0.6, rgbi(P.arm, 0.55)); al.addColorStop(1, rgbi(P.arm, 0));

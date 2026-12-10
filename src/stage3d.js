@@ -134,7 +134,8 @@ vec3 artC(vec2 p){
   float sa = uRes.x / max(1.0, uKeyTop); vec2 uv;
   if (sa > uArtA) { float bh = uArtA / sa, cy = clamp(0.62, bh * 0.5, 1.0 - bh * 0.5); uv = vec2(p.x / max(1.0, uRes.x), cy - bh * 0.5 + p.y / max(1.0, uKeyTop) * bh); }
   else { float bw = sa / uArtA; uv = vec2(0.5 - bw * 0.5 + p.x / max(1.0, uRes.x) * bw, p.y / max(1.0, uKeyTop)); }
-  return texture2D(uArt, uv).rgb;
+  /* Runde 10 (Prüfer r14, Video): Bühnenbild leicht unscharf wie mit Tiefenschärfe, damit die Deko nicht mit den Noten konkurriert */
+  return texture2D(uArt, uv, (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.5 : 0.9).rgb;
 }
 /* was sich auf dem Bild bewegt: Glut steigt, Sterne funkeln, Blütenblätter fallen, Glühwürmchen, Ringwellen bei jedem Ton */
 vec3 artLive(vec2 p, vec3 c){
@@ -187,7 +188,7 @@ vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
-  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 + 0.15 * smoothstep(0.6, 0.86, v) : 1.0;   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
+  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 + 0.15 * smoothstep(0.6, 0.86, v) : ((uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5)) ? 0.86 : 1.0;   /* Runde 10: Mondnacht und Teich etwas zurücknehmen */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
@@ -981,7 +982,7 @@ function artFor(key, dt, u, on) {
   const want = on && key && key !== 'klassik' ? key : '';
   if (want && !ART.tex[want] && !ART.load[want]) {
     ART.load[want] = 1; const im = new Image();
-    im.onload = () => { const t = new Texture(im); t.flipY = false; t.minFilter = LinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; ART.tex[want] = t; };
+    im.onload = () => { const t = new Texture(im); t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; ART.tex[want] = t; };   /* Runde 10: Mipmaps für die weiche Unschärfe */
     im.onerror = () => { ART.load[want] = 2; };
     im.src = 'bg/' + want + '.webp';
   }

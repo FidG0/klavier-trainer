@@ -1253,6 +1253,7 @@ function frame(dt) {
       });
       LB.forEach(function (b) {
         var fs = b.fs, bw = bwOf(b), bhh = fs * 1.36, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
+        var lw0 = KTStage3D.labelWidth(li, fs); if (lw0 + 4 > bw) { bw = Math.min(kw * 0.98, lw0 + 5); if (lw0 + 4 > bw) fs = Math.max(7, fs * (bw - 4) / lw0); }   /* Runde 10 (Prüfer r14: "Gis" ragte aus der Plakette): Pille breiter, sonst Schrift kleiner */
         var row = keyTop - bhh - Math.max(5, kw * 0.35) - (b.blk ? bhh * 0.15 : 0) - b.lift * (bhh + 2);
         KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.92) * a0);
         var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.37, fs, lc, a0, lc);
@@ -2094,7 +2095,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
 }
 /* Hände wie auf den Referenzbildern (6.5.0): gezeichnet von oben, Finger fast gestreckt, dunkle Kontur, Farbstich der Hand,
    Leuchten in der Handfarbe, Handgelenk mit zwei Unterarmlinien. Stellung und Lage kommen unverändert aus dem Planer. */
-var REFH = { fwm: 0.95, wy: 30, wt: 0.12, kn: 48, ow: 0.65, afa: 1 };   /* 6.5.0 Runde 3: schlankere Finger, Kontur dünner (Referenz 1 bis 1,5 px), dunkler Ärmel deckend wie im Bild */   /* 6.5.0 Runde 2: breitere Hand, kürzere Finger wie Referenz (Breite mit Daumen ~5,8 W) */   /* Referenzhand: Finger etwa 0,9 W breit, Handrücken kürzer, Handgelenk schmaler */
+var REFH = { fwm: 0.95, wy: 8, wt: 0.1, kn: 48, ow: 0.65, afa: 1 };   /* Runde 10 (Prüfer r14, Referenzhand): Handgelenk tiefer und schmaler (Soll 2,4 W) */   /* 6.5.0 Runde 3: schlankere Finger, Kontur dünner (Referenz 1 bis 1,5 px), dunkler Ärmel deckend wie im Bild */   /* 6.5.0 Runde 2: breitere Hand, kürzere Finger wie Referenz (Breite mit Daumen ~5,8 W) */   /* Referenzhand: Finger etwa 0,9 W breit, Handrücken kürzer, Handgelenk schmaler */
 var SKINS = { warm: [232, 179, 148], hell: [242, 200, 174], kraeftig: [214, 156, 120] };
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr), A = h.xA;
@@ -3372,7 +3373,9 @@ function updateSub() {
   var el = $('fsub'); if (!el) return;
   if (S.demo) { el.textContent = ''; return; }
   if (P.active) { el.textContent = secName(P.sec) + ', ' + HN[P.hand]; return; }
-  var i = curSecIdx(); el.textContent = SEC.length ? (i >= 0 ? 'Teil ' + (i + 1) + ' von ' + SEC.length : SEC.length + ' Teile') : '';
+  var i = curSecIdx();
+  if (i < 0 && SEC.length) { var t = T(); i = SEC.length - 1; for (var k = 0; k < SEC.length; k++) if (t < SEC[k].e) { i = k; break; } }   /* Runde 10 (Prüfer r14): vor dem ersten Teil und in Lücken zählt der nächste Teil, nie "5 Teile" */
+  el.textContent = SEC.length ? 'Teil ' + (i + 1) + ' von ' + SEC.length : '';
 }
 function showHome() {
   if (M.on) micStop(); if (!v.paused) v.pause();
