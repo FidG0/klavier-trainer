@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '4.9.3';
+var VERSION = '5.2.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -52,12 +52,82 @@ var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H']
 function mixc(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
 function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
 var WHITE = [255, 255, 255], BLACK = [0, 0, 0];
-var COLS = {
-  R: { rgb: [93, 185, 255] }, L: { rgb: [255, 160, 76] }
-};
-['R', 'L'].forEach(function (k) {
-  var c = COLS[k]; c.light = mixc(c.rgb, WHITE, 0.55); c.dark = mixc(c.rgb, BLACK, 0.45); c.mid = mixc(c.rgb, BLACK, 0.2);
-});
+/* ============ Themen: jedes Lied hat eine Stimmung mit eigenem Farbpaar der Hände (ktthemes.js) ============ */
+var KTT = window.KTThemes;
+var COLS = { R: {}, L: {} };
+/* THM: aktives Thema, Farben der Bühne und ein weicher Übergang von 0,6 s zwischen zwei Themen */
+var THM = { key: '', from: null, to: null, t0: -9, dur: 0.6, ui: [164, 107, 255], bg: [18, 14, 31], sp: null };
+function themeColors(key) {
+  var t = KTT.THEMES[key] || KTT.THEMES[KTT.DEFAULT];
+  return { L: KTT.rgb(t.L), R: KTT.rgb(t.R), ui: KTT.rgb(t.ui), bg: KTT.rgb(t.bg), sp: t.sp ? KTT.rgb(t.sp) : null };
+}
+function setCols(c) {
+  ['L', 'R'].forEach(function (k) {
+    var o = COLS[k], rgb = c[k]; o.rgb = rgb; o.light = mixc(rgb, WHITE, 0.55); o.dark = mixc(rgb, BLACK, 0.45); o.mid = mixc(rgb, BLACK, 0.2);
+    o.hex = '#' + rgb.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+  });
+  THM.ui = c.ui; THM.bg = c.bg; THM.sp = c.sp;
+}
+function lerpCols(a, b, f) {
+  return { L: mixc(a.L, b.L, f), R: mixc(a.R, b.R, f), ui: mixc(a.ui, b.ui, f), bg: mixc(a.bg, b.bg, f), sp: b.sp ? mixc(a.sp || b.sp, b.sp, f) : null };
+}
+/* Welches Thema gilt: fest in den Einstellungen, sonst für dieses Lied gewählt, sonst automatisch erkannt */
+function themeKeyFor(id) {
+  var g = S.set.theme;
+  if (g && g !== 'auto' && KTT.THEMES[g]) return g;
+  if (!id) return KTT.DEFAULT;
+  try {
+    var own = localStorage.getItem('kt:theme:' + id); if (own && KTT.THEMES[own]) return own;
+    var au = localStorage.getItem('kt:themeauto:' + id); if (au && KTT.THEMES[au]) return au;
+  } catch (e) {}
+  return KTT.DEFAULT;
+}
+function applyTheme(instant, force) {
+  var key = force || themeKeyFor(S.demo ? '' : S.songId), to = themeColors(key);
+  if (key === THM.key && !instant) return;
+  var now = performance.now() / 1000;
+  if (instant || !THM.to) { THM.from = to; THM.t0 = -9; setCols(to); THM.cur = to; }
+  else { THM.from = THM.cur || THM.to; THM.t0 = now; }
+  THM.to = to; THM.key = key;
+  var ui = to.ui, st = { setProperty: function (k, v) { document.documentElement.style.setProperty(k, v); document.body.style.setProperty(k, v); } };   /* Wurzel: --L2/--R2 rechnen dort; Body: schlägt die Neon-Vorgaben */
+  st.setProperty('--lh', '#' + to.L.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''));
+  st.setProperty('--rh', '#' + to.R.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''));
+  st.setProperty('--ac', ui.join(','));
+  st.setProperty('--acL', mixc(ui, WHITE, 0.4).join(','));
+  st.setProperty('--acD', mixc(ui, BLACK, 0.45).join(','));
+  st.setProperty('--acDD', mixc(ui, BLACK, 0.65).join(','));
+  st.setProperty('--bgD', mixc(to.bg, BLACK, 0.4).join(','));
+  document.body.dataset.theme = key;
+  if (typeof applyFocusUI === 'function') applyFocusUI();
+  var sel = document.getElementById('sThemeSong'); if (sel) syncThemeUI();
+  dirty();
+}
+/* jedes Bild: Übergang weiterrechnen */
+function themeStep() {
+  if (!THM.to || THM.cur === THM.to) return;   /* fertig: nichts neu mischen */
+  var f = THM.t0 < 0 ? 1 : clamp((performance.now() / 1000 - THM.t0) / THM.dur, 0, 1);
+  f = f * f * (3 - 2 * f);
+  THM.cur = f >= 1 ? THM.to : lerpCols(THM.from, THM.to, f);
+  setCols(THM.cur);
+  if (f < 1) wake = Math.max(wake, 2);
+}
+/* Automatische Wahl aus dem Vorschaubild des Liedes, nur einmal pro Lied */
+function autoTheme(id, url) {
+  if (!id || !url) return;
+  try { if (localStorage.getItem('kt:themeauto:' + id)) return; } catch (e) { return; }
+  var im = new Image();
+  im.onload = function () {
+    try {
+      var c = document.createElement('canvas'), w = 96, h = Math.max(1, Math.round(96 * im.height / im.width)); c.width = w; c.height = h;
+      var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+      var k = KTT.pick(g.getImageData(0, 0, w, h).data);
+      localStorage.setItem('kt:themeauto:' + id, k);
+      if (S.songId === id) applyTheme(false);
+    } catch (e) {}
+  };
+  im.src = url;
+}
+setCols(themeColors(KTT.DEFAULT));
 
 /* ============ Zustand ============ */
 var S = {
@@ -110,7 +180,7 @@ function openFile(f) {
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   $('fname').textContent = prettyName(f.name); S.songId = f.name + ':' + f.size; SEC = []; if (P.active) pracStop(); libAdd(f);
   $('empty').style.display = 'none'; stopDemo(); ktAwake(true);
-  captureThumb(objUrl, S.songId);
+  captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) { toast('Gespeicherte Noten geladen'); finishNotes(false); }
   else { finishNotes(false); analyze(); }
@@ -583,7 +653,7 @@ function applyFocusUI() {
   Array.prototype.forEach.call(document.querySelectorAll('#focus button'), function (b) { b.classList.toggle('on', b.dataset.f === S.focus); });
   var chip = $('chip');
   if (S.focus === 'B') chip.style.display = 'none';
-  else { chip.style.display = 'flex'; chip.querySelector('span').textContent = FOCUS_TXT[S.focus]; chip.querySelector('i').style.background = S.focus === 'L' ? '#FFA04C' : '#5DB9FF'; }
+  else { chip.style.display = 'flex'; chip.querySelector('span').textContent = FOCUS_TXT[S.focus]; chip.querySelector('i').style.background = S.focus === 'L' ? COLS.L.hex : COLS.R.hex; }
 }
 function setFocus(f) {
   if (S.focus === f) return;
@@ -868,6 +938,8 @@ function emit(x, y, kw, hk) {
 }
 
 function frame(dt) {
+  var _p0 = performance.now();
+  themeStep();
   var d = sizeCanvas(cv), W = d.w, H = d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
 
@@ -897,13 +969,17 @@ function frame(dt) {
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
   function CX(m) { return PX(wl[m], isBlack[m] ? 0.29 : 0.5); }
+  /* Neue Bühne (Phase 2): Hintergrund, Raster, Noten, Tasten und Trefferlinie zeichnet der Grafikchip, die 2D-Ebene darüber nur noch Hände, Funken und Hinweise */
+  var G3 = S.set.stage3d && !document.body.classList.contains('recfull') && st3Ready();
+  if (G3) KTStage3D.begin(); else st3Hide();
 
   /* Hintergrund */
+  if (!G3) {
   var bg = cx.createLinearGradient(0, 0, 0, keyTop);
-  if (NEON) { bg.addColorStop(0, '#0A0619'); bg.addColorStop(1, '#170E33'); } else { bg.addColorStop(0, '#120F26'); bg.addColorStop(1, '#1B1735'); }
+  if (NEON) { bg.addColorStop(0, rgba(mixc(THM.bg, BLACK, 0.45), 1)); bg.addColorStop(1, rgba(mixc(THM.bg, THM.ui, 0.1), 1)); } else { bg.addColorStop(0, '#120F26'); bg.addColorStop(1, '#1B1735'); }
   cx.fillStyle = bg; cx.fillRect(0, 0, W, H);
   var spot = cx.createRadialGradient(W / 2, keyTop, 0, W / 2, keyTop, Math.max(W, keyTop) * 0.75);
-  spot.addColorStop(0, NEON ? 'rgba(160,100,255,.12)' : 'rgba(246,239,227,.055)'); spot.addColorStop(1, 'rgba(160,100,255,0)'); cx.fillStyle = spot; cx.fillRect(0, 0, W, keyTop);
+  spot.addColorStop(0, NEON ? rgba(THM.ui, 0.12) : 'rgba(246,239,227,.055)'); spot.addColorStop(1, rgba(THM.ui, 0)); cx.fillStyle = spot; cx.fillRect(0, 0, W, keyTop);
   if (NEON) {
     /* violette Schleier an den Seiten: klein vorgemalt (15 mal pro Sekunde) und hochgezogen, das spart viel Rechenzeit */
     var aw = Math.max(8, Math.ceil(W / 4)), ah = Math.max(8, Math.ceil(keyTop / 4));
@@ -913,7 +989,7 @@ function frame(dt) {
       var ac = AUR.c.getContext('2d'); ac.clearRect(0, 0, aw, ah); ac.globalCompositeOperation = 'lighter';
       [[0, 1], [aw, -1]].forEach(function (sd0) {
         var ag = ac.createRadialGradient(sd0[0], ah * 0.72, 0, sd0[0], ah * 0.72, Math.max(aw * 0.55, ah * 0.6));
-        ag.addColorStop(0, 'rgba(130,60,255,.2)'); ag.addColorStop(1, 'rgba(130,60,255,0)'); ac.fillStyle = ag; ac.fillRect(0, 0, aw, ah);
+        ag.addColorStop(0, rgba(mixc(THM.ui, BLACK, 0.2), 0.2)); ag.addColorStop(1, rgba(THM.ui, 0)); ac.fillStyle = ag; ac.fillRect(0, 0, aw, ah);
         if (S.set.fx) {
           ac.lineCap = 'round';
           for (var wv = 0; wv < 3; wv++) {
@@ -929,15 +1005,16 @@ function frame(dt) {
     }
     cx.globalCompositeOperation = 'lighter'; cx.drawImage(AUR.c, 0, 0, W, keyTop); cx.globalCompositeOperation = 'source-over';
   }
+  }
   var m;
   for (m = FIRST; m <= LAST; m++) {
     if (isBlack[m]) continue;
     var x0 = X(m); if (x0 + kw < 0 || x0 > W) continue;
-    if (m % 12 === 0) { cx.fillStyle = 'rgba(246,239,227,.08)'; cx.fillRect(Math.round(x0), 0, 1, keyTop); }
-    else if (m % 12 === 5) { cx.fillStyle = 'rgba(246,239,227,.035)'; cx.fillRect(Math.round(x0), 0, 1, keyTop); }
+    if (m % 12 === 0) { if (G3) KTStage3D.grid(Math.round(x0), 0, 1, keyTop, 0.08); else { cx.fillStyle = 'rgba(246,239,227,.08)'; cx.fillRect(Math.round(x0), 0, 1, keyTop); } }
+    else if (m % 12 === 5) { if (G3) KTStage3D.grid(Math.round(x0), 0, 1, keyTop, 0.035); else { cx.fillStyle = 'rgba(246,239,227,.035)'; cx.fillRect(Math.round(x0), 0, 1, keyTop); } }
   }
   cx.strokeStyle = 'rgba(246,239,227,.03)'; cx.lineWidth = 1;
-  for (var sec = Math.ceil(t); sec < t + fall; sec++) { var ys = Math.round(keyTop - (sec - t) / fall * keyTop) + 0.5; cx.beginPath(); cx.moveTo(0, ys); cx.lineTo(W, ys); cx.stroke(); }
+  for (var sec = Math.ceil(t); sec < t + fall; sec++) { var ys = Math.round(keyTop - (sec - t) / fall * keyTop) + 0.5; if (G3) KTStage3D.grid(0, ys - 0.5, W, 1, 0.03); else { cx.beginPath(); cx.moveTo(0, ys); cx.lineTo(W, ys); cx.stroke(); } }
 
   /* Schwache Noten der anderen Hand */
   if (S.set.ghost && S.focus !== 'B') {
@@ -969,7 +1046,7 @@ function frame(dt) {
     var an = active[p], col = COLS[an.h].rgb, bx = X(+p), bw = Wd(+p), fl = clamp(1 - (nowS - (flashT[p] || -9)) / 0.5, 0, 1);
     var bm = cx.createLinearGradient(0, keyTop, 0, keyTop - Math.min(keyTop, 70 + kw * 3.5));
     bm.addColorStop(0, rgba(col, 0.34 + 0.25 * fl)); bm.addColorStop(1, rgba(col, 0));
-    cx.fillStyle = bm; cx.fillRect(bx - kw * 0.1, keyTop - Math.min(keyTop, 70 + kw * 3.5), bw + kw * 0.2, Math.min(keyTop, 70 + kw * 3.5));
+    if (!G3) { cx.fillStyle = bm; cx.fillRect(bx - kw * 0.1, keyTop - Math.min(keyTop, 70 + kw * 3.5), bw + kw * 0.2, Math.min(keyTop, 70 + kw * 3.5)); }   /* auf der neuen Bühne übernimmt das Leuchten der Note */
     if (NEON && S.set.fx) {
       /* leuchtende Rauchbänder steigen aus der gespielten Taste auf */
       var sx0 = bx + bw / 2, sh0 = Math.min(keyTop * 0.42, kw * 9), age0 = clamp((t - an.s) / 0.6, 0, 1), seed = +p;
@@ -986,7 +1063,19 @@ function frame(dt) {
   });
   cx.globalCompositeOperation = 'source-over';
   /* Balken: kräftige, gefüllte Blöcke; Töne auf schwarzen Tasten etwas dunkler, Name unten am Block */
-  bars.forEach(function (n) {
+  if (G3) bars.forEach(function (n) {
+    /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
+    var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
+    var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
+    var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
+    KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s);
+    if (S.set.names && ww >= 9) {
+      var li = n.p % 12, fs = clamp(ww * 0.5, 8, 16), tw = KTStage3D.labelWidth(li, fs);
+      if (tw > ww - 3) fs = fs * (ww - 3) / tw;
+      if (fs >= 7 && bh >= fs + 4) KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, fs * 0.38), fs, blk ? WHITE : mixc(col.dark, BLACK, 0.25), blk ? 0.96 : 0.92);
+    }
+  });
+  else bars.forEach(function (n) {
     var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
     var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
     var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
@@ -1028,6 +1117,19 @@ function frame(dt) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
     var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
   }
+  if (G3) {
+    var bkH = keyH * 0.62;
+    for (m = FIRST; m <= LAST; m++) {
+      if (isBlack[m]) continue;
+      var kx3 = X(m); if (kx3 + kw < 0 || kx3 > W) continue;
+      var pr3 = pa[m] || 0; KTStage3D.key(kx3 + 0.7, keyTop + pr3 * 2.4, kw - 1.4, keyH - pr3 * 2.4, false, pr3, COLS[padHand[m] || 'R'].rgb);
+    }
+    for (m = FIRST; m <= LAST; m++) {
+      if (!isBlack[m]) continue;
+      var bx3 = X(m), bw3 = Wd(m); if (bx3 + bw3 < 0 || bx3 > W) continue;
+      var pb3 = pa[m] || 0; KTStage3D.key(bx3, keyTop - 1 + pb3 * 1.6, bw3, bkH - pb3 * 1.6, true, pb3, COLS[padHand[m] || 'R'].rgb);
+    }
+  } else {
   var kr = Math.min(6, kw * 0.2);
   for (m = FIRST; m <= LAST; m++) {
     if (isBlack[m]) continue;
@@ -1055,6 +1157,7 @@ function frame(dt) {
       rbot(cx, bx0, byy, bw0, bkH - prb * 1.6, Math.min(4, bw0 * 0.3)); cx.fillStyle = pgb; cx.fill();
     }
   }
+  }
   /* Namen auf den Tasten */
   if (kw >= 15) {
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
@@ -1072,10 +1175,11 @@ function frame(dt) {
   }
   /* Filzleiste: der rote Filz über den Tasten, hier landen die Noten */
   var fz = Math.max(3, Math.min(7, keyH * 0.045)), fy = keyTop - fz;
+  if (!G3) {
   if (NEON) {
     /* Leuchtlinie: violett und pink, mit weichem Schein nach oben */
-    var ng0 = cx.createLinearGradient(0, 0, W, 0); ng0.addColorStop(0, '#8A4DFF'); ng0.addColorStop(0.5, '#E26BFF'); ng0.addColorStop(1, '#8A4DFF');
-    var gl0 = cx.createLinearGradient(0, fy - kw * 1.6, 0, keyTop); gl0.addColorStop(0, 'rgba(190,110,255,0)'); gl0.addColorStop(1, 'rgba(190,110,255,.32)');
+    var ng0 = cx.createLinearGradient(0, 0, W, 0); var ngm = mixc(THM.ui, THM.sp || WHITE, 0.4); ng0.addColorStop(0, rgba(mixc(THM.ui, BLACK, 0.15), 1)); ng0.addColorStop(0.5, rgba(ngm, 1)); ng0.addColorStop(1, rgba(mixc(THM.ui, BLACK, 0.15), 1));
+    var gl0 = cx.createLinearGradient(0, fy - kw * 1.6, 0, keyTop); gl0.addColorStop(0, rgba(THM.ui, 0)); gl0.addColorStop(1, rgba(THM.ui, 0.32));
     cx.fillStyle = gl0; cx.fillRect(0, fy - kw * 1.6, W, kw * 1.6 + fz);
     cx.fillStyle = ng0; cx.fillRect(0, fy, W, fz);
     cx.fillStyle = 'rgba(255,240,255,.75)'; cx.fillRect(0, fy + fz * 0.35, W, Math.max(1, fz * 0.3));
@@ -1083,6 +1187,7 @@ function frame(dt) {
     var fg = cx.createLinearGradient(0, fy, 0, keyTop); fg.addColorStop(0, '#E04A63'); fg.addColorStop(1, '#8E1D33');
     cx.fillStyle = fg; cx.fillRect(0, fy, W, fz);
     cx.fillStyle = 'rgba(255,255,255,.18)'; cx.fillRect(0, fy, W, 1);
+  }
   }
   /* Leuchten auf den Tasten */
   cx.globalCompositeOperation = 'lighter';
@@ -1106,14 +1211,33 @@ function frame(dt) {
   cx.globalCompositeOperation = 'source-over';
 
   /* Unterkante: Tastaturgehäuse */
+  if (!G3) {
   var cs = cx.createLinearGradient(0, keyBot, 0, H);
-  if (NEON) { cs.addColorStop(0, '#1A1036'); cs.addColorStop(1, '#0B071C'); } else { cs.addColorStop(0, '#221E40'); cs.addColorStop(1, '#141127'); }
+  if (NEON) { cs.addColorStop(0, rgba(mixc(THM.bg, THM.ui, 0.1), 1)); cs.addColorStop(1, rgba(mixc(THM.bg, BLACK, 0.4), 1)); } else { cs.addColorStop(0, '#221E40'); cs.addColorStop(1, '#141127'); }
   cx.fillStyle = cs; cx.fillRect(0, keyBot, W, H - keyBot);
   if (NEON) {
-    var lg0 = cx.createLinearGradient(0, keyBot, 0, keyBot + Math.min(16, H - keyBot)); lg0.addColorStop(0, 'rgba(170,100,255,.45)'); lg0.addColorStop(1, 'rgba(170,100,255,0)');
-    cx.fillStyle = lg0; cx.fillRect(0, keyBot, W, Math.min(16, H - keyBot)); cx.fillStyle = 'rgba(205,150,255,.9)'; cx.fillRect(0, keyBot, W, 1.5);
+    var lg0 = cx.createLinearGradient(0, keyBot, 0, keyBot + Math.min(16, H - keyBot)); lg0.addColorStop(0, rgba(THM.ui, 0.45)); lg0.addColorStop(1, rgba(THM.ui, 0));
+    cx.fillStyle = lg0; cx.fillRect(0, keyBot, W, Math.min(16, H - keyBot)); cx.fillStyle = rgba(mixc(THM.ui, WHITE, 0.35), 0.9); cx.fillRect(0, keyBot, W, 1.5);
   } else { cx.fillStyle = 'rgba(223,186,108,.28)'; cx.fillRect(0, keyBot, W, 1); }
 
+  }
+  if (G3) {
+    /* Werte für die neue Bühne: alles in festen Objekten, kein neuer Speicher pro Bild */
+    var P3 = ST3.P, nA = 0;
+    P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
+    if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
+      ST3.thUi = THM.ui; ST3.thBg = THM.bg;
+      P3.bgTop = mixc(THM.bg, BLACK, 0.45); P3.bgBot = mixc(THM.bg, THM.ui, 0.1); P3.ui = THM.ui; P3.mid = mixc(THM.ui, THM.sp || WHITE, 0.4);
+      P3.bed0 = mixc(THM.bg, THM.ui, 0.1); P3.bed1 = mixc(THM.bg, BLACK, 0.4);
+    }
+    for (var ap in active) {
+      if (nA >= 16) break;
+      var aa = P3.act[nA], af = clamp(1 - (nowS - (flashT[ap] || -9)) / 0.45, 0, 1);
+      aa[0] = CX(+ap); aa[1] = kw * (1.2 + af); aa[2] = 0.7 + 0.6 * af; aa[3] = COLS[active[ap].h].rgb; nA++;
+    }
+    P3.actN = nA;
+    KTStage3D.end(P3);
+  }
   /* Trennfuge der geteilten Tastatur */
   if (GAP > 0.5) {
     var gx = vis.a.w * kw; cx.save(); cx.globalAlpha = clamp(GAP / 14, 0, 1);
@@ -1125,6 +1249,7 @@ function frame(dt) {
   drawFeedback(X, Wd, keyTop, keyH);
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
+  var _p1 = performance.now();
   if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
   else if (S.set.fing) {
     Object.keys(active).forEach(function (p) {
@@ -1134,6 +1259,7 @@ function frame(dt) {
     });
   }
   prevT = t;
+  perfRec(_p0, _p1, performance.now());
 }
 
 /* ============ Hände (schlicht: Handballen + Finger als Linien zum Ton) ============ */
@@ -1921,6 +2047,90 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
 function hcx0() { return 0; }
 
 /* ============ Hauptschleife ============ */
+/* ============ Neue Bühne (Phase 2): Grafikchip-Ebene unter der 2D-Zeichenfläche ============ */
+var ST3 = { cv: null, ok: false, fail: false, P: { act: Array.from({ length: 16 }, function () { return [0, 0, 0, [0, 0, 0]]; }), actN: 0,
+  white: [[247, 243, 255], [236, 230, 250], [207, 195, 240], [182, 166, 234]], black: [[58, 48, 96], [21, 15, 46], [10, 7, 24]] } };
+function st3Ready() {
+  if (ST3.fail) return false;
+  if (!window.KTStage3D) {
+    /* erst laden, wenn jemand die neue Bühne einschaltet: der Start bleibt so schnell wie bisher */
+    if (!ST3.loading) {
+      ST3.loading = true;
+      var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
+      sc.onload = function () { dirty(); };
+      sc.onerror = function () { ST3.fail = true; toast('Neue Bühne konnte nicht geladen werden'); };
+      document.head.appendChild(sc);
+    }
+    return false;
+  }
+  if (!ST3.cv) {
+    ST3.cv = document.createElement('canvas'); ST3.cv.id = 'stage3d';
+    ST3.cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+    cv.parentNode.insertBefore(ST3.cv, cv);
+    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = true; ST3.cv.style.display = 'none'; toast('Neue Bühne gestoppt, die alte Bühne übernimmt'); dirty(); });
+    ST3.ok = KTStage3D.init(ST3.cv);
+    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die neue Bühne nicht zeichnen, die alte Bühne bleibt'); return false; }
+  }
+  if (KTStage3D.lost()) { ST3.fail = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
+  ST3.cv.style.display = 'block';
+  return true;
+}
+function st3Hide() { if (ST3.cv) ST3.cv.style.display = 'none'; }
+
+/* ============ Leistung messen (Phase 0): Anzeige oben links und 30-Sekunden-Test ============ */
+var PERF = { hud: false, test: null, lastTs: 0, win: { n: 0, f: 0, s: 0, h: 0, mx: 0, iv: 0, ivn: 0 }, hudT: 0 };
+function perfIv(ts) {
+  if (PERF.lastTs) {
+    var d = ts - PERF.lastTs;
+    if (d > 0 && d < 500) { PERF.win.iv += d; PERF.win.ivn++; if (PERF.test) PERF.test.iv.push(d); }
+  }
+  PERF.lastTs = ts;
+}
+function perfRec(p0, p1, p2) {
+  if (!PERF.hud && !PERF.test) return;
+  var f = p2 - p0, w = PERF.win; w.n++; w.f += f; w.s += p1 - p0; w.h += p2 - p1; if (f > w.mx) w.mx = f;
+  if (PERF.test) { PERF.test.fr.push(f); PERF.test.st.push(p1 - p0); PERF.test.hd.push(p2 - p1); }
+  if (PERF.hud && p2 - PERF.hudT > 500) {
+    var fps = w.ivn ? 1000 / (w.iv / w.ivn) : 0;
+    $('perfhud').textContent = (fps ? fps.toFixed(0) + ' Bilder/s' : 'Ruhe') + '\nBild ' + (w.f / w.n).toFixed(1) + ' ms (max ' + w.mx.toFixed(1) + ')\nBühne ' + (w.s / w.n).toFixed(1) + '  Hände ' + (w.h / w.n).toFixed(1);
+    PERF.hudT = p2; PERF.win = { n: 0, f: 0, s: 0, h: 0, mx: 0, iv: 0, ivn: 0 };
+  }
+}
+function pct(a, q) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; }
+function mean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : 0; }
+function perfTestStart() {
+  if (PERF.test) return;
+  $('sheet').style.display = 'none';
+  var started = false;
+  if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
+  PERF.test = { t0: performance.now(), iv: [], fr: [], st: [], hd: [], started: started };
+  PERF.lastTs = 0; toast('Leistungstest läuft, 30 Sekunden. Bitte nichts antippen.');
+}
+function perfTestTick(ts) {
+  var T0 = PERF.test;
+  if (ts - T0.t0 < 30000) return;
+  PERF.test = null; if (T0.started) v.pause();
+  var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
+  var lines = [
+    'Klavier Trainer ' + VERSION + ', Leistungstest 30 s',
+    'Gerät: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160),
+    'Bildschirm: ' + innerWidth + ' x ' + innerHeight + ' bei Pixeldichte ' + (devicePixelRatio || 1).toFixed(2),
+    'Thema: ' + THM.key + ', Effekte ' + (S.set.fx ? 'an' : 'aus') + ', Hände ' + (S.set.hands ? 'an' : 'aus') + ', ' + (S.demo ? 'Demo' : S.notes.length + ' Töne'),
+    'Bilder pro Sekunde: Mittel ' + (mi ? (1000 / mi).toFixed(1) : '-') + ', schlechteste 5 %: ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-'),
+    'Ruckler (Abstand über 20 ms): ' + drop + ' von ' + iv.length + ' Bildern (' + (iv.length ? (100 * drop / iv.length).toFixed(1) : '0') + ' %)',
+    'Rechenzeit pro Bild: Mittel ' + mean(T0.fr).toFixed(2) + ' ms, 95 % unter ' + pct(T0.fr, 0.95).toFixed(2) + ' ms, max ' + pct(T0.fr, 1).toFixed(2) + ' ms',
+    'davon Bühne ' + mean(T0.st).toFixed(2) + ' ms, Hände ' + mean(T0.hd).toFixed(2) + ' ms (Budget 16,67 ms)'
+  ];
+  $('perftxt').textContent = lines.join('\n'); $('perfres').style.display = 'block';
+}
+$('perftest').onclick = perfTestStart;
+$('perfclose').onclick = function () { $('perfres').style.display = 'none'; };
+$('perfcopy').onclick = function () {
+  var t = $('perftxt').textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Kopiert. Schick es Claude.'); }).catch(function () {
+    var r = document.createRange(); r.selectNodeContents($('perftxt')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Text markiert: lange drücken und kopieren');
+  });
+};
 function tick(ts) {
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; nowS = ts / 1000;
   if (S.demo) { demoT = (ts / 1000) % DEMO_LEN; wake = 10; }
@@ -1933,7 +2143,8 @@ function tick(ts) {
   }
   pracTick(); metroTick(); practiceClock(dt);
   if (parts.length) wake = Math.max(wake, 2);
-  if (wake > 0) { wake--; frame(dt); drawTimeline(); }
+  if (PERF.test) { wake = Math.max(wake, 2); perfTestTick(ts); }
+  if (wake > 0) { wake--; frame(dt); drawTimeline(); perfIv(ts); } else PERF.lastTs = 0;
   requestAnimationFrame(tick);
 }
 window.addEventListener('resize', function () { renderTimelineLayer(); dirty(); });
@@ -2092,7 +2303,7 @@ function applySettingsUI() {
   [['tHands', 'hands'], ['tNames', 'names'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
   $('vidbtn').classList.toggle('on', !!S.set.video); setTimeout(function () { renderTimelineLayer(); dirty(); }, 60);
-  $('ver').textContent = 'v' + VERSION;
+  $('ver').textContent = 'v' + VERSION; $('tPerf').classList.toggle('on', PERF.hud); $('t3d').classList.toggle('on', !!S.set.stage3d); syncThemeUI();
   $('bkinfo').textContent = S.backend ? 'Letzter Rechenweg: ' + (BACKEND_TXT[S.backend] || S.backend) : 'Rechnet die KI-Erkennung nochmal durch';
 }
 function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set[key]; saveSettings(); applySettingsUI(); dirty(); }; }
@@ -2100,6 +2311,25 @@ bindToggle('tHands', 'hands'); bindToggle('tNames', 'names'); bindToggle('tFx', 
 $('sWidth').onchange = function () { S.set.width = this.value; saveSettings(); dirty(); };
 $('sHandStyle').onchange = function () { S.set.handStyle = this.value; $('rowskin').style.display = this.value === 'crystal' ? 'none' : ''; saveSettings(); dirty(); };
 $('sLook').onchange = function () { S.set.look = this.value; saveSettings(); applyLook(); };
+function syncThemeUI() {
+  $('sTheme').value = S.set.theme && KTT.THEMES[S.set.theme] ? S.set.theme : 'auto';
+  var song = !S.demo && !!S.songId, fixed = $('sTheme').value !== 'auto';
+  $('rowthsong').style.display = song && !fixed ? '' : 'none';
+  if (song) {
+    var own = ''; try { own = localStorage.getItem('kt:theme:' + S.songId) || ''; } catch (e) {}
+    var au = ''; try { au = localStorage.getItem('kt:themeauto:' + S.songId) || ''; } catch (e) {}
+    $('sThemeSong').options[0].textContent = 'Automatisch' + (au && KTT.THEMES[au] ? ' (' + KTT.THEMES[au].name + ')' : '');
+    $('sThemeSong').value = KTT.THEMES[own] ? own : '';
+  }
+}
+$('sTheme').onchange = function () { S.set.theme = this.value; saveSettings(); syncThemeUI(); applyTheme(false); };
+$('sThemeSong').onchange = function () {
+  if (!S.songId) return;
+  try { if (this.value) localStorage.setItem('kt:theme:' + S.songId, this.value); else localStorage.removeItem('kt:theme:' + S.songId); } catch (e) {}
+  applyTheme(false);
+};
+$('t3d').onclick = function () { S.set.stage3d = !S.set.stage3d; this.classList.toggle('on', S.set.stage3d); saveSettings(); if (S.set.stage3d) ST3.fail = false; dirty(); };
+$('tPerf').onclick = function () { PERF.hud = !PERF.hud; this.classList.toggle('on', PERF.hud); $('perfhud').style.display = PERF.hud ? 'block' : 'none'; PERF.hudT = 0; dirty(); };
 $('sSkin').onchange = function () { S.set.skin = this.value; saveSettings(); dirty(); };
 $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSettings(); dirty(); };
 $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
@@ -2623,7 +2853,7 @@ function captureThumb(url, id) {
     try {
       var c = document.createElement('canvas'), w = 320, h = Math.round(w * (tv.videoHeight / tv.videoWidth || 0.5625)); c.width = w; c.height = Math.min(h, 240);
       c.getContext('2d').drawImage(tv, 0, (c.height - h) / 2, w, h);
-      localStorage.setItem('kt:thumb:' + id, c.toDataURL('image/jpeg', 0.72));
+      localStorage.setItem('kt:thumb:' + id, c.toDataURL('image/jpeg', 0.72)); autoTheme(id, thumbOf(id));
       if ($('empty').style.display !== 'none') renderLib();
     } catch (e) {}
     tv.removeAttribute('src'); tv.load();
@@ -2648,6 +2878,7 @@ function showHome() {
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
   $('empty').style.display = 'block'; $('empty').scrollTop = 0; renderLib(); ktAwake(false);
+  applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
 function renderLib() {
   var L = libList(), box = $('lib');
@@ -2672,7 +2903,7 @@ function renderLib() {
     }).join('') + '</div>';
   }
   box.innerHTML = h;
-  var go = function (id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; ktAwake(true); dirty(); return; } libOpen(id); };
+  var go = function (id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; ktAwake(true); applyTheme(true); dirty(); return; } libOpen(id); };
   box.querySelector('.hero [data-go]').onclick = function () { go(it.id); };
   box.querySelector('.hero .th').onclick = function () { go(it.id); };
   Array.prototype.forEach.call(box.querySelectorAll('.lit'), function (el) {
@@ -2750,7 +2981,7 @@ $('fsbtn').onclick = function () {
 };
 document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && document.body.classList.contains('fsmode')) { document.body.classList.remove('fsmode'); setTimeout(function () { renderTimelineLayer(); dirty(); }, 120); } });
 setInterval(updTop, 1500);
-applyLook(); updTop();
+applyLook(); updTop(); applyTheme(true);
 /* Installieren am PC (Chrome, Edge) */
 var PWA = null;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA = e; var r = $('rowpwa'); if (r && !window.KTNative && !window.KTDesktop) r.style.display = ''; });
@@ -2758,5 +2989,5 @@ window.addEventListener('appinstalled', function () { PWA = null; var r = $('row
 if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PWA.userChoice.then(function () { PWA = null; $('rowpwa').style.display = 'none'; }); } };
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();
