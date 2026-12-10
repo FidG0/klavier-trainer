@@ -1272,6 +1272,13 @@ function frame(dt) {
         var nb = [LB[i - 1], LB[i + 1]].filter(function (o) { return o && !o.blk; });
         if (nb.some(function (o) { return Math.abs(o.cx - b.cx) < (bwEff(b) + bwEff(o)) / 2 + 1.5; })) b.lift = 1;
       });
+      /* Runde 18 (Prüfer r24: Ketten wie H C D E verschmolzen zu einer Perlenkette): ab drei eng stehenden Namen in der unteren Reihe rückt jeder zweite eine Zeile höher, alle behalten ihre volle Größe */
+      (function () {
+        var r0 = LB.filter(function (b) { return !b.lift; }), run = [];
+        var flush = function () { if (run.length >= 3) run.forEach(function (b, k) { if (k % 2) b.lift = 1; }); run = []; };
+        r0.forEach(function (b, k) { var pv = r0[k - 1]; if (pv && b.cx - pv.cx < (geo(pv).w + geo(b).w) / 2 + 4.0) { if (!run.length) run.push(pv); run.push(b); } else flush(); });
+        flush();
+      })();
       /* Nachbarn in derselben Reihe behalten mindestens 2 pt Luft zwischen den Ringen, die Kreise werden dafür als Ganzes kleiner */
       [0, 1].forEach(function (lf) {
         var rw = LB.filter(function (b) { return b.lift === lf; });
@@ -3561,7 +3568,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [39.2, 42], key: [50.9, 73.6], finger: [32.9, 72.2] }, T = { t1: [46, 29], t2: [55, 88.5], t3: [4, 50] };   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [39.2, 48], key: [50.9, 73.6], finger: [32.9, 72.2] }, T = { t1: [46, 29], t2: [55, 88.5], t3: [3, 64] };   /* Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen */   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
