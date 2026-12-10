@@ -100,6 +100,50 @@ const BAENDER = [
   { p: [[460, 1620], [300, 1480], [250, 1330], [370, 1210]], w: 160, k: 0.8 },
 ];
 
+/* dünne, gewundene Lichtschweife nach Spezifikation 3.1: Kern 1 bis 3 pt, Schleier bis 18 pt.
+   Sie steigen neben der Klaviatur auf, bleiben in der Mitte (25 bis 58 % Höhe) am Rand und schwingen oben zur Mitte. */
+function schweife(ctx, seite, pal, rnd) {
+  const sx = (x) => (seite < 0 ? x : PW - x);
+  const kern = leinwand(PW, PH), k = kern.getContext('2d'); k.globalCompositeOperation = 'lighter'; k.lineCap = 'round'; k.lineJoin = 'round';
+  const SCHWEIFE = [
+    { x0: 330, y0: 1500, amp: 85, f: 7.5, ph: 0.0, xo: 480, yo: 160, w: 6, a: 1.0, r: 90 },
+    { x0: 250, y0: 1520, amp: 65, f: 10.5, ph: 1.9, xo: 380, yo: 300, w: 4, a: 0.85, r: 55 },
+    { x0: 160, y0: 1540, amp: 50, f: 5.5, ph: 3.4, xo: 260, yo: 440, w: 3, a: 0.7, r: 120 },
+  ];
+  const schleierL = leinwand(PW, PH), sl = schleierL.getContext('2d'); sl.globalCompositeOperation = 'lighter'; sl.lineCap = 'round';
+  for (const S of SCHWEIFE) {
+    const N = 300, pts = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, y = S.y0 + (S.yo - S.y0) * t;
+      const zurMitte = glatt(600, S.yo, y);            /* oben zur Mitte */
+      const vonUnten = glatt(1150, S.y0, y);           /* unten noch innen neben der Klaviatur */
+      const rand = S.r + 40 * Math.sin(t * 3.1 + S.ph * 1.7);
+      let x = rand + (S.x0 - rand) * vonUnten;
+      x = x * (1 - zurMitte) + S.xo * zurMitte;
+      const welle = Math.sin(t * S.f + S.ph) * S.amp * (0.5 + 0.5 * Math.sin(t * 2.3 + S.ph * 2)) * (1 - 0.5 * zurMitte);
+      pts.push([sx(Math.max(10, x + welle + (rauschen(t * 5, S.ph * 3) - 0.5) * 50)), y]);
+    }
+    for (let i = 1; i <= N; i++) {
+      const t = i / N;
+      const c = farbVerlauf(pal, t), a = S.a * glatt(0, 0.08, t) * (1 - glatt(0.82, 1, t));
+      k.strokeStyle = rgba(c, a); k.lineWidth = S.w * (1 - 0.45 * t);
+      k.beginPath(); k.moveTo(pts[i - 1][0], pts[i - 1][1]); k.lineTo(pts[i][0], pts[i][1]); k.stroke();
+      /* farbiger Schleier: breiter, schwach */
+      sl.strokeStyle = rgba(c, a * 0.045); sl.lineWidth = 26 + 24 * Math.sin(t * 5 + S.ph) ** 2;
+      sl.beginPath(); sl.moveTo(pts[i - 1][0], pts[i - 1][1]); sl.lineTo(pts[i][0], pts[i][1]); sl.stroke();
+    }
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(22px)'; ctx.drawImage(schleierL, 0, 0); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.filter = 'blur(30px)'; ctx.globalAlpha = 0.8; ctx.drawImage(kern, 0, 0);
+  ctx.filter = 'blur(10px)'; ctx.globalAlpha = 0.7; ctx.drawImage(kern, 0, 0); ctx.globalAlpha = 1;
+  ctx.filter = 'blur(3px)'; ctx.drawImage(kern, 0, 0);
+  ctx.filter = 'none'; ctx.drawImage(kern, 0, 0);
+  ctx.restore();
+}
+const LINKS = [[241, 125, 250], [254, 171, 38], [254, 227, 131], [254, 171, 38], [241, 125, 250]];
+const RECHTS = [[139, 92, 246], [47, 123, 255], [44, 223, 253], [47, 123, 255], [139, 92, 246]];
+
 /* feine Schleier oben */
 function schleier(ctx, rnd) {
   const lagen = leinwand(PW, PH), l = lagen.getContext('2d'); l.globalCompositeOperation = 'lighter';
@@ -124,31 +168,30 @@ function schleier(ctx, rnd) {
 function hintergrundMalen(c) {
   const ctx = c.getContext('2d'), rnd = zufall(9090);
   const g = ctx.createLinearGradient(0, 0, 0, PH);
-  g.addColorStop(0, '#07051a'); g.addColorStop(0.4, '#0b0720'); g.addColorStop(0.75, '#120a2c'); g.addColorStop(1, '#0a0716');
+  g.addColorStop(0, '#040113'); g.addColorStop(0.12, '#0c0a35'); g.addColorStop(0.4, '#0e0719'); g.addColorStop(0.72, '#120a24'); g.addColorStop(1, '#0a0716');
   ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
-  nebel(ctx, { skala: 2.6, ox: 1, oy: 5, unten: 0.48, oben: 0.9, staerke: 0.55, f1: [120, 50, 200], f2: [60, 70, 210], maske: (y) => 0.35 + 0.65 * glatt(0.75, 0.1, Math.abs(y - 0.4)) });
-  nebel(ctx, { skala: 5, ox: 9, oy: 2, unten: 0.55, oben: 0.95, staerke: 0.35, f1: [200, 60, 170], f2: [90, 60, 230], maske: (y) => 0.6 });
+  nebel(ctx, { skala: 2.6, ox: 1, oy: 5, unten: 0.5, oben: 0.92, staerke: 0.3, f1: [120, 50, 200], f2: [60, 70, 210], maske: (y) => 0.35 + 0.65 * glatt(0.75, 0.1, Math.abs(y - 0.4)) });
+  nebel(ctx, { skala: 5, ox: 9, oy: 2, unten: 0.58, oben: 0.95, staerke: 0.18, f1: [200, 60, 170], f2: [90, 60, 230], maske: (y) => 0.6 });
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, 60, 1250, 640, [230, 70, 15], 0.3);
-  leuchte(ctx, PW - 60, 1250, 640, [30, 90, 255], 0.3);
-  leuchte(ctx, 160, 1450, 380, [255, 100, 15], 0.16);
-  leuchte(ctx, PW - 160, 1450, 380, [40, 110, 255], 0.16);
-  leuchte(ctx, PW / 2, 1520, 700, [150, 70, 220], 0.25);
-  leuchte(ctx, PW / 2, 600, 520, [110, 60, 200], 0.18);
+  /* blaue Lichtquelle oben Mitte, Glut über der Klaviatur, schwache Randzonen */
+  ctx.save(); ctx.translate(PW / 2, 0); ctx.scale(1.4, 0.7); leuchte(ctx, 0, 0, 560, [40, 40, 220], 0.45); ctx.restore();
+  leuchte(ctx, PW / 2, 1520, 520, [150, 60, 60], 0.22);
+  leuchte(ctx, 0, 1100, 420, [120, 20, 50], 0.18);
+  leuchte(ctx, PW, 1100, 420, [20, 30, 140], 0.14);
   ctx.restore();
-  sterne(ctx, 520, rnd, [0, 0, PW, PH * 0.8], [[255, 255, 255], [200, 210, 255], [255, 220, 200]], [0.5, 2.2], [0.2, 0.85]);
-  schleier(ctx, rnd);
-  lichtschleier(ctx, -1, [255, 122, 26], BAENDER);
-  lichtschleier(ctx, 1, [47, 123, 255], BAENDER);
+  sterne(ctx, 220, rnd, [0, 0, PW, PH * 0.7], [[255, 255, 255], [200, 210, 255], [255, 220, 200]], [0.5, 1.8], [0.15, 0.6]);
+  schweife(ctx, -1, LINKS, rnd);
+  schweife(ctx, 1, RECHTS, rnd);
   /* Mitte für Logo und Schrift abdunkeln */
   const m = ctx.createRadialGradient(PW / 2, 800, 60, PW / 2, 800, 520);
   m.addColorStop(0, 'rgba(8,7,16,0.62)'); m.addColorStop(0.6, 'rgba(8,7,16,0.35)'); m.addColorStop(1, 'rgba(8,7,16,0)');
   ctx.fillStyle = m; ctx.fillRect(0, 0, PW, PH);
-  bogen(ctx);
-  /* Funken */
-  funken(ctx, 140, rnd, (r) => { const x = r() * PW * 0.42, y = 600 + r() * 1000; return [x, y, -Math.PI / 2 - 0.3]; }, [[255, 170, 60], [255, 120, 40], [255, 220, 140]], 1.1);
-  funken(ctx, 140, rnd, (r) => { const x = PW - r() * PW * 0.42, y = 600 + r() * 1000; return [x, y, -Math.PI / 2 + 0.3]; }, [[90, 180, 255], [60, 120, 255], [170, 230, 255]], 1.1);
-  funken(ctx, 60, rnd, (r) => [r() * PW, r() * 600], [[200, 150, 255], [255, 255, 255]], 0.8);
+  /* Ring kommt jetzt vom Logo selbst (Orbit-Marke), deshalb hier keiner mehr */
+  if (location.search.indexOf("ring") >= 0) bogen(ctx);
+  /* Sternenstaub oben, Funkenregen über den Brennpunkten (Zone 49 bis 53 % bleibt frei) */
+  funken(ctx, 30, rnd, (r) => [r() * PW, r() * PH * 0.45], [[255, 170, 60], [90, 170, 255]], 0.6);
+  funken(ctx, 45, rnd, (r) => [PW * 0.32 + (r() - 0.5) * 220, PH * (0.6 + r() * 0.17), -Math.PI / 2], [[255, 170, 60], [255, 210, 130]], 0.8);
+  funken(ctx, 45, rnd, (r) => [PW * 0.71 + (r() - 0.5) * 220, PH * (0.6 + r() * 0.17), -Math.PI / 2], [[90, 180, 255], [170, 230, 255]], 0.8);
 }
 
 export async function start(ebene) {
@@ -160,7 +203,7 @@ export async function start(ebene) {
   umgebung(r, scene, [
     { w: 3, h: 2, p: [-3, 1.5, 1], c: 0xff7a20, k: 2.5 }, { w: 3, h: 2, p: [3, 1.5, 1], c: 0x2a80ff, k: 2.5 },
     { w: 6, h: 1, p: [0, 3, -2], c: 0x9a50ff, k: 1.5 }, { w: 4, h: 1.5, p: [0, 1, 3], c: 0xffffff, k: 1.2 }]);
-  const kb = klaviatur(-16, 16, { versatz: -0.5 * 0.02345 + 0.0117, envW: 0.8, hinterH: 0.024, weiss: 0xcac2d6 });
+  const kb = klaviatur(-16, 16, { versatz: -0.5 * 0.02345 + 0.0117, envW: 0.8, hinterH: 0.024, weiss: 0xd2cae0 });
   scene.add(kb.g);
   /* Spiegelung: gespiegelte Kopie unter dem Boden, abgedunkelt durch eine halbdurchsichtige Bodenfläche */
   const boden = -0.0285;
@@ -175,14 +218,18 @@ export async function start(ebene) {
   const pl = (c, i, p) => { const l = new THREE.PointLight(c, i, 0, 2); l.position.set(...p); scene.add(l); return l; };
   pl(0xff7a1a, 0.16, [-0.15, 0.13, -0.06]); pl(0xff5a10, 0.12, [-0.3, 0.08, -0.1]);
   pl(0x2a90ff, 0.16, [0.15, 0.13, -0.06]); pl(0x2a60ff, 0.12, [0.3, 0.08, -0.1]);
+  /* Bildanteil -> Welt-x auf Höhe der Tasten (halbe sichtbare Breite dort ca. 0,155) */
+  const UMX = (u) => (u - 0.5) * 0.31;
   pl(0xd8c0ff, 0.015, [0, 0.14, -0.08]);
+  /* Brennpunkte bei 32 % und 71 % Bildbreite: Tasten dort kräftig angestrahlt */
+  pl(0xff8a30, 0.07, [UMX(0.32), 0.03, -0.07]); pl(0x40a0ff, 0.07, [UMX(0.71), 0.03, -0.07]);
   const dl = new THREE.DirectionalLight(0xc8b0ff, 0.25); dl.position.set(0, 1, 0.6); scene.add(dl);
   /* einige Tasten glimmen in der Seitenfarbe */
   for (const t of kb.tasten) {
     if (t.schwarz) continue;
     const u = t.x;
-    if (u < -0.03) leuchtTaste(t, 0xff6a10, 0.12 + 0.3 * glatt(-0.03, -0.2, u));
-    if (u > 0.03) leuchtTaste(t, 0x2a7aff, 0.12 + 0.3 * glatt(0.03, 0.2, u));
+    if (u < -0.03) leuchtTaste(t, 0xff6a10, 0.04 + 0.14 * glatt(-0.03, -0.2, u));
+    if (u > 0.03) leuchtTaste(t, 0x2a7aff, 0.04 + 0.14 * glatt(0.03, 0.2, u));
   }
   const spiegel = kb.g.clone(); spiegel.scale.y = -1; spiegel.position.y = 2 * boden; scene.add(spiegel);
   /* Leuchtkante vorne */
@@ -201,12 +248,31 @@ export async function start(ebene) {
   /* Vordergrund: Lichtschein über der Klaviatur und Ränder */
   const c = vg.getContext('2d');
   c.save(); c.globalCompositeOperation = 'lighter';
-  leuchte(c, 300, 1660, 360, [255, 110, 20], 0.2);
-  leuchte(c, PW - 300, 1660, 360, [40, 110, 255], 0.2);
-  leuchte(c, 330, 1830, 280, [255, 122, 26], 0.75);
-  leuchte(c, PW - 330, 1830, 280, [47, 123, 255], 0.75);
-  leuchte(c, 330, 1830, 90, [255, 190, 120], 0.6);
-  leuchte(c, PW - 330, 1830, 90, [140, 190, 255], 0.6);
+  /* zwei Lichtsäulen über den Brennpunkten, bis etwa 67 % Höhe */
+  const saeule = (x, f, hell) => {
+    const y1 = PH * 0.785, y0 = PH * 0.665;
+    const g = c.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, rgba(f, 0)); g.addColorStop(0.6, rgba(f, 0.35)); g.addColorStop(1, rgba(hell, 0.9));
+    c.fillStyle = g; c.filter = 'blur(18px)'; c.fillRect(x - 40, y0, 80, y1 - y0);
+    c.filter = 'blur(4px)'; c.fillRect(x - 9, y0 + 40, 18, y1 - y0 - 40);
+    c.filter = 'none';
+    const g2 = c.createLinearGradient(0, y0 + 60, 0, y1); g2.addColorStop(0, rgba(hell, 0)); g2.addColorStop(1, rgba([255, 255, 255], 0.9));
+    c.fillStyle = g2; c.fillRect(x - 2, y0 + 60, 4, y1 - y0 - 60);
+    leuchte(c, x, y1, 200, f, 0.55); leuchte(c, x, y1, 60, hell, 0.8);
+  };
+  saeule(PW * 0.32, [255, 120, 30], [255, 210, 140]);
+  saeule(PW * 0.71, [47, 123, 255], [170, 235, 255]);
+  /* helle Lichtlinie über der Tastenoberkante bei 78,5 % */
+  const ly = PH * 0.785, lg = c.createLinearGradient(0, 0, PW, 0);
+  lg.addColorStop(0, 'rgba(255,150,170,0.5)'); lg.addColorStop(0.32, 'rgba(255,220,170,1)'); lg.addColorStop(0.5, 'rgba(255,240,215,1)'); lg.addColorStop(0.71, 'rgba(180,215,255,1)'); lg.addColorStop(1, 'rgba(117,164,254,0.5)');
+  c.fillStyle = lg; c.filter = 'blur(14px)'; c.fillRect(0, ly - 10, PW, 20);
+  c.filter = 'blur(3px)'; c.fillRect(0, ly - 3, PW, 6); c.filter = 'none';
+  c.fillStyle = 'rgba(255,252,248,0.9)'; c.fillRect(0, ly - 1.2, PW, 2.4);
+  /* helle Flecken im Spiegelboden unter den Brennpunkten */
+  leuchte(c, PW * 0.32, 1835, 260, [242, 112, 43], 0.6);
+  leuchte(c, PW * 0.71, 1835, 260, [60, 140, 255], 0.6);
+  leuchte(c, PW * 0.32, 1835, 70, [255, 200, 140], 0.6);
+  leuchte(c, PW * 0.71, 1835, 70, [199, 253, 255], 0.6);
   leuchte(c, PW / 2, 1600, 260, [220, 190, 255], 0.12);
   c.restore();
   vignette(c, 0.5);

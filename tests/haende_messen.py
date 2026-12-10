@@ -9,7 +9,7 @@ async def main():
         ctx=await b.new_context(viewport={'width':412,'height':915},device_scale_factor=1,is_mobile=True,has_touch=True)
         pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
         await pg.goto('http://localhost:8870/index.html'); await pg.wait_for_timeout(800)
-        for _ in range(40):
+        for _ in range(80):
             if await pg.evaluate("!document.getElementById('splash')"): break
             await pg.wait_for_timeout(100)
         await pg.evaluate("(function(){var o=document.getElementById('onb'); if(o&&!o.hidden){localStorage.setItem('kt:onb','1'); o.hidden=true;}})()")

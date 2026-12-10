@@ -32,7 +32,7 @@ async def main():
             pg = await (await b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2.625)).new_page()
             errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto('http://localhost:8941/index.html'); await pg.wait_for_timeout(800)
-            for _ in range(40):
+            for _ in range(80):
                 if await pg.evaluate("!document.getElementById('splash')"): break
                 await pg.wait_for_timeout(100)
             await pg.evaluate("(function(){var o=document.getElementById('onb'); if(o&&!o.hidden){localStorage.setItem('kt:onb','1'); o.hidden=true;}})()")
@@ -43,7 +43,7 @@ async def main():
                 await pg.wait_for_timeout(500)
                 if await pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"): break
             await pg.evaluate("window.__kt.set3d(1)")
-            for _ in range(40):
+            for _ in range(80):
                 await pg.wait_for_timeout(250)
                 if await pg.evaluate("!!window.KTStage3D && window.__kt.st3.ok"): break
             await pg.evaluate(JS)

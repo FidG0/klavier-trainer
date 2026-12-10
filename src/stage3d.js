@@ -5,7 +5,7 @@
    Gebaut mit: npx esbuild src/stage3d.js --bundle --minify --format=iife --outfile=ktstage3d.js */
 import {
   WebGLRenderer, Scene, OrthographicCamera, InstancedBufferGeometry, InstancedBufferAttribute,
-  BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, LinearFilter, Vector2, LinearSRGBColorSpace, NoToneMapping
+  BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Vector2, LinearSRGBColorSpace, NoToneMapping
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -579,15 +579,15 @@ void main(){
 function buildAtlas() {
   const cw = 128, ch = 64, cols = 4, rows = Math.ceil(ATLAS.length / cols), cv = document.createElement('canvas'); cv.width = cw * cols; cv.height = ch * rows;
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
-  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 44px Outfit, Schibsted, system-ui';   /* Notennamen kompakt und fett (Masterprompt 9.3) */ g.lineJoin = 'round';
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 44px Outfit, Schibsted, system-ui';   /* Notennamen klar und schlank: halbfett, feine Kontur (Rückmeldung: fett mit dicker Kontur wirkte klobig) */ g.lineJoin = 'round';
   ATLAS.forEach((n, i) => {
     const x = (i % cols) * cw + cw / 2, y = Math.floor(i / cols) * ch + 48;
-    g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#ff0000'; g.lineWidth = 7; g.strokeText(n, x, y);
+    g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#ff0000'; g.lineWidth = 3.5; g.strokeText(n, x, y);
     g.globalCompositeOperation = 'lighter'; g.fillStyle = '#00ff00'; g.fillText(n, x, y);
-    LW[i] = (g.measureText(n).width + 7) / 44;
+    LW[i] = (g.measureText(n).width + 3.5) / 44;
   });
   g.globalCompositeOperation = 'source-over';
-  const t = new CanvasTexture(cv); t.minFilter = LinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = false; t.flipY = false;
+  const t = new CanvasTexture(cv); t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false;   /* Mipmaps: kleine Buchstaben bleiben glatt statt pixelig */
   if (M.label) { if (M.label.u.uAtlas.value) M.label.u.uAtlas.value.dispose(); M.label.u.uAtlas.value = t; M.label.rows = rows; }
   atlasReady = true;
 }

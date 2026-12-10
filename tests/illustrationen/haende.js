@@ -1,13 +1,14 @@
 /* Bild 1: zwei leuchtende Hände auf der Klaviatur, fallende Glasnoten, Nebel, Kirschblüten */
 import { PW, PH, W, H, zufall, glatt, leinwand, leuchte, rgba, nebel, sterne, funken, auslauf, bluetenast } from './gemeinsam.js';
 import { THREE, renderer3d, nachbearbeitung, hintergrund, umgebung, klaviatur, leuchtTaste, punktTextur, funkenWolke, warten, TASTE } from './szene3d.js';
+import { notenMalen, notenbahnen } from './glasnoten.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const ORANGE = 0xff8a28, BLAU = 0x3a9cff;
 export const EINST = {
-  kamera: { pos: [0, 0.22, 0.74], ziel: [0, -0.035, -0.03], fov: 40 },
-  rechts: { pos: [0.105, 0.0, 0.07], gier: 0.35, nick: 0.85, roll: -0.15, arm: -0.1, armSeite: -0.2 },
+  kamera: { pos: [0, 0.17, 1.05], ziel: [0, -0.035, -0.05], fov: 36 },
+  rechts: { pos: [0.135, 0.0, 0.065], gier: 0.7, nick: 0.9, roll: -0.15, arm: 0, armSeite: 0 },
 };
 
 /* Prüfhilfe: ?e={"rechts":{...},"kamera":{...},"P":{...}} übersteuert Einstellungen */
@@ -18,28 +19,34 @@ for (const k of ['rechts', 'kamera']) if (UEBER[k]) Object.assign(EINST[k], UEBE
 const FINGER = ['index', 'middle', 'ring', 'pinky'];
 function laden(url) { return new Promise((ok, err) => new GLTFLoader().load(url, (g) => ok(g.scene), undefined, err)); }
 
-/* Hand wie leuchtendes Glas: halb durchsichtige Füllung, Fresnel-Lichtkante von Weiß in die Handfarbe.
-   arm = true: Unterarm, blendet vom Handgelenk weg aus */
-function glasWerkstoff(fill, arm) {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: !arm, side: THREE.FrontSide });
+/* Leuchtende Hand nach Spezifikation 8.2: fast volle Notenfarbe, Innen dunkler, Knöchel und Kuppen hell,
+   Lichtkante 2 bis 3 pt von Weiß in die Randfarbe. Waagerechter Verlauf von außen (f1) zur Daumenseite (f2).
+   arm = true: Unterarm, dunkler und vom Handgelenk weg ausgeblendet */
+function leuchtWerkstoff(o, arm) {
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: !arm });
   m.toneMapped = false;
-  const U = { uFill: { value: new THREE.Color(fill) } };
+  const U = { uD: { value: new THREE.Color(o.dunkel) }, uM1: { value: new THREE.Color(o.f1) }, uM2: { value: new THREE.Color(o.f2) },
+    uR: { value: new THREE.Color(o.rand) }, uX: { value: new THREE.Vector2(o.x0, o.x1) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vArmY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;');
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vArmY; varying vec3 vWP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uFill; varying float vArmY;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uD, uM1, uM2, uR; uniform vec2 uX; varying float vArmY; varying vec3 vWP;')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         {
           vec3 vd = normalize(vViewPosition);
           float fr = 1.0 - clamp(abs(dot(normalize(normal), vd)), 0.0, 1.0);
-          float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.5);
-          vec3 kern = uFill * (0.5 + 0.7 * licht);
-          float kante = pow(fr, 2.2);
-          vec3 rand = mix(uFill * 1.6, vec3(1.6), pow(fr, 7.0));
-          vec3 c = kern + rand * kante * 1.9;
-          float a = 0.72 + 0.28 * pow(fr, 1.4);
-          ${arm ? 'a *= 1.0 - smoothstep(-0.5, 0.15, vArmY); c *= 0.9;' : ''}
+          float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
+          float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
+          vec3 mitte = mix(uM1, uM2, t);
+          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) + mitte * 0.55 * smoothstep(0.4, 1.0, licht);
+          vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 9.0));
+          vec3 c = kern + rand * (pow(fr, 2.8) * 1.5 + pow(fr, 10.0) * 1.0);
+          float a = 1.0;
+          ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
           gl_FragColor = vec4(c, a);
         }`);
   };
@@ -66,10 +73,10 @@ class Hand {
     const ring = pts.filter((p) => p.y > maxY - 0.006);
     const bx = new THREE.Box3().setFromPoints(ring), c = bx.getCenter(new THREE.Vector3()), s = bx.getSize(new THREE.Vector3());
     const h = 0.32;
-    const g = new THREE.CylinderGeometry(1.1, 0.82, 1, 40, 12, true);
+    const g = new THREE.CylinderGeometry(1.75, 1.0, 1, 40, 12, true);
     const m = new THREE.Mesh(g, mat);
-    m.scale.set(s.x / 2, h, s.z / 2); m.position.set(0, h / 2, 0);
-    const dreh = new THREE.Group(); dreh.position.set(c.x, maxY - 0.012, c.z); dreh.add(m);
+    m.scale.set(s.x / 2 * 0.98, h, s.z / 2 * 0.98); m.position.set(0, h / 2, 0);
+    const dreh = new THREE.Group(); dreh.position.set(c.x, maxY - 0.03, c.z); dreh.add(m);
     this.armDreh = dreh; this.root.add(dreh); this.root.updateMatrixWorld(true);
   }
   /* Beugung: je Finger [Grund, Mittel, End] in Bogenmaß, Spreizung je Finger, Daumen eigene Werte */
@@ -117,7 +124,7 @@ function lage(o, spiegel) {
 function hintergrundMalen(c) {
   const ctx = c.getContext('2d'), rnd = zufall(1234);
   const g = ctx.createLinearGradient(0, 0, 0, PH);
-  g.addColorStop(0, '#0e0a28'); g.addColorStop(0.22, '#140a36'); g.addColorStop(0.4, '#1e0e44'); g.addColorStop(0.5, '#160a38'); g.addColorStop(0.62, '#0e0a28'); g.addColorStop(1, '#0e0a28');
+  g.addColorStop(0, '#0b0618'); g.addColorStop(0.22, '#120a30'); g.addColorStop(0.36, '#2a1352'); g.addColorStop(0.44, '#1c0d40'); g.addColorStop(0.6, '#0e0a28'); g.addColorStop(1, '#0e0a28');
   ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
   nebel(ctx, { skala: 3, ox: 2, oy: 4, unten: 0.45, oben: 0.9, staerke: 0.38, f1: [120, 50, 200], f2: [80, 70, 230], maske: (y) => glatt(0.0, 0.18, y) * glatt(0.58, 0.32, y) });
   nebel(ctx, { skala: 6, ox: 7, oy: 1, unten: 0.52, oben: 0.95, staerke: 0.22, f1: [200, 70, 190], f2: [110, 60, 240], maske: (y) => glatt(0.05, 0.25, y) * glatt(0.55, 0.35, y) });
@@ -131,25 +138,17 @@ function hintergrundMalen(c) {
   ctx.fillStyle = b; ctx.fillRect(0, PH * 0.36, PW, PH * 0.08);
   ctx.restore();
   sterne(ctx, 360, rnd, [0, 0, PW, PH * 0.45], [[255, 255, 255], [210, 190, 255], [180, 200, 255]], [0.5, 2.4], [0.2, 0.9]);
-  /* Lichtstreifen im Hintergrund (sehr fein) */
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) {
-    const x = PW * (0.08 + rnd() * 0.84), y0 = PH * (0.02 + rnd() * 0.2), y1 = PH * (0.3 + rnd() * 0.1);
-    const f = [[150, 90, 255], [90, 120, 255], [200, 110, 255]][(rnd() * 3) | 0];
-    const lg = ctx.createLinearGradient(0, y0, 0, y1); lg.addColorStop(0, rgba(f, 0)); lg.addColorStop(1, rgba(f, 0.25 + rnd() * 0.3));
-    ctx.fillStyle = lg; ctx.fillRect(x, y0, 1.5 + rnd() * 2, y1 - y0);
-  }
-  ctx.restore();
+  notenbahnen(ctx);
   /* Kirschblüten an beiden Rändern oben */
   /* Lichtschein hinter den Bäumen, damit die Silhouetten lesbar sind */
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, 60, PH * 0.25, 360, [110, 40, 160], 0.2); leuchte(ctx, PW - 60, PH * 0.25, 360, [110, 40, 160], 0.2);
+  leuchte(ctx, 60, PH * 0.27, 340, [110, 40, 160], 0.18); leuchte(ctx, PW - 60, PH * 0.38, 340, [110, 40, 160], 0.18);
   ctx.restore();
   ctx.save(); ctx.globalAlpha = 0.7;
-  bluetenast(ctx, zufall(5), -20, PH * 0.36, -1.45, 90, 20, 4, { s: 0.6, hell: 0.6, dichte: 2.2 });
-  bluetenast(ctx, zufall(8), -20, PH * 0.17, -0.45, 72, 11, 3, { s: 0.54, hell: 0.55, dichte: 2 });
-  bluetenast(ctx, zufall(13), PW + 20, PH * 0.36, Math.PI + 1.45, 90, 20, 4, { s: 0.6, hell: 0.6, dichte: 2.2 });
-  bluetenast(ctx, zufall(21), PW + 20, PH * 0.15, Math.PI + 0.45, 72, 11, 3, { s: 0.54, hell: 0.55, dichte: 2 });
+  bluetenast(ctx, zufall(5), -20, PH * 0.4, -1.3, 100, 22, 4, { s: 0.6, hell: 0.6, dichte: 2.4 });
+  bluetenast(ctx, zufall(8), -20, PH * 0.2, -0.35, 80, 12, 3, { s: 0.54, hell: 0.55, dichte: 2.2 });
+  bluetenast(ctx, zufall(13), PW + 20, PH * 0.47, Math.PI + 1.3, 95, 20, 4, { s: 0.6, hell: 0.55, dichte: 2.4 });
+  bluetenast(ctx, zufall(21), PW + 20, PH * 0.3, Math.PI + 0.4, 75, 11, 3, { s: 0.54, hell: 0.5, dichte: 2.2 });
   ctx.restore();
 }
 
@@ -157,12 +156,17 @@ function vordergrundMalen(c, lagen) {
   const ctx = c.getContext('2d'), rnd = zufall(777);
   /* weicher additiver Schein in Handfarbe */
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, lagen[0][0], lagen[0][1] + 20, 330, [255, 122, 47], 0.22);
-  leuchte(ctx, lagen[1][0], lagen[1][1] + 20, 330, [79, 107, 255], 0.24);
+  leuchte(ctx, lagen[0][0], lagen[0][1] + 20, 300, [255, 110, 60], 0.3);
+  leuchte(ctx, lagen[1][0], lagen[1][1] + 20, 300, [70, 110, 255], 0.32);
   ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.translate(PW * 0.505, PH * 0.402); ctx.scale(2.2, 0.5); leuchte(ctx, 0, 0, 130, [190, 120, 255], 0.5); ctx.restore();
+  leuchte(ctx, PW * 0.505, PH * 0.4, 40, [240, 220, 255], 0.5);
+  ctx.restore();
+  notenMalen(ctx);
   /* fliegende Blütenblätter */
-  for (let i = 0; i < 26; i++) {
-    const links = rnd() < 0.5, x = links ? rnd() * PW * 0.22 : PW - rnd() * PW * 0.22, y = PH * (0.03 + rnd() * 0.24);
+  for (let i = 0; i < 12; i++) {
+    const links = rnd() < 0.5, x = links ? rnd() * PW * 0.25 : PW - rnd() * PW * 0.25, y = PH * (0.05 + rnd() * 0.3);
     ctx.save(); ctx.globalAlpha = 0.6 + rnd() * 0.4; ctx.translate(x, y); ctx.rotate(rnd() * 6.28);
     const r = 5 + rnd() * 9; const f = [[255, 170, 215], [255, 130, 200], [240, 150, 230]][(rnd() * 3) | 0];
     ctx.fillStyle = rgba(f, 0.9); ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.55, 0, 0, 6.28); ctx.fill();
@@ -173,7 +177,7 @@ function vordergrundMalen(c, lagen) {
   leuchte(ctx, PW / 2, PH * 0.45, 70, [230, 200, 255], 0.18);
   ctx.restore();
   funken(ctx, 70, rnd, (r) => [PW * (0.1 + r() * 0.8), PH * (0.08 + r() * 0.3), -Math.PI / 2], [[255, 170, 70], [120, 180, 255], [200, 140, 255], [255, 230, 190]], 1.0);
-  auslauf(ctx, PH * 0.52, PH * 0.67, [14, 10, 40]);
+  auslauf(ctx, PH * 0.485, PH * 0.69, [14, 10, 40]);
 }
 
 /* ---------- Notenbuchstabe ---------- */
@@ -226,10 +230,14 @@ export async function haende(ebene) {
     { w: 6, h: 1.5, p: [0, 3, -2], c: 0xa060ff, k: 1.6 }, { w: 3, h: 1, p: [0, 1, 3], c: 0xffffff, k: 0.8 }]);
 
   const kb = klaviatur(-16, 16, { versatz: 0.0117, envW: 0.35, hinterH: 0.05 });
-  kb.mw.color.set(0x221d38); kb.mw.clearcoat = 0.6; kb.mw.roughness = 0.35; kb.ms.color.set(0x05040a);
+  kb.mw.color.set(0x2a2540); kb.mw.emissive = new THREE.Color(0x1a1630); kb.mw.emissiveIntensity = 1.0; kb.mw.clearcoat = 0.8; kb.mw.roughness = 0.3; kb.ms.color.set(0x05040a);
   scene.add(kb.g);
   /* Leuchtlinie hinten auf der Klaviatur */
-  const linie = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.0022, 0.002), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8b8ff).multiplyScalar(2.4), toneMapped: false }));
+  const lc = leinwand(512, 4), lx = lc.getContext('2d'), lg = lx.createLinearGradient(0, 0, 512, 0);
+  [[0, '#5a2a10'], [0.25, '#ffb040'], [0.42, '#ff9a6a'], [0.5, '#f0e0ff'], [0.58, '#a070ff'], [0.75, '#40d0ff'], [1, '#103060']].forEach(([t, c]) => lg.addColorStop(t, c));
+  lx.fillStyle = lg; lx.fillRect(0, 0, 512, 4);
+  const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
+  const linie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.0018, 0.0018), new THREE.MeshBasicMaterial({ map: ltex, color: new THREE.Color(2.2, 2.2, 2.2), toneMapped: false }));
   linie.position.set(0, 0.0235, -TASTE.laenge - 0.0015); scene.add(linie);
 
   /* Licht */
@@ -244,13 +252,15 @@ export async function haende(ebene) {
   /* Hände */
   const [sr, sl] = await Promise.all([laden('hand3d.glb'), laden('hand3d.glb')]);
   const ROH = /roh/.test(location.search);
-  const mR = ROH ? new THREE.MeshStandardMaterial({ color: 0x8899bb, side: THREE.DoubleSide }) : glasWerkstoff(0x4f6bff);
-  const mL = ROH ? new THREE.MeshStandardMaterial({ color: 0xbb9977, side: THREE.DoubleSide }) : glasWerkstoff(0xff7a2f);
-  const aR = ROH ? mR : glasWerkstoff(0x4f6bff, true);
-  const aL = ROH ? mL : glasWerkstoff(0xff7a2f, true);
+  const FL = { dunkel: 0x8e3233, f1: 0xff7a2f, f2: 0xf0508a, rand: 0xffc862, x0: -0.2, x1: -0.02 };
+  const FR = { dunkel: 0x2b1668, f1: 0x2e5cf5, f2: 0x4a78ff, rand: 0x7fe0ff, x0: 0.2, x1: 0.02 };
+  const mR = ROH ? new THREE.MeshStandardMaterial({ color: 0x8899bb, side: THREE.DoubleSide }) : leuchtWerkstoff(FR);
+  const mL = ROH ? new THREE.MeshStandardMaterial({ color: 0xbb9977, side: THREE.DoubleSide }) : leuchtWerkstoff(FL);
+  const aR = ROH ? mR : leuchtWerkstoff(FR, true);
+  const aL = ROH ? mL : leuchtWerkstoff(FL, true);
   const hR = new Hand(sr, mR, aR), hL = new Hand(sl, mL, aL);
   scene.add(sr); scene.add(sl);
-  const P = { f: [[0.6, 0.7, 0.25], [0.58, 0.75, 0.28], [0.56, 0.72, 0.28], [0.5, 0.68, 0.25]], s: [0.36, 0.12, -0.13, -0.38], d: [0.12, 0.1, 0.18], ds: -1.05, dt: 0.0 };
+  const P = { f: [[0.4, 1.2, 0.6], [0.38, 1.25, 0.62], [0.36, 1.22, 0.62], [0.32, 1.15, 0.6]], s: [0.3, 0.1, -0.1, -0.3], d: [0.1, 0.1, 0.15], ds: -1.35, dt: 0.0 };
   if (UEBER.P) Object.assign(P, UEBER.P);
   for (const h of [hR, hL]) { h.armDreh.rotation.set(0, 0, 0); h.armDreh.rotateZ(EINST.rechts.arm || 0); h.armDreh.rotateX(-(EINST.rechts.armSeite || 0)); }
   hR.pose(P); hL.pose(P);
@@ -270,33 +280,21 @@ export async function haende(ebene) {
   const unter = (p) => kb.tasten.filter((t) => !t.schwarz).reduce((a, t) => (Math.abs(t.x - p.x) < Math.abs(a.x - p.x) ? t : a));
   const getroffen = new Set();
   /* nur die angeschlagenen Tasten glühen in der Handfarbe (dunkle Grundfarbe, starkes Eigenleuchten) */
-  const glueh = (t, f) => { const m = t.m.material.clone(); m.color = new THREE.Color(f).multiplyScalar(0.25); m.emissive = new THREE.Color(f); m.emissiveIntensity = 0.8; t.m.material = m; t.m.position.y -= 0.003; };
-  tR.forEach((p) => { const t = unter(p); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0x4f6bff); } });
-  tL.forEach((p) => { const t = unter(p); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0xff7a2f); } });
+  const glueh = (t, f) => { const m = t.m.material.clone(); m.color = new THREE.Color(f).multiplyScalar(0.2); m.emissive = new THREE.Color(f); m.emissiveIntensity = 0.55; t.m.material = m; t.m.position.y -= 0.003; };
+  /* angeschlagen: Daumen, Mittelfinger, kleiner Finger (ein Dreiklang je Hand) */
+  [0, 2, 4].forEach((i) => { const t = unter(tR[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0x4f6bff); } });
+  [0, 2, 4].forEach((i) => { const t = unter(tL[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0xff7a2f); } });
   /* Nachbartasten glimmen schwächer */
   for (const t of kb.tasten) if (!getroffen.has(t) && !t.schwarz) {
     /* übrige Tasten bleiben dunkel */
   }
-  /* Lichtpfützen auf den Tasten */
-  const pf = (x, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshBasicMaterial({ map: punktTextur(), color: new THREE.Color(c).multiplyScalar(0.22), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.0125, -0.035); scene.add(m); };
   /* keine Lichtflächen mehr auf den Tasten */
 
-  /* Noten */
-  const st = spurTextur();
-  note(scene, { x: -0.058, y: 0.092, zpos: -0.135, b: 0.021, h: 0.058, t: 0.011, farbe: 0xff7a1a, z: 'C', spur: 0.2, spurK: 2.2 }, st);
-  note(scene, { x: 0.064, y: 0.104, zpos: -0.135, b: 0.021, h: 0.058, t: 0.011, farbe: 0x2a8cff, z: 'G', spur: 0.2, spurK: 2.2 }, st);
-  note(scene, { x: -0.13, y: 0.05, zpos: -0.13, b: 0.012, h: 0.03, t: 0.008, farbe: 0xff6a20, spur: 0.2, spurK: 1.1 }, st);
-  note(scene, { x: 0.0, y: 0.04, zpos: -0.14, b: 0.008, h: 0.028, t: 0.006, farbe: 0xa060ff, spur: 0.25, spurK: 1.2 }, st);
-  note(scene, { x: 0.125, y: 0.06, zpos: -0.13, b: 0.012, h: 0.032, t: 0.008, farbe: 0x3a80ff, spur: 0.2, spurK: 1.1 }, st);
-  /* feine Lichtstreifen */
-  const rnd = zufall(31);
-  for (let i = 0; i < 14; i++) {
-    const x = (rnd() - 0.5) * 0.36, f = [0x9a5cff, 0x5a7aff, 0xc070ff][(rnd() * 3) | 0];
-    const h = 0.12 + rnd() * 0.25, m = new THREE.Mesh(new THREE.PlaneGeometry(0.0015 + rnd() * 0.002, h), new THREE.MeshBasicMaterial({ map: st, color: new THREE.Color(f).multiplyScalar(1 + rnd() * 1.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    m.position.set(x, 0.03 + h / 2 + rnd() * 0.08, -0.16 - rnd() * 0.05); m.rotation.x = -0.12; scene.add(m);
-  }
-  /* Funken */
-  scene.add(funkenWolke(160, rnd, (q) => [(q() - 0.5) * 0.4, q() * 0.25, -0.05 - q() * 0.2], [[1, 0.6, 0.25], [0.4, 0.65, 1], [0.75, 0.5, 1], [1, 0.9, 0.8]], 0.0035, punktTextur()));
+  /* Fingerkuppen glühen: weiche Lichtpunkte an den Kuppen */
+  const pt = punktTextur();
+  const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(1.4), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })); sp.scale.set(g, g, 1); sp.position.copy(p); scene.add(sp); };
+  tL.forEach((p, i) => kuppe(p, i ? 0xff8fd0 : 0xffd0f0, i ? 0.022 : 0.026));
+  tR.forEach((p, i) => kuppe(p, i ? 0x8fd8ff : 0xc0f4ff, i ? 0.022 : 0.026));
 
   const K = EINST.kamera;
   const cam = new THREE.PerspectiveCamera(K.fov, W / H, 0.01, 20);

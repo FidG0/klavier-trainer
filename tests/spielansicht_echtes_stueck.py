@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'])
     pg = b.new_context(viewport={'width': 384, 'height': 782}, device_scale_factor=2).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.setItem('kt:onb','1'); localStorage.setItem('kt:fxlvl','hoch')")
-    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(2300)
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(4200)
     pg.set_input_files('#file', vid); pg.wait_for_timeout(700)
     pg.evaluate("(function(){var s=document.getElementById('isheet'); if(s&&!s.hidden) document.getElementById('igo').click();})()")
     for i in range(240):

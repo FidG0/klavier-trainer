@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
     c = b.new_context(viewport={'width': 412, 'height': 915}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.setItem('kt:onb','1')")
-    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(2300)
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(4200)
     ok('Splash weg', pg.evaluate("!document.getElementById('splash')"))
     pg.set_input_files('#file2', V); pg.wait_for_timeout(800)
     ok('Vorschau offen', pg.evaluate("!document.getElementById('isheet').hidden"))

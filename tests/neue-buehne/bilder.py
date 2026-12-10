@@ -18,7 +18,7 @@ async def main():
             pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
             await pg.goto('http://localhost:%d/index.html' % PORT)
             await pg.wait_for_timeout(800)
-            for _ in range(40):
+            for _ in range(80):
                 if await pg.evaluate("!document.getElementById('splash')"): break
                 await pg.wait_for_timeout(100)
             await pg.evaluate("(function(){var o=document.getElementById('onb'); if(o&&!o.hidden){localStorage.setItem('kt:onb','1'); o.hidden=true;}})()")

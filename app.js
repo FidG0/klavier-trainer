@@ -22,7 +22,7 @@ var ICO = {
   prev: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="2.6" height="14" rx="1.1" fill="currentColor"/><path d="M19 6v12a1 1 0 0 1-1.55.83l-8.4-6a1 1 0 0 1 0-1.66l8.4-6A1 1 0 0 1 19 6z" fill="currentColor"/></svg>',
   next: '<svg viewBox="0 0 24 24"><rect x="16.4" y="5" width="2.6" height="14" rx="1.1" fill="currentColor"/><path d="M5 6v12a1 1 0 0 0 1.55.83l8.4-6a1 1 0 0 0 0-1.66l-8.4-6A1 1 0 0 0 5 6z" fill="currentColor"/></svg>',
   repeat: svg('<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5V9h4.5"/>'),
-  step: svg('<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>'),
+  step: svg('<path d="M3.5 19h5.5v-5h5.5V9H20V5"/><path d="M17 7.5l3-3 3 3" transform="translate(-1.5 0)"/>'),   /* Treppe: Ton für Ton weiter */
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
@@ -1146,28 +1146,29 @@ function frame(dt) {
   cx.globalCompositeOperation = 'source-over';
   /* Balken: kräftige, gefüllte Blöcke; Töne auf schwarzen Tasten etwas dunkler, Name unten am Block */
   if (G3) {
-    var chords = {}, nowAct = {};
+    var chords = {}, nowAct = {}, nameAt = {};
     bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
-      var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.94 : Wd(n.p) * 0.86, col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* Referenzbild hat Vorrang: etwa 80 % der weißen Taste */
+      var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.98 : Wd(n.p) * 0.97, col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* Referenzbild hat Vorrang: etwa 80 % der weißen Taste */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
       var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
-      if (S.set.names && ww >= 5.5) {
-        /* Name unten in der Note: helle Schrift mit dunkler Kontur in der Handfarbe, bei C mit Oktave */
-        var li = n.p % 12, oc = Math.floor(n.p / 12) - 1;
-        if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = ww < 15 ? clamp(ww * 0.95, 9, 14) : clamp(ww * 1.1, 10.5, 20), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
-        if (tw > ww + 16) { fs = Math.max(9.5, fs * (ww + 16) / tw); tw = KTStage3D.labelWidth(li, fs); }
-        /* wie auf den Bildern: dunkler Buchstabe in einer hellen, leuchtenden Plakette unten in der Note */
-        if (ww < 15 && bh >= fs + 6) { KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, ww * 0.25), fs, [255, 255, 255], 1, mixc(col.dark, BLACK, 0.6)); }
-        else if (fs >= 7 && bh >= fs + 6) { var bw0 = Math.max(fs * 1.1, tw + 6), bh0 = fs * 1.2, by0 = yB - bh0 - Math.max(2, ww * 0.12);
-          KTStage3D.badge(xx + pad + (ww - bw0) / 2, by0, bw0, bh0, col.rgb, 0.96);
-          KTStage3D.label(li, xx + pad + ww / 2, by0 + bh0 * 0.5 + fs * 0.36, fs * 0.92, mixc(col.dark, BLACK, 0.55), 1, mixc(col.dark, BLACK, 0.55)); }
-      }
+      /* Notennamen wandern nicht mit (Rückmeldung 10.12.): je Taste merken, welche Note als Nächste kommt oder gerade klingt */
+      if (S.set.names && (n.e >= t) && (!nameAt[n.p] || n.s < nameAt[n.p].s)) nameAt[n.p] = n;
       if (on) nowAct[n.p] = n;
       /* gleichzeitige Töne einer Hand, die noch kommen: Akkordbogen */
       if (!on && n.s > t && n.s < t + fall * 0.8 && S.set.fx) { var ck = n.h + Math.round(n.s * 40); (chords[ck] = chords[ck] || []).push([xx + pad + ww / 2, yB, n]); }
+    });
+    /* feste Namenszeile direkt über der Trefferlinie: der Name steht über seiner Taste, solange die Note kommt oder klingt */
+    if (S.set.names) Object.keys(nameAt).forEach(function (p) {
+      p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
+      if (dtn > lead) return;
+      var on = dtn <= 0.01, a0 = on ? 1 : clamp(1 - dtn / lead, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;
+      var li = p % 12, oc = Math.floor(p / 12) - 1; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
+      var fs = clamp(kwp * 0.78, 9, 15), tw = KTStage3D.labelWidth(li, fs), bw = Math.max(fs * 1.25, tw + 6), bhh = fs * 1.32;
+      var cxp = X(p) + kwp / 2, row = keyTop - bhh - Math.max(5, kw * 0.35) - (blk ? bhh * 0.15 : 0);
+      KTStage3D.badge(cxp - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.88) * a0);
+      KTStage3D.label(li, cxp, row + bhh * 0.5 + fs * 0.35, fs * 0.9, mixc(col.dark, BLACK, 0.45), a0, mixc(col.dark, BLACK, 0.45));
     });
     if (ST3.lvl >= 2) Object.keys(chords).forEach(function (ck) {
       var g = chords[ck]; if (g.length < 2) return;
@@ -1426,7 +1427,7 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 482 - HA[1]
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 /* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
 var FADE = [-0.1, 0.75];
-var HSTY = { s: 1.55, y0: 0.75, deep: 1, a0: -0.3, rest: [-0.14, -0.1, 0, -0.05, -0.12], yL: -0.35 };   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
+var HSTY = { s: 1.3, y0: 0.75, deep: 1, a0: -0.02, rest: [-0.14, -0.1, 0, -0.05, -0.12], yL: -0.35 };   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -3028,9 +3029,9 @@ function songMeta(x) {
   var p = [];
   if (x.secs && x.secs.length) p.push(x.secs.length + ' Teile');
   if (x.diff) p.push(['', 'Einfach', 'Mittel', 'Schwer'][x.diff]);
-  p.push(x.tot ? songPct(x) + ' % geschafft' : 'Noch nicht geübt');
-  if (!x.saved) p.push('Video nicht gespeichert');
-  return p.join(', ');
+  if (!x.tot) p.push('Neu');   /* Fortschritt zeigt der Balken darunter (Referenz: kurze Zeile) */
+  if (!x.saved) p.push('Video fehlt');
+  return p.join(' · ');
 }
 function libSorted() { return libList().slice().sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); }
 function songRow(x, full) {
@@ -3151,6 +3152,7 @@ var HV = 'home';
 function homeView(v) {
   if (v === 'prac') { pracFromHome(); return; }
   HV = v; ['home', 'lib', 'prog'].forEach(function (k) { $('v-' + k).hidden = k !== v; });
+  document.body.classList.toggle('hv-lib', v === 'lib'); document.body.classList.toggle('hv-prog', v === 'prog');
   Array.prototype.forEach.call(document.querySelectorAll('#bnav button'), function (b) { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'); });
   if (v === 'lib') renderLibView(); if (v === 'prog') renderProg();
   var sec = $('v-' + v); sec.classList.remove('h-enter'); void sec.offsetWidth; sec.classList.add('h-enter');
@@ -3338,7 +3340,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [81.8, 39], key: [73.2, 55], finger: [73.6, 63.5] }, T = { t1: [85, 29], t2: [40, 46], t3: [40, 74] };
+  var A = { note: [50, 40], key: [50.6, 66], finger: [46.6, 58.5] }, T = { t1: [56, 31], t2: [18, 44], t3: [14, 80] };
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
@@ -3367,7 +3369,8 @@ var BK = { steps: [], ld: null, gen: 0, dead: false };
 var STEPMAP = [[/^Datei wird gelesen/, 'Datei wird gelesen'], [/^Ton wird entschlüsselt/, 'Ton wird entschlüsselt'], [/^Tastatur wird gesucht/, 'Tastatur im Video wird gesucht'], [/^Fallende Noten werden gelesen/, 'Fallende Noten werden gelesen'],
   [/^Lücken werden nachgelesen/, 'Lücken werden nachgelesen'], [/^Abgleich mit der Tonspur/, 'Abgleich mit der Tonspur'], [/^Ton wird vorbereitet/, 'Ton wird für die KI vorbereitet'], [/^KI-Modell wird (geladen|gestartet)/, 'KI-Modell wird geladen'],
   [/^Töne werden erkannt/, 'Töne werden erkannt'], [/^Hände und Finger/, 'Hände und Finger werden zugeordnet']];
-function bkReset() { BK.steps = []; $('bksteps').innerHTML = ''; $('bkpct').textContent = ''; }
+function bkHome() { var bx = document.querySelector('#busy .box'), pg = BK.pg || document.querySelector('#busy .bk-prog'), bt = BK.bt || document.getElementById('busytxt'), er = document.getElementById('busyerr'); if (bx && pg && er) { bx.insertBefore(pg, er); bx.insertBefore(bt, er); } if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl); }
+function bkReset() { bkHome(); $('busy').classList.remove('bkfail'); BK.steps = []; $('bksteps').innerHTML = ''; $('bkpct').textContent = ''; }
 function bkStep(txt) {
   for (var i = 0; i < STEPMAP.length; i++) {
     var m = STEPMAP[i][0].exec(txt); if (!m) continue;
@@ -3378,7 +3381,12 @@ function bkStep(txt) {
       var PV = ['Datei wird gelesen', 'Ton wird entschlüsselt', 'Tastatur im Video wird gesucht', 'Fallende Noten werden gelesen', 'Abgleich mit der Tonspur', 'Hände und Finger werden zugeordnet'],
         PA = ['Datei wird gelesen', 'Ton wird entschlüsselt', 'Ton wird für die KI vorbereitet', 'KI-Modell wird geladen', 'Töne werden erkannt', 'Hände und Finger werden zugeordnet'];
       var plan = BK.steps.some(function (x) { return PA.indexOf(x) > 1; }) ? PA : PV, at = plan.indexOf(lab), rest = at >= 0 ? plan.slice(at + 1) : [];
+      if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl);
       $('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'run') + '"><i></i>' + s + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + x + '</li>'; }).join('');
+      /* Fortschritt sitzt unter dem aktiven Schritt (Referenz) */
+      var runLi = $('bksteps').querySelector('li.run'), pl = BK.pl || (BK.pl = document.createElement('li'));
+      pl.className = 'bkprogli'; BK.pg = BK.pg || document.querySelector('#busy .bk-prog'); BK.bt = BK.bt || $('busytxt'); pl.appendChild(BK.pg); pl.appendChild(BK.bt);
+      if (runLi) runLi.parentNode.insertBefore(pl, runLi.nextSibling); else $('bksteps').appendChild(pl);
     }
     var det = txt.slice(m[0].length).replace(/^[:\s…]+/, '').replace(/^\d+\s*%\s*/, '').replace(/^\((.*)\)/, '$1').trim();
     return det ? det.charAt(0).toUpperCase() + det.slice(1) : '';
@@ -3397,6 +3405,7 @@ function busy(on, head, txt, p) {
   if (on) { $('busyerr').style.display = 'none'; $('busybtns').style.display = 'none'; $('bar').parentNode.style.display = 'flex'; $('busycancel').style.display = ''; }
 }
 function busyDone(msg) {
+  bkHome();
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s) { return '<li class="ok"><i></i>' + s + '</li>'; }).join(''));
   $('busyh').textContent = 'Fertig'; $('busytxt').textContent = msg || ''; $('barfill').style.width = '100%'; $('bkpct').textContent = '100 %'; $('busycancel').style.display = 'none';
   setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
@@ -3404,6 +3413,7 @@ function busyDone(msg) {
 function busyFail(msg) {
   busy(true, 'Das hat nicht geklappt', 'Du kannst es nochmal versuchen. Falls es wieder scheitert, schick mir den Text unten.', 0);
   $('bar').parentNode.style.display = 'none'; $('busycancel').style.display = 'none'; $('busyerr').textContent = msg; $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
+  bkHome(); $('busy').classList.add('bkfail');
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : '') + '"><i></i>' + s + '</li>'; }).join(''));
 }
 $('busyretry').onclick = function () { analyze(); };
@@ -3492,4 +3502,10 @@ window.__kt = { setNotes: function (n) { S.notes = n; finishNotes(true); dirty()
   function fill(r) { var mn = +r.min || 0, mx = +r.max || 100; r.style.setProperty('--fill', ((+r.value - mn) / Math.max(1e-9, mx - mn) * 100) + '%'); }
   Array.prototype.forEach.call(document.querySelectorAll('#sheet input[type=range]'), function (r) { fill(r); r.addEventListener('input', function () { fill(r); }); });
   var sh = document.getElementById('sheet'); if (sh) new MutationObserver(function () { Array.prototype.forEach.call(sh.querySelectorAll('input[type=range]'), fill); }).observe(sh, { attributes: true, attributeFilter: ['class', 'style'] });
+})();
+
+/* Lieder: Suche und Sortierung erst auf Tipp auf die Lupe (Kopf wie im Referenzbild) */
+(function () {
+  var b = document.getElementById('lsearchbtn'), sec = document.getElementById('v-lib'); if (!b || !sec) return;
+  b.onclick = function () { var on = !sec.classList.contains('lsearch'); sec.classList.toggle('lsearch', on); b.setAttribute('aria-expanded', on); if (on) setTimeout(function () { var q = document.getElementById('lq'); if (q) q.focus(); }, 60); };
 })();
