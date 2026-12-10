@@ -725,9 +725,9 @@ void main(){
     c = mix(c, mix(tnt, vec3(1.0, 0.97, 0.92), 0.55), smoothstep(0.92, 1.0, vQ.y) * 0.8 * topF);
     /* gedrückt: die Taste leuchtet von innen in der Handfarbe, an der Linie am stärksten */
     /* gedrückt: die Taste glüht von innen, hinten an der Linie fast weiß */
-    vec3 glow = mix(vCol, vec3(1.0), 0.22 + 0.3 * fl + 0.35 * smoothstep(0.55, 1.0, vQ.y));
+    vec3 glow = mix(vCol, vec3(1.0), 0.08 + 0.2 * fl + 0.6 * smoothstep(0.89, 0.99, vQ.y)) * (0.82 + 0.18 * smoothstep(0.0, 0.8, vQ.y));   /* Runde 14 (Prüfer r19: oben 255/255/228 bis 20 pt tief): weißer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
-    c = mix(c, glow * (1.0 + 0.25 * streak), pr * 0.95 * (topF + 0.75 * frontF));
+    c = mix(c, glow * (1.0 + 0.1 * streak), pr * 0.95 * (topF + 0.75 * frontF));
   } else {
     c = mix(uB2, uB0, vQ.y) * topF + uB1 * 1.6 * frontF + uB2 * max(0.0, side);
     /* Klavierlack: schmaler Glanzstreifen vorn und eine Spiegelung der Leuchtlinie hinten */
@@ -810,7 +810,7 @@ void main(){ vec2 q = position.xy * 2.0 - 1.0; vec3 w = vec3(aS.x + q.x * aS.w, 
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`, fragmentShader: `
 varying vec2 vQ; varying vec4 vC;
 void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) * 0.35) * (0.35 + 0.65 * smoothstep(1.0, -0.8, vQ.y)) * smoothstep(1.0, 0.8, abs(vQ.y)) * vC.a;
-  gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.25) * a, 0.0); }`, uniforms: this.ku, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+  gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.06) * a, 0.0); }`, uniforms: this.ku, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
     km.premultipliedAlpha = true;   /* Runde 6: ebenso das Leuchten auf der gedrückten Taste */
     this.kglow = new Mesh(kg, km); this.kglow.frustumCulled = false; this.kglow.renderOrder = 0.4; this.kglow.visible = false; scene.add(this.kglow);
   }
@@ -847,7 +847,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     for (let j = 0; j < Math.min(16, P.actN || 0); j++) {
       const a = P.act[j], blk = a[5] ? 1 : 0, k = ng * 4, age = a[4] || 0;
       GS[k] = a[0]; GS[k + 1] = P.keyTop + P.keyH * 0.62; GS[k + 2] = (blk ? this.hb : 0) + 0.8; GS[k + 3] = kw * 1.6;
-      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (1.0 + 0.8 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);   /* Runde 6: kräftiger wie im Video */
+      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (0.55 + 0.75 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);   /* Runde 14: weniger aufaddiert, sonst wird die Handfarbe weiß */   /* Runde 6: kräftiger wie im Video */
       ng++;
     }
     this.kglow.geometry.instanceCount = ng; this.gS.needsUpdate = true; this.gC.needsUpdate = true;

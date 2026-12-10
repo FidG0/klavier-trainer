@@ -42,9 +42,9 @@ function leuchtWerkstoff(o, arm) {
           float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
           float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
           vec3 mitte = mix(uM1, uM2, t);
-          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) + mitte * 0.55 * smoothstep(0.4, 1.0, licht);
+          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) + mitte * 0.85 * smoothstep(0.3, 1.0, licht);   /* Runde 14: Hände innen kräftiger (Referenz: neonhell) */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 9.0));
-          vec3 c = kern + rand * (pow(fr, 2.8) * 1.5 + pow(fr, 10.0) * 1.0);
+          vec3 c = kern + rand * (pow(fr, 2.3) * 2.0 + pow(fr, 8.0) * 1.6);   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante */
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
           gl_FragColor = vec4(c, a);
@@ -229,16 +229,16 @@ export async function haende(ebene) {
     { w: 3, h: 2, p: [-3, 1.5, -1], c: 0xff7a20, k: 2 }, { w: 3, h: 2, p: [3, 1.5, -1], c: 0x2a80ff, k: 2 },
     { w: 6, h: 1.5, p: [0, 3, -2], c: 0xa060ff, k: 1.6 }, { w: 3, h: 1, p: [0, 1, 3], c: 0xffffff, k: 0.8 }]);
 
-  const kb = klaviatur(-16, 16, { versatz: 0.0117, envW: 0.35, hinterH: 0.05 });
-  kb.mw.color.set(0x2a2540); kb.mw.emissive = new THREE.Color(0x1a1630); kb.mw.emissiveIntensity = 1.0; kb.mw.clearcoat = 0.8; kb.mw.roughness = 0.3; kb.ms.color.set(0x05040a);
+  const kb = klaviatur(-19, 19, { versatz: 0.0117 * 0.55, envW: 0.35, hinterH: 0.05, sx: 0.55, sl: 0.8 });   /* Runde 14 (Prüfer r19: grobe Quader 25 bis 30 pt): Tasten etwa halb so breit wie vorher, wie im Referenzbild */
+  kb.mw.color.set(0x383052); kb.mw.emissive = new THREE.Color(0x201a3a); kb.mw.emissiveIntensity = 1.0; kb.mw.clearcoat = 0.8; kb.mw.roughness = 0.3; kb.ms.color.set(0x05040a);
   scene.add(kb.g);
   /* Leuchtlinie hinten auf der Klaviatur */
   const lc = leinwand(512, 4), lx = lc.getContext('2d'), lg = lx.createLinearGradient(0, 0, 512, 0);
   [[0, '#5a2a10'], [0.25, '#ffb040'], [0.42, '#ff9a6a'], [0.5, '#f0e0ff'], [0.58, '#a070ff'], [0.75, '#40d0ff'], [1, '#103060']].forEach(([t, c]) => lg.addColorStop(t, c));
   lx.fillStyle = lg; lx.fillRect(0, 0, 512, 4);
   const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
-  const linie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.0018, 0.0018), new THREE.MeshBasicMaterial({ map: ltex, color: new THREE.Color(2.2, 2.2, 2.2), toneMapped: false }));
-  linie.position.set(0, 0.0235, -TASTE.laenge - 0.0015); scene.add(linie);
+  const linie = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.0026, 0.0026), new THREE.MeshBasicMaterial({ map: ltex, color: new THREE.Color(3.2, 3.2, 3.2), toneMapped: false }));
+  linie.position.set(0, 0.0235, -kb.T.laenge - 0.0015);   /* Runde 14: Leuchtlinie heller und über die ganze Breite (Referenz) */ scene.add(linie);
 
   /* Licht */
   scene.add(new THREE.HemisphereLight(0x9a80ff, 0x1a0828, 0.3));
@@ -293,8 +293,8 @@ export async function haende(ebene) {
   /* Fingerkuppen glühen: weiche Lichtpunkte an den Kuppen */
   const pt = punktTextur();
   const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(1.4), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })); sp.scale.set(g, g, 1); sp.position.copy(p); scene.add(sp); };
-  tL.forEach((p, i) => kuppe(p, i ? 0xff8fd0 : 0xffd0f0, i ? 0.022 : 0.026));
-  tR.forEach((p, i) => kuppe(p, i ? 0x8fd8ff : 0xc0f4ff, i ? 0.022 : 0.026));
+  tL.forEach((p, i) => kuppe(p, i ? 0xff8fd0 : 0xffd0f0, i ? 0.03 : 0.034));
+  tR.forEach((p, i) => kuppe(p, i ? 0x8fd8ff : 0xc0f4ff, i ? 0.03 : 0.034));
 
   const K = EINST.kamera;
   const cam = new THREE.PerspectiveCamera(K.fov, W / H, 0.01, 20);

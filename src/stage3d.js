@@ -458,6 +458,9 @@ void main(){
   /* Lichtkern: heller Faden in der Mitte */
   g += col * 0.1 * exp(-nx * nx * 9.0);
   g = mix(g, mix(col, vec3(1.0), 0.72), 0.8 * exp(-nx * nx * 11.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Prüfer r15, Video): Kern heller und etwas breiter */
+  /* Runde 14 (Prüfer r19, Spezifikation 7.4): lange Noten mit langsam ziehenden Schlieren, Abstand etwa 15 bis 20 pt, Helligkeit 15 bis 20 % */
+  { float lg = smoothstep(vS.x * 1.3, vS.x * 2.6, vS.y), sw = sin(6.2832 * (vP.y / 17.0 + 0.35 * u) + 1.3 * noise(vec2(u * 1.4, vP.y / 30.0 + vInfo.w * 3.0)) - uTime * 1.1);
+    g *= 1.0 - lg * (0.08 - 0.08 * sw) * (0.6 + 0.4 * cyl); }
   /* unten leuchtet die Note am stärksten (dort steht der Name) */
   float bot = exp(-yb / max(6.0, vS.x * 1.2));
   g = mix(g, mix(col, vec3(1.0), 0.32), bot * 0.55);
@@ -762,7 +765,7 @@ const FRAG_TAIL = `
 varying vec2 vP; varying vec2 vS; varying vec4 vCol;
 void main(){
   float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5), b = vP.y / max(1.0, vS.y);   /* b: 1 an der Note, 0 oben */
-  float a = (exp(-x * x * 5.0) * 0.7 + exp(-x * x * 40.0) * 0.5) * pow(b, 1.4) * vCol.a;
+  float a = (exp(-pow(abs(x) / 0.68, 4.0)) * 0.8 + exp(-x * x * 10.0) * 0.25) * pow(b, 1.4) * vCol.a;   /* Runde 14 (Prüfer r19: Spur nur 3,5 bis 4 pt breit): so breit wie die Note, seitlich weich */
   gl_FragColor = vec4(vCol.rgb * a, 0.0);
 }`;
 const FRAG_BEAM = `
@@ -787,8 +790,8 @@ void main(){
   float ray = pow(abs(cos(an * 4.0)), 26.0) * (0.5 + 0.5 * pow(abs(cos(an * 2.0)), 6.0));
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
-  float qy = q.y + 0.14, hc = exp(-(q.x * q.x * 20.0 + qy * qy * 7.0)), hh = exp(-(q.x * q.x * 7.0 + qy * qy * 4.0));   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
-  vec3 col = mix(vCol.rgb, vec3(1.0), 0.28) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.7;   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
+  float qy = q.y + 0.16, hc = exp(-(q.x * q.x * 45.0 + qy * qy * 9.0)), hh = exp(-(q.x * q.x * 9.0 + qy * qy * 4.0));   /* Runde 14 (Prüfer r19: heller Hof 43 bis 60 pt statt 22 bis 30 pt): weißer Kern nur noch eine Tastenbreite, Hof etwa zwei Tastenbreiten in voller Notenfarbe */   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
+  vec3 col = mix(vCol.rgb, vec3(1.0), 0.1) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.85;   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
 
@@ -914,8 +917,8 @@ function note(x, y, w, h, rgb, black, on, near, len, pat) {
   c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
   f[i * 4] = (black ? 1 : 0) + 2 * (pat || 0); f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len + (x * 0.0137) % 1;
   if (!on && N.tail < CAP.note) {   /* Lichtspur über der Note, oben im Nebel unsichtbar */
-    const L = w * 3.6, fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = 0.42 * Math.min(1, Math.max(0, (y - fy) / L));
-    if (ta > 0.01) { T.aRect.array[k] = x - w * 0.2; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.4; T.aRect.array[k + 3] = L;
+    const L = w * 3.6, fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = 0.5 * Math.min(1, Math.max(0, (y - fy) / L));
+    if (ta > 0.01) { T.aRect.array[k] = x - w * 0.3; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.6; T.aRect.array[k + 3] = L;
       T.aCol.array[k] = rgb[0] / 255; T.aCol.array[k + 1] = rgb[1] / 255; T.aCol.array[k + 2] = rgb[2] / 255; T.aCol.array[k + 3] = ta * (black ? 0.85 : 1); N.tail++; }
   }
 }
@@ -1089,9 +1092,9 @@ function end(P) {
       const bh = P.keyTop * (0.28 + 0.22 * en) * (0.55 + 0.45 * Math.max(0, 1 - age / 0.32)) * (1 + 0.4 * hit), bw = P.kw * 1.6;
       B.aRect.array[k] = a[0] - bw / 2; B.aRect.array[k + 1] = P.keyTop - bh; B.aRect.array[k + 2] = bw; B.aRect.array[k + 3] = bh;
       B.aCol.array[k] = rgb[0] / 255; B.aCol.array[k + 1] = rgb[1] / 255; B.aCol.array[k + 2] = rgb[2] / 255; B.aCol.array[k + 3] = (0.22 + 0.78 * Math.pow(Math.max(0, 1 - age / 0.32), 1.4)) * (lv >= 2 ? 1 : 0.6);   /* Runde 11: Lichtsäule etwa 300 ms (Spezifikation 9), klingende Töne halten nur einen weichen Schein */
-      const fs = P.kw * (3.0 + 2.6 * hit);
+      const fs = P.kw * (3.0 + 0.5 * hit);   /* Runde 14: der Anschlag wird heller, nicht breiter (vorher bis 5,6 Tastenbreiten, der weiße Kern wuchs mit) */
       F.aRect.array[k] = a[0] - fs * 1.3; F.aRect.array[k + 1] = P.keyTop - P.fz * 0.5 - fs * 0.78; F.aRect.array[k + 2] = fs * 2.6; F.aRect.array[k + 3] = fs * 1.56;   /* 1,3-fach, passt zu q * 1.3 im Shader */
-      F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.95 + 0.9 * hit;   /* Runde 9: klingende Töne halten einen hellen Kontakt, der Anschlag blitzt stärker */
+      F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.95 + 1.1 * hit;   /* Runde 9: klingende Töne halten einen hellen Kontakt, der Anschlag blitzt stärker */
       nb++;
     }
     M.beam.u.uTime.value = P.time;

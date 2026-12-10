@@ -6,7 +6,7 @@
   /* L, R: Handfarben (Noten, Tastenfärbung, Randlicht, Funken, Tabs). bg: Grundfarbe der Bühne.
      sp: Sonderfarbe nur für Licht und Umgebung, nie für Noten. ui: Leuchtfarbe der Bedienung. */
   var THEMES = {
-    mondnacht: { name: 'Mondnacht', L: '#FC843C', R: '#A86BFF', bg: '#1A1530', sp: '#E8E4FF', ui: '#A46BFF' },
+    mondnacht: { name: 'Mondnacht', L: '#FC843C', R: '#4A90FF', bg: '#1A1530', sp: '#E8E4FF', ui: '#A46BFF' },
     glut:      { name: 'Glut',      L: '#F7923A', R: '#FA4690', bg: '#1C0B0C', sp: '#FFD23F', ui: '#FF5468' },
     teich:     { name: 'Teich',     L: '#B48CFF', R: '#7CF0A0', bg: '#121A1E', sp: '#3CE0C0', ui: '#A98BFF' },
     kristall:  { name: 'Kristall',  L: '#FC843C', R: '#57C7FF', bg: '#0E0C1F', sp: '#B06CFF', ui: '#A46BFF' },
