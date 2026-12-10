@@ -3513,7 +3513,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [47.4, 30], key: [88.5, 74], finger: [33.4, 67] }, T = { t1: [51, 17], t2: [77, 82.5], t3: [4, 50] };   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [47.4, 30], key: [88.5, 74], finger: [33.4, 67] }, T = { t1: [51, 17], t2: [80.5, 81.5], t3: [4, 50] };   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };

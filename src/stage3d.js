@@ -171,12 +171,12 @@ vec3 artLive(vec2 p, vec3 c){
   if (uFx > 0.5) {
     for (int L = 0; L < 2; L++) {
       float cs = L == 0 ? 96.0 : 61.0; vec2 bp = vec2(p.x + t * (L == 0 ? 2.5 : -4.0), p.y - t * (L == 0 ? 3.0 : 5.5)); vec2 bc = floor(bp / cs); float bh = hash(bc + float(L) * 31.0);
-      if (bh > (L == 0 ? 0.42 : 0.6)) {
-        vec2 o = (0.25 + 0.5 * hash2(bc + 5.0)) * cs; float rad = cs * (L == 0 ? 0.16 + 0.14 * bh : 0.1 + 0.08 * bh), dd = length(bp - bc * cs - o);
+      if (bh > (L == 0 ? 0.55 : 0.68)) {   /* Runde 8 (Prüfer r12): Lichtkugeln halb so groß und seltener */
+        vec2 o = (0.25 + 0.5 * hash2(bc + 5.0)) * cs; float rad = cs * (L == 0 ? 0.08 + 0.07 * bh : 0.05 + 0.04 * bh), dd = length(bp - bc * cs - o);
         float disc = smoothstep(rad, rad * 0.72, dd), rim = exp(-pow((dd - rad * 0.86) / (rad * 0.12), 2.0)) * 0.35;
         vec3 bcol = bh > 0.8 ? uSp : (hash(bc + 11.0) > 0.5 ? uL : uR);
         float tw = 0.75 + 0.25 * sin(t * 0.6 + bh * 40.0);
-        c += mix(bcol, vec3(1.0), 0.25) * (disc + rim) * (L == 0 ? 0.13 : 0.1) * tw * smoothstep(0.05, 0.35, v);
+        c += mix(bcol, vec3(1.0), 0.3) * (disc + rim) * (L == 0 ? 0.16 : 0.12) * tw * smoothstep(0.05, 0.35, v);
       }
     }
     if (uScene > 1.5 && uScene < 2.5) c += vec3(0.15, 0.055, 0.035) * (1.0 - smoothstep(0.0, 0.6, v)) * 0.9;   /* Glut: warmer Nebel oben statt Schwarz (Prüfer r11: #0B0304) */
@@ -187,8 +187,9 @@ vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
+  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.7 + 0.3 * smoothstep(0.6, 0.86, v) : 1.0;   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
   if (uArtMix > 0.995) {
-    c = artLive(p, artC(p) * 1.0);
+    c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
     float r = length(p - vec2(uRes.x * 0.5, uKeyTop)) / (max(uRes.x, uKeyTop) * 0.75);
     c += uUi * 0.12 * clamp(1.0 - r, 0.0, 1.0);
@@ -303,7 +304,7 @@ vec3 scene(vec2 p){
     if (fh > 0.94) { vec2 o = hash2(fc) * 26.0; float dd = length(p - fc * 26.0 - o);
       float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); c += mix(uSp, vec3(1.0), 0.6) * 0.5 * tw * smoothstep(1.6, 0.0, dd); }
   }
-  if (uArtMix > 0.005 && uArtMix <= 0.995) c = mix(c, artLive(p, artC(p) * 1.0), uArtMix);   /* Bild blendet weich ein */
+  if (uArtMix > 0.005 && uArtMix <= 0.995) c = mix(c, artLive(p, artC(p) * artK), uArtMix);   /* Bild blendet weich ein */
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
@@ -407,7 +408,12 @@ void main(){
     g = mix(g, col * (0.7 + 0.6 * fc.y) * dk, 0.35);
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
-    s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.25 * cyl;
+    s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.45 * pow(cyl, 2.0) + 0.3 * smoothstep(0.55, 0.85, w1) * cyl;   /* Runde 8 (Prüfer r12: Teich-Noten flach): runder Wasserkörper mit hellen Flecken */
+  } else if (uStyle > 0.5) {
+    /* Runde 8 (Prüfer r12: Zopfmuster in Mondnacht): ruhiges Mondlicht, ein weiches Lichtband zieht langsam nach oben, feiner Glitzer */
+    float band = exp(-pow((fract(yw * 0.3 + uTime * 0.22 + vInfo.w * 0.37) - 0.5) / 0.14, 2.0));
+    s = 0.45 * pow(cyl, 2.5) + 0.55 * band * cyl;
+    s += 0.7 * step(0.985, hash(floor(vP / 2.5) + floor(uTime * 4.0))) * cyl;
   } else if (uStyle > 1.5) {
     float fl = fbm(vec2(u * 3.0, yw * 1.3 + uTime * 1.6));
     s = 1.0 * smoothstep(0.42, 0.8, fl * (0.6 + 0.5 * cyl));
@@ -595,7 +601,7 @@ void main(){
   }
   /* Runde 6 (Referenzbilder 2, 4, 5, 7): Flammen nur bei Glut und Klassik; Teich mit Wellenringen, Kristall und Mondnacht mit Funkeln */
   bool flames = uScene < 0.5 || (uScene > 1.5 && uScene < 2.5);
-  float boost = 0.0, wave = 0.0, rings = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0), rc = vec3(0.0);
+  float boost = 0.0, wave = 0.0, rings = 0.0, blk = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0), rc = vec3(0.0);
   float ylc = vS.y - uFz * 0.5;
   for (int j = 0; j < 16; j++) {
     if (j >= uActN) break;
@@ -609,6 +615,8 @@ void main(){
     }
     /* Lichtwelle: läuft in 0,5 s nach beiden Seiten und verblasst */
     float age = uAct[j].w;
+    /* Runde 8 (Prüfer r12, Video): beim Anschlag ein weißer Block in Notenbreite auf der Linie, etwa 0,25 s */
+    if (age < 0.3) { float kwb = uAct[j].y / (1.2 + clamp(1.0 - age / 0.45, 0.0, 1.0)); blk += (1.0 - smoothstep(kwb * 0.42, kwb * 0.56, dx)) * (1.0 - smoothstep(0.12, 0.3, age)); }
     if (age < 0.5) { float wp = age * vS.x * 0.35, ww = exp(-pow((dx - wp) / (6.0 + age * 30.0), 2.0)) * (1.0 - age / 0.5); wave += ww; wc += uActCol[j] * ww; }
   }
   /* Lichtwelle über die ganze Linie, wenn ein Teil geschafft ist */
@@ -649,14 +657,16 @@ void main(){
       a = clamp(max(a, max(halo, fl2 * 0.95)), 0.0, 1.0);
     }
     c += wc * 0.5 * exp(-(yb - vP.y) / 5.0) * uFx;
+    c += vec3(1.0) * clamp(blk, 0.0, 1.0) * exp(-(yb - vP.y) / 2.5) * 0.75;   /* der weiße Block strahlt knapp über die Linie */
     /* 6.5.0: oben weich auslaufen, sonst sieht man die Kante des Lichtbands als Stufe */
     float topf = smoothstep(0.0, yb * 0.42, vP.y); c *= topf; a *= topf;
   } else {
     float y = (vP.y - yb) / max(1.0, uFz);
     vec3 band = mix(mix(uLc, uRc, smoothstep(0.3, 0.7, u)), uMid, 0.35 * (1.0 - abs(u - 0.5) * 2.0));
-    band = mix(band, vec3(1.0, 0.96, 1.0), 0.9 * (1.0 - smoothstep(0.0, 0.32, abs(y - 0.5))));
+    band = mix(band, vec3(1.0, 0.97, 1.0), 0.94 * (1.0 - smoothstep(0.16, 0.4, abs(y - 0.5))));   /* Runde 8 (Prüfer r12): Kern 2 bis 3 pt fast weiß statt 1 px */
     band += bc * 0.6 + wc * 0.9 * uFx;
     band += vec3(1.0) * clamp(boost, 0.0, 1.0) * 0.7 * (1.0 - smoothstep(0.0, 0.5, abs(y - 0.5)));   /* Runde 7 (Video): an der angeschlagenen Taste glüht die Linie weiß */
+    band = mix(band, vec3(1.0), clamp(blk, 0.0, 1.0));
     c = band; a = 1.0;
   }
   gl_FragColor = vec4(c, a);
@@ -683,7 +693,7 @@ void main(){
     acc += exp(-pow((x - sway) / (wdt * (0.35 + 0.65 * tw)), 2.0)) * (0.5 + 0.5 * tw) * (1.0 - fk * 0.22);
   }
   float fade = (1.0 - smoothstep(0.35, 1.0, h / max(0.01, grow))) * smoothstep(0.0, 0.06, h + 0.02);
-  float a = acc * fade * st * 0.34;
+  float a = acc * fade * st * 0.34 * (1.0 - smoothstep(0.72, 1.0, abs(x)));   /* Runde 8: seitlich weich auslaufen, sonst harte Kante am Rand der Fläche */
   gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.18) * a, 0.0);
 }`;
 
@@ -703,7 +713,7 @@ const FRAG_SPARK = `
 varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr;
 void main(){
   float r = length(vQ), a;
-  if (vKind < 0.5) a = exp(-vQ.x * vQ.x * 6.0) * (1.0 - smoothstep(0.2, 1.0, abs(vQ.y))) ;          /* Funke mit Spur */
+  if (vKind < 0.5) { float dh = vQ.y * vStr - (vStr - 1.0); a = exp(-(vQ.x * vQ.x + dh * dh) * 6.0) + 0.4 * exp(-vQ.x * vQ.x * 10.0) * smoothstep(-2.0 * vStr + 1.0, 0.0, dh) * step(dh, 0.0); }   /* Runde 8 (Prüfer r12: Funken wie Kommas): runder heller Kopf, kurze feine Spur dahinter */
   else if (vKind < 1.5) { float an = atan(vQ.y, vQ.x), ray = pow(abs(cos(an * 4.0)), 18.0) * (0.6 + 0.4 * pow(abs(cos(an * 2.0)), 6.0));
     a = ray * exp(-r * 2.2) * 1.1 + exp(-r * r * 12.0) * 0.9; }   /* Stern mit 8 Strahlen */
   else if (vKind < 2.5) a = exp(-r * r * 7.0);                                                     /* Lichtpunkt */
@@ -730,13 +740,14 @@ const FRAG_FLARE = `
 uniform float uRay;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol;
 void main(){
-  vec2 q = (vP - vS * 0.5) / (vS * 0.5); float r = length(q), an = atan(q.y, q.x);
+  vec2 q = (vP - vS * 0.5) / (vS * 0.5) * 1.3; float r = length(q), an = atan(q.y, q.x);   /* Runde 8 (Prüfer r12, Naht in der Linie): Fläche 30 % größer, Rand läuft auf null aus statt hart abzuschneiden */
+  float win = (1.0 - smoothstep(0.9, 1.3, abs(q.x))) * (1.0 - smoothstep(0.85, 1.3, abs(q.y)));
   float ray = pow(abs(cos(an * 4.0)), 26.0) * (0.5 + 0.5 * pow(abs(cos(an * 2.0)), 6.0));
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
   float qy = q.y + 0.14, hc = exp(-(q.x * q.x * 30.0 + qy * qy * 9.0)), hh = exp(-(q.x * q.x * 16.0 + qy * qy * 6.0));   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
   vec3 col = mix(vCol.rgb, vec3(1.0), 0.55) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 2.6 + vCol.rgb * hh * 0.45;   /* Runde 7: ohne Bloom etwas heißer im Kern */
-  gl_FragColor = vec4(col * vCol.a, 0.0);
+  gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
 
 /* ---------- Aufbau ---------- */
@@ -946,7 +957,7 @@ function stepSparks(dt) {
     else if (k === 2) al = Math.sin(f * Math.PI) * 0.9;
     p[j] = SP.x[i]; p[j + 1] = SP.y[i]; p[j + 2] = sz; p[j + 3] = k;
     const spd = Math.hypot(SP.vx[i], SP.vy[i]);
-    v[j] = SP.vx[i]; v[j + 1] = SP.vy[i]; v[j + 2] = k === 0 ? 1 + Math.min(4, spd * 0.015) : 1; v[j + 3] = 0;
+    v[j] = SP.vx[i]; v[j + 1] = SP.vy[i]; v[j + 2] = k === 0 ? 1 + Math.min(1.8, spd * 0.009) : 1; v[j + 3] = 0;
     if (k === 0) {
       /* Glut: weiß beim Entstehen, dann Notenfarbe, zum Schluss dunkles Rot */
       const w0 = Math.max(0, (f - 0.82) / 0.18), r0 = Math.max(0, (0.35 - f) / 0.35);
@@ -1030,7 +1041,7 @@ function end(P) {
       B.aRect.array[k] = a[0] - bw / 2; B.aRect.array[k + 1] = P.keyTop - bh; B.aRect.array[k + 2] = bw; B.aRect.array[k + 3] = bh;
       B.aCol.array[k] = rgb[0] / 255; B.aCol.array[k + 1] = rgb[1] / 255; B.aCol.array[k + 2] = rgb[2] / 255; B.aCol.array[k + 3] = (0.45 + 0.55 * hit) * (lv >= 2 ? 1 : 0.6);
       const fs = P.kw * (3.0 + 2.6 * hit);
-      F.aRect.array[k] = a[0] - fs; F.aRect.array[k + 1] = P.keyTop - P.fz * 0.5 - fs * 0.6; F.aRect.array[k + 2] = fs * 2; F.aRect.array[k + 3] = fs * 1.2;
+      F.aRect.array[k] = a[0] - fs * 1.3; F.aRect.array[k + 1] = P.keyTop - P.fz * 0.5 - fs * 0.78; F.aRect.array[k + 2] = fs * 2.6; F.aRect.array[k + 3] = fs * 1.56;   /* 1,3-fach, passt zu q * 1.3 im Shader */
       F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.8 + 0.7 * hit;
       nb++;
     }

@@ -1570,6 +1570,9 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 .onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important;mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important}   /* Runde 7 (Prüfer r11): Unterarme laufen ins Dunkle aus, keine sichtbaren Schnittflächen */
 .onb-txt{z-index:6!important}   /* Runde 5: der Fußverlauf lag über der letzten Textzeile (3/4 unlesbar, Prüfer r8) */
 #app{padding-top:max(14px,calc(6px + env(safe-area-inset-top)))!important}   /* Runde 5: Kopf nicht am oberen Rand (Prüfer r8: Vorschaubild 4,5 pt, Soll 13 bis 15 pt) */
+.onb-p[data-p="0"] .onb-txt{margin-bottom:34px!important}   /* Runde 8 (Prüfer r12): Text auf Seite 1 etwa 26 pt tiefer wie im Referenzbild */
+.onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(100px,14vh,186px) + env(safe-area-inset-top))!important}   /* Runde 8 (Prüfer r12): Seite 4 Kopf und Auswahl etwas tiefer */
+.onb-scene.onb-map{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important;mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important}   /* Runde 8: "Taste" lag im Auslauf und wirkte grau */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>

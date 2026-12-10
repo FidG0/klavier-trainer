@@ -368,7 +368,7 @@ var SKIN0 = [232, 179, 148];
 function refPalette(col, skin) {
   var sk = skin || SKIN0, h = hueOf(col);
   /* warme Handfarben (Rot, Orange, Pink) tönen kräftig wie im Bild; kalte (Grün, Türkis, Blau) nur leicht: die Haut bleibt Haut */
-  var wk = h < 0 ? 0.45 : (h <= 55 || h >= 285) ? 1 : (h < 80 || h > 260) ? 0.68 : 0.56;   /* Runde 7 (Prüfer r11): kalte Töne vorher nur 5 bis 10 %, Spezifikation 20 bis 45 % */
+  var wk = h < 0 ? 0.45 : (h <= 55 || h >= 285) ? 1 : (h < 80 || h > 260) ? 0.45 : 0.18;   /* Runde 8 (Prüfer r12): stärker gemischt wurde die Haut grau oder oliv; kalte Farben kommen jetzt als Lichtkante dazu (rim) */
   var t = function (k) { return mixc(sk, col, Math.min(0.9, k * wk)); };
   /* Pink (rechte Hand im Glut-Thema): Handrücken nur leicht, Finger kräftig getönt (Spezifikation 8.1: 13 bis 26 % bzw. 50 bis 100 %) */
   if (wk > 0.9 && (h >= 285 || h < 12)) return {
@@ -381,7 +381,8 @@ function refPalette(col, skin) {
     knuckle: mixc(t(0.3), [255, 214, 150], 0.2), base: t(0.34), wrist: mulc(t(0.42), 0.92), wrist2: mulc(t(0.5), 0.74),
     light: mixc(t(0.2), [255, 236, 186], 0.55), shade: mulc(t(0.62), 0.8), finger: t(0.46), tip: mixc(t(0.36), [255, 232, 150], 0.48),
     line: mixc(mulc(col, wk > 0.9 ? 0.4 : 0.3), [40, 12, 16], 0.3), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
-    arm: mixc(t(0.45), [120, 64, 40], 0.45), armFill: mixc(mulc(col, 0.12), [52, 32, 25], 0.85)
+    arm: mixc(t(0.45), [120, 64, 40], 0.45), armFill: mixc(mulc(col, 0.12), [52, 32, 25], 0.85),
+    rim: wk > 0.9 ? null : mixc(col, [255, 255, 255], 0.3)   /* kalte Handfarbe als helle Kante an der Lichtseite, die Haut bleibt warm */
   };
 }
 function drawRef(c, M, N, pose, O) {
@@ -444,7 +445,8 @@ function drawRef0(c, M, N, pose, O) {
   N.globalCompositeOperation = 'destination-out'; N.drawImage(M.canvas, 0, 0); N.restore();
   var ld = -Ls;   /* der Saum entsteht an der Lichtseite: die Umgebung dort wird zur Hand hin verschoben */
   M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-atop';
-  M.shadowColor = rgbi(P.light, 0.95); M.shadowBlur = O.rim; M.shadowOffsetX = BIG + ld * O.rim * 0.7; M.shadowOffsetY = O.rim * 0.25; M.drawImage(N.canvas, -BIG, 0);
+  M.shadowColor = rgbi(P.rim || P.light, 0.95); M.shadowBlur = O.rim; M.shadowOffsetX = BIG + ld * O.rim * 0.7; M.shadowOffsetY = O.rim * 0.25; M.drawImage(N.canvas, -BIG, 0);
+  if (P.rim) { M.shadowBlur = O.rim * 1.6; M.shadowOffsetX = BIG + ld * O.rim * 1.1; M.drawImage(N.canvas, -BIG, 0); M.shadowColor = rgbi(P.rim, 0.55); M.shadowBlur = O.rim * 2.2; M.shadowOffsetX = BIG; M.shadowOffsetY = O.rim * 0.6; M.drawImage(N.canvas, -BIG, 0); }   /* Runde 8: kalte Farbe als deutliche Lichtkante (Lichtseite) und schwacher Saum rundum */
   M.shadowColor = rgbi(P.shade, 0.75); M.shadowBlur = O.rim * 1.7; M.shadowOffsetX = BIG - ld * O.rim * 0.9; M.shadowOffsetY = -O.rim * 0.2; M.drawImage(N.canvas, -BIG, 0);
   M.restore();
   /* 3) Unterarm: nur zwei dünne helle Linien mit dunkler Fläche dazwischen, läuft nach unten aus */
