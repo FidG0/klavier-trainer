@@ -42,6 +42,8 @@
 #splash .sp-stat b{color:#F5F0E8;font-weight:600;font-variant-numeric:tabular-nums}
 #splash .sp-bar{width:min(60vw,220px);height:3px;border-radius:2px;background:rgba(206,184,255,.12);overflow:hidden;position:relative}
 #splash .sp-bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:linear-gradient(90deg,#FFAC52,#A478FF,#43BAFF);transition:width .25s}
+#splash .sp-bar:not(.ind) i{transition:none}
+#splash.sp-loading #spfx{-webkit-mask-image:linear-gradient(180deg,#000 50%,transparent 70%);mask-image:linear-gradient(180deg,#000 50%,transparent 70%)}   /* Runde 4: Lichtschweife im Ladebildschirm laufen weich aus statt hart abgeschnitten */
 #splash .sp-bar.ind i{width:36%;animation:spInd 1.3s ease-in-out infinite}
 #splash .sp-err{position:absolute;left:24px;right:24px;bottom:calc(32px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;text-align:center}
 #splash .sp-err h2{font:600 26px/1.15 'Cormorant',Georgia,serif;margin:0 0 6px}
@@ -96,6 +98,7 @@
 @font-face{font-family:'Playfair';src:url(f-play-600i.woff2) format('woff2');font-weight:500 600;font-style:italic;font-display:swap}
 @font-face{font-family:'Playfair';src:url(f-play-600.woff2) format('woff2');font-weight:500 700;font-style:normal;font-display:swap}
 @font-face{font-family:'Playfair';src:url(f-play-700i.woff2) format('woff2');font-weight:700 900;font-style:italic;font-display:swap}
+@font-face{font-family:'PlayfairL';src:url(f-play-vi.woff2) format('woff2-variations'),url(f-play-vi.woff2) format('woff2');font-weight:400 600;font-style:italic;font-display:swap}   /* Runde 4: Playfair Display kursiv als variable Schrift (OFL, Lizenz liegt bei), für die Überschrift 1/4 in Regular bis Medium */
 :root{
   /* Flügel bei Nacht */
   --saal:#15122B;--lack:#211D3E;--lack2:#2B2652;--lack3:#36305F;
@@ -1304,7 +1307,7 @@ body.home-on::after{display:none}
 .hero{min-height:234px}
 .qt{min-height:94px!important}
 /* Einführung 1: Titel 42 pt, normales Gewicht */
-.onb-p[data-p="0"] .onb-txt h2{font-size:42px!important;font-weight:500!important;line-height:1.08!important}
+.onb-p[data-p="0"] .onb-txt h2{font-size:42px!important;font-weight:480!important;line-height:1.08!important;font-family:'PlayfairL','Playfair',Georgia,serif!important}   /* Spezifikation: Serif kursiv, Regular bis Medium */
 .onb-btns .key,.onb-btns .ghost{min-height:44px!important;border-radius:17px!important;font-size:16px!important}
 /* Einführung 4: Titel aufrecht, Abzeichen orange glühend, gewählte Karte mit Haken */
 .onb-p[data-p="3"] .onb-txt4 h2{font-style:normal!important;font-weight:600!important;font-size:38px!important;color:#E8E5ED!important}
@@ -1381,7 +1384,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 @keyframes spNote{0%{transform:translateY(-14px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(22px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.sp-notes i{animation:none}}
 #spmark{overflow:visible}
-#splash:not(.sp-loading) .sp-center{margin-top:-14vh!important}
+#splash:not(.sp-loading) .sp-center{margin-top:-16.5vh!important}   /* 6.5.0 Runde 4: Marke gut 20 pt höher wie im Referenzbild */
 #splash .sp-sub{color:#E7E5EB!important;font-size:16.4px!important;font-weight:500!important}
 #busy .bkprogli .bk-prog{display:flex!important;flex-direction:column-reverse!important;align-items:stretch!important}
 #busy .bkprogli #bkpct{align-self:flex-end}
@@ -1544,6 +1547,16 @@ body.neon #tl{height:46px!important}
 .onb-list .ol>span[data-i="hands2"] svg{width:70px!important;height:40px!important;stroke-width:1.35!important}
 .lvl button.on{box-shadow:0 0 0 1px rgba(215,155,241,.5),0 0 22px rgba(190,118,253,.55),inset 0 1px 0 rgba(255,255,255,.2)!important}
 .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 3px #FFB25A,0 0 0 9px rgba(255,160,60,.18),0 0 38px rgba(255,140,40,.75),0 0 80px rgba(255,120,40,.35)!important;background:radial-gradient(circle at 50% 38%,#5A2A9E,#24104F 72%)!important}
+body.home-on::after{display:block!important;content:'';position:fixed;left:0;right:0;bottom:0;height:calc(48px + env(safe-area-inset-bottom));background:#0B0A29;z-index:21;pointer-events:none}   /* Runde 4: unter der Leiste schaut kein Inhalt mehr hervor */   /* 6.5.0 Runde 4: Breite wird alle 90 ms neu gesetzt; die Übergangsanimation startete dabei immer neu und der Balken blieb bei gut einem Drittel stehen */
+/* 6.5.0 Runde 4: Fuß der Einführung ohne harte Kante, Punkte und Knöpfe höher wie im Referenzbild; Erfolgskreis kräftiger */
+.onb-bot{padding-bottom:calc(26px + env(safe-area-inset-bottom))!important;gap:22px!important}
+.onb-bot:has(#onbgo:not([hidden]))::before{display:none}
+.onb-bot:has(#onbgo:not([hidden])){padding-bottom:calc(8px + env(safe-area-inset-bottom))!important;gap:10px!important}   /* Seite 4 braucht den Platz für alle drei Stufen */
+.onb-bot::before{content:'';position:absolute;left:-50vw;right:-50vw;top:-96px;height:96px;pointer-events:none;background:linear-gradient(180deg,rgba(8,3,23,0),rgba(8,3,23,.85) 70%,#080317)}
+.onb-btns .key,.onb-btns .ghost{min-height:48px!important}
+#onb .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 1.5px #FEECBC,0 0 0 4.5px #FFA845,0 0 14px 5px rgba(255,170,70,.7),0 0 40px rgba(255,140,40,.55),0 0 80px rgba(255,120,40,.3)!important;background:#461A68!important}
+#onb .onb-badge svg.tick{width:58px!important;height:58px!important}
+.lvl button{min-height:70px!important}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>

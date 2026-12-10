@@ -375,13 +375,13 @@ function refPalette(col, skin) {
     knuckle: mixc(t(0.3), [255, 205, 200], 0.2), base: t(0.24), wrist: mulc(t(0.3), 0.93), wrist2: mulc(t(0.4), 0.76),
     light: mixc(t(0.45), [255, 214, 222], 0.38), shade: mulc(t(0.78), 0.88), finger: t(0.74), tip: mixc(t(0.55), [255, 214, 228], 0.38),
     line: mixc(mulc(col, 0.3), [40, 10, 22], 0.45), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
-    arm: mixc(t(0.4), [110, 50, 60], 0.5), armFill: mixc(mulc(col, 0.12), [40, 26, 30], 0.7)
+    arm: mixc(t(0.4), [110, 50, 60], 0.5), armFill: mixc(mulc(col, 0.12), [48, 28, 34], 0.85)
   };
   return {
     knuckle: mixc(t(0.3), [255, 214, 150], 0.2), base: t(0.34), wrist: mulc(t(0.42), 0.92), wrist2: mulc(t(0.5), 0.74),
     light: mixc(t(0.2), [255, 236, 186], 0.55), shade: mulc(t(0.62), 0.8), finger: t(0.46), tip: mixc(t(0.36), [255, 232, 150], 0.48),
     line: mixc(mulc(col, wk > 0.9 ? 0.4 : 0.3), [40, 12, 16], 0.3), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
-    arm: mixc(t(0.45), [120, 64, 40], 0.45), armFill: mixc(mulc(col, 0.12), [40, 26, 22], 0.7)
+    arm: mixc(t(0.45), [120, 64, 40], 0.45), armFill: mixc(mulc(col, 0.12), [52, 32, 25], 0.85)
   };
 }
 function drawRef(c, M, N, pose, O) {

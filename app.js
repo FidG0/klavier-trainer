@@ -128,9 +128,11 @@ function applyTheme(instant, force) {
   st.setProperty('--acDD', mixc(ui, BLACK, 0.65).join(','));
   st.setProperty('--bgD', mixc(to.bg, BLACK, 0.4).join(','));
   /* 6.5.0 Spielansicht nach Referenz: Weinrot für "Beide", gedämpfte Teil-Segmente, Rand am Vorschaubild, Grund unter der Bühne */
-  var rv = mixc(to.R, [200, 140, 255], 0.45), sb = [14, 10, 24];
-  st.setProperty('--wine', mixc(to.R, BLACK, 0.665).join(','));
-  st.setProperty('--wine2', mixc(to.R, BLACK, 0.635).join(','));
+  /* Runde 4: Handwahl in Teich und Kristall violett wie auf den Themenbildern, nicht in der Handfarbe (grün, türkis) */
+  var selR = (key === 'teich' || key === 'kristall') ? [150, 96, 255] : to.R;
+  var rv = mixc(selR, [200, 140, 255], 0.45), sb = [14, 10, 24];
+  st.setProperty('--wine', mixc(selR, BLACK, 0.665).join(','));
+  st.setProperty('--wine2', mixc(selR, BLACK, 0.635).join(','));
   st.setProperty('--wineB', mixc(rv, WHITE, 0.25).join(','));
   st.setProperty('--seg0', mixc(rv, sb, 0.77).join(','));
   st.setProperty('--seg1', mixc(rv, sb, 0.63).join(','));
@@ -1217,16 +1219,37 @@ function frame(dt) {
       if (!on && n.s > t && n.s < t + fall * 0.8 && S.set.fx) { var ck = n.h + Math.round(n.s * 40); (chords[ck] = chords[ck] || []).push([xx + pad + ww / 2, yB, n]); }
     });
     /* feste Namenszeile direkt über der Trefferlinie: der Name steht über seiner Taste, solange die Note kommt oder klingt */
-    if (S.set.names) Object.keys(nameAt).forEach(function (p) {
-      p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
-      if (dtn > lead) return;
-      var on = dtn <= 0.01, a0 = on ? 1 : clamp(1 - dtn / lead, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;
-      var li = p % 12, oc = Math.floor(p / 12) - 1; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-      var fs = clamp(kwp * 0.7, 8.5, 13), tw = KTStage3D.labelWidth(li, fs), bw = Math.max(fs * 1.3, tw + 5), bhh = fs * 1.36;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
-      var cxp = X(p) + kwp / 2, row = keyTop - bhh - Math.max(5, kw * 0.35) - (blk ? bhh * 0.15 : 0);
-      KTStage3D.badge(cxp - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.88) * a0);
-      var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, cxp, row + bhh * 0.5 + fs * 0.35, fs * 0.92, lc, a0, lc);
-    });
+    if (S.set.names) {
+      /* 6.5.0 Runde 4: erst alle Plättchen sammeln, dann Überlappungen auflösen (Prüfer: "C4" lag über "D") */
+      var LB = [];
+      Object.keys(nameAt).forEach(function (p) {
+        p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
+        if (dtn > lead) return;
+        var on = dtn <= 0.01, a0 = on ? 1 : clamp((1 - dtn / lead) * 1.6, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;   /* schneller voll lesbar */
+        var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
+        var fs = clamp(kw * 0.7, 8.5, 13);
+        LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
+      });
+      var bwOf = function (b) { return Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 5), kw * 0.92); };
+      LB.sort(function (a, b) { return a.cx - b.cx; });
+      LB.forEach(function (b, i) {
+        var nb = [LB[i - 1], LB[i + 1]].filter(Boolean);
+        /* Oktavzahl nur, wenn daneben Platz ist */
+        if (b.li !== b.li0 && nb.some(function (o) { return Math.abs(o.cx - b.cx) < (Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 5) + bwOf(o)) / 2 + 1.5; })) b.li = b.li0;
+      });
+      LB.forEach(function (b, i) {
+        /* Name einer schwarzen Taste, der an einen weißen Nachbarn stößt, rückt eine Zeile höher */
+        if (!b.blk) return;
+        var nb = [LB[i - 1], LB[i + 1]].filter(function (o) { return o && !o.blk; });
+        if (nb.some(function (o) { return Math.abs(o.cx - b.cx) < (bwOf(b) + bwOf(o)) / 2 + 1.5; })) b.lift = 1;
+      });
+      LB.forEach(function (b) {
+        var fs = b.fs, bw = bwOf(b), bhh = fs * 1.36, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
+        var row = keyTop - bhh - Math.max(5, kw * 0.35) - (b.blk ? bhh * 0.15 : 0) - b.lift * (bhh + 2);
+        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.92) * a0);
+        var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.35, fs * 0.92, lc, a0, lc);
+      });
+    }
     if (ST3.lvl >= 2) Object.keys(chords).forEach(function (ck) {
       var g = chords[ck]; if (g.length < 2) return;
       g.sort(function (a, b) { return a[0] - b[0]; });
@@ -2197,7 +2220,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     if (window.__hd) window.__hd.push({ t: +t.toFixed(3), hk: hk, P: +ps.P.toFixed(2), px: +h.X.toFixed(2), x: HXU(h.X, hk), y: +Yd.toFixed(2), kw: kw, vs: +vis.s.toFixed(2), vw: +vis.w.toFixed(2), rot: +h.a.toFixed(3), mx: h.sol ? +(h.sol.mx || 0).toFixed(2) : 0, fx: 0, up: 0, spr: 0, fan: [0, 0, 0, 0, 0], f: dbg });
     /* ---- Zeichnen ---- */
     var S2 = function (px, py) { var w = h2w(px, py, h.X, Yd, h.a, sd); return [HXU(w[0], hk), keyBot - w[1] * kw]; };
-    var alpha = 1 - 0.85 * h.idle;
+    var alpha = 1 - 0.5 * h.idle;   /* Runde 4: ruhende Hand nicht geisterhaft (Prüfer: 20 % Deckkraft nach dem Import), Referenz "Ruhe (Schweben)" zeigt sie deutlich */
     /* ruhende Hand außerhalb des Bildes: gar nicht zeichnen (kein halber Handrand am Bildschirmrand) */
     var hsx = HXU(h.X, hk); if (h.idle > 0.6 && (hsx < -kw * 1.5 || hsx > W + kw * 1.5)) return;
     if (!crystal) { if (window.KTHand || HOK) drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha); return; }
