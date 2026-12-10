@@ -1,10 +1,10 @@
-/* Neue Bühne (Umsetzungsplan Phase 2): zeichnet Hintergrund, Raster, fallende Noten, Klaviatur und Trefferlinie
-   mit dem Grafikchip (three.js). Die App liefert jedes Bild die fertigen Rechtecke in CSS-Pixeln,
-   diese Datei legt sie in feste Puffer (keine neuen Objekte pro Bild) und zeichnet alles in wenigen Zeichenbefehlen.
-   Hände, Funken und Bedienung bleiben vorerst auf der 2D-Ebene darüber.
+/* Neue Bühne: zeichnet Hintergrund-Szene, Raster, Glasnoten, Akkordbögen, Klaviatur, Trefferlinie, Energieschleier,
+   Funken und (wenn eingeschaltet) die 3D-Hände mit dem Grafikchip (three.js).
+   Die App liefert jedes Bild die fertigen Rechtecke in CSS-Pixeln, diese Datei legt sie in feste Puffer
+   (keine neuen Objekte pro Bild) und zeichnet alles in wenigen Zeichenbefehlen.
    Gebaut mit: npx esbuild src/stage3d.js --bundle --minify --format=iife --outfile=ktstage3d.js */
 import {
-  WebGLRenderer, Scene, OrthographicCamera, PlaneGeometry, InstancedBufferGeometry, InstancedBufferAttribute,
+  WebGLRenderer, Scene, OrthographicCamera, InstancedBufferGeometry, InstancedBufferAttribute,
   BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, LinearFilter, Vector2, LinearSRGBColorSpace, NoToneMapping
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -12,26 +12,39 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { Hands3D } from './hands3d.js';
 
-const CAP = { note: 1536, key: 96, grid: 160, label: 1536 };
-const GLOW = 12;                       /* Rand um jede Note für ihren Schein, in Pixeln */
+const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 360 };
+const GLOW = 14;                       /* Rand um jede Note für ihren Schein, in Pixeln */
 const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
+/* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
+const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
+const SCENES = { klassik: 0, mondnacht: 1, glut: 2, teich: 3, kristall: 4 };
 
-let R = null, scene, labelScene, cam, composer, bloomComposer, bloom, ok = false, W = 1, H = 1, PR = 1, atlasReady = false;
+let R = null, scene, labelScene, cam, composer, bloomComposer, bloom, ok = false, W = 1, H = 1, PR = 1, atlasReady = false, lastT = 0;
 const M = {};                          /* Ebenen */
-const N = { note: 0, key: 0, grid: 0, label: 0 };
-const LW = new Float32Array(12);       /* Breite jedes Namens im Schrift-Sammelbild, in Schriftgrößen */
+const N = { note: 0, key: 0, grid: 0, label: 0, arc: 0, veil: 0 };
+const LW = new Float32Array(ATLAS.length);
+let hands = null;
 
-/* ---------- Bausteine ---------- */
+/* ---------- gemeinsame Bausteine ---------- */
+const NOISE = `
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * noise(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+`;
 const VERT_RECT = `
 attribute vec4 aRect;  /* x, y, w, h in Pixeln */
 uniform float uPad;
 varying vec2 vP;       /* Position relativ zum Rechteck, in Pixeln */
 varying vec2 vS;       /* Größe des Rechtecks */
+varying vec2 vScr;     /* Bildschirm-Position */
 void main(){
-  vec2 q = position.xy;                     /* 0..1 */
+  vec2 q = position.xy;
   vec2 p = aRect.xy - uPad + q * (aRect.zw + 2.0 * uPad);
-  vP = p - aRect.xy; vS = aRect.zw;
+  vP = p - aRect.xy; vS = aRect.zw; vScr = p;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`;
 
@@ -47,245 +60,491 @@ function inst(g, name, size, cap) {
   g.setAttribute(name, a);
   return a;
 }
-function layer(name, cap, attrs, vert, frag, uniforms, order, sc) {
+function layer(name, cap, attrs, vert, frag, uniforms, order, sc, extra) {
   const g = quad01(), A = {};
   attrs.forEach(([n, s]) => { A[n] = inst(g, n, s, cap); });
   g.instanceCount = 0;
-  const m = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide });
+  const m = new ShaderMaterial(Object.assign({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide }, extra || {}));
+  m.premultipliedAlpha = true;
   const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order;
   (sc || scene).add(mesh);
   M[name] = { mesh, g, A, u: uniforms };
 }
+const addv = (V, a, b) => V.replace('varying vec2 vS;', 'varying vec2 vS; ' + a).replace('vS = aRect.zw;', 'vS = aRect.zw; ' + b);
 
-/* ---------- Hintergrund, Tastaturbett ---------- */
+/* ---------- Hintergrund-Szenen (Teil 9 des Plans): alles aus Code, höchstens 40 % hell, langsam bewegt ---------- */
 const FRAG_BG = `
-uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx;
-uniform vec3 uBgTop, uBgBot, uUi, uBed0, uBed1;
+uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uScene, uEnergy;
+uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
 varying vec2 vP; varying vec2 vS;
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+${NOISE}
+float ridge(float x, float s, float h){ return h * (0.55 * fbm(vec2(x * s, s)) + 0.45 * abs(sin(x * s * 1.7 + s))); }
+/* Kristall: langes Sechseck, gedreht, mit Facetten */
+vec4 shard(vec2 p, vec2 c, float ang, float len, float wid){
+  vec2 q = p - c; float s = sin(ang), co = cos(ang); q = vec2(co * q.x + s * q.y, -s * q.x + co * q.y);
+  float t = q.y / len;                 /* 0 unten, 1 Spitze */
+  float hw = wid * (t < 0.78 ? 1.0 : (1.0 - t) / 0.22);
+  float d = max(abs(q.x) - hw, max(-q.y, q.y - len));
+  float face = q.x < -hw * 0.25 ? 0.55 : (q.x > hw * 0.3 ? 0.25 : 1.0);
+  if (t > 0.78) face *= 1.15;
+  return vec4(d, face, t, q.x / max(1.0, wid));
+}
+vec3 scene(vec2 p){
+  float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
+  vec3 c = mix(uBgTop, uBgBot, v);
+  float t = uTime;
+  if (uScene < 0.5) {
+    float r = length(p - vec2(uRes.x * 0.5, uKeyTop)) / (max(uRes.x, uKeyTop) * 0.75);
+    c += uUi * 0.12 * clamp(1.0 - r, 0.0, 1.0);
+  } else if (uScene < 1.5) {
+    /* Mondnacht: Sterne, Mond aus Punkten, Berge, See mit Spiegelung */
+    c = mix(vec3(0.04, 0.035, 0.10), vec3(0.11, 0.08, 0.22), smoothstep(0.0, 0.75, v));
+    vec2 sc = floor(p / 7.0); float st = hash(sc);
+    if (st > 0.985 && v < 0.62) { vec2 o = (hash2(sc) - 0.5) * 4.0; float dd = length(fract(p / 7.0) * 7.0 - 3.5 - o);
+      c += vec3(0.85, 0.85, 1.0) * (0.35 + 0.35 * sin(t * (1.0 + st * 3.0) + st * 40.0)) * smoothstep(1.3, 0.0, dd); }
+    vec2 mc = vec2(uRes.x * 0.72, uKeyTop * 0.2); float mr = min(uRes.x * 0.15, uKeyTop * 0.13), md = length(p - mc);
+    /* Mond: leuchtende Scheibe mit weichen Kratern, Lichthof, Wolkenschleier davor */
+    c += mix(uSp, vec3(0.8, 0.85, 1.0), 0.5) * (0.16 * exp(-max(0.0, md - mr) / (mr * 0.6)) + 0.06 * exp(-max(0.0, md - mr) / (mr * 2.5)));
+    if (md < mr) {
+      vec2 q = (p - mc) / mr; float sph = sqrt(max(0.0, 1.0 - dot(q, q)));
+      float cr = fbm(q * 2.6 + 4.0), cr2 = fbm(q * 7.0 + 1.3);
+      float lum = 0.62 + 0.25 * sph - 0.22 * smoothstep(0.45, 0.7, cr) - 0.08 * cr2;
+      vec3 mcol = mix(vec3(0.78, 0.80, 0.95), vec3(1.0, 0.98, 1.0), sph) * lum;
+      c = mix(c, mcol, smoothstep(mr, mr - 1.5, md));
+    }
+    float cl = fbm(vec2(p.x / uRes.x * 3.0 - t * 0.02, p.y / uKeyTop * 6.0));
+    c = mix(c, c * 0.7 + vec3(0.06, 0.05, 0.12), smoothstep(0.55, 0.75, cl) * smoothstep(0.45, 0.15, v) * 0.6);
+    float hz = 0.66;
+    float m1 = hz - 0.05 - ridge(x * asp, 1.3, 0.11), m2 = hz - ridge(x * asp + 4.0, 2.4, 0.06);
+    if (v > m1 && v < hz) c = mix(c, vec3(0.06, 0.05, 0.13) + uSp * 0.03 * smoothstep(m1 + 0.02, m1, v), 0.92);
+    if (v > m2 && v < hz) c = mix(c, vec3(0.035, 0.03, 0.08), 0.95);
+    if (v > hz) {
+      float w = (v - hz) / (1.0 - hz);
+      c = mix(vec3(0.05, 0.045, 0.12), vec3(0.08, 0.06, 0.17), w);
+      float sh = noise(vec2(p.x * 0.05, p.y * 0.4 - t * 0.6)) * noise(vec2(p.x * 0.11 + t * 0.2, p.y * 0.9));
+      float col0 = exp(-pow((p.x - mc.x) / (mr * 0.9), 2.0));
+      c += mix(uSp, vec3(1.0), 0.2) * 0.30 * col0 * smoothstep(0.25, 0.6, sh) * (1.0 - w * 0.6);
+      c += uL * 0.10 * exp(-pow((x - 0.12) / 0.08, 2.0)) * smoothstep(0.3, 0.7, sh) + uR * 0.10 * exp(-pow((x - 0.9) / 0.07, 2.0)) * smoothstep(0.3, 0.7, sh);
+    }
+    for (int s = 0; s < 2; s++) {
+      float dx = s == 0 ? x : 1.0 - x;
+      float band = exp(-pow((dx - 0.05 - 0.05 * noise(vec2(v * 3.0 - t * 0.1, float(s) * 5.0))) / 0.06, 2.0)) * smoothstep(0.1, 0.8, v);
+      c += uUi * band * 0.08 * uFx;
+    }
+  } else if (uScene < 2.5) {
+    /* Glut: Rauch steigt, Glutstücke fliegen, Horizont glüht */
+    c = mix(vec3(0.05, 0.012, 0.014), vec3(0.16, 0.03, 0.03), smoothstep(0.0, 1.0, v));
+    float sm = fbm(vec2(x * asp * 2.2, v * 2.0 + t * 0.12)) * fbm(vec2(x * asp * 1.1 - t * 0.03, v * 3.0 + t * 0.2));
+    c += mix(uR, uL, 0.4) * 0.22 * smoothstep(0.15, 0.55, sm) * smoothstep(0.0, 0.9, v);
+    c += mix(uL, vec3(1.0, 0.8, 0.3), 0.3) * 0.22 * exp(-(1.0 - v) * 7.0);
+    float rk = 0.82 - ridge(x * asp + 2.0, 2.0, 0.12);
+    if (v > rk) c = mix(c, vec3(0.03, 0.008, 0.01), 0.85 * smoothstep(rk, rk + 0.01, v));
+    vec2 ep = vec2(p.x, p.y + t * 38.0); vec2 ec = floor(ep / 22.0); float eh = hash(ec);
+    if (eh > 0.93 && uFx > 0.5) { vec2 o = hash2(ec) * 22.0; o.x += sin(t * 1.3 + eh * 30.0) * 6.0;
+      float dd = length(ep - ec * 22.0 - o); c += mix(uL, vec3(1.0, 0.9, 0.5), 0.5) * 0.55 * smoothstep(2.0, 0.0, dd) * smoothstep(0.0, 0.5, v); }
+  } else if (uScene < 3.5) {
+    /* Teich: dunkles Wasser, Blätter, Lichtfunken, Ringe */
+    c = mix(vec3(0.02, 0.05, 0.06), vec3(0.04, 0.11, 0.11), v);
+    float wv = noise(vec2(p.x * 0.012 + t * 0.05, p.y * 0.03 - t * 0.08));
+    c += uSp * 0.05 * smoothstep(0.55, 0.8, wv);
+    for (int k = 0; k < 6; k++) {
+      float fk = float(k); vec2 lc = vec2(uRes.x * (fk < 3.0 ? 0.08 + fk * 0.06 : 0.78 + (fk - 3.0) * 0.08), uKeyTop * (0.25 + 0.2 * fk - (fk < 3.0 ? 0.0 : 0.55)));
+      lc += vec2(sin(t * 0.2 + fk) * 4.0, cos(t * 0.17 + fk) * 3.0);
+      float lr = uRes.x * (0.07 + 0.02 * hash(vec2(fk, 1.0)));
+      vec2 q = (p - lc) / vec2(lr, lr * 0.55); float ld = length(q);
+      float notch = abs(atan(q.y, q.x) - 0.6 - fk) < 0.18 ? 1.0 : 0.0;
+      if (ld < 1.0 && notch < 0.5) {
+        float an = atan(q.y, q.x), vein = smoothstep(0.06, 0.0, abs(fract(an * 2.2 + fk) - 0.5) * ld) * 0.25;
+        vec3 leaf = mix(vec3(0.03, 0.10, 0.08), vec3(0.06, 0.20, 0.14), 1.0 - ld) + uSp * 0.05 * vein;
+        leaf += uSp * 0.14 * smoothstep(0.86, 1.0, ld);                 /* heller Rand, vom Wasser beleuchtet */
+        c = mix(c, leaf, 0.9 * smoothstep(1.0, 0.96, ld));
+      }
+      if (k == 1 || k == 4) {
+        /* Seerose: Blütenblätter um eine helle Mitte */
+        vec2 fp = p - lc - vec2(lr * 0.3, -lr * 0.25); float fr = length(fp), fa = atan(fp.y, fp.x);
+        float pr0 = fr / (lr * 0.3), shape = 0.72 + 0.28 * pow(abs(cos(fa * 2.5 + fk)), 0.6);
+        float pet = smoothstep(1.0, 0.85, pr0 / shape);
+        vec3 pc = mix(mix(uL, vec3(1.0, 0.62, 0.82), 0.45) * 0.32, vec3(0.42, 0.36, 0.40), smoothstep(0.7, 0.0, pr0));
+        c = mix(c, pc, pet * 0.9);
+        c += mix(uL, vec3(1.0, 0.7, 0.85), 0.4) * 0.12 * exp(-fr / (lr * 0.35));
+      }
+    }
+    vec2 fc = floor(p / 40.0); float fh = hash(fc + 3.0);
+    if (fh > 0.9 && uFx > 0.5) { vec2 o = hash2(fc) * 40.0 + vec2(sin(t * 0.7 + fh * 20.0), cos(t * 0.5 + fh * 9.0)) * 8.0;
+      c += mix(uSp, vec3(1.0), 0.4) * 0.6 * (0.5 + 0.5 * sin(t * 2.0 + fh * 50.0)) * smoothstep(3.0, 0.0, length(p - fc * 40.0 - o)); }
+    for (int j = 0; j < 16; j++) {
+      if (j >= uActN) break;
+      float age = uAct[j].w; if (age > 1.6) continue;
+      vec2 q = vec2(p.x - uAct[j].x, (p.y - uKeyTop) * 2.6);
+      float rr = age * uRes.x * 0.12; float ring = exp(-pow((length(q) - rr) / 3.0, 2.0)) * (1.0 - age / 1.6);
+      c += uActCol[j] * 0.35 * ring * uFx;
+    }
+  } else {
+    /* Kristall: Kristallgruppen an den Seiten, funkelnde Splitter */
+    c = mix(vec3(0.025, 0.02, 0.07), vec3(0.07, 0.04, 0.16), v);
+    c += uSp * 0.07 * fbm(vec2(x * asp * 1.5, v * 2.0 + t * 0.03));
+    for (int k = 0; k < 9; k++) {
+      float fk = float(k), side = k < 4 ? 0.0 : (k < 8 ? 1.0 : 0.5);
+      vec2 base = side < 0.25 ? vec2(-0.02 * uRes.x, uKeyTop * (0.38 + 0.07 * fk)) : (side > 0.75 ? vec2(uRes.x * 1.02, uKeyTop * (0.3 + 0.08 * (fk - 4.0))) : vec2(uRes.x * 0.5, -0.02 * uKeyTop));
+      float ang = side < 0.25 ? -1.15 + 0.32 * fk : (side > 0.75 ? 1.15 - 0.32 * (fk - 4.0) : 3.14159);
+      float len = uRes.x * (0.16 + 0.07 * hash(vec2(fk, 2.0))), wid = len * 0.16;
+      vec4 s = shard(p, base, ang, len, wid);
+      if (s.x < 0.0) {
+        vec3 cc = mix(uSp * 0.30, mix(uSp, vec3(1.0), 0.4) * 0.45, s.z) * s.y;
+        cc += mix(uSp, vec3(1.0), 0.5) * 0.25 * smoothstep(-2.5, 0.0, s.x);
+        c = mix(c, cc, 0.9);
+      } else c += uSp * 0.12 * exp(-s.x / 14.0);
+    }
+    vec2 fc = floor(p / 26.0); float fh = hash(fc + 9.0);
+    if (fh > 0.94) { vec2 o = hash2(fc) * 26.0; float dd = length(p - fc * 26.0 - o);
+      float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); c += mix(uSp, vec3(1.0), 0.6) * 0.5 * tw * smoothstep(1.6, 0.0, dd); }
+  }
+  /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
+  c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
+  /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
+  return uScene > 0.5 && uScene < 1.5 ? min(c, vec3(0.85)) : min(c, vec3(0.42));
+}
 void main(){
   vec2 p = vP; vec3 c;
   if (p.y < uKeyTop) {
-    float v = p.y / max(1.0, uKeyTop);
-    c = mix(uBgTop, uBgBot, v);
-    /* weicher Lichtfleck über der Trefferlinie */
-    float r = length(p - vec2(uRes.x * 0.5, uKeyTop)) / (max(uRes.x, uKeyTop) * 0.75);
-    c += uUi * 0.12 * clamp(1.0 - r, 0.0, 1.0);
-    /* Schleier an den Seiten: langsam wandernd, nie im gleichen Takt */
-    if (uFx > 0.5) {
-      for (int s = 0; s < 2; s++) {
-        float sx = s == 0 ? 0.0 : uRes.x, dir = s == 0 ? 1.0 : -1.0;
-        float dx = (p.x - sx) * dir / max(1.0, uRes.x);
-        float n = noise(vec2(dx * 3.0 + uTime * 0.05, v * 2.5 - uTime * 0.12 + float(s) * 7.3));
-        float band = exp(-pow((dx - 0.06 - 0.08 * n) / (0.07 + 0.05 * n), 2.0)) * smoothstep(0.05, 0.75, v);
-        c += uUi * band * 0.10;
-        float blob = exp(-pow(dx / 0.45, 2.0) - pow((v - 0.72) / 0.5, 2.0));
-        c += uUi * 0.8 * blob * 0.11;
-      }
-    }
+    c = scene(p);
   } else if (p.y < uKeyBot) {
     c = uBed1;
   } else {
-    float v = (p.y - uKeyBot) / max(1.0, uRes.y - uKeyBot);
+    /* glänzender Boden unter der Klaviatur: die gespielten Farben spiegeln sich weich und zeitversetzt */
+    float d = p.y - uKeyBot, v = d / max(1.0, uRes.y - uKeyBot);
     c = mix(uBed0, uBed1, v);
-    float d = p.y - uKeyBot;
     c += uUi * 0.45 * clamp(1.0 - d / 16.0, 0.0, 1.0);
+    for (int j = 0; j < 16; j++) {
+      if (j >= uActN) break;
+      float dx = (p.x - uAct[j].x) / max(1.0, uAct[j].y * 0.8);
+      float sh = 0.75 + 0.25 * sin(p.y * 0.35 - uTime * 3.0 + float(j));
+      c += uActCol[j] * 0.30 * exp(-dx * dx) * exp(-d / 40.0) * sh * uFx * clamp(uAct[j].z, 0.0, 1.0);
+    }
     if (d < 1.5) c = mix(c, mix(uUi, vec3(1.0), 0.35), 0.9);
   }
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 /* ---------- Raster ---------- */
-const VERT_GRID = VERT_RECT.replace('varying vec2 vS;', 'varying vec2 vS; attribute float aA; varying float vA;').replace('vS = aRect.zw;', 'vS = aRect.zw; vA = aA;');
-const FRAG_GRID2 = `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.965, 0.937, 0.89) * vA, vA); }`;
+const VERT_GRID = addv(VERT_RECT, 'attribute float aA; varying float vA;', 'vA = aA;');
+const FRAG_GRID = `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.965, 0.937, 0.89) * vA, vA); }`;
 
-/* ---------- Noten: Glasstab mit hellem Kern, Glanzkante, Lichtstreifen und Schein ---------- */
-const VERT_NOTE = VERT_RECT
-  .replace('varying vec2 vS;', 'varying vec2 vS; attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;')
-  .replace('vS = aRect.zw;', 'vS = aRect.zw; vCol = aCol; vInfo = aInfo;');
+/* ---------- Noten wie Glas: Lichtkern, farbiges Glas, Kante, bewegte Innenstruktur je Thema, Schein ---------- */
+const VERT_NOTE = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_NOTE = `
-uniform float uTime, uFx, uBloom;
-varying vec2 vP; varying vec2 vS; varying vec3 vCol; varying vec4 vInfo;   /* vInfo: schwarz, klingt, nah, Länge in s */
+uniform float uTime, uFx, uBloom, uStyle, uFogY;
+varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying vec4 vInfo;   /* vInfo: schwarz, klingt, nah, Länge in s */
+${NOISE}
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+/* Facetten: Abstand zur nächsten Zellkante und Helligkeit der Zelle */
+vec2 facet(vec2 p){
+  vec2 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = hash2(i + g); float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; id = hash(i + g + 5.0); } else if (d < d2) d2 = d;
+  }
+  return vec2(d2 - d1, id);
+}
 void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
-  float r = min(8.0, vS.x * 0.38);
+  float r = min(10.0, vS.x * 0.42);
   float d = sdRound(c, hs, r);
-  float blk = vInfo.x, on = vInfo.y, near = vInfo.z;
+  float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, near = vInfo.z;
   vec3 col = vCol;
-  vec3 light = mix(col, vec3(1.0), 0.28), mid = col * 0.78;   /* satter als in 2D: das Leuchten kommt danach noch dazu */
-  vec3 c1 = blk > 0.5 ? col * 0.72 : light, c2 = blk > 0.5 ? col * 0.58 : col, c3 = blk > 0.5 ? col * 0.45 : mid;
 #ifdef GLOW
-  /* eigener Durchgang, addiert: Scheine benachbarter Noten verdunkeln sich nicht gegenseitig */
   if (d <= 0.0) discard;
-  float a = (near + on > 0.0 ? 0.30 + 0.25 * on : 0.16) * exp(-d / 4.5) * uFx;
+  float a = (near + on > 0.0 ? 0.36 + 0.34 * on : 0.17) * exp(-d / 5.0) * uFx;
   gl_FragColor = vec4(col * a, 0.0);
   return;
 #else
   if (d > 0.0) discard;
 #endif
-  float u = vP.x / max(1.0, vS.x);
-  vec3 hi = mix(c1, vec3(1.0), blk > 0.5 ? 0.08 : 0.22);
-  vec3 g = u < 0.46 ? mix(c2, hi, u / 0.46) : mix(hi, c3, (u - 0.46) / 0.54);
-  /* Lichtstreifen leicht links, Glanzkante oben */
-  float sx = smoothstep(0.20, 0.24, u) * (1.0 - smoothstep(0.34, 0.38, u));
-  float sy = smoothstep(0.0, 6.0, vP.y) * (1.0 - smoothstep(vS.y * 0.6, vS.y * 0.7, vP.y));
-  g = mix(g, vec3(1.0), (blk > 0.5 ? 0.18 : 0.42) * sx * sy * step(14.0, vS.y));
-  g = mix(g, vec3(1.0), (blk > 0.5 ? 0.12 : 0.28) * (1.0 - smoothstep(1.5, 4.0, vP.y)));
-  /* heller Lichtkern in der Mitte, wie ein leuchtender Faden im Glas */
-  g = mix(g, mix(col, vec3(1.0), 0.8), (blk > 0.5 ? 0.25 : 0.45) * exp(-pow((u - 0.5) / 0.16, 2.0)));
-  /* lange Noten: ruhiger Lichtstrom im Inneren */
-  float flow = 0.5 + 0.5 * sin(vP.y * 0.06 - uTime * 2.2);
-  g += col * 0.10 * flow * smoothstep(60.0, 140.0, vS.y) * uFx;
-  /* klingend: unten heller Spielton */
-  float playZone = 1.0 - smoothstep(0.0, max(8.0, min(vS.y * 0.35, 46.0)), vS.y - vP.y);
-  g = mix(g, mix(col, vec3(1.0), 0.75), on * playZone * 0.75);
-  /* Kante */
-  float edge = 1.0 - smoothstep(0.0, 1.2, -d);
-  g = mix(g, blk > 0.5 ? mix(col, vec3(1.0), 0.55) : vec3(1.0), edge * (blk > 0.5 ? 0.6 : 0.55));
+  float u = vP.x / max(1.0, vS.x), nx = (u - 0.5) * 2.0;
+  float yb = vS.y - vP.y;                         /* Abstand zur Unterkante */
+  float cyl = sqrt(max(0.0, 1.0 - nx * nx));
+  float yw = vP.y / max(1.0, vS.x);               /* Höhe in Notenbreiten */
+  float dk = blk > 0.5 ? 0.78 : 1.0;
+  /* farbiges Glas: innen dunkler und durchscheinend, zur Mitte heller */
+  vec3 g = mix(col * 0.28, col * 0.72, cyl) * dk;
+  /* Innenstruktur je Thema */
+  float s = 0.0;
+  if (uStyle > 3.5) {
+    vec2 fc = facet(vec2(u * 1.6, yw * 0.9) + vec2(vInfo.w * 3.1, 0.0));
+    s = 0.35 * smoothstep(0.08, 0.0, fc.x) + 0.25 * fc.y;
+    g = mix(g, col * (0.45 + 0.55 * fc.y) * dk, 0.55);
+  } else if (uStyle > 2.5) {
+    float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
+    s = 0.55 * smoothstep(0.08, 0.0, abs(w1 - w2));
+  } else if (uStyle > 1.5) {
+    float fl = fbm(vec2(u * 3.0, yw * 1.3 + uTime * 1.6));
+    s = 0.7 * smoothstep(0.45, 0.85, fl * (0.6 + 0.5 * cyl));
+  } else {
+    float ph = yw * 2.4 - uTime * 1.5 + vInfo.w * 1.7;
+    float x1 = 0.5 + 0.30 * sin(ph), x2 = 0.5 + 0.30 * sin(ph + 3.14159);
+    float k1 = exp(-pow((u - x1) / 0.07, 2.0)) * (0.55 + 0.45 * cos(ph)), k2 = exp(-pow((u - x2) / 0.07, 2.0)) * (0.55 - 0.45 * cos(ph));
+    s = 0.75 * (k1 + k2);
+    s += 0.5 * step(0.985, hash(floor(vP / 3.0) + floor(uTime * 4.0))) * cyl;
+  }
+  s *= uFx > 0.5 ? 1.0 : 0.5;
+  g += mix(col, vec3(1.0), 0.55) * s * dk;
+  /* Lichtkern: senkrechter heller Faden, unten am hellsten */
+  g += mix(col, vec3(1.0), 0.6) * 0.16 * exp(-nx * nx * 9.0);
+  float bot = exp(-yb / max(6.0, vS.x * 1.1));
+  g = mix(g, mix(col, vec3(1.0), 0.32) * dk, bot * 0.6);
+  /* Kante: Glas bricht das Licht am Rand */
+  float edge = 1.0 - smoothstep(0.0, 1.8, -d), rim = 1.0 - smoothstep(0.0, vS.x * 0.24, -d);
+  g += col * rim * 0.45;
+  g = mix(g, mix(col, vec3(1.0), 0.7), edge * 0.9);
+  /* Glanzstreifen links oben */
+  float sx = smoothstep(0.16, 0.2, u) * (1.0 - smoothstep(0.27, 0.31, u)) * smoothstep(0.0, 8.0, vP.y) * (1.0 - smoothstep(vS.y * 0.55, vS.y * 0.7, vP.y));
+  g = mix(g, vec3(1.0), 0.22 * sx * step(14.0, vS.y));
+  /* klingend: der gespielte Teil wird hell */
+  float playZone = 1.0 - smoothstep(0.0, max(10.0, min(vS.y * 0.4, 60.0)), yb);
+  g = mix(g, mix(col, vec3(1.0), 0.72), on * playZone * 0.8);
+  /* Nebel über den nächsten Sekunden: weiter oben liegende Noten treten zurück */
+  float fog = clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0) * 0.55;
+  g *= 1.0 - fog;
+  /* Farbschwach-Modus: links Streifen, rechts Punkte (Hand auch ohne Farbe erkennbar) */
+  if (pat > 0.5 && pat < 1.5) g = mix(g, g * 0.55, step(0.5, fract((vP.x + vP.y) / 7.0)) * 0.8);
+  if (pat > 1.5) { vec2 dp = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.22, 0.16, length(dp)) * 0.55); }
   float aa = clamp(-d + 0.5, 0.0, 1.0);
-  /* für das Leuchten zählt nur ein Teil des Kerns, sonst überstrahlt die Note ihren Namen */
-  if (uBloom > 0.5) g = col * (0.45 + 0.55 * on * playZone);
-  gl_FragColor = vec4(g * aa, aa);
+  float alpha = mix(0.86, 1.0, max(edge, max(bot, on * playZone)));
+  if (uBloom > 0.5) g = col * (0.32 + 0.4 * s + 0.4 * edge + 0.6 * on * playZone) * (1.0 - fog);
+  gl_FragColor = vec4(g * aa * alpha, aa * alpha);
 }`;
 
-/* ---------- Notennamen aus dem Schrift-Sammelbild ---------- */
+/* ---------- Notennamen mit dunkler Kontur aus dem Schrift-Sammelbild ---------- */
 const VERT_LABEL = `
-attribute vec4 aRect; attribute vec4 aUv; attribute vec4 aCol;
-varying vec2 vUv; varying vec4 vCol;
+attribute vec4 aRect; attribute vec4 aUv; attribute vec4 aCol; attribute vec3 aOut;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vOut;
 void main(){
   vec2 q = position.xy;
   vec2 p = aRect.xy + q * aRect.zw;
-  vUv = aUv.xy + q * aUv.zw; vCol = aCol;
+  vUv = aUv.xy + q * aUv.zw; vCol = aCol; vOut = aOut;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`;
 const FRAG_LABEL = `
-uniform sampler2D uAtlas; varying vec2 vUv; varying vec4 vCol;
-void main(){ float a = texture2D(uAtlas, vUv).a * vCol.a; gl_FragColor = vec4(vCol.rgb * a, a); }`;
+uniform sampler2D uAtlas; varying vec2 vUv; varying vec4 vCol; varying vec3 vOut;
+void main(){ vec4 t = texture2D(uAtlas, vUv); float a = t.a * vCol.a, f = clamp(t.g, 0.0, 1.0);
+  gl_FragColor = vec4(mix(vOut, vCol.rgb, f) * a, a); }`;
 
-/* ---------- Tasten ---------- */
-const VERT_KEY = VERT_RECT
-  .replace('varying vec2 vS;', 'varying vec2 vS; attribute vec4 aK; attribute vec3 aCol; varying vec4 vK; varying vec3 vCol;')
-  .replace('vS = aRect.zw;', 'vS = aRect.zw; vK = aK; vCol = aCol;');
+/* ---------- Akkordbögen zwischen gleichzeitigen Noten ---------- */
+const VERT_ARC = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
+const FRAG_ARC = `
+varying vec2 vP; varying vec2 vS; varying vec4 vCol;
+void main(){
+  float u = vP.x / max(1.0, vS.x), y = vS.y * (1.0 - 4.0 * (u - 0.5) * (u - 0.5) * 0.0) ;
+  float yy = vS.y - vS.y * (1.0 - pow(2.0 * u - 1.0, 2.0));   /* Bogen nach oben */
+  float d = abs(vP.y - yy);
+  float a = (exp(-d * d / 2.0) + 0.35 * exp(-d / 4.0)) * vCol.a * smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.92, u);
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), 0.35) * a, 0.0);
+}`;
+
+/* ---------- Tasten: Elfenbein und Klavierlack, gedrückt sinkt die Taste ein ---------- */
+const VERT_KEY = addv(VERT_RECT, 'attribute vec4 aK; attribute vec3 aCol; varying vec4 vK; varying vec3 vCol;', 'vK = aK; vCol = aCol;');
 const FRAG_KEY = `
-uniform vec3 uW0, uW1, uW2, uW3, uB0, uB1, uB2;
-varying vec2 vP; varying vec2 vS; varying vec4 vK; varying vec3 vCol;   /* vK: schwarz, gedrückt */
+uniform vec3 uW0, uW1, uW2, uW3, uB0, uB1, uB2; uniform float uTime;
+varying vec2 vP; varying vec2 vS; varying vec4 vK; varying vec3 vCol;   /* vK: schwarz, gedrückt, Blitz */
+${NOISE}
 float sdBot(vec2 p, vec2 s, float r){
-  /* unten abgerundet, oben gerade */
   vec2 hs = s * 0.5, c = p - hs, q = abs(c) - hs + r;
   float rounded = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   float box = max(abs(c.x) - hs.x, abs(c.y) - hs.y);
   return c.y < 0.0 ? box : rounded;
 }
 void main(){
-  float blk = vK.x, pr = vK.y;
+  float blk = vK.x, pr = clamp(vK.y, 0.0, 1.0), fl = vK.z;
   float r = blk > 0.5 ? min(4.0, vS.x * 0.3) : min(6.0, vS.x * 0.2);
   float d = sdBot(vP, vS, r);
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   if (aa <= 0.0) discard;
-  float v = vP.y / max(1.0, vS.y);
+  float v = vP.y / max(1.0, vS.y), u = vP.x / max(1.0, vS.x);
   vec3 c;
   if (blk < 0.5) {
     c = v < 0.6 ? mix(uW0, uW1, v / 0.6) : (v < 0.9 ? mix(uW1, uW2, (v - 0.6) / 0.3) : mix(uW2, uW3, (v - 0.9) / 0.1));
-    vec3 pc = mix(vCol, vCol * 0.88, v);
-    c = mix(c, pc, clamp(pr, 0.0, 1.0) * mix(0.96, 0.62, v));
+    /* Elfenbein: feine Maserung und weiche Seitenschatten */
+    c *= 0.975 + 0.025 * noise(vec2(u * 3.0, v * 40.0));
+    c *= 1.0 - 0.06 * pow(abs(u - 0.5) * 2.0, 4.0);
+    /* Vorderkante: abgerundete Lippe */
+    c = mix(c, c * 0.82, smoothstep(vS.y - 6.0, vS.y, vP.y));
+    vec3 pc = mix(mix(vCol, vec3(1.0), 0.25 * fl), vCol * 0.85, v);
+    c = mix(c, pc, pr * mix(0.92, 0.6, v));
+    /* Licht strömt von der Linie in die Taste */
+    c += vCol * pr * 0.35 * exp(-vP.y / max(8.0, vS.y * 0.25)) + vec3(1.0) * fl * 0.25 * exp(-vP.y / 10.0);
   } else {
+    /* Klavierlack: tiefes Schwarz, scharfer Glanzstreifen, Spiegelung der Linie oben */
     c = v < 0.7 ? mix(uB0, uB1, v / 0.7) : mix(uB1, uB2, (v - 0.7) / 0.3);
-    float st = smoothstep(0.12, 0.15, vP.x / vS.x) * (1.0 - smoothstep(0.26, 0.29, vP.x / vS.x)) * smoothstep(1.0, 3.0, vP.y) * (1.0 - smoothstep(0.7, 0.75, v));
-    c += vec3(0.09) * st;
-    c = mix(c, mix(vCol, vCol * 0.55, v), clamp(pr, 0.0, 1.0) * mix(0.95, 0.8, v));
+    float st = smoothstep(0.12, 0.15, u) * (1.0 - smoothstep(0.24, 0.27, u)) * smoothstep(1.0, 3.0, vP.y) * (1.0 - smoothstep(0.7, 0.75, v));
+    c += vec3(0.13) * st;
+    c += vec3(0.06) * (1.0 - smoothstep(0.0, 5.0, vP.y));
+    c = mix(c, c * 1.8 + vec3(0.04), smoothstep(vS.y - 5.0, vS.y - 1.0, vP.y) * 0.6);
+    c = mix(c, mix(vCol, vCol * 0.5, v), pr * mix(0.95, 0.8, v));
+    c += vCol * pr * 0.3 * exp(-vP.y / 10.0);
   }
   gl_FragColor = vec4(c * aa, aa);
 }`;
 
-/* ---------- Schatten an der Oberkante der Tasten, Trefferlinie ---------- */
-const FRAG_SHADE = `varying vec2 vP; varying vec2 vS; void main(){ float a = 0.22 * (1.0 - vP.y / max(1.0, vS.y)); gl_FragColor = vec4(0.0, 0.0, 0.0, a); }`;
+/* ---------- Schatten an der Oberkante der Tasten ---------- */
+const FRAG_SHADE = `varying vec2 vP; varying vec2 vS; void main(){ float a = 0.24 * (1.0 - vP.y / max(1.0, vS.y)); gl_FragColor = vec4(0.0, 0.0, 0.0, a); }`;
+
+/* ---------- Trefferlinie: flackert leicht, wird bei jedem Ton hell, eine Lichtwelle läuft nach beiden Seiten ---------- */
 const FRAG_LINE = `
-uniform float uTime, uFz, uGlowH, uFx; uniform vec3 uUi, uMid;
+uniform float uTime, uFz, uGlowH, uFx, uSweep; uniform vec3 uUi, uMid;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
 varying vec2 vP; varying vec2 vS;
-float hash(float x){ return fract(sin(x * 91.3) * 43758.5); }
+float hash1(float x){ return fract(sin(x * 91.3) * 43758.5); }
 void main(){
-  float yb = vS.y - uFz;                     /* Oberkante des Streifens */
+  float yb = vS.y - uFz;
   vec3 c = vec3(0.0); float a = 0.0;
   float u = vP.x / max(1.0, vS.x);
-  /* Flackern: kleine Zacken nach oben, wandern langsam */
   float fl = 0.0;
   if (uFx > 0.5) {
     float k = vP.x * 0.11 + uTime * 3.0, i = floor(k), f = fract(k);
-    fl = mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f));
+    fl = mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
     float k2 = vP.x * 0.27 - uTime * 4.7, i2 = floor(k2), f2 = fract(k2);
-    fl = 0.6 * fl + 0.4 * mix(hash(i2 + 17.0), hash(i2 + 18.0), f2);
+    fl = 0.6 * fl + 0.4 * mix(hash1(i2 + 17.0), hash1(i2 + 18.0), f2);
   }
-  /* aktive Tasten machen die Linie dort heller und höher */
-  float boost = 0.0; vec3 bc = vec3(0.0);
+  float boost = 0.0, wave = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0);
   for (int j = 0; j < 16; j++) {
     if (j >= uActN) break;
-    float dx = abs(vP.x - uAct[j].x) / max(1.0, uAct[j].y);
-    float w = exp(-dx * dx) * uAct[j].z;
+    float dx = abs(vP.x - uAct[j].x);
+    float w = exp(-pow(dx / max(1.0, uAct[j].y), 2.0)) * uAct[j].z;
     boost += w; bc += uActCol[j] * w;
+    /* Lichtwelle: läuft in 0,5 s nach beiden Seiten und verblasst */
+    float age = uAct[j].w;
+    if (age < 0.5) { float wp = age * vS.x * 0.35, ww = exp(-pow((dx - wp) / (6.0 + age * 30.0), 2.0)) * (1.0 - age / 0.5); wave += ww; wc += uActCol[j] * ww; }
   }
+  /* Lichtwelle über die ganze Linie, wenn ein Teil geschafft ist */
+  if (uSweep < 1.2) { float sx = uSweep * vS.x * 1.4 - vS.x * 0.2; float sw = exp(-pow((vP.x - sx) / (vS.x * 0.08), 2.0)) * (1.0 - uSweep / 1.2); wave += sw * 2.0; wc += mix(uUi, vec3(1.0), 0.5) * sw * 2.0; }
   if (vP.y < yb) {
     float h = (yb - vP.y) / max(1.0, uGlowH * (1.0 + 0.6 * boost) * (0.75 + 0.5 * fl));
     float g = clamp(1.0 - h, 0.0, 1.0); g = g * g;
     vec3 gc = mix(uUi, bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
     a = 0.32 * g * (1.0 + 0.8 * clamp(boost, 0.0, 1.5)); c = gc * a;
+    c += wc * 0.5 * exp(-(yb - vP.y) / 5.0) * uFx;
   } else {
     float y = (vP.y - yb) / max(1.0, uFz);
     vec3 band = mix(uUi * 0.85, uMid, 1.0 - abs(u - 0.5) * 2.0);
     band = mix(band, vec3(1.0, 0.94, 1.0), 0.75 * (1.0 - smoothstep(0.0, 0.25, abs(y - 0.5))));
-    band += bc * 0.6;
+    band += bc * 0.6 + wc * 0.9 * uFx;
     c = band; a = 1.0;
   }
   gl_FragColor = vec4(c, a);
 }`;
 
+/* ---------- Energieschleier: weiche Bänder steigen aus der gespielten Taste, verdrehen sich und lösen sich auf ---------- */
+const VERT_VEIL = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
+const FRAG_VEIL = `
+uniform float uTime;
+varying vec2 vP; varying vec2 vS; varying vec3 vCol; varying vec4 vInfo;   /* Alter, Zufall, Stärke, hält */
+${NOISE}
+void main(){
+  float h = 1.0 - vP.y / max(1.0, vS.y);           /* 0 an der Linie, 1 oben */
+  float age = vInfo.x, sd = vInfo.y, st = vInfo.z;
+  float grow = clamp(age / 0.45, 0.0, 1.0);
+  if (h > grow) discard;
+  float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5);
+  float acc = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    float sway = (noise(vec2(h * 2.2 - uTime * 0.7 + sd * 9.0 + fk * 3.1, fk)) - 0.5) * 1.3 * h;
+    float wdt = 0.10 + 0.22 * h * (0.6 + 0.4 * noise(vec2(h * 3.0 + fk, uTime * 0.5 + sd)));
+    float tw = 0.55 + 0.45 * sin(h * 9.0 - uTime * 3.0 + fk * 2.1 + sd * 5.0);   /* das Band dreht sich: mal breit, mal Kante */
+    acc += exp(-pow((x - sway) / (wdt * (0.35 + 0.65 * tw)), 2.0)) * (0.5 + 0.5 * tw) * (1.0 - fk * 0.22);
+  }
+  float fade = (1.0 - smoothstep(0.35, 1.0, h / max(0.01, grow))) * smoothstep(0.0, 0.06, h + 0.02);
+  float a = acc * fade * st * 0.34;
+  gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.18) * a, 0.0);
+}`;
+
+/* ---------- Funken, Sterne, Ringe, Lichtpunkte ---------- */
+const VERT_SPARK = `
+attribute vec4 aP; attribute vec4 aV; attribute vec4 aCol;   /* Mitte, Größe, Art | Richtung, Streckung | Farbe, Deckkraft */
+varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr;
+void main(){
+  vec2 q = position.xy * 2.0 - 1.0;
+  float kind = aP.w, sz = aP.z, str = max(1.0, aV.z);
+  vec2 dir = length(aV.xy) > 0.001 ? normalize(aV.xy) : vec2(0.0, -1.0), nrm = vec2(-dir.y, dir.x);
+  vec2 off = kind < 0.5 ? dir * q.y * sz * str + nrm * q.x * sz : (kind > 2.5 && kind < 3.5 ? vec2(q.x, q.y * 0.42) * sz : q * sz);
+  vQ = q; vCol = aCol; vKind = kind; vStr = str;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xy + off, 0.0, 1.0);
+}`;
+const FRAG_SPARK = `
+varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr;
+void main(){
+  float r = length(vQ), a;
+  if (vKind < 0.5) a = exp(-vQ.x * vQ.x * 6.0) * (1.0 - smoothstep(0.2, 1.0, abs(vQ.y))) ;          /* Funke mit Spur */
+  else if (vKind < 1.5) a = (exp(-abs(vQ.x) * 14.0) * exp(-abs(vQ.y) * 2.0) + exp(-abs(vQ.y) * 14.0) * exp(-abs(vQ.x) * 2.0)) * 0.9 + exp(-r * r * 10.0) * 0.8;   /* Stern */
+  else if (vKind < 2.5) a = exp(-r * r * 7.0);                                                     /* Lichtpunkt */
+  else a = exp(-pow((r - 0.85) / 0.06, 2.0));                                                         /* Ring auf der Linie */
+  a *= vCol.a;
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), vKind > 0.5 && vKind < 1.5 ? 0.55 : 0.25) * a, 0.0);
+}`;
+
 /* ---------- Aufbau ---------- */
 function buildAtlas() {
-  const cw = 128, ch = 64, cv = document.createElement('canvas'); cv.width = cw * 4; cv.height = ch * 3;
+  const cw = 128, ch = 64, cols = 4, rows = Math.ceil(ATLAS.length / cols), cv = document.createElement('canvas'); cv.width = cw * cols; cv.height = ch * rows;
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 44px Schibsted, system-ui';
-  NAMES.forEach((n, i) => { const x = (i % 4) * cw, y = Math.floor(i / 4) * ch; g.fillText(n, x + cw / 2, y + 48); LW[i] = g.measureText(n).width / 44; });
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 44px Bodoni, Georgia, serif'; g.lineJoin = 'round';
+  ATLAS.forEach((n, i) => {
+    const x = (i % cols) * cw + cw / 2, y = Math.floor(i / cols) * ch + 48;
+    g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#ff0000'; g.lineWidth = 7; g.strokeText(n, x, y);
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#00ff00'; g.fillText(n, x, y);
+    LW[i] = (g.measureText(n).width + 7) / 44;
+  });
+  g.globalCompositeOperation = 'source-over';
   const t = new CanvasTexture(cv); t.minFilter = LinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = false; t.flipY = false;
-  if (M.label) M.label.u.uAtlas.value = t;
+  if (M.label) { if (M.label.u.uAtlas.value) M.label.u.uAtlas.value.dispose(); M.label.u.uAtlas.value = t; M.label.rows = rows; }
   atlasReady = true;
 }
 
+function warm() {
+  try {
+    const vis = [];
+    scene.traverse((o) => { if (!o.visible) { vis.push(o); o.visible = true; } });
+    R.compile(scene, cam); R.compile(labelScene, cam);
+    vis.forEach((o) => { o.visible = false; });
+    if (hands) hands.warm(R);
+    /* die Leuchten-Durchgänge einmal leer laufen lassen: dabei entstehen ihre Programme und Puffer */
+    R.setSize(4, 4, false); composer.setSize(4, 4); bloomComposer.setSize(4, 4);
+    bloomComposer.render(); composer.render();
+    W = -1;   /* beim ersten echten Bild wird die Größe neu gesetzt */
+  } catch (e) { /* ohne Vorbereitung geht es auch, nur mit kurzem Hänger */ }
+}
 function init(canvas) {
   try {
-    R = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', premultipliedAlpha: true });
+    R = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', premultipliedAlpha: true, stencil: false });
   } catch (e) { return false; }
   R.outputColorSpace = LinearSRGBColorSpace; R.toneMapping = NoToneMapping; R.autoClear = true;
   scene = new Scene(); labelScene = new Scene();
   cam = new OrthographicCamera(0, 1, 0, 1, -10, 10);
-  const blendPre = (m) => { m.premultipliedAlpha = true; };
 
-  /* Hintergrund als ein Rechteck über alles */
-  const ub = { uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 },
-    uBgTop: { value: [0, 0, 0] }, uBgBot: { value: [0, 0, 0] }, uUi: { value: [0, 0, 0] }, uBed0: { value: [0, 0, 0] }, uBed1: { value: [0, 0, 0] } };
+  const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
+  const v3 = () => ({ value: [0, 0, 0] });
+  const ub = Object.assign({ uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 },
+    uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
 
-  layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID2, { uPad: { value: 0 } }, 1);
-  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 } }, 2);
-  /* Schein der Noten: gleiche Puffer, eigener Werkstoff, unter den Noten */
+  layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
+  layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.2, null, { blending: AdditiveBlending });
+  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 } }, 2);
   const gm = new ShaderMaterial({ vertexShader: VERT_NOTE, fragmentShader: FRAG_NOTE, uniforms: M.note.u, defines: { GLOW: 1 }, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   const glowMesh = new Mesh(M.note.g, gm); glowMesh.frustumCulled = false; glowMesh.renderOrder = 1.5; scene.add(glowMesh); M.noteGlow = { mesh: glowMesh };
-  layer('label', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3, labelScene);
-  const uk = { uPad: { value: 0 }, uW0: { value: [0, 0, 0] }, uW1: { value: [0, 0, 0] }, uW2: { value: [0, 0, 0] }, uW3: { value: [0, 0, 0] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] } };
+  layer('arc', CAP.arc, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_ARC, { uPad: { value: 0 } }, 2.5, null, { blending: AdditiveBlending });
+  layer('label', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4], ['aOut', 3]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3, labelScene);
+  const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
   layer('shade', 1, [['aRect', 4]], VERT_RECT, FRAG_SHADE, { uPad: { value: 0 } }, 5);
   layer('keyB', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 6);
-  const ul = { uPad: { value: 0 }, uTime: { value: 0 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: { value: [0, 0, 0] }, uMid: { value: [0, 0, 0] },
-    uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
+  const ul = Object.assign({ uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3() }, act);
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
-  ['grid', 'note', 'label', 'keyW', 'shade', 'keyB', 'line'].forEach((k) => blendPre(M[k].mesh.material));
+  layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, {}, 9, null, { blending: AdditiveBlending });
+  M.act = act;
 
-  /* Beim Addieren wird hell nicht einfach abgeschnitten (sonst wird Orange gelb), sondern im Farbton gehalten.
-     Leuchten nur aus Noten und Trefferlinie: erst diese allein weich zeichnen, dann zum ganzen Bild dazugeben.
-     So strahlen die weißen Tasten nicht, und die Notennamen bleiben lesbar. */
+  /* Leuchten: erst nur das Leuchtende weich zeichnen, dann im Farbton gehalten zum ganzen Bild geben */
   bloomComposer = new EffectComposer(R);
   bloomComposer.renderToScreen = false;
   bloomComposer.addPass(new RenderPass(scene, cam));
@@ -301,85 +560,165 @@ function init(canvas) {
   mixPass.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
   M.mix = mixPass;
   composer.addPass(mixPass);
-  /* Notennamen zuletzt, über dem Leuchten: so bleiben sie scharf und lesbar */
+  /* Hände über der Bühne, Notennamen zuletzt */
+  hands = new Hands3D(R);
+  const hp = new RenderPass(hands.scene, hands.cam); hp.clear = false; hp.clearDepth = true; composer.addPass(hp); M.handPass = hp;
   const lp = new RenderPass(labelScene, cam); lp.clear = false; composer.addPass(lp);
   composer.addPass(new OutputPass());
 
   buildAtlas();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(buildAtlas);
+  /* alle Zeichenprogramme jetzt übersetzen, nicht erst wenn ein Effekt zum ersten Mal auftaucht (das gab kurze Hänger) */
+  warm();
   ok = true;
   return true;
 }
 
 /* ---------- Pro Bild: füllen ---------- */
-function begin() { N.note = 0; N.key = 0; N.grid = 0; N.label = 0; NK.w = 0; NK.b = 0; }
 const NK = { w: 0, b: 0 };
+function begin() { N.note = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
 function grid(x, y, w, h, a) {
   if (N.grid >= CAP.grid) return;
   const i = N.grid++, A = M.grid.A, r = A.aRect.array; r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h; A.aA.array[i] = a;
 }
-function note(x, y, w, h, rgb, black, on, near, len) {
+function note(x, y, w, h, rgb, black, on, near, len, pat) {
   if (N.note >= CAP.note) return;
   const i = N.note++, A = M.note.A, r = A.aRect.array, c = A.aCol.array, f = A.aInfo.array;
   r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h;
   c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
-  f[i * 4] = black ? 1 : 0; f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len;
+  f[i * 4] = (black ? 1 : 0) + 2 * (pat || 0); f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len + (x * 0.0137) % 1;
 }
-/* Notenname: Mitte x, Grundlinie y, Schriftgröße fs, Farbe rgb (0..255) und Deckkraft */
-function label(idx, cx, base, fs, rgb, a) {
+/* Notenname: Index im Sammelbild, Mitte x, Grundlinie y, Schriftgröße, Füllfarbe, Deckkraft, Konturfarbe */
+function label(idx, cx, base, fs, rgb, a, out) {
   if (N.label >= CAP.label || !atlasReady) return;
-  const i = N.label++, A = M.label.A, s = fs / 44, w = 128 * s, h = 64 * s;
-  const r = A.aRect.array, uv = A.aUv.array, c = A.aCol.array, j = i * 4;
+  const rows = M.label.rows || 6, i = N.label++, A = M.label.A, s = fs / 44, w = 128 * s, h = 64 * s;
+  const r = A.aRect.array, uv = A.aUv.array, c = A.aCol.array, o = A.aOut.array, j = i * 4;
   r[j] = cx - w / 2; r[j + 1] = base - 48 * s; r[j + 2] = w; r[j + 3] = h;
-  uv[j] = (idx % 4) / 4; uv[j + 1] = Math.floor(idx / 4) / 3; uv[j + 2] = 0.25; uv[j + 3] = 1 / 3;
+  uv[j] = (idx % 4) / 4; uv[j + 1] = Math.floor(idx / 4) / rows; uv[j + 2] = 0.25; uv[j + 3] = 1 / rows;
   c[j] = rgb[0] / 255; c[j + 1] = rgb[1] / 255; c[j + 2] = rgb[2] / 255; c[j + 3] = a;
+  out = out || rgb; o[i * 3] = out[0] / 255; o[i * 3 + 1] = out[1] / 255; o[i * 3 + 2] = out[2] / 255;
 }
 function labelWidth(idx, fs) { return LW[idx] * fs; }
-function key(x, y, w, h, black, pr, rgb) {
+function arc(x1, x2, y, h, rgb, a) {
+  if (N.arc >= CAP.arc) return;
+  const i = N.arc++, A = M.arc.A, r = A.aRect.array, c = A.aCol.array, j = i * 4;
+  r[j] = x1; r[j + 1] = y - h; r[j + 2] = x2 - x1; r[j + 3] = h + 3;
+  c[j] = rgb[0] / 255; c[j + 1] = rgb[1] / 255; c[j + 2] = rgb[2] / 255; c[j + 3] = a;
+}
+function veil(x, y, w, h, rgb, age, seed, strength) {
+  if (N.veil >= CAP.veil) return;
+  const i = N.veil++, A = M.veil.A, r = A.aRect.array, c = A.aCol.array, f = A.aInfo.array, j = i * 4;
+  r[j] = x - w / 2; r[j + 1] = y - h; r[j + 2] = w; r[j + 3] = h;
+  c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
+  f[j] = age; f[j + 1] = seed; f[j + 2] = strength; f[j + 3] = 0;
+}
+function key(x, y, w, h, black, pr, rgb, flash) {
   const L = black ? M.keyB : M.keyW, k = black ? 'b' : 'w';
   if (NK[k] >= CAP.key) return;
   const i = NK[k]++;
   const r = L.A.aRect.array, kk = L.A.aK.array, c = L.A.aCol.array, j = i * 4;
-  r[j] = x; r[j + 1] = y; r[j + 2] = w; r[j + 3] = h; kk[j] = black ? 1 : 0; kk[j + 1] = pr;
+  r[j] = x; r[j + 1] = y; r[j + 2] = w; r[j + 3] = h; kk[j] = black ? 1 : 0; kk[j + 1] = pr; kk[j + 2] = flash || 0;
   c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
 }
-/* Farbe 0..255 in eine vorhandene Uniform schreiben, ohne neues Objekt */
+
+/* ---------- Teilchen: fester Vorrat, wird wiederverwendet ---------- */
+const SP = { n: CAP.spark, x: new Float32Array(CAP.spark), y: new Float32Array(CAP.spark), vx: new Float32Array(CAP.spark), vy: new Float32Array(CAP.spark),
+  life: new Float32Array(CAP.spark), max: new Float32Array(CAP.spark), sz: new Float32Array(CAP.spark), kind: new Float32Array(CAP.spark), g: new Float32Array(CAP.spark),
+  r: new Float32Array(CAP.spark), gg: new Float32Array(CAP.spark), b: new Float32Array(CAP.spark), next: 0, live: 0 };
+function spawn(x, y, vx, vy, life, sz, kind, rgb, grav) {
+  /* freien Platz suchen, sonst den ältesten überschreiben */
+  let i = -1;
+  for (let k = 0; k < SP.n; k++) { const q = (SP.next + k) % SP.n; if (SP.life[q] <= 0) { i = q; break; } }
+  if (i < 0) i = SP.next;
+  SP.next = (i + 1) % SP.n;
+  SP.x[i] = x; SP.y[i] = y; SP.vx[i] = vx; SP.vy[i] = vy; SP.life[i] = life; SP.max[i] = life; SP.sz[i] = sz; SP.kind[i] = kind; SP.g[i] = grav;
+  SP.r[i] = rgb[0] / 255; SP.gg[i] = rgb[1] / 255; SP.b[i] = rgb[2] / 255;
+}
+/* Anschlag: Kontaktblitz, Stern, Funken nach oben, Ring auf der Linie. lvl: 1 sparsam, 2 mittel, 3 hoch */
+/* Musik: tiefe Töne breite, langsame Impulse; hohe Töne feine, schnelle Funken; e: Stärke der Stelle 0..1; big: Schlussakkord */
+function hit(x, y, rgb, kw, lvl, low, e, high, big) {
+  if (!ok || !lvl) return;
+  const sc = Math.max(0.6, Math.min(1.7, kw / 22)), en = e == null ? 0.6 : e, k = big ? 2.2 : 1;
+  spawn(x, y, 0, 0, low ? 0.4 : 0.26, kw * (low ? 1.7 : 1.15) * k, 1, rgb, 0);
+  spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
+  const n = Math.round((lvl >= 3 ? 14 : lvl === 2 ? 8 : 3) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 2.4 : 1.5), sp = (90 + Math.random() * 220) * sc * (low ? 0.6 : high ? 1.25 : 1) * (big ? 1.5 : 1);
+    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, (low ? 0.5 : 0.3) + Math.random() * 0.5, (high ? 0.8 : 1.1 + Math.random() * 1.4) * sc, 0, rgb, 260);
+  }
+  if (lvl >= 2) for (let i = 0; i < (lvl >= 3 ? 5 : 2); i++) spawn(x + (Math.random() - 0.5) * kw, y - Math.random() * kw, (Math.random() - 0.5) * 20, -20 - Math.random() * 40, 0.9 + Math.random() * 0.8, (2 + Math.random() * 2.5) * sc, 2, rgb, -10);
+}
+/* Loslassen eines gehaltenen Tons: der Energiestrom zerfällt in Lichtpunkte */
+function release(x, y, rgb, kw, h, lvl) {
+  if (!ok || !lvl) return;
+  const n = lvl >= 3 ? 10 : lvl === 2 ? 6 : 2, sc = Math.max(0.6, Math.min(1.7, kw / 22));
+  for (let i = 0; i < n; i++) spawn(x + (Math.random() - 0.5) * kw * 0.8, y - Math.random() * h, (Math.random() - 0.5) * 30, -15 - Math.random() * 50, 0.6 + Math.random() * 0.7, (1.6 + Math.random() * 2) * sc, 2, rgb, -20);
+}
+function stepSparks(dt) {
+  const A = M.spark.A, p = A.aP.array, v = A.aV.array, c = A.aCol.array;
+  let n = 0;
+  for (let i = 0; i < SP.n; i++) {
+    if (SP.life[i] <= 0) continue;
+    SP.life[i] -= dt; if (SP.life[i] <= 0) continue;
+    SP.vy[i] += SP.g[i] * dt; SP.vx[i] *= 1 - dt * 0.8; SP.x[i] += SP.vx[i] * dt; SP.y[i] += SP.vy[i] * dt;
+    const f = SP.life[i] / SP.max[i], k = SP.kind[i], j = n * 4;
+    let sz = SP.sz[i], al = Math.min(1, f * 1.8);
+    if (k === 1) { sz *= 0.6 + 0.6 * (1 - f); al = f * f; }
+    else if (k === 3) { sz *= 0.6 + 1.6 * (1 - f); al = f * 0.9; }
+    else if (k === 2) al = Math.sin(f * Math.PI) * 0.9;
+    p[j] = SP.x[i]; p[j + 1] = SP.y[i]; p[j + 2] = sz; p[j + 3] = k;
+    const spd = Math.hypot(SP.vx[i], SP.vy[i]);
+    v[j] = SP.vx[i]; v[j + 1] = SP.vy[i]; v[j + 2] = k === 0 ? 1 + Math.min(5, spd * 0.012) : 1; v[j + 3] = 0;
+    c[j] = SP.r[i]; c[j + 1] = SP.gg[i]; c[j + 2] = SP.b[i]; c[j + 3] = al;
+    n++;
+  }
+  SP.live = n;
+  upd(M.spark, n, ['aP', 'aV', 'aCol']);
+}
+
 const c3 = (o, c) => { o[0] = c[0] / 255; o[1] = c[1] / 255; o[2] = c[2] / 255; return o; };
 function upd(L, n, names) { L.g.instanceCount = n; names.forEach((nm) => { const a = L.A[nm]; a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, n) * a.itemSize); }); }
 
-/* P: W, H, pr (Pixeldichte), keyTop, keyBot, kw, fz, fx, time, bgTop, bgBot, ui, mid, bed0, bed1, white[4], black[3], act[] */
+/* P: W, H, pr, keyTop, keyBot, keyH, kw, fz, fx, fxl, time, scene, fogY, bgTop, bgBot, ui, sp, L, R, mid, bed0, bed1, white[4], black[3], act[], actN */
 function end(P) {
   if (!ok) return;
   const pr = Math.min(P.pr, 2);
   if (P.W !== W || P.H !== H || pr !== PR) {
     W = P.W; H = P.H; PR = pr;
     R.setPixelRatio(PR); R.setSize(W, H, false); composer.setPixelRatio(PR); composer.setSize(W, H);
-    bloomComposer.setPixelRatio(PR); bloomComposer.setSize(W, H); M.mix.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
-    bloom.resolution.set(W * PR / 2, H * PR / 2);
+    /* das Leuchten wird ohnehin weich gezeichnet: in halber Auflösung rechnen spart drei Viertel der Arbeit, sichtbar ist kein Unterschied */
+    bloomComposer.setPixelRatio(PR * 0.5); bloomComposer.setSize(W, H); M.mix.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
     cam.left = 0; cam.right = W; cam.top = 0; cam.bottom = H; cam.updateProjectionMatrix();
+    hands.resize(W, H);
   }
+  let dt = P.time - lastT; lastT = P.time; if (!(dt > 0) || dt > 0.1) dt = dt > 0.1 ? 0.1 : 0;
   const u = M.bg.u;
   setRect(M.bg, 0, 0, W, H);
   u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = P.time; u.uFx.value = P.fx ? 1 : 0;
-  c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
+  u.uScene.value = SCENES[P.scene] || 0; u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
+  c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
+  c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
-  M.note.u.uTime.value = P.time; M.note.u.uFx.value = P.fx ? 1 : 0;
+  const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']);
-  upd(M.label, N.label, ['aRect', 'aUv', 'aCol']);
+  upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
+  upd(M.arc, N.arc, ['aRect', 'aCol']);
+  M.veil.u.uTime.value = P.time; upd(M.veil, N.veil, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
   c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]);
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
   upd(M.keyW, NK.w, ['aRect', 'aK', 'aCol']); upd(M.keyB, NK.b, ['aRect', 'aK', 'aCol']);
   setRect(M.shade, 0, P.keyTop, W, P.keyH * 0.16);
-  const glowH = P.kw * 1.6, ul = M.line.u;
+  const glowH = P.kw * (1.3 + 0.7 * (P.energy == null ? 0.5 : P.energy)), ul = M.line.u;
   setRect(M.line, 0, P.keyTop - P.fz - glowH, W, glowH + P.fz);
-  ul.uTime.value = P.time; ul.uFz.value = P.fz; ul.uGlowH.value = glowH; ul.uFx.value = P.fx ? 1 : 0; c3(ul.uUi.value, P.ui); c3(ul.uMid.value, P.mid);
-  const na = Math.min(16, P.actN || 0);
-  const av = ul.uAct.value, ac = ul.uActCol.value;
-  for (let j = 0; j < na; j++) { const a = P.act[j]; av[j * 4] = a[0]; av[j * 4 + 1] = a[1]; av[j * 4 + 2] = a[2]; ac[j * 3] = a[3][0] / 255; ac[j * 3 + 1] = a[3][1] / 255; ac[j * 3 + 2] = a[3][2] / 255; }
-  ul.uActN.value = na;
+  ul.uTime.value = P.time; ul.uSweep.value = P.time - sweepT; ul.uFz.value = P.fz; ul.uGlowH.value = glowH; ul.uFx.value = P.fx ? 1 : 0; c3(ul.uUi.value, P.ui); c3(ul.uMid.value, P.mid);
+  const na = Math.min(16, P.actN || 0), av = M.act.uAct.value, ac = M.act.uActCol.value;
+  for (let j = 0; j < na; j++) { const a = P.act[j]; av[j * 4] = a[0]; av[j * 4 + 1] = a[1]; av[j * 4 + 2] = a[2]; av[j * 4 + 3] = a[4] || 0; ac[j * 3] = a[3][0] / 255; ac[j * 3 + 1] = a[3][1] / 255; ac[j * 3 + 2] = a[3][2] / 255; }
+  M.act.uActN.value = na;
+  stepSparks(dt);
+  hands.end(P);
+  M.handPass.enabled = hands.visible();
   if (P.fx) {
-    /* erster Durchgang: nur was leuchtet */
     const hide = [M.bg, M.grid, M.keyW, M.shade, M.keyB];
     hide.forEach((L) => { L.mesh.visible = false; });
     M.note.u.uBloom.value = 1;
@@ -387,10 +726,19 @@ function end(P) {
     hide.forEach((L) => { L.mesh.visible = true; });
     M.note.u.uBloom.value = 0;
     composer.render();
-  } else { R.render(scene, cam); R.autoClear = false; R.render(labelScene, cam); R.autoClear = true; }
+  } else {
+    R.render(scene, cam); R.autoClear = false;
+    if (hands.visible()) { R.clearDepth(); R.render(hands.scene, hands.cam); }
+    R.render(labelScene, cam); R.autoClear = true;
+  }
 }
 
 function setRect(L, x, y, w, h) { const r = L.A.aRect.array; r[0] = x; r[1] = y; r[2] = w; r[3] = h; upd(L, 1, ['aRect']); }
+let sweepT = -99;
+function sweep(t) { sweepT = t; }
+/* Funkenregen am Ende: fällt von oben über die ganze Breite */
+function rain(rgbA, rgbB, n) { for (let i = 0; i < n; i++) { const c = i % 2 ? rgbA : rgbB; spawn(Math.random() * W, -10 - Math.random() * H * 0.3, (Math.random() - 0.5) * 30, 60 + Math.random() * 120, 1.6 + Math.random() * 1.6, 1.4 + Math.random() * 2.2, i % 3 ? 0 : 2, c, 40); } }
 function lost() { return !R || R.getContext().isContextLost(); }
+function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { init, begin, grid, note, label, labelWidth, key, end, lost, names: NAMES };
+window.KTStage3D = { sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };

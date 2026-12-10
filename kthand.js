@@ -346,5 +346,5 @@ function draw(c, pose, styleName, L, refl, O) {
   c.restore();
 }
 /* Länge und Richtung im Modell (für den Planer) */
-window.KTHand = { B3: B3, draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones, setJoints: function (v) { JOINTS = !!v; } };
+window.KTHand = { B3: B3, draw: draw, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; } };
 })();

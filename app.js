@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '5.2.1';
+var VERSION = '5.3.0';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -723,6 +723,20 @@ $('abc').onclick = function () {
 };
 $('clrAB').onclick = function () { S.A = S.B = null; S.loopOn = false; saveSong(); updateUI(); renderTimelineLayer(); };
 v.onplay = v.onpause = v.onseeked = function () { updateUI(); renderTimelineLayer(); dirty(); };
+/* Beim Spielen treten die Knöpfe nach 3 s zurück (30 %), jede Berührung holt sie für 3 s wieder */
+var CALM = { t: 0 };
+function calmArm() { clearTimeout(CALM.t); document.body.classList.remove('calm'); if (!v.paused && !S.demo) CALM.t = setTimeout(function () { if (!v.paused && document.body.classList.contains('neon')) document.body.classList.add('calm'); }, 3000); }
+v.addEventListener('play', calmArm);
+/* Start eines Liedes: Titel erscheint und zerfällt Buchstabe für Buchstabe in Licht (nur einmal je Lied, nur am Anfang) */
+var INTRO = {};
+v.addEventListener('play', function () {
+  if (!document.body.classList.contains('neon') || !S.set.fx || T() > 1.5 || INTRO[S.songId]) return;
+  INTRO[S.songId] = 1;
+  var el = $('intro'), txt = ($('fname').textContent || '').slice(0, 40);
+  el.innerHTML = ''; txt.split('').forEach(function (ch, i) { var sp = document.createElement('span'); sp.textContent = ch === ' ' ? '\u00a0' : ch; sp.style.setProperty('--r', ((i * 0.618) % 1).toFixed(2)); sp.style.animationDelay = (i * 0.035) + 's'; el.appendChild(sp); });
+  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); el.innerHTML = ''; }, 2400 + txt.length * 35);
+}); v.addEventListener('pause', calmArm);
+document.addEventListener('pointerdown', calmArm, true);
 v.addEventListener('pause', function () { if (M.on) setTimeout(function () { if (v.paused) micResync(); }, 120); });
 v.onloadedmetadata = function () { $('vidbtn').style.display = v.videoWidth ? 'grid' : 'none'; $('pracbtn').style.display = 'grid'; applySettingsUI(); updateUI(); renderTimelineLayer(); dirty(); };
 $('vidbtn').onclick = function () { S.set.video = !S.set.video; saveSettings(); applySettingsUI(); };
@@ -766,6 +780,14 @@ function renderTimelineLayer() {
     c.fillStyle = 'rgba(246,239,227,.10)'; c.fillRect(S.A / dur * W, 0, (S.B - S.A) / dur * W, H);
   }
   if (S.notes.length) {
+    /* Stärke der Musik als feiner Verlauf hinter den Tönen (laute Stellen höher) */
+    envAt(0);
+    if (ENV.a && document.body.classList.contains('neon')) {
+      var eg = c.createLinearGradient(0, 0, 0, H); eg.addColorStop(0, rgba(THM.ui, 0.30)); eg.addColorStop(1, rgba(THM.ui, 0.04));
+      c.fillStyle = eg; c.beginPath(); c.moveTo(0, H);
+      for (var ex0 = 0; ex0 <= W; ex0 += 2 * d.dpr) { var te0 = ex0 / W * dur; c.lineTo(ex0, H - H * 0.82 * envAt(te0)); }
+      c.lineTo(W, H); c.closePath(); c.fill();
+    }
     var lo = 108, hi = 21; S.notes.forEach(function (n) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); }); hi = Math.max(hi, lo + 12);
     var pad = 7 * d.dpr, bh = Math.max(2, 2.2 * d.dpr);
     ['L', 'R'].forEach(function (hk) {
@@ -905,6 +927,8 @@ function autoView(t) {
     if (oa.w >= 6 && ob.w >= 6) return { split: true, a: oa, b: ob };
     AV.split = false; AV.s = null;
   }
+  /* Schlussakkord: die Kamera geht langsam heraus, bis das ganze Stück auf die Bühne passt */
+  if (ENV.end && t > ENV.end + 0.3 && Nn && Nn.length && S.range) { lo = Math.min(lo, S.range.lo); hi = Math.max(hi, S.range.hi); maxW = Math.max(maxW, Math.min(TW, hi - lo + 2)); }
   var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink };
   fitSeg(st, lo, hi, minW, maxW, t);
   AV.s = st.s; AV.w = st.w; AV.shrink = st.shrink;
@@ -927,8 +951,32 @@ function viewTarget(t) {
   return { s: clamp(followC - nk / 2, 0, TW - nk), w: nk };
 }
 
-function emit(x, y, kw, hk) {
+/* Stärke der Musik über die Zeit (0..1), einmal je Lied aus den Tönen berechnet: Anschläge, Akkorde, gehaltene Töne.
+   Die Bühne wird an lauten, dichten Stellen heller und lebendiger, in Pausen ruhig. */
+var ENV = { key: '', a: null, step: 0.1, end: 0 };
+function envAt(t) {
+  var N0 = S.notes; if (!N0 || !N0.length) return 0.5;
+  var key = (S.songId || '') + ':' + N0.length;
+  if (ENV.key !== key) {
+    var dur = N0[N0.length - 1].e + 1, nb = Math.ceil(dur / ENV.step) + 1, a = new Float32Array(nb), i, b;
+    N0.forEach(function (n) {
+      var b0 = Math.floor(n.s / ENV.step), b1 = Math.min(nb - 1, Math.floor(n.e / ENV.step));
+      if (b0 >= 0 && b0 < nb) a[b0] += 1 * (n.a || 0.8);
+      for (b = b0 + 1; b <= b1; b++) a[b] += 0.12;
+    });
+    var o = new Float32Array(nb), v0 = 0;
+    for (i = 0; i < nb; i++) { v0 = Math.max(a[i], v0 * 0.86); o[i] = v0; }        /* schnell hoch, langsam ab */
+    for (i = nb - 2; i >= 0; i--) o[i] = Math.max(o[i], o[i + 1] * 0.8);            /* leicht vorausahnen */
+    var srt = Array.prototype.slice.call(o).filter(function (x) { return x > 0; }).sort(function (x, y) { return x - y; }), ref = srt.length ? srt[Math.floor(srt.length * 0.95)] : 1;
+    for (i = 0; i < nb; i++) o[i] = Math.min(1, o[i] / (ref || 1));
+    ENV.key = key; ENV.a = o; ENV.end = N0[N0.length - 1].s;
+  }
+  var q = t / ENV.step, k = Math.floor(q); if (k < 0) return 0; if (k >= ENV.a.length - 1) return 0;
+  return ENV.a[k] + (ENV.a[k + 1] - ENV.a[k]) * (q - k);
+}
+function emit(x, y, kw, hk, p, ns) {
   if (!S.set.fx) return;
+  if (ST3.on && window.KTStage3D) { KTStage3D.hit(x, y, COLS[hk].rgb, kw, ST3.lvl, p != null && p < 52, envAt(T()), p != null && p > 76, ns != null && ENV.end && ns >= ENV.end - 0.6); return; }
   var col = COLS[hk].rgb, n = 9, sc = Math.max(0.6, Math.min(1.6, kw / 22));
   for (var i = 0; i < n && parts.length < 260; i++) {
     var a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7, sp = (50 + Math.random() * 130) * sc;
@@ -971,7 +1019,8 @@ function frame(dt) {
   function CX(m) { return PX(wl[m], isBlack[m] ? 0.29 : 0.5); }
   /* Neue Bühne (Phase 2): Hintergrund, Raster, Noten, Tasten und Trefferlinie zeichnet der Grafikchip, die 2D-Ebene darüber nur noch Hände, Funken und Hinweise */
   var G3 = S.set.stage3d && !document.body.classList.contains('recfull') && st3Ready();
-  if (G3) KTStage3D.begin(); else st3Hide();
+  ST3.on = !!G3; ST3.cx = CX; ST3.kt = keyTop; ST3.kw = kw;
+  if (G3) { KTStage3D.begin(); st3Level(dt); } else st3Hide();
 
   /* Hintergrund */
   if (!G3) {
@@ -1033,7 +1082,7 @@ function frame(dt) {
   var bars = [];
   for (i = i1; i < N.length && N[i].s <= t + fall; i++) {
     var n = N[i]; if (n.e < t - 0.02) continue;
-    if (playing && n.s > prevT && n.s <= t && t - prevT < 0.25) { flashT[n.p] = nowS; var ex = CX(n.p); if (ex > 0 && ex < W) emit(ex, keyTop, kw, n.h); }
+    if (playing && n.s > prevT && n.s <= t && t - prevT < 0.25) { flashT[n.p] = nowS; var ex = CX(n.p); if (ex > 0 && ex < W) emit(ex, keyTop, kw, n.h, n.p, n.s); }
     if (n.s <= t + 0.01 && n.e >= t) { active[n.p] = n; padHand[n.p] = n.h; }
     if (n.s <= t + 0.55 && n.e >= t - 0.02) up[n.h].push(n);
     var xx = X(n.p), ww = Wd(n.p); if (xx + ww < 0 || xx > W) continue;
@@ -1047,7 +1096,7 @@ function frame(dt) {
     var bm = cx.createLinearGradient(0, keyTop, 0, keyTop - Math.min(keyTop, 70 + kw * 3.5));
     bm.addColorStop(0, rgba(col, 0.34 + 0.25 * fl)); bm.addColorStop(1, rgba(col, 0));
     if (!G3) { cx.fillStyle = bm; cx.fillRect(bx - kw * 0.1, keyTop - Math.min(keyTop, 70 + kw * 3.5), bw + kw * 0.2, Math.min(keyTop, 70 + kw * 3.5)); }   /* auf der neuen Bühne übernimmt das Leuchten der Note */
-    if (NEON && S.set.fx) {
+    if (NEON && S.set.fx && !G3) {
       /* leuchtende Rauchbänder steigen aus der gespielten Taste auf */
       var sx0 = bx + bw / 2, sh0 = Math.min(keyTop * 0.42, kw * 9), age0 = clamp((t - an.s) / 0.6, 0, 1), seed = +p;
       cx.lineCap = 'round';
@@ -1063,19 +1112,50 @@ function frame(dt) {
   });
   cx.globalCompositeOperation = 'source-over';
   /* Balken: kräftige, gefüllte Blöcke; Töne auf schwarzen Tasten etwas dunkler, Name unten am Block */
-  if (G3) bars.forEach(function (n) {
-    /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
-    var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
-    var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
-    var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
-    KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s);
-    if (S.set.names && ww >= 9) {
-      var li = n.p % 12, fs = clamp(ww * 0.5, 8, 16), tw = KTStage3D.labelWidth(li, fs);
-      if (tw > ww - 3) fs = fs * (ww - 3) / tw;
-      if (fs >= 7 && bh >= fs + 4) KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, fs * 0.38), fs, blk ? WHITE : mixc(col.dark, BLACK, 0.25), blk ? 0.96 : 0.92);
+  if (G3) {
+    var chords = {}, nowAct = {};
+    bars.forEach(function (n) {
+      /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
+      var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
+      var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
+      var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
+      KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
+      if (S.set.names && ww >= 9) {
+        /* Name unten in der Note: helle Schrift mit dunkler Kontur in der Handfarbe, bei C mit Oktave */
+        var li = n.p % 12, oc = Math.floor(n.p / 12) - 1;
+        if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
+        var fs = clamp(ww * 0.62, 8, 19), tw = KTStage3D.labelWidth(li, fs);
+        if (tw > ww + 2) fs = fs * (ww + 2) / tw;
+        if (fs >= 7 && bh >= fs + 4) KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, fs * 0.36), fs, mixc(WHITE, col.rgb, 0.08), 0.97, mixc(col.dark, BLACK, 0.45));
+      }
+      if (on) nowAct[n.p] = n;
+      /* gleichzeitige Töne einer Hand, die noch kommen: Akkordbogen */
+      if (!on && n.s > t && n.s < t + fall * 0.8 && S.set.fx) { var ck = n.h + Math.round(n.s * 40); (chords[ck] = chords[ck] || []).push([xx + pad + ww / 2, yB, n]); }
+    });
+    if (ST3.lvl >= 2) Object.keys(chords).forEach(function (ck) {
+      var g = chords[ck]; if (g.length < 2) return;
+      g.sort(function (a, b) { return a[0] - b[0]; });
+      for (var q = 1; q < g.length; q++) {
+        var x1 = g[q - 1][0], x2 = g[q][0]; if (x2 - x1 > kw * 6) continue;
+        var age2 = (g[q][2].s - t) / fall;
+        KTStage3D.arc(x1, x2, g[q][1] + 1, Math.min(kw * 1.3, (x2 - x1) * 0.4), COLS[g[q][2].h].rgb, 0.55 * (1 - age2));
+      }
+    });
+    /* Energieschleier über jedem klingenden Ton; endet ein längerer Ton, zerfällt sein Strom in Lichtpunkte */
+    if (S.set.fx && ST3.lvl >= 1) Object.keys(nowAct).forEach(function (p) {
+      var an = nowAct[p], age3 = t - an.s, vx = CX(+p);
+      if (vx < -kw || vx > W + kw) return;
+      KTStage3D.veil(vx, keyTop - 1, kw * (2.6 + Math.min(1, an.e - an.s) * 1.4), Math.min(keyTop * 0.55, kw * (8 + 4 * Math.min(1, an.e - an.s))), COLS[an.h].rgb, age3, (+p * 0.137) % 1, (ST3.lvl >= 3 ? 1 : 0.7) * (0.7 + 0.5 * (ST3.en || 0.5)));
+    });
+    for (var pp in ST3.held) if (!nowAct[pp]) { var hn = ST3.held[pp]; if (hn.e - hn.s > 0.45 && playing) KTStage3D.release(CX(+pp), keyTop, COLS[hn.h].rgb, kw, kw * 5, ST3.lvl); }
+    ST3.held = nowAct;
+    /* kleine Momente: Lichtwelle, wenn ein Teil geschafft ist; Funkenregen am Ende des Stücks */
+    if (playing && S.set.fx) {
+      for (var sq = 0; sq < SEC.length; sq++) { var se0 = SEC[sq].e; if (prevT < se0 && t >= se0 && t - prevT < 0.25 && sq < SEC.length - 1) KTStage3D.sweep(nowS); }
+      if (ENV.end && prevT < ENV.end + 0.4 && t >= ENV.end + 0.4 && t - prevT < 0.25) KTStage3D.rain(COLS.L.rgb, COLS.R.rgb, ST3.lvl >= 3 ? 140 : 70);
     }
-  });
-  else bars.forEach(function (n) {
+  }
+  if (!G3) bars.forEach(function (n) {
     var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
     var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
     var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
@@ -1122,12 +1202,12 @@ function frame(dt) {
     for (m = FIRST; m <= LAST; m++) {
       if (isBlack[m]) continue;
       var kx3 = X(m); if (kx3 + kw < 0 || kx3 > W) continue;
-      var pr3 = pa[m] || 0; KTStage3D.key(kx3 + 0.7, keyTop + pr3 * 2.4, kw - 1.4, keyH - pr3 * 2.4, false, pr3, COLS[padHand[m] || 'R'].rgb);
+      var pr3 = pa[m] || 0; KTStage3D.key(kx3 + 0.7, keyTop + pr3 * 2.4, kw - 1.4, keyH - pr3 * 2.4, false, pr3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1));
     }
     for (m = FIRST; m <= LAST; m++) {
       if (!isBlack[m]) continue;
       var bx3 = X(m), bw3 = Wd(m); if (bx3 + bw3 < 0 || bx3 > W) continue;
-      var pb3 = pa[m] || 0; KTStage3D.key(bx3, keyTop - 1 + pb3 * 1.6, bw3, bkH - pb3 * 1.6, true, pb3, COLS[padHand[m] || 'R'].rgb);
+      var pb3 = pa[m] || 0; KTStage3D.key(bx3, keyTop - 1 + pb3 * 1.6, bw3, bkH - pb3 * 1.6, true, pb3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1));
     }
   } else {
   var kr = Math.min(6, kw * 0.2);
@@ -1191,7 +1271,7 @@ function frame(dt) {
   }
   /* Leuchten auf den Tasten */
   cx.globalCompositeOperation = 'lighter';
-  Object.keys(active).forEach(function (p) {
+  if (!G3) Object.keys(active).forEach(function (p) {
     var an = active[p], col = COLS[an.h].rgb, fl = clamp(1 - (nowS - (flashT[p] || -9)) / 0.45, 0, 1);
     var gx2 = CX(+p), gr2 = kw * (1.5 + fl * 1.4), rg = cx.createRadialGradient(gx2, keyTop, 0, gx2, keyTop, gr2);
     rg.addColorStop(0, rgba(col, 0.5 + 0.35 * fl)); rg.addColorStop(1, rgba(col, 0));
@@ -1225,6 +1305,7 @@ function frame(dt) {
     /* Werte für die neue Bühne: alles in festen Objekten, kein neuer Speicher pro Bild */
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
+    P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
       P3.bgTop = mixc(THM.bg, BLACK, 0.45); P3.bgBot = mixc(THM.bg, THM.ui, 0.1); P3.ui = THM.ui; P3.mid = mixc(THM.ui, THM.sp || WHITE, 0.4);
@@ -1233,10 +1314,9 @@ function frame(dt) {
     for (var ap in active) {
       if (nA >= 16) break;
       var aa = P3.act[nA], af = clamp(1 - (nowS - (flashT[ap] || -9)) / 0.45, 0, 1);
-      aa[0] = CX(+ap); aa[1] = kw * (1.2 + af); aa[2] = 0.7 + 0.6 * af; aa[3] = COLS[active[ap].h].rgb; nA++;
+      aa[0] = CX(+ap); aa[1] = kw * (1.2 + af); aa[2] = 0.7 + 0.6 * af; aa[3] = COLS[active[ap].h].rgb; aa[4] = nowS - (flashT[ap] || -9); nA++;
     }
     P3.actN = nA;
-    KTStage3D.end(P3);
   }
   /* Trennfuge der geteilten Tastatur */
   if (GAP > 0.5) {
@@ -1251,6 +1331,7 @@ function frame(dt) {
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
   var _p1 = performance.now();
   if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  if (G3) KTStage3D.end(ST3.P);   /* erst jetzt: die 3D-Hände sind gesetzt */
   else if (S.set.fing) {
     Object.keys(active).forEach(function (p) {
       var an = active[p]; handPlans(); var fn = an.hf || an.f; if (!fn) return;   /* dieselben Finger wie bei den gezeichneten Händen */
@@ -1782,9 +1863,7 @@ function drawPalm(A, rot) {
   A.drawImage(cv, PW.bx - HA[0], PW.by - HA[1]);
 }
 function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
-  var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr), A = h.xA, B = h.xB;
-  A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, h.cA.width, h.cA.height);
-  A.setTransform(sc, 0, 0, sc, -HBOX.x0 * sc, -HBOX.y0 * sc); A.imageSmoothingEnabled = true; A.imageSmoothingQuality = 'high';
+  var U = kw * HAND.s / HKEY, sc, A, B;   /* die 2D-Zeichenfläche wird nur vorbereitet, wenn sie gebraucht wird */
   /* Jeder Finger ist ein steifes Stück, das sich in seinem Grundgelenk dreht (Daumen: im Sattelgelenk am Handgelenk).
      Kürzer heißt gekrümmt (von oben gesehen), länger als im Foto wird nichts. */
   /* Gezeichnete Hand: Knochen aus dem Handmodell, Haut aus glatten Kurven (kthand.js) */
@@ -1799,6 +1878,28 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     } else { pose.d[fi] = dd; pose.k[fi] = kk * (1 - 0.08 * fg0.pr); }   /* Anschlag: das Endglied beugt sich minimal, von oben wirkt der Finger etwas kürzer */
     pose.pr[fi] = fg0.pr;
   }
+  if (ST3.on && S.set.hand3d !== false && window.KTStage3D) {
+    /* 3D-Hand: dieselbe Stellung, dieselbe Lage auf dem Bildschirm wie die 2D-Hand */
+    /* ruhende Hand atmet leicht (nur in Pausen, ohne Einfluss auf das Treffen) */
+    var br3 = (h.idle || 0) * 0.05 * Math.sin(nowS * 1.6 + (hk === 'L' ? 0 : 1.3));
+    var th3 = -(h.a + HAND.a0), U3 = kw * HAND.s / HKEY, co3 = Math.cos(th3), si3 = Math.sin(th3), tx3 = HXU(h.X, hk), ty3 = keyBot - (Yd + br3) * kw;
+    var a3 = sd * U3 * co3, c3m = -sd * U3 * si3, b3 = U3 * si3, d3 = U3 * co3, M3 = ST3.hm[hk];
+    M3[0] = a3; M3[1] = b3; M3[2] = c3m; M3[3] = d3; M3[4] = tx3 - a3 * HA[0] - c3m * HA[1]; M3[5] = ty3 - b3 * HA[0] - d3 * HA[1];
+    var sk3 = KTHand.STYLES[S.set.skin || 'warm'] || KTHand.STYLES.warm;
+    var fd3 = [keyBot + (H - keyBot) * HZB[3], keyBot + (H - keyBot) * 1.02];
+    KTStage3D.hand(hk, pose, M3, { U: U3, col: col, key: col, alpha: alpha, skin: sk3, ow: Math.max(1.1, Math.min(2.2, kw * 0.07)), fade: fd3 });
+    /* Geisterhand: 0,6 s vor einem großen Lagenwechsel zeigt eine durchscheinende Hand, wo es hingeht */
+    var gh = h.ghost;
+    if (gh && gh.a > 0.02) {
+      var gx = HXU(gh.X, hk), G3m = ST3.hm[hk + 'g'] || (ST3.hm[hk + 'g'] = [1, 0, 0, 1, 0, 0]);
+      G3m[0] = a3; G3m[1] = b3; G3m[2] = c3m; G3m[3] = d3; G3m[4] = gx - a3 * HA[0] - c3m * HA[1]; G3m[5] = ty3 - b3 * HA[0] - d3 * HA[1];
+      KTStage3D.hand(hk + 'g', ST3.relax, G3m, { U: U3, col: col, key: col, alpha: gh.a * 0.28, skin: sk3, ow: 0.8, rim: 1.4, fade: fd3 });
+    }
+    return;
+  }
+  sc = handCanvas(h, U, dpr); A = h.xA; B = h.xB;
+  A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, h.cA.width, h.cA.height);
+  A.setTransform(sc, 0, 0, sc, -HBOX.x0 * sc, -HBOX.y0 * sc); A.imageSmoothingEnabled = true; A.imageSmoothingQuality = 'high';
   if (window.KTHand) {
     A.save(); A.translate(-HA[0], -HA[1]);
     var LA = h.xL; LA.setTransform(A.getTransform());
@@ -1841,6 +1942,13 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     if (!ps) return;
     HDRAW = nowS;
     var reset = h.X == null || Math.abs(t - (h.lastT || 0)) > 0.5; h.lastT = t;
+    /* Geisterhand: wohin die Hand in 0,6 s muss, wenn es weit ist */
+    if (ST3.on && S.set.fx) {
+      var psG = planAt(PL, t + 0.6), far = psG && Math.abs(psG.P - ps.P) > 3;
+      h.ghost = h.ghost || { a: 0, X: 0 };
+      if (far) h.ghost.X = psG.P;
+      h.ghost.a += ((far ? 1 : 0) - h.ghost.a) * (1 - Math.exp(-dt * (far ? 6 : 10)));
+    } else if (h.ghost) h.ghost.a = 0;
     var quick = function (q) { return q.mv && (q.d < 2.5 || q.from.arr - q.from.dep < 0.25); };
     var jump = ps.mv && ps.d > 2.5 && ps.f < 0.55 && ps.from.arr - ps.from.dep >= 0.25;     /* echtes Umsetzen mit Zeit: die Hand hebt ab */
     var psN = planAt(PL, t + 0.04) || ps, fastM = quick(psN) || quick(ps);
@@ -2048,7 +2156,7 @@ function hcx0() { return 0; }
 
 /* ============ Hauptschleife ============ */
 /* ============ Neue Bühne (Phase 2): Grafikchip-Ebene unter der 2D-Zeichenfläche ============ */
-var ST3 = { cv: null, ok: false, fail: false, P: { act: Array.from({ length: 16 }, function () { return [0, 0, 0, [0, 0, 0]]; }), actN: 0,
+var ST3 = { relax: { thumb: 0, d: [0, 0, 0, 0, 0], k: [0.97, 0.9, 0.9, 0.9, 0.92], pr: [0, 0, 0, 0, 0] }, hm: { L: [1, 0, 0, 1, 0, 0], R: [1, 0, 0, 1, 0, 0] }, cv: null, ok: false, fail: false, on: false, lvl: 3, held: {}, slow: 0, P: { act: Array.from({ length: 16 }, function () { return [0, 0, 0, [0, 0, 0], 0]; }), actN: 0,
   white: [[247, 243, 255], [236, 230, 250], [207, 195, 240], [182, 166, 234]], black: [[58, 48, 96], [21, 15, 46], [10, 7, 24]] } };
 function st3Ready() {
   if (ST3.fail) return false;
@@ -2074,6 +2182,13 @@ function st3Ready() {
   if (KTStage3D.lost()) { ST3.fail = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
   ST3.cv.style.display = 'block';
   return true;
+}
+/* Effektstufe 3 hoch, 2 mittel, 1 sparsam: sinkt von selbst, wenn das Handy länger als 2 s unter 50 Bildern pro Sekunde bleibt */
+function st3Level(dt) {
+  if (S.set.fxq) { ST3.lvl = S.set.fxq; return; }
+  if (!(dt > 0) || dt > 0.25) return;
+  ST3.slow = dt > 1 / 50 ? ST3.slow + dt : Math.max(0, ST3.slow - dt * 0.5);
+  if (ST3.slow > 2 && ST3.lvl > 1) { ST3.lvl--; ST3.slow = 0; toast('Effekte etwas sparsamer, damit es flüssig bleibt'); }
 }
 function st3Hide() { if (ST3.cv) ST3.cv.style.display = 'none'; }
 
@@ -2303,7 +2418,7 @@ function applySettingsUI() {
   [['tHands', 'hands'], ['tNames', 'names'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
   $('vidbtn').classList.toggle('on', !!S.set.video); setTimeout(function () { renderTimelineLayer(); dirty(); }, 60);
-  $('ver').textContent = 'v' + VERSION; $('tPerf').classList.toggle('on', PERF.hud); $('t3d').classList.toggle('on', !!S.set.stage3d); syncThemeUI();
+  $('ver').textContent = 'v' + VERSION; $('tPerf').classList.toggle('on', PERF.hud); $('t3d').classList.toggle('on', !!S.set.stage3d); $('t3dh').classList.toggle('on', S.set.hand3d !== false); $('tcb').classList.toggle('on', !!S.set.cb); $('sFxq').value = String(S.set.fxq || 0); syncThemeUI();
   $('bkinfo').textContent = S.backend ? 'Letzter Rechenweg: ' + (BACKEND_TXT[S.backend] || S.backend) : 'Rechnet die KI-Erkennung nochmal durch';
 }
 function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set[key]; saveSettings(); applySettingsUI(); dirty(); }; }
@@ -2329,6 +2444,9 @@ $('sThemeSong').onchange = function () {
   applyTheme(false);
 };
 $('t3d').onclick = function () { S.set.stage3d = !S.set.stage3d; this.classList.toggle('on', S.set.stage3d); saveSettings(); if (S.set.stage3d) ST3.fail = false; dirty(); };
+$('t3dh').onclick = function () { S.set.hand3d = S.set.hand3d === false; this.classList.toggle('on', S.set.hand3d !== false); saveSettings(); dirty(); };
+$('tcb').onclick = function () { S.set.cb = !S.set.cb; this.classList.toggle('on', S.set.cb); saveSettings(); dirty(); };
+$('sFxq').onchange = function () { S.set.fxq = +this.value || 0; if (!S.set.fxq) ST3.lvl = 3; saveSettings(); dirty(); };
 $('tPerf').onclick = function () { PERF.hud = !PERF.hud; this.classList.toggle('on', PERF.hud); $('perfhud').style.display = PERF.hud ? 'block' : 'none'; PERF.hudT = 0; dirty(); };
 $('sSkin').onchange = function () { S.set.skin = this.value; saveSettings(); dirty(); };
 $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSettings(); dirty(); };
@@ -2485,7 +2603,10 @@ function metroTick() {
 
 /* ---- Rückmeldung auf den Tasten: grün richtig, rot falsch ---- */
 var FB = [];
-function flashKeys(ps, ok, dur) { var t = performance.now() / 1000; ps.forEach(function (p) { FB.push({ p: p, ok: ok, t0: t, t1: t + (dur || (ok ? 0.5 : 0.9)) }); }); dirty(); }
+function flashKeys(ps, ok, dur) {
+  /* Mitspielen auf der neuen Bühne: goldener Funkenkranz bei richtig */
+  if (ok && ST3.on && ST3.cx && window.KTStage3D) ps.forEach(function (p) { var x = ST3.cx(p); KTStage3D.hit(x, ST3.kt, [255, 206, 92], ST3.kw, 3, false, 1, true, false); });
+  var t = performance.now() / 1000; ps.forEach(function (p) { FB.push({ p: p, ok: ok, t0: t, t1: t + (dur || (ok ? 0.5 : 0.9)) }); }); dirty(); }
 function drawFeedback(X, Wd, keyTop, keyH) {
   var now = performance.now() / 1000; FB = FB.filter(function (f) { return f.t1 > now; });
   FB.forEach(function (f) {
@@ -2606,6 +2727,7 @@ function timingChip(off) {
 function hitFx(txt, kind) {
   var el = $('tchip'), c = P.combo || 0;
   el.innerHTML = '<b>' + txt + '</b>' + (c >= 3 ? '<span>' + c + ' in Folge</span>' : '');
+  if (kind === 'good' && c > 0 && c % 10 === 0 && navigator.vibrate) { try { navigator.vibrate(25); } catch (e) { } }   /* 10 richtige in Folge: kurz vibrieren */
   el.className = kind; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, 900);
 }
