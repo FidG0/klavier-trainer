@@ -1032,6 +1032,63 @@ body.neon .trans{padding-bottom:6px}
 #busy #bar{height:8px;box-shadow:0 0 12px rgba(150,95,255,.35)}
 #bkpct{font-size:16px;font-weight:600}
 #busycancel{min-height:54px;border-radius:999px;border-color:rgba(170,125,255,.55);box-shadow:0 0 16px rgba(150,95,255,.25);font-size:16.5px}
+/* ===== Einführung, Visual-Fidelity-Durchgang: Szene füllt den Bildschirm, Text liegt darauf ===== */
+#onb{background:#08070E}
+.onb-p{position:relative;justify-content:flex-end!important;padding:0 0 6px!important;overflow:hidden}
+.onb-scene{position:absolute!important;left:0;right:0;top:0;height:76%;width:100%;max-width:none;border-radius:0;box-shadow:none;background:#08070E;margin:0;
+  -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,.55) 78%,transparent 100%);mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,.55) 78%,transparent 100%)}
+.onb-scene>img,.onb-scene>video,.onb-scene>.onb-paint{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform:none!important}
+.onb-scene>video{object-position:50% 85%}
+.onb-scene .onb-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.onb-map{height:auto!important;aspect-ratio:1/1;top:calc(34px + env(safe-area-inset-top));-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent)}
+.onb-map>img{object-fit:contain}
+.onb-land{height:100%;-webkit-mask-image:none;mask-image:none}
+.onb-top4{height:46%;-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(180deg,#000 55%,transparent)}
+.onb-txt{position:relative;z-index:2;text-align:center;padding:0 22px 4px}
+.onb-txt h2{font:italic 600 clamp(42px,12.6vw,56px)/1.02 var(--serif)!important;margin:0 0 12px!important;color:#fff;letter-spacing:-.3px;
+  text-shadow:0 2px 18px rgba(0,0,0,.7),0 0 26px rgba(164,120,255,.35)}
+.onb-txt p{margin:0 auto!important;font-size:18px!important;line-height:1.42;color:#E6DFF2!important;max-width:30ch!important;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+.onb-p[data-p="2"]{justify-content:flex-start!important}
+.onb-p[data-p="2"] .onb-list{position:relative;z-index:2;margin:calc(58px + env(safe-area-inset-top)) auto 0!important;padding:0 18px!important;width:100%;max-width:460px}
+.onb-list .ol{min-height:84px;border-radius:20px;background:linear-gradient(180deg,rgba(44,32,76,.72),rgba(18,14,32,.78))!important;border:1px solid rgba(180,135,255,.55)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 22px rgba(150,95,255,.14),0 0 18px rgba(150,95,255,.25)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.onb-list .ol b{font-size:19px}.onb-list .ol small{font-size:15.5px;color:#D6CDE6}
+.onb-list .ol>span svg{width:34px;height:34px;stroke-width:1.6}
+.onb-p[data-p="3"]{justify-content:flex-start!important}
+.onb-p[data-p="3"] .onb-badge{position:relative;z-index:2;margin:calc(64px + env(safe-area-inset-top)) auto 16px!important;width:108px;height:108px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 35%,#9B6BFF,#4A2596 70%);box-shadow:0 0 0 3px rgba(255,190,90,.85),0 0 0 10px rgba(255,170,60,.12),0 0 46px rgba(255,150,60,.45),0 0 70px rgba(150,95,255,.6)}
+.onb-badge svg{width:56px;height:56px;filter:drop-shadow(0 0 6px rgba(255,255,255,.8))}
+.onb-txt4 h2{font-style:normal!important;font-size:clamp(36px,10.5vw,46px)!important}
+.onb-txt4 p{font-size:17px!important}
+.onb-p[data-p="3"] .lvl{position:relative;z-index:2;padding:0 18px!important;margin-top:20px!important}
+.lvl button{min-height:72px;border-radius:18px;background:linear-gradient(180deg,rgba(40,30,68,.85),rgba(18,14,30,.85))!important;border:1px solid rgba(170,125,255,.45)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.lvl b{font-size:19px!important}.lvl small{font-size:15px!important}
+.lvl i{width:26px;height:26px}
+.lvl button.on i{background:#fff;box-shadow:inset 0 0 0 6px #A478FF,0 0 10px rgba(164,120,255,.9)}
+.onb-bot{position:relative;z-index:3;padding-top:14px}
+.dots i{background:rgba(255,255,255,.3)}
+/* Glasknöpfe mit Randlicht und Tiefe */
+.onb-btns .ghost{min-height:56px;border-radius:18px;font-size:17px;color:#fff;background:linear-gradient(180deg,rgba(60,48,90,.55),rgba(20,16,32,.7))!important;
+  border:1px solid rgba(200,170,255,.45)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -8px 16px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.35)}
+.onb-btns .key,.onb-go{min-height:56px;border-radius:18px;font-size:17px;background:linear-gradient(180deg,#A877FF 0%,#7F45F0 55%,#6A33D8 100%)!important;border:1px solid rgba(225,205,255,.8)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -6px 14px rgba(50,10,120,.45),0 0 0 1px rgba(150,95,255,.35),0 0 26px rgba(150,95,255,.7)!important}
+.onb-go{font-size:20px!important;min-height:60px}
+/* Größenverhältnisse wie auf den Referenzbildern (dort ist alles rund 1,3-mal größer im Verhältnis zur Breite) */
+.onb-txt h2{font-size:clamp(50px,15vw,66px)!important}
+.onb-txt p{font-size:20.5px!important;max-width:28ch!important}
+.onb-txt4 h2{font-size:clamp(36px,10.2vw,46px)!important}.onb-txt4 p{font-size:19px!important}
+.onb-list .ol{min-height:108px;gap:18px!important;padding:18px 20px!important}
+.onb-list .ol>span{width:58px!important;height:58px!important}.onb-list .ol>span svg{width:44px!important;height:44px!important}
+.onb-list .ol b{font-size:22px!important}.onb-list .ol small{font-size:17px!important}
+.onb-p[data-p="2"] .onb-list{gap:14px!important}
+.lvl button{min-height:84px!important}.lvl b{font-size:21px!important}.lvl small{font-size:16.5px!important}
+.lvl button>span svg{width:30px!important;height:30px!important}
+.onb-btns .ghost,.onb-btns .key{min-height:62px!important;font-size:19px!important;border-radius:20px!important}
+.onb-go{min-height:66px!important;font-size:22px!important}
+.dots{gap:12px}.dots i{width:11px!important;height:11px!important;border-radius:6px!important}
+.onb-top{font-size:17px!important}
+.onb-scene>video{filter:saturate(1.35) contrast(1.12) brightness(1.08)}
+.onb-p[data-p="3"] .onb-badge{width:132px!important;height:132px!important}.onb-badge svg{width:68px!important;height:68px!important}
 </style>
 </head>
 <body>
@@ -1070,7 +1127,7 @@ body.neon .trans{padding-bottom:6px}
   } catch (e) {}
   if (warm) sp.classList.add('sp-warm');
   /* echter Fortschritt: wie viele der Programmdateien schon geladen sind */
-  var NEED = ['ktlisten.js', 'ktvideo.js', 'ktthemes.js', 'kthand.js', 'app.js', 'ktpiano.js', 'ktexport.js'], got = {};
+  var NEED = ['ktlisten.js', 'ktvideo.js', 'ktthemes.js', 'kthand.js', 'ktscene.js', 'app.js', 'ktpiano.js', 'ktexport.js'], got = {};
   function countLoaded() {
     try { performance.getEntriesByType('resource').forEach(function (r) { var n = r.name.split('?')[0].split('/').pop(); if (NEED.indexOf(n) >= 0 && r.responseEnd > 0) got[n] = 1; }); } catch (e) {}
     return Object.keys(got).length;
@@ -1372,41 +1429,38 @@ body.neon .trans{padding-bottom:6px}
   <div class="onb-top"><span id="onbn">1 / 4</span><button class="link" id="onbskip">Überspringen</button></div>
   <div class="onb-track" id="onbtrack">
     <section class="onb-p" data-p="0">
-      <div class="onb-vis onb-vid"><video id="onbv" muted playsinline loop preload="none" poster="onb/einfuehrung-1.webp" aria-hidden="true"><source src="onb/einfuehrung-1.mp4" type="video/mp4"></video></div>
-      <h2>Deine Musik beginnt hier.</h2>
-      <p>Aus deinem Video werden fallende Noten. Farbige Hände zeigen dir, welcher Finger welche Taste spielt.</p>
+      <div class="onb-scene"><img class="onb-art" data-art="onb/bild-1.webp" alt="" hidden><video id="onbv" class="onb-fallback" muted playsinline loop preload="none" poster="onb/einfuehrung-1.webp" aria-hidden="true"><source src="onb/einfuehrung-1.mp4" type="video/mp4"></video><canvas class="onb-fx" aria-hidden="true"></canvas></div>
+      <div class="onb-txt"><h2>Deine Musik<br>beginnt hier.</h2><p>Lerne deine Lieblingsstücke Schritt für Schritt, ganz ohne Notenlesen.</p></div>
     </section>
     <section class="onb-p" data-p="1">
-      <div class="onb-vis onb-map"><img src="onb/einfuehrung-2.webp" alt="" loading="lazy" decoding="async"><svg class="onb-ann" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" id="onbann"></svg>
-        <span class="tag t1">Note</span><span class="tag t2">Taste</span><span class="tag t3">Finger</span></div>
-      <h2>Sieh, was du spielen musst.</h2>
-      <p>Jede Note fällt genau auf ihre Taste. Wenn sie die leuchtende Linie berührt, drückt der passende Finger.</p>
+      <div class="onb-scene onb-map"><img src="onb/einfuehrung-2.webp" alt="" loading="lazy" decoding="async"><svg class="onb-ann" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" id="onbann"></svg>
+        <span class="tag t1">Note</span><span class="tag t2">Taste</span><span class="tag t3">Finger</span><canvas class="onb-fx" aria-hidden="true"></canvas></div>
+      <div class="onb-txt"><h2>Sieh, was du<br>spielen musst.</h2><p>Jede Note fällt genau auf ihre Taste. Berührt sie die leuchtende Linie, drückt der passende Finger.</p></div>
     </section>
     <section class="onb-p" data-p="2">
+      <div class="onb-scene onb-land"><img class="onb-art" data-art="onb/bild-2.webp" alt="" hidden><canvas class="onb-paint" data-kind="see" aria-hidden="true"></canvas><canvas class="onb-fx" aria-hidden="true"></canvas></div>
       <div class="onb-list">
-        <div class="ol"><span data-i="hands"></span><div><b>Links, beide oder rechts</b><small>Jede Hand einzeln oder zusammen üben</small></div></div>
-        <div class="ol"><span data-i="gauge"></span><div><b>Tempo anpassen</b><small>25 % bis 100 %, du bestimmst</small></div></div>
-        <div class="ol"><span data-i="loop"></span><div><b>Abschnitte wiederholen</b><small>Teile des Lernwegs oder eigene A–B Schleife</small></div></div>
-        <div class="ol"><span data-i="mic"></span><div><b>Warten, Mitspielen, Ansehen</b><small>Die App wartet auf deinen Ton, spielt im Takt mit oder zeigt nur</small></div></div>
+        <div class="ol"><span data-i="hands"></span><div><b>Beide Hände</b><small>oder getrennt üben</small></div></div>
+        <div class="ol"><span data-i="gauge"></span><div><b>Tempo anpassen</b><small>25 % bis 100 %</small></div></div>
+        <div class="ol"><span data-i="loop"></span><div><b>Abschnitte wiederholen</b><small>Lernweg oder eigene A-B Schleife</small></div></div>
+        <div class="ol"><span data-i="mic"></span><div><b>Mitspielen und Rückmeldung</b><small>über das Mikrofon, erst wenn du es brauchst</small></div></div>
       </div>
-      <h2>Lerne in deinem Tempo.</h2>
-      <p>Das Mikrofon brauchst du nur fürs Warten und Mitspielen. Die App fragt erst, wenn du es benutzt.</p>
     </section>
     <section class="onb-p" data-p="3">
-      <div class="onb-badge" aria-hidden="true"><svg class="rmark" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="hd-ln" x1="0" x2="1"><stop offset="0" stop-color="#FFAC52"/><stop offset=".5" stop-color="#A478FF"/><stop offset="1" stop-color="#43BAFF"/></linearGradient><linearGradient id="hd-nl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFAC52" stop-opacity=".35"/><stop offset=".7" stop-color="#FFAC52"/><stop offset="1" stop-color="#FFD9A8"/></linearGradient><linearGradient id="hd-nr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43BAFF" stop-opacity=".35"/><stop offset=".7" stop-color="#43BAFF"/><stop offset="1" stop-color="#BFE7FF"/></linearGradient><linearGradient id="hd-k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D4CC"/></linearGradient><mask id="hd-m"><rect width="96" height="96" fill="#fff"/><rect x="21.34" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="30.49" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="48.77" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="57.91" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="67.06" y="55" width="7.60" height="19" rx="1.8" fill="#000"/></mask></defs><g class="rm-lanes" opacity=".38"><rect x="29.11" y="4" width="1.2" height="16" rx=".6" fill="#FFAC52"/><rect x="65.69" y="3" width="1.2" height="8" rx=".6" fill="#43BAFF"/></g><g class="rm-keys" mask="url(#hd-m)"><rect x="16.70" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="25.84" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="34.99" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="44.13" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="53.27" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="62.41" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="71.56" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/></g><g class="rm-black"><rect x="22.34" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="31.49" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="49.77" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="58.91" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="68.06" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/></g><rect class="rm-line" x="12" y="51" width="72" height="3" rx="1.5" fill="url(#hd-ln)"/><rect class="rm-noteL" x="25.71" y="22" width="8" height="27.5" rx="4" fill="url(#hd-nl)"/><rect class="rm-noteR" x="62.29" y="13" width="8" height="36.5" rx="4" fill="url(#hd-nr)"/></svg></div>
-      <h2>Bereit zum Spielen?</h2>
-      <p>Wähle ein Video mit fallenden Noten aus deiner Galerie. Die App liest die Töne heraus, das dauert ein bis zwei Minuten.</p>
+      <div class="onb-scene onb-land onb-top4"><img class="onb-art" data-art="onb/bild-4.webp" alt="" hidden><canvas class="onb-paint" data-kind="mond" aria-hidden="true"></canvas><canvas class="onb-fx" aria-hidden="true"></canvas></div>
+      <div class="onb-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="onb-txt onb-txt4"><h2>Bereit zum Spielen?</h2><p>Wähle deine Erfahrung, die App passt Tempo und Übungsart an.</p></div>
       <div class="lvl" id="onblvl" role="radiogroup" aria-label="Deine Erfahrung">
-        <button role="radio" data-l="1"><span data-i="sprout"></span><div><b>Anfänger</b><small>Langsamer, wartet auf jeden Ton</small></div><i></i></button>
+        <button role="radio" data-l="1"><span data-i="sprout"></span><div><b>Anfänger</b><small>Ich starte neu</small></div><i></i></button>
         <button role="radio" data-l="2"><span data-i="music"></span><div><b>Etwas Erfahrung</b><small>Ich kenne die Grundlagen</small></div><i></i></button>
-        <button role="radio" data-l="3"><span data-i="bolt"></span><div><b>Fortgeschritten</b><small>Volles Tempo, im Takt mitspielen</small></div><i></i></button>
+        <button role="radio" data-l="3"><span data-i="bolt"></span><div><b>Fortgeschritten</b><small>Ich spiele schon regelmäßig</small></div><i></i></button>
       </div>
     </section>
   </div>
   <div class="onb-bot">
     <div class="dots" id="onbdots"><i class="on"></i><i></i><i></i><i></i></div>
     <div class="onb-btns"><button class="ghost" id="onbback">Überspringen</button><button class="key" id="onbnext">Weiter <span aria-hidden="true">›</span></button></div>
-    <label class="key onb-go" id="onbgo" hidden>Jetzt starten: Video wählen<input id="file4" type="file" accept="video/*,audio/*" hidden></label>
+    <label class="key onb-go" id="onbgo" hidden>Jetzt starten <span aria-hidden="true">›</span><input id="file4" type="file" accept="video/*,audio/*" hidden></label>
     <button class="link" id="onblater" hidden>Erst umschauen</button>
   </div>
 </div>
@@ -1556,6 +1610,7 @@ body.neon .trans{padding-bottom:6px}
 <script src="ktvideo.js"></script>
 <script src="ktthemes.js"></script>
 <script src="kthand.js"></script>
+<script src="ktscene.js"></script>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>

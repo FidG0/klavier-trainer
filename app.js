@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.1.0';
+var VERSION = '6.2.0';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
@@ -1153,13 +1153,16 @@ function frame(dt) {
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
       var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
-      if (S.set.names && ww >= 9) {
+      if (S.set.names && ww >= 5.5) {
         /* Name unten in der Note: helle Schrift mit dunkler Kontur in der Handfarbe, bei C mit Oktave */
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1;
         if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(ww * 0.78, 10, 24), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
-        if (tw > ww + 9) fs = Math.max(8, fs * (ww + 9) / tw);
-        if (fs >= 7 && bh >= fs + 4) KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, fs * 0.36), fs, mixc(WHITE, col.rgb, 0.08), 0.97, mixc(col.dark, BLACK, 0.45));
+        var fs = clamp(ww * 0.95, 8, 20), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
+        if (tw > ww + 12) { fs = Math.max(7, fs * (ww + 12) / tw); tw = KTStage3D.labelWidth(li, fs); }
+        /* wie auf den Bildern: dunkler Buchstabe in einer hellen, leuchtenden Plakette unten in der Note */
+        if (fs >= 7 && bh >= fs + 6) { var bw0 = Math.max(fs * 1.1, tw + 6), bh0 = fs * 1.2, by0 = yB - bh0 - Math.max(2, ww * 0.12);
+          KTStage3D.badge(xx + pad + (ww - bw0) / 2, by0, bw0, bh0, col.rgb, 0.96);
+          KTStage3D.label(li, xx + pad + ww / 2, by0 + bh0 * 0.5 + fs * 0.36, fs * 0.92, mixc(col.dark, BLACK, 0.55), 1, mixc(col.dark, BLACK, 0.55)); }
       }
       if (on) nowAct[n.p] = n;
       /* gleichzeitige Töne einer Hand, die noch kommen: Akkordbogen */
@@ -3289,8 +3292,14 @@ function onbOpen() {
 function onbClose() {
   try { localStorage.setItem('kt:onb', '1'); } catch (e) {}
   var v1 = $('onbv'); try { v1.pause(); } catch (e) {}
-  $('onb').hidden = true;
+  $('onb').hidden = true; onbFxOn(-1);
   if ($('empty').style.display !== 'none') { homeOn(true); homeView('home'); }
+}
+var ONBFX = [];
+function onbFxOn(i) {
+  if (!window.KTScene) return;
+  if (!ONBFX.length) Array.prototype.forEach.call(document.querySelectorAll('#onb .onb-p'), function (p, k) { var c = p.querySelector('.onb-fx'); ONBFX[k] = c ? KTScene.fx(c, k) : null; });
+  ONBFX.forEach(function (f, k) { if (f) { if (k === i && !$('onb').hidden) f.start(); else f.stop(); } });
 }
 function onbGo(i, instant) {
   ONB.i = clamp(i, 0, ONB.n - 1);
@@ -3299,6 +3308,7 @@ function onbGo(i, instant) {
 }
 function onbUI() {
   var i = ONB.i, last = i === ONB.n - 1;
+  if (window.KTScene) { KTScene.paintAll($('onb')); onbFxOn(i); }
   $('onbn').textContent = (i + 1) + ' / ' + ONB.n;
   Array.prototype.forEach.call($('onbdots').children, function (d, k) { d.classList.toggle('on', k === i); });
   document.querySelector('.onb-btns').hidden = last; $('onbgo').hidden = !last; $('onblater').hidden = !last; $('onbskip').style.visibility = last ? 'hidden' : 'visible';

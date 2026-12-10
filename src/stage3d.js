@@ -382,6 +382,17 @@ uniform sampler2D uAtlas; varying vec2 vUv; varying vec4 vCol; varying vec3 vOut
 void main(){ vec4 t = texture2D(uAtlas, vUv); float a = t.a * vCol.a, f = clamp(t.g, 0.0, 1.0);
   gl_FragColor = vec4(mix(vOut, vCol.rgb, f) * a, a); }`;
 
+/* ---------- Plakette hinter dem Notennamen: helle Glaspille mit Schein in der Notenfarbe ---------- */
+const FRAG_BADGE = `
+varying vec2 vP; varying vec2 vS; varying vec4 vCol;
+void main(){
+  vec2 c = vP - vS * 0.5, b = vS * 0.5 - 3.0; float r = min(b.x, b.y);
+  vec2 q = abs(c) - b + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float inside = 1.0 - smoothstep(-0.6, 0.6, d), glow = exp(-max(d, 0.0) / 2.2) * (1.0 - inside);
+  vec3 fill = mix(vec3(1.0), vCol.rgb, 0.12 + 0.18 * smoothstep(-b.y, b.y, c.y));
+  float a = (inside + glow * 0.55) * vCol.a;
+  gl_FragColor = vec4(mix(vCol.rgb, fill, inside) * a, a);
+}`;
 /* ---------- Akkordbögen zwischen gleichzeitigen Noten ---------- */
 const VERT_ARC = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
 const FRAG_ARC = `
@@ -615,6 +626,7 @@ function init(canvas) {
   const gm = new ShaderMaterial({ vertexShader: VERT_NOTE, fragmentShader: FRAG_NOTE, uniforms: M.note.u, defines: { GLOW: 1 }, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   const glowMesh = new Mesh(M.note.g, gm); glowMesh.frustumCulled = false; glowMesh.renderOrder = 1.5; scene.add(glowMesh); M.noteGlow = { mesh: glowMesh };
   layer('arc', CAP.arc, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_ARC, { uPad: { value: 0 } }, 2.5, null, { blending: AdditiveBlending });
+  layer('badge', CAP.label, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_BADGE, { uPad: { value: 0 } }, 2.9, labelScene);
   layer('label', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4], ['aOut', 3]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3, labelScene);
   const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uBloom: { value: 0 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
@@ -660,7 +672,13 @@ function init(canvas) {
 
 /* ---------- Pro Bild: füllen ---------- */
 const NK = { w: 0, b: 0 };
-function begin() { N.note = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
+function badge(x, y, w, h, rgb, a) {
+  if (N.badge >= CAP.label) return;
+  const i = N.badge++, A = M.badge.A, r = A.aRect.array, c = A.aCol.array, j = i * 4;
+  r[j] = x - 3; r[j + 1] = y - 3; r[j + 2] = w + 6; r[j + 3] = h + 6;
+  c[j] = rgb[0] / 255; c[j + 1] = rgb[1] / 255; c[j + 2] = rgb[2] / 255; c[j + 3] = a;
+}
+function begin() { N.badge = 0; N.note = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
 function grid(x, y, w, h, a) {
   if (N.grid >= CAP.grid) return;
   const i = N.grid++, A = M.grid.A, r = A.aRect.array; r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h; A.aA.array[i] = a;
@@ -797,7 +815,7 @@ function end(P) {
   const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
-  upd(M.arc, N.arc, ['aRect', 'aCol']);
+  upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
   M.veil.u.uTime.value = P.time; upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
   c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]);
@@ -870,4 +888,4 @@ function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { clear, dbg: () => hands, dbgM: () => M, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { badge, clear, dbg: () => hands, dbgM: () => M, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
