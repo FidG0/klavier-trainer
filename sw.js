@@ -1,7 +1,7 @@
 /* Service Worker: Offline-Betrieb und automatische Updates.
    Seiten und Skripte: immer erst Netz (neueste Version), sonst Cache.
    Große KI-Dateien: aus dem Cache, im Hintergrund erneuert. */
-var V = 'kt-v89';
+var V = 'kt-v90';
 var CORE = ['./', 'index.html', 'app.js', 'ktscene.js', 'ktlisten.js', 'ktvideo.js', 'ktpiano.js', 'ktexport.js', 'kthand.js', 'ktthemes.js', 'ktstage3d.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon-32.png', 'hand.webp', 'hand.png', 'hand3d.glb', 'onb/bild-1.webp', 'onb/bild-2.webp', 'onb/bild-4.webp', 'onb/einfuehrung-2.webp', 'start/splash.webp', 'f-outfit-400.woff2', 'f-outfit-600.woff2', 'f-outfit-800.woff2', 'f-corm-600.woff2', 'f-corm-600i.woff2', 'f-play-600i.woff2', 'f-play-600.woff2', 'f-play-700i.woff2', 'f-play-vi.woff2', 'bg/glut.webp', 'bg/mondnacht.webp', 'bg/teich.webp', 'bg/kristall.webp'];
 var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm', '.mp3'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 

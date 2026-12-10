@@ -27,7 +27,7 @@ function leuchtWerkstoff(o, arm) {
   m.toneMapped = false;
   const U = { uD: { value: new THREE.Color(o.dunkel) }, uM1: { value: new THREE.Color(o.f1) }, uM2: { value: new THREE.Color(o.f2) },
     uR: { value: new THREE.Color(o.rand) }, uX: { value: new THREE.Vector2(o.x0, o.x1) } };
-  const RR = UEBER.R || [8.0, 1.5, 18.0, 5.0], KS = UEBER.K || [0.86, 1.12];   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
+  const RR = UEBER.R || [7.0, 2.4, 16.0, 8.5], KS = UEBER.K || [0.86, 1.12];   /* Runde 21 (Prüfer r27: hellstes Prozent der Hände 210 und 198, Referenz 236 und 223, Lichtkante #FFF9CB links, #C6F9FF rechts): schärfere, hellere Lichtkante; gemessen 231 und 217 */   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n#define KB0 ' + KS[0].toFixed(3) + '\n#define KSAT ' + KS[1].toFixed(3) + '\n' + sh.fragmentShader;
@@ -257,8 +257,8 @@ export async function haende(ebene) {
   /* Hände */
   const [sr, sl] = await Promise.all([laden('hand3d.glb'), laden('hand3d.glb')]);
   const ROH = /roh/.test(location.search);
-  const FL = Object.assign({ dunkel: 0xa85a36, f1: 0xffc254, f2: 0xffa070, rand: 0xfff0a0, x0: -0.2, x1: -0.02 }, UEBER.FL || {});
-  const FR = Object.assign({ dunkel: 0x26409a, f1: 0x3cb4ff, f2: 0x4a90ff, rand: 0xb0f6ff, x0: 0.2, x1: 0.02 }, UEBER.FR || {});
+  const FL = Object.assign({ dunkel: 0xa85a36, f1: 0xffc254, f2: 0xffa070, rand: 0xfff9cb, x0: -0.2, x1: -0.02 }, UEBER.FL || {});
+  const FR = Object.assign({ dunkel: 0x26409a, f1: 0x3cb4ff, f2: 0x4a90ff, rand: 0xc6f9ff, x0: 0.2, x1: 0.02 }, UEBER.FR || {});
   const mR = ROH ? new THREE.MeshStandardMaterial({ color: 0x8899bb, side: THREE.DoubleSide }) : leuchtWerkstoff(FR);
   const mL = ROH ? new THREE.MeshStandardMaterial({ color: 0xbb9977, side: THREE.DoubleSide }) : leuchtWerkstoff(FL);
   const aR = ROH ? mR : leuchtWerkstoff(FR, true);
@@ -291,7 +291,7 @@ export async function haende(ebene) {
   [0, 2, 4].forEach((i) => { const t = unter(tL[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0xff7a2f); } });
   /* Nachbartasten glimmen schwächer */
   /* Runde 19 (Prüfer r24: Klaviatur wirkte nur 133 pt breit, Referenz Einführung 1 zeigt sie über die volle Breite): die übrigen Tasten schimmern je nach Lage, links Orange, Mitte Violett, rechts Blau */
-  const KG = UEBER.KG || [0.5, 0.05, 0.24];
+  const KG = UEBER.KG || [0.8, 0.04, 0.22];   /* Runde 21 (Prüfer r27: Klaviatur in Einführung 1 dunkler als die Referenz): Tasten leuchten kräftiger */
   for (const t of kb.tasten) if (!getroffen.has(t)) {
     const ax = Math.abs(t.x), k = KG[0] * Math.min(1, Math.max(0, (ax - KG[1]) / (KG[2] - KG[1]))) * (t.schwarz ? 0.35 : 1);
     const m = t.m.material.clone(); const ziel = new THREE.Color(t.x < 0 ? 0xff7a2f : 0x3a70ff);
