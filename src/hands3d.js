@@ -709,7 +709,7 @@ void main(){
 #ifdef MIRROR
   if (vMy < uFront) discard;   /* Spiegelbild nur auf dem Boden, nicht hinter den Tasten */
 #endif
-  float blk = vK.x, pr = clamp(vK.y, 0.0, 1.0), fl = vK.z;
+  float blk = vK.x, pr = clamp(max(vK.y, vK.w), 0.0, 1.0), fl = vK.z;   /* Runde 6: Farbe folgt dem Klingen, auch wenn der Finger schon weiter ist */
   vec3 c;
   float topF = step(0.5, vON.z), frontF = step(0.5, -vON.y), side = 1.0 - topF - frontF;
   float ex = min(vQ.x, 1.0 - vQ.x);                                 /* Abstand zur Seitenkante 0..0,5 */
@@ -796,6 +796,7 @@ class Deck {
     this.sS = new InstancedBufferAttribute(new Float32Array(16 * 4), 4); this.sC = new InstancedBufferAttribute(new Float32Array(16 * 4), 4);
     sg.setAttribute('aS', this.sS); sg.setAttribute('aC', this.sC); sg.instanceCount = 0;
     const sm = new ShaderMaterial({ vertexShader: VERT_STAR, fragmentShader: FRAG_STAR, uniforms: { uS: { value: SIN } }, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+    sm.premultipliedAlpha = true;   /* Runde 6: der Shader gibt Deckkraft 0 aus; ohne das blieb der Stern unsichtbar */
     this.star = new Mesh(sg, sm); this.star.frustumCulled = false; this.star.renderOrder = 0.5; this.star.visible = false; scene.add(this.star);
     /* Licht auf der gedrückten Taste: glüht über die ganze Länge und strahlt auf die Nachbartasten */
     const kg = new InstancedBufferGeometry();
@@ -810,6 +811,7 @@ void main(){ vec2 q = position.xy * 2.0 - 1.0; vec3 w = vec3(aS.x + q.x * aS.w, 
 varying vec2 vQ; varying vec4 vC;
 void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) * 0.35) * (0.35 + 0.65 * smoothstep(1.0, -0.8, vQ.y)) * smoothstep(1.0, 0.8, abs(vQ.y)) * vC.a;
   gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.25) * a, 0.0); }`, uniforms: this.ku, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+    km.premultipliedAlpha = true;   /* Runde 6: ebenso das Leuchten auf der gedrückten Taste */
     this.kglow = new Mesh(kg, km); this.kglow.frustumCulled = false; this.kglow.renderOrder = 0.4; this.kglow.visible = false; scene.add(this.kglow);
   }
   /* die Tasten-Puffer der Bühne mitbenutzen: dieselben Rechtecke, Farben und Druckwerte */
@@ -845,7 +847,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     for (let j = 0; j < Math.min(16, P.actN || 0); j++) {
       const a = P.act[j], blk = a[5] ? 1 : 0, k = ng * 4, age = a[4] || 0;
       GS[k] = a[0]; GS[k + 1] = P.keyTop + P.keyH * 0.62; GS[k + 2] = (blk ? this.hb : 0) + 0.8; GS[k + 3] = kw * 1.6;
-      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (0.75 + 0.6 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);
+      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (1.0 + 0.8 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);   /* Runde 6: kräftiger wie im Video */
       ng++;
     }
     this.kglow.geometry.instanceCount = ng; this.gS.needsUpdate = true; this.gC.needsUpdate = true;

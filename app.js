@@ -931,7 +931,7 @@ var AUR = { c: null, t: -9, fx: null };
 var vis = { s: 14, w: 20 }, followC = 34, autoLo = 14, autoHi = 34;
 var hands = { L: { cx: null, dy: 0, tips: [] }, R: { cx: null, dy: 0, tips: [] } };
 ['L', 'R'].forEach(function (k) { for (var i = 0; i < 5; i++) hands[k].tips.push({ x: null, y: null, on: false, note: null }); });
-var pa = [], padHand = [], flashT = [], parts = [], prevT = 0, lastTs = 0, nowS = 0;
+var pa = [], glowA = [], padHand = [], flashT = [], parts = [], prevT = 0, lastTs = 0, nowS = 0;
 function lowerBound(arr, t) { var a = 0, b = arr.length; while (a < b) { var m = (a + b) >> 1; if (arr[m].s < t) a = m + 1; else b = m; } return a; }
 function rrect(c, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -1231,6 +1231,7 @@ function frame(dt) {
         p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
         if (dtn > lead) return;
         var on = dtn <= 0.01, a0 = on ? 1 : clamp((1 - dtn / lead) * 1.6, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;   /* schneller voll lesbar */
+        a0 = Math.min(1, a0 * 3) * (0.45 + 0.55 * a0);   /* Runde 6 (Prüfer): ein vorgemerkter Name ist nie kaum sichtbar, er wird nur noch heller */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
         var fs = clamp(kw * 0.6, 8, 12);   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
@@ -1321,18 +1322,20 @@ function frame(dt) {
   for (m = FIRST; m <= LAST; m++) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
     var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
+    /* Runde 6 (Video-Messlatte): solange der Ton klingt, leuchtet die Taste voll in der Notenfarbe, auch wenn die Hand schon weiter ist */
+    var gtg = active[m] ? 1 : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
   }
   if (G3) {
     var bkH = keyH * 0.62;
     for (m = FIRST; m <= LAST; m++) {
       if (isBlack[m]) continue;
       var kx3 = X(m); if (kx3 + kw < 0 || kx3 > W) continue;
-      var pr3 = pa[m] || 0; KTStage3D.key(kx3 + 0.7, keyTop + pr3 * 2.4, kw - 1.4, keyH - pr3 * 2.4, false, pr3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1));
+      var pr3 = pa[m] || 0; KTStage3D.key(kx3 + 0.7, keyTop + pr3 * 2.4, kw - 1.4, keyH - pr3 * 2.4, false, pr3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1), glowA[m] || 0);
     }
     for (m = FIRST; m <= LAST; m++) {
       if (!isBlack[m]) continue;
       var bx3 = X(m), bw3 = Wd(m); if (bx3 + bw3 < 0 || bx3 > W) continue;
-      var pb3 = pa[m] || 0; KTStage3D.key(bx3, keyTop - 1 + pb3 * 1.6, bw3, bkH - pb3 * 1.6, true, pb3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1));
+      var pb3 = pa[m] || 0; KTStage3D.key(bx3, keyTop - 1 + pb3 * 1.6, bw3, bkH - pb3 * 1.6, true, pb3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1), glowA[m] || 0);
     }
   } else {
   var kr = Math.min(6, kw * 0.2);
@@ -2098,8 +2101,12 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
   A.setTransform(sc, 0, 0, sc, -HBOX.x0 * sc, -HBOX.y0 * sc); A.imageSmoothingEnabled = true;
   A.translate(-HA[0], -HA[1]);
   var y0s = keyBot - Yd * kw, yW = y0s + (468 - HA[1]) * U;   /* Handgelenk auf dem Bildschirm (ohne Drehung) */
-  var pk = hk + ':' + col.join(',') + ':' + (S.set.skin || 'warm');
-  if (h.palK !== pk) { h.palK = pk; h.pal = KTHand.refPalette(col, SKINS[S.set.skin] || SKINS.warm); }
+  var pk = hk + ':' + col.join(',') + ':' + (S.set.skin || 'warm') + ':' + THM.key;
+  if (h.palK !== pk) {
+    h.palK = pk; h.pal = KTHand.refPalette(col, SKINS[S.set.skin] || SKINS.warm);
+    /* Runde 6 (Prüfer): der dunkle Ärmel (Referenzbild) nimmt in den anderen Themen deren Bodenfarbe an, sonst wirkt er wie ein brauner Stock */
+    if (THM.key !== 'glut' && THM.key !== 'klassik' && THM.bg) h.pal = Object.assign({}, h.pal, { armFill: mixc(h.pal.armFill, mixc(mixc(THM.bg, THM.ui || THM.bg, 0.14), BLACK, 0.15), 0.75) });
+  }
   KTHand.drawRef(A, h.xB, h.xL, pose, {
     pal: h.pal, col: col, mir: sd < 0, ow: clamp(kw * 0.12 * (REFH.ow || 1), 0.8, 2.4) / U, rim: Math.max(1.4, kw * 0.17 * dpr), glow: kw * 0.85 * dpr, ga: 0.5, fwm: REFH.fwm, wy: REFH.wy, wt: REFH.wt, kn: REFH.kn, afa: REFH.afa,
     arm: clamp((H - yW) / U, 20, 135), fade: [HA[1] + (H - y0s - kw * 0.7) / U, HA[1] + (H - y0s) / U]
@@ -3505,7 +3512,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [50, 40], key: [50.6, 66], finger: [39, 59.5] }, T = { t1: [56, 31], t2: [58, 84], t3: [12, 44] };   /* Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [50, 40], key: [50.6, 66], finger: [39, 59.5] }, T = { t1: [56, 31], t2: [60, 79.5], t3: [12, 44] };   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
@@ -3522,7 +3529,7 @@ function showImport(f) {
   iv.onloadedmetadata = function () { $('idur').textContent = isFinite(iv.duration) ? fmt(iv.duration, 0) : ''; try { iv.currentTime = Math.min(iv.duration * 0.33, Math.max(0, iv.duration - 0.5)); } catch (e) {} };
   $('iname').value = prettyName(f.name);
   $('imeta').textContent = (f.size / 1048576).toFixed(f.size > 1e8 ? 0 : 1).replace('.', ',') + ' MB' + (isVideoFile(f) ? ', Video' : ', Tonaufnahme');
-  $('isheet').hidden = false; setTimeout(function () { $('igo').focus(); }, 50);
+  $('isheet').hidden = false; setTimeout(function () { try { $('igo').focus({ focusVisible: false }); } catch (e) { $('igo').focus(); } }, 50);   /* Runde 6 (Prüfer): kein Fokusrahmen als doppelter Rand */
 }
 function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeAttribute('src'); try { iv.load(); } catch (e) {} if (IMP.url) { URL.revokeObjectURL(IMP.url); IMP.url = null; } }
 $('igo').onclick = function () { var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };

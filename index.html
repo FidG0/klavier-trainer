@@ -16,6 +16,7 @@
 <link rel="preload" href="f-outfit-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="f-play-600i.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="f-corm-600i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="start/splash.webp" as="image" type="image/webp">
 <title>Klavier Trainer</title>
 <style>
 /* ===== RESONANCE: Start (muss vor allem anderen stehen, damit das Zeichen sofort da ist) ===== */
@@ -24,7 +25,7 @@
 #splash .sp-aura{position:absolute;left:50%;top:44%;width:150vmin;height:150vmin;transform:translate(-50%,-50%);pointer-events:none;
   background:radial-gradient(closest-side,rgba(164,120,255,.20),rgba(120,80,220,.07) 46%,rgba(8,7,14,0) 72%);animation:spAura .9s ease-out both}
 #splash .sp-center{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:-6vh}
-#spmark{width:min(38vw,156px);height:auto;overflow:visible;animation:spMark .65s linear both;filter:drop-shadow(0 0 18px rgba(164,120,255,.28))}
+#spmark{width:min(38vw,156px);height:auto;overflow:visible;animation:spMark .5s linear both;filter:drop-shadow(0 0 18px rgba(164,120,255,.28))}
 #spmark .rm-noteL,#spmark .rm-noteR,#spmark .sp-pulse,#spmark .sp-spk{transform-box:fill-box;transform-origin:50% 50%}
 #spmark .rm-noteL{animation:spFall .18s .12s cubic-bezier(.55,0,1,.7) both}
 #spmark .rm-noteR{animation:spFall .16s .15s cubic-bezier(.55,0,1,.7) both}
@@ -32,9 +33,9 @@
 #spmark .sp-pulse{opacity:0;animation:spPulse .24s .3s ease-out both}
 #spmark .sp-spk{opacity:0;animation:spSpark .38s ease-out both}
 #splash .sp-word{margin:22px 0 0;font:italic 600 clamp(40px,12vw,58px)/.98 'Cormorant',Georgia,serif;letter-spacing:-.4px;text-align:center;
-  background:linear-gradient(100deg,#F5F0E8 20%,#CEB8FF 80%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:spWord .25s .55s ease-out both}
+  background:linear-gradient(100deg,#F5F0E8 20%,#CEB8FF 80%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:spWord .25s .4s ease-out both}
 #splash .sp-word span{display:block}
-#splash .sp-sub{margin:14px 0 0;color:#A9A2BB;font-size:15px;letter-spacing:.2px;animation:spWord .25s .66s ease-out both}
+#splash .sp-sub{margin:14px 0 0;color:#A9A2BB;font-size:15px;letter-spacing:.2px;animation:spWord .25s .5s ease-out both}
 #splash .sp-load{position:absolute;left:0;right:0;bottom:calc(36px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;animation:spWord .3s ease-out both}
 #splash .sp-load[hidden],#splash .sp-err[hidden]{display:none}
 #spcv{width:min(82vw,340px);height:124px;display:block}
@@ -79,7 +80,7 @@
 .sp-steps li.run{color:#F5F0E8}.sp-steps li.run i{border-top:2px solid #CEB8FF;animation:bkSpin .9s linear infinite}
 @keyframes bkSpin{to{transform:rotate(360deg)}}
 @keyframes spAura{from{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
-@keyframes spMark{0%{opacity:0}18%{opacity:.34}64%{opacity:.4}100%{opacity:1}}
+@keyframes spMark{0%{opacity:0}22%{opacity:.55}60%{opacity:.9}100%{opacity:1}}   /* Runde 6 (Prüfer r9): Logo früher voll sichtbar (Spezifikation 420 bis 650 ms) */
 @keyframes spFall{from{opacity:0;transform:translateY(-44px) scaleY(1.25)}}
 @keyframes spLane{from{opacity:0}}
 @keyframes spPulse{0%{opacity:0;transform:scaleX(.08)}45%{opacity:.95}100%{opacity:0;transform:scaleX(1.12)}}
@@ -1271,10 +1272,10 @@ body.neon #fname{font-size:20px!important}
 
 /* Orbit-Marke (Referenzbild): Tasten steigen nacheinander auf, Ring zeichnet sich */
 #spmark{width:min(76vw,320px)!important;height:auto;animation:none!important;filter:none!important}
-#spmark .om-key{transform-box:fill-box;transform-origin:50% 100%;animation:omKey .5s cubic-bezier(.2,.8,.2,1) both}
-#spmark .om-k0{animation-delay:.05s}#spmark .om-k1{animation-delay:.13s}#spmark .om-k2{animation-delay:.21s}#spmark .om-k3{animation-delay:.29s}
-#spmark .om-ring ellipse{stroke-dasharray:100 100;animation:omRing .9s .15s cubic-bezier(.4,0,.2,1) both}
-#spmark .om-front{animation:omFade .4s .7s both}
+#spmark .om-key{transform-box:fill-box;transform-origin:50% 100%;animation:omKey .3s cubic-bezier(.2,.8,.2,1) both}   /* Runde 6: Marke nach gut 0,5 s voll da (Spezifikation 420 bis 650 ms) */
+#spmark .om-k0{animation-delay:.02s}#spmark .om-k1{animation-delay:.06s}#spmark .om-k2{animation-delay:.10s}#spmark .om-k3{animation-delay:.14s}
+#spmark .om-ring ellipse{stroke-dasharray:100 100;animation:omRing .45s .05s cubic-bezier(.4,0,.2,1) both}
+#spmark .om-front{animation:omFade .25s .3s both}
 @keyframes omKey{from{transform:scaleY(.2);opacity:0}to{transform:none;opacity:1}}
 @keyframes omRing{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 @keyframes omFade{from{opacity:0}to{opacity:1}}
@@ -1406,12 +1407,19 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 /* Lieder: Fortschritt als feiner Balken, Chips nicht abgeschnitten, Plus-Knopf ruhiger */
 .srow .sbar{display:block!important;height:2px!important;margin-top:7px!important;max-width:150px}
 #lchips{padding:10px 2px!important;margin:-6px 0 2px!important;overflow-x:auto;overflow-y:visible}
+/* Runde 6 (Prüfer r9): Leuchten des aktiven Chips nicht abschneiden, rechts weich ausblenden statt harter Kante */
+#lchips{padding:10px 16px!important;margin:-6px -16px 2px!important;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
 #v-lib .vhead .addsm{background:none!important;border:0!important;box-shadow:none!important;color:#E9DDFF!important}
 #lchips button{min-height:31px!important;font-size:13px!important}
 /* Einstellungen: Kopf ohne Rechteck, gemeinsame Kante */
 #sheet .shead{background:transparent!important;margin:0 -24px!important;padding:8px 24px!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-#sheet h4{padding-left:2px!important}
+#sheet h4{padding-left:0!important}
 #sheet .sgrp{padding:0!important}
+/* Runde 6 (Prüfer r9): eine gemeinsame linke Kante für Zurück-Pfeil, Abschnittstitel und Einträge wie im Referenzbild */
+#sheet h4>span[data-i]{display:none!important}
+#sheet .p{padding-left:28px!important;padding-right:28px!important}
+#sheet .shead{margin:0 -28px!important;padding:8px 28px!important}
+#sheet #sclose{margin-left:-11px!important}
 /* Startseite: einheitliche Kacheln */
 .qt{min-height:94px!important;padding:12px 10px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px!important}
 .qt .qi,body #addbig .qi{height:28px!important;display:grid!important;place-items:center;margin:0 0 6px!important}
