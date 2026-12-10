@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Hands3D } from './hands3d.js';
 
 const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 300 };   /* höchstens 300 Funken (Masterprompt 10.2) */
-const GLOW = 24;                       /* Rand um jede Note für ihren Schein, in Pixeln */
+const GLOW = 30;                       /* Rand um jede Note für ihren Schein, in Pixeln */
 const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
 const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
@@ -301,7 +301,7 @@ void main(){
 #ifdef GLOW
   if (d <= 0.0) discard;
   /* kräftiger Schein um jede Note, nah an der Linie und beim Klingen stärker */
-  float a = (0.5 + 0.3 * near + 0.5 * on) * (exp(-d / 3.5) * 0.8 + exp(-d / 11.0) * 0.32) * uFx;   /* kräftigerer Schein wie auf den Bildern */
+  float a = (0.5 + 0.3 * near + 0.5 * on) * (exp(-d / 3.5) * 0.9 + exp(-d / 12.0) * 0.5) * uFx;   /* kräftigerer Schein wie auf den Bildern */
   float above = -c.y - hs.y;
   if (above > 0.0) a += 0.3 * exp(-above / 10.0) * smoothstep(hs.x, hs.x * 0.15, abs(c.x)) * uFx;   /* Spur nach oben */
   gl_FragColor = vec4(mix(col, vec3(1.0), 0.08) * a, 0.0);

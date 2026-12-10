@@ -39,7 +39,7 @@
     var wg = g.createLinearGradient(0, hz, 0, H); wg.addColorStop(0, 'rgba(40,20,90,.45)'); wg.addColorStop(0.6, 'rgba(8,7,14,.85)'); wg.addColorStop(1, '#08070E'); g.fillStyle = wg; g.fillRect(0, hz, W, H - hz);
     for (i = 0; i < 40; i++) { var ly = hz + 4 + Math.pow(R(), 1.6) * (H - hz) * 0.5, lw = 10 + R() * 60, lx = mx - lw / 2 + (R() - 0.5) * 40; g.fillStyle = 'rgba(220,200,255,' + (0.15 + R() * 0.25) * (1 - (ly - hz) / (H - hz)) + ')'; g.fillRect(lx, ly, lw, 1); }
     g.strokeStyle = 'rgba(210,170,255,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, hz + 0.5); g.lineTo(W, hz + 0.5); g.stroke();
-    blossom(g, R, W * 1.02, H * 0.05, W / 420, true);
+    if (kind === 'mond') blossom(g, R, -W * 0.02, H * 0.04, W / 560, false); else blossom(g, R, W * 1.02, H * 0.05, W / 420, true);
     if (kind === 'see') blossom(g, R, -W * 0.02, H * 0.42, W / 620, false);
   }
   /* Lichteffekte über jeder Szene: Funken und Glühwürmchen steigen, langsam, stumm */
@@ -61,7 +61,8 @@
   /* Bilder des Nutzers einsetzen, sobald sie im Ordner liegen */
   function useArt(img) {
     var src = img.getAttribute('data-art'); if (!src) return;
-    var test = new Image(); test.onload = function () { img.src = src; img.hidden = false; var sc = img.parentNode; Array.prototype.forEach.call(sc.querySelectorAll('.onb-fallback,.onb-paint'), function (e) { e.style.display = 'none'; }); };
+    var test = new Image(); test.onload = function () { img.src = src; img.hidden = false; var sc = img.parentNode; sc.classList.add('has-art'); Array.prototype.forEach.call(sc.querySelectorAll('.onb-fallback,.onb-paint'), function (e) { e.style.display = 'none'; }); };
+    test.onerror = function () { img.parentNode.classList.add('no-art'); };
     test.src = src;
   }
   var painted = {};

@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.2.0';
+var VERSION = '6.3.0';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
@@ -1149,7 +1149,7 @@ function frame(dt) {
     var chords = {}, nowAct = {};
     bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
-      var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.86 : Wd(n.p) * 0.7, col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* Masterprompt: 70 % der weißen Taste, auf schwarzen schmaler */
+      var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.94 : Wd(n.p) * 0.86, col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* Referenzbild hat Vorrang: etwa 80 % der weißen Taste */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
       var bh = Math.max(Math.min(ww * 1.1, 22), yB - yT), near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t;
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
@@ -1157,8 +1157,8 @@ function frame(dt) {
         /* Name unten in der Note: helle Schrift mit dunkler Kontur in der Handfarbe, bei C mit Oktave */
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1;
         if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(ww * 0.95, 8, 20), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
-        if (tw > ww + 12) { fs = Math.max(7, fs * (ww + 12) / tw); tw = KTStage3D.labelWidth(li, fs); }
+        var fs = clamp(ww * 1.1, 10.5, 20), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
+        if (tw > ww + 16) { fs = Math.max(9.5, fs * (ww + 16) / tw); tw = KTStage3D.labelWidth(li, fs); }
         /* wie auf den Bildern: dunkler Buchstabe in einer hellen, leuchtenden Plakette unten in der Note */
         if (fs >= 7 && bh >= fs + 6) { var bw0 = Math.max(fs * 1.1, tw + 6), bh0 = fs * 1.2, by0 = yB - bh0 - Math.max(2, ww * 0.12);
           KTStage3D.badge(xx + pad + (ww - bw0) / 2, by0, bw0, bh0, col.rgb, 0.96);
@@ -3310,6 +3310,7 @@ function onbUI() {
   var i = ONB.i, last = i === ONB.n - 1;
   if (window.KTScene) { KTScene.paintAll($('onb')); onbFxOn(i); }
   $('onbn').textContent = (i + 1) + ' / ' + ONB.n;
+  $('onb').classList.toggle('last', last); if ($('onbprev')) $('onbprev').style.visibility = i > 0 ? 'visible' : 'hidden';
   Array.prototype.forEach.call($('onbdots').children, function (d, k) { d.classList.toggle('on', k === i); });
   document.querySelector('.onb-btns').hidden = last; $('onbgo').hidden = !last; $('onblater').hidden = !last; $('onbskip').style.visibility = last ? 'hidden' : 'visible';
   var v1 = $('onbv'); try { if (i === 0 && !document.body.classList.contains('rm')) { var p = v1.play(); if (p && p.catch) p.catch(function () {}); } else v1.pause(); } catch (e) {}
@@ -3319,6 +3320,7 @@ function onbUI() {
   tr.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i !== ONB.i) { ONB.i = i; onbUI(); } }, 80); }, { passive: true });
 })();
 $('onbnext').onclick = function () { onbGo(ONB.i + 1); };
+if ($('onbprev')) $('onbprev').onclick = function () { if (ONB.i > 0) onbGo(ONB.i - 1); };
 $('onbback').onclick = onbClose;   /* wie auf den Bildern: links Überspringen, rechts Weiter */
 $('onbskip').onclick = onbClose; $('onblater').onclick = onbClose;
 $('file4').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (!f) return; onbClose(); openFile(f); };
@@ -3335,7 +3337,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [71, 42], key: [71, 56.5], finger: [72.5, 66] }, T = { t1: [78, 32], t2: [40, 46], t3: [40, 74] };
+  var A = { note: [81.8, 39], key: [73.2, 55], finger: [73.6, 63.5] }, T = { t1: [85, 29], t2: [40, 46], t3: [40, 74] };
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
@@ -3369,7 +3371,14 @@ function bkStep(txt) {
   for (var i = 0; i < STEPMAP.length; i++) {
     var m = STEPMAP[i][0].exec(txt); if (!m) continue;
     var lab = STEPMAP[i][1];
-    if (BK.steps[BK.steps.length - 1] !== lab) { BK.steps.push(lab); $('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'run') + '"><i></i>' + s + '</li>'; }).join(''); }
+    if (BK.steps[BK.steps.length - 1] !== lab) {
+      BK.steps.push(lab);
+      /* noch kommende Schritte des gewählten Wegs leer anzeigen, wie in der Referenz */
+      var PV = ['Datei wird gelesen', 'Ton wird entschlüsselt', 'Tastatur im Video wird gesucht', 'Fallende Noten werden gelesen', 'Abgleich mit der Tonspur', 'Hände und Finger werden zugeordnet'],
+        PA = ['Datei wird gelesen', 'Ton wird entschlüsselt', 'Ton wird für die KI vorbereitet', 'KI-Modell wird geladen', 'Töne werden erkannt', 'Hände und Finger werden zugeordnet'];
+      var plan = BK.steps.some(function (x) { return PA.indexOf(x) > 1; }) ? PA : PV, at = plan.indexOf(lab), rest = at >= 0 ? plan.slice(at + 1) : [];
+      $('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'run') + '"><i></i>' + s + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + x + '</li>'; }).join('');
+    }
     var det = txt.slice(m[0].length).replace(/^[:\s…]+/, '').replace(/^\d+\s*%\s*/, '').replace(/^\((.*)\)/, '$1').trim();
     return det ? det.charAt(0).toUpperCase() + det.slice(1) : '';
   }
@@ -3475,4 +3484,11 @@ window.addEventListener('offline', function () { var o = $('offl'); if (o) o.hid
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
 window.__kt = { setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+})();
+
+/* Regler zeigen ihren Füllstand (für die leuchtende Spur in den Einstellungen) */
+(function () {
+  function fill(r) { var mn = +r.min || 0, mx = +r.max || 100; r.style.setProperty('--fill', ((+r.value - mn) / Math.max(1e-9, mx - mn) * 100) + '%'); }
+  Array.prototype.forEach.call(document.querySelectorAll('#sheet input[type=range]'), function (r) { fill(r); r.addEventListener('input', function () { fill(r); }); });
+  var sh = document.getElementById('sheet'); if (sh) new MutationObserver(function () { Array.prototype.forEach.call(sh.querySelectorAll('input[type=range]'), fill); }).observe(sh, { attributes: true, attributeFilter: ['class', 'style'] });
 })();

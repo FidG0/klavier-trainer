@@ -58,6 +58,10 @@
 #splash .sp-word{font-size:clamp(52px,16vw,78px);margin-top:18px;font-weight:700;background:linear-gradient(180deg,#FFFFFF 25%,#F0E6FF 55%,#C9A6FF 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 14px rgba(180,130,255,.85)) drop-shadow(0 0 34px rgba(140,80,255,.5))}
 #splash .sp-sub{font-size:17px;color:#E9E3F3}
 #splash.sp-out #spfx{opacity:0;transition:opacity .25s}
+#splash.sp-art .sp-aura{opacity:.35}
+#spbg{position:absolute;inset:0;background:url(start/splash.webp) center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}
+@keyframes spBgIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+#splash.sp-out #spbg{opacity:0}
 #splash .sp-center{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 #splash.sp-loading .sp-center{transform:translateY(-22vh) scale(.62)}
 #splash.sp-loading .sp-load{top:34vh;bottom:auto;gap:12px}
@@ -1089,7 +1093,160 @@ body.neon .trans{padding-bottom:6px}
 .onb-top{font-size:17px!important}
 .onb-scene>video{filter:saturate(1.35) contrast(1.12) brightness(1.08)}
 .onb-p[data-p="3"] .onb-badge{width:132px!important;height:132px!important}.onb-badge svg{width:68px!important;height:68px!important}
+
+/* Seite 4 Feinschliff: Lorbeer, größere Szene, Inhalt nach unten verteilt */
+.onb-top4{height:52%!important;-webkit-mask-image:linear-gradient(180deg,#000 62%,transparent)!important;mask-image:linear-gradient(180deg,#000 62%,transparent)!important}
+.onb-p[data-p="3"] .onb-badge{margin:calc(clamp(96px,17vh,170px) + env(safe-area-inset-top)) auto 22px!important;overflow:visible;
+  background:radial-gradient(circle at 50% 38%,#C9A6FF 0,#8B5CF6 38%,#4A238F 72%,#24124A 100%)!important;
+  box-shadow:0 0 0 3px rgba(255,200,120,.95),0 0 0 7px rgba(255,170,80,.25),0 0 34px 6px rgba(255,170,90,.55),0 0 90px 20px rgba(164,120,255,.45)!important}
+.onb-badge .laurel{position:absolute;left:50%;top:50%;width:176%;height:176%;transform:translate(-50%,-47%);pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,190,100,.75))}
+.onb-badge .tick{position:relative;z-index:1}
+.onb-p[data-p="3"] .onb-txt4 h2{font-size:clamp(34px,9.6vw,44px)!important;text-shadow:0 0 22px rgba(164,120,255,.6)}
+.onb-p[data-p="3"] .lvl{gap:12px!important;margin-top:26px!important}
+.onb-p .onb-badge svg.laurel{width:178%!important;height:178%!important;filter:drop-shadow(0 0 6px rgba(255,190,100,.75))!important}
+
+#onb.last .dots{visibility:hidden}
+#onb .onb-go{min-height:62px!important;font-size:21px!important;border-radius:20px!important;box-shadow:0 0 0 1px rgba(206,184,255,.7),inset 0 1px 0 rgba(255,255,255,.35),0 0 28px rgba(164,120,255,.65),0 10px 30px rgba(80,40,180,.5)!important}
+#onb .onbprev{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));z-index:6;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:#F5F0E8;filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))}
+.onb-p[data-p="3"] .onb-badge::before{content:"";position:absolute;left:50%;top:50%;width:240%;height:240%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:-1;
+  background:radial-gradient(circle,rgba(255,200,120,.55) 0,rgba(255,150,70,.22) 26%,rgba(164,120,255,0) 52%),repeating-conic-gradient(from 0deg,rgba(255,210,140,.22) 0 2deg,rgba(255,210,140,0) 2deg 11deg);
+  -webkit-mask-image:radial-gradient(circle,#000 18%,transparent 62%);mask-image:radial-gradient(circle,#000 18%,transparent 62%)}
+.onb-p[data-p="3"] .onb-badge{isolation:isolate}
+
+/* Durchgang 1: Startseite wie Referenz geordnet (Gruß, Hauptkarte, Kacheln, dann Woche), größere Leiste und Listen */
+#v-home:not([hidden]){display:flex;flex-direction:column}
+#v-home>.greet{order:0}#v-home>.offl{order:1}#v-home>#welcome{order:2}#v-home>#lib{order:3}#v-home>.qgrid{order:4}#v-home>#streak{order:5;margin-top:14px}#v-home>#recent{order:6}#v-home>.hint{order:7}
+.greet{font-size:26px!important;font-weight:700!important;margin:4px 0 14px!important}
+#bnav{padding-top:8px!important;border-top:1px solid rgba(164,120,255,.45)!important;box-shadow:0 -1px 0 rgba(206,184,255,.12),0 -10px 30px rgba(120,70,230,.22)}
+#bnav button{min-height:58px!important;font-size:12.5px!important;gap:4px!important}
+#bnav button svg{width:27px!important;height:27px!important}
+#bnav button.on{background:radial-gradient(60% 70% at 50% 35%,rgba(164,120,255,.28),rgba(164,120,255,0))}
+.srow{padding:12px 10px!important}
+.srow .sth{width:76px!important;height:52px!important;border-radius:12px!important}
+.srow .stx b{font-size:16.5px!important}.srow .stx small{font-size:13px!important}
+.srow+.srow{border-top:1px solid rgba(164,120,255,.12)}
+/* Einführung Seite 3: Karten kompakter, Landschaft unten sichtbar */
+.onb-list{gap:10px!important}
+.onb-list .ol{padding:12px 16px!important;min-height:0!important;background:linear-gradient(180deg,rgba(36,26,64,.72),rgba(18,14,32,.62))!important}
+.onb-list .ol b{font-size:18px!important}.onb-list .ol small{font-size:14.5px!important}
+/* Seite 4 auf kurzen Bildschirmen */
+.onb-p[data-p="3"] .onb-badge{flex-shrink:0;margin-top:calc(clamp(58px,9vh,170px) + env(safe-area-inset-top))!important}
+@media (max-height:820px){.onb-p[data-p="3"] .onb-badge{width:112px!important;height:112px!important;margin-bottom:14px!important}.onb-badge svg.tick{width:58px!important;height:58px!important}.lvl button{min-height:70px!important}.lvl b{font-size:19px!important}.lvl small{font-size:15px!important}.onb-p[data-p="3"] .lvl{margin-top:16px!important;gap:9px!important}.onb-p[data-p="3"] .onb-txt4 p{font-size:17px!important}}
+.onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(84px,12vh,170px) + env(safe-area-inset-top))!important;margin-bottom:30px!important}
+@media (max-height:820px){.onb-p[data-p="3"] .onb-badge{margin-bottom:26px!important}.onb-p[data-p="3"] .lvl{margin-top:12px!important}.onb-p[data-p="3"] .onb-txt4 h2{font-size:34px!important;margin-bottom:4px!important}}
+
+/* Einstellungen als ganze Seite wie in der Referenz */
+@media (max-width:700px){
+#sheet .p{top:0;max-height:none!important;height:100dvh;border-radius:0!important;border:0!important;padding-top:calc(6px + env(safe-area-inset-top))!important;
+  background:radial-gradient(120% 50% at 50% 0,rgba(110,60,210,.28),rgba(8,7,14,0) 60%),linear-gradient(180deg,#140F24,#0B0914)!important}
+#sheet .grab{display:none}}
+#sheet .shead{display:flex;align-items:center;gap:6px;justify-content:flex-start!important;position:sticky;top:0;z-index:3;padding:8px 0;background:inherit}
+#sheet .shead h3{font:600 26px/1.1 var(--sans)!important;letter-spacing:-.2px}
+#sheet h4{font:700 19px var(--sans)!important;color:#F5F0E8!important;margin:26px 0 10px!important}
+#sheet h4 svg{color:#CEB8FF;filter:drop-shadow(0 0 6px rgba(164,120,255,.8))}
+.sgrp .set label{font-size:16.5px!important;font-weight:600}
+.sgrp .set label small{font-size:13.5px!important;line-height:1.35}
+.sgrp .set{min-height:60px!important;padding:14px 0!important}
+#sheet .scats a{font-size:14px!important;padding:8px 14px!important}
+
+#sheet input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent}
+#sheet input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#7F45F0,#B48EFF var(--fill,50%),rgba(206,184,255,.16) var(--fill,50%))}
+#sheet input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#D9C4FF 45%,#A478FF);box-shadow:0 0 0 3px rgba(164,120,255,.35),0 0 16px rgba(180,130,255,.95)}
+#sheet input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(206,184,255,.16)}
+#sheet input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:linear-gradient(90deg,#7F45F0,#B48EFF)}
+#sheet input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#E6DAFF;box-shadow:0 0 16px rgba(180,130,255,.95)}
+#sheet .mini{background:linear-gradient(180deg,#A877FF,#7F45F0)!important;color:#fff!important;border:1px solid rgba(225,205,255,.7)!important;box-shadow:0 0 16px rgba(150,95,255,.5)!important;border-radius:14px!important;min-height:40px}
+
+/* Import: größer, mit kommenden Schritten */
+#busy .box{justify-content:flex-start!important;padding-top:calc(28px + env(safe-area-inset-top))!important}
+#busy .bk-kick{font:700 22px var(--sans)!important;color:#F5F0E8!important;letter-spacing:0!important;text-transform:none!important}
+#busy .bk-vis{gap:18px!important;margin:18px 0 10px!important}
+#busy .bk-v,#busy #bkcv{box-shadow:0 0 0 1px rgba(206,184,255,.55),0 0 26px rgba(164,120,255,.55),inset 0 0 22px rgba(164,120,255,.25)!important}
+.bksteps li{font-size:16px!important;min-height:44px}
+.bksteps li.todo{color:rgba(245,240,232,.55)}
+.bksteps li.todo i{box-shadow:inset 0 0 0 2px rgba(206,184,255,.35)!important;background:none!important}
+.bksteps li.todo i::after{display:none!important}
+#busy #bar{height:8px!important;border-radius:4px!important;box-shadow:0 0 14px rgba(164,120,255,.45)}
+
+/* gerenderte Bilder sind ganzseitig gebaut (unten schon dunkel): Szene über die ganze Seite, ohne Maske */
+.onb-scene.has-art{height:100%!important;-webkit-mask-image:none!important;mask-image:none!important;background:#08070E}
+.onb-scene.has-art>img{object-fit:cover;object-position:50% 0}
+
+/* altes Einführungsvideo nur zeigen, wenn das gerenderte Bild fehlt (kein Aufblitzen des alten Inhalts) */
+.onb-scene>.onb-fallback{visibility:hidden}
+.onb-scene.no-art>.onb-fallback{visibility:visible}
+#splash .sp-word{font-size:clamp(60px,19vw,90px)!important;line-height:.95!important;letter-spacing:-.8px}
+#splash .sp-sub{font-size:19px!important;font-weight:500;text-shadow:0 0 12px rgba(0,0,0,.8)}
+#splash.sp-art .sp-center{margin-top:-10vh}
+/* Durchgang 2: Liste wie Referenz (großer leuchtender Abspielknopf, ruhigeres Mehr-Symbol), Starttitel kräftiger */
+.srow .sact .pl{width:46px!important;height:46px!important}
+.srow .sact .pl svg{width:34px!important;height:34px!important;color:#EFE6FF;filter:drop-shadow(0 0 6px rgba(180,130,255,.95)) drop-shadow(0 0 14px rgba(140,80,255,.6))}
+.srow .sact .more{width:30px!important;opacity:.6}
+.srow .sact .fav svg{width:22px!important;height:22px!important}
+.srow .sact .fav.on svg{filter:drop-shadow(0 0 6px rgba(255,90,140,.8))}
+.srow .stx small{line-height:1.3}
+#splash .sp-word{-webkit-text-stroke:1.1px rgba(245,236,255,.9);paint-order:stroke fill}
+/* ===== Durchgang 2 (Prüferliste): getönter Grund, Glas und Neon überall ===== */
+:root{--bgGrad:linear-gradient(180deg,#0E0A28 0%,#120634 50%,#05030F 100%);--glass:rgba(27,11,77,.62);--glass2:rgba(34,14,92,.7);--stroke:rgba(139,92,246,.32);--stroke2:rgba(139,92,246,.5)}
+html,body,#empty{background:radial-gradient(80% 45% at 50% 38%,rgba(59,28,140,.35),rgba(59,28,140,0) 70%),var(--bgGrad) fixed!important}
+#onb{background:var(--bgGrad)!important}
+#sheet .p{background:radial-gradient(80% 40% at 50% 30%,rgba(59,28,140,.32),rgba(59,28,140,0) 70%),var(--bgGrad)!important}
+#busy{background:radial-gradient(60% 30% at 15% 95%,rgba(224,64,154,.18),transparent 70%),radial-gradient(60% 30% at 85% 95%,rgba(47,107,255,.18),transparent 70%),radial-gradient(80% 45% at 50% 35%,rgba(59,28,140,.38),transparent 70%),var(--bgGrad)!important}
+.onb-scene.has-art{background:transparent!important}
+/* Karten: violettes Glas mit leuchtendem Rand und Lichtkante */
+.gcard,.qt,#recent,.hero,.onb-list .ol,.lvl button,.sgrp,.stc,.mcards button{background:linear-gradient(180deg,rgba(40,18,105,.62),rgba(22,10,62,.62))!important;border:1px solid rgba(139,92,246,.5)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 18px rgba(124,58,237,.38),0 10px 28px rgba(0,0,0,.35)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.srow{background:none}
+/* Hauptknopf und Zweitknopf */
+.key,.onb-btns .key,#onb .onb-go,#busy .key{background:linear-gradient(180deg,#7B2FF7 0%,#5A1BB9 100%)!important;border:1.5px solid #C9A7FF!important;color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 24px rgba(139,92,246,.6),0 8px 24px rgba(40,10,100,.5)!important}
+.ghost,.onb-btns .ghost,#busycancel{background:rgba(22,14,51,.7)!important;border:1px solid #6D4FC2!important;color:#F1EBFF!important}
+/* Aktive Zustände kräftig */
+.lvl button.on,.chips button.on,#lchips button.on{background:linear-gradient(180deg,#5B21B6,#3B1680)!important;border:1.5px solid #C4A5FF!important;color:#fff!important;box-shadow:0 0 20px rgba(139,92,246,.7),inset 0 1px 0 rgba(255,255,255,.25)!important}
+.lvl button.on i{background:#fff!important;box-shadow:inset 0 0 0 6px #7C3AED,0 0 10px rgba(196,165,255,.9)!important}
+/* Untere Leiste: schwebendes Glas */
+#bnav{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;border-radius:24px!important;padding:6px 8px!important;
+  background:rgba(18,12,46,.82)!important;border:1px solid rgba(139,92,246,.5)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 0 22px rgba(124,58,237,.35),0 10px 30px rgba(0,0,0,.5)!important}
+#bnav button.on,#bnav button.on b{color:#F0ABFC!important}
+#bnav button.on span{filter:drop-shadow(0 0 8px rgba(232,121,249,.95))!important}
+.home{padding-bottom:calc(120px + env(safe-area-inset-bottom))!important}
+/* Hero: Ring-Abspielknopf */
+.hero .hplay{width:58px!important;height:58px!important;background:rgba(20,10,50,.35)!important;border:2px solid #E9D5FF!important;box-shadow:0 0 14px rgba(168,85,247,.9),inset 0 0 12px rgba(168,85,247,.45)!important}
+/* Einführung Seite 3: große leuchtende Symbole, Karten mittig, breiterer Rand */
+.onb-p[data-p="2"]{justify-content:center!important}
+.onb-p[data-p="2"] .onb-list{padding:0 28px!important;gap:14px!important;margin-top:-60px!important}
+.onb-list .ol{min-height:88px!important;padding:12px 18px!important;gap:18px!important}
+.onb-list .ol>span{width:50px!important;height:50px!important;background:none!important;color:#E4D4FF!important;filter:drop-shadow(0 0 8px rgba(167,107,255,.95))}
+.onb-list .ol>span svg{width:46px!important;height:46px!important;stroke-width:1.6}
+.onb-list .ol b{font-size:20px!important}.onb-list .ol small{font-size:15.5px!important;color:#C9C2E6!important}
+/* Einstellungen: Reiterleiste scrollt sichtbar statt abgeschnitten */
+#sheet .scats{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:30px}
+/* Ladezustand nach Prüferliste */
+#splash.sp-loading #spcv{display:none}
+#splash.sp-loading #spfx{opacity:.4;transition:opacity .4s}
+#splash.sp-loading .sp-center{transform:translateY(-21vh) scale(.78)!important}
+#splash.sp-loading .sp-load{top:44vh!important;gap:14px!important;padding:0 28px}
+#splash .sp-stat{flex-direction:column;align-items:center;gap:6px!important}
+#splash .sp-stat span{font-size:18px;color:#F1EBFF}
+#splash .sp-stat b{font-size:24px!important;font-weight:700}
+#splash.sp-loading .sp-bar{width:100%!important;max-width:340px;height:16px!important;border-radius:8px!important;background:#1A1438!important;box-shadow:inset 0 0 0 1px #3A2C6E,0 0 16px rgba(164,120,255,.35)!important;overflow:visible}
+#splash .sp-bar i{border-radius:8px!important;background:linear-gradient(90deg,#FFC46B,#E46BFF,#6B8CFF)!important;box-shadow:0 0 14px rgba(228,107,255,.6)}
+#splash .sp-bar:not(.ind) i::after{content:"";position:absolute;right:-4px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 12px 4px rgba(255,255,255,.8),0 0 24px 8px rgba(160,170,255,.6)}
+.sp-steps{width:100%!important;max-width:340px}
+.sp-steps li{font-size:16px!important;color:#E9E4FF!important}
+.sp-steps li.ok i{background:#7C3AED!important;box-shadow:0 0 8px rgba(139,92,246,.9)!important;border:0!important}
+#splash{background-color:#0E0A28}
+#splash.sp-loading .sp-sub{opacity:0;transition:opacity .3s}
+#splash.sp-loading .sp-load{top:46vh!important}
+.srow .stx b{-webkit-line-clamp:1!important}
+.srow .stx small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .sact .more{width:26px!important}
+.srow .sact .fav{width:34px!important}
+.onb-p[data-p="3"] .onb-txt4 h2{margin-top:8px!important}
+@media (min-width:600px){#bnav{left:50%!important;right:auto!important;width:min(520px,calc(100% - 24px));transform:translateX(-50%)}}
+@media (max-height:500px){#bnav button{min-height:46px!important}#bnav button svg{width:22px!important;height:22px!important}}
 </style>
+<link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Klavier Trainer wird gestartet">
@@ -1187,7 +1344,9 @@ body.neon .trans{padding-bottom:6px}
   }
   window.KTLoad = KTLoad;
   /* Lichtbogen um das Zeichen (amber, violett, azur), Funken und leuchtende Klaviatur unten: wie auf den Referenzbildern */
-  var fxOn = !RM, fxKb = true, fxCv = d.getElementById('spfx');
+  var fxOn = !RM, fxKb = true, fxArt = false, fxCv = d.getElementById('spfx');
+  /* gerenderter Hintergrund (start/splash.webp): ersetzt die gemalten Flammen, Bogen und Klaviatur; Funken laufen weiter */
+  (function () { var im = new Image(); im.onload = function () { fxArt = true; var bg = d.createElement('div'); bg.id = 'spbg'; sp.insertBefore(bg, sp.firstChild); sp.classList.add('sp-art'); }; im.src = 'start/splash.webp'; })();
   function spFx() {
     var g = fxCv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, P = [], seed = 3, t1 = performance.now();
     fxCv.width = W * dpr; fxCv.height = H * dpr;
@@ -1197,6 +1356,7 @@ body.neon .trans{padding-bottom:6px}
       if (!fxOn || !fxCv.isConnected) return;
       var t = (now - t1) / 1000, k = Math.min(1, t / 0.6), mk = d.getElementById('spmark').getBoundingClientRect(), cx = mk.left + mk.width / 2, cy = mk.top + mk.height * 0.55;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+      if (fxArt) { P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k; g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); }); g.globalCompositeOperation = 'source-over'; requestAnimationFrame(frame); return; }
       /* Nebel: violett oben, Glut unten links, Eisblau unten rechts */
       [[0.5, 0.32, 0.55, '110,50,210', 0.16], [0.05, 0.86, 0.45, '255,100,30', 0.2], [0.95, 0.84, 0.45, '30,130,255', 0.2]].forEach(function (N) {
         var rg = g.createRadialGradient(N[0] * W, N[1] * H, 0, N[0] * W, N[1] * H, N[2] * Math.max(W, H)); rg.addColorStop(0, 'rgba(' + N[3] + ',' + N[4] * k + ')'); rg.addColorStop(1, 'rgba(' + N[3] + ',0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
@@ -1254,7 +1414,7 @@ body.neon .trans{padding-bottom:6px}
     requestAnimationFrame(frame);
   }
   if (fxOn) try { spFx(); } catch (e) {}
-  var loader = null, showT = setTimeout(showLoad, warm ? 1200 : 900);
+  var loader = null, showT = setTimeout(showLoad, warm ? 1200 : 1750);
   function showLoad() {
     if (done || failed) return;
     d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading');
@@ -1292,7 +1452,7 @@ body.neon .trans{padding-bottom:6px}
       if (done || failed) return; done = true; clearTimeout(showT); clearTimeout(guard);
       window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
       opt = opt || {};
-      var minT = RM ? 0 : warm ? 180 : 820, wait = Math.max(0, minT - (performance.now() - t0));
+      var minT = RM ? 0 : warm ? 180 : 1450, wait = Math.max(0, minT - (performance.now() - t0));
       var skip = function () { wait = 0; };
       sp.addEventListener('pointerdown', skip, { once: true });
       setTimeout(function () { exit(opt); }, wait);
@@ -1426,7 +1586,7 @@ body.neon .trans{padding-bottom:6px}
 </nav>
 
 <div id="onb" hidden role="dialog" aria-label="Einführung">
-  <div class="onb-top"><span id="onbn">1 / 4</span><button class="link" id="onbskip">Überspringen</button></div>
+  <div class="onb-top"><button class="onbprev" id="onbprev" aria-label="Zurück" style="visibility:hidden"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="onbn">1 / 4</span><button class="link" id="onbskip">Überspringen</button></div>
   <div class="onb-track" id="onbtrack">
     <section class="onb-p" data-p="0">
       <div class="onb-scene"><img class="onb-art" data-art="onb/bild-1.webp" alt="" hidden><video id="onbv" class="onb-fallback" muted playsinline loop preload="none" poster="onb/einfuehrung-1.webp" aria-hidden="true"><source src="onb/einfuehrung-1.mp4" type="video/mp4"></video><canvas class="onb-fx" aria-hidden="true"></canvas></div>
@@ -1448,7 +1608,7 @@ body.neon .trans{padding-bottom:6px}
     </section>
     <section class="onb-p" data-p="3">
       <div class="onb-scene onb-land onb-top4"><img class="onb-art" data-art="onb/bild-4.webp" alt="" hidden><canvas class="onb-paint" data-kind="mond" aria-hidden="true"></canvas><canvas class="onb-fx" aria-hidden="true"></canvas></div>
-      <div class="onb-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="onb-badge" aria-hidden="true"><svg class="laurel" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF9F45"/><stop offset=".55" stop-color="#FFD27A"/><stop offset="1" stop-color="#FFF0C4"/></linearGradient></defs><g fill="url(#lg)"><g><path d="M70.0 174.2 L53.5 165.1 L39.6 152.5 L29.0 136.9 L22.4 119.4 L20.0 100.7 L22.1 82.0 L28.4 64.3 L38.7 48.6" fill="none" stroke="url(#lg)" stroke-width="2.2"/><ellipse cx="64.5" cy="164.6" rx="11.0" ry="4.5" transform="rotate(240 64.5 164.6)" opacity="1"/><ellipse cx="60.6" cy="175.5" rx="9.5" ry="4.0" transform="rotate(172 60.6 175.5)" opacity="0.85"/><ellipse cx="50.6" cy="155.1" rx="10.4" ry="4.3" transform="rotate(254 50.6 155.1)" opacity="1"/><ellipse cx="44.6" cy="164.3" rx="9.0" ry="3.8" transform="rotate(186 44.6 164.3)" opacity="0.85"/><ellipse cx="39.1" cy="142.6" rx="9.9" ry="4.0" transform="rotate(267 39.1 142.6)" opacity="1"/><ellipse cx="31.5" cy="149.7" rx="8.6" ry="3.6" transform="rotate(199 31.5 149.7)" opacity="0.85"/><ellipse cx="30.7" cy="127.7" rx="9.3" ry="3.8" transform="rotate(280 30.7 127.7)" opacity="1"/><ellipse cx="22.2" cy="132.6" rx="8.1" ry="3.4" transform="rotate(212 22.2 132.6)" opacity="0.85"/><ellipse cx="26.0" cy="111.3" rx="8.8" ry="3.6" transform="rotate(294 26.0 111.3)" opacity="1"/><ellipse cx="17.1" cy="113.9" rx="7.6" ry="3.2" transform="rotate(226 17.1 113.9)" opacity="0.85"/><ellipse cx="25.0" cy="94.2" rx="8.2" ry="3.4" transform="rotate(308 25.0 94.2)" opacity="1"/><ellipse cx="16.4" cy="94.6" rx="7.1" ry="3.0" transform="rotate(240 16.4 94.6)" opacity="0.85"/><ellipse cx="28.0" cy="77.2" rx="7.7" ry="3.1" transform="rotate(321 28.0 77.2)" opacity="1"/><ellipse cx="20.1" cy="75.6" rx="6.6" ry="2.8" transform="rotate(253 20.1 75.6)" opacity="0.85"/><ellipse cx="34.9" cy="61.2" rx="7.1" ry="2.9" transform="rotate(334 34.9 61.2)" opacity="1"/><ellipse cx="28.0" cy="58.1" rx="6.2" ry="2.6" transform="rotate(266 28.0 58.1)" opacity="0.85"/><ellipse cx="44.5" cy="41.7" rx="9.0" ry="3.5" transform="rotate(310 44.5 41.7)" opacity="1"/></g><g transform="translate(200 0) scale(-1 1)"><path d="M70.0 174.2 L53.5 165.1 L39.6 152.5 L29.0 136.9 L22.4 119.4 L20.0 100.7 L22.1 82.0 L28.4 64.3 L38.7 48.6" fill="none" stroke="url(#lg)" stroke-width="2.2"/><ellipse cx="64.5" cy="164.6" rx="11.0" ry="4.5" transform="rotate(240 64.5 164.6)" opacity="1"/><ellipse cx="60.6" cy="175.5" rx="9.5" ry="4.0" transform="rotate(172 60.6 175.5)" opacity="0.85"/><ellipse cx="50.6" cy="155.1" rx="10.4" ry="4.3" transform="rotate(254 50.6 155.1)" opacity="1"/><ellipse cx="44.6" cy="164.3" rx="9.0" ry="3.8" transform="rotate(186 44.6 164.3)" opacity="0.85"/><ellipse cx="39.1" cy="142.6" rx="9.9" ry="4.0" transform="rotate(267 39.1 142.6)" opacity="1"/><ellipse cx="31.5" cy="149.7" rx="8.6" ry="3.6" transform="rotate(199 31.5 149.7)" opacity="0.85"/><ellipse cx="30.7" cy="127.7" rx="9.3" ry="3.8" transform="rotate(280 30.7 127.7)" opacity="1"/><ellipse cx="22.2" cy="132.6" rx="8.1" ry="3.4" transform="rotate(212 22.2 132.6)" opacity="0.85"/><ellipse cx="26.0" cy="111.3" rx="8.8" ry="3.6" transform="rotate(294 26.0 111.3)" opacity="1"/><ellipse cx="17.1" cy="113.9" rx="7.6" ry="3.2" transform="rotate(226 17.1 113.9)" opacity="0.85"/><ellipse cx="25.0" cy="94.2" rx="8.2" ry="3.4" transform="rotate(308 25.0 94.2)" opacity="1"/><ellipse cx="16.4" cy="94.6" rx="7.1" ry="3.0" transform="rotate(240 16.4 94.6)" opacity="0.85"/><ellipse cx="28.0" cy="77.2" rx="7.7" ry="3.1" transform="rotate(321 28.0 77.2)" opacity="1"/><ellipse cx="20.1" cy="75.6" rx="6.6" ry="2.8" transform="rotate(253 20.1 75.6)" opacity="0.85"/><ellipse cx="34.9" cy="61.2" rx="7.1" ry="2.9" transform="rotate(334 34.9 61.2)" opacity="1"/><ellipse cx="28.0" cy="58.1" rx="6.2" ry="2.6" transform="rotate(266 28.0 58.1)" opacity="0.85"/><ellipse cx="44.5" cy="41.7" rx="9.0" ry="3.5" transform="rotate(310 44.5 41.7)" opacity="1"/></g></g></svg><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div class="onb-txt onb-txt4"><h2>Bereit zum Spielen?</h2><p>Wähle deine Erfahrung, die App passt Tempo und Übungsart an.</p></div>
       <div class="lvl" id="onblvl" role="radiogroup" aria-label="Deine Erfahrung">
         <button role="radio" data-l="1"><span data-i="sprout"></span><div><b>Anfänger</b><small>Ich starte neu</small></div><i></i></button>
@@ -1496,7 +1656,7 @@ body.neon .trans{padding-bottom:6px}
 
 <div id="sheet"><div class="p">
   <div class="grab"></div>
-  <div class="shead"><h3>Einstellungen</h3><button class="ib" id="sclose" aria-label="Schließen" data-i="x"></button></div>
+  <div class="shead"><button class="ib" id="sclose" aria-label="Zurück" data-i="back"></button><h3>Einstellungen</h3></div>
   <nav class="scats" aria-label="Bereiche"><a href="#sg-erk">Erkennung</a><a href="#sg-ans">Ansicht</a><a href="#sg-fx">Grafik</a><a href="#sg-aud">Audio und Üben</a><a href="#sg-app">App</a></nav>
 
   <h4 id="sg-erk"><span data-i="wave"></span>Erkennung</h4>

@@ -8,8 +8,11 @@
    Handfarbe des Themas, Notenlicht auf gedrückten Kuppen, Schatten nach Höhe auf den Tasten. */
 import {
   Scene, OrthographicCamera, BufferGeometry, BufferAttribute, Mesh, ShaderMaterial, Group, Matrix4,
-  BackSide, FrontSide, LessDepth, BoxGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Vector3
+  BackSide, FrontSide, LessDepth, BoxGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Vector3,
+  MeshPhysicalMaterial, HemisphereLight, DirectionalLight, Quaternion, Color, DoubleSide
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 /* Blick schräg von vorn auf Klaviatur und Hände, wie auf den Bildern (Winkel zur Tastenebene).
    Die Kamera ist parallel (keine Fluchtpunkte), nur gekippt: so bleibt jede Taste genau unter ihrer Notenspalte.
@@ -290,6 +293,10 @@ class HandMesh {
         return zP - (zP - zT) * f;
       };
       const C = (s, o2) => { const d = fx.P(s); o2[0] = b.B[0] + b.u[0] * d; o2[1] = b.B[1] + b.u[1] * d; o2[2] = Z(s); return o2; };
+      /* Gelenkpunkte für das echte Handmodell: Grund-, Mittel-, Endgelenk, Kuppe (Daumen: Wurzel, Grund-, Endgelenk, Kuppe) */
+      { const JJ = this.J || (this.J = [0, 1, 2, 3, 4].map(() => [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]])), J = JJ[f], tipS = fs.sEnd + fs.capR / La * 0.85;
+        if (th) { C(fs.S[0], J[0]); C(0, J[1]); C(b.f.pip, J[2]); C(tipS, J[3]); } else { C(0, J[0]); C(b.f.pip, J[1]); C(b.f.dip, J[2]); C(tipS, J[3]); }
+        J[3][2] += fs.capR * 2.4; J[2][2] += fs.capR * 1.2; J[1][2] += fs.capR * 0.5;   /* die Kuppe liegt auf der Taste, nicht in ihr */ }
       const CA = this.ca || (this.ca = [0, 0, 0]), CB = this.cb || (this.cb = [0, 0, 0]), CC = this.cc || (this.cc = [0, 0, 0]), TT = this.tt || (this.tt = [0, 0, 0]);
       /* Drehung des Daumens um die eigene Achse: der Nagel zeigt halb zur Seite */
       const roll = th ? -0.75 : 0;
@@ -417,6 +424,89 @@ function resample(P, n) {
   return out;
 }
 
+
+/* ---------- Echtes Handmodell (WebXR "generic-hand", MIT-Lizenz) mit 25 Gelenken ----------
+   Die Fingerplanung liefert Gelenkpunkte (HandMesh.J); das Modell wird ausgerichtet und jedes Glied zeigt per
+   inverser Kinematik auf das nächste Gelenk. So bleiben Tasten, Finger und Noten exakt wie vorher. */
+const RIG = { src: null, loading: false, failed: false };
+export function loadRig(url) {
+  if (RIG.loading) return; RIG.loading = true;
+  new GLTFLoader().load(url || 'hand3d.glb', (g) => { RIG.src = g.scene; }, undefined, () => { RIG.failed = true; });
+}
+const CHAINS = [['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip']].concat(
+  ['index', 'middle', 'ring', 'pinky'].map((n) => ['-finger-phalanx-proximal', '-finger-phalanx-intermediate', '-finger-phalanx-distal', '-finger-tip'].map((x) => n + x)));
+const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _m1 = new Matrix4(), _m2 = new Matrix4();
+class RigHand {
+  constructor(scene) {
+    this.root = skClone(RIG.src); this.root.matrixAutoUpdate = false;
+    this.B = {}; this.root.traverse((o) => { if (o.isBone) this.B[o.name] = o; if (o.isSkinnedMesh) { this.mesh = o; o.frustumCulled = false; } });
+    this.rest = {}; for (const n in this.B) this.rest[n] = this.B[n].quaternion.clone();
+    this.restP = {}; for (const n in this.B) this.restP[n] = this.B[n].position.clone();
+    this.root.matrix.identity(); this.root.updateMatrixWorld(true);
+    this.rp = {}; for (const n in this.B) this.rp[n] = new Vector3().setFromMatrixPosition(this.B[n].matrixWorld);
+    this.U = { uRimC: { value: new Color(1, 1, 1) }, uRimK: { value: 0.7 }, uKeyC: { value: new Color(1, 1, 1) }, uPr: { value: 0 } };
+    const m = new MeshPhysicalMaterial({ color: 0xffd0b0, roughness: 0.42, metalness: 0, clearcoat: 0.45, clearcoatRoughness: 0.35, sheen: 0.8, sheenRoughness: 0.45,
+      sheenColor: new Color(1, 0.8, 0.7), side: DoubleSide, transparent: true, depthWrite: true });
+    const U = this.U;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPy = position.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy; uniform vec3 uRimC; uniform float uRimK;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(normalize(vNormal).z), 2.2); totalEmissiveRadiance += uRimC * fr * uRimK; totalEmissiveRadiance += diffuseColor.rgb * vec3(0.22, 0.05, 0.03) * pow(1.0 - abs(normalize(vNormal).z), 1.2); }')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= 1.0 - smoothstep(-0.016, 0.022, vPy);');
+    };
+    this.mesh.material = m; this.mat = m;
+    scene.add(this.root);
+  }
+  /* J: Gelenkpunkte im Foto-Raum, W: Handgelenk, gm: Foto-Raum -> Welt, back: Richtung des Handrückens im Foto-Raum */
+  pose(J, W, gm) {
+    const B = this.B, rp = this.rp;
+    for (const n in B) { B[n].quaternion.copy(this.rest[n]); B[n].position.copy(this.restP[n]); }
+    this.root.matrix.identity(); this.root.updateMatrixWorld(true);
+    /* Ausrichtung: Rahmen aus Handgelenk, Zeige- und Kleinfinger-Grundgelenk, Mittelfinger */
+    const fr = (o, idx, pk, mid, back, out) => {
+      const a = _v1.set(idx[0] - pk[0], idx[1] - pk[1], idx[2] - pk[2]).normalize();
+      const b = _v2.set(mid[0] - o[0], mid[1] - o[1], mid[2] - o[2]); b.addScaledVector(a, -a.dot(b)).normalize();
+      const c = _v3.crossVectors(a, b); if (c.dot(back) < 0) c.negate();
+      out.makeBasis(a, b, c); return out;
+    };
+    const A = (v) => [v.x, v.y, v.z];
+    const Fr = fr(A(rp.wrist), A(rp['index-finger-phalanx-proximal']), A(rp['pinky-finger-phalanx-proximal']), A(rp['middle-finger-phalanx-proximal']), new Vector3(1, 0, 0), _m1);
+    const Ft = fr(W, J[1][0], J[4][0], J[2][0], new Vector3(0, 0, 1), _m2.clone());
+    const lr = rp.wrist.distanceTo(rp['middle-finger-phalanx-proximal']), lt = Math.hypot(J[2][0][0] - W[0], J[2][0][1] - W[1], J[2][0][2] - W[2]);
+    const sc = lt / lr;
+    /* rig = T(W) * Ft * Fr^T * S * T(-wrist) */
+    const R = Ft.multiply(_m1.clone().transpose());
+    const rig = new Matrix4().makeTranslation(W[0], W[1], W[2]).multiply(R).multiply(new Matrix4().makeScale(sc, sc, sc)).multiply(new Matrix4().makeTranslation(-rp.wrist.x, -rp.wrist.y, -rp.wrist.z));
+    const inv = rig.clone().invert();
+    /* Gelenkziele in den Modellraum */
+    const T = J.map((ch) => ch.map((p) => new Vector3(p[0], p[1], p[2]).applyMatrix4(inv)));
+    /* Das Modell hat ein flaches Skelett (alle Gelenke hängen am Armature): jedes Glied wird direkt gesetzt.
+       Lage = Zielgelenk, Drehung = Ruhedrehung, gedreht so, dass es aufs nächste Zielgelenk zeigt. */
+    const arm = this.armInv || (this.armInv = B.wrist.parent.matrixWorld.clone().invert());
+    const armQ = this.armQ || (this.armQ = new Quaternion().setFromRotationMatrix(B.wrist.parent.matrixWorld).invert());
+    if (!this.rwq) { this.rwq = {}; for (const n in B) this.rwq[n] = B[n].getWorldQuaternion(new Quaternion()); }
+    for (let f = 0; f < 5; f++) {
+      const ch = CHAINS[f];
+      for (let i = 0; i < 4; i++) {
+        const bo = B[ch[i]], tg = T[f][i];
+        let wq;
+        if (i < 3) {
+          const rd = _v1.copy(rp[ch[i + 1]]).sub(rp[ch[i]]).normalize(), td = _v2.copy(T[f][i + 1]).sub(tg);
+          if (td.lengthSq() < 1e-14) td.copy(rd); else td.normalize();
+          _q1.setFromUnitVectors(rd, td); wq = _q2.copy(this.rwq[ch[i]]).premultiply(_q1); this.lastQ = (this.lastQ || new Quaternion()).copy(wq);
+        } else wq = _q2.copy(this.lastQ);
+        bo.position.copy(tg).applyMatrix4(arm);
+        bo.quaternion.copy(armQ).multiply(wq);
+      }
+    }
+    this.root.updateMatrixWorld(true);
+    /* Prüfwert: größter Abstand Kuppe zu Ziel, im Foto-Raum */
+    let er = 0; this.errs = []; for (let f = 0; f < 5; f++) { const tp = new Vector3().setFromMatrixPosition(B[CHAINS[f][3]].matrixWorld), b0 = new Vector3().setFromMatrixPosition(B[CHAINS[f][0]].matrixWorld); const e = tp.distanceTo(T[f][3]) * sc; this.errs.push([+e.toFixed(1), +(b0.distanceTo(T[f][0]) * sc).toFixed(1)]); er = Math.max(er, e); } this.err = er;
+    this.root.matrix.multiplyMatrices(gm, rig); this.root.matrixWorldNeedsUpdate = true; this.root.updateMatrixWorld(true);
+  }
+}
+
 export class Hands3D {
   constructor(R) {
     this.R = R;
@@ -424,6 +514,9 @@ export class Hands3D {
     this.cam = new OrthographicCamera(0, 1, 0, -1, -1e5, 1e5);
     this.cam.position.set(0, 0, 0); this.cam.up.set(0, SIN, COS); this.cam.lookAt(new Vector3(0, COS, -SIN));
     this.deck = new Deck(this.scene);
+    /* Licht für das echte Handmodell (die eigenen Formeln der übrigen Teile rechnen ihr Licht selbst) */
+    this.scene.add(new HemisphereLight(0xfff4ee, 0x4a2c66, 0.85)); const dl = new DirectionalLight(0xfff6ee, 3.3); dl.position.set(-0.5, -0.6, 1.5); this.scene.add(dl); const fl = new DirectionalLight(0xffe0ea, 0.7); fl.position.set(0.4, -1.0, 0.5); this.scene.add(fl); const bl = new DirectionalLight(0xc8b0ff, 1.4); bl.position.set(0.2, 1.0, 0.6); this.scene.add(bl);
+    this.rigs = {}; loadRig();
     /* Hauttöne aus dem Masterprompt 5.1: Licht #F6E2C6, Mittelton #E8C9A8, Schatten #C99D80, Kontur #3A2622 */
     /* warme Haut wie auf Bild 7 */
     const st = { light: [255, 222, 196], top: [244, 194, 156], mid: [222, 158, 120], dark: [172, 104, 76], nail: [252, 224, 210] };
@@ -504,10 +597,25 @@ export class Hands3D {
     u.uSh.value[0] = 0.18; u.uSh.value[1] = 0.6;
     u.uRimK.value = o.rim == null ? 1 : o.rim;
     h.group.visible = true;
+    /* echtes Handmodell, sobald geladen */
+    const useRig = RIG.src && o.rig !== false && h.J;
+    if (useRig) {
+      const rg = this.rigs[k] || (this.rigs[k] = new RigHand(this.scene));
+      const Wt = [262, 432, 86];
+      rg.pose(h.J, Wt, this.mat);
+      const C3 = (c) => new Color(c[0] / 255, c[1] / 255, c[2] / 255);
+      const t = o.tint || 0, skin = C3([250, 214, 190]), nc = C3(o.col || [255, 255, 255]);
+      rg.mat.color.copy(skin).lerp(nc, t * 0.42).lerp(new Color(1, 1, 1), 0.1).convertSRGBToLinear();
+      rg.mat.sheenColor.copy(nc).lerp(new Color(1, 1, 1), 0.3).convertSRGBToLinear();
+      rg.U.uRimC.value.copy(nc).convertSRGBToLinear(); rg.U.uRimK.value = (o.ghost ? 0.9 : 0.55) * (o.rim == null ? 1 : Math.max(0.4, o.rim));
+      rg.mat.opacity = o.alpha == null ? 1 : o.alpha; rg.mat.depthWrite = !o.ghost; rg.mat.blending = o.ghost ? 2 : 1;
+      rg.root.visible = true; rg.used = true;
+      h.body.visible = false; h.hull.visible = false; h.glow.visible = false; h.shadow.visible = false;
+    } else { h.body.visible = true; h.hull.visible = true; if (this.rigs[k]) this.rigs[k].root.visible = false; }
     this.used[k] = true;
   }
   act(A, kw) { for (const k in this.hands) { const u = this.hands[k].U; u.uAct.value = A.uAct.value; u.uActCol.value = A.uActCol.value; u.uActN.value = A.uActN.value; u.uKw.value = kw; } }
-  end() { for (const k in this.hands) if (!this.used[k]) { this.hands[k].group.visible = false; this.hands[k].mirrorG.visible = false; } }
+  end() { for (const k in this.hands) if (!this.used[k]) { this.hands[k].group.visible = false; this.hands[k].mirrorG.visible = false; if (this.rigs[k]) this.rigs[k].root.visible = false; } }
   visible() { if (this.deck.on) return true; for (const k in this.used) return true; return false; }
   resize(W, H) { this.cam.left = 0; this.cam.right = W; this.cam.top = 0; this.cam.bottom = -H; this.cam.updateProjectionMatrix(); }
 }

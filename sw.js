@@ -1,8 +1,8 @@
 /* Service Worker: Offline-Betrieb und automatische Updates.
    Seiten und Skripte: immer erst Netz (neueste Version), sonst Cache.
    Große KI-Dateien: aus dem Cache, im Hintergrund erneuert. */
-var V = 'kt-v65';
-var CORE = ['./', 'index.html', 'app.js', 'ktscene.js', 'ktlisten.js', 'ktvideo.js', 'ktpiano.js', 'ktexport.js', 'kthand.js', 'ktthemes.js', 'ktstage3d.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon-32.png', 'hand.webp', 'hand.png', 'f-outfit-400.woff2', 'f-outfit-600.woff2', 'f-outfit-800.woff2', 'f-corm-600.woff2', 'f-corm-600i.woff2'];
+var V = 'kt-v66';
+var CORE = ['./', 'index.html', 'app.js', 'ktscene.js', 'ktlisten.js', 'ktvideo.js', 'ktpiano.js', 'ktexport.js', 'kthand.js', 'ktthemes.js', 'ktstage3d.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon-32.png', 'hand.webp', 'hand.png', 'hand3d.glb', 'onb/bild-1.webp', 'onb/bild-2.webp', 'onb/bild-4.webp', 'onb/einfuehrung-2.webp', 'start/splash.webp', 'f-outfit-400.woff2', 'f-outfit-600.woff2', 'f-outfit-800.woff2', 'f-corm-600.woff2', 'f-corm-600i.woff2'];
 var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm', '.mp3'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 
 self.addEventListener('install', function (e) {
