@@ -2128,7 +2128,10 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var gx = h.xG, gB = h.cG.width + h.cG.height + 400; gx.setTransform(1, 0, 0, 1, 0, 0); gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, h.cG.width, h.cG.height);
     gx.shadowColor = 'rgb(' + col.join(',') + ')'; gx.shadowBlur = Math.max(3, kw * 0.16 * dpr); gx.shadowOffsetX = gB; gx.shadowOffsetY = 0; gx.drawImage(h.cB, -gB, 0); gx.drawImage(h.cB, -gB, 0);
     gx.shadowColor = 'transparent'; gx.shadowBlur = 0; gx.shadowOffsetX = 0; gx.globalCompositeOperation = 'destination-out'; gx.drawImage(h.cB, 0, 0); gx.globalCompositeOperation = 'source-over';
-    cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, alpha * gh.a * 0.85); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0); cx.drawImage(h.cG, ox, oy, cw, ch); cx.restore();
+    /* Runde 12 (Prüfer r17: nur ein 1-px-Umriss wie ein Zeichenrest, bis in die Spiegelzone): schwache Füllung in Haut- und Handfarbe dazu, unter der Klaviatur abgeschnitten */
+    cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.globalCompositeOperation = 'lighter'; cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.85); cx.drawImage(h.cG, ox, oy, cw, ch);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.22); cx.drawImage(h.cB, ox, oy, cw, ch); cx.restore();
   }
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
@@ -3617,7 +3620,7 @@ function applyRM() {
 }
 function thPrev() {
   var k = $('sTheme').value === 'auto' ? themeKeyFor(S.demo ? '' : S.songId) : $('sTheme').value, T = KTT.THEMES[k]; if (!T) return;
-  $('thprev').innerHTML = '<i style="background:' + T.bg + '"></i><i style="background:' + T.L + '"></i><i style="background:' + T.R + '"></i><i style="background:' + (T.sp || T.ui) + '"></i>';
+  $('thprev').innerHTML = '<i style="background:' + T.bg + '">Bühne</i><i style="background:' + T.L + '">Links</i><i style="background:' + T.R + '">Rechts</i><i style="background:' + (T.sp || T.ui) + '">Akzent</i>';
 }
 function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; }
 function syncExtraUI() {

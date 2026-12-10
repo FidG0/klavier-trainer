@@ -148,8 +148,9 @@ vec3 artLive(vec2 p, vec3 c){
       float sk = fbm(sp), sk2 = fbm(sp * 1.9 + vec2(5.2, -t * 0.05));
       float wisp = smoothstep(0.4, 0.62, sk) * (0.5 + 0.5 * smoothstep(0.35, 0.65, sk2));   /* fbm streut nur um 0,47: enge Schwellen, sonst unsichtbar */
       float side = 0.55 + 0.45 * smoothstep(0.15, 0.48, abs(p.x / max(1.0, uRes.x) - 0.5));
-      float band = smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.6, 0.88, v));
-      c += mix(vec3(0.46, 0.09, 0.05), vec3(0.75, 0.24, 0.08), smoothstep(0.6, 0.85, sk2)) * wisp * side * band * 0.85;
+      float band = smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.5, 0.7, v));   /* Runde 12 (Prüfer r17: Bühne zu hell, Noten verschwinden vor der Linie): Rauch endet weit über der Linie */
+      c *= 1.0 - 0.3 * band;   /* zwischen den Schwaden dunkler, im Mittel so dunkel wie vorher (Referenz R 18 bis 41) */
+      c += mix(vec3(0.46, 0.09, 0.05), vec3(0.7, 0.2, 0.07), smoothstep(0.6, 0.85, sk2)) * wisp * side * band * 0.6;
     }
     vec2 ep = vec2(p.x, p.y + t * 34.0); vec2 ec = floor(ep / 24.0); float eh = hash(ec);
     if (eh > 0.9 && uFx > 0.5) { vec2 o = hash2(ec) * 24.0; o.x += sin(t * 1.3 + eh * 30.0) * 7.0;
@@ -163,8 +164,8 @@ vec3 artLive(vec2 p, vec3 c){
       c = mix(c, vec3(1.0, 0.68, 0.9) * 0.85, smoothstep(2.8, 1.4, d0) * 0.8); }
   } else if (uScene > 2.5 && uScene < 3.5) {
     vec2 fc = floor(p / 44.0); float fh = hash(fc + 3.0);
-    if (fh > 0.86 && uFx > 0.5) { vec2 o = hash2(fc) * 44.0 + vec2(sin(t * 0.7 + fh * 20.0), cos(t * 0.5 + fh * 9.0)) * 9.0;
-      float dd = length(p - fc * 44.0 - o); c += mix(uSp, vec3(0.9, 1.0, 0.7), 0.5) * (0.5 + 0.5 * sin(t * 2.0 + fh * 50.0)) * (0.9 * smoothstep(2.2, 0.0, dd) + 0.25 * exp(-dd / 6.0)); }
+    if (fh > 0.86 && uFx > 0.5) { vec2 o = 13.0 + hash2(fc) * 18.0 + vec2(sin(t * 0.7 + fh * 20.0), cos(t * 0.5 + fh * 9.0)) * 4.5;   /* Runde 12 (Prüfer r17: Kästen im Teich): Licht bleibt in seiner Zelle und läuft dort auf null aus */
+      float dd = length(p - fc * 44.0 - o); c += mix(uSp, vec3(0.9, 1.0, 0.7), 0.5) * (0.5 + 0.5 * sin(t * 2.0 + fh * 50.0)) * (0.9 * smoothstep(2.2, 0.0, dd) + 0.25 * exp(-dd / 6.0) * (1.0 - smoothstep(6.0, 12.0, dd))); }
     for (int j = 0; j < 16; j++) {
       if (j >= uActN) break;
       float age = uAct[j].w; if (age > 1.6) continue;
@@ -174,7 +175,7 @@ vec3 artLive(vec2 p, vec3 c){
     }
   } else {
     vec2 fc = floor(p / 22.0); float fh = hash(fc + 9.0);
-    if (fh > 0.93) { vec2 o = hash2(fc) * 22.0; float dd = length(p - fc * 22.0 - o);
+    if (fh > 0.93) { vec2 o = 7.0 + hash2(fc) * 8.0; float dd = length(p - fc * 22.0 - o);   /* Runde 12: Strahlen (6 px) nicht an der Zellkante abschneiden */
       float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); vec2 q = abs(p - fc * 22.0 - o);
       c += mix(uSp, vec3(1.0), 0.6) * 0.7 * tw * (smoothstep(1.6, 0.0, dd) + 0.5 * smoothstep(0.7, 0.0, min(q.x, q.y)) * smoothstep(6.0, 0.0, max(q.x, q.y))); }
   }
@@ -190,7 +191,7 @@ vec3 artLive(vec2 p, vec3 c){
         c += mix(bcol, vec3(1.0, 0.82, 0.6), 0.3) * (disc + rim) * (L == 0 ? 0.2 : 0.15) * tw * smoothstep(0.05, 0.35, v);
       }
     }
-    if (uScene > 1.5 && uScene < 2.5) c += vec3(0.15, 0.055, 0.035) * (1.0 - smoothstep(0.0, 0.6, v)) * 0.9;   /* Glut: warmer Nebel oben statt Schwarz (Prüfer r11: #0B0304) */
+    if (uScene > 1.5 && uScene < 2.5) c += vec3(0.15, 0.055, 0.035) * (1.0 - smoothstep(0.0, 0.6, v)) * 0.55;   /* Glut: warmer Nebel oben statt Schwarz (Prüfer r11: #0B0304) */
   }
   return c;
 }
@@ -198,7 +199,7 @@ vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
-  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 + 0.15 * smoothstep(0.6, 0.86, v) : 1.0;   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Prüfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
+  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 * (1.0 - 0.6 * smoothstep(0.5, 0.9, v)) : 1.0;   /* Runde 12 (Referenz Thema 3 und Collage: zwischen den Noten fast dunkel bis an die Linie, R 35 bis 43; das Bild hatte dort R 162) */   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Prüfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
@@ -592,7 +593,8 @@ void main(){
     /* Vorderkante: abgerundete Lippe */
     c = mix(c, c * 0.82, smoothstep(vS.y - 6.0, vS.y, vP.y));
     /* Runde 6 (Video-Messlatte): gedrückt leuchtet die ganze Taste satt in der Notenfarbe, oben fast weiß glühend */
-    vec3 pc = mix(mix(vCol, vec3(1.0), 0.3 + 0.3 * fl), vCol * 0.95, smoothstep(0.0, 0.55, v));
+    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 1.45), 0.0, 1.0);   /* Runde 12 (Prüfer r17, Video: gedrückte Taste satt in Notenfarbe, Sättigung 0,57 statt 0,4) */
+    vec3 pc = mix(mix(sc, vec3(1.0), 0.12 + 0.4 * fl), sc * 0.95, smoothstep(0.0, 0.4, v));
     c = mix(c, pc, pr * mix(0.97, 0.9, v));
     /* Licht strömt von der Linie in die Taste */
     c += vCol * pr * 0.4 * exp(-vP.y / max(8.0, vS.y * 0.3)) + vec3(1.0) * fl * 0.35 * exp(-vP.y / 12.0);
@@ -778,7 +780,7 @@ void main(){
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
   float qy = q.y + 0.14, hc = exp(-(q.x * q.x * 20.0 + qy * qy * 7.0)), hh = exp(-(q.x * q.x * 7.0 + qy * qy * 4.0));   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
-  vec3 col = mix(vCol.rgb, vec3(1.0), 0.55) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.7;   /* Runde 7: ohne Bloom etwas heißer im Kern */
+  vec3 col = mix(vCol.rgb, vec3(1.0), 0.28) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.7;   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
 
