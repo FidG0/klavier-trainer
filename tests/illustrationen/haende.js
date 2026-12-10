@@ -42,9 +42,9 @@ function leuchtWerkstoff(o, arm) {
           float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
           float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
           vec3 mitte = mix(uM1, uM2, t);
-          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.55, licht)) * (0.72 + 0.4 * smoothstep(0.35, 1.1, licht));   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
-          vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 9.0));
-          vec3 c = kern + rand * (pow(fr, 4.5) * 2.2 + pow(fr, 12.0) * 2.4);   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
+          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (0.6 + 0.16 * smoothstep(0.35, 1.1, licht));   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
+          vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 16.0) * 0.7);
+          vec3 c = kern + rand * (pow(fr, 4.5) * 1.5 + pow(fr, 12.0) * 1.8);   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
           gl_FragColor = vec4(c, a);
@@ -160,8 +160,8 @@ function vordergrundMalen(c, lagen) {
   leuchte(ctx, lagen[1][0], lagen[1][1] + 20, 300, [70, 110, 255], 0.13);
   ctx.restore();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.save(); ctx.translate(PW * 0.505, PH * 0.402); ctx.scale(2.2, 0.5); leuchte(ctx, 0, 0, 130, [190, 120, 255], 0.5); ctx.restore();
-  leuchte(ctx, PW * 0.505, PH * 0.4, 40, [240, 220, 255], 0.5);
+  ctx.save(); ctx.translate(PW * 0.505, PH * 0.402); ctx.scale(2.2, 0.5); leuchte(ctx, 0, 0, 130, [190, 120, 255], 0.3); ctx.restore();   /* Runde 16 (Prüfer r21: Hände milchig): der lila Lichtfleck lag über den Daumen, nur noch halb so stark */
+  leuchte(ctx, PW * 0.505, PH * 0.4, 40, [240, 220, 255], 0.35);
   ctx.restore();
   notenMalen(ctx);
   /* fliegende Blütenblätter */
@@ -173,8 +173,8 @@ function vordergrundMalen(c, lagen) {
     ctx.restore();
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, PW / 2, PH * 0.45, 220, [170, 90, 255], 0.18);
-  leuchte(ctx, PW / 2, PH * 0.45, 70, [230, 200, 255], 0.18);
+  leuchte(ctx, PW / 2, PH * 0.45, 220, [170, 90, 255], 0.06);
+  leuchte(ctx, PW / 2, PH * 0.45, 70, [230, 200, 255], 0.05);
   ctx.restore();
   funken(ctx, 70, rnd, (r) => [PW * (0.1 + r() * 0.8), PH * (0.08 + r() * 0.3), -Math.PI / 2], [[255, 170, 70], [120, 180, 255], [200, 140, 255], [255, 230, 190]], 1.0);
   auslauf(ctx, PH * 0.485, PH * 0.69, [14, 10, 40]);

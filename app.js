@@ -833,6 +833,7 @@ function sizeCanvas(c) {
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return { w: r.width, h: r.height, dpr: dpr };
 }
+var tlLab = [];   /* Runde 16: Abschnittsnummern, damit der Abspielkopf sie nicht verdeckt */
 function renderTimelineLayer() {
   var d = sizeCanvas(tl), W = tl.width, H = tl.height;
   tlLayer.width = W; tlLayer.height = H;
@@ -893,6 +894,7 @@ function renderTimelineLayer() {
     c.font = '700 ' + 10 * d.dpr + 'px Schibsted, system-ui'; c.textBaseline = 'top'; c.textAlign = label === 'A' ? 'left' : 'right';
     c.fillText(label, x + (label === 'A' ? 4 : -4) * d.dpr, 3 * d.dpr);
   }
+  tlLab = [];
   if (SEC.length > 1) {
     /* Abschnitte: feine Trenner, oben ein Messingstrich je nach Sternen */
     var phD = mixc(THM.ph || [226, 68, 133], [60, 40, 70], 0.35);
@@ -902,7 +904,7 @@ function renderTimelineLayer() {
     SEC.forEach(function (s, i) {
       var x0 = s.s / dur * W, x1 = s.e / dur * W, n = starsOf(i, 'R') + starsOf(i, 'L') + starsOf(i, 'B');
       if (n) { c.fillStyle = 'rgba(223,186,108,' + (0.35 + 0.65 * n / 9) + ')'; c.fillRect(x0 + d.dpr, 0, Math.max(1, (x1 - x0) * n / 9 - 2 * d.dpr), (refTL ? 1.5 : 2.5) * d.dpr); }
-      if (x1 - x0 > 14 * d.dpr) { c.fillStyle = n >= 6 ? '#DFBA6C' : refTL ? rgba(phD, 1) : 'rgba(246,239,227,.42)'; c.fillText(String(i + 1), x0 + (refTL ? 3 : 4) * d.dpr, (refTL ? 3 : 5) * d.dpr); }
+      if (x1 - x0 > 14 * d.dpr) { c.fillStyle = n >= 6 ? '#DFBA6C' : refTL ? rgba(phD, 1) : 'rgba(246,239,227,.42)'; c.fillText(String(i + 1), x0 + (refTL ? 3 : 4) * d.dpr, (refTL ? 3 : 5) * d.dpr); tlLab.push({ x: x0 + (refTL ? 3 : 4) * d.dpr, y: (refTL ? 3 : 5) * d.dpr, t: String(i + 1), f: c.font, col: c.fillStyle }); }
     });
   }
   if (S.A != null) flag(S.A / dur * W, 'A');
@@ -918,6 +920,13 @@ function drawTimeline() {
   tcx.fillStyle = g; tcx.fillRect(x - 12 * dpr, 0, 12 * dpr, tl.height);
   tcx.fillStyle = rgba(ph, 1); tcx.fillRect(x - dpr, 0, 2 * dpr, tl.height);
   tcx.beginPath(); tcx.moveTo(x - 4 * dpr, 0); tcx.lineTo(x + 4 * dpr, 0); tcx.lineTo(x + 4 * dpr, 3 * dpr); tcx.lineTo(x, 7 * dpr); tcx.lineTo(x - 4 * dpr, 3 * dpr); tcx.closePath(); tcx.fill();
+  /* Runde 16 (Prüfer r21: der Abspielkopf verdeckte die Abschnittsnummer): liegt der Kopf auf einer Nummer, steht die Nummer mit dunklem Rand davor */
+  for (var li = 0; li < tlLab.length; li++) {
+    var L = tlLab[li]; tcx.font = L.f; var tw = tcx.measureText(L.t).width;
+    if (x + 5 * dpr < L.x - 2 * dpr || x - 5 * dpr > L.x + tw + 2 * dpr) continue;
+    tcx.textBaseline = 'top'; tcx.textAlign = 'left'; tcx.lineJoin = 'round'; tcx.lineWidth = 3 * dpr; tcx.strokeStyle = 'rgba(14,9,22,.92)';
+    tcx.strokeText(L.t, L.x, L.y); tcx.fillStyle = L.col; tcx.fillText(L.t, L.x, L.y);
+  }
 }
 var drag = false;
 function tlSeek(e) { if (S.demo) return; var r = tl.getBoundingClientRect(); v.currentTime = clamp((e.clientX - r.left) / r.width * (v.duration || 0), 0, v.duration || 0); dirty(); updateUI(); }
@@ -3552,7 +3561,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [47.4, 30], key: [88.5, 74], finger: [33.4, 67] }, T = { t1: [51, 17], t2: [80.5, 81.5], t3: [4, 50] };   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [39.2, 42], key: [50.9, 73.6], finger: [32.9, 72.2] }, T = { t1: [46, 29], t2: [55, 88.5], t3: [4, 50] };   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };

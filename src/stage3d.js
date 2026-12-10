@@ -323,7 +323,7 @@ vec3 scene(vec2 p){
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
   float dkA = (uScene > 1.5 && uScene < 2.5) ? 0.8 : (uScene > 0.5 && uScene < 1.5 ? 0.7 : 0.42);   /* Mondnacht: Himmel und Berge sichtbar (Spezifikation) */   /* Glut ist auf dem Referenzbild oben kaum dunkler */
-  dkA = mix(dkA, 0.8, uArtMix);   /* gemaltes Bild: oben nur leicht dunkler (Runde 6: etwas heller, Referenz Bühnenmitte etwa 27 von 255) */
+  dkA = mix(dkA, uScene > 3.5 ? 0.62 : (uScene > 2.5 ? 0.6 : 0.8), uArtMix);   /* Runde 16 (Prüfer r21: Teich #222636 statt #151520, Kristall #221744 statt #191732): beide Bühnen oben dunkler */   /* gemaltes Bild: oben nur leicht dunkler (Runde 6: etwas heller, Referenz Bühnenmitte etwa 27 von 255) */
   c *= dkA + (1.0 - dkA) * exp(-(1.0 - v) * 3.5);   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
   float lim = mix(0.5, 0.82, uArtMix);   /* der Mond darf auf dem Bild hell bleiben */
   c = mix(c, moonC * 1.06, moonK); lim = mix(lim, 0.96, moonK);
@@ -406,6 +406,16 @@ vec2 facet(vec2 p){
   }
   return vec2(d2 - d1, id);
 }
+/* Runde 16: wie facet, dazu z = Lage im Feld entlang einer zufälligen Lichtrichtung (jede Facette ist schräg angeschliffen) */
+vec3 facet3(vec2 p){
+  vec2 i = floor(p), f = fract(p), rel = vec2(0.0); float d1 = 9.0, d2 = 9.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = hash2(i + g), r = g + o - f; float d = length(r);
+    if (d < d1) { d2 = d1; d1 = d; id = hash(i + g + 5.0); rel = r; } else if (d < d2) d2 = d;
+  }
+  float an = id * 6.2832 + 0.7;
+  return vec3(d2 - d1, id, dot(rel, vec2(cos(an), sin(an))));
+}
 void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
   float r = vS.x * 0.2;                         /* Eckenradius 20 % der Breite */
@@ -430,24 +440,28 @@ void main(){
   float dk = blk > 0.5 ? 0.85 : 1.0;
   vec3 hot = mix(col, vec3(1.0), 0.38);           /* heißes Licht in der Notenfarbe (6.5.0 Runde 3: weniger weiß, Kern satt wie Referenz #F39B3E) */
   /* farbiges Glas: kräftig gesättigt, zur Mitte heller, durchscheinend */
-  vec3 g = mix(col * 0.7, col * 0.88, pow(cyl, 1.3)) * dk;   /* Runde 5: satt wie im Video; unter 1 bleiben, der Bloom legt das Leuchten drauf, sonst bleicht er die Farbe aus */   /* Runde 5: leuchtet wie eine Neonröhre, Mitte hell, Rand satt */
+  vec3 g = mix(col * 0.74, col * 0.9, pow(cyl, 1.3)) * dk;   /* Runde 5: satt wie im Video; unter 1 bleiben, der Bloom legt das Leuchten drauf, sonst bleicht er die Farbe aus */   /* Runde 5: leuchtet wie eine Neonröhre, Mitte hell, Rand satt */
   /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
-  float s = 0.0;
+  float s = 0.0, vein = 0.0;
   if (uStyle > 3.5) {
-    vec2 fc = facet(vec2(u * 1.7, yw * 0.85) + vec2(vInfo.w * 3.1, 0.0));
-    s = 0.75 * smoothstep(0.07, 0.0, fc.x) + 0.35 * fc.y;
-    g = mix(g, col * (0.7 + 0.6 * fc.y) * dk, 0.35);
+    vec3 fc = facet3(vec2(u * 2.0, yw * 1.15) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 16 (Prüfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schräg angeleuchtet, helle Kanten */
+    s = 0.3 * fc.y;
+    vec3 face = mix(col * 0.8, mix(col, vec3(1.0), 0.42), clamp(0.3 + 0.4 * fc.y + 0.75 * fc.z, 0.0, 1.0));
+    g = mix(g, face * dk, 0.75);
+    g = mix(g, mix(col, vec3(1.0), 0.5) * dk, 0.55 * smoothstep(0.06, 0.0, fc.x) * smoothstep(0.0, 0.25, cyl));
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
     s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.45 * pow(cyl, 2.0) + 0.3 * smoothstep(0.55, 0.85, w1) * cyl;   /* Runde 8 (Prüfer r12: Teich-Noten flach): runder Wasserkörper mit hellen Flecken */
+  } else if (uStyle > 1.5) {
+    /* Runde 16 (Prüfer r21, Referenz Thema 3: helle Adern #FA8BC9 auf #FA4897): Glut bekommt ihr eigenes Marmormuster, der Zweig war vorher hinter Mondnacht unerreichbar */
+    float fl = fbm(vec2(u * 2.2 + vInfo.w * 1.7, yw * 0.9 + uTime * 0.35));
+    vein = 0.55 * smoothstep(0.045, 0.0, abs(fl - 0.5)) * (0.4 + 0.6 * cyl);
+    s = 0.25 * pow(cyl, 2.0) + vein;
   } else if (uStyle > 0.5) {
     /* Runde 8 (Prüfer r12: Zopfmuster in Mondnacht): ruhiges Mondlicht, ein weiches Lichtband zieht langsam nach oben, feiner Glitzer */
     float band = exp(-pow((fract(yw * 0.3 + uTime * 0.22 + vInfo.w * 0.37) - 0.5) / 0.14, 2.0));
     s = 0.45 * pow(cyl, 2.5) + 0.55 * band * cyl;
     s += 0.7 * step(0.985, hash(floor(vP / 2.5) + floor(uTime * 4.0))) * cyl;
-  } else if (uStyle > 1.5) {
-    float fl = fbm(vec2(u * 3.0, yw * 1.3 + uTime * 1.6));
-    s = 1.0 * smoothstep(0.42, 0.8, fl * (0.6 + 0.5 * cyl));
   } else {
     float ph = yw * 2.2 - uTime * 1.4 + vInfo.w * 1.7;
     float x1 = 0.5 + 0.32 * sin(ph), x2 = 0.5 + 0.32 * sin(ph + 3.14159), x3 = 0.5 + 0.18 * sin(ph * 1.7 + 1.3);
@@ -456,14 +470,15 @@ void main(){
     s += 0.8 * step(0.982, hash(floor(vP / 2.5) + floor(uTime * 5.0))) * cyl;   /* funkelnde Lichtpunkte im Glas */
   }
   if (uStyle > 1.5 && uStyle < 2.5) s *= 0.55;   /* Glut: Marmor dezenter (Referenz) */
+  g = mix(g, mix(col, vec3(1.0), 0.42) * dk, vein * (uFx > 0.5 ? 1.0 : 0.5));   /* Glut: Adern heller und rosiger, nicht nur stärker gefärbt */
   s *= uFx > 0.5 ? 1.0 : 0.5;
   g += mix(col, vec3(1.0), 0.12) * s * 0.3 * dk;   /* Runde 5: Innenmuster nur noch als feines Schimmern in der Notenfarbe */
   /* Lichtkern: heller Faden in der Mitte */
   g += col * 0.1 * exp(-nx * nx * 9.0);
-  g = mix(g, mix(col, vec3(1.0), 0.72), 0.8 * exp(-nx * nx * 11.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Prüfer r15, Video): Kern heller und etwas breiter */
+  g = mix(g, mix(col, vec3(1.0), 0.5), (uStyle > 3.5 ? 0.3 : 0.62) * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 16 (Prüfer r21: Noten zu blass, #FEAA63 statt #F39B3E): Kern schmaler und weniger weiß */   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Prüfer r15, Video): Kern heller und etwas breiter */
   /* Runde 14 (Prüfer r19, Spezifikation 7.4): lange Noten mit langsam ziehenden Schlieren, Abstand etwa 15 bis 20 pt, Helligkeit 15 bis 20 % */
-  { float lg = smoothstep(vS.x * 1.3, vS.x * 2.6, vS.y), sw = sin(6.2832 * (vP.y / 17.0 + 0.35 * u) + 1.3 * noise(vec2(u * 1.4, vP.y / 30.0 + vInfo.w * 3.0)) - uTime * 1.1);
-    g *= 1.0 - lg * (0.08 - 0.08 * sw) * (0.6 + 0.4 * cyl); }
+  { float lg = smoothstep(vS.x * 1.3, vS.x * 2.6, vS.y), sw = sin(6.2832 * (vP.y / 17.0 + 0.2 * u) + 2.6 * noise(vec2(u * 1.6, vP.y / 26.0 + vInfo.w * 3.0)) - uTime * 1.1);
+    g = mix(g, mix(col, vec3(1.0), 0.38), lg * 0.3 * smoothstep(0.7, 0.98, sw) * (0.5 + 0.5 * cyl) * (uStyle > 3.5 ? 0.0 : 1.0)); }   /* Runde 16 (Prüfer r21: dunkle Schlieren wirken wie Kratzer): Schlieren hellen auf wie im Referenzbild */
   /* unten leuchtet die Note am stärksten (dort steht der Name) */
   float bot = exp(-yb / max(6.0, vS.x * 1.2));
   g = mix(g, mix(col, vec3(1.0), 0.32), bot * 0.55);

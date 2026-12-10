@@ -67,7 +67,8 @@
 #spbg{position:absolute;inset:0;background:url(start/splash.webp) center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}
 @keyframes spBgIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 #splash.sp-out #spbg{opacity:0}
-#splash.sp-out .sp-notes{opacity:0!important;transition:opacity .12s!important}   /* Runde 12 (Prüfer r17: Ladenoten lagen im Übergang über „Willkommen“): nur das Zeichen fliegt, die Noten sind sofort weg */
+#splash.sp-out .sp-notes{opacity:0!important;transition:opacity .12s!important}
+#splash .sp-notes.fin{opacity:0!important;transition:opacity .3s!important}   /* Runde 12 (Prüfer r17: Ladenoten lagen im Übergang über „Willkommen“): nur das Zeichen fliegt, die Noten sind sofort weg */
 #splash .sp-center{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 #splash.sp-loading .sp-center{transform:translateY(-22vh) scale(.62)}
 #splash.sp-loading .sp-load{top:34vh;bottom:auto;gap:12px}
@@ -1733,6 +1734,22 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
         /* kein harter Kern mehr (wirkte wie Draht); nur ein weicher Schein, der Rauch liegt im Hintergrundbild */
         g.globalAlpha = 0.05 * k; g.lineWidth = 18; g.beginPath(); g.moveTo(C[0][0], C[0][1]); g.bezierCurveTo(C[1][0], C[1][1], C[2][0], C[2][1], C[3][0], C[3][1]); g.stroke();
       });
+      /* Runde 16 (Prüfer r21: oben rechts hellstes Pixel #363286 statt #3566F9, unten blass #F3B963/#6FE1F5 statt #E3602B/#1279F8):
+         zwei durchgehende, satte Lichtbänder vom unteren Viertel bis an den oberen Rand, schmaler Kern mit weichem Schleier */
+      [{ c: [[0.24, 0.86], [-0.2, 0.66], [0.36, 0.32], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
+       { c: [[0.76, 0.86], [1.2, 0.66], [0.64, 0.32], [0.9, -0.01]], g: [[0, '18,121,248'], [0.45, '40,110,255'], [0.75, '53,102,249'], [1, '120,90,255']], ph: 2.1 }].forEach(function (R) {
+        var sw = Math.sin(t * 0.8 + R.ph) * W * 0.012, C = R.c.map(function (q, i) { return [q[0] * W + (i === 1 || i === 2 ? sw * (i === 1 ? 1 : -0.7) : 0), q[1] * H]; });
+        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); R.g.forEach(function (st) { gr.addColorStop(st[0], 'rgba(' + st[1] + ',1)'); });
+        g.strokeStyle = gr; g.lineCap = 'round';
+        var lk = d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading') ? 0.45 : 1;   /* im Ladebildschirm leiser, dort steht die Liste im Vordergrund */
+        /* seidig statt Draht: weicher Schleier, darin ein heller Kern und vier feine Begleitfäden, die sich langsam gegeneinander verschieben */
+        var dx = C[3][0] - C[0][0], dy = C[3][1] - C[0][1], Ln = Math.hypot(dx, dy) || 1, nx = -dy / Ln, ny = dx / Ln;
+        [[26, 0.1, 0], [11, 0.2, 0], [3.2, 0.42, 0], [1.4, 0.75, 0], [1, 0.32, -7], [1, 0.26, 6], [0.8, 0.2, -13], [0.8, 0.16, 12]].forEach(function (L, li) {
+          var o = L[2] ? L[2] * (1 + 0.35 * Math.sin(t * 1.1 + R.ph + li)) : 0, oo = [0, o * 1.6, o * 1.2, o * 0.4];
+          g.globalAlpha = L[1] * k * lk; g.lineWidth = L[0]; g.beginPath(); g.moveTo(C[0][0] + nx * oo[0], C[0][1] + ny * oo[0]);
+          g.bezierCurveTo(C[1][0] + nx * oo[1], C[1][1] + ny * oo[1], C[2][0] + nx * oo[2], C[2][1] + ny * oo[2], C[3][0] + nx * oo[3], C[3][1] + ny * oo[3]); g.stroke();
+        });
+      });
       g.globalAlpha = 1;
       /* 6.5.0 Runde 3: im Ladebildschirm keine Glut über der Klaviatur (lief als Lichtstreifen durch die Checkliste) */
       if (d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading')) return;
@@ -1853,6 +1870,8 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
     /* App ist bereit: Enthüllung zu Ende spielen lassen, dann zum Ziel (Kopfzeile der Startseite oder Einführung) */
     done: function (opt) {
       if (done || failed) return; done = true; if (warm) clearTimeout(showT); clearTimeout(guard); 
+      var spn = sp.querySelector('.sp-notes'); if (spn) spn.classList.add('fin');   /* Runde 16 (Prüfer r21: Ladenoten im ersten Übergangsbild über „Willkommen“): Noten verklingen schon, solange die volle Ladeliste stehen bleibt */
+
       window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
       opt = opt || {};
       var minT = RM ? 0 : warm ? 1100 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));
@@ -1869,6 +1888,7 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
     if (RM || !tm || !mk.getBoundingClientRect().width) { sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
     var a = mk.getBoundingClientRect(), b = tm.getBoundingClientRect();
     if (opt.before) opt.before();
+    var spn2 = sp.querySelector('.sp-notes'); if (spn2) spn2.style.visibility = 'hidden';
     sp.classList.add('sp-out');
     mk.style.transformOrigin = '0 0'; mk.style.transform = 'translate(' + (b.left - a.left) + 'px,' + (b.top - a.top) + 'px) scale(' + (b.width / a.width) + ')';
     if (tw) { var c = wd.getBoundingClientRect(), e2 = tw.getBoundingClientRect(); wd.style.transformOrigin = '0 0'; wd.style.transform = 'translate(' + (e2.left - c.left) + 'px,' + (e2.top - c.top) + 'px) scale(' + Math.min(1, e2.height / c.height) + ')'; }
