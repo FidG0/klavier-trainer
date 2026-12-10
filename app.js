@@ -1234,7 +1234,7 @@ function frame(dt) {
         var on = dtn <= 0.01, a0 = on ? 1 : clamp((1 - dtn / lead) * 1.6, 0, 1); a0 = a0 * a0 * (3 - 2 * a0); if (a0 < 0.04) return;   /* schneller voll lesbar */
         a0 = Math.min(1, a0 * 3) * (0.62 + 0.38 * a0);   /* Runde 9 (Prüfer r13: Vorschau-Name kaum lesbar). Runde 6 (Prüfer): ein vorgemerkter Name ist nie kaum sichtbar, er wird nur noch heller */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(kw * 0.6, 8, 12);   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
+        var fs = clamp(kw * 0.64, 8, 12);   /* Runde 13: Versalhöhe näher an 6 pt (Spezifikation) */   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
       var bwOf = function (b) { var w = Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 4), kw * 0.74); return b.bwMax ? Math.min(w, b.bwMax) : w; };
@@ -1259,8 +1259,9 @@ function frame(dt) {
         var bw = bwOf(b), fs = b.bwMax ? Math.min(b.fs, Math.max(7, bw / 1.3)) : b.fs, bhh = fs * 1.36, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
         var lw0 = KTStage3D.labelWidth(li, fs); if (lw0 + 4 > bw) { bw = Math.min(b.bwMax || kw * 0.98, kw * 0.98, lw0 + 5); if (lw0 + 4 > bw) fs = Math.max(7, fs * (bw - 4) / lw0); }   /* Runde 10 (Prüfer r14: "Gis" ragte aus der Plakette): Pille breiter, sonst Schrift kleiner */
         var row = keyTop - bhh - Math.max(5, kw * 0.35) - (b.blk ? bhh * 0.15 : 0) - b.lift * (bhh + 2);
-        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.92) * a0);
-        var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.37, fs, lc, a0, lc);
+        /* Runde 13 (Prüfer r18: Buchstabe 3,7:1; Spezifikation und Zuschnitt: helles Plättchen #FDFBF6 bzw. #FFD8DC, Buchstabe dunkel in Notenfarbe #B2855D / #7F4A5D): mindestens 4,5:1 */
+        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, mixc(col.rgb, [255, 255, 255], on ? 0.8 : 0.7), (on ? 1 : 0.92) * a0);
+        var lc = mixc(col.rgb, [58, 28, 40], 0.58); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.37, fs, lc, a0, lc);
       });
     }
     if (ST3.lvl >= 2) Object.keys(chords).forEach(function (ck) {
@@ -2467,6 +2468,7 @@ $('perfcopy').onclick = function () {
     var r = document.createRange(); r.selectNodeContents($('perftxt')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Text markiert: lange drücken und kopieren');
   });
 };
+var secSeen = -1;
 function tick(ts) {
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; nowS = ts / 1000;
   if (S.demo) { demoT = (ts / 1000) % DEMO_LEN; wake = 10; }
@@ -2475,6 +2477,7 @@ function tick(ts) {
     if (S.stepOn && S.stopAt != null && tt >= S.stopAt - 0.012) { v.pause(); seekDisp(S.stopAt + 0.015); S.stopAt = null; updateUI(); }
     else if (S.loopOn && S.A != null && S.B != null && S.B > S.A && v.currentTime >= S.B) { v.currentTime = S.A; armStop(); }
     $('tcur').textContent = fmt(v.currentTime); $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
+    if (SEC.length && !P.active) { var si = curSecIdx(); if (si >= 0 && si !== secSeen) { secSeen = si; updateSub(); } }   /* Runde 13 (Prüfer r18): "Teil x von y" und die Teilleiste laufen beim Spielen mit, nicht nur beim Anhalten */
     wake = 120;
   }
   pracTick(); metroTick(); practiceClock(dt);
@@ -3620,7 +3623,10 @@ function applyRM() {
 }
 function thPrev() {
   var k = $('sTheme').value === 'auto' ? themeKeyFor(S.demo ? '' : S.songId) : $('sTheme').value, T = KTT.THEMES[k]; if (!T) return;
-  $('thprev').innerHTML = '<i style="background:' + T.bg + '">Bühne</i><i style="background:' + T.L + '">Links</i><i style="background:' + T.R + '">Rechts</i><i style="background:' + (T.sp || T.ui) + '">Akzent</i>';
+  /* Runde 13 (Prüfer r18: Weiß auf Hellblau 2,1:1): Schrift dunkel auf hellen Feldern, hell auf dunklen, jeweils mindestens 4,5:1 */
+  var sw = function (c, lab) { var a = KTT.rgb(c).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }), L = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    return '<i style="background:' + c + (L > 0.2 ? ';color:#1A1230;text-shadow:none' : '') + '">' + lab + '</i>'; };
+  $('thprev').innerHTML = sw(T.bg, 'Bühne') + sw(T.L, 'Links') + sw(T.R, 'Rechts') + sw(T.sp || T.ui, 'Akzent');
 }
 function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; }
 function syncExtraUI() {

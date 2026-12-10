@@ -714,7 +714,7 @@ void main(){
   float topF = step(0.5, vON.z), frontF = step(0.5, -vON.y), side = 1.0 - topF - frontF;
   float ex = min(vQ.x, 1.0 - vQ.x);                                 /* Abstand zur Seitenkante 0..0,5 */
   if (blk < 0.5) {
-    vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.85, vQ.y));          /* Elfenbein #F4F1EC zu #D9D4CC */
+    vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.5, vQ.y));   /* Runde 13: Spezifikation hell bis zur Mitte (#F3E1D0, #F1E2D2), erst vorn dunkler (#DFD0C3) */          /* Elfenbein #F4F1EC zu #D9D4CC */
     top *= 0.94 + 0.06 * smoothstep(0.0, 0.12, ex);                 /* weiche Kanten */
     top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
     vec3 front = mix(vec3(0.6, 0.41, 0.35), vec3(0.89, 0.85, 0.81), smoothstep(0.55, 1.0, vQ.z)), sd = uW2 * 0.6;   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
@@ -826,7 +826,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
-    c(u.uW0.value, [243, 225, 208]); c(u.uW1.value, [230, 216, 202]); c(u.uW2.value, [223, 208, 195]);   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
+    c(u.uW0.value, [244, 228, 212]); c(u.uW1.value, [241, 226, 210]); c(u.uW2.value, [223, 208, 195]);   /* Runde 13 (Prüfer r18: Weiß dumpf, gemessen #E4CDB8): Mitte genau #F1E2D2 wie Spezifikation */   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
     if (P.L) c(u.uLt.value, P.L); if (P.R) { const r = P.R; c(u.uRt.value, [r[0] * 0.55 + 230 * 0.45, r[1] * 0.55 + 204 * 0.45, r[2] * 0.55 + 255 * 0.45]); }
     c(u.uB0.value, [30, 28, 38]); c(u.uB1.value, [14, 13, 18]); c(u.uB2.value, [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
     u.uAct.value = act.uAct.value; u.uActCol.value = act.uActCol.value; u.uActN.value = act.uActN.value;

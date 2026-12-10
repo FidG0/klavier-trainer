@@ -23,7 +23,7 @@ const SCENES = { klassik: 0, mondnacht: 1, glut: 2, teich: 3, kristall: 4 };
 
 let R = null, scene, labelScene, cam, composer, bloomComposer, bloom, ok = false, W = 1, H = 1, PR = 1, atlasReady = false, lastT = 0;
 const M = {};                          /* Ebenen */
-const N = { note: 0, key: 0, grid: 0, label: 0, arc: 0, veil: 0 };
+const N = { note: 0, key: 0, grid: 0, label: 0, arc: 0, veil: 0, tail: 0 };
 const LW = new Float32Array(ATLAS.length);
 let hands = null;
 
@@ -147,13 +147,13 @@ vec3 artLive(vec2 p, vec3 c){
       sp.x += 0.9 * noise(sp * 0.6 + vec2(t * 0.02, 3.3)) - t * 0.012;
       float sk = fbm(sp), sk2 = fbm(sp * 1.9 + vec2(5.2, -t * 0.05));
       float wisp = smoothstep(0.4, 0.62, sk) * (0.5 + 0.5 * smoothstep(0.35, 0.65, sk2));   /* fbm streut nur um 0,47: enge Schwellen, sonst unsichtbar */
-      float side = 0.55 + 0.45 * smoothstep(0.15, 0.48, abs(p.x / max(1.0, uRes.x) - 0.5));
+      float sr = smoothstep(0.12, 0.45, abs(p.x / max(1.0, uRes.x) - 0.5)), side = 0.2 + 0.8 * sr;   /* Runde 13 (Prüfer r18, Referenz Thema 3): Rauch an beiden Rändern, die Mitte bleibt frei */
       float band = smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.5, 0.7, v));   /* Runde 12 (Prüfer r17: Bühne zu hell, Noten verschwinden vor der Linie): Rauch endet weit über der Linie */
-      c *= 1.0 - 0.3 * band;   /* zwischen den Schwaden dunkler, im Mittel so dunkel wie vorher (Referenz R 18 bis 41) */
-      c += mix(vec3(0.46, 0.09, 0.05), vec3(0.7, 0.2, 0.07), smoothstep(0.6, 0.85, sk2)) * wisp * side * band * 0.6;
+      c *= 1.0 - 0.3 * band - 0.3 * (1.0 - sr) * smoothstep(0.05, 0.2, v) * (1.0 - smoothstep(0.75, 0.92, v));   /* Mitte dunkler (Referenz R 18 bis 26) */
+      c += mix(vec3(0.46, 0.09, 0.05), vec3(0.7, 0.2, 0.07), smoothstep(0.6, 0.85, sk2)) * wisp * side * band * 0.75;
     }
     vec2 ep = vec2(p.x, p.y + t * 34.0); vec2 ec = floor(ep / 24.0); float eh = hash(ec);
-    if (eh > 0.9 && uFx > 0.5) { vec2 o = hash2(ec) * 24.0; o.x += sin(t * 1.3 + eh * 30.0) * 7.0;
+    if (eh > 0.85 && uFx > 0.5) { vec2 o = 4.0 + hash2(ec) * 16.0; o.x += sin(t * 1.3 + eh * 30.0) * 3.5;   /* Runde 13: mehr Glutpunkte, ganz in ihrer Zelle (sonst Kanten wie im Teich) */
       float dd = length((ep - ec * 24.0 - o) * vec2(1.0, 0.6)); c += mix(uL, vec3(1.0, 0.85, 0.45), 0.5) * 0.7 * smoothstep(1.8, 0.0, dd) * smoothstep(0.0, 0.6, v); }
   } else if (uScene > 0.5 && uScene < 1.5) {
     vec2 sc = floor(p / 9.0); float st = hash(sc + 4.0);
@@ -364,8 +364,8 @@ void main(){
         float lb = ((m > 0.5 && m < 2.5) || m > 3.5) ? 1.0 - smoothstep(0.26, 0.32, f) : 0.0;   /* D E G A H: schwarze Taste links */
         float bk = max(rb, lb) * smoothstep(0.36, 0.44, md);
         float fade = exp(-md * 2.6) * smoothstep(0.0, 0.04, md);
-        c += vec3(0.95, 0.88, 0.82) * 0.17 * (1.0 - seam * 0.8) * (1.0 - bk) * fade;
-        c *= 1.0 - 0.35 * bk * fade;
+        c += vec3(0.95, 0.88, 0.82) * 0.09 * (1.0 - seam * 0.8) * (1.0 - bk) * fade;   /* Runde 13 (Prüfer r18: Spiegelzone zeigt nur Tastenstreifen): halb so stark, die gespiegelten Noten und Lichter führen */
+        c *= 1.0 - 0.2 * bk * fade;
       }
     }
     /* leuchtende Lippe direkt unter der Klaviatur in den Farben der Trefferlinie */
@@ -757,6 +757,14 @@ void main(){
 
 /* ---------- Lichtsäulen über klingenden Tasten (wie auf den Bildern) ---------- */
 const VERT_BEAM = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
+/* Runde 13 (Prüfer r18, Referenzbild Thema 3: über jeder fallenden Note eine Lichtspur, etwa 50 pt, läuft nach oben aus) */
+const FRAG_TAIL = `
+varying vec2 vP; varying vec2 vS; varying vec4 vCol;
+void main(){
+  float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5), b = vP.y / max(1.0, vS.y);   /* b: 1 an der Note, 0 oben */
+  float a = (exp(-x * x * 5.0) * 0.7 + exp(-x * x * 40.0) * 0.5) * pow(b, 1.4) * vCol.a;
+  gl_FragColor = vec4(vCol.rgb * a, 0.0);
+}`;
 const FRAG_BEAM = `
 uniform float uTime;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol;   /* Farbe, Stärke */
@@ -849,6 +857,7 @@ function init(canvas) {
   const ul = Object.assign({ uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uScene: { value: 0 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3(), uLc: v3(), uRc: v3() }, act);
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
   layer('beam', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_BEAM, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.3, null, { blending: AdditiveBlending });
+  layer('tail', CAP.note, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_TAIL, { uPad: { value: 0 } }, 1.9, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 } }, 8.5, null, { blending: AdditiveBlending });
   layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, {}, 9, null, { blending: AdditiveBlending });
   M.act = act;
@@ -893,7 +902,7 @@ function badge(x, y, w, h, rgb, a) {
   r[j] = x - 3; r[j + 1] = y - 3; r[j + 2] = w + 6; r[j + 3] = h + 6;
   c[j] = rgb[0] / 255; c[j + 1] = rgb[1] / 255; c[j + 2] = rgb[2] / 255; c[j + 3] = a;
 }
-function begin() { N.badge = 0; N.note = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
+function begin() { N.badge = 0; N.note = 0; N.tail = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
 function grid(x, y, w, h, a) {
   if (N.grid >= CAP.grid) return;
   const i = N.grid++, A = M.grid.A, r = A.aRect.array; r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h; A.aA.array[i] = a;
@@ -904,6 +913,11 @@ function note(x, y, w, h, rgb, black, on, near, len, pat) {
   r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h;
   c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
   f[i * 4] = (black ? 1 : 0) + 2 * (pat || 0); f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len + (x * 0.0137) % 1;
+  if (!on && N.tail < CAP.note) {   /* Lichtspur über der Note, oben im Nebel unsichtbar */
+    const L = w * 3.6, fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = 0.42 * Math.min(1, Math.max(0, (y - fy) / L));
+    if (ta > 0.01) { T.aRect.array[k] = x - w * 0.2; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.4; T.aRect.array[k + 3] = L;
+      T.aCol.array[k] = rgb[0] / 255; T.aCol.array[k + 1] = rgb[1] / 255; T.aCol.array[k + 2] = rgb[2] / 255; T.aCol.array[k + 3] = ta * (black ? 0.85 : 1); N.tail++; }
+  }
 }
 /* Notenname: Index im Sammelbild, Mitte x, Grundlinie y, Schriftgröße, Füllfarbe, Deckkraft, Konturfarbe */
 function label(idx, cx, base, fs, rgb, a, out) {
@@ -1049,7 +1063,7 @@ function end(P) {
   upd(M.grid, N.grid, ['aRect', 'aA']);
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * 0.3 * COS : P.keyBot; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
   const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; nu.uFogY.value = P.fogY || 0;
-  upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']);
+  upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
   M.veil.u.uTime.value = P.time; upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
@@ -1096,7 +1110,7 @@ function end(P) {
   hands.end(P);
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2 && FL.bloom) {
-    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare];   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
+    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail];   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     hide.forEach((L) => { L.mesh.visible = false; });
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1;
     bloomComposer.render();
