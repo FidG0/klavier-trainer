@@ -424,7 +424,7 @@ void main(){
   if (uStyle > 3.5) { vec2 qa = abs(c) - hs; float bx = length(max(qa, 0.0)) + min(max(qa.x, qa.y), 0.0); d = max(bx, (abs(c.x) + abs(c.y) - (hs.x + hs.y - min(3.2, hs.x * 0.45))) * 0.7071); }   /* Runde 18 (Prüfer r24, Referenz Thema 5): Kristall mit abgeschrägten Ecken statt runder */
   /* Runde 18 (Prüfer r24, Referenzbilder 4 bis 7: Noten oben fast durchsichtig, unten hell; Teich-Note L 47 oben, 252 an der Unterkante): Lichtverlauf zur Unterkante */
   float ybv = vS.y - vP.y, ftL = max(34.0, min(vS.y * 0.5, 95.0));
-  float ft = (uStyle > 1.5 && uStyle < 2.5) ? 1.0 : mix(0.26, 1.0, exp(-max(0.0, ybv - 8.0) / ftL));
+  float ft = (uStyle > 1.5 && uStyle < 2.5) ? 1.0 : (uStyle > 3.5 ? mix(0.28, 1.0, 1.0 - smoothstep(80.0, 135.0, ybv)) * (0.84 + 0.16 * exp(-ybv / 30.0)) : mix(0.26, 1.0, exp(-max(0.0, ybv - 8.0) / ftL)));   /* Runde 19 (eigene Messung Referenz Thema 5: Kristall-Noten gleichmäßig Bernstein #9D5340 über rund 95 pt ab der Unterkante, erst darüber dunkel): Kristall mit hellem Plateau statt stetigem Abfall */
   float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, near = vInfo.z;
   vec3 col = vCol;
 #ifdef GLOW
@@ -451,14 +451,16 @@ void main(){
   /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
   float s = 0.0, vein = 0.0;
   if (uStyle > 3.5) {
-    vec3 fc = facet3(vec2(u * 1.0 + yw * 0.16, yw * 0.42) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 18 (Prüfer r24: Flächen 7 bis 15 pt wirkten wie Risse): 3 bis 4 Flächen je Note */   /* Runde 16 (Prüfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schräg angeleuchtet, helle Kanten */
-    /* Runde 17 (Prüfer r23: Zellen 4 bis 7 pt, alle gleich hell, wirkt wie Craquelé): große schräge Flächen wie im Referenzbild (etwa halbe bis ganze Notenbreite), jede Fläche eigene Helligkeit mit Verlauf, die Nähte glühen */
+    vec3 fc = facet3(vec2(u * 0.85 + yw * 0.06, yw * 0.6) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 19 (eigener Vergleich mit Referenz Thema 5: Flächen dort fast quadratisch, etwa 0,6 bis 0,8 Notenbreiten; Runde 18 hatte lange Streifen): Flächen etwa 0,6 Notenbreiten, kaum höher als breit (die Zellgröße im Bild ist etwa halb so groß wie der Rasterwert, daher 0,85) */   /* Runde 16 (Prüfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schräg angeleuchtet, helle Kanten */
     s = 0.3 * fc.y;
-    float sh = clamp(0.3 + 0.8 * (fc.y - 0.5) + 0.7 * fc.z, 0.0, 1.0), lo = smoothstep(0.0, vS.x * 2.5, yb);   /* lo: zur Unterkante hin heller wie im Bild */
-    vec3 face = mix(col * mix(0.5, 0.2, lo), mix(col, vec3(1.0), 0.12) * mix(0.95, 0.62, lo), pow(sh, 1.4));   /* Messung Referenz Thema 5: Notenkörper Median #8A4935 bis #A8573F, Flächen von dunklem Bernstein bis Orange */
+    float sh = clamp(0.35 + 0.75 * (fc.y - 0.5) + 0.6 * fc.z, 0.0, 1.0), lo = smoothstep(0.0, vS.x * 2.5, yb);   /* lo: zur Unterkante hin heller wie im Bild */
+    float eg = exp(-fc.x * 7.0);   /* Licht fängt sich an den Schnittkanten jeder Fläche */
+    vec3 face = col * mix(0.36, 1.0, pow(sh, 1.3)) * mix(1.12, 0.86, lo);   /* Runde 19: Flächen von dunklem bis hellem Bernstein, Median Referenz #9D5340 */
+    face = mix(face, mix(col, vec3(1.0), 0.15), eg * 0.32);
+    face += col * 0.38 * pow(abs(nx), 5.0);   /* die Glaskanten links und rechts leuchten wie im Bild */
     g = mix(g, face * dk, 0.95);
-    float sm = smoothstep(0.06, 0.0, fc.x), sg = smoothstep(0.3, 0.0, fc.x);
-    g = mix(g, mix(col, vec3(1.0), 0.42) * dk, (0.7 * sm + 0.35 * sg * sg) * smoothstep(0.0, 0.25, cyl));   /* Nähte als glühende Kanten mit weichem Hof statt harter Haarlinie */
+    float sm = smoothstep(0.05, 0.0, fc.x), sg = smoothstep(0.25, 0.0, fc.x);
+    g = mix(g, mix(col, vec3(1.0), 0.3) * dk, (0.75 * sm + 0.3 * sg * sg) * smoothstep(0.0, 0.2, cyl));   /* Runde 19: Nähte golden statt weißlich */   /* Nähte als glühende Kanten mit weichem Hof statt harter Haarlinie */
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
     s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.45 * pow(cyl, 2.0) + 0.3 * smoothstep(0.55, 0.85, w1) * cyl;   /* Runde 8 (Prüfer r12: Teich-Noten flach): runder Wasserkörper mit hellen Flecken */
@@ -516,7 +518,7 @@ void main(){
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
   float ftk = max(ft, on * 0.85);   /* klingend leuchtet die ganze Note */
-  g *= ftk; alpha *= mix(0.6, 1.0, ftk);
+  g *= ftk; alpha *= mix(uStyle > 3.5 ? 0.38 : 0.6, 1.0, ftk);   /* Runde 19: Kristall oben durchscheinend wie Referenz Thema 5 */
   if (ft < 0.999) g = mix(g, mix(col, vec3(1.0), 0.55), exp(-yb / 3.5) * 0.45 * (1.0 - on));   /* heller Kern 6 bis 8 pt an der Unterkante, dort steht der Name im Bild */
   if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone + (uStyle > 3.5 ? 0.1 : 0.34) * exp(-nx * nx * 12.0)) * (1.0 - fog) * (0.35 + 0.65 * smoothstep(2.0, 7.0, vP.y)) * max(ft, on);   /* Runde 18: Bloom folgt dem Lichtverlauf */   /* Runde 17: das obere Ende strahlt kaum in den Bloom, sonst füllt der Schein die Fuge zur Note darüber */   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
