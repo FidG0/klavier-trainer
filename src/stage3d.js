@@ -130,13 +130,16 @@ vec3 blossom(vec2 p, vec3 c){
   return c;
 }
 /* 6.5.0 Runde 5 (Video-Messlatte): gemaltes Bühnenbild je Thema, füllt die Bühne wie "cover"; im Querformat ein Streifen um den Horizont */
-vec3 artC(vec2 p){
+vec2 artUV(vec2 p){
   float sa = uRes.x / max(1.0, uKeyTop); vec2 uv;
   if (sa > uArtA) { float bh = uArtA / sa, cy = clamp(0.62, bh * 0.5, 1.0 - bh * 0.5); uv = vec2(p.x / max(1.0, uRes.x), cy - bh * 0.5 + p.y / max(1.0, uKeyTop) * bh); }
   else { float bw = sa / uArtA; uv = vec2(0.5 - bw * 0.5 + p.x / max(1.0, uRes.x) * bw, p.y / max(1.0, uKeyTop)); }
   /* Runde 10 (Prüfer r14, Video): Bühnenbild leicht unscharf wie mit Tiefenschärfe, damit die Deko nicht mit den Noten konkurriert */
-  return texture2D(uArt, uv, (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.0 : 0.7).rgb;
+  return uv;
 }
+vec3 artC(vec2 p){ return texture2D(uArt, artUV(p), (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.0 : 0.7).rgb; }
+/* Runde 20 (Prüfer r26, Referenz Thema 4: Seerosen leuchten von innen): Rosa im Bild erkennen und weich leuchten lassen */
+float lotus(vec3 a){ return smoothstep(0.04, 0.16, min(a.r, a.b) - a.g * 0.85) * smoothstep(0.25, 0.5, a.r); }
 /* was sich auf dem Bild bewegt: Glut steigt, Sterne funkeln, Blütenblätter fallen, Glühwürmchen, Ringwellen bei jedem Ton */
 vec3 artLive(vec2 p, vec3 c){
   float v = p.y / max(1.0, uKeyTop), t = uTime;
@@ -163,6 +166,8 @@ vec3 artLive(vec2 p, vec3 c){
     if (fh > 0.8 && uFx > 0.5) { vec2 o = hash2(fg) * 64.0; float d0 = length((fp - fg * 64.0 - o) * vec2(1.0, 1.8));
       c = mix(c, vec3(1.0, 0.68, 0.9) * 0.85, smoothstep(2.8, 1.4, d0) * 0.8); }
   } else if (uScene > 2.5 && uScene < 3.5) {
+    { vec3 sh = artC(p), bl = texture2D(uArt, artUV(p), 4.5).rgb; float lk = lotus(sh), lb = lotus(bl);
+      c += vec3(1.0, 0.55, 0.85) * (0.22 * lk + 0.3 * lb * lb) * uArtMix * (0.85 + 0.15 * sin(t * 0.9 + p.x * 0.01)); }   /* Seerosen glühen, ein weicher Schein liegt um sie */
     vec2 fc = floor(p / 44.0); float fh = hash(fc + 3.0);
     if (fh > 0.86 && uFx > 0.5) { vec2 o = 13.0 + hash2(fc) * 18.0 + vec2(sin(t * 0.7 + fh * 20.0), cos(t * 0.5 + fh * 9.0)) * 4.5;   /* Runde 12 (Prüfer r17: Kästen im Teich): Licht bleibt in seiner Zelle und läuft dort auf null aus */
       float dd = length(p - fc * 44.0 - o); c += mix(uSp, vec3(0.9, 1.0, 0.7), 0.5) * (0.5 + 0.5 * sin(t * 2.0 + fh * 50.0)) * (0.9 * smoothstep(2.2, 0.0, dd) + 0.25 * exp(-dd / 6.0) * (1.0 - smoothstep(6.0, 12.0, dd))); }
@@ -199,7 +204,7 @@ vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
-  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 * (1.0 - 0.6 * smoothstep(0.5, 0.9, v)) : 1.0;   /* Runde 12 (Referenz Thema 3 und Collage: zwischen den Noten fast dunkel bis an die Linie, R 35 bis 43; das Bild hatte dort R 162) */   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Prüfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
+  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 * (1.0 - 0.78 * smoothstep(0.5, 0.92, v)) : 1.0;   /* Runde 20 (Prüfer r26 und eigene Messung: 10 bis 50 pt über der Linie R 85 bis 120, Referenz Thema 3 R 67 bei 8 pt, 41 bei 20 pt, 37 bei 27 pt): Bild an der Linie noch dunkler */   /* Runde 12 (Referenz Thema 3 und Collage: zwischen den Noten fast dunkel bis an die Linie, R 35 bis 43; das Bild hatte dort R 162) */   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Prüfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
@@ -320,11 +325,11 @@ vec3 scene(vec2 p){
   /* Runde 15 (Prüfer r20: Mond flach, Helligkeit 170 bis 196; Referenz Thema 6: hell mit Lichthof): die Mondscheibe des Bildes wird nicht mit abgedunkelt */
   float moonK = (uScene > 0.5 && uScene < 1.5) ? smoothstep(0.6, 0.78, min(c.r, min(c.g, c.b))) * uArtMix : 0.0; vec3 moonC = c;
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
-  c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
+  { bool gl = uScene > 1.5 && uScene < 2.5; c += uUi * (0.06 + 0.10 * uEnergy) * (gl ? 0.55 : 1.0) * exp(-(1.0 - v) * (gl ? 34.0 : 9.0)); }   /* Runde 20: in Glut nur noch ein schmaler Saum (vorher etwa 50 pt hoch, brauner Dunst über die ganze Breite) */
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
   float dkA = (uScene > 1.5 && uScene < 2.5) ? 0.8 : (uScene > 0.5 && uScene < 1.5 ? 0.7 : 0.42);   /* Mondnacht: Himmel und Berge sichtbar (Spezifikation) */   /* Glut ist auf dem Referenzbild oben kaum dunkler */
   dkA = mix(dkA, uScene > 3.5 ? 0.62 : (uScene > 2.5 ? 0.6 : 0.8), uArtMix);   /* Runde 16 (Prüfer r21: Teich #222636 statt #151520, Kristall #221744 statt #191732): beide Bühnen oben dunkler */   /* gemaltes Bild: oben nur leicht dunkler (Runde 6: etwas heller, Referenz Bühnenmitte etwa 27 von 255) */
-  c *= (dkA + (1.0 - dkA) * exp(-(1.0 - v) * 3.5)) * ((uScene > 2.5 && uScene < 3.5) ? mix(1.0, 0.64, uArtMix) : 1.0);   /* Runde 17 (Prüfer r23, Referenz Thema 4: Teich unten #1A1927 statt #2B333E, oben #12121C statt #1C2031): ganze Teichbühne gut ein Drittel dunkler */   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
+  c *= (dkA + (1.0 - dkA) * exp(-(1.0 - v) * 3.5)) * ((uScene > 2.5 && uScene < 3.5) ? mix(1.0, 0.64, uArtMix) : 1.0) * ((uScene > 0.5 && uScene < 1.5) ? mix(1.0, 0.76, uArtMix) : 1.0);   /* Runde 20 (eigene Messung: Mondnacht-Grund Helligkeit 43, Referenz Thema 6 und 7: 29 bis 35): Mondnacht ein Viertel dunkler, der Mond bleibt */   /* Runde 17 (Prüfer r23, Referenz Thema 4: Teich unten #1A1927 statt #2B333E, oben #12121C statt #1C2031): ganze Teichbühne gut ein Drittel dunkler */   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
   float lim = mix(0.5, 0.82, uArtMix);   /* der Mond darf auf dem Bild hell bleiben */
   c = mix(c, moonC * 1.06, moonK); lim = mix(lim, 0.96, moonK);
   float mx = max(c.r, max(c.g, c.b)); if (mx > lim) c *= lim / mx;   /* begrenzen, ohne die Farbe auszubleichen */
@@ -455,7 +460,8 @@ void main(){
     s = 0.3 * fc.y;
     float sh = clamp(0.35 + 0.75 * (fc.y - 0.5) + 0.6 * fc.z, 0.0, 1.0), lo = smoothstep(0.0, vS.x * 2.5, yb);   /* lo: zur Unterkante hin heller wie im Bild */
     float eg = exp(-fc.x * 7.0);   /* Licht fängt sich an den Schnittkanten jeder Fläche */
-    vec3 face = col * mix(0.34, 0.94, pow(sh, 1.3)) * mix(1.12, 0.86, lo);   /* Runde 19: Flächen von dunklem bis hellem Bernstein, Median Referenz #9D5340 */
+    vec3 face = col * mix(0.34, 0.94, pow(sh, 1.3)) * mix(1.12, 0.86, lo);
+    face = mix(face, col * 1.08, smoothstep(0.72, 0.95, sh) * 0.7);   /* Runde 20 (Prüfer r26: Referenz-Flächen bis #F68A4A, App höchstens #AF6744): einzelne Flächen leuchten fast in voller Notenfarbe */   /* Runde 19: Flächen von dunklem bis hellem Bernstein, Median Referenz #9D5340 */
     face = mix(face, mix(col, vec3(1.0), 0.15), eg * 0.32);
     face += col * 0.38 * pow(abs(nx), 5.0);   /* die Glaskanten links und rechts leuchten wie im Bild */
     g = mix(g, face * dk, 0.95);
@@ -518,7 +524,7 @@ void main(){
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
   float ftk = max(ft, on * 0.85);   /* klingend leuchtet die ganze Note */
-  if (uStyle > 3.5) { g *= ftk; alpha *= mix(0.38, 1.0, ftk); } else { g *= mix(0.45, 1.0, ftk); alpha *= mix(0.3, 1.0, ftk); }   /* Runde 19: Kristall oben durchscheinend wie Referenz Thema 5; Prüfer r25: lange Mondnacht-Noten oben bräunlich #794D3C, wirken nicht wie Glas: oben mehr Durchsicht statt dunkler Farbe */
+  if (uStyle > 3.5) { float kq = smoothstep(0.42, 1.0, ftk); g *= mix(0.64, 1.0, kq); alpha *= mix(0.78, 1.0, kq); } else { g *= mix(0.82, 1.0, ftk); alpha *= mix(0.3, 1.0, ftk); float gl0 = dot(g, vec3(0.3, 0.59, 0.11)); g = max(vec3(0.0), gl0 + (g - gl0) * mix(1.3, 1.0, ftk)); }   /* Runde 20 (Prüfer r26: Kristall oben #351F1F, Regel nie unter 50 % verletzt, weil Farbe und Deckkraft doppelt abgesenkt wurden; Teich und Mondnacht oben grau, Sättigung 0,22): Kristall oben jetzt etwa halb so hell wie unten; die anderen Themen blenden oben über die Deckkraft aus und behalten ihre Farbe */   /* Runde 19: Kristall oben durchscheinend wie Referenz Thema 5; Prüfer r25: lange Mondnacht-Noten oben bräunlich #794D3C, wirken nicht wie Glas: oben mehr Durchsicht statt dunkler Farbe */
   if (ft < 0.999) g = mix(g, mix(col, vec3(1.0), 0.55), exp(-yb / 3.5) * 0.45 * (1.0 - on));   /* heller Kern 6 bis 8 pt an der Unterkante, dort steht der Name im Bild */
   if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone + (uStyle > 3.5 ? 0.1 : 0.34) * exp(-nx * nx * 12.0)) * (1.0 - fog) * (0.35 + 0.65 * smoothstep(2.0, 7.0, vP.y)) * max(ft, on);   /* Runde 18: Bloom folgt dem Lichtverlauf */   /* Runde 17: das obere Ende strahlt kaum in den Bloom, sonst füllt der Schein die Fuge zur Note darüber */   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;

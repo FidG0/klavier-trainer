@@ -27,10 +27,10 @@ function leuchtWerkstoff(o, arm) {
   m.toneMapped = false;
   const U = { uD: { value: new THREE.Color(o.dunkel) }, uM1: { value: new THREE.Color(o.f1) }, uM2: { value: new THREE.Color(o.f2) },
     uR: { value: new THREE.Color(o.rand) }, uX: { value: new THREE.Vector2(o.x0, o.x1) } };
-  const RR = UEBER.R || [8.0, 1.0, 20.0, 3.6];
+  const RR = UEBER.R || [8.0, 1.5, 18.0, 5.0], KS = UEBER.K || [0.86, 1.12];   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n' + sh.fragmentShader;
+    sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n#define KB0 ' + KS[0].toFixed(3) + '\n#define KSAT ' + KS[1].toFixed(3) + '\n' + sh.fragmentShader;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vArmY; varying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;')
@@ -45,8 +45,8 @@ function leuchtWerkstoff(o, arm) {
           float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
           vec3 mitte = mix(uM1, uM2, t);
           float fz = smoothstep(0.11, -0.035, vWP.z);   /* 1 an den Kuppen (zur Klaviatur hin), 0 am Handgelenk */
-          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (0.64 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(0.84, 1.14, fz);
-          kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, 1.35), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
+          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (KB0 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(0.84, 1.14, fz);
+          kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, KSAT), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 14.0) * 0.8);
           vec3 c = kern + rand * (pow(fr, RW0) * RK0 + pow(fr, RW1) * RK1);   /* Runde 19 (Prüfer r25: Hände in Einführung 1 etwa 30 % weicher als die Referenz): schmalerer Schein, hellere scharfe Lichtkante */
           c += mix(mitte, vec3(1.0, 0.97, 0.92), 0.3) * smoothstep(0.85, 1.3, licht) * 0.6 + mix(mitte, vec3(1.0, 0.96, 0.9), 0.5) * pow(fz, 8.0) * 0.55;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
@@ -257,8 +257,8 @@ export async function haende(ebene) {
   /* Hände */
   const [sr, sl] = await Promise.all([laden('hand3d.glb'), laden('hand3d.glb')]);
   const ROH = /roh/.test(location.search);
-  const FL = { dunkel: 0x8e3233, f1: 0xff7a2f, f2: 0xf0508a, rand: 0xffc862, x0: -0.2, x1: -0.02 };
-  const FR = { dunkel: 0x2b1668, f1: 0x2e5cf5, f2: 0x4a78ff, rand: 0x7fe0ff, x0: 0.2, x1: 0.02 };
+  const FL = Object.assign({ dunkel: 0xa85a36, f1: 0xffc254, f2: 0xffa070, rand: 0xfff0a0, x0: -0.2, x1: -0.02 }, UEBER.FL || {});
+  const FR = Object.assign({ dunkel: 0x26409a, f1: 0x3cb4ff, f2: 0x4a90ff, rand: 0xb0f6ff, x0: 0.2, x1: 0.02 }, UEBER.FR || {});
   const mR = ROH ? new THREE.MeshStandardMaterial({ color: 0x8899bb, side: THREE.DoubleSide }) : leuchtWerkstoff(FR);
   const mL = ROH ? new THREE.MeshStandardMaterial({ color: 0xbb9977, side: THREE.DoubleSide }) : leuchtWerkstoff(FL);
   const aR = ROH ? mR : leuchtWerkstoff(FR, true);
