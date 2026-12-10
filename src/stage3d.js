@@ -641,13 +641,14 @@ void main(){
   /* Runde 6 (Referenzbilder 2, 4, 5, 7): Flammen nur bei Glut und Klassik; Teich mit Wellenringen, Kristall und Mondnacht mit Funkeln */
   bool flames = uScene < 0.5 || (uScene > 1.5 && uScene < 2.5);
   bool glut = uScene > 1.5 && uScene < 2.5;
-  float boost = 0.0, wave = 0.0, rings = 0.0, blk = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0), rc = vec3(0.0);
+  float boost = 0.0, bn = 0.0, wave = 0.0, rings = 0.0, blk = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0), rc = vec3(0.0);
   float ylc = vS.y - uFz * 0.5;
   for (int j = 0; j < 16; j++) {
     if (j >= uActN) break;
     float dx = abs(vP.x - uAct[j].x);
     float w = exp(-pow(dx / max(1.0, uAct[j].y), 2.0)) * uAct[j].z;
     boost += w; bc += uActCol[j] * w;
+    bn += exp(-pow(dx / max(1.0, uAct[j].y * 0.5), 2.0)) * uAct[j].z;   /* Runde 15: schmale Glut nur über der eigenen Taste (die breite Glocke verschmolz benachbarte Töne zum Band) */
     if (uScene > 2.5 && uScene < 3.5) {   /* Teich: flache Ringe laufen auf der Linie nach außen */
       float kwj = uAct[j].y / 1.6; vec2 q = vec2(vP.x - uAct[j].x, (vP.y - ylc) * 2.3); float lq = length(q);
       for (int k = 0; k < 3; k++) { float ph = fract(uTime * 0.5 + float(k) / 3.0 + float(j) * 0.13), rr = kwj * (0.7 + 3.2 * ph);
@@ -665,7 +666,7 @@ void main(){
     /* Feuersaum über die ganze Linie: links in der Farbe der linken Hand, rechts der rechten, mit flackernden Zungen */
     vec3 side = mix(uLc, uRc, smoothstep(0.32, 0.68, u));
     float gh = flames ? uGlowH * (1.0 + 0.7 * boost) * (0.5 + 1.25 * fl * fl) : uGlowH * (0.2 + 0.2 * boost) * (0.85 + 0.3 * fl);   /* ohne Flammen: schmaler Lichtsaum */
-    float bk = glut ? 0.22 + 0.78 * clamp(boost, 0.0, 1.0) : 1.0; gh *= bk;   /* Runde 15 (Prüfer r20, Referenz Thema 3: zwischen den Noten 4 pt über der Linie R 90 bis 158, 8 pt R 60 bis 100; App R 255 über 20 pt): Glut brennt hoch nur an klingenden Tasten, dazwischen ein schmaler Saum */
+    float bk = glut ? 0.22 + 0.78 * clamp(bn, 0.0, 1.0) : 1.0; gh *= bk;   /* Runde 15 (Prüfer r20, Referenz Thema 3: zwischen den Noten 4 pt über der Linie R 90 bis 158, 8 pt R 60 bis 100; App R 255 über 20 pt): Glut brennt hoch nur an klingenden Tasten, dazwischen ein schmaler Saum */
     float h = (yb - vP.y) / max(1.0, gh);
     float g = clamp(1.0 - h, 0.0, 1.0); g = g * g;
     vec3 gc = mix(mix(uUi, side, 0.75), bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
@@ -688,12 +689,12 @@ void main(){
       c += mix(rc, vec3(rings), 0.5) * 1.6;   /* Ringe in Notenfarbe, aufgehellt */
     }
     if (uFx > 0.5 && flames) {
-      float d = yb - vP.y, Hf = glut ? uGlowH * (0.2 + 0.75 * clamp(boost, 0.0, 1.2)) : uGlowH * 0.85 * (1.0 + 0.35 * clamp(boost, 0.0, 1.5));
+      float d = yb - vP.y, Hf = glut ? uGlowH * (0.2 + 0.75 * clamp(bn, 0.0, 1.2)) : uGlowH * 0.85 * (1.0 + 0.35 * clamp(boost, 0.0, 1.5));
       float n = fbm(vec2(vP.x * 0.075, d * 0.05 - uTime * 2.1)) * 0.75 + 0.25 * noise(vec2(vP.x * 0.21 + 7.0, d * 0.11 - uTime * 3.3));
       float tongue = n - d / Hf * 0.85;
       float fl2 = smoothstep(0.02, 0.2, tongue);
       vec3 fcol = mix(side * vec3(0.9, 0.55, 0.6), mix(side, vec3(1.0, 0.9, 0.75), 0.35), exp(-d / 5.0));
-      float halo = exp(-d / (uGlowH * (glut ? 0.12 + 0.33 * clamp(boost, 0.0, 1.0) : 0.55))) * 0.52;   /* Prüfer Runde 1: Lichthof 12 bis 20 pt über der Linie deutlich heller */
+      float halo = exp(-d / (uGlowH * (glut ? 0.12 + 0.33 * clamp(bn, 0.0, 1.0) : 0.55))) * 0.52;   /* Prüfer Runde 1: Lichthof 12 bis 20 pt über der Linie deutlich heller */
       c = max(c, side * halo) + fcol * fl2 * (0.58 + 0.24 * fl);
       a = clamp(max(a, max(halo, fl2 * 0.95)), 0.0, 1.0);
     }
@@ -795,7 +796,7 @@ void main(){
   float ray = pow(abs(cos(an * 4.0)), 26.0) * (0.5 + 0.5 * pow(abs(cos(an * 2.0)), 6.0));
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
-  float qy = q.y + 0.16, hc = exp(-(q.x * q.x * 45.0 + qy * qy * 9.0)), hh = exp(-(q.x * q.x * 9.0 + qy * qy * 4.0));   /* Runde 14 (Prüfer r19: heller Hof 43 bis 60 pt statt 22 bis 30 pt): weißer Kern nur noch eine Tastenbreite, Hof etwa zwei Tastenbreiten in voller Notenfarbe */   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
+  float qy = q.y + 0.12, hc = exp(-(q.x * q.x * 70.0 + qy * qy * 20.0)), hh = exp(-(q.x * q.x * 9.0 + qy * qy * 4.0));   /* Runde 14 (Prüfer r19: heller Hof 43 bis 60 pt statt 22 bis 30 pt): weißer Kern nur noch eine Tastenbreite, Hof etwa zwei Tastenbreiten in voller Notenfarbe */   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
   vec3 col = mix(vCol.rgb, vec3(1.0), 0.1) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 3.0 + vCol.rgb * hh * 0.85;   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
@@ -882,7 +883,7 @@ function init(canvas) {
   const mixPass = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.15 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) { float mn = min(c.r, min(c.g, c.b)); c = mix(c / m, vec3(1.0), max(clamp((m - 1.5) * 0.3, 0.0, 0.35), smoothstep(1.25, 2.3, mn))); } gl_FragColor = vec4(c, 1.0); }'
+    fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) { float mn = min(c.r, min(c.g, c.b)); c = mix(c / m, vec3(1.0), max(clamp((m - 1.5) * 0.3, 0.0, 0.35), smoothstep(1.6, 2.8, mn))); } gl_FragColor = vec4(c, 1.0); }'
   }, 'tDiffuse');   /* Runde 15 (Prüfer r20: hellstes Pixel am Anschlag nur 255/186/213): wo alle drei Kanäle überlaufen (der weiße Kern), wird es echtes Weiß; satte Farben behalten ihren Ton */
   mixPass.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
   M.mix = mixPass;
