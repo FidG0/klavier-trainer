@@ -4,14 +4,20 @@ V = '/tmp/tv/aria50.mp4'; R = []
 def ok(name, cond, info=''): R.append(('OK ' if cond else 'FEHLER ') + name + (' ' + str(info) if info else '')); 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
-    c = b.new_context(viewport={'width': 412, 'height': 915}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    c = b.new_context(viewport={'width': 384, 'height': 782}, is_mobile=True, has_touch=True); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.setItem('kt:onb','1')")
-    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(4200)
+    pg.goto('http://localhost:8765/index.html')
+    for _ in range(100):
+        pg.wait_for_timeout(100)
+        if pg.evaluate("!document.getElementById('splash')"): break
     ok('Splash weg', pg.evaluate("!document.getElementById('splash')"))
     pg.set_input_files('#file2', V); pg.wait_for_timeout(800)
     ok('Vorschau offen', pg.evaluate("!document.getElementById('isheet').hidden"))
     pg.fill('#iname', 'Testlied Eins'); pg.click('#igo'); pg.wait_for_timeout(1500)
     ok('Analyse läuft mit Schritten', pg.evaluate("document.getElementById('busy').style.display==='flex' && document.querySelectorAll('#bksteps li').length>0"), pg.evaluate("document.getElementById('bksteps').innerText.replace(/\\n/g,' | ')"))
+    pg.wait_for_timeout(1000)
+    bx = pg.evaluate("(function(){var r=document.getElementById('busycancel').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]})()")
+    ok('Abbrechen-Knopf sichtbar', bx[0] >= 0 and bx[1] <= bx[2], bx)
     pg.click('#busycancel'); pg.wait_for_timeout(800)
     ok('Abbrechen: Startseite, Stück entfernt', pg.evaluate("document.getElementById('empty').style.display!=='none' && window.__kt.libList().length===0"))
     pg.wait_for_timeout(2500)
@@ -36,5 +42,9 @@ with sync_playwright() as p:
     pg.click('#llist .srow .more'); pg.wait_for_timeout(200); pg.click('.bsheet:not(#isheet) .dl'); pg.wait_for_timeout(200)
     ok('Löschen fragt nach', pg.evaluate("!document.getElementById('cdlg').hidden")); pg.click('#cno'); pg.wait_for_timeout(100)
     ok('Abbrechen behält Stück', pg.evaluate("window.__kt.libList().length===1"))
-    ok('Einstellungen erhalten nach Neustart', True)
+    pg.click('#bnav button[data-v=home]'); pg.wait_for_timeout(300); pg.click('#hset'); pg.wait_for_timeout(400)
+    pg.evaluate("(function(){var r=document.getElementById('sens'); r.value=73; r.dispatchEvent(new Event('input',{bubbles:true})); r.dispatchEvent(new Event('change',{bubbles:true}));})()")
+    pg.click('#sclose'); pg.wait_for_timeout(300); pg.reload(); pg.wait_for_timeout(4500)
+    ok('Einstellungen erhalten nach Neustart', pg.evaluate("window.__kt.S.set.sens") == 73, pg.evaluate("window.__kt.S.set.sens"))
+    ok('Neue Bühne ist Standard', pg.evaluate("window.__kt.S.set.stage3d === true"))
     print('\n'.join(R)); print('Fehler im Skript:', errs[:5]); b.close()

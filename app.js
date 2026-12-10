@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.3.0';
+var VERSION = '6.4.0';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
@@ -162,7 +162,8 @@ var S = {
 var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
-if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }   /* 3.6.1: echte Hand wieder als Standard */
+if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
+if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(S.set)); } catch (e) {} }
 function fmt(t, d) {
   if (t == null || isNaN(t)) return '-';
@@ -377,10 +378,12 @@ function scanVideo(buf) {
       busy(true, 'Video wird ausgelesen', 'Tastatur wird gesucht …', 0.1);
       var frames = [], i = 0;
       (function next() {
+        if (done) return;   /* abgebrochen: nicht weiterlaufen (sonst stört der alte Lauf einen neuen Import) */
         if (i >= 12) return calib();
-        seekTo(dur * (0.1 + 0.8 * i / 11)).then(function (ok) { if (ok) frames.push(grab()); i++; next(); });
+        seekTo(dur * (0.1 + 0.8 * i / 11)).then(function (ok) { if (done) return; if (ok) frames.push(grab()); i++; next(); });
       })();
       function calib() {
+        if (done) return;
         if (frames.length < 6) { fail(); return; }
         var cal = window.KTVideo.calibrate(frames);
         frames = null;
@@ -389,7 +392,7 @@ function scanVideo(buf) {
         var ex = window.__ex = new window.KTVideo.Extractor(cal), lastT = -1, lastProg = Date.now(), t0 = Date.now();
         busy(true, null, 'Fallende Noten werden gelesen …', 0.14);
         function onFrame(t) {
-          if (done) return;
+          if (done || gapping) return;   /* während des Nachlesens zählt nur fillGaps (sonst springt die Anzeige zurück) */
           if (t > lastT + 0.001) { var q0 = performance.now(), im = grab(), q1 = performance.now(); ex.add(t, im); var q2 = performance.now(); window.__perf = window.__perf || [0, 0, 0]; window.__perf[0] += q1 - q0; window.__perf[1] += q2 - q1; window.__perf[2]++; lastT = t; lastProg = Date.now(); (window.__scanT = window.__scanT || []).push(t); }
           var p = Math.min(1, t / dur), left = p > 0.05 ? Math.round((Date.now() - t0) / 1000 * (1 - p) / p) : null;
           busy(true, null, 'Fallende Noten werden gelesen: ' + Math.round(p * 100) + '%' + (left != null && left > 3 ? ' (noch etwa ' + left + ' s)' : ''), 0.14 + 0.78 * p);
@@ -415,8 +418,9 @@ function scanVideo(buf) {
           }, 30);
         }
         /* Lücken (Ruckler beim schnellen Abspielen) gezielt nachholen */
+        var gapping = false;
         function fillGaps() {
-          if (done) return;
+          if (done || gapping) return; gapping = true;   /* nur ein Nachlesen gleichzeitig */
           var T = (window.__scanT || []).slice().sort(function (p, q) { return p - q; }), want = [], prev = 0;
           T.concat([dur]).forEach(function (t) { if (t - prev > 0.34) for (var q = prev + 0.2; q < t - 0.1; q += 0.2) want.push(q); prev = t; });
           if (!want.length || want.length > 400) { finish(); return; }
@@ -425,10 +429,10 @@ function scanVideo(buf) {
           (function nx() {
             if (done) return;
             if (k >= want.length) { finish(); return; }
-            seekTo(want[k]).then(function (ok) { if (ok) { ex.add(vid.currentTime, grab()); } k++; nx(); });
+            seekTo(want[k]).then(function (ok) { if (done) return; if (ok) { ex.add(vid.currentTime, grab()); } k++; nx(); });
           })();
         }
-        vid.onended = fillGaps;
+        vid.onended = function () { if (!gapping) fillGaps(); };
         seekTo(0).then(function () {
           vid.playbackRate = 4;
           var pr = vid.play(); if (pr && pr.catch) pr.catch(function () { fail(); });
@@ -440,7 +444,7 @@ function scanVideo(buf) {
           }
           var lastFrames = 0, lastVT = 0;
           timer = setInterval(function () {
-            if (done) return;
+            if (done || gapping) return;
             /* Tempo anpassen: genug Bilder pro Videosekunde, aber so schnell wie möglich */
             var nf = ex.frames - lastFrames, dv = vid.currentTime - lastVT; lastFrames = ex.frames; lastVT = vid.currentTime;
             if (dv > 0.2) { var fps = nf / dv; if (fps < 9 && vid.playbackRate > 1.5) vid.playbackRate = Math.max(1.5, vid.playbackRate * 0.75); else if (fps > 16 && vid.playbackRate < 8) vid.playbackRate = Math.min(8, vid.playbackRate * 1.25); }
@@ -1937,7 +1941,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     if (gh && gh.a > 0.02) {
       var gx = HXU(gh.X, hk), G3m = ST3.hm[hk + 'g'] || (ST3.hm[hk + 'g'] = [1, 0, 0, 1, 0, 0]);
       G3m[0] = a3; G3m[1] = b3; G3m[2] = c3m; G3m[3] = d3; G3m[4] = gx - a3 * HA[0] - c3m * HA[1]; G3m[5] = ty3 - b3 * HA[0] - d3 * HA[1];
-      KTStage3D.hand(hk + 'g', ST3.relax, G3m, { U: U3, col: col, key: col, alpha: gh.a * 0.14, skin: sk3, tint: 1, ghost: true, hullK: 3.2, ow: 1.1, rim: 0.25, fade: fd3 });
+      KTStage3D.hand(hk + 'g', ST3.relax, G3m, { U: U3, col: col, key: col, alpha: gh.a * 0.08, skin: sk3, tint: 1, ghost: true, hullK: 3.2, ow: 1.1, rim: 0.25, fade: fd3 });
     }
     return;
   }
@@ -2416,7 +2420,7 @@ function recStop() {
   var d = new Date(), name = 'Mikrotest-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2) + '.wav';
   var blob = new Blob([buf], { type: 'audio/wav' }), file = null; try { file = new File([blob], name, { type: 'audio/wav' }); } catch (e) {}
   /* nichts automatisch speichern: erst fragen, dann teilen */
-  var tE = $('toast'); clearTimeout(toastT); tE.innerHTML = 'Aufnahme fertig (' + Math.round(n / sr) + ' s). <button id="rsend">An Claude senden</button><button id="rdrop">Verwerfen</button>'; tE.style.display = 'block';
+  var tE = $('toast'); clearTimeout(toastT); tE.innerHTML = 'Aufnahme fertig (' + Math.round(n / sr) + ' s). <button id="rsend">Teilen</button><button id="rdrop">Verwerfen</button>'; tE.style.display = 'block';
   $('rdrop').onclick = function () { tE.style.display = 'none'; blob = null; };
   $('rsend').onclick = function () {
     tE.style.display = 'none';

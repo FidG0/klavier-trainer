@@ -1447,6 +1447,10 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 .top .ib{width:36px!important;height:36px!important}
 #fthumb{width:34px!important;height:34px!important}
 .onb-p[data-p="1"] .onb-txt h2{font-size:40px!important;font-weight:500!important;line-height:1.08!important}
+/* Import passt immer auf den Bildschirm: Live-Video der Auswertung aus, Inhalt scrollbar */
+#scanv{display:none!important}
+#busy{overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+#busy .box{min-height:100%;box-sizing:border-box;max-height:none!important}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
@@ -1617,7 +1621,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
     requestAnimationFrame(frame);
   }
   if (fxOn) try { spFx(); } catch (e) {}
-  var loader = null, shownAt = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1150);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
+  var loader = null, shownAt = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
   function showLoad() {
     if (failed || !sp.parentNode || sp.classList.contains('sp-out')) return;
     d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading'); shownAt = performance.now();
@@ -1657,7 +1661,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
       if (done || failed) return; done = true; if (warm) clearTimeout(showT); clearTimeout(guard); 
       window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
       opt = opt || {};
-      var minT = RM ? 0 : warm ? 1100 : 1150 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
+      var minT = RM ? 0 : warm ? 1100 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
       var skip = function () { wait = 0; };
       sp.addEventListener('pointerdown', skip, { once: true });
       setTimeout(function () { exit(opt); }, wait);
@@ -1868,7 +1872,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
   <div class="sgrp">
     <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
     <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
-    <div class="set"><label>Mikro-Test für Claude<small>Nimmt bis 90 s auf, was die App hört, und was sie erkannt hat. Danach teilen.</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
+    <div class="set"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
   </div>
 
   <h4 id="sg-ans"><span data-i="eye"></span>Ansicht</h4>

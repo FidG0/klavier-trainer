@@ -454,7 +454,7 @@ class RigHand {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPy = position.y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy; uniform vec3 uRimC; uniform float uRimK; uniform float uPr;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(normalize(vNormal).z), 2.0); totalEmissiveRadiance += uRimC * smoothstep(0.35, 0.75, fr) * uRimK * 0.8; }')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= 1.0 - smoothstep(0.03, 0.06, vPy);');
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= 1.0 - smoothstep(0.042, 0.058, vPy);');
     };
     /* Kontur: dieselbe Haut, nach außen geschoben, nur Rückseiten, dunkles Braun mit etwas Notenfarbe */
     const om = new MeshBasicMaterial({ color: 0x3a2622, side: BackSide, transparent: true, depthWrite: false });
@@ -659,8 +659,8 @@ export class Hands3D {
       const t = o.tint || 0, skin = C3([250, 214, 190]), nc = C3(o.col || [255, 255, 255]);
       const cool = Math.max(0, Math.min(1, ((o.col || [0, 0, 0])[2] - (o.col || [0, 0, 0])[0]) / 160)), ncl = nc.clone().lerp(new Color(1, 1, 1), 0.18 * (1 - cool));
       const pinkish = Math.max(0, Math.min(1, ((o.col || [0, 0, 0])[2] - (o.col || [0, 0, 0])[1]) / 90));   /* Pink braucht mehr Anteil, sonst wirkt es lachsfarben */
-      rg.mat.color.copy(C3([238, 186, 152])).lerp(ncl, o.ghost ? 0.5 : 0.27 + 0.4 * cool + 0.14 * pinkish * (1 - cool));
-      if (cool > 0.3) { const hsl = {}; rg.mat.color.getHSL(hsl); rg.mat.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.6 + 0.12), hsl.l); }   /* blaue Hände: Farbe statt Grau */   /* kühle Notenfarben brauchen mehr Anteil, sonst wird die Haut grau */   /* Ausgabe der Bühne ist ohne Umrechnung: Farben direkt, sonst wirken sie zu satt */   /* Hautton #E8C9A8 mit Farbstich der Notenfarbe (Masterprompt 9, Referenzbild) */
+      rg.mat.color.copy(C3([238, 186, 152])).lerp(ncl, o.ghost ? 0.5 : 0.27 + 0.22 * cool + 0.14 * pinkish * (1 - cool));
+      if (cool > 0.3) { const hsl = {}; rg.mat.color.getHSL(hsl); rg.mat.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.05), hsl.l); }   /* blaue Hände: Farbe statt Grau */   /* kühle Notenfarben brauchen mehr Anteil, sonst wird die Haut grau */   /* Ausgabe der Bühne ist ohne Umrechnung: Farben direkt, sonst wirken sie zu satt */   /* Hautton #E8C9A8 mit Farbstich der Notenfarbe (Masterprompt 9, Referenzbild) */
       rg.omat.color.copy(C3([92, 36, 18])).lerp(nc, 0.12); rg.omat.opacity = (o.alpha == null ? 1 : o.alpha) * (o.ghost ? 0 : 1); rg.ol.visible = !o.ghost;
       rg.U.uRimC.value.copy(nc).lerp(new Color(1, 1, 1), 0.35); rg.U.uRimK.value = (o.ghost ? 0.9 : 0.32) * (o.rim == null ? 1 : Math.max(0.4, o.rim));
       rg.mat.opacity = o.alpha == null ? 1 : o.alpha; rg.mat.depthWrite = !o.ghost; rg.mat.blending = o.ghost ? 2 : 1;
