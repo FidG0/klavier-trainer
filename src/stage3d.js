@@ -74,7 +74,7 @@ const addv = (V, a, b) => V.replace('varying vec2 vS;', 'varying vec2 vS; ' + a)
 
 /* ---------- Hintergrund-Szenen (Teil 9 des Plans): alles aus Code, höchstens 40 % hell, langsam bewegt ---------- */
 const FRAG_BG = `
-uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uScene, uEnergy, uFloor, uRefl;
+uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uScene, uEnergy, uFloor, uRefl, uKw, uC4;
 uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
 uniform sampler2D uArt; uniform float uArtMix, uArtA;
@@ -141,6 +141,16 @@ vec3 artC(vec2 p){
 vec3 artLive(vec2 p, vec3 c){
   float v = p.y / max(1.0, uKeyTop), t = uTime;
   if (uScene > 1.5 && uScene < 2.5) {
+    /* Runde 11 (Prüfer r16: Glut oben fast einfarbig; Referenzbild Thema 2: roter Rauch über die ganze Höhe): langsame Rauchschleier, an den Rändern dichter, unten frei für die Glut */
+    if (uFx > 0.5) {
+      vec2 sp = vec2(p.x * 0.0105, p.y * 0.0075 + t * 0.035);
+      sp.x += 0.9 * noise(sp * 0.6 + vec2(t * 0.02, 3.3)) - t * 0.012;
+      float sk = fbm(sp), sk2 = fbm(sp * 1.9 + vec2(5.2, -t * 0.05));
+      float wisp = smoothstep(0.4, 0.62, sk) * (0.5 + 0.5 * smoothstep(0.35, 0.65, sk2));   /* fbm streut nur um 0,47: enge Schwellen, sonst unsichtbar */
+      float side = 0.55 + 0.45 * smoothstep(0.15, 0.48, abs(p.x / max(1.0, uRes.x) - 0.5));
+      float band = smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.6, 0.88, v));
+      c += mix(vec3(0.46, 0.09, 0.05), vec3(0.75, 0.24, 0.08), smoothstep(0.6, 0.85, sk2)) * wisp * side * band * 0.85;
+    }
     vec2 ep = vec2(p.x, p.y + t * 34.0); vec2 ec = floor(ep / 24.0); float eh = hash(ec);
     if (eh > 0.9 && uFx > 0.5) { vec2 o = hash2(ec) * 24.0; o.x += sin(t * 1.3 + eh * 30.0) * 7.0;
       float dd = length((ep - ec * 24.0 - o) * vec2(1.0, 0.6)); c += mix(uL, vec3(1.0, 0.85, 0.45), 0.5) * 0.7 * smoothstep(1.8, 0.0, dd) * smoothstep(0.0, 0.6, v); }
@@ -340,6 +350,22 @@ void main(){
       vec3 ref = artC(vec2(p.x + wob, uKeyTop - 3.0 - d * 2.0));
       ref = 0.5 * ref + 0.25 * artC(vec2(p.x + wob - 5.0, uKeyTop - 3.0 - d * 2.0 - 6.0)) + 0.25 * artC(vec2(p.x + wob + 5.0, uKeyTop - 3.0 - d * 2.0 - 6.0));   /* weich gezeichnet */
       c = mix(c, c * 0.35 + ref * 0.75, exp(-d / 48.0) * 0.6 * uArtMix);
+    }
+    /* Runde 11 (Prüfer r16, Referenzbilder 1 bis 7: der Boden spiegelt die Klaviatur): weiße Tasten als weiche helle Streifen mit Fugen,
+       die schwarzen liegen hinten und erscheinen erst tiefer im Spiegelbild; läuft nach unten aus */
+    if (uKw > 1.0 && uFx > 0.5) {
+      float md = d / max(1.0, uKeyBot - uKeyTop);
+      if (md < 1.2) {
+        float wob2 = (noise(vec2(p.y * 0.08, uTime * 0.6)) - 0.5) * md * 3.0;
+        float wr = (p.x + wob2 - uC4) / uKw, f = fract(wr), m = mod(floor(wr), 7.0);
+        float seam = 1.0 - smoothstep(0.0, 0.07, min(f, 1.0 - f));
+        float rb = (m < 1.5 || (m > 2.5 && m < 5.5)) ? smoothstep(0.68, 0.74, f) : 0.0;   /* C D F G A: schwarze Taste rechts */
+        float lb = ((m > 0.5 && m < 2.5) || m > 3.5) ? 1.0 - smoothstep(0.26, 0.32, f) : 0.0;   /* D E G A H: schwarze Taste links */
+        float bk = max(rb, lb) * smoothstep(0.36, 0.44, md);
+        float fade = exp(-md * 2.6) * smoothstep(0.0, 0.04, md);
+        c += vec3(0.95, 0.88, 0.82) * 0.17 * (1.0 - seam * 0.8) * (1.0 - bk) * fade;
+        c *= 1.0 - 0.35 * bk * fade;
+      }
     }
     /* leuchtende Lippe direkt unter der Klaviatur in den Farben der Trefferlinie */
     vec3 lip = mix(uL, uR, smoothstep(0.35, 0.65, p.x / max(1.0, uRes.x)));
@@ -736,7 +762,8 @@ void main(){
   float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5), h = 1.0 - vP.y / max(1.0, vS.y);
   float core = exp(-x * x * 40.0), soft = exp(-x * x * 5.0);
   float fl = 0.85 + 0.15 * sin(uTime * 23.0 + vS.x) * sin(uTime * 7.0 + h * 9.0);
-  float a = (core * 0.85 + soft * 0.12) * pow(1.0 - h, 1.8) * vCol.a * fl;
+  float cw = smoothstep(0.3, 0.85, vCol.a);   /* Runde 11 (Prüfer r16: Fäden zwischen den Noten): der helle Kern gehört nur zum frischen Anschlag, danach bleibt eine weiche Säule */
+  float a = (core * 0.85 * cw + soft * 0.2) * pow(1.0 - h, 1.8) * vCol.a * fl;
   gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), core * 0.45) * a, 0.0);
 }`;
 /* ---------- Lichtstern an der Linie: 8 Strahlen und ein waagerechter Lichtstreif ---------- */
@@ -795,7 +822,7 @@ function init(canvas) {
 
   const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
   const v3 = () => ({ value: [0, 0, 0] });
-  const ub = Object.assign({ uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
+  const ub = Object.assign({ uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
     uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
@@ -1011,6 +1038,7 @@ function end(P) {
   setRect(M.bg, 0, 0, W, H);
   const lv = P.fx ? (P.fxl || 3) : 0;
   FL.part = P.part !== false; FL.veil = P.veil !== false; FL.refl = P.refl !== false; FL.bgm = P.bgm !== false && !P.rm; FL.bloom = P.bloom !== false; FL.rm = !!P.rm;
+  u.uKw.value = P.c4 != null ? P.kw : 0; u.uC4.value = P.c4 || 0;
   u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = lv >= 2 && FL.bgm ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uRefl.value = lv >= 3 && FL.refl ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
   u.uScene.value = SCENES[P.scene] || 0; u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
   artFor(P.scene, dt, u, P.art !== false);
@@ -1042,9 +1070,9 @@ function end(P) {
     for (let j = 0; j < na && lv >= 1; j++) {
       const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nb * 4;
       const hit = Math.exp(-age / 0.13);                 /* Blitz halbiert sich nach etwa 0,13 s */
-      const bh = P.keyTop * (0.28 + 0.22 * en) * (1 + 0.4 * hit), bw = P.kw * 1.6;
+      const bh = P.keyTop * (0.28 + 0.22 * en) * (0.55 + 0.45 * Math.max(0, 1 - age / 0.32)) * (1 + 0.4 * hit), bw = P.kw * 1.6;
       B.aRect.array[k] = a[0] - bw / 2; B.aRect.array[k + 1] = P.keyTop - bh; B.aRect.array[k + 2] = bw; B.aRect.array[k + 3] = bh;
-      B.aCol.array[k] = rgb[0] / 255; B.aCol.array[k + 1] = rgb[1] / 255; B.aCol.array[k + 2] = rgb[2] / 255; B.aCol.array[k + 3] = (0.45 + 0.55 * hit) * (lv >= 2 ? 1 : 0.6);
+      B.aCol.array[k] = rgb[0] / 255; B.aCol.array[k + 1] = rgb[1] / 255; B.aCol.array[k + 2] = rgb[2] / 255; B.aCol.array[k + 3] = (0.22 + 0.78 * Math.pow(Math.max(0, 1 - age / 0.32), 1.4)) * (lv >= 2 ? 1 : 0.6);   /* Runde 11: Lichtsäule etwa 300 ms (Spezifikation 9), klingende Töne halten nur einen weichen Schein */
       const fs = P.kw * (3.0 + 2.6 * hit);
       F.aRect.array[k] = a[0] - fs * 1.3; F.aRect.array[k + 1] = P.keyTop - P.fz * 0.5 - fs * 0.78; F.aRect.array[k + 2] = fs * 2.6; F.aRect.array[k + 3] = fs * 1.56;   /* 1,3-fach, passt zu q * 1.3 im Shader */
       F.aCol.array[k] = rgb[0] / 255; F.aCol.array[k + 1] = rgb[1] / 255; F.aCol.array[k + 2] = rgb[2] / 255; F.aCol.array[k + 3] = 0.95 + 0.9 * hit;   /* Runde 9: klingende Töne halten einen hellen Kontakt, der Anschlag blitzt stärker */

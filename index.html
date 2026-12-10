@@ -1275,8 +1275,9 @@ body.neon #fname{font-size:20px!important}
 #spmark .om-key{transform-box:fill-box;transform-origin:50% 100%;animation:omKey .3s cubic-bezier(.2,.8,.2,1) both}   /* Runde 6: Marke nach gut 0,5 s voll da (Spezifikation 420 bis 650 ms) */
 #spmark .om-k0{animation-delay:.02s}#spmark .om-k1{animation-delay:.06s}#spmark .om-k2{animation-delay:.10s}#spmark .om-k3{animation-delay:.14s}
 #spmark .om-ring ellipse{stroke-dasharray:100 100;animation:omRing .45s .05s cubic-bezier(.4,0,.2,1) both}
-#spmark .om-front{animation:omFade .25s .3s both}
-@keyframes omKey{from{transform:scaleY(.2);opacity:0}to{transform:none;opacity:1}}
+#spmark .om-front{animation:omFadeK .25s .3s both}
+@keyframes omKey{from{transform:scaleY(.62);opacity:.42}to{transform:none;opacity:1}}   /* Runde 11 (Prüfer r16: beim Kaltstart nach 0,5 s nur ein Bruchstück): alle vier Tasten sind sofort da und wachsen nur noch auf */
+@keyframes omFadeK{from{opacity:.42}to{opacity:1}}
 @keyframes omRing{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 @keyframes omFade{from{opacity:0}to{opacity:1}}
 #splash.sp-warm #spmark .om-key,#splash.sp-warm #spmark .om-ring ellipse,#splash.sp-warm #spmark .om-front{animation-duration:.01s!important;animation-delay:0s!important}
@@ -1575,7 +1576,7 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 #splash.sp-loading #spmark{width:180px!important}   /* Runde 9 (Prüfer r13, Zuschnitt Laden): Ring etwa 140 pt statt 218 pt, Logo etwa 70 pt */
 @media (orientation:portrait){#splash.sp-loading .sp-load{top:calc(52vh - 34px)!important}}   /* Runde 9: Ladetext näher an den Schriftzug wie in der Referenz */
 @media (orientation:portrait){#splash.sp-loading .sp-load{top:calc(52vh - 12px)!important}#splash.sp-loading .sp-center{transform:translateY(-12.2vh) scale(.82)!important}}   /* Runde 10 (Prüfer r15): ganzer Ladeblock gut 20 pt tiefer, unten blieben 140 pt leer (Mitte zwischen Messung in Punkten und in Prozent der Höhe) */
-body.calm .top,body.calm #secbar,body.calm #focus{opacity:.5!important}body.calm .trow,body.calm .trans,body.calm .row2,body.calm #tlw{opacity:.82!important}   /* Runde 10 (Prüfer r14: beim Spielen nur 2:1 Kontrast): nur Kopf und Handwahl treten zurück, Zeit und Steuerung bleiben lesbar */
+body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.calm .trow,body.calm .trans,body.calm .row2,body.calm #tlw{opacity:.82!important}   /* Runde 10 (Prüfer r14: beim Spielen nur 2:1 Kontrast): nur Kopf und Handwahl treten zurück, Zeit und Steuerung bleiben lesbar; Runde 11 (Prüfer r16: Untertitel 1,7:1): Kopf 74 % statt 50 % */
 #v-prog .vhead{padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:14px;min-height:44px}   /* Runde 8 (Prüfer r12): Titel auf gleicher Höhe wie bei Lieder */
 .onb-scene.onb-map{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important;mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important}   /* Runde 8: "Taste" lag im Auslauf und wirkte grau */
 .onb-p[data-p="0"] .onb-scene.has-art>img{transform:scale(1.15)!important;transform-origin:50% 0}   /* Runde 10 (Prüfer r14): Lichtlinie auf Seite 1 bei 315 statt 276 pt, Hände größer wie im Referenzbild */
@@ -1809,12 +1810,14 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.5!important}body.calm
     var n = countLoaded(), pc = d.getElementById('sppct'), bar = d.getElementById('spbar');
     var pace0 = shownAt ? Math.min(1, (performance.now() - shownAt) / PACE) : 0;
     d.getElementById('spmsg').textContent = (done && pace0 >= 1 ? 'App ist bereit' : 'App wird vorbereitet …') + (navigator.onLine === false ? ' (offline)' : '');
-    var real = n < NEED.length ? n / NEED.length * 0.7 : done ? 1 : /Spielumgebung/.test(msg) ? 0.92 : /Musikbibliothek/.test(msg) ? 0.85 : 0.78;
+    /* Runde 11 (Prüfer r16: 61 % ohne einen Haken): jeder Schritt hat seinen Anteil, ein Haken kommt, sobald die Anzeige sein Ende erreicht; Referenz: bei 78 % drei von vier */
+    var END = [0.5, 0.62, 0.78, 1];
+    var real = n < NEED.length ? n / NEED.length * END[0] : done ? 1 : /Spielumgebung/.test(msg) ? 0.9 : /Musikbibliothek/.test(msg) ? 0.7 : 0.56;
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
     pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
-    var at = Math.min(n < NEED.length ? 0 : done ? 4 : /Einstellungen/.test(msg) ? 1 : /Musikbibliothek/.test(msg) ? 2 : /Spielumgebung/.test(msg) ? 3 : 1, Math.floor(pace * 4.2));
+    var at = 0; while (at < 4 && shown >= END[at] - 1e-6) at++;
     d.getElementById('spsteps').innerHTML = ST.map(function (x, i) { return '<li class="' + (i < at ? 'ok' : i === at ? 'run' : '') + '"><i></i>' + x + (i === 0 && n < NEED.length ? ' (' + n + ' von ' + NEED.length + ')' : '') + '</li>'; }).join('');
     setTimeout(tickStat, 90);
   }

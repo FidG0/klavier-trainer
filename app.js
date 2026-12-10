@@ -1237,7 +1237,7 @@ function frame(dt) {
         var fs = clamp(kw * 0.6, 8, 12);   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
-      var bwOf = function (b) { return Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 4), kw * 0.8); };
+      var bwOf = function (b) { return Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 4), kw * 0.74); };   /* Runde 11 (Prüfer r16: Kreise an Nachbartasten stoßen fast aneinander): mit dunklem Ring höchstens 0,85 W */
       LB.sort(function (a, b) { return a.cx - b.cx; });
       LB.forEach(function (b, i) {
         var nb = [LB[i - 1], LB[i + 1]].filter(Boolean);
@@ -1434,7 +1434,7 @@ function frame(dt) {
   if (G3) {
     /* Werte für die neue Bühne: alles in festen Objekten, kein neuer Speicher pro Bild */
     var P3 = ST3.P, nA = 0;
-    P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
+    P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -1572,9 +1572,9 @@ var HKL = 4.7;
 /* wo auf einer Taste ein Finger landen darf (y von der Vorderkante): weiße vorn, schwarze auf ihrem vorderen Teil */
 function keyYR(p, i) {
   var w0 = HKL * 0.38;
-  if (isBlack[p]) return [w0 + 0.25, HAND.deep ? Math.max(w0 + 1.3, HKL - 0.4) : w0 + 0.8];
+  if (isBlack[p]) return [w0 + 0.25, HAND.deep ? Math.max(w0 + 1.3, HKL - 0.9) : w0 + 0.8];   /* Runde 11 (Prüfer r16: Mittelfinger endet genau auf der Hinterkante, Referenz 6 bis 25 pt davor): Kuppen weiter vorn */
   /* weiße Taste: vorn, oder (langer Finger, tiefer Stil) hinten zwischen den schwarzen Tasten (Referenz: Kuppen 0,5 bis 1,9 W vor der Hinterkante) */
-  if (HAND.deep && i >= 1 && i <= 3) return [0.3, Math.max(w0 + 1.2, HKL - 0.45)];
+  if (HAND.deep && i >= 1 && i <= 3) return [0.3, Math.max(w0 + 1.2, HKL - 1.0)];
   if (HAND.deep && i === 4) return [0.3, Math.max(w0 + 0.6, HKL - 1.5)];
   return [0.3, Math.max(0.6, w0 - 0.12)];
 }
