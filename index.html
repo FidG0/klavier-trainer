@@ -1798,7 +1798,7 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
     requestAnimationFrame(frame);
   }
   if (fxOn) try { spFx(); } catch (e) {}
-  var loader = null, shownAt = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
+  var loader = null, shownAt = 0, disp = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
   function showLoad() {
     if (failed || !sp.parentNode || sp.classList.contains('sp-out')) return;
     d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading'); shownAt = performance.now();
@@ -1814,6 +1814,7 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
     var END = [0.5, 0.62, 0.78, 1];
     var real = n < NEED.length ? n / NEED.length * END[0] : done ? 1 : /Spielumgebung/.test(msg) ? 0.9 : /Musikbibliothek/.test(msg) ? 0.7 : 0.56;
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
+    disp = shown < disp ? shown : Math.min(shown, disp + 0.08); shown = disp;   /* Runde 11: springt der Stand (letzte Datei da), läuft die Anzeige in etwa 0,6 s hoch und hakt jeden Schritt sichtbar ab */
     pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
@@ -1840,7 +1841,8 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
       if (done || failed) return; done = true; if (warm) clearTimeout(showT); clearTimeout(guard); 
       window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
       opt = opt || {};
-      var minT = RM ? 0 : warm ? 1100 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
+      var minT = RM ? 0 : warm ? 1100 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));
+      if (shownAt && !RM) wait = Math.max(wait, (1 - disp) / 0.08 * 90 + 450);   /* Ladeliste erst zu Ende abhaken lassen */   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
       var skip = function () { wait = 0; };
       sp.addEventListener('pointerdown', skip, { once: true });
       setTimeout(function () { exit(opt); }, wait);

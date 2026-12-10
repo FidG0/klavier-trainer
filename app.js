@@ -1237,7 +1237,8 @@ function frame(dt) {
         var fs = clamp(kw * 0.6, 8, 12);   /* Runde 5: Plättchen 0,78 Tastenbreiten, damit C, D, E nebeneinander Luft haben (Prüfer r8) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
-      var bwOf = function (b) { return Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 4), kw * 0.74); };   /* Runde 11 (Prüfer r16: Kreise an Nachbartasten stoßen fast aneinander): mit dunklem Ring höchstens 0,85 W */
+      var bwOf = function (b) { var w = Math.min(Math.max(b.fs * 1.3, KTStage3D.labelWidth(b.li, b.fs) + 4), kw * 0.74); return b.bwMax ? Math.min(w, b.bwMax) : w; };
+      var bwEff = function (b) { return Math.max(bwOf(b), Math.min(b.bwMax || kw * 0.98, kw * 0.98, KTStage3D.labelWidth(b.li, b.fs) + 5)) + 3.4; };   /* sichtbar: Pille plus dunkler Ring, breite Namen wie „Gis“ eingerechnet */   /* Runde 11 (Prüfer r16: Kreise an Nachbartasten stoßen fast aneinander): mit dunklem Ring höchstens 0,85 W */
       LB.sort(function (a, b) { return a.cx - b.cx; });
       LB.forEach(function (b, i) {
         var nb = [LB[i - 1], LB[i + 1]].filter(Boolean);
@@ -1249,11 +1250,14 @@ function frame(dt) {
         /* Name einer schwarzen Taste, der an einen weißen Nachbarn stößt, rückt eine Zeile höher */
         if (!b.blk) return;
         var nb = [LB[i - 1], LB[i + 1]].filter(function (o) { return o && !o.blk; });
-        if (nb.some(function (o) { return Math.abs(o.cx - b.cx) < (bwOf(b) + bwOf(o)) / 2 + 1.5; })) b.lift = 1;
+        if (nb.some(function (o) { return Math.abs(o.cx - b.cx) < (bwEff(b) + bwEff(o)) / 2 + 1.5; })) b.lift = 1;
       });
+      /* Runde 11 (Prüfer r16: „H C D E“ stoßen aneinander): Nachbarn in derselben Reihe behalten mindestens 1,5 pt Luft zwischen den Ringen, die Kreise werden dafür etwas schmaler */
+      var row0 = LB.filter(function (b) { return !b.lift; });
+      for (var rq = 1; rq < row0.length; rq++) { var ra = row0[rq - 1], rc = row0[rq], rd = rc.cx - ra.cx; if (rd < (bwEff(ra) + bwEff(rc)) / 2 + 1.5) { var mw = Math.max(7.5, rd - 4.9); ra.bwMax = Math.min(ra.bwMax || 99, mw); rc.bwMax = Math.min(rc.bwMax || 99, mw); } }
       LB.forEach(function (b) {
-        var fs = b.fs, bw = bwOf(b), bhh = fs * 1.36, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
-        var lw0 = KTStage3D.labelWidth(li, fs); if (lw0 + 4 > bw) { bw = Math.min(kw * 0.98, lw0 + 5); if (lw0 + 4 > bw) fs = Math.max(7, fs * (bw - 4) / lw0); }   /* Runde 10 (Prüfer r14: "Gis" ragte aus der Plakette): Pille breiter, sonst Schrift kleiner */
+        var bw = bwOf(b), fs = b.bwMax ? Math.min(b.fs, Math.max(7, bw / 1.3)) : b.fs, bhh = fs * 1.36, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */
+        var lw0 = KTStage3D.labelWidth(li, fs); if (lw0 + 4 > bw) { bw = Math.min(b.bwMax || kw * 0.98, kw * 0.98, lw0 + 5); if (lw0 + 4 > bw) fs = Math.max(7, fs * (bw - 4) / lw0); }   /* Runde 10 (Prüfer r14: "Gis" ragte aus der Plakette): Pille breiter, sonst Schrift kleiner */
         var row = keyTop - bhh - Math.max(5, kw * 0.35) - (b.blk ? bhh * 0.15 : 0) - b.lift * (bhh + 2);
         KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, on ? mixc(col.rgb, [255, 255, 255], 0.35) : col.rgb, (on ? 1 : 0.92) * a0);
         var lc = mixc(col.rgb, [88, 66, 78], on ? 0.62 : 0.55); KTStage3D.label(li, b.cx, row + bhh * 0.5 + fs * 0.37, fs, lc, a0, lc);
