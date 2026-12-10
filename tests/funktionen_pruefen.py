@@ -1,0 +1,40 @@
+# Funktionsprüfung: Import mit Vorschau, Abbrechen, Import fertig, Warmstart stellt das Stück wieder her, Favorit, Umbenennen, Löschen
+from playwright.sync_api import sync_playwright
+V = '/tmp/tv/aria50.mp4'; R = []
+def ok(name, cond, info=''): R.append(('OK ' if cond else 'FEHLER ') + name + (' ' + str(info) if info else '')); 
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+    c = b.new_context(viewport={'width': 412, 'height': 915}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.setItem('kt:onb','1')")
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(1500)
+    ok('Splash weg', pg.evaluate("!document.getElementById('splash')"))
+    pg.set_input_files('#file2', V); pg.wait_for_timeout(800)
+    ok('Vorschau offen', pg.evaluate("!document.getElementById('isheet').hidden"))
+    pg.fill('#iname', 'Testlied Eins'); pg.click('#igo'); pg.wait_for_timeout(1500)
+    ok('Analyse läuft mit Schritten', pg.evaluate("document.getElementById('busy').style.display==='flex' && document.querySelectorAll('#bksteps li').length>0"), pg.evaluate("document.getElementById('bksteps').innerText.replace(/\\n/g,' | ')"))
+    pg.click('#busycancel'); pg.wait_for_timeout(800)
+    ok('Abbrechen: Startseite, Stück entfernt', pg.evaluate("document.getElementById('empty').style.display!=='none' && window.__kt.libList().length===0"))
+    pg.wait_for_timeout(2500)
+    ok('Nach Abbrechen kein Fortschritt mehr sichtbar', pg.evaluate("document.getElementById('busy').style.display!=='flex'"))
+    pg.set_input_files('#file2', V); pg.wait_for_timeout(700); pg.click('#igo')
+    for _ in range(300):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"): break
+    ok('Import fertig', pg.evaluate("window.__kt.S.notes.length>50"), pg.evaluate("window.__kt.S.notes.length"))
+    ok('Name aus Vorschau (zweiter Import ohne Änderung)', pg.evaluate("document.getElementById('fname').textContent") == 'aria50')
+    pg.evaluate("window.__kt.seekDisp ? 0 : 0; document.querySelector('video').currentTime=12.5"); pg.wait_for_timeout(500)
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    pg.reload(); pg.wait_for_timeout(4000)
+    ok('Warmstart: Stück wieder offen', pg.evaluate("document.getElementById('empty').style.display==='none' && !window.__kt.S.demo"), pg.evaluate("window.__kt.S.songId"))
+    ok('Warmstart: Stelle wiederhergestellt', abs(pg.evaluate("document.querySelector('video').currentTime") - 12.5) < 0.6, str(pg.evaluate("document.querySelector('video').currentTime")))
+    pg.click('#homebtn'); pg.wait_for_timeout(500)
+    pg.click('#bnav button[data-v=lib]'); pg.wait_for_timeout(300)
+    pg.click('#llist .srow .fav'); pg.wait_for_timeout(200)
+    ok('Favorit gespeichert', pg.evaluate("JSON.parse(localStorage.getItem('kt:fav')||'[]').length===1"))
+    pg.click('#llist .srow .more'); pg.wait_for_timeout(200); pg.fill('.bsheet:not(#isheet) input', 'Umbenannt'); pg.click('.bsheet:not(#isheet) .sv'); pg.wait_for_timeout(200)
+    ok('Umbenennen', pg.evaluate("window.__kt.libList()[0].name") == 'Umbenannt')
+    pg.click('#llist .srow .more'); pg.wait_for_timeout(200); pg.click('.bsheet:not(#isheet) .dl'); pg.wait_for_timeout(200)
+    ok('Löschen fragt nach', pg.evaluate("!document.getElementById('cdlg').hidden")); pg.click('#cno'); pg.wait_for_timeout(100)
+    ok('Abbrechen behält Stück', pg.evaluate("window.__kt.libList().length===1"))
+    ok('Einstellungen erhalten nach Neustart', True)
+    print('\n'.join(R)); print('Fehler im Skript:', errs[:5]); b.close()

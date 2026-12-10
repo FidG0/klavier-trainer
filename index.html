@@ -3,18 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#15122B">
+<meta name="theme-color" content="#08070E">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Klavier">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preload" href="f-ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="f-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="f-outfit-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="f-corm-600i.woff2" as="font" type="font/woff2" crossorigin>
 <title>Klavier Trainer</title>
 <style>
+/* ===== RESONANCE: Start (muss vor allem anderen stehen, damit das Zeichen sofort da ist) ===== */
+#splash{position:fixed;inset:0;z-index:200;background:#08070E;color:#F5F0E8;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-family:'Outfit',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;transition:background-color .32s cubic-bezier(.2,.8,.2,1)}
+#splash .sp-aura{position:absolute;left:50%;top:44%;width:150vmin;height:150vmin;transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(closest-side,rgba(164,120,255,.20),rgba(120,80,220,.07) 46%,rgba(8,7,14,0) 72%);animation:spAura .9s ease-out both}
+#splash .sp-center{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:-6vh}
+#spmark{width:min(38vw,156px);height:auto;overflow:visible;animation:spMark .65s linear both;filter:drop-shadow(0 0 18px rgba(164,120,255,.28))}
+#spmark .rm-noteL,#spmark .rm-noteR,#spmark .sp-pulse,#spmark .sp-spk{transform-box:fill-box;transform-origin:50% 50%}
+#spmark .rm-noteL{animation:spFall .18s .12s cubic-bezier(.55,0,1,.7) both}
+#spmark .rm-noteR{animation:spFall .16s .15s cubic-bezier(.55,0,1,.7) both}
+#spmark .rm-lanes{animation:spLane .3s .1s ease-out both}
+#spmark .sp-pulse{opacity:0;animation:spPulse .24s .3s ease-out both}
+#spmark .sp-spk{opacity:0;animation:spSpark .38s ease-out both}
+#splash .sp-word{margin:22px 0 0;font:italic 600 clamp(40px,12vw,58px)/.98 'Cormorant',Georgia,serif;letter-spacing:-.4px;text-align:center;
+  background:linear-gradient(100deg,#F5F0E8 20%,#CEB8FF 80%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:spWord .25s .55s ease-out both}
+#splash .sp-word span{display:block}
+#splash .sp-sub{margin:14px 0 0;color:#A9A2BB;font-size:15px;letter-spacing:.2px;animation:spWord .25s .66s ease-out both}
+#splash .sp-load{position:absolute;left:0;right:0;bottom:calc(36px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;animation:spWord .3s ease-out both}
+#splash .sp-load[hidden],#splash .sp-err[hidden]{display:none}
+#spcv{width:min(82vw,340px);height:124px;display:block}
+#splash .sp-stat{display:flex;gap:10px;align-items:baseline;color:#A9A2BB;font-size:13.5px;min-height:20px}
+#splash .sp-stat b{color:#F5F0E8;font-weight:600;font-variant-numeric:tabular-nums}
+#splash .sp-bar{width:min(60vw,220px);height:3px;border-radius:2px;background:rgba(206,184,255,.12);overflow:hidden;position:relative}
+#splash .sp-bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:linear-gradient(90deg,#FFAC52,#A478FF,#43BAFF);transition:width .25s}
+#splash .sp-bar.ind i{width:36%;animation:spInd 1.3s ease-in-out infinite}
+#splash .sp-err{position:absolute;left:24px;right:24px;bottom:calc(32px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;text-align:center}
+#splash .sp-err h2{font:600 26px/1.15 'Cormorant',Georgia,serif;margin:0 0 6px}
+#splash .sp-err p{color:#A9A2BB;font-size:14px;margin:0 0 16px;word-break:break-word}
+#splash .sp-err button{width:100%;min-height:50px;border-radius:15px;font:600 15.5px 'Outfit',system-ui,sans-serif;margin-top:8px;border:1px solid rgba(206,184,255,.2);background:transparent;color:#F5F0E8}
+#splash .sp-err button.p{border:0;color:#fff;background:linear-gradient(180deg,#B28BFF,#8A5BF0);box-shadow:0 8px 26px rgba(140,90,240,.35)}
+#splash.sp-warm *{animation-delay:0s!important;animation-duration:.16s!important}
+#splash.sp-warm .sp-spk,#splash.sp-warm .sp-pulse{animation:none!important;opacity:0}
+#splash.sp-out{background-color:rgba(8,7,14,0);pointer-events:none}
+#splash.sp-out .sp-aura,#splash.sp-out .sp-sub,#splash.sp-out .sp-load{opacity:0;transition:opacity .2s}
+#splash.sp-out #spmark,#splash.sp-out .sp-word{transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s;filter:none}
+@keyframes spAura{from{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
+@keyframes spMark{0%{opacity:0}18%{opacity:.34}64%{opacity:.4}100%{opacity:1}}
+@keyframes spFall{from{opacity:0;transform:translateY(-44px) scaleY(1.25)}}
+@keyframes spLane{from{opacity:0}}
+@keyframes spPulse{0%{opacity:0;transform:scaleX(.08)}45%{opacity:.95}100%{opacity:0;transform:scaleX(1.12)}}
+@keyframes spSpark{0%{opacity:0;transform:translate(0,0)}18%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+@keyframes spWord{from{opacity:0;transform:translateY(8px)}}
+@keyframes spInd{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){#spmark .sp-spk,#spmark .sp-pulse{display:none}#spmark{filter:none}}
 @font-face{font-family:'Bodoni';src:url(f-display.woff2) format('woff2-variations');font-weight:400 900;font-display:swap}
 @font-face{font-family:'Schibsted';src:url(f-ui.woff2) format('woff2-variations');font-weight:400 900;font-display:swap}
 /* Schriften aus dem Masterprompt (Teil 9.3, frei unter Open Font License): Outfit für Bedienung und Zahlen, Cormorant Garamond für den Songtitel */
@@ -538,9 +584,504 @@ body.neon #tlw{background:transparent!important;box-shadow:none!important}
 body.neon #tl{height:38px}
 body.neon .seg button.on{box-shadow:inset 0 0 0 1.5px rgba(var(--acL),.9),0 0 18px rgba(var(--ac),.55)!important}
 body.neon #fthumb{width:46px;height:46px;flex:0 0 46px;border-radius:12px}
+/* ================= RESONANCE Midnight Edition: Design-Tokens und Komponenten =================
+   Zentrale Werte. Alte Variablennamen zeigen auf die neuen, damit das Skript weiter passt. */
+:root{
+  --bg:#08070E;--surface:#141121;--elev:#1D172C;--elev2:#272038;--pri:#A478FF;--pril:#CEB8FF;--pri-d:#7E4FE6;
+  --tx:#F5F0E8;--tx2:#A9A2BB;--tx3:#756D8A;--left:#FFAC52;--right:#43BAFF;--succ:#57D6A0;--err:#FF6078;--star:#FFD36A;
+  --stroke:rgba(206,184,255,.10);--stroke2:rgba(206,184,255,.18);--glass:rgba(20,17,33,.74);--glass2:rgba(29,23,44,.82);
+  --r-s:11px;--r-b:15px;--r-c:20px;--r-d:26px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;
+  --sh-1:0 10px 30px rgba(0,0,0,.38);--sh-2:0 18px 50px rgba(0,0,0,.5);--rim:inset 0 1px 0 rgba(255,255,255,.06);
+  --glow-pri:0 8px 28px rgba(140,90,240,.38);--shine:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%);
+  --ease:cubic-bezier(.2,.8,.2,1);--t-fast:.14s;--t-med:.24s;--t-slow:.36s;
+  --serif:'Cormorant','Bodoni',Georgia,serif;--sans:'Outfit','Schibsted',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  /* alte Namen */
+  --saal:var(--bg);--lack:var(--surface);--lack2:var(--elev);--lack3:var(--elev2);--elf:var(--tx);--elf2:#DCD4E8;--mut:var(--tx2);--mut2:var(--tx3);
+  --filz:var(--pri);--filz2:var(--pri-d);--mess:var(--star);--mess2:#C9A24A;--rh:var(--right);--lh:var(--left);--ok:var(--succ);--bad:var(--err);
+  --line:var(--stroke);--line2:var(--stroke2)
+}
+html,body{background:var(--bg);color:var(--tx);font-family:var(--sans)}
+.num,.trow,#tcur,#tdur,#ncur,#ntot{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--pril);outline-offset:2px;border-radius:inherit}
+body.rm *,body.rm *::before,body.rm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+
+/* Knöpfe: Haupt, Neben, Symbol */
+.key{min-height:52px;border-radius:var(--r-b);background:linear-gradient(180deg,#B48EFF,#8A58F2);color:#fff;font:600 16px/1 var(--sans);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(60,20,140,.35),var(--glow-pri);border:0;transition:transform var(--t-fast),box-shadow var(--t-fast),filter var(--t-fast)}
+.key:active{transform:translateY(1px) scale(.99);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 14px rgba(140,90,240,.3)}
+.key:disabled{filter:saturate(.3) brightness(.7);box-shadow:none}
+.key svg{width:20px;height:20px}
+.key.danger{background:linear-gradient(180deg,#FF7A8E,#E04862);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 24px rgba(224,72,98,.3)}
+.ghost{min-height:48px;border-radius:var(--r-b);border:1px solid var(--stroke2);background:rgba(206,184,255,.04);color:var(--tx);font:600 15px var(--sans);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ghost:active{background:rgba(206,184,255,.1)}
+.ghost svg{width:18px;height:18px}
+.ib{width:44px;height:44px;border-radius:var(--r-s);color:var(--tx)}
+.ib:active{background:rgba(206,184,255,.1)}
+.ib.on{background:rgba(164,120,255,.22);color:var(--pril);box-shadow:inset 0 0 0 1px rgba(206,184,255,.3)}
+.mini{background:rgba(206,184,255,.08);border:1px solid var(--stroke2);color:var(--tx);border-radius:var(--r-s);min-height:40px;padding:0 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
+.link{color:var(--tx2)}
+.sw{width:48px;height:28px;border-radius:14px;background:rgba(206,184,255,.14);box-shadow:inset 0 0 0 1px var(--stroke)}
+.sw::after{left:3px;top:3px;width:22px;height:22px;background:#E9E3F3}
+.sw.on{background:linear-gradient(180deg,#B48EFF,#8A58F2);box-shadow:0 0 14px rgba(164,120,255,.35)}.sw.on::after{transform:translateX(20px);background:#fff}
+select{background:var(--elev);border:1px solid var(--stroke2);border-radius:var(--r-s);color:var(--tx);padding:11px 36px 11px 12px;max-width:100%;-webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CEB8FF' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:18px}
+input[type=range]{accent-color:var(--pri)}
+.gcard{background:var(--glass);border:1px solid var(--stroke);border-radius:var(--r-c);box-shadow:var(--rim),var(--sh-1);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+
+/* ---------- Startseite ---------- */
+#empty{background:radial-gradient(120% 50% at 50% -10%,rgba(164,120,255,.16),rgba(164,120,255,0) 60%),radial-gradient(80% 40% at 100% 100%,rgba(67,186,255,.06),transparent 70%),var(--bg);overscroll-behavior:contain}
+.home{max-width:560px;padding:calc(10px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+.htop{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;min-height:52px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .rmark{width:34px;height:34px;flex:0 0 auto;overflow:visible}
+.wordmark{font:italic 600 25px/1 var(--serif);letter-spacing:-.2px;background:linear-gradient(100deg,var(--tx) 30%,var(--pril));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.hacts{display:flex;gap:2px}
+.hview[hidden]{display:none}
+.greet{margin:6px 0 12px;font:600 21px/1.25 var(--sans);color:var(--tx);letter-spacing:-.1px}
+.offl{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:var(--r-b);background:rgba(255,211,106,.08);border:1px solid rgba(255,211,106,.22);color:#F4E2B4;font-size:13px}
+.offl svg{width:18px;height:18px;flex:0 0 auto;margin-top:1px}
+#streak.pcard{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;padding:14px 16px;margin:0 0 14px;cursor:pointer;background:var(--glass)}
+.pcard .gring{width:58px;height:58px;grid-row:1/3}
+.gring .gb{fill:none;stroke:rgba(206,184,255,.14);stroke-width:5}
+.gring .gf{fill:none;stroke:url(#ringg);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .6s var(--ease)}
+.gring text{fill:var(--tx);font:700 16px var(--sans)}
+.gring .gok{fill:none;stroke:var(--succ);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.pcard .pc-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}
+.pcard .pc-t b{font-size:16px;font-weight:700}.pcard .pc-t span{font-size:12.5px;color:var(--tx2);white-space:nowrap}
+.pcard .week{display:flex;gap:5px;align-items:center}
+.pcard .wd{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--tx3);font-weight:600}
+.pcard .wd i{display:block;width:22px;height:6px;border-radius:3px;background:rgba(206,184,255,.13)}
+.pcard .wd.on i{background:linear-gradient(90deg,var(--left),var(--pri))}
+.pcard .wd.today{color:var(--pril)}.pcard .wd.today i{box-shadow:0 0 0 1.5px rgba(206,184,255,.5)}
+.pcard .pc-s{grid-column:1/3;display:flex;align-items:center;gap:10px;margin-top:6px;font-size:12.5px;color:var(--tx2)}
+.pcard .pc-s .pb{flex:1;height:5px;border-radius:3px;background:rgba(206,184,255,.12);overflow:hidden}
+.pcard .pc-s .pb i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--star),#FFAC52)}
+.pcard .pc-s b{color:var(--tx);font-weight:600}
+#welcome{margin:2px 0 16px}
+#welcome canvas{width:100%;height:190px;display:block;border-radius:var(--r-c);background:var(--surface);box-shadow:inset 0 0 0 1px var(--stroke)}
+#welcome h2{font:600 30px/1.1 var(--serif);margin:18px 0 8px}
+#welcome p{color:var(--tx2);margin:0;font-size:15px}
+/* Weiter-üben-Karte: kompakt, Vorschaubild läuft in die Karte aus */
+.hero{position:relative;display:block;min-height:176px;border-radius:var(--r-c);overflow:hidden;margin:0 0 14px;background:var(--surface);border:1px solid var(--stroke);
+  box-shadow:var(--sh-1),0 10px 40px rgba(var(--hg,164,120,255),.22);cursor:pointer}
+.hero .th{position:absolute;inset:0;aspect-ratio:auto;background:#0d0b1d center/cover no-repeat}
+.hero .th::after{content:'';position:absolute;inset:0;height:auto;background:linear-gradient(180deg,rgba(8,7,14,.05) 0%,rgba(8,7,14,.35) 40%,rgba(20,17,33,.96) 88%),linear-gradient(90deg,rgba(20,17,33,.55),rgba(20,17,33,0) 60%)}
+.hero::before{display:none}
+.hero .hb{position:absolute;left:0;right:0;bottom:0;padding:0 16px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end}
+.hero .hpill{position:absolute;left:12px;top:12px;font-size:11.5px;font-weight:600;color:var(--tx);padding:5px 9px;border-radius:999px;background:rgba(8,7,14,.55);border:1px solid var(--stroke2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero h3{margin:0;font:600 24px/1.08 var(--serif);grid-column:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hero .hsub{grid-column:1;margin:2px 0 0;font-size:13px;color:var(--tx2)}
+.hero .hprog{grid-column:1/3;height:4px;border-radius:2px;background:rgba(206,184,255,.14);margin-top:10px;overflow:hidden}
+.hero .hprog i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--left),var(--pri),var(--right))}
+.hero .hplay{grid-column:2;grid-row:1/3;width:54px;height:54px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(circle at 50% 35%,rgba(180,142,255,.95),rgba(126,79,230,.95));box-shadow:0 0 0 1px rgba(255,255,255,.25),0 0 0 6px rgba(164,120,255,.14),var(--glow-pri)}
+.hero .hplay svg{width:22px;height:22px;margin-left:3px}
+.hero .skeys,.hero .key{display:none}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.qt{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:0 12px;align-items:center;text-align:left;padding:12px 14px;min-height:64px;border-radius:var(--r-b);
+  background:var(--glass);border:1px solid var(--stroke);color:var(--tx);cursor:pointer;box-shadow:var(--rim);transition:transform var(--t-fast),background var(--t-fast)}
+.qt:active{transform:scale(.98);background:var(--glass2)}
+.qt .qi{grid-row:1/3;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(164,120,255,.14);color:var(--pril)}
+.qt .qi svg{width:20px;height:20px}
+.qt b{font-size:15px;font-weight:600}.qt small{font-size:12px;color:var(--tx2)}
+.qt.qadd .qi{background:linear-gradient(180deg,#B48EFF,#8A58F2);color:#fff;box-shadow:var(--glow-pri)}
+#addbig{position:static;transform:none;height:auto;padding:12px 14px;border-radius:var(--r-b);z-index:auto}
+#addbig:active{transform:scale(.98)}
+.shead{display:flex;align-items:baseline;justify-content:space-between;margin:4px 0 8px}
+.shead h4{margin:0;font:600 19px/1.2 var(--serif);color:var(--tx)}
+.shead button{background:none;border:0;color:var(--pril);font-weight:600;font-size:13.5px;padding:8px 0}
+.hint{color:var(--tx3);font-size:12.5px;margin:16px 2px 0}
+/* Listenzeile, wiederverwendet in Bibliothek und Startseite */
+.srow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:var(--r-b);cursor:pointer;position:relative}
+.srow+.srow{margin-top:2px}
+.srow:active{background:rgba(206,184,255,.05)}
+.srow .sth{width:64px;height:42px;border-radius:10px;background:#0d0b1d center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--stroke),0 4px 14px rgba(var(--hg,164,120,255),.18)}
+.srow .stx{min-width:0}
+.srow .stx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:600;line-height:1.25}
+.srow .stx small{display:block;font-size:12px;color:var(--tx2);margin-top:2px}
+.srow .sbar{height:3px;border-radius:2px;background:rgba(206,184,255,.12);margin-top:6px;overflow:hidden}
+.srow .sbar i{display:block;height:100%;background:linear-gradient(90deg,var(--left),var(--pri));border-radius:inherit}
+.srow .sact{display:flex;align-items:center;gap:0}
+.srow .sact button{width:40px;height:44px;border:0;background:none;color:var(--tx2);display:grid;place-items:center;border-radius:10px}
+.srow .sact button svg{width:20px;height:20px}
+.srow .sact .fav.on{color:#FF6B9A}.srow .sact .fav.on svg{fill:currentColor}
+.srow .sact .pl{color:var(--pril)}.srow .sact .pl svg{width:26px;height:26px}
+#recent{background:var(--glass);border:1px solid var(--stroke);border-radius:var(--r-c);padding:6px;margin:0 0 4px}
+#recent:empty{display:none}
+#recent .shead{padding:6px 8px 0}
+/* Bibliothek */
+.vhead{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.vhead h2{margin:0;font:600 30px/1.1 var(--serif)}
+.addsm{background:linear-gradient(180deg,#B48EFF,#8A58F2);color:#fff;box-shadow:var(--glow-pri);cursor:pointer}
+.search{display:flex;align-items:center;gap:8px;padding:0 12px;height:46px;border-radius:var(--r-b);background:var(--surface);border:1px solid var(--stroke2);margin:0 0 10px}
+.search svg{width:19px;height:19px;color:var(--tx3);flex:0 0 auto}
+.search input{flex:1;min-width:0;height:100%;border:0;background:transparent;outline:none;font-size:15px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--stroke2);background:transparent;color:var(--tx2);font-weight:600;font-size:13.5px}
+.chips button.on{background:rgba(164,120,255,.2);border-color:rgba(206,184,255,.45);color:var(--tx)}
+.ltools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+.sortl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2)}
+.sortl select{padding:8px 32px 8px 10px;font-size:13.5px}
+.vtog{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--stroke)}
+.vtog button{width:40px;height:36px;border:0;border-radius:9px;background:none;color:var(--tx2);display:grid;place-items:center}
+.vtog button svg{width:19px;height:19px}.vtog button.on{background:var(--elev2);color:var(--tx)}
+.llist.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.llist.grid .srow{grid-template-columns:1fr;padding:0;border-radius:var(--r-c);overflow:hidden;background:var(--glass);border:1px solid var(--stroke);align-items:stretch;margin:0}
+.llist.grid .srow .sth{width:100%;height:auto;aspect-ratio:16/10;border-radius:0}
+.llist.grid .srow .stx{padding:8px 10px 0}
+.llist.grid .srow .sact{padding:0 4px 4px;justify-content:space-between}
+.lempty{text-align:center;padding:40px 20px;color:var(--tx2)}
+.lempty b{display:block;color:var(--tx);font:600 22px/1.2 var(--serif);margin-bottom:6px}
+.lempty .key{margin-top:16px;display:inline-flex;width:auto;padding:0 22px}
+/* Fortschritt */
+.stgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.stc{padding:14px;border-radius:var(--r-b);background:var(--glass);border:1px solid var(--stroke)}
+.stc b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.stc span{font-size:12.5px;color:var(--tx2)}
+.pg-week{padding:16px;margin:0 0 12px}
+.pg-week h4,.pg-goal h4{margin:0 0 10px;font:600 18px var(--serif)}
+.pg-goal{padding:16px}
+.wbars{display:flex;gap:8px;align-items:flex-end;height:130px}
+.wbars .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.wbars .col i{display:block;width:100%;max-width:30px;border-radius:7px 7px 3px 3px;background:rgba(206,184,255,.16)}
+.wbars .col.on i{background:linear-gradient(180deg,var(--pril),var(--pri))}
+.wbars .col.today b{color:var(--pril)}
+.wbars em{font-style:normal;font-size:11px;color:var(--tx2);font-variant-numeric:tabular-nums}.wbars b{font-size:12px;color:var(--tx3)}
+.wgoal{display:flex;gap:6px;flex-wrap:wrap}
+.wgoal button{min-width:52px;height:40px;border-radius:12px;border:1px solid var(--stroke2);background:transparent;color:var(--tx);font-weight:600}
+.wgoal button.on{background:rgba(164,120,255,.22);border-color:rgba(206,184,255,.5)}
+.wsheet-note{color:var(--tx2);font-size:13.5px;margin:10px 0 0}
+/* untere Navigation */
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:22;display:flex;justify-content:center;gap:4px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(12,10,20,.82);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--stroke)}
+#bnav button{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--tx3);min-height:50px;padding:5px 0;border-radius:12px;font:600 11.5px var(--sans)}
+#bnav button svg{width:23px;height:23px}
+#bnav button.on{color:var(--pril)}
+#bnav button.on svg{filter:drop-shadow(0 0 8px rgba(164,120,255,.6))}
+body:not(.home-on) #bnav{display:none}
+.h-enter>*{animation:hIn .34s var(--ease) both}
+.h-enter>*:nth-child(2){animation-delay:.04s}.h-enter>*:nth-child(3){animation-delay:.08s}.h-enter>*:nth-child(4){animation-delay:.12s}.h-enter>*:nth-child(5){animation-delay:.16s}.h-enter>*:nth-child(n+6){animation-delay:.2s}
+@keyframes hIn{from{opacity:0;transform:translateY(10px)}}
+
+/* ---------- Einführung ---------- */
+#onb{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:radial-gradient(110% 60% at 50% 0%,rgba(164,120,255,.18),transparent 60%),var(--bg);
+  padding:calc(10px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom))}
+#onb[hidden]{display:none}
+.onb-top{display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 22px;min-height:44px;color:var(--tx2);font-size:13.5px;font-variant-numeric:tabular-nums}
+.onb-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}
+.onb-track::-webkit-scrollbar{display:none}
+.onb-p{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;padding:0 24px;max-width:560px;box-sizing:border-box;margin:0 auto;overflow-y:auto}
+.onb-p h2{font:600 clamp(30px,9vw,40px)/1.06 var(--serif);margin:22px 0 10px;text-align:center}
+.onb-p p{color:var(--tx2);font-size:15.5px;margin:0 auto;text-align:center;max-width:34ch}
+.onb-vis{position:relative;border-radius:var(--r-d);overflow:hidden;aspect-ratio:1/1;max-height:44vh;margin:0 auto;width:100%;max-width:440px;background:var(--surface);box-shadow:var(--sh-2),0 0 0 1px var(--stroke)}
+.onb-vis video,.onb-vis img{width:100%;height:100%;object-fit:cover;display:block}
+.onb-ann{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.onb-map .tag{position:absolute;padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:700;color:#fff;background:rgba(8,7,14,.72);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.onb-list{display:flex;flex-direction:column;gap:10px;max-width:440px;margin:0 auto;width:100%}
+.onb-list .ol{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:var(--r-c);background:var(--glass);border:1px solid var(--stroke)}
+.onb-list .ol>span{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:rgba(164,120,255,.14);color:var(--pril);flex:0 0 auto}
+.onb-list .ol svg{width:24px;height:24px}
+.onb-list b{display:block;font-size:15.5px}.onb-list small{color:var(--tx2);font-size:13px}
+.onb-badge{width:92px;height:92px;margin:0 auto;border-radius:28px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2A1E4A,var(--surface));box-shadow:0 0 0 1px var(--stroke2),0 0 40px rgba(164,120,255,.3)}
+.onb-badge .rmark{width:64px;height:64px}
+.lvl{display:flex;flex-direction:column;gap:8px;max-width:440px;margin:18px auto 0;width:100%}
+.lvl button{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-radius:var(--r-b);border:1px solid var(--stroke2);background:var(--glass);color:var(--tx)}
+.lvl button>span{color:var(--pril)}.lvl button>span svg{width:22px;height:22px}
+.lvl b{display:block;font-size:15px}.lvl small{color:var(--tx2);font-size:12.5px}
+.lvl i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--stroke2)}
+.lvl button.on{border-color:rgba(206,184,255,.6);background:rgba(164,120,255,.16);box-shadow:0 0 24px rgba(164,120,255,.2)}
+.lvl button.on i{background:var(--pri);box-shadow:inset 0 0 0 5px var(--pril)}
+.onb-bot{padding:12px 24px 0;max-width:560px;width:100%;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.dots{display:flex;justify-content:center;gap:8px}
+.dots i{width:7px;height:7px;border-radius:4px;background:rgba(206,184,255,.25);transition:width var(--t-med),background var(--t-med)}
+.dots i.on{width:22px;background:var(--pri)}
+.onb-btns{display:grid;grid-template-columns:1fr 1.5fr;gap:10px}
+.onb-btns[hidden]{display:none}
+.onb-go{width:100%;cursor:pointer}
+.onb-go[hidden],#onblater[hidden]{display:none}
+
+/* ---------- Bottom-Sheets, Dialoge ---------- */
+#sheet,#psheet,#wsheet,#xsheet,.bsheet{background:rgba(5,4,10,.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#sheet .p,#psheet .p,#wsheet .p,#xsheet .p,.bsheet .p{background:linear-gradient(180deg,#1A1529,#120F1D);border:1px solid var(--stroke);border-bottom:0;border-radius:var(--r-d) var(--r-d) 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+.bsheet{position:fixed;inset:0;z-index:45}
+.bsheet[hidden]{display:none}
+.bsheet .p{position:absolute;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;padding:6px 20px calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.grab{background:rgba(206,184,255,.25)}
+#sheet h3,#psheet h3,#wsheet h3,#xsheet h3,.bsheet h3{font:600 28px/1.1 var(--serif);margin:0}
+.iprev{position:relative;border-radius:var(--r-c);overflow:hidden;background:#000;aspect-ratio:16/9;box-shadow:0 0 0 1px var(--stroke)}
+.iprev video{width:100%;height:100%;object-fit:cover;display:block}
+.idur{position:absolute;right:10px;bottom:10px;padding:3px 8px;border-radius:8px;background:rgba(8,7,14,.7);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.ilab{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--tx2);font-weight:600}
+.ilab input{height:46px;border-radius:var(--r-s);border:1px solid var(--stroke2);background:var(--surface);padding:0 12px;font-size:16px;color:var(--tx);outline:none}
+.ilab input:focus{border-color:var(--pri)}
+.imeta{margin:0;color:var(--tx2);font-size:13px;font-variant-numeric:tabular-nums}
+.ihint{margin:0;color:var(--tx3);font-size:12.5px}
+#cdlg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(5,4,10,.66);padding:24px}
+#cdlg[hidden]{display:none}
+.cbox{width:min(380px,100%);padding:22px;border-radius:var(--r-d);background:linear-gradient(180deg,#1D172C,#141121);border:1px solid var(--stroke2);box-shadow:var(--sh-2)}
+.cbox h3{margin:0 0 6px;font:600 24px/1.15 var(--serif)}.cbox p{margin:0 0 18px;color:var(--tx2);font-size:14.5px}
+.cbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cbtns .key{min-height:48px}
+
+/* ---------- Import: Fortschritt ---------- */
+#busy{position:fixed;inset:0;z-index:50;background:radial-gradient(100% 50% at 50% 0%,rgba(164,120,255,.16),transparent 60%),var(--bg);align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom))}
+#busy .box{width:min(420px,100%)}
+.bk-kick{margin:0;color:var(--pril);font-size:13px;font-weight:600}
+#busy h3{margin:2px 0 16px;font:600 30px/1.1 var(--serif)}
+.bk-vis{display:grid;grid-template-columns:76px 36px 1fr;align-items:center;gap:8px;margin:0 0 18px}
+.bk-v{width:76px;height:76px;border-radius:20px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--stroke2);color:var(--tx)}
+.bk-v svg{width:34px;height:34px}
+.bk-arr{height:2px;background:linear-gradient(90deg,rgba(206,184,255,.1),var(--pri));position:relative}
+.bk-arr::after{content:'';position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--pri)}
+#bkcv{width:100%;height:92px;border-radius:20px;background:var(--surface);border:1px solid var(--stroke2)}
+.bksteps{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:2px}
+.bksteps li{display:flex;align-items:center;gap:12px;padding:8px 0;color:var(--tx3);font-size:14.5px}
+.bksteps li i{width:22px;height:22px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(206,184,255,.2)}
+.bksteps li.ok{color:var(--tx2)}.bksteps li.ok i{background:var(--pri);box-shadow:none}
+.bksteps li.ok i::after{content:'';width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.bksteps li.run{color:var(--tx);font-weight:600}
+.bksteps li.run i{box-shadow:inset 0 0 0 2px rgba(206,184,255,.18);border-top:2px solid var(--pril);animation:bkSpin .9s linear infinite}
+@keyframes bkSpin{to{transform:rotate(360deg)}}
+.bk-prog{display:flex;align-items:center;gap:12px}
+#busy #bar{flex:1;height:6px;border-radius:3px;background:rgba(206,184,255,.12);margin:0;overflow:hidden}
+#busy #barfill{background:linear-gradient(90deg,var(--left),var(--pri),var(--right));border-radius:inherit;box-shadow:0 0 12px rgba(164,120,255,.6)}
+#bkpct{font-variant-numeric:tabular-nums;font-size:14px;min-width:40px;text-align:right}
+#busytxt{margin-top:10px;color:var(--tx2);font-size:13px;min-height:18px;white-space:pre-line}
+#busycancel{width:100%;margin-top:22px}
+#busybtns{display:none;grid-template-columns:1fr;gap:8px;margin-top:16px}
+#busyerr{border-radius:var(--r-s);background:rgba(255,96,120,.08);border:1px solid rgba(255,96,120,.25);padding:10px;color:#FFC2CB}
+
+/* ---------- Einstellungen ---------- */
+#sheet .p{padding-top:6px}
+#sheet .shead{position:sticky;top:-6px;z-index:2;margin:0 -20px;padding:4px 14px 6px 20px;background:linear-gradient(180deg,#1A1529 80%,rgba(26,21,41,0));align-items:center}
+.scats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -20px 4px;padding:0 20px}
+.scats::-webkit-scrollbar{display:none}
+.scats a{flex:0 0 auto;padding:8px 12px;border-radius:999px;border:1px solid var(--stroke2);color:var(--tx2);font-size:13px;font-weight:600;text-decoration:none}
+#sheet h4{display:flex;align-items:center;gap:8px;margin:22px 0 8px;font:600 15px var(--sans);color:var(--pril);scroll-margin-top:60px}
+#sheet h4 svg{width:18px;height:18px}
+.sgrp{border-radius:var(--r-c);background:rgba(8,7,14,.35);border:1px solid var(--stroke);padding:2px 14px}
+.sgrp .set{border-bottom:1px solid var(--stroke);padding:12px 0;min-height:52px}
+.sgrp .set:last-child{border-bottom:0}
+.set.col{flex-direction:column;align-items:stretch;gap:8px}
+.set.col select,.set.col input[type=range]{width:100%;max-width:none}
+.set small{color:var(--tx2)}
+.thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:0 0 10px;box-shadow:inset 0 0 0 1px var(--stroke)}
+.thprev:empty{display:none}
+.thprev i{flex:1}
+
+/* ---------- Üben: drei Karten, Lernweg ---------- */
+.mcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0;background:none}
+.mcards button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 10px;border-radius:var(--r-b);border:1px solid var(--stroke2);background:var(--glass);color:var(--tx);min-height:112px}
+.mcards button>span{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(164,120,255,.14);color:var(--pril);margin-bottom:2px}
+.mcards button>span svg{width:19px;height:19px}
+.mcards b{font-size:15px;font-weight:700}.mcards small{font-size:11.5px;color:var(--tx2);line-height:1.3}
+.mcards button.on{border-color:rgba(206,184,255,.65);background:linear-gradient(180deg,rgba(164,120,255,.28),rgba(164,120,255,.1));box-shadow:0 0 24px rgba(164,120,255,.22)}
+.mcards button.on>span{background:var(--pri);color:#fff}
+#pstat{color:var(--tx2);font-weight:500}
+#pstat .flame{display:none}
+.pbar i{background:linear-gradient(90deg,var(--star),var(--left))}
+.prow::before{background:rgba(206,184,255,.16)!important}
+.prow.done::before{background:linear-gradient(180deg,var(--pri),rgba(164,120,255,.4))!important}
+.prow .node{background:var(--elev)!important;color:var(--tx2)!important;box-shadow:inset 0 0 0 1px var(--stroke2)!important;animation:none!important}
+.prow.done .node{background:linear-gradient(180deg,#B48EFF,#8A58F2)!important;color:#fff!important;box-shadow:0 0 14px rgba(164,120,255,.4)!important}
+.prow.cur .node{background:var(--tx)!important;color:var(--pri-d)!important;box-shadow:0 0 0 4px rgba(164,120,255,.28),0 0 18px rgba(164,120,255,.4)!important}
+.prow.cur .pt b{color:var(--pril)}
+.stp{background:rgba(206,184,255,.05)!important;box-shadow:inset 0 0 0 1px var(--stroke)!important}
+.stp.go{box-shadow:inset 0 0 0 2px var(--pri),0 0 14px rgba(164,120,255,.3)!important}
+.stp .st{color:var(--star)}
+
+/* ---------- Spielansicht ---------- */
+#app{gap:6px}
+.top{min-height:52px}
+#fthumb{border-radius:12px!important;box-shadow:0 0 0 1px var(--stroke2),0 6px 18px rgba(var(--hg,164,120,255),.3)}
+.ttl b{font:600 16px/1.2 var(--sans)}
+.seg{background:var(--surface);border:1px solid var(--stroke);border-radius:var(--r-b);padding:3px}
+.seg button{border-radius:12px;height:38px;color:var(--tx2)}
+.seg button.on{background:var(--elev2);color:var(--tx)}
+#secbar i::after{background:rgba(206,184,255,.16)}
+#secbar i.dn::after{background:linear-gradient(90deg,var(--pri),var(--pril))}
+#secbar i.cu::after{background:var(--tx);box-shadow:0 0 10px rgba(206,184,255,.8)}
+#tlw{background:var(--surface);border-radius:var(--r-s)}
+.sp{background:var(--surface);border:1px solid var(--stroke)}
+.sp button.on{background:rgba(164,120,255,.24);color:var(--tx)}
+.pill{background:var(--surface);border:1px solid var(--stroke);color:var(--tx)}
+.pill.on{background:rgba(164,120,255,.28);color:var(--tx);border-color:rgba(206,184,255,.45)}
+.rb.on{background:rgba(164,120,255,.26);color:var(--pril)}
+#toast{background:var(--glass2);border:1px solid var(--stroke2);color:var(--tx);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--sh-1)}
+#toast button{background:rgba(164,120,255,.25);color:var(--tx)}
+@media (min-width:700px){.qgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (orientation:landscape) and (max-height:520px){.onb-vis{max-height:52vh;aspect-ratio:16/10}.onb-p h2{margin:10px 0 6px}#welcome canvas{height:140px}}
+/* RESONANCE: alte Regeln mit höherer Gewichtung überschreiben */
+body .key,body.neon .key{background:linear-gradient(180deg,#B48EFF,#8A58F2);color:#fff;overflow:visible;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(60,20,140,.35),var(--glow-pri)}
+body .key:active,body.neon .key:active{transform:translateY(1px) scale(.99);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 14px rgba(140,90,240,.3)}
+body .key svg{color:inherit}.key.shine::after{display:none}
+body .key.danger,body.neon .key.danger{background:linear-gradient(180deg,#FF7A8E,#E04862);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 24px rgba(224,72,98,.3)}
+body #addbig,body.neon #addbig{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;height:auto!important;display:grid;
+  padding:12px 14px;border-radius:var(--r-b);background:var(--glass)!important;border:1px solid var(--stroke);box-shadow:var(--rim)!important;color:var(--tx);font-weight:400;z-index:auto}
+body #addbig svg{width:20px;height:20px}
+body.home-on #toast{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));font-size:14px;max-width:min(90vw,380px)}
+.wgoal button.on{color:var(--tx)!important;background:rgba(164,120,255,.28)!important}
+.stars{display:inline-flex;gap:1px}.stars i{display:block;width:13px;height:13px}.stars svg{width:100%;height:100%;display:block}
+.stars .on{color:var(--star);filter:drop-shadow(0 0 4px rgba(255,211,106,.45))}.stars .off{color:rgba(206,184,255,.2)}
+#abc svg{width:14px;height:14px;margin-left:3px;vertical-align:-2px}
+/* Leuchtkanten wie auf den Bildern: violette Kante, leiser Schein (nur Karten, nicht jede Fläche) */
+.gcard,.qt,#recent,.hero,.mcards button,.lvl button,.onb-list .ol,.stc,.sgrp,.llist.grid .srow{border-color:rgba(164,120,255,.30)!important;box-shadow:var(--rim),0 0 0 1px rgba(164,120,255,.06),0 0 22px rgba(164,120,255,.10),var(--sh-1)}
+.hero{box-shadow:var(--sh-1),0 0 28px rgba(var(--hg,164,120,255),.28)!important}
+.qt.qadd,#addbig{border-color:rgba(206,184,255,.5)!important}
+#bnav{border-top-color:rgba(164,120,255,.28)}
 </style>
 </head>
 <body>
+<div id="splash" role="status" aria-label="Klavier Trainer wird gestartet">
+  <div class="sp-aura"></div>
+  <div class="sp-center">
+    <svg id="spmark" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="sp-pg" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="sp-ln" x1="0" x2="1"><stop offset="0" stop-color="#FFAC52"/><stop offset=".5" stop-color="#A478FF"/><stop offset="1" stop-color="#43BAFF"/></linearGradient><linearGradient id="sp-nl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFAC52" stop-opacity=".35"/><stop offset=".7" stop-color="#FFAC52"/><stop offset="1" stop-color="#FFD9A8"/></linearGradient><linearGradient id="sp-nr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43BAFF" stop-opacity=".35"/><stop offset=".7" stop-color="#43BAFF"/><stop offset="1" stop-color="#BFE7FF"/></linearGradient><linearGradient id="sp-k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D4CC"/></linearGradient><mask id="sp-m"><rect width="96" height="96" fill="#fff"/><rect x="21.34" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="30.49" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="48.77" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="57.91" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="67.06" y="55" width="7.60" height="19" rx="1.8" fill="#000"/></mask></defs><g class="rm-lanes" opacity=".38"><rect x="29.11" y="4" width="1.2" height="16" rx=".6" fill="#FFAC52"/><rect x="65.69" y="3" width="1.2" height="8" rx=".6" fill="#43BAFF"/></g><g class="rm-keys" mask="url(#sp-m)"><rect x="16.70" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/><rect x="25.84" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/><rect x="34.99" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/><rect x="44.13" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/><rect x="53.27" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/><rect x="62.41" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/><rect x="71.56" y="56" width="7.74" height="30" rx="2.2" fill="url(#sp-k)"/></g><g class="rm-black"><rect x="22.34" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="31.49" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="49.77" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="58.91" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="68.06" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/></g><rect class="rm-line" x="12" y="51" width="72" height="3" rx="1.5" fill="url(#sp-ln)"/><rect class="rm-noteL" x="25.71" y="22" width="8" height="27.5" rx="4" fill="url(#sp-nl)"/><rect class="rm-noteR" x="62.29" y="13" width="8" height="36.5" rx="4" fill="url(#sp-nr)"/><rect class="sp-pulse" x="12" y="50" width="72" height="5" rx="2.5" fill="url(#sp-pg)"/><circle class="sp-spk" cx="29.7" cy="51.5" r="0.90" fill="#FFC27E" style="--dx:-8.4px;--dy:-4.0px;animation-delay:0.42s"/><circle class="sp-spk" cx="29.7" cy="51.5" r="1.25" fill="#FFC27E" style="--dx:-7.9px;--dy:-10.3px;animation-delay:0.45s"/><circle class="sp-spk" cx="29.7" cy="51.5" r="1.60" fill="#FFC27E" style="--dx:-0.9px;--dy:-14.9px;animation-delay:0.48s"/><circle class="sp-spk" cx="29.7" cy="51.5" r="0.90" fill="#FFC27E" style="--dx:5.7px;--dy:-10.8px;animation-delay:0.51s"/><circle class="sp-spk" cx="29.7" cy="51.5" r="1.25" fill="#FFC27E" style="--dx:7.6px;--dy:-7.6px;animation-delay:0.54s"/><circle class="sp-spk" cx="66.3" cy="51.5" r="0.90" fill="#9FDBFF" style="--dx:-7.5px;--dy:-6.1px;animation-delay:0.46s"/><circle class="sp-spk" cx="66.3" cy="51.5" r="1.25" fill="#9FDBFF" style="--dx:-5.4px;--dy:-11.8px;animation-delay:0.49s"/><circle class="sp-spk" cx="66.3" cy="51.5" r="1.60" fill="#9FDBFF" style="--dx:1.1px;--dy:-14.9px;animation-delay:0.52s"/><circle class="sp-spk" cx="66.3" cy="51.5" r="0.90" fill="#9FDBFF" style="--dx:8.1px;--dy:-9.4px;animation-delay:0.55s"/><circle class="sp-spk" cx="66.3" cy="51.5" r="1.25" fill="#9FDBFF" style="--dx:8.5px;--dy:-4.8px;animation-delay:0.58s"/></svg>
+    <h1 class="sp-word"><span>Klavier</span><span>Trainer</span></h1>
+    <p class="sp-sub">Deine Musik. Dein Tempo.</p>
+  </div>
+  <div class="sp-load" id="spload" hidden>
+    <canvas id="spcv" aria-hidden="true"></canvas>
+    <div class="sp-stat"><span id="spmsg">App wird geladen …</span><b id="sppct"></b></div>
+    <div class="sp-bar ind" id="spbar"><i></i></div>
+  </div>
+  <div class="sp-err" id="sperr" hidden>
+    <h2>Der Start hat nicht geklappt</h2>
+    <p id="sperrmsg"></p>
+    <button class="p" id="spretry">Nochmal versuchen</button>
+    <button id="spcopy">Fehlertext kopieren</button>
+  </div>
+</div>
+<script>
+/* RESONANCE Start: Splash, echte Ladeanzeige, Fehlerzustand. Läuft vor allen anderen Skripten. */
+(function () {
+  'use strict';
+  var d = document, sp = d.getElementById('splash'), t0 = performance.now(), done = false, failed = false, msg = 'App wird geladen …';
+  var RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var warm = false;
+  try {
+    var la = +localStorage.getItem('kt:lastActive') || 0;
+    warm = !!sessionStorage.getItem('kt:alive') || (la && Date.now() - la < 15 * 60e3);
+    sessionStorage.setItem('kt:alive', '1');
+  } catch (e) {}
+  if (warm) sp.classList.add('sp-warm');
+  /* echter Fortschritt: wie viele der Programmdateien schon geladen sind */
+  var NEED = ['ktlisten.js', 'ktvideo.js', 'ktthemes.js', 'kthand.js', 'app.js', 'ktpiano.js', 'ktexport.js'], got = {};
+  function countLoaded() {
+    try { performance.getEntriesByType('resource').forEach(function (r) { var n = r.name.split('?')[0].split('/').pop(); if (NEED.indexOf(n) >= 0 && r.responseEnd > 0) got[n] = 1; }); } catch (e) {}
+    return Object.keys(got).length;
+  }
+  /* Musikalische Ladeanzeige: kleine Klaviatur, Noten fallen, Kontaktstern, Schleier, Funken, Spiegelung. Stumm. */
+  function KTLoad(cv) {
+    var g = cv.getContext('2d'), on = false, raf = 0, last = 0, W = 0, H = 0, dpr = 1, notes = [], fx = [], keys = {}, seed = 7, nextT = 0, t = 0;
+    function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+    var NW = 15, BL = [1, 1, 0, 1, 1, 1, 0], COL = { L: [255, 172, 82], R: [67, 186, 255], V: [164, 120, 255] };
+    function size() { var r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = Math.max(1, r.width); H = Math.max(1, r.height); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+    function spawn() {
+      var k = 1 + Math.floor(rnd() * (NW - 2)), side = k < NW / 2 ? 'L' : 'R'; if (rnd() < 0.15) side = 'V';
+      notes.push({ k: k, c: COL[side], y: -0.3, len: 0.12 + rnd() * 0.16, hit: false });
+    }
+    function draw(dt) {
+      t += dt; var lineY = H * 0.5, kh = H * 0.3, kw = W * 0.86 / NW, x0 = W * 0.07, sp = H * 0.62;
+      if (t >= nextT) { spawn(); nextT = t + 0.26 + rnd() * 0.22; }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      /* Noten */
+      for (var i = notes.length - 1; i >= 0; i--) {
+        var n = notes[i]; n.y += dt * sp / H;
+        var bot = n.y * H, top = bot - n.len * H, x = x0 + n.k * kw + kw * 0.19, w = kw * 0.62;
+        if (bot >= lineY && !n.hit) { n.hit = true; keys[n.k] = { c: n.c, a: 1 }; fx.push({ k: 'star', x: x + w / 2, c: n.c, a: 0 }); fx.push({ k: 'veil', x: x + w / 2, c: n.c, a: 0, s: rnd() }); for (var q = 0; q < 5; q++) fx.push({ k: 'spk', x: x + w / 2, y: lineY, vx: (rnd() - 0.5) * 26, vy: -18 - rnd() * 30, c: n.c, a: 0, l: 0.4 + rnd() * 0.8 }); }
+        if (top >= lineY) { notes.splice(i, 1); continue; }
+        var b2 = Math.min(bot, lineY), gr = g.createLinearGradient(0, top, 0, b2); gr.addColorStop(0, rgba(n.c, 0.25)); gr.addColorStop(1, rgba(n.c, 0.95));
+        g.fillStyle = gr; var r = Math.min(w / 2, 3); g.beginPath(); g.moveTo(x + r, top); g.arcTo(x + w, top, x + w, b2, r); g.arcTo(x + w, b2, x, b2, r); g.arcTo(x, b2, x, top, r); g.arcTo(x, top, x + w, top, r); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + w * 0.42, top + 2, Math.max(1, w * 0.16), Math.max(0, b2 - top - 4));
+      }
+      /* Klaviatur mit Spiegelung */
+      for (var pass = 0; pass < 2; pass++) {
+        g.save(); if (pass) { g.translate(0, (lineY + kh) * 2 + 2); g.scale(1, -1); g.globalAlpha = 0.16; }
+        for (var k = 0; k < NW; k++) { var ky = keys[k], x2 = x0 + k * kw; var lg = g.createLinearGradient(0, lineY, 0, lineY + kh); lg.addColorStop(0, ky ? rgba(ky.c, 0.55 + 0.45 * ky.a) : '#F4F1EC'); lg.addColorStop(1, ky ? rgba(ky.c, 0.35) : '#D9D4CC'); g.fillStyle = lg; g.fillRect(x2 + 0.6, lineY + 1, kw - 1.2, kh); }
+        for (k = 0; k < NW - 1; k++) if (BL[k % 7]) { g.fillStyle = '#0E0C16'; g.fillRect(x0 + (k + 1) * kw - kw * 0.3, lineY + 1, kw * 0.6, kh * 0.6); }
+        g.restore();
+      }
+      var fade = g.createLinearGradient(0, lineY + kh, 0, H); fade.addColorStop(0, 'rgba(8,7,14,0)'); fade.addColorStop(1, 'rgba(8,7,14,1)'); g.fillStyle = fade; g.fillRect(0, lineY + kh, W, H);
+      /* Trefferlinie und Effekte */
+      g.globalCompositeOperation = 'lighter';
+      var lg2 = g.createLinearGradient(x0, 0, x0 + NW * kw, 0); lg2.addColorStop(0, 'rgba(255,172,82,.0)'); lg2.addColorStop(0.2, 'rgba(255,172,82,.8)'); lg2.addColorStop(0.5, 'rgba(164,120,255,.9)'); lg2.addColorStop(0.8, 'rgba(67,186,255,.8)'); lg2.addColorStop(1, 'rgba(67,186,255,0)');
+      g.fillStyle = lg2; g.fillRect(x0, lineY - 1, NW * kw, 2);
+      for (var key in keys) { keys[key].a -= dt * 2.2; if (keys[key].a <= 0) delete keys[key]; }
+      for (i = fx.length - 1; i >= 0; i--) {
+        var f = fx[i]; f.a += dt;
+        if (f.k === 'star') { var L = f.a / 0.25; if (L >= 1) { fx.splice(i, 1); continue; } var R = kw * (0.9 + L * 1.2), al = (1 - L); g.strokeStyle = rgba(f.c, al); g.lineWidth = 1.2; g.beginPath(); for (var q2 = 0; q2 < 8; q2++) { var an = q2 * Math.PI / 4, rr = q2 % 2 ? R * 0.55 : R; g.moveTo(f.x, lineY); g.lineTo(f.x + Math.cos(an) * rr, lineY + Math.sin(an) * rr * 0.6); } g.stroke(); var rg = g.createRadialGradient(f.x, lineY, 0, f.x, lineY, kw * 1.6); rg.addColorStop(0, rgba([255, 255, 255], 0.9 * al)); rg.addColorStop(0.3, rgba(f.c, 0.6 * al)); rg.addColorStop(1, rgba(f.c, 0)); g.fillStyle = rg; g.fillRect(f.x - kw * 1.6, lineY - kw * 1.6, kw * 3.2, kw * 3.2); }
+        else if (f.k === 'veil') { var L2 = f.a / 0.85; if (L2 >= 1) { fx.splice(i, 1); continue; } var vh = H * 0.42 * (0.4 + L2), sw = Math.sin(f.a * 5 + f.s * 6) * kw * 0.5, vg = g.createLinearGradient(0, lineY - vh, 0, lineY); vg.addColorStop(0, rgba(f.c, 0)); vg.addColorStop(1, rgba(f.c, 0.32 * (1 - L2))); g.fillStyle = vg; g.beginPath(); g.moveTo(f.x - kw * 0.5, lineY); g.quadraticCurveTo(f.x - kw * 0.2 + sw, lineY - vh * 0.6, f.x + sw * 1.4, lineY - vh); g.quadraticCurveTo(f.x + kw * 0.3 + sw, lineY - vh * 0.5, f.x + kw * 0.5, lineY); g.fill(); }
+        else { if (f.a >= f.l) { fx.splice(i, 1); continue; } f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 6 * dt; var a2 = 1 - f.a / f.l; g.fillStyle = rgba(f.c, a2); g.fillRect(f.x - 0.8, f.y - 0.8, 1.6, 1.6); }
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    function loop(ts) { if (!on) return; var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016; last = ts; if (!d.hidden) draw(dt); raf = requestAnimationFrame(loop); }
+    return {
+      start: function () { if (on) return; size(); on = true; last = 0; if (RM) { for (var i = 0; i < 90; i++) draw(1 / 30); on = false; return; } raf = requestAnimationFrame(loop); },
+      stop: function () { on = false; cancelAnimationFrame(raf); },
+      resize: size
+    };
+  }
+  window.KTLoad = KTLoad;
+  var loader = null, showT = setTimeout(showLoad, warm ? 1200 : 900);
+  function showLoad() {
+    if (done || failed) return;
+    d.getElementById('spload').hidden = false;
+    loader = KTLoad(d.getElementById('spcv')); loader.start();
+    tickStat();
+  }
+  function tickStat() {
+    if (done || failed) return;
+    var n = countLoaded(), pc = d.getElementById('sppct'), bar = d.getElementById('spbar');
+    d.getElementById('spmsg').textContent = msg + (navigator.onLine === false ? ' (offline)' : '');
+    if (msg === 'App wird geladen …' && n < NEED.length) { pc.textContent = Math.round(n / NEED.length * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (n / NEED.length * 100) + '%'; }
+    else { pc.textContent = ''; bar.classList.add('ind'); bar.firstChild.style.width = ''; }
+    setTimeout(tickStat, 200);
+  }
+  function fail(text) {
+    if (done || failed) return; failed = true; clearTimeout(showT); if (loader) loader.stop();
+    d.getElementById('spload').hidden = true; d.getElementById('sperr').hidden = false;
+    d.getElementById('sperrmsg').textContent = (navigator.onLine === false ? 'Du bist offline und ein Teil der App fehlt noch im Speicher. ' : '') + 'Deine Stücke und Einstellungen sind sicher gespeichert. ' + (text ? '(' + text + ')' : '');
+    d.getElementById('spretry').onclick = function () { location.reload(); };
+    d.getElementById('spcopy').onclick = function () { try { navigator.clipboard.writeText('Klavier Trainer Startfehler: ' + text + '\n' + navigator.userAgent); this.textContent = 'Kopiert'; } catch (e) {} };
+  }
+  function onErr(e) { if (done) return; var m = e && (e.message || (e.reason && (e.reason.message || String(e.reason)))) || 'unbekannter Fehler'; if (e && e.filename) m += ' in ' + String(e.filename).split('/').pop() + ':' + e.lineno; fail(m); }
+  window.addEventListener('error', onErr); window.addEventListener('unhandledrejection', onErr);
+  var guard = setTimeout(function () { if (!done) fail('Der Start dauert ungewöhnlich lange'); }, 20000);
+  window.KTSplash = {
+    warm: warm, t0: t0,
+    status: function (m) { msg = m; },
+    failed: function () { return failed; },
+    /* App ist bereit: Enthüllung zu Ende spielen lassen, dann zum Ziel (Kopfzeile der Startseite oder Einführung) */
+    done: function (opt) {
+      if (done || failed) return; done = true; clearTimeout(showT); clearTimeout(guard);
+      window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
+      opt = opt || {};
+      var minT = RM ? 0 : warm ? 180 : 820, wait = Math.max(0, minT - (performance.now() - t0));
+      var skip = function () { wait = 0; };
+      sp.addEventListener('pointerdown', skip, { once: true });
+      setTimeout(function () { exit(opt); }, wait);
+    }
+  };
+  function exit(opt) {
+    if (loader) loader.stop();
+    var mk = d.getElementById('spmark'), wd = sp.querySelector('.sp-word'), tm = opt.markTo && opt.markTo(), tw = opt.wordTo && opt.wordTo();
+    function finish() { if (!sp.parentNode) return; sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
+    if (RM || !tm || !mk.getBoundingClientRect().width) { sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
+    var a = mk.getBoundingClientRect(), b = tm.getBoundingClientRect();
+    if (opt.before) opt.before();
+    sp.classList.add('sp-out');
+    mk.style.transformOrigin = '0 0'; mk.style.transform = 'translate(' + (b.left - a.left) + 'px,' + (b.top - a.top) + 'px) scale(' + (b.width / a.width) + ')';
+    if (tw) { var c = wd.getBoundingClientRect(), e2 = tw.getBoundingClientRect(); wd.style.transformOrigin = '0 0'; wd.style.transform = 'translate(' + (e2.left - c.left) + 'px,' + (e2.top - c.top) + 'px) scale(' + Math.min(1, e2.height / c.height) + ')'; }
+    wd.style.opacity = '0';
+    window.addEventListener('pointerdown', finish, true);   /* unterbrechbar: Tippen beendet den Übergang sofort */
+    setTimeout(finish, 340);
+  }
+})();
+</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFAC52"/><stop offset=".55" stop-color="#A478FF"/><stop offset="1" stop-color="#43BAFF"/></linearGradient></defs></svg>
 <div id="app">
   <header class="top">
     <button class="ib" id="homebtn" title="Zur Startseite" aria-label="Zur Startseite" data-i="back"></button>
@@ -570,14 +1111,6 @@ body.neon #fthumb{width:46px;height:46px;flex:0 0 46px;border-radius:12px}
     <div id="cnt"></div>
     <div id="tchip"></div>
     <div id="micbar"><span id="mlvl" aria-hidden="true"><i></i><i></i><i></i></span><div id="mnotes"></div><div class="mrow"><b id="mtitle">Spiel jetzt</b><span id="mstat"></span></div><div id="mhear"></div></div>
-    <div id="busy"><div class="box">
-      <div id="scanv"></div>
-      <h3 id="busyh">Analysiere den Ton</h3>
-      <div id="bar"><i id="barfill"></i></div>
-      <div id="busytxt"></div>
-      <div id="busyerr"></div>
-      <div id="busybtns"><button id="busyretry" class="ghost p">Nochmal versuchen</button><button id="busyclose" class="ghost">Schließen</button></div>
-    </div></div>
   </main>
 
   <section id="controls">
@@ -601,59 +1134,203 @@ body.neon #fthumb{width:46px;height:46px;flex:0 0 46px;border-radius:12px}
       <button class="pill" id="setA" title="Anfang der Schleife">A</button>
       <button class="pill" id="setB" title="Ende der Schleife">B</button>
       <button class="pill" id="loopT" title="Schleife an oder aus" aria-label="Schleife"><span data-i="loop"></span></button>
-      <button class="pill x" id="clrAB" title="Schleife löschen" aria-label="Schleife löschen">✕</button>
+      <button class="pill x" id="clrAB" title="Schleife löschen" aria-label="Schleife löschen" data-i="x"></button>
     </div>
   </section>
 </div>
 
-<div id="empty"><div class="home">
-  <header class="htop"><div><p class="greet" id="greet"></p><h1 class="wordmark">Klavier Trainer</h1></div><button class="ib" id="hset" title="Einstellungen" aria-label="Einstellungen" data-i="sliders"></button></header>
-  <div id="streak"></div>
-  <div id="intro">
-    <canvas id="democv"></canvas>
-    <h2>Dein Lieblingsvideo wird zur Klavierstunde.</h2>
-    <p>Die App liest die fallenden Noten aus dem Video, zeigt dir Tasten und Finger und hört beim Spielen mit.</p>
-  </div>
-  <div id="lib"></div>
+<div id="empty"><div class="home" id="home">
+  <header class="htop">
+    <div class="brand" id="hbrand"><svg class="rmark" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="hd-ln" x1="0" x2="1"><stop offset="0" stop-color="#FFAC52"/><stop offset=".5" stop-color="#A478FF"/><stop offset="1" stop-color="#43BAFF"/></linearGradient><linearGradient id="hd-nl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFAC52" stop-opacity=".35"/><stop offset=".7" stop-color="#FFAC52"/><stop offset="1" stop-color="#FFD9A8"/></linearGradient><linearGradient id="hd-nr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43BAFF" stop-opacity=".35"/><stop offset=".7" stop-color="#43BAFF"/><stop offset="1" stop-color="#BFE7FF"/></linearGradient><linearGradient id="hd-k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D4CC"/></linearGradient><mask id="hd-m"><rect width="96" height="96" fill="#fff"/><rect x="21.34" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="30.49" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="48.77" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="57.91" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="67.06" y="55" width="7.60" height="19" rx="1.8" fill="#000"/></mask></defs><g class="rm-lanes" opacity=".38"><rect x="29.11" y="4" width="1.2" height="16" rx=".6" fill="#FFAC52"/><rect x="65.69" y="3" width="1.2" height="8" rx=".6" fill="#43BAFF"/></g><g class="rm-keys" mask="url(#hd-m)"><rect x="16.70" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="25.84" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="34.99" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="44.13" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="53.27" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="62.41" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="71.56" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/></g><g class="rm-black"><rect x="22.34" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="31.49" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="49.77" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="58.91" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="68.06" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/></g><rect class="rm-line" x="12" y="51" width="72" height="3" rx="1.5" fill="url(#hd-ln)"/><rect class="rm-noteL" x="25.71" y="22" width="8" height="27.5" rx="4" fill="url(#hd-nl)"/><rect class="rm-noteR" x="62.29" y="13" width="8" height="36.5" rx="4" fill="url(#hd-nr)"/></svg><span class="wordmark" id="hword">Klavier Trainer</span></div>
+    <div class="hacts"><button class="ib" id="hprog" title="Fortschritt" aria-label="Fortschritt" data-i="chart"></button><button class="ib" id="hset" title="Einstellungen" aria-label="Einstellungen" data-i="gear"></button></div>
+  </header>
+
+  <section class="hview" id="v-home">
+    <p class="greet" id="greet"></p>
+    <p class="offl" id="offl" hidden><span data-i="cloudoff"></span>Offline. Deine gespeicherten Stücke funktionieren trotzdem, neue Videos brauchen beim ersten Mal Internet.</p>
+    <div id="streak" class="gcard pcard" role="button" tabindex="0" aria-label="Fortschritt ansehen"></div>
+    <div id="welcome">
+      <canvas id="democv" aria-hidden="true"></canvas>
+      <h2>Dein Lieblingsvideo wird zur Klavierstunde.</h2>
+      <p>Wähle ein Video mit fallenden Noten. Die App liest die Töne, zeigt dir Tasten und Finger und hört beim Spielen mit.</p>
+    </div>
+    <div id="lib"></div>
+    <div class="qgrid">
+      <button class="qt" id="qlib"><span class="qi" data-i="library"></span><b>Lieder</b><small>Bibliothek</small></button>
+      <label class="qt qadd" id="addbig"><span class="qi" data-i="plus"></span><b>Neues Video</b><small>Importieren</small><input id="file2" type="file" accept="video/*,audio/*" hidden></label>
+      <button class="qt" id="qprog"><span class="qi" data-i="chart"></span><b>Fortschritt</b><small>Deine Woche</small></button>
+      <button class="qt" id="qprac"><span class="qi" data-i="target"></span><b>Üben</b><small>Lernweg</small></button>
+    </div>
+    <div id="recent"></div>
+    <p class="hint">Am besten klappen Videos mit fallenden Noten, wie bei Synthesia oder Gabriel Piano.</p>
+  </section>
+
+  <section class="hview" id="v-lib" hidden>
+    <div class="vhead"><h2>Lieder</h2><label class="ib addsm" title="Neues Video" aria-label="Neues Video importieren"><span data-i="plus"></span><input id="file3" type="file" accept="video/*,audio/*" hidden></label></div>
+    <div class="search"><span data-i="search"></span><input id="lq" type="search" placeholder="Stück suchen" aria-label="Stück suchen" autocomplete="off"></div>
+    <div class="chips" id="lchips" role="tablist" aria-label="Filter">
+      <button class="on" data-f="all">Alle</button><button data-f="fav">Favoriten</button><button data-f="work">In Arbeit</button><button data-f="done">Abgeschlossen</button>
+    </div>
+    <div class="ltools">
+      <label class="sortl"><span>Sortieren</span><select id="lsort"><option value="recent">Zuletzt gespielt</option><option value="added">Zuletzt hinzugefügt</option><option value="name">Name</option><option value="prog">Fortschritt</option></select></label>
+      <div class="vtog" role="group" aria-label="Ansicht"><button id="lvList" class="on" aria-label="Liste" data-i="list"></button><button id="lvGrid" aria-label="Karten" data-i="grid"></button></div>
+    </div>
+    <div id="llist" class="llist"></div>
+  </section>
+
+  <section class="hview" id="v-prog" hidden>
+    <div class="vhead"><h2>Fortschritt</h2></div>
+    <div id="pgbody"></div>
+  </section>
   <div id="cards"></div>
-  <p class="hint">Am besten klappen Videos mit fallenden Noten, wie bei Synthesia oder Gabriel Piano.</p>
-  <label id="addbig"><span data-i="plus"></span>Neues Video<input id="file2" type="file" accept="video/*,audio/*" hidden></label>
+</div></div>
+
+<nav id="bnav" aria-label="Bereiche">
+  <button class="on" data-v="home"><span data-i="home"></span><b>Start</b></button>
+  <button data-v="lib"><span data-i="library"></span><b>Lieder</b></button>
+  <button data-v="prac"><span data-i="target"></span><b>Üben</b></button>
+  <button data-v="prog"><span data-i="chart"></span><b>Fortschritt</b></button>
+</nav>
+
+<div id="onb" hidden role="dialog" aria-label="Einführung">
+  <div class="onb-top"><span id="onbn">1 / 4</span><button class="link" id="onbskip">Überspringen</button></div>
+  <div class="onb-track" id="onbtrack">
+    <section class="onb-p" data-p="0">
+      <div class="onb-vis onb-vid"><video id="onbv" muted playsinline loop preload="none" poster="onb/einfuehrung-1.webp" aria-hidden="true"><source src="onb/einfuehrung-1.mp4" type="video/mp4"></video></div>
+      <h2>Deine Musik beginnt hier.</h2>
+      <p>Aus deinem Video werden fallende Noten. Farbige Hände zeigen dir, welcher Finger welche Taste spielt.</p>
+    </section>
+    <section class="onb-p" data-p="1">
+      <div class="onb-vis onb-map"><img src="onb/einfuehrung-2.webp" alt="" loading="lazy" decoding="async"><svg class="onb-ann" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" id="onbann"></svg>
+        <span class="tag t1">Note</span><span class="tag t2">Taste</span><span class="tag t3">Finger</span></div>
+      <h2>Sieh, was du spielen musst.</h2>
+      <p>Jede Note fällt genau auf ihre Taste. Wenn sie die leuchtende Linie berührt, drückt der passende Finger.</p>
+    </section>
+    <section class="onb-p" data-p="2">
+      <div class="onb-list">
+        <div class="ol"><span data-i="hands"></span><div><b>Links, beide oder rechts</b><small>Jede Hand einzeln oder zusammen üben</small></div></div>
+        <div class="ol"><span data-i="gauge"></span><div><b>Tempo anpassen</b><small>25 % bis 100 %, du bestimmst</small></div></div>
+        <div class="ol"><span data-i="loop"></span><div><b>Abschnitte wiederholen</b><small>Teile des Lernwegs oder eigene A–B Schleife</small></div></div>
+        <div class="ol"><span data-i="mic"></span><div><b>Warten, Mitspielen, Ansehen</b><small>Die App wartet auf deinen Ton, spielt im Takt mit oder zeigt nur</small></div></div>
+      </div>
+      <h2>Lerne in deinem Tempo.</h2>
+      <p>Das Mikrofon brauchst du nur fürs Warten und Mitspielen. Die App fragt erst, wenn du es benutzt.</p>
+    </section>
+    <section class="onb-p" data-p="3">
+      <div class="onb-badge" aria-hidden="true"><svg class="rmark" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="hd-ln" x1="0" x2="1"><stop offset="0" stop-color="#FFAC52"/><stop offset=".5" stop-color="#A478FF"/><stop offset="1" stop-color="#43BAFF"/></linearGradient><linearGradient id="hd-nl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFAC52" stop-opacity=".35"/><stop offset=".7" stop-color="#FFAC52"/><stop offset="1" stop-color="#FFD9A8"/></linearGradient><linearGradient id="hd-nr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43BAFF" stop-opacity=".35"/><stop offset=".7" stop-color="#43BAFF"/><stop offset="1" stop-color="#BFE7FF"/></linearGradient><linearGradient id="hd-k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D4CC"/></linearGradient><mask id="hd-m"><rect width="96" height="96" fill="#fff"/><rect x="21.34" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="30.49" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="48.77" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="57.91" y="55" width="7.60" height="19" rx="1.8" fill="#000"/><rect x="67.06" y="55" width="7.60" height="19" rx="1.8" fill="#000"/></mask></defs><g class="rm-lanes" opacity=".38"><rect x="29.11" y="4" width="1.2" height="16" rx=".6" fill="#FFAC52"/><rect x="65.69" y="3" width="1.2" height="8" rx=".6" fill="#43BAFF"/></g><g class="rm-keys" mask="url(#hd-m)"><rect x="16.70" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="25.84" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="34.99" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="44.13" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="53.27" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="62.41" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/><rect x="71.56" y="56" width="7.74" height="30" rx="2.2" fill="url(#hd-k)"/></g><g class="rm-black"><rect x="22.34" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="31.49" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="49.77" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="58.91" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/><rect x="68.06" y="56" width="5.60" height="18" rx="1.4" fill="#1D172C"/></g><rect class="rm-line" x="12" y="51" width="72" height="3" rx="1.5" fill="url(#hd-ln)"/><rect class="rm-noteL" x="25.71" y="22" width="8" height="27.5" rx="4" fill="url(#hd-nl)"/><rect class="rm-noteR" x="62.29" y="13" width="8" height="36.5" rx="4" fill="url(#hd-nr)"/></svg></div>
+      <h2>Dein erstes Stück.</h2>
+      <p>Wähle ein Video mit fallenden Noten aus deiner Galerie. Die App liest die Töne heraus, das dauert ein bis zwei Minuten.</p>
+      <div class="lvl" id="onblvl" role="radiogroup" aria-label="Deine Erfahrung">
+        <button role="radio" data-l="1"><span data-i="sprout"></span><div><b>Anfänger</b><small>Langsamer, wartet auf jeden Ton</small></div><i></i></button>
+        <button role="radio" data-l="2"><span data-i="music"></span><div><b>Etwas Erfahrung</b><small>Ich kenne die Grundlagen</small></div><i></i></button>
+        <button role="radio" data-l="3"><span data-i="bolt"></span><div><b>Fortgeschritten</b><small>Volles Tempo, im Takt mitspielen</small></div><i></i></button>
+      </div>
+    </section>
+  </div>
+  <div class="onb-bot">
+    <div class="dots" id="onbdots"><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="onb-btns"><button class="ghost" id="onbback">Zurück</button><button class="key" id="onbnext">Weiter</button></div>
+    <label class="key onb-go" id="onbgo" hidden>Video wählen<input id="file4" type="file" accept="video/*,audio/*" hidden></label>
+    <button class="link" id="onblater" hidden>Erst umschauen</button>
+  </div>
+</div>
+
+<div id="isheet" class="bsheet" hidden><div class="p" role="dialog" aria-labelledby="ititle">
+  <div class="grab"></div>
+  <h3 id="ititle">Video importieren</h3>
+  <div class="iprev"><video id="iv" muted playsinline preload="metadata"></video><span class="idur" id="idur"></span></div>
+  <label class="ilab">Name<input id="iname" type="text" maxlength="80" autocomplete="off"></label>
+  <p class="imeta" id="imeta"></p>
+  <p class="ihint">Am besten klappen Videos mit fallenden Noten. Bei anderen Videos hört die KI nur auf den Ton, dann sind Finger und Hände geschätzt.</p>
+  <button class="key" id="igo"><span data-i="sparkle"></span>Analyse starten</button>
+  <button class="ghost" id="ino">Abbrechen</button>
+</div></div>
+
+<div id="busy" role="dialog" aria-live="polite" aria-labelledby="busyh"><div class="box">
+  <div id="scanv"></div>
+  <p class="bk-kick">Video importieren</p>
+  <h3 id="busyh">Analysiere den Ton</h3>
+  <div class="bk-vis" aria-hidden="true"><span class="bk-v" data-i="video"></span><span class="bk-arr"></span><canvas id="bkcv"></canvas></div>
+  <ol id="bksteps" class="bksteps"></ol>
+  <div class="bk-prog"><div id="bar"><i id="barfill"></i></div><b id="bkpct"></b></div>
+  <div id="busytxt"></div>
+  <div id="busyerr"></div>
+  <div id="busybtns"><button id="busyretry" class="key">Nochmal versuchen</button><button id="busyclose" class="ghost">Schließen</button></div>
+  <button id="busycancel" class="ghost"><span data-i="x"></span>Abbrechen</button>
+</div></div>
+
+<div id="cdlg" hidden><div class="cbox" role="alertdialog" aria-labelledby="ctitle" aria-describedby="ctext">
+  <h3 id="ctitle"></h3><p id="ctext"></p>
+  <div class="cbtns"><button class="ghost" id="cno">Abbrechen</button><button class="key danger" id="cyes">Löschen</button></div>
 </div></div>
 
 <div id="sheet"><div class="p">
   <div class="grab"></div>
-  <h3>Einstellungen</h3>
-  <h4>Erkennung</h4>
-  <div class="set"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50"></div>
-  <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
-  <div class="set"><label>Mikro-Test für Claude<small>Nimmt bis 90 s auf, was die App hört, und was sie erkannt hat. Danach teilen.</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
-  <h4>Ansicht</h4>
-  <div class="set"><label>Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
-  <div class="set"><label>Hände</label><button class="sw on" id="tHands"></button></div>
-  <div class="set"><label>Aussehen der Hände</label><select id="sHandStyle"><option value="photo">Gezeichnete Hand</option><option value="crystal">Kristall (leuchtend)</option></select></div>
-  <div class="set"><label>Neue Bühne (Test)<small>Glasnoten, 3D-Hände, Szenen je Thema, Funken und Schleier. Noch im Test, die alte Bühne bleibt Standard.</small></label><button class="sw" id="t3d"></button></div>
-  <div class="set"><label>3D-Hände<small>Auf der neuen Bühne. Aus: die bisherigen gezeichneten Hände</small></label><button class="sw" id="t3dh"></button></div>
-  <div class="set"><label>Effekte<small>Automatisch: wird sparsamer, wenn das Handy nicht mehr hinterherkommt</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
-  <div class="set"><label>Farbschwach-Modus<small>Linke Hand mit Streifen, rechte mit Punkten</small></label><button class="sw" id="tcb"></button></div>
-  <div class="set"><label>Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild, mit eigenen Handfarben</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
-  <div class="set" id="rowthsong"><label>Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
-  <div class="set"><label>Aussehen der App</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
-  <div class="set" id="rowskin"><label>Hautton</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
-  <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames"></button></div>
-  <div class="set"><label>Effekte<small>Funken und Leuchten</small></label><button class="sw on" id="tFx"></button></div>
-  <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost"></button></div>
-  <div class="set"><label>Vorlaufzeit der Noten</label><select id="sFall"><option value="1.5">1,5 s</option><option value="2.2">2,2 s (Standard)</option><option value="2.5">2,5 s</option><option value="3">3 s</option><option value="4">4 s</option></select></div>
-  <h4>Video</h4>
-  <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo"></button></div>
-  <div class="set"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0"></div>
-  <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
-  <h4>App</h4>
-  <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
-  <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
-  <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikro und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
-  <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf"></button></div>
-  <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
-  <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen</small></label><button class="mini" id="upd">Prüfen</button></div>
+  <div class="shead"><h3>Einstellungen</h3><button class="ib" id="sclose" aria-label="Schließen" data-i="x"></button></div>
+  <nav class="scats" aria-label="Bereiche"><a href="#sg-erk">Erkennung</a><a href="#sg-ans">Ansicht</a><a href="#sg-fx">Grafik</a><a href="#sg-aud">Audio und Üben</a><a href="#sg-app">App</a></nav>
+
+  <h4 id="sg-erk"><span data-i="wave"></span>Erkennung</h4>
+  <div class="sgrp">
+    <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
+    <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
+    <div class="set"><label>Mikro-Test für Claude<small>Nimmt bis 90 s auf, was die App hört, und was sie erkannt hat. Danach teilen.</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
+  </div>
+
+  <h4 id="sg-ans"><span data-i="eye"></span>Ansicht</h4>
+  <div class="sgrp">
+    <div class="set col"><label for="sWidth">Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
+    <div class="set"><label>Kamerabewegung<small>Aus: die Ansicht bleibt beim ganzen Stück stehen</small></label><button class="sw on" id="tCam" aria-label="Kamerabewegung"></button></div>
+    <div class="set"><label>Geteilte Klaviatur<small>Weit auseinander liegende Hände bekommen je einen eigenen Ausschnitt</small></label><button class="sw on" id="tSplit" aria-label="Geteilte Klaviatur"></button></div>
+    <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
+    <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="photo">Gezeichnete Hand</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+    <div class="set"><label>3D-Toon-Hände<small>Auf der neuen Bühne. Aus: die gezeichneten Hände</small></label><button class="sw" id="t3dh" aria-label="3D-Toon-Hände"></button></div>
+    <div class="set"><label>Geisterhand<small>Zeigt kurz vor einem Lagenwechsel, wo die Hand hin muss</small></label><button class="sw on" id="tGhostH" aria-label="Geisterhand"></button></div>
+    <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost" aria-label="Andere Hand schwach zeigen"></button></div>
+    <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames" aria-label="Notennamen"></button></div>
+    <div class="set col"><label for="sNameStyle">Schreibweise der Notennamen</label><select id="sNameStyle"><option value="de">Deutsch (C D E F G A H)</option><option value="en">Englisch (C D E F G A B)</option></select></div>
+    <div class="set col"><label for="sTheme">Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
+    <div class="thprev" id="thprev" aria-hidden="true"></div>
+    <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
+    <div class="set col" id="rowskin"><label for="sSkin">Hautton der gezeichneten Hände</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
+    <div class="set"><label>Farbschwach-Modus<small>Linke Hand mit Streifen, rechte mit Punkten</small></label><button class="sw" id="tcb" aria-label="Farbschwach-Modus"></button></div>
+    <div class="set col"><label for="sFall">Vorlaufzeit der Noten</label><select id="sFall"><option value="1.5">1,5 s</option><option value="2.2">2,2 s (Standard)</option><option value="2.5">2,5 s</option><option value="3">3 s</option><option value="4">4 s</option></select></div>
+  </div>
+
+  <h4 id="sg-fx"><span data-i="sparkle"></span>Grafik und Effekte</h4>
+  <div class="sgrp">
+    <div class="set"><label>Neue Bühne (Test)<small>Glasnoten, 3D-Hände, Szenen je Thema, Funken und Schleier. Die alte Bühne bleibt Standard, bis die Tests auf dem Handy bestanden sind.</small></label><button class="sw" id="t3d" aria-label="Neue Bühne"></button></div>
+    <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch: wird sparsamer, wenn das Handy nicht mehr hinterherkommt</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
+    <div class="set"><label>Effekte<small>Alle Lichteffekte an der Linie, aus für die ruhigste Ansicht</small></label><button class="sw on" id="tFx" aria-label="Effekte"></button></div>
+    <div class="set"><label>Leuchten (Bloom)</label><button class="sw on" id="tBloom" aria-label="Leuchten"></button></div>
+    <div class="set"><label>Funken und Partikel</label><button class="sw on" id="tPart" aria-label="Partikel"></button></div>
+    <div class="set"><label>Lichtschleier</label><button class="sw on" id="tVeil" aria-label="Lichtschleier"></button></div>
+    <div class="set"><label>Spiegelungen</label><button class="sw on" id="tRefl" aria-label="Spiegelungen"></button></div>
+    <div class="set"><label>Hintergrundbewegung</label><button class="sw on" id="tBgMove" aria-label="Hintergrundbewegung"></button></div>
+    <div class="set col"><label for="sRM">Reduzierte Bewegung<small>Weniger Bewegung in der Oberfläche und auf der Bühne</small></label><select id="sRM"><option value="auto">Wie im System eingestellt</option><option value="on">An</option><option value="off">Aus</option></select></div>
+    <div class="set col"><label for="sLook">Aussehen der alten Bühne</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
+  </div>
+
+  <h4 id="sg-aud"><span data-i="music"></span>Audio und Üben</h4>
+  <div class="sgrp">
+    <div class="set col"><label for="sMode">Übungsart<small>Wie der Lernweg startet</small></label><select id="sMode"><option value="wait">Warten: wartet auf deinen Ton</option><option value="play">Mitspielen: im Takt mit Rückmeldung</option><option value="watch">Ansehen: ohne Mikrofon</option></select></div>
+    <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="tMetro2" aria-label="Metronom"></button></div>
+    <div class="set"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="tCount2" aria-label="Einzählen"></button></div>
+    <div class="set"><label>Rückmeldung beim Spielen<small>Kurze Hinweise und Vibration bei Treffern</small></label><button class="sw on" id="tMicFb" aria-label="Rückmeldung beim Spielen"></button></div>
+    <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo" aria-label="Video zeigen"></button></div>
+    <div class="set col"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0" aria-label="Versatz"></div>
+  </div>
+
+  <h4 id="sg-app"><span data-i="phone"></span>App</h4>
+  <div class="sgrp">
+    <div class="set"><label>Einführung<small>Die vier Seiten vom ersten Start</small></label><button class="mini" id="onbagain">Ansehen</button></div>
+    <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
+    <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
+    <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
+    <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikro und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
+    <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
+    <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
+    <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>
+  </div>
 </div></div>
 <div id="psheet"><div class="p">
   <div class="grab"></div>
@@ -661,10 +1338,10 @@ body.neon #fthumb{width:46px;height:46px;flex:0 0 46px;border-radius:12px}
   <div id="pstat"></div>
   <div class="pbar"><i id="pprog"></i></div><div id="pprogt"></div>
   <h4>Wie willst du üben?</h4>
-  <div class="seg2" id="pmodes">
-    <button data-m="wait"><b>Warten</b><small>Wartet auf deinen Ton</small></button>
-    <button data-m="play"><b>Mitspielen</b><small>Im Takt, mit Punkten</small></button>
-    <button data-m="watch"><b>Ansehen</b><small>Schleife, ohne Mikro</small></button>
+  <div class="mcards" id="pmodes" role="radiogroup" aria-label="Übungsart">
+    <button data-m="wait" role="radio"><span data-i="hourglass"></span><b>Warten</b><small>Die App wartet auf deinen richtigen Ton</small></button>
+    <button data-m="play" role="radio"><span data-i="mic"></span><b>Mitspielen</b><small>Im Takt, mit Rückmeldung zu jedem Ton</small></button>
+    <button data-m="watch" role="radio"><span data-i="eye"></span><b>Ansehen</b><small>Nur zuschauen, ohne Mikrofon</small></button>
   </div>
   <div class="set" id="rowflow"><label>Musik zwischen den Tönen<small>Das Video läuft bis zum nächsten Ton weiter</small></label><button class="sw" id="pflow" aria-label="Musik zwischen den Tönen"></button></div>
   <div class="set" id="rowauto"><label>Tempo anpassen<small>Schneller, wenn es klappt, langsamer, wenn nicht</small></label><button class="sw" id="pauto" aria-label="Tempo anpassen"></button></div>

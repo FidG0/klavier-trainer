@@ -1,16 +1,22 @@
 {
   "name": "Klavier Trainer",
-  "short_name": "Klavier",
-  "description": "Klavier lernen mit Videos: Töne erkennen, Tasten und Finger anzeigen, Tempo und Schleifen.",
+  "short_name": "Klavier Trainer",
+  "description": "Klavier lernen mit deinen Videos: fallende Noten, Tasten und Finger, dein Tempo.",
   "lang": "de",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#15122B",
-  "theme_color": "#15122B",
+  "background_color": "#08070E",
+  "theme_color": "#08070E",
+  "categories": ["education", "music"],
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "icon-mono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome"},
+    {"src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
   ]
 }

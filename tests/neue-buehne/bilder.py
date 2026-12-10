@@ -1,4 +1,3 @@
-"""Bilder der neuen Bühne: python3 bilder.py <App-Ordner> <Video> <Ausgabe> <Zeiten,..> <Themen,..> [JavaScript vorher]"""
 import asyncio, subprocess, sys, time, os
 from playwright.async_api import async_playwright
 app, video, out = sys.argv[1:4]
@@ -19,7 +18,14 @@ async def main():
             pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
             await pg.goto('http://localhost:%d/index.html' % PORT)
             await pg.wait_for_timeout(800)
+            for _ in range(40):
+                if await pg.evaluate("!document.getElementById('splash')"): break
+                await pg.wait_for_timeout(100)
+            await pg.evaluate("(function(){var o=document.getElementById('onb'); if(o&&!o.hidden){localStorage.setItem('kt:onb','1'); o.hidden=true;}})()")
             await pg.set_input_files('#file', video)
+            await pg.wait_for_timeout(600)
+            if await pg.evaluate("!document.getElementById('isheet') || !document.getElementById('isheet').hidden"):
+                await pg.evaluate("document.getElementById('igo').click()")
             for _ in range(300):
                 await pg.wait_for_timeout(500)
                 if await pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"):

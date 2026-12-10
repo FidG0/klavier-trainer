@@ -706,7 +706,9 @@ function key(x, y, w, h, black, pr, rgb, flash) {
 const SP = { n: CAP.spark, x: new Float32Array(CAP.spark), y: new Float32Array(CAP.spark), vx: new Float32Array(CAP.spark), vy: new Float32Array(CAP.spark),
   life: new Float32Array(CAP.spark), max: new Float32Array(CAP.spark), sz: new Float32Array(CAP.spark), kind: new Float32Array(CAP.spark), g: new Float32Array(CAP.spark),
   r: new Float32Array(CAP.spark), gg: new Float32Array(CAP.spark), b: new Float32Array(CAP.spark), next: 0, live: 0 };
+const FL = { part: true, veil: true, refl: true, bgm: true, bloom: true, rm: false };
 function spawn(x, y, vx, vy, life, sz, kind, rgb, grav) {
+  if ((!FL.part || FL.rm) && (kind === 0 || kind === 2) && !(FL.rm && FL.part && Math.random() < 0.3)) return;   /* Partikel aus (oder stark reduziert bei weniger Bewegung) */
   /* freien Platz suchen, sonst den ältesten überschreiben */
   let i = -1;
   for (let k = 0; k < SP.n; k++) { const q = (SP.next + k) % SP.n; if (SP.life[q] <= 0) { i = q; break; } }
@@ -783,7 +785,8 @@ function end(P) {
   const u = M.bg.u;
   setRect(M.bg, 0, 0, W, H);
   const lv = P.fx ? (P.fxl || 3) : 0;
-  u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = lv >= 2 ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uRefl.value = lv >= 3 ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
+  FL.part = P.part !== false; FL.veil = P.veil !== false; FL.refl = P.refl !== false; FL.bgm = P.bgm !== false && !P.rm; FL.bloom = P.bloom !== false; FL.rm = !!P.rm;
+  u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.keyBot; u.uTime.value = lv >= 2 && FL.bgm ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uRefl.value = lv >= 3 && FL.refl ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
   u.uScene.value = SCENES[P.scene] || 0; u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
@@ -792,7 +795,7 @@ function end(P) {
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']);
-  M.veil.u.uTime.value = P.time; upd(M.veil, lv >= 2 ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
+  M.veil.u.uTime.value = P.time; upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
   c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]);
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
@@ -830,11 +833,12 @@ function end(P) {
     if (Math.random() < dt * 10 * (lv >= 3 ? 1 : lv === 2 ? 0.5 : 0.25)) { const an = -Math.PI / 2 + (Math.random() - 0.5) * 0.9, sp = 30 + Math.random() * 80; spawn(a[0] + (Math.random() - 0.5) * P.kw * 0.5, P.keyTop - 1, Math.cos(an) * sp, Math.sin(an) * sp, 0.4 + Math.random() * 0.8, 1 + Math.random(), 0, rgb, -30); }
   }
   const tilt = !!P.tilt;
+  hands.deck.reflOn = FL.refl;
   if (tilt) hands.deck.set(P, NK.w, NK.b, M.act); else hands.deck.show(false);
   hands.act(M.act, P.kw);
   hands.end(P);
   M.handPass.enabled = hands.visible();
-  if (P.fx && lv >= 2) {
+  if (P.fx && lv >= 2 && FL.bloom) {
     const hide = tilt ? [M.bg, M.grid, M.shade] : [M.bg, M.grid, M.keyW, M.shade, M.keyB];
     hide.forEach((L) => { L.mesh.visible = false; });
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1;
@@ -858,7 +862,9 @@ let sweepT = -99;
 function sweep(t) { sweepT = t; }
 /* Funkenregen am Ende: fällt von oben über die ganze Breite */
 function rain(rgbA, rgbB, n) { for (let i = 0; i < n; i++) { const c = i % 2 ? rgbA : rgbB; spawn(Math.random() * W, -10 - Math.random() * H * 0.3, (Math.random() - 0.5) * 30, 60 + Math.random() * 120, 1.6 + Math.random() * 1.6, 1.4 + Math.random() * 2.2, i % 3 ? 0 : 2, c, 40); } }
+/* Springen in der Zeitleiste: keine zurückbleibenden Effekte */
+function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { dbg: () => hands, dbgM: () => M, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { clear, dbg: () => hands, dbgM: () => M, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
