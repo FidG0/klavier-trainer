@@ -553,6 +553,7 @@ function finishNotes(fresh) {
   AV.s = null; AV.w = null; AV.split = false; AV.a = {}; AV.b = {}; AV.off = null; AV.on = null; AV.t = -9; vis.a = null;
   applyView(); updateUI(); dirty();
   buildSections(); renderTimelineLayer();
+  try { updateSub(); } catch (e) {}   /* Runde 7 (Prüfer r11): direkt nach dem Import fehlten "Teil 1 von 5" und die Teilleiste, die Ansicht sprang beim Wiederöffnen */
   fingerTemplates();
 }
 /* ============ Fingersatz-Vorlagen: echte Finger eines Pianisten, aus seinem Video erkannt (Ordner fingers/) ============
@@ -3512,7 +3513,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [50, 40], key: [50.6, 66], finger: [39, 59.5] }, T = { t1: [56, 31], t2: [60, 79.5], t3: [12, 44] };   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [47.4, 30], key: [88.5, 74], finger: [33.4, 67] }, T = { t1: [51, 17], t2: [77, 82.5], t3: [4, 50] };   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };

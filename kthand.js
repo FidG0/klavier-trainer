@@ -368,7 +368,7 @@ var SKIN0 = [232, 179, 148];
 function refPalette(col, skin) {
   var sk = skin || SKIN0, h = hueOf(col);
   /* warme Handfarben (Rot, Orange, Pink) tönen kräftig wie im Bild; kalte (Grün, Türkis, Blau) nur leicht: die Haut bleibt Haut */
-  var wk = h < 0 ? 0.45 : (h <= 55 || h >= 285) ? 1 : (h < 80 || h > 260) ? 0.62 : 0.38;
+  var wk = h < 0 ? 0.45 : (h <= 55 || h >= 285) ? 1 : (h < 80 || h > 260) ? 0.68 : 0.56;   /* Runde 7 (Prüfer r11): kalte Töne vorher nur 5 bis 10 %, Spezifikation 20 bis 45 % */
   var t = function (k) { return mixc(sk, col, Math.min(0.9, k * wk)); };
   /* Pink (rechte Hand im Glut-Thema): Handrücken nur leicht, Finger kräftig getönt (Spezifikation 8.1: 13 bis 26 % bzw. 50 bis 100 %) */
   if (wk > 0.9 && (h >= 285 || h < 12)) return {

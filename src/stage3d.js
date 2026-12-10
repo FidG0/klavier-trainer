@@ -167,6 +167,20 @@ vec3 artLive(vec2 p, vec3 c){
       float tw = max(0.0, sin(t * (1.5 + fh * 2.0) + fh * 60.0)); vec2 q = abs(p - fc * 22.0 - o);
       c += mix(uSp, vec3(1.0), 0.6) * 0.7 * tw * (smoothstep(1.6, 0.0, dd) + 0.5 * smoothstep(0.7, 0.0, min(q.x, q.y)) * smoothstep(6.0, 0.0, max(q.x, q.y))); }
   }
+  /* Runde 7 (Vorbildvideo): weiche Lichtkugeln wie unscharfe Lichter hinter der Szene, langsam treibend, in den Hand- und Themenfarben */
+  if (uFx > 0.5) {
+    for (int L = 0; L < 2; L++) {
+      float cs = L == 0 ? 96.0 : 61.0; vec2 bp = vec2(p.x + t * (L == 0 ? 2.5 : -4.0), p.y - t * (L == 0 ? 3.0 : 5.5)); vec2 bc = floor(bp / cs); float bh = hash(bc + float(L) * 31.0);
+      if (bh > (L == 0 ? 0.42 : 0.6)) {
+        vec2 o = (0.25 + 0.5 * hash2(bc + 5.0)) * cs; float rad = cs * (L == 0 ? 0.16 + 0.14 * bh : 0.1 + 0.08 * bh), dd = length(bp - bc * cs - o);
+        float disc = smoothstep(rad, rad * 0.72, dd), rim = exp(-pow((dd - rad * 0.86) / (rad * 0.12), 2.0)) * 0.35;
+        vec3 bcol = bh > 0.8 ? uSp : (hash(bc + 11.0) > 0.5 ? uL : uR);
+        float tw = 0.75 + 0.25 * sin(t * 0.6 + bh * 40.0);
+        c += mix(bcol, vec3(1.0), 0.25) * (disc + rim) * (L == 0 ? 0.13 : 0.1) * tw * smoothstep(0.05, 0.35, v);
+      }
+    }
+    if (uScene > 1.5 && uScene < 2.5) c += vec3(0.15, 0.055, 0.035) * (1.0 - smoothstep(0.0, 0.6, v)) * 0.9;   /* Glut: warmer Nebel oben statt Schwarz (Prüfer r11: #0B0304) */
+  }
   return c;
 }
 vec3 scene(vec2 p){
@@ -423,6 +437,7 @@ void main(){
   /* klingend: der gespielte Teil glüht fast weiß */
   float playZone = 1.0 - smoothstep(0.0, max(12.0, min(vS.y * 0.45, 70.0)), yb);
   g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
+  g = mix(g, mix(col, vec3(1.0), 0.4), on * (1.0 - playZone) * 0.3);   /* Runde 7 (Video): die ganze gespielte Note leuchtet auf */
   g += hot * on * 0.25;
   /* Nebel weit oben */
   float fog = clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0) * 0.4;
@@ -467,8 +482,8 @@ void main(){
   float m = 1.0 - smoothstep(-blur, blur, sd);
   float core = exp(-pow(c.x / max(1.0, b.x * 0.55), 2.0));   /* hellere Mitte wie eine nasse Lichtspur */
   float streak = 0.7 + 0.3 * noise(vec2(vScr.x * 0.3, vScr.y * 0.025 - uTime * 0.4));
-  float fade = exp(-t * 1.6) * smoothstep(0.0, 4.0, d);
-  float a = m * fade * streak * (0.26 + 0.14 * core + 0.3 * vOn);
+  float fade = exp(-t * 1.15) * smoothstep(0.0, 4.0, d);
+  float a = m * fade * streak * (0.4 + 0.2 * core + 0.35 * vOn);   /* Runde 7 (Prüfer r11: gespiegelte Noten kaum zu sehen) */
   gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.08 + 0.2 * vOn * core) * a, 0.0);
 }`;
 
@@ -641,6 +656,7 @@ void main(){
     vec3 band = mix(mix(uLc, uRc, smoothstep(0.3, 0.7, u)), uMid, 0.35 * (1.0 - abs(u - 0.5) * 2.0));
     band = mix(band, vec3(1.0, 0.96, 1.0), 0.9 * (1.0 - smoothstep(0.0, 0.32, abs(y - 0.5))));
     band += bc * 0.6 + wc * 0.9 * uFx;
+    band += vec3(1.0) * clamp(boost, 0.0, 1.0) * 0.7 * (1.0 - smoothstep(0.0, 0.5, abs(y - 0.5)));   /* Runde 7 (Video): an der angeschlagenen Taste glüht die Linie weiß */
     c = band; a = 1.0;
   }
   gl_FragColor = vec4(c, a);
@@ -719,7 +735,7 @@ void main(){
   float a = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
   float qy = q.y + 0.14, hc = exp(-(q.x * q.x * 30.0 + qy * qy * 9.0)), hh = exp(-(q.x * q.x * 16.0 + qy * qy * 6.0));   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
-  vec3 col = mix(vCol.rgb, vec3(1.0), 0.55) * a + mix(vCol.rgb, vec3(1.0), 0.9) * hc * 2.0 + vCol.rgb * hh * 0.35;
+  vec3 col = mix(vCol.rgb, vec3(1.0), 0.55) * a + mix(vCol.rgb, vec3(1.0), 0.92) * hc * 2.6 + vCol.rgb * hh * 0.45;   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a, 0.0);
 }`;
 
@@ -900,11 +916,14 @@ function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   spawn(x, y, 0, 0, low ? 0.4 : 0.26, kw * (low ? 1.7 : 1.15) * k, 1, rgb, 0);
   spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
   /* Glutfunken steigen mit Auftrieb aus der Linie, 30 bis 120 px hoch, verglühen in 0,4 bis 1,2 s (Hoch alle, Mittel die Hälfte, Sparsam ein Viertel) */
-  const n = Math.round(14 * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));
+  const n = Math.round(22 * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));   /* Runde 7: Referenz 20 bis 60 Funken je Anschlag */
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 1.6 : 1.0), sp = (40 + Math.random() * 90) * (low ? 0.7 : high ? 1.3 : 1) * (big ? 1.6 : 1);
-    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + Math.random() * 0.8, (high ? 0.9 : 1.1 + Math.random() * 1.2) * sc, 0, rgb, -30);
+    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + Math.random() * 0.8, (high ? 1.1 : 1.4 + Math.random() * 1.3) * sc, 0, rgb, -30);
   }
+  /* Runde 7 (Video): ein Kranz feiner Funken sprüht seitlich aus dem Kontaktpunkt und fällt */
+  if (lvl >= 2) for (let i = 0, m = lvl >= 3 ? 10 : 5; i < m; i++) { const a = -Math.PI / 2 + (i / (m - 1) - 0.5) * 2.6 + (Math.random() - 0.5) * 0.3, sp = 60 + Math.random() * 70;
+    spawn(x, y - 1, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.3, (1.2 + Math.random() * 0.8) * sc, 0, rgb, 160); }
   if (lvl >= 2) for (let i = 0; i < (lvl >= 3 ? 5 : 2); i++) spawn(x + (Math.random() - 0.5) * kw, y - Math.random() * kw, (Math.random() - 0.5) * 20, -20 - Math.random() * 40, 0.9 + Math.random() * 0.8, (2 + Math.random() * 2.5) * sc, 2, rgb, -10);
 }
 /* Loslassen eines gehaltenen Tons: der Energiestrom zerfällt in Lichtpunkte */
@@ -1031,7 +1050,7 @@ function end(P) {
   hands.end(P);
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2 && FL.bloom) {
-    const hide = tilt ? [M.bg, M.grid, M.shade, M.line, M.nrefl] : [M.bg, M.grid, M.shade, M.line, M.nrefl];   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
+    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare];   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     hide.forEach((L) => { L.mesh.visible = false; });
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1;
     bloomComposer.render();

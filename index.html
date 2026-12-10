@@ -578,7 +578,7 @@ body.neon #toast{background:linear-gradient(180deg,#3B2380,#2A1866);color:#F4ECF
 /* ===== Bedienung neu (Plan Phase 8): Bühne randlos, Glasflächen, Beschriftungen, ruhig beim Spielen ===== */
 body.neon{background:radial-gradient(120% 60% at 50% 0%,rgba(var(--ac),.10),transparent 60%),rgb(var(--bgD))}
 body.neon #stagewrap{margin:0 calc(-10px - env(safe-area-inset-right)) 0 calc(-10px - env(safe-area-inset-left));border-radius:0;box-shadow:none;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 100%);mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 100%)}
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 calc(100% - 18px),transparent 100%)}   /* Runde 7 (Prüfer r11): Spiegelzone läuft unten weich in die Zeitleiste aus statt harter Kante */
 body.neon #focus{position:relative;z-index:2;margin-bottom:-14px}
 body.neon #fname{font:600 24px/1.05 Cormorant,Bodoni,Georgia,serif;letter-spacing:.3px;color:#F6F0FF;text-shadow:0 0 14px rgba(var(--ac),.35)}
 body.neon .seg,body.neon .pill,body.neon .sp,body.neon .top .acts .ib,body.neon #homebtn{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -900,7 +900,7 @@ body:not(.home-on) #bnav{display:none}
 .set.col{flex-direction:column;align-items:stretch;gap:8px}
 .set.col select,.set.col input[type=range]{width:100%;max-width:none}
 .set small{color:var(--tx2)}
-.thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:0 0 10px;box-shadow:inset 0 0 0 1px var(--stroke)}
+.thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 12px;border:1px solid rgba(255,255,255,.16)}   /* Runde 7 (Prüfer r11): Abstand zur Trennlinie, dunkles Feld sichtbar */
 .thprev:empty{display:none}
 .thprev i{flex:1}
 
@@ -1418,7 +1418,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 /* Runde 6 (Prüfer r9): eine gemeinsame linke Kante für Zurück-Pfeil, Abschnittstitel und Einträge wie im Referenzbild */
 #sheet h4>span[data-i]{display:none!important}
 #sheet .p{padding-left:28px!important;padding-right:28px!important}
-#sheet .shead{margin:0 -28px!important;padding:8px 28px!important}
+#sheet .shead{margin:0 -28px!important;padding:8px 28px!important;background:linear-gradient(180deg,rgba(14,10,41,.97) 70%,rgba(14,10,41,.88))!important;box-shadow:0 -40px 0 rgb(14,10,41),0 10px 14px -6px rgba(14,10,41,.85)}   /* Runde 7 (Prüfer r11): beim Scrollen schaute Text über und durch den Kopf */
 #sheet #sclose{margin-left:-11px!important}
 /* Startseite: einheitliche Kacheln */
 .qt{min-height:94px!important;padding:12px 10px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px!important}
@@ -1564,7 +1564,10 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 .onb-btns .key,.onb-btns .ghost{min-height:48px!important}
 #onb .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 1.5px #FEECBC,0 0 0 4.5px #FFA845,0 0 14px 5px rgba(255,170,70,.7),0 0 40px rgba(255,140,40,.55),0 0 80px rgba(255,120,40,.3)!important;background:#461A68!important}
 #onb .onb-badge svg.tick{width:58px!important;height:58px!important}
-.lvl button{min-height:70px!important}
+.lvl button{min-height:64px!important;padding-top:9px!important;padding-bottom:9px!important}   /* Runde 7 (Prüfer r11, echte Punkte): Karten 66 bis 69 pt statt 78 bis 80 */
+.onb-p[data-p="3"] .lvl{gap:10px!important}
+.sp-steps li{min-height:38px!important;padding:5px 2px!important}.sp-steps{gap:2px!important}   /* Runde 7: Ladeliste Zeilenabstand etwa 40 pt (Referenz 38,6 pt, vorher 50) */
+.onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important;mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important}   /* Runde 7 (Prüfer r11): Unterarme laufen ins Dunkle aus, keine sichtbaren Schnittflächen */
 .onb-txt{z-index:6!important}   /* Runde 5: der Fußverlauf lag über der letzten Textzeile (3/4 unlesbar, Prüfer r8) */
 #app{padding-top:max(14px,calc(6px + env(safe-area-inset-top)))!important}   /* Runde 5: Kopf nicht am oberen Rand (Prüfer r8: Vorschaubild 4,5 pt, Soll 13 bis 15 pt) */
 </style>
@@ -2062,7 +2065,7 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 
   <h4 id="sg-fx"><span data-i="sparkle"></span>Grafik und Effekte</h4>
   <div class="sgrp">
-    <div class="set"><label>Neue Bühne (Test)<small>Glasnoten, 3D-Hände, Szenen je Thema, Funken und Schleier. Die alte Bühne bleibt Standard, bis die Tests auf dem Handy bestanden sind.</small></label><button class="sw" id="t3d" aria-label="Neue Bühne"></button></div>
+    <div class="set"><label>Effekt-Bühne<small>Leuchtende Noten, gezeichnete Hände, Bilder je Thema, Funken und Spiegelung. Nur ausschalten, wenn das Handy ruckelt.</small></label><button class="sw" id="t3d" aria-label="Effekt-Bühne"></button></div>
     <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch: wird sparsamer, wenn das Handy nicht mehr hinterherkommt</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
     <div class="set"><label>Effekte<small>Alle Lichteffekte an der Linie, aus für die ruhigste Ansicht</small></label><button class="sw on" id="tFx" aria-label="Effekte"></button></div>
     <div class="set"><label>Leuchten (Bloom)</label><button class="sw on" id="tBloom" aria-label="Leuchten"></button></div>
