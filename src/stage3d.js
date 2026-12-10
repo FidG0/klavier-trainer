@@ -135,7 +135,7 @@ vec3 artC(vec2 p){
   if (sa > uArtA) { float bh = uArtA / sa, cy = clamp(0.62, bh * 0.5, 1.0 - bh * 0.5); uv = vec2(p.x / max(1.0, uRes.x), cy - bh * 0.5 + p.y / max(1.0, uKeyTop) * bh); }
   else { float bw = sa / uArtA; uv = vec2(0.5 - bw * 0.5 + p.x / max(1.0, uRes.x) * bw, p.y / max(1.0, uKeyTop)); }
   /* Runde 10 (Prüfer r14, Video): Bühnenbild leicht unscharf wie mit Tiefenschärfe, damit die Deko nicht mit den Noten konkurriert */
-  return texture2D(uArt, uv, (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.5 : 0.9).rgb;
+  return texture2D(uArt, uv, (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.0 : 0.7).rgb;
 }
 /* was sich auf dem Bild bewegt: Glut steigt, Sterne funkeln, Blütenblätter fallen, Glühwürmchen, Ringwellen bei jedem Ton */
 vec3 artLive(vec2 p, vec3 c){
@@ -188,7 +188,7 @@ vec3 scene(vec2 p){
   float v = p.y / max(1.0, uKeyTop), x = p.x / max(1.0, uRes.x), asp = uRes.x / max(1.0, uKeyTop);
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
-  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 + 0.15 * smoothstep(0.6, 0.86, v) : ((uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5)) ? 0.86 : 1.0;   /* Runde 10: Mondnacht und Teich etwas zurücknehmen */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
+  float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 + 0.15 * smoothstep(0.6, 0.86, v) : 1.0;   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Prüfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
@@ -430,7 +430,7 @@ void main(){
   g += mix(col, vec3(1.0), 0.12) * s * 0.3 * dk;   /* Runde 5: Innenmuster nur noch als feines Schimmern in der Notenfarbe */
   /* Lichtkern: heller Faden in der Mitte */
   g += col * 0.1 * exp(-nx * nx * 9.0);
-  g = mix(g, mix(col, vec3(1.0), 0.55), 0.42 * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte */
+  g = mix(g, mix(col, vec3(1.0), 0.72), 0.8 * exp(-nx * nx * 11.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Prüfer r15, Video): Kern heller und etwas breiter */
   /* unten leuchtet die Note am stärksten (dort steht der Name) */
   float bot = exp(-yb / max(6.0, vS.x * 1.2));
   g = mix(g, mix(col, vec3(1.0), 0.32), bot * 0.55);
@@ -457,7 +457,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
-  if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone + 0.22 * exp(-nx * nx * 16.0)) * (1.0 - fog);   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
+  if (uBloom > 0.5) g = col * (0.05 + 0.3 * s + 0.3 * edge + 0.15 * bot + 0.4 * on * playZone + 0.34 * exp(-nx * nx * 12.0)) * (1.0 - fog);   /* Runde 6: Noten strahlen nur noch wenig in den Bloom, sonst breite Lichtglocken statt knackiger Neonröhren wie im Video */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   gl_FragColor = vec4(g * aa * alpha, aa * alpha);
 }`;
@@ -516,10 +516,13 @@ varying vec2 vP; varying vec2 vS; varying vec4 vCol;
 void main(){
   vec2 c = vP - vS * 0.5, b = vS * 0.5 - 3.0; float r = min(b.x, b.y);
   vec2 q = abs(c) - b + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  float inside = 1.0 - smoothstep(-0.6, 0.6, d), glow = exp(-max(d, 0.0) / 1.6) * (1.0 - inside) * (1.0 - smoothstep(1.2, 2.9, d));   /* Runde 6 (Prüfer): Schein läuft vor dem Rand aus, kein rechteckiger Hof */
+  float inside = 1.0 - smoothstep(-0.6, 0.6, d);
+  float ring = (1.0 - inside) * (1.0 - smoothstep(0.7, 1.7, d));   /* Runde 10 (Prüfer r15): dunkler Ring, das helle Plättchen verschwand sonst im weißen Anschlagblitz */
+  float glow = exp(-max(d - 1.2, 0.0) / 1.4) * (1.0 - inside) * (1.0 - ring) * (1.0 - smoothstep(2.0, 2.95, d));   /* Runde 6 (Prüfer): Schein läuft vor dem Rand aus, kein rechteckiger Hof */
   vec3 fill = mix(vec3(1.0), vCol.rgb, 0.12 + 0.18 * smoothstep(-b.y, b.y, c.y));
-  float a = (inside + glow * 0.55) * vCol.a;
-  gl_FragColor = vec4(mix(vCol.rgb, fill, inside) * a, a);
+  float aI = inside, aR = ring * 0.78, aG = glow * 0.5;
+  vec3 rgb = fill * aI + mix(vCol.rgb, vec3(0.02, 0.01, 0.04), 0.84) * aR + vCol.rgb * aG;
+  gl_FragColor = vec4(rgb * vCol.a, (aI + aR + aG) * vCol.a);
 }`;
 /* ---------- Akkordbögen zwischen gleichzeitigen Noten ---------- */
 const VERT_ARC = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');

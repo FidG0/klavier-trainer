@@ -1947,6 +1947,7 @@ function handCanvas(h, U, dpr) {
   h.cA = document.createElement('canvas'); h.cA.width = w; h.cA.height = hh; h.xA = h.cA.getContext('2d');
   h.cB = document.createElement('canvas'); h.cB.width = w; h.cB.height = hh; h.xB = h.cB.getContext('2d');
   h.cL = document.createElement('canvas'); h.cL.width = w; h.cL.height = hh; h.xL = h.cL.getContext('2d');   /* Schattenebene der gezeichneten Hand */
+  h.cG = document.createElement('canvas'); h.cG.width = w; h.cG.height = hh; h.xG = h.cG.getContext('2d');   /* Runde 10: Leuchtumriss der Geisterhand */
   return sc;
 }
 /* Handfläche: Daumenballen und die Haut zwischen Daumen und Zeigefinger gehen mit dem Daumen mit.
@@ -2119,7 +2120,11 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
   /* Geisterhand: kurz vor einem großen Lagenwechsel dieselbe Hand ganz schwach am Ziel */
   var gh = h.ghost;
   if (gh && gh.a > 0.02 && S.set.ghostH !== false) {
-    cx.save(); cx.globalAlpha = alpha * gh.a * 0.22; cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0); cx.drawImage(h.cA, ox, oy, cw, ch); cx.restore();
+    /* Runde 10 (Prüfer r15): nur ein leuchtender Umriss in Handfarbe; die blasse Kopie mit dunklem Ärmel wirkte auf weißen Tasten wie grauer Schmutz */
+    var gx = h.xG, gB = h.cG.width + h.cG.height + 400; gx.setTransform(1, 0, 0, 1, 0, 0); gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, h.cG.width, h.cG.height);
+    gx.shadowColor = 'rgb(' + col.join(',') + ')'; gx.shadowBlur = Math.max(3, kw * 0.16 * dpr); gx.shadowOffsetX = gB; gx.shadowOffsetY = 0; gx.drawImage(h.cB, -gB, 0); gx.drawImage(h.cB, -gB, 0);
+    gx.shadowColor = 'transparent'; gx.shadowBlur = 0; gx.shadowOffsetX = 0; gx.globalCompositeOperation = 'destination-out'; gx.drawImage(h.cB, 0, 0); gx.globalCompositeOperation = 'source-over';
+    cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, alpha * gh.a * 0.85); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0); cx.drawImage(h.cG, ox, oy, cw, ch); cx.restore();
   }
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
@@ -2395,6 +2400,7 @@ function st3Ready() {
 function st3Level(dt) {
   if (S.set.fxq) { ST3.lvl = S.set.fxq; return; }
   if (!(dt > 0) || dt > 0.25) return;
+  if (v.paused || S.demo || document.body.classList.contains('home-on') || document.hidden) { ST3.slow = 0; return; }   /* Runde 10 (Prüfer r15): nur beim echten Spielen messen; im Hintergrund der Startseite sprang die Absenkung an und der Hinweis lag über den Kacheln */
   ST3.slow = dt > 1 / 50 ? ST3.slow + dt : Math.max(0, ST3.slow - dt * 0.5);
   if (ST3.slow > 2 && ST3.lvl > 1) { ST3.lvl--; ST3.slow = 0; toast('Effekte etwas sparsamer, damit es flüssig bleibt'); }
 }

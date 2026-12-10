@@ -1574,12 +1574,15 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 .onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(100px,14vh,186px) + env(safe-area-inset-top))!important}   /* Runde 8 (Prüfer r12): Seite 4 Kopf und Auswahl etwas tiefer */
 #splash.sp-loading #spmark{width:180px!important}   /* Runde 9 (Prüfer r13, Zuschnitt Laden): Ring etwa 140 pt statt 218 pt, Logo etwa 70 pt */
 @media (orientation:portrait){#splash.sp-loading .sp-load{top:calc(52vh - 34px)!important}}   /* Runde 9: Ladetext näher an den Schriftzug wie in der Referenz */
+@media (orientation:portrait){#splash.sp-loading .sp-load{top:calc(52vh - 12px)!important}#splash.sp-loading .sp-center{transform:translateY(-12.2vh) scale(.82)!important}}   /* Runde 10 (Prüfer r15): ganzer Ladeblock gut 20 pt tiefer, unten blieben 140 pt leer (Mitte zwischen Messung in Punkten und in Prozent der Höhe) */
 body.calm .top,body.calm #secbar,body.calm #focus{opacity:.5!important}body.calm .trow,body.calm .trans,body.calm .row2,body.calm #tlw{opacity:.82!important}   /* Runde 10 (Prüfer r14: beim Spielen nur 2:1 Kontrast): nur Kopf und Handwahl treten zurück, Zeit und Steuerung bleiben lesbar */
 #v-prog .vhead{padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:14px;min-height:44px}   /* Runde 8 (Prüfer r12): Titel auf gleicher Höhe wie bei Lieder */
 .onb-scene.onb-map{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important;mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important}   /* Runde 8: "Taste" lag im Auslauf und wirkte grau */
 .onb-p[data-p="0"] .onb-scene.has-art>img{transform:scale(1.15)!important;transform-origin:50% 0}   /* Runde 10 (Prüfer r14): Lichtlinie auf Seite 1 bei 315 statt 276 pt, Hände größer wie im Referenzbild */
 .onb-p[data-p="2"] .onb-list{margin-top:-2px!important}   /* Runde 10 (Prüfer r14): Karten auf Seite 2 etwa 30 pt tiefer */
-.onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(124px,17.4vh,212px) + env(safe-area-inset-top))!important}   /* Runde 10 (Prüfer r14): Kopf und Auswahl auf Seite 4 etwa 26 pt tiefer */
+.onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(116px,16.4vh,212px) + env(safe-area-inset-top))!important}   /* Runde 10 (Prüfer r14): Kopf und Auswahl auf Seite 4 tiefer */
+#onb.last .dots{display:none!important}   /* Runde 10 (Prüfer r15): die unsichtbaren Punkte nahmen der Auswahl Platz, die dritte Karte wurde abgeschnitten */
+@media (max-height:740px){#onb .onb-p[data-p="3"] .onb-badge{margin-top:calc(72px + env(safe-area-inset-top))!important;margin-bottom:6px!important;width:72px!important;height:72px!important}#onb .onb-badge svg.tick{width:40px!important;height:40px!important}#onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:29px!important;margin:10px 0 6px!important}#onb .onb-p[data-p="3"] .onb-txt4 p{font-size:16px!important}#onb .onb-p[data-p="3"] .lvl{margin-top:8px!important}#onb .onb-p[data-p="3"] .lvl button{min-height:58px!important;padding-top:7px!important;padding-bottom:7px!important}}   /* Runde 10: auf kleinen Handys (667 pt) war Seite 4 schon vorher um 66 pt abgeschnitten */
 .ihint{color:#A39BB8!important}   /* Runde 10 (Prüfer r14): Hinweistext beim Import lesbar (vorher 3,8 zu 1) */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
@@ -1728,8 +1731,8 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.5!important}body.calm
         var left = i < 17, u = (i % 17) / 16, x = W * (left ? 0.04 + u * 0.44 : 0.52 + u * 0.44), nz = Math.sin(t * 3.1 + i * 2.3) * 0.5 + Math.sin(t * 5.3 + i * 1.1) * 0.3 + 0.8;
         var mid = left ? 1 - Math.abs(u - 0.6) * 1.4 : 1 - Math.abs(u - 0.4) * 1.4, h = H * (0.02 + 0.045 * Math.max(0, mid) * nz), w = W * 0.026 * (0.7 + 0.5 * nz), sw = Math.sin(t * 2 + i) * w * 0.8;
         var fg = g.createLinearGradient(0, kt, 0, kt - h); var cc = left ? ['255,236,170', '255,140,40', '255,70,40'] : ['210,240,255', '70,170,255', '90,80,255'];
-        fg.addColorStop(0, 'rgba(' + cc[0] + ',' + 0.3 * k + ')'); fg.addColorStop(0.35, 'rgba(' + cc[1] + ',' + 0.2 * k + ')');   /* 6.5.0: leiser, die Glut liegt im Hintergrundbild */ fg.addColorStop(1, 'rgba(' + cc[2] + ',0)');
-        g.fillStyle = fg; g.beginPath(); g.moveTo(x - w, kt); g.quadraticCurveTo(x - w * 0.6 + sw * 0.4, kt - h * 0.55, x + sw, kt - h); g.quadraticCurveTo(x + w * 0.6 + sw * 0.4, kt - h * 0.55, x + w, kt); g.closePath(); g.fill();
+        fg.addColorStop(0, 'rgba(' + cc[0] + ',' + 0.2 * k + ')'); fg.addColorStop(0.35, 'rgba(' + cc[1] + ',' + 0.13 * k + ')');   /* 6.5.0: leiser, die Glut liegt im Hintergrundbild */ fg.addColorStop(1, 'rgba(' + cc[2] + ',0)');
+        g.fillStyle = fg; g.beginPath(); g.moveTo(x - w * 1.2, kt); g.bezierCurveTo(x - w * 1.0 + sw * 0.3, kt - h * 0.5, x - w * 0.45 + sw, kt - h, x + sw, kt - h); g.bezierCurveTo(x + w * 0.45 + sw, kt - h, x + w * 1.0 + sw * 0.3, kt - h * 0.5, x + w * 1.2, kt); g.closePath(); g.fill();   /* Runde 10 (Prüfer r15): runde, weiche Zungen statt harter Dreieckszacken */
       }
     }
     function frame(now) {
