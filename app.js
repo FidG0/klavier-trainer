@@ -1243,12 +1243,12 @@ function frame(dt) {
         var on = dtn <= 0.01, fin = clamp((lead - dtn) / 0.12, 0, 1); if (!on && fin < 0.04) return;
         var a0 = on ? 1 : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.55 + 0.45 * (1 - (1 - fin) * (1 - fin));   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(kw * 0.68, 8, 12);   /* Runde 15 (Prüfer r20: Versalhöhe 5,5 pt, Spezifikation 6 pt) */
+        var fs = clamp(kw * 0.8, 9, 12.5);   /* Runde 17 (Prüfer r23: Buchstabe etwa 4 pt, Plättchen 7,5 bis 8,5 pt statt 11 pt) */   /* Runde 15 (Prüfer r20: Versalhöhe 5,5 pt, Spezifikation 6 pt) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, sc: sc, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
       /* Runde 15 (Prüfer r20: Plättchen queroval 13 x 11 pt, in Runde 19 rund): ein Buchstabe sitzt immer in einem Kreis (innen etwa 0,66 Tastenbreiten, Spezifikation 9 pt),
          nur mehrbuchstabige Namen wie „Gis“ werden zur Pille; wird es eng, schrumpft der Kreis als Ganzes und bleibt rund */
-      var D0 = clamp(kw * 0.66, 8.6, 12);
+      var D0 = clamp(kw * 0.9, 10.4, 12.5);   /* Runde 17: allein stehend gut 10 pt */
       var geo = function (b) {
         var d = Math.min(D0, b.cap || 99), k = d / D0, fs = b.fs * k, lw = KTStage3D.labelWidth(b.li, fs), w = d, h = d;
         if (lw + 1.4 > d) {
@@ -1275,7 +1275,7 @@ function frame(dt) {
       /* Nachbarn in derselben Reihe behalten mindestens 2 pt Luft zwischen den Ringen, die Kreise werden dafür als Ganzes kleiner */
       [0, 1].forEach(function (lf) {
         var rw = LB.filter(function (b) { return b.lift === lf; });
-        for (var rq = 1; rq < rw.length; rq++) { var ra = rw[rq - 1], rc = rw[rq], rd = rc.cx - ra.cx; if (rd < (bwEff(ra) + bwEff(rc)) / 2 + 2) { var mw = Math.max(7.2, rd - 4.0); ra.cap = Math.min(ra.cap || 99, mw); rc.cap = Math.min(rc.cap || 99, mw); } }
+        for (var rq = 1; rq < rw.length; rq++) { var ra = rw[rq - 1], rc = rw[rq], rd = rc.cx - ra.cx; if (rd < (bwEff(ra) + bwEff(rc)) / 2 + 2) { var mw = Math.max(7.6, rd - 3.0);   /* Runde 17: mindestens 1 pt Luft zwischen den Ringen, sonst so groß wie möglich */ ra.cap = Math.min(ra.cap || 99, mw); rc.cap = Math.min(rc.cap || 99, mw); } }
       });
       LB.forEach(function (b) {
         var g = geo(b), bw = g.w * b.sc, bhh = g.h * b.sc, fs = g.fs * b.sc, col = b.col, on = b.on, a0 = b.a0, li = b.li;   /* 6.5.0: kleiner und heller (Rückmeldung 10.12. "klobig und schwarz") */

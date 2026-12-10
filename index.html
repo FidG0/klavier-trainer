@@ -1710,10 +1710,10 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
     for (var i = 0; i < 70; i++) P.push({ x: rnd(), y: 0.55 + rnd() * 0.5, v: 0.03 + rnd() * 0.08, s: 0.6 + rnd() * 1.6, h: rnd(), o: rnd() * 6 });
     /* 6.5.0 nach Referenzbild: seidige Energiebänder (viele feine, schwache Striche ergeben ein weiches Band), Rauch oben, Flammenzungen auf der Klaviatur */
     var BANDS = [
-      { c: [[0.16, 0.8], [-0.12, 0.62], [0.02, 0.36], [0.3, 0.33]], w: [6, 46, 40, 8], g: [[0, '255,214,120'], [0.3, '255,128,40'], [0.65, '255,70,120'], [1, '190,90,255']], n: 26, a: 0.05, ph: 0 },
-      { c: [[0.3, 0.8], [0.06, 0.7], [-0.02, 0.5], [0.08, 0.4]], w: [4, 30, 22, 4], g: [[0, '255,190,90'], [0.5, '255,96,40'], [1, '255,60,140']], n: 18, a: 0.045, ph: 1.7 },
-      { c: [[0.84, 0.8], [1.12, 0.62], [0.98, 0.36], [0.7, 0.33]], w: [6, 46, 40, 8], g: [[0, '150,230,255'], [0.3, '50,150,255'], [0.65, '80,90,255'], [1, '170,100,255']], n: 26, a: 0.05, ph: 0.8 },
-      { c: [[0.7, 0.8], [0.94, 0.7], [1.02, 0.5], [0.92, 0.4]], w: [4, 30, 22, 4], g: [[0, '140,220,255'], [0.5, '40,130,255'], [1, '120,90,255']], n: 18, a: 0.045, ph: 2.4 },
+      { c: [[0.16, 0.76], [-0.12, 0.6], [0.02, 0.36], [0.3, 0.33]], w: [6, 46, 40, 8], g: [[0, '255,214,120'], [0.3, '255,128,40'], [0.65, '255,70,120'], [1, '190,90,255']], n: 26, a: 0.05, ph: 0 },
+      { c: [[0.3, 0.76], [0.06, 0.68], [-0.02, 0.5], [0.08, 0.4]], w: [4, 30, 22, 4], g: [[0, '255,190,90'], [0.5, '255,96,40'], [1, '255,60,140']], n: 18, a: 0.045, ph: 1.7 },
+      { c: [[0.84, 0.76], [1.12, 0.6], [0.98, 0.36], [0.7, 0.33]], w: [6, 46, 40, 8], g: [[0, '150,230,255'], [0.3, '50,150,255'], [0.65, '80,90,255'], [1, '170,100,255']], n: 26, a: 0.05, ph: 0.8 },
+      { c: [[0.7, 0.76], [0.94, 0.68], [1.02, 0.5], [0.92, 0.4]], w: [4, 30, 22, 4], g: [[0, '140,220,255'], [0.5, '40,130,255'], [1, '120,90,255']], n: 18, a: 0.045, ph: 2.4 },
       { c: [[0.02, 0.16], [0.3, 0.05], [0.55, 0.2], [0.98, 0.06]], w: [10, 50, 50, 10], g: [[0, '120,60,230'], [0.5, '90,70,255'], [1, '160,80,255']], n: 20, a: 0.03, ph: 3.1 }
     ];
     function bz(a, b, c2, d2, u) { var v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c2 + u * u * u * d2; }
@@ -1736,11 +1736,11 @@ body.calm .top,body.calm #secbar,body.calm #focus{opacity:.74!important}body.cal
       });
       /* Runde 16 (Prüfer r21: oben rechts hellstes Pixel #363286 statt #3566F9, unten blass #F3B963/#6FE1F5 statt #E3602B/#1279F8):
          zwei durchgehende, satte Lichtbänder vom unteren Viertel bis an den oberen Rand, schmaler Kern mit weichem Schleier */
-      [{ c: [[0.24, 0.86], [-0.2, 0.66], [0.36, 0.32], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
-       { c: [[0.76, 0.86], [1.2, 0.66], [0.64, 0.32], [0.9, -0.01]], g: [[0, '18,121,248'], [0.45, '40,110,255'], [0.75, '53,102,249'], [1, '120,90,255']], ph: 2.1 }].forEach(function (R) {
+      [{ c: [[0.25, 0.75], [-0.16, 0.6], [0.36, 0.3], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
+       { c: [[0.75, 0.75], [1.16, 0.6], [0.64, 0.3], [0.9, -0.01]], g: [[0, '18,121,248'], [0.45, '40,110,255'], [0.75, '53,102,249'], [1, '120,90,255']], ph: 2.1 }].forEach(function (R) {
         var sw = Math.sin(t * 0.8 + R.ph) * W * 0.012, C = R.c.map(function (q, i) { return [q[0] * W + (i === 1 || i === 2 ? sw * (i === 1 ? 1 : -0.7) : 0), q[1] * H]; });
-        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); R.g.forEach(function (st) { gr.addColorStop(st[0], 'rgba(' + st[1] + ',1)'); });
-        g.strokeStyle = gr; g.lineCap = 'round';
+        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); gr.addColorStop(0, 'rgba(' + R.g[0][1] + ',0)'); R.g.forEach(function (st) { gr.addColorStop(0.09 + st[0] * 0.91, 'rgba(' + st[1] + ',1)'); });   /* Runde 17 (Prüfer r23: Bänder endeten auf den Tasten): Start über der Klaviatur, unten weich eingeblendet */
+        g.strokeStyle = gr; g.lineCap = 'butt';
         var lk = d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading') ? 0.45 : 1;   /* im Ladebildschirm leiser, dort steht die Liste im Vordergrund */
         /* seidig statt Draht: weicher Schleier, darin ein heller Kern und vier feine Begleitfäden, die sich langsam gegeneinander verschieben */
         var dx = C[3][0] - C[0][0], dy = C[3][1] - C[0][1], Ln = Math.hypot(dx, dy) || 1, nx = -dy / Ln, ny = dx / Ln;

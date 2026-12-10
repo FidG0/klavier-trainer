@@ -42,9 +42,12 @@ function leuchtWerkstoff(o, arm) {
           float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
           float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
           vec3 mitte = mix(uM1, uM2, t);
-          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (0.6 + 0.16 * smoothstep(0.35, 1.1, licht));   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
-          vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 16.0) * 0.7);
-          vec3 c = kern + rand * (pow(fr, 4.5) * 1.5 + pow(fr, 12.0) * 1.8);   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
+          float fz = smoothstep(0.11, -0.035, vWP.z);   /* 1 an den Kuppen (zur Klaviatur hin), 0 am Handgelenk */
+          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (0.64 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(0.84, 1.14, fz);
+          kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, 1.35), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
+          vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 14.0) * 0.8);
+          vec3 c = kern + rand * (pow(fr, 4.0) * 1.7 + pow(fr, 11.0) * 2.3);
+          c += mix(mitte, vec3(1.0, 0.97, 0.92), 0.3) * smoothstep(0.85, 1.3, licht) * 0.6 + mix(mitte, vec3(1.0, 0.96, 0.9), 0.5) * pow(fz, 8.0) * 0.55;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
           gl_FragColor = vec4(c, a);
