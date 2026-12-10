@@ -335,6 +335,17 @@ vec3 scene(vec2 p){
   if (uScene > 2.5 && uScene < 3.5 && uArtMix > 0.005) { vec3 a0 = artC(p), ab = texture2D(uArt, artUV(p), 4.5).rgb; float lk = lotus(a0), lb = lotus(ab), pul = 0.88 + 0.12 * sin(uTime * 0.9 + p.x * 0.01), lm = max(a0.r, max(a0.g, a0.b));
     c = mix(c, min(vec3(0.95, 0.66, 0.86) * (0.62 + 0.5 * lm), vec3(0.97)), lk * 0.8 * uArtMix);
     c += vec3(0.55, 0.16, 0.4) * lb * lb * 0.42 * uArtMix * pul; }
+  /* Runde 22 (Prüfer r27: Lichtpunkte im Bühnenbild Kristall 0,2 % gegen Referenz Thema 5 1,2 %, Teich 0,8 % gegen 1,5 %): Glanzsterne auf den hellen Kristallen des Bildes und mehr Glühwürmchen über dem Wasser, erst nach dem Abdunkeln */
+  if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5) {
+    bool kr = uScene > 3.5; float cs = kr ? 18.0 : 30.0; vec2 gc = floor(p / cs); float gh = hash(gc + (kr ? 21.0 : 13.0));
+    if (gh > (kr ? 0.6 : 0.8)) {
+      vec2 o = (0.3 + 0.4 * hash2(gc + 2.0)) * cs + (kr ? vec2(0.0) : vec2(sin(t * 0.6 + gh * 30.0), cos(t * 0.45 + gh * 11.0)) * 3.0);
+      vec2 q = p - gc * cs - o; float dd = length(q), tw = max(0.0, sin(t * (0.8 + gh * 1.7) + gh * 70.0));
+      if (kr) { vec3 a1 = artC(gc * cs + o); float on2 = smoothstep(0.36, 0.6, max(a1.r, max(a1.g, a1.b))); vec2 aq = abs(q);
+        c += mix(uSp, vec3(1.0), 0.7) * 0.9 * tw * on2 * uArtMix * (smoothstep(1.5, 0.0, dd) + 0.5 * smoothstep(0.7, 0.0, min(aq.x, aq.y)) * smoothstep(5.0, 0.0, max(aq.x, aq.y))); }
+      else c += mix(vec3(0.75, 1.0, 0.6), uSp, 0.3) * (0.35 + 0.65 * tw) * uArtMix * (0.9 * smoothstep(1.8, 0.0, dd) + 0.28 * exp(-dd / 4.5) * (1.0 - smoothstep(5.0, 8.0, dd))) * smoothstep(0.08, 0.2, v) * (1.0 - smoothstep(0.86, 0.95, v));
+    }
+  }
   return mix(c, gMoonC, gMoon);
 }
 void main(){
