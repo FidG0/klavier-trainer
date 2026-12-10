@@ -1486,10 +1486,10 @@ body.neon #tl{height:46px!important}
   body.neon .trans{padding:7px 1px 6px!important;justify-content:space-between!important}
   body.neon .trans .rb:not(.play){position:relative;width:37px!important;height:37px!important;border-radius:11px!important;background:linear-gradient(180deg,#231B35,#1F172F)!important;border:0!important;box-shadow:inset 0 0 0 1px #362E46,inset 0 1px 0 rgba(255,255,255,.05)!important;color:#fff}
   body.neon .trans .rb:not(.play)::before{content:'';position:absolute;inset:-6px -4px}
-  body.neon .trans .rb:not(.play) svg{width:18px!important;height:18px!important}
+  body.neon .trans .rb:not(.play) svg{width:22px!important;height:22px!important}
   body.neon .trans .rb.on:not(.play){background:linear-gradient(180deg,rgb(var(--wine)),rgb(var(--wine2)))!important;box-shadow:inset 0 0 0 1.5px rgb(var(--wineB))!important}
   body.neon .trans .rb.play{width:48px!important;height:48px!important;border:0!important;background:radial-gradient(circle at 50% 35%,#4D2594,#421E7F 55%,#351A6F)!important;box-shadow:inset 0 0 0 2px #DDAAF4,inset 0 0 0 3.5px rgba(192,131,231,.5),0 0 8px 1px rgba(176,110,255,.55),0 0 20px rgba(140,80,240,.32)!important}
-  body.neon .trans .rb.play svg{width:20px!important;height:20px!important}
+  body.neon .trans .rb.play svg{width:23px!important;height:23px!important}
 }
 /* 6.5.0 Startseite nach Referenzbild: Begrüßung mit Wertzeile, Balken und Ring, Hero mit Bild oben, ruhige Kacheln, Leiste mit 5 Einträgen */
 #v-home>#hhead{order:0}
@@ -1507,11 +1507,12 @@ body.neon #tl{height:46px!important}
 #hhead .hs-bar i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#AC54F7,#E47FF8);position:relative;box-shadow:0 0 8px rgba(200,100,250,.45)}
 #hhead .hs-bar i::after{content:'';position:absolute;right:-4px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 7px #fff,0 0 14px rgba(228,127,248,.9)}
 #v-home .hero{border-radius:20px!important;border:0!important;background:#110D2F!important;box-shadow:inset 0 1px 0 #6A4FA0,inset 0 0 0 1px rgba(81,58,130,.8),0 12px 30px rgba(4,2,16,.5)!important;min-height:234px!important}
-#v-home .hero .th{inset:0 0 34% 0!important}
+#v-home .hero .th{inset:0 0 34% 0!important;-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.55) 78%,transparent 100%);mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.55) 78%,transparent 100%)}   /* 6.5.0 Runde 3: Bild läuft unten weich aus */
+#v-home .hero .th::before{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(60% 75% at 18% 100%,rgba(255,120,40,.42),rgba(255,120,40,0) 70%),radial-gradient(60% 75% at 82% 100%,rgba(60,140,255,.4),rgba(60,140,255,0) 70%),radial-gradient(50% 40% at 50% 0%,rgba(150,90,255,.22),rgba(150,90,255,0) 80%)}   /* 6.5.0: Glut links, Eis rechts wie im Hero der Referenz */
 #v-home .hero .th::after{background:linear-gradient(180deg,rgba(17,13,47,0) 45%,rgba(17,13,47,.75) 80%,#110D2F 100%)!important}
 #v-home .hero .hpill{display:none!important}
 #v-home .hero .hb{padding:0 16px 16px!important;row-gap:3px!important}
-#v-home .hero h3{font:500 22px/1.1 var(--ui)!important;font-style:normal!important;color:#DCD6DE!important}
+#v-home .hero h3{font:600 20px/1.15 var(--ui)!important;font-style:normal!important;color:#DCD6DE!important}
 #v-home .hero .hsub{font:400 14.5px/1.25 var(--ui)!important;color:#AFA1BF!important;margin-top:4px!important}
 #v-home .hero .hprog{grid-column:1!important;height:5px!important;border-radius:3px!important;background:#4B3B70!important;margin-top:10px!important;overflow:visible!important}
 #v-home .hero .hprog i{background:linear-gradient(90deg,#A82EEF,#E9B8F6 92%,#F7E9F8)!important;position:relative;min-width:6px;box-shadow:0 0 8px rgba(190,90,250,.5)}
@@ -1678,6 +1679,8 @@ body.neon #tl{height:46px!important}
         g.globalAlpha = 0.05 * k; g.lineWidth = 18; g.beginPath(); g.moveTo(C[0][0], C[0][1]); g.bezierCurveTo(C[1][0], C[1][1], C[2][0], C[2][1], C[3][0], C[3][1]); g.stroke();
       });
       g.globalAlpha = 1;
+      /* 6.5.0 Runde 3: im Ladebildschirm keine Glut über der Klaviatur (lief als Lichtstreifen durch die Checkliste) */
+      if (d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading')) return;
       /* Glutschein über der Klaviatur und Flammenzungen: links orange, rechts blau */
       var kt = H * 0.785;
       [[0.3, '255,120,30', 0.62], [0.7, '40,140,255', 0.55]].forEach(function (Q) {

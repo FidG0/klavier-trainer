@@ -450,7 +450,7 @@ function drawRef0(c, M, N, pose, O) {
   /* 3) Unterarm: nur zwei dünne helle Linien mit dunkler Fläche dazwischen, läuft nach unten aus */
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   var wa = wristT([190, 468], O), wb = wristT([334, 466], O), ux = 0.3 * 1, ul = (O.arm || 120) + (O.wy || 0), wa2 = [wa[0] + ux * ul - 6, wa[1] + ul], wb2 = [wb[0] + ux * ul + 8, wb[1] + ul];
-  var af = c.createLinearGradient(0, 455, 0, 470 + ul); af.addColorStop(0, rgbi(P.armFill, 0.9)); af.addColorStop(0.55, rgbi(P.armFill, 0.6)); af.addColorStop(1, rgbi(P.armFill, 0));
+  var af = c.createLinearGradient(0, 455, 0, 470 + ul); var afa = O.afa || 0; af.addColorStop(0, rgbi(P.armFill, 0.9 + 0.1 * afa)); af.addColorStop(0.55, rgbi(P.armFill, 0.6 + 0.38 * afa)); af.addColorStop(1, rgbi(P.armFill, 0));
   c.fillStyle = af; c.beginPath(); c.moveTo(wa[0], wa[1] - 14); c.lineTo(wb[0], wb[1] - 14); c.lineTo(wb2[0], wb2[1]); c.lineTo(wa2[0], wa2[1]); c.closePath(); c.fill();
   var al = c.createLinearGradient(0, 460, 0, 470 + ul); al.addColorStop(0, rgbi(P.arm, 0.95)); al.addColorStop(0.6, rgbi(P.arm, 0.55)); al.addColorStop(1, rgbi(P.arm, 0));
   var dl = c.createLinearGradient(0, 460, 0, 470 + ul); dl.addColorStop(0, rgbi(P.line, 0.9)); dl.addColorStop(0.6, rgbi(P.line, 0.5)); dl.addColorStop(1, rgbi(P.line, 0));

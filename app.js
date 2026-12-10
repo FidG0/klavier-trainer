@@ -1152,7 +1152,8 @@ function frame(dt) {
     else if (m % 12 === 5) { if (G3) KTStage3D.grid(Math.round(x0), 0, 1, keyTop, 0.035); else { cx.fillStyle = 'rgba(246,239,227,.035)'; cx.fillRect(Math.round(x0), 0, 1, keyTop); } }
   }
   cx.strokeStyle = 'rgba(246,239,227,.03)'; cx.lineWidth = 1;
-  for (var sec = Math.ceil(t); sec < t + fall; sec++) { var ys = Math.round(keyTop - (sec - t) / fall * keyTop) + 0.5; if (G3) KTStage3D.grid(0, ys - 0.5, W, 1, 0.03); else { cx.beginPath(); cx.moveTo(0, ys); cx.lineTo(W, ys); cx.stroke(); } }
+  /* 6.5.0 Runde 3: keine waagerechten Sekundenlinien mehr (Referenz zeigt nur senkrechte Oktavlinien) */
+  if (!G3) for (var sec = Math.ceil(t); sec < t + fall; sec++) { var ys = Math.round(keyTop - (sec - t) / fall * keyTop) + 0.5; cx.beginPath(); cx.moveTo(0, ys); cx.lineTo(W, ys); cx.stroke(); }
 
   /* Schwache Noten der anderen Hand */
   if (S.set.ghost && S.focus !== 'B') {
@@ -1239,7 +1240,7 @@ function frame(dt) {
     if (S.set.fx && ST3.lvl >= 1) Object.keys(nowAct).forEach(function (p) {
       var an = nowAct[p], age3 = t - an.s, vx = CX(+p);
       if (vx < -kw || vx > W + kw) return;
-      KTStage3D.veil(vx, keyTop - 1, kw * (2.6 + Math.min(1, an.e - an.s) * 1.4), Math.min(keyTop * 0.55, kw * (8 + 4 * Math.min(1, an.e - an.s))), COLS[an.h].rgb, age3, (+p * 0.137) % 1, (ST3.lvl >= 3 ? 1 : 0.7) * (0.7 + 0.5 * (ST3.en || 0.5)));
+      KTStage3D.veil(vx, keyTop - 1, kw * (2.0 + Math.min(1, an.e - an.s) * 1.0), Math.min(keyTop * 0.3, kw * (4.2 + 2 * Math.min(1, an.e - an.s))),   /* 6.5.0 Runde 3: Lichtkegel halb so hoch (Prüfer: ~70 pt, Referenz kürzer) */ COLS[an.h].rgb, age3, (+p * 0.137) % 1, (ST3.lvl >= 3 ? 1 : 0.7) * (0.7 + 0.5 * (ST3.en || 0.5)));
     });
     for (var pp in ST3.held) if (!nowAct[pp]) { var hn = ST3.held[pp]; if (hn.e - hn.s > 0.45 && playing) KTStage3D.release(CX(+pp), keyTop, COLS[hn.h].rgb, kw, kw * 5, ST3.lvl); }
     ST3.held = nowAct;
@@ -1483,7 +1484,7 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 610 - HA[1]
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 /* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
 var FADE = [-0.1, 0.75];
-var HSTY = { s: 1.3, y0: 1.05, deep: 1, a0: -0.22, rest: [-0.55, -0.2, 0, 0.1, 0.06], yL: -0.2 };   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
+var HSTY = { s: 1.16, y0: 1.05, deep: 1, a0: -0.22, rest: [-0.55, -0.15, 0, 0.08, 0.04], yL: -0.2 };   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -2036,7 +2037,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
 }
 /* Hände wie auf den Referenzbildern (6.5.0): gezeichnet von oben, Finger fast gestreckt, dunkle Kontur, Farbstich der Hand,
    Leuchten in der Handfarbe, Handgelenk mit zwei Unterarmlinien. Stellung und Lage kommen unverändert aus dem Planer. */
-var REFH = { fwm: 1.1, wy: 30, wt: 0.12, kn: 48 };   /* 6.5.0 Runde 2: breitere Hand, kürzere Finger wie Referenz (Breite mit Daumen ~5,8 W) */   /* Referenzhand: Finger etwa 0,9 W breit, Handrücken kürzer, Handgelenk schmaler */
+var REFH = { fwm: 0.95, wy: 30, wt: 0.12, kn: 48, ow: 0.65, afa: 1 };   /* 6.5.0 Runde 3: schlankere Finger, Kontur dünner (Referenz 1 bis 1,5 px), dunkler Ärmel deckend wie im Bild */   /* 6.5.0 Runde 2: breitere Hand, kürzere Finger wie Referenz (Breite mit Daumen ~5,8 W) */   /* Referenzhand: Finger etwa 0,9 W breit, Handrücken kürzer, Handgelenk schmaler */
 var SKINS = { warm: [232, 179, 148], hell: [242, 200, 174], kraeftig: [214, 156, 120] };
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr), A = h.xA;
@@ -2047,7 +2048,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
   var pk = hk + ':' + col.join(',') + ':' + (S.set.skin || 'warm');
   if (h.palK !== pk) { h.palK = pk; h.pal = KTHand.refPalette(col, SKINS[S.set.skin] || SKINS.warm); }
   KTHand.drawRef(A, h.xB, h.xL, pose, {
-    pal: h.pal, col: col, mir: sd < 0, ow: clamp(kw * 0.12, 1.1, 2.4) / U, rim: Math.max(1.4, kw * 0.17 * dpr), glow: kw * 0.85 * dpr, ga: 0.5, fwm: REFH.fwm, wy: REFH.wy, wt: REFH.wt, kn: REFH.kn,
+    pal: h.pal, col: col, mir: sd < 0, ow: clamp(kw * 0.12 * (REFH.ow || 1), 0.8, 2.4) / U, rim: Math.max(1.4, kw * 0.17 * dpr), glow: kw * 0.85 * dpr, ga: 0.5, fwm: REFH.fwm, wy: REFH.wy, wt: REFH.wt, kn: REFH.kn, afa: REFH.afa,
     arm: clamp((H - yW) / U, 20, 135), fade: [HA[1] + (H - y0s - kw * 0.7) / U, HA[1] + (H - y0s) / U]
   });
   var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;

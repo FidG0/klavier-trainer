@@ -166,8 +166,7 @@ vec3 scene(vec2 p){
       c += uL * 0.10 * exp(-pow((x - 0.12) / 0.08, 2.0)) * smoothstep(0.3, 0.7, sh) + uR * 0.10 * exp(-pow((x - 0.9) / 0.07, 2.0)) * smoothstep(0.3, 0.7, sh);
     }
     c = blossom(p, c);
-    c = crystals(p, c, vec2(uRes.x * 0.07, uKeyTop * 0.70), uRes.x * 0.2, 3.0, 0.8, uUi);
-    c = crystals(p, c, vec2(uRes.x * 0.95, uKeyTop * 0.66), uRes.x * 0.17, 7.0, 0.7, uUi);
+    /* 6.5.0 Runde 3: keine Kristalle in der Mondnacht (gehören zum Thema Kristall, Spezifikation: Himmel, Kirschblüten, Berge, See) */
     for (int s = 0; s < 2; s++) {
       float dx = s == 0 ? x : 1.0 - x;
       float band = exp(-pow((dx - 0.05 - 0.05 * noise(vec2(v * 3.0 - t * 0.1, float(s) * 5.0))) / 0.06, 2.0)) * smoothstep(0.1, 0.8, v);
@@ -176,11 +175,12 @@ vec3 scene(vec2 p){
   } else if (uScene < 2.5) {
     /* Glut: Rauch steigt, Glutstücke fliegen, Horizont glüht */
     /* 6.5.0 nach Referenz: warmes Rotbraun, links oranges, rechts pinkes Licht, Rauch steigt, zur Linie hin heller */
-    c = mix(vec3(0.085, 0.04, 0.045), vec3(0.11, 0.045, 0.05), v);
-    c += mix(uL, vec3(1.0, 0.6, 0.3), 0.3) * 0.15 * pow(1.0 - x, 2.2) * (0.6 + 0.4 * (1.0 - v));
-    c += uR * 0.07 * pow(x, 2.2) * (0.4 + 0.6 * v);
+    /* 6.5.0 Runde 3: oben fast schwarz-rotbraun (Referenz #261413 links, #160915 rechts), Licht nur nahe der Linie */
+    c = mix(mix(vec3(0.075, 0.038, 0.036), vec3(0.05, 0.022, 0.05), x), vec3(0.1, 0.042, 0.048), v * v);
+    c += mix(uL, vec3(1.0, 0.6, 0.3), 0.3) * 0.13 * pow(1.0 - x, 2.2) * (0.1 + 0.9 * v * v);
+    c += uR * 0.06 * pow(x, 2.2) * (0.1 + 0.9 * v * v);
     float sm = fbm(vec2(x * asp * 2.2, v * 2.0 + t * 0.12)) * fbm(vec2(x * asp * 1.1 - t * 0.03, v * 3.0 + t * 0.2));
-    c += mix(mix(uL, uR, x), vec3(1.0, 0.7, 0.5), 0.2) * 0.08 * smoothstep(0.15, 0.55, sm) * smoothstep(0.0, 0.9, v);
+    c += mix(mix(uL, uR, x), vec3(1.0, 0.7, 0.5), 0.2) * 0.06 * smoothstep(0.15, 0.55, sm) * smoothstep(0.2, 0.95, v);
     c += mix(uL, uR, smoothstep(0.3, 0.7, x)) * 0.12 * exp(-(1.0 - v) * 7.0);
     vec2 ep = vec2(p.x, p.y + t * 38.0); vec2 ec = floor(ep / 22.0); float eh = hash(ec);
     if (eh > 0.93 && uFx > 0.5) { vec2 o = hash2(ec) * 22.0; o.x += sin(t * 1.3 + eh * 30.0) * 6.0;
@@ -249,7 +249,7 @@ vec3 scene(vec2 p){
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   c += uUi * (0.06 + 0.10 * uEnergy) * exp(-(1.0 - v) * 9.0);
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
-  float dkA = (uScene > 1.5 && uScene < 2.5) ? 0.86 : (uScene > 0.5 && uScene < 1.5 ? 0.7 : 0.42);   /* Mondnacht: Himmel und Berge sichtbar (Spezifikation) */   /* Glut ist auf dem Referenzbild oben kaum dunkler */
+  float dkA = (uScene > 1.5 && uScene < 2.5) ? 0.8 : (uScene > 0.5 && uScene < 1.5 ? 0.7 : 0.42);   /* Mondnacht: Himmel und Berge sichtbar (Spezifikation) */   /* Glut ist auf dem Referenzbild oben kaum dunkler */
   c *= dkA + (1.0 - dkA) * exp(-(1.0 - v) * 3.5);   /* RESONANCE: oben dunkel wie auf den Bildern, Licht sammelt sich an der Linie */
   float mx = max(c.r, max(c.g, c.b)); if (mx > 0.5) c *= 0.5 / mx;   /* begrenzen, ohne die Farbe auszubleichen */
   return mix(c, gMoonC, gMoon);
@@ -326,7 +326,7 @@ void main(){
   float cyl = sqrt(max(0.0, 1.0 - nx * nx));
   float yw = vP.y / max(1.0, vS.x);               /* Höhe in Notenbreiten */
   float dk = blk > 0.5 ? 0.85 : 1.0;
-  vec3 hot = mix(col, vec3(1.0), 0.55);           /* heißes Licht in der Notenfarbe */
+  vec3 hot = mix(col, vec3(1.0), 0.38);           /* heißes Licht in der Notenfarbe (6.5.0 Runde 3: weniger weiß, Kern satt wie Referenz #F39B3E) */
   /* farbiges Glas: kräftig gesättigt, zur Mitte heller, durchscheinend */
   vec3 g = mix(col * 0.55, col * 1.05, cyl) * dk;
   /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
@@ -352,10 +352,10 @@ void main(){
   s *= uFx > 0.5 ? 1.0 : 0.5;
   g += hot * s * 0.8 * dk;
   /* Lichtkern: heller Faden in der Mitte */
-  g += hot * 0.28 * exp(-nx * nx * 7.0);
+  g += hot * 0.2 * exp(-nx * nx * 7.0);
   /* unten leuchtet die Note am stärksten (dort steht der Name) */
   float bot = exp(-yb / max(6.0, vS.x * 1.2));
-  g = mix(g, mix(col, vec3(1.0), 0.45), bot * 0.65);
+  g = mix(g, mix(col, vec3(1.0), 0.32), bot * 0.55);
   /* Kante: helles Glas bricht das Licht */
   float edge = smoothstep(0.6, 1.3, -d) * (1.0 - smoothstep(1.6, 2.8, -d)), rim = 1.0 - smoothstep(0.0, vS.x * 0.22, -d);
   g += col * rim * 0.6;
