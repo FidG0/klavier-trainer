@@ -28,7 +28,7 @@ var ICO = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   handR: svg('<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'),
   handL: svg('<g transform="translate(24 0) scale(-1 1)"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></g>'),
-  hands: svg('<path d="M3.4 12V7.6M5.8 11.6V5.6M8.2 11.6V6.4M10.7 13.4l.9-1.7"/><rect x="2.5" y="11.4" width="8.6" height="8" rx="3.2"/><path d="M20.6 12V7.6M18.2 11.6V5.6M15.8 11.6V6.4M13.3 13.4l-.9-1.7"/><rect x="12.9" y="11.4" width="8.6" height="8" rx="3.2"/>', 'stroke-width="1.7"'),
+  hands: svg('<path d="M6.2 20.5c-2 0-3.4-1.5-3.6-3.4l-.6-4.6c-.1-.7.9-.9 1.1-.2l.9 2.6V6.6a.9.9 0 0 1 1.8 0v5.2V4.8a.9.9 0 0 1 1.8 0v7V5.6a.9.9 0 0 1 1.8 0v6.6V7.4a.9.9 0 0 1 1.8 0v8.3c0 2.7-2 4.8-4.8 4.8z" stroke="#FF9A4D"/><path transform="translate(24 0) scale(-1 1)" d="M6.2 20.5c-2 0-3.4-1.5-3.6-3.4l-.6-4.6c-.1-.7.9-.9 1.1-.2l.9 2.6V6.6a.9.9 0 0 1 1.8 0v5.2V4.8a.9.9 0 0 1 1.8 0v7V5.6a.9.9 0 0 1 1.8 0v6.6V7.4a.9.9 0 0 1 1.8 0v8.3c0 2.7-2 4.8-4.8 4.8z" stroke="#A97BFF"/>', 'stroke-width="1.5"'),
   star: '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.85 5.9 6.45.86-4.72 4.48 1.2 6.4L12 17.1l-5.78 3.14 1.2-6.4L2.7 9.36l6.45-.86z" fill="currentColor"/></svg>',
   heart: svg('<path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.6 5 6.9 5c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.3 0 5.3 3.3 3.9 6.4C19 15.6 12 20 12 20z"/>'),
   expand: svg('<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>'),
@@ -1157,10 +1157,11 @@ function frame(dt) {
         /* Name unten in der Note: helle Schrift mit dunkler Kontur in der Handfarbe, bei C mit Oktave */
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1;
         if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
-        var fs = clamp(ww * 1.1, 10.5, 20), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
+        var fs = ww < 15 ? clamp(ww * 0.95, 9, 14) : clamp(ww * 1.1, 10.5, 20), tw = KTStage3D.labelWidth(li, fs);   /* klein und fett, lesbar ab 9 px; die Kontur darf über den Rand */
         if (tw > ww + 16) { fs = Math.max(9.5, fs * (ww + 16) / tw); tw = KTStage3D.labelWidth(li, fs); }
         /* wie auf den Bildern: dunkler Buchstabe in einer hellen, leuchtenden Plakette unten in der Note */
-        if (fs >= 7 && bh >= fs + 6) { var bw0 = Math.max(fs * 1.1, tw + 6), bh0 = fs * 1.2, by0 = yB - bh0 - Math.max(2, ww * 0.12);
+        if (ww < 15 && bh >= fs + 6) { KTStage3D.label(li, xx + pad + ww / 2, yB - Math.max(3, ww * 0.25), fs, [255, 255, 255], 1, mixc(col.dark, BLACK, 0.6)); }
+        else if (fs >= 7 && bh >= fs + 6) { var bw0 = Math.max(fs * 1.1, tw + 6), bh0 = fs * 1.2, by0 = yB - bh0 - Math.max(2, ww * 0.12);
           KTStage3D.badge(xx + pad + (ww - bw0) / 2, by0, bw0, bh0, col.rgb, 0.96);
           KTStage3D.label(li, xx + pad + ww / 2, by0 + bh0 * 0.5 + fs * 0.36, fs * 0.92, mixc(col.dark, BLACK, 0.55), 1, mixc(col.dark, BLACK, 0.55)); }
       }

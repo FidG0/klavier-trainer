@@ -258,7 +258,7 @@ void main(){
   } else {
     /* glänzender Boden unter der Klaviatur: die gespielten Farben spiegeln sich weich und zeitversetzt */
     float d = p.y - uKeyBot, v = d / max(1.0, uRes.y - uKeyBot);
-    c = mix(uBed0, uBed1, v);
+    c = mix(uBed0, uBed1, v) * (0.45 + 0.25 * exp(-d / 26.0));   /* Boden dunkler und ruhiger, kein brauner Streifen */
     c += uUi * 0.45 * clamp(1.0 - d / 16.0, 0.0, 1.0);
     for (int j = 0; j < 16; j++) {
       if (j >= uActN) break;
