@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '5.4.0';
+var VERSION = '5.4.1';
 var $ = function (id) { return document.getElementById(id); };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
@@ -1888,7 +1888,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     M3[0] = a3; M3[1] = b3; M3[2] = c3m; M3[3] = d3; M3[4] = tx3 - a3 * HA[0] - c3m * HA[1]; M3[5] = ty3 - b3 * HA[0] - d3 * HA[1];
     /* Hauttöne: Standard aus dem Masterprompt; die Einstellung „hell“ oder „kräftig“ verschiebt sie */
     var sk0 = S.set.skin && S.set.skin !== 'warm' ? KTHand.STYLES[S.set.skin] : null, sk3 = sk0 ? { light: sk0.light, top: sk0.top, mid: sk0.bot, dark: sk0.dark, nail: sk0.nail } : null;
-    var fd3 = [keyBot + (H - keyBot) * HZB[3], keyBot + (H - keyBot) * 1.02];
+    var fd3 = [H - 10, H + 2];   /* das Handgelenk blendet die Hand selbst aus (am Modell gemessen), hier nur der Bühnenrand */
     KTStage3D.hand(hk, pose, M3, { U: U3, col: col, key: col, alpha: alpha, skin: sk3, ow: Math.max(1, Math.min(1.5, kw * 0.055)), fade: fd3, keyY: [ST3.kt - kw * 0.4, keyBot + kw * 0.4] });
     /* Geisterhand: 0,6 s vor einem großen Lagenwechsel zeigt eine durchscheinende Hand, wo es hingeht */
     var gh = h.ghost;

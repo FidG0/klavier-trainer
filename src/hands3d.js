@@ -31,9 +31,9 @@ attribute float aF;            /* 0..4 Finger, 5 Handfläche, 6 Handgelenk */
 uniform float uOw, uFlat, uSin, uCos;
 uniform vec2 uSh;              /* Schattenversatz je Höhe */
 uniform vec2 uKeyY;            /* Tastenbereich auf dem Bildschirm (Schatten nur dort) */
-varying vec3 vN; varying vec3 vUV; varying float vF; varying float vY; varying float vZ;
+varying vec3 vN; varying vec3 vUV; varying float vF; varying float vY; varying float vZ; varying float vMy;
 void main(){
-  vec3 p = position;
+  vec3 p = position; vMy = position.y;
 #ifdef HULL
   p += normal * uOw * (1.0 + 0.7 * aUV.z);
 #endif
@@ -58,10 +58,10 @@ const FRAG = `
 uniform vec3 uLightC, uBase, uMid, uShadow, uNail, uRim, uOut, uKey, uPink; uniform vec2 uKeyY;
 uniform float uPr[5]; uniform float uSEnd[5]; uniform float uPip[5]; uniform float uDip[5];
 uniform vec2 uFade; uniform float uAlpha, uRimK;
-varying vec3 vN; varying vec3 vUV; varying float vF; varying float vY; varying float vZ;
+varying vec3 vN; varying vec3 vUV; varying float vF; varying float vY; varying float vZ; varying float vMy;
 float band(float d, float t){ float e = max(0.01, fwidth(d) * 1.2); return smoothstep(t - e, t + e, d); }
 void main(){
-  float fade = uAlpha * (1.0 - smoothstep(uFade.x, uFade.y, vY));
+  float fade = uAlpha * (1.0 - smoothstep(uFade.x, uFade.y, vY)) * (1.0 - smoothstep(452.0, 600.0, vMy));
 #ifdef MIRRORH
   float mfd = clamp(1.0 - (vY - uKeyY.y) / 90.0, 0.0, 1.0) * step(uKeyY.y, vY);
   gl_FragColor = vec4(mix(uBase, uRim, 0.25) * 0.3 * fade * mfd * mfd, 0.3 * fade * mfd * mfd);
@@ -75,7 +75,7 @@ void main(){
 #endif
 #ifdef HULL
   /* am Handgelenk keine Kontur: dort läuft die Hand ins Durchsichtige aus (und von vorn sähe man in die offene Röhre) */
-  if (vF > 5.5) discard;
+  if (vF > 5.5 || vMy > 428.0) discard;   /* auch die Unterkante der Handfläche geht ohne Linie ins Handgelenk über */
   gl_FragColor = vec4(uOut * fade, fade);
   return;
 #endif
@@ -89,7 +89,7 @@ void main(){
   vec3 L = normalize(vec3(-0.42, 0.3, 0.86));   /* Hauptlicht oben vorn links (Masterprompt 9.1) */
   float d = dot(n, L);
   /* drei Hauttöne mit weichen Übergängen (Toon, aber nicht hart wie ein Comic) */
-  float soft = vF > 4.5 ? 0.12 : 0.05;
+  float soft = vF > 4.5 ? 0.05 : 0.035;   /* harte Toon-Schattierung (Masterprompt 3.3) */
   vec3 c = mix(uShadow, uMid, smoothstep(0.3 - soft, 0.3 + soft, d));
   c = mix(c, uBase, smoothstep(0.62 - soft, 0.62 + soft, d));
   c = mix(c, uLightC, smoothstep(0.9 - soft, 0.9 + soft, d));
@@ -216,7 +216,7 @@ class HandMesh {
       const b = bs[f], fx = b.fx, La = fx.La, fs = this.fs[f], o = f * this.nFin * 3, th = f === 0;
       const sn = this.sn || (this.sn = [0, 0, 0]); for (let q = 0; q < fx.cs.length; q++) sn[q] = Math.sqrt(Math.max(0, 1 - fx.cs[q] * fx.cs[q]));
       const cut = fx.cut, nSeg = cut.length - 1;
-      const zb = th ? 62 : 92;
+      const zb = th ? 64 : 98;
       /* Höhe: jedes gebeugte Glied geht um seine Neigung nach unten */
       const Z0 = (s) => {
         if (s <= 0) return th ? zb - 8 * Math.max(0, -s) : zb;
@@ -234,7 +234,7 @@ class HandMesh {
       const zT = fs.capR * 0.78 + bkF * (hb || 0) / (U || 1) + (1 - prF) * (th ? 16 : 24);
       const ztip = Z0(fs.sEnd), corr = zT - ztip;
       /* sichtbar gebeugt: das Mittelgelenk bildet einen Bogen (fängt Licht), Mittel- und Endglied gehen steil zur Taste */
-      const pip = b.f.pip, arch = th ? 6 : 16 * (0.6 + 0.4 * prF);
+      const pip = b.f.pip, arch = th ? 8 : 26 * (0.65 + 0.35 * prF);
       const s0 = pip * 0.5;
       const Z = (s) => {
         if (s <= 0) return Z0(s);
@@ -272,11 +272,12 @@ class HandMesh {
         /* gebeugtes Mittelgelenk: Knöchel tritt etwas hervor */
         if (!th) w *= 1 + 0.035 * fx.fl * Math.max(0, 1 - Math.abs(s - b.f.pip) / 0.09);
         const jw = Math.max(Math.exp(-Math.pow((s - b.f.pip) / 0.05, 2)), Math.exp(-Math.pow((s - b.f.dip) / 0.05, 2)), Math.exp(-Math.pow(s / 0.06, 2)));
-        const tg = tang(s); ring(r, C(s, CC), tg, w, w * (th && s < 0 ? 0.55 : 0.78), s, 1, jw);
+        const sl = th ? 0.94 : 0.86;   /* schlanke Finger */
+        const tg = tang(s); ring(r, C(s, CC), tg, w * sl, w * sl * (th && s < 0 ? 0.55 : 0.8), s, 1, jw);
       }
       /* Kuppe: halbe Kugel am Ende des Endglieds */
       const se = fs.sEnd, ce = C(se, this.ce || (this.ce = [0, 0, 0])), te0 = tang(se - 0.02), te = this.te || (this.te = [0, 0, 0]); te[0] = te0[0]; te[1] = te0[1]; te[2] = te0[2];
-      const hw0 = KH.halfW(b.f, se) * 0.94, nS = fs.S.length;
+      const hw0 = KH.halfW(b.f, se) * 0.94 * (th ? 0.94 : 0.86), nS = fs.S.length;
       for (let q = 1; q <= CAPN; q++) {
         const ph = q / CAPN * Math.PI / 2, cr = Math.cos(ph), sr = Math.sin(ph);
         const c = CC; c[0] = ce[0] + te[0] * fs.capR * sr; c[1] = ce[1] + te[1] * fs.capR * sr; c[2] = ce[2] + te[2] * fs.capR * sr;
@@ -298,7 +299,7 @@ class HandMesh {
     const cx0 = 256, cy0 = 338, po = this.po * 3;
     const bump = (x, y) => {
       let z = 0;
-      for (let q = 1; q < 5; q++) { const B = bs[q].B, dd = (x - B[0]) * (x - B[0]) + (y - B[1]) * (y - B[1]); z += 9 * Math.exp(-dd / (30 * 30)); }
+      for (let q = 1; q < 5; q++) { const B = bs[q].B, dd = (x - B[0]) * (x - B[0]) + (y - B[1]) * (y - B[1]); z += 13 * Math.exp(-dd / (24 * 24)); }
       const T = bs[0].at(-0.5, 0), dt = (x - T[0]) * (x - T[0]) + (y - T[1]) * (y - T[1]); z += 6 * Math.exp(-dt / (45 * 45));
       return z;
     };
@@ -422,7 +423,7 @@ export class Hands3D {
     this.mflip = this.mflip || new Matrix4();
     this.mflip.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 2 * z0, 0, 0, 0, 1);
     h.mirrorG.matrix.multiplyMatrices(this.mflip, this.mat); h.mirrorG.matrixWorldNeedsUpdate = true;
-    h.mirrorG.visible = !!this.deck.refl && o.alpha > 0.5;
+    h.mirrorG.visible = false;   /* gespiegelte Hand: durchscheinend überlagert sah sie unruhig aus, gespiegelt werden nur die Tasten */
     const u = h.U;
     const c3 = (a, c) => { a[0] = c[0] / 255; a[1] = c[1] / 255; a[2] = c[2] / 255; };
     c3(u.uRim.value, o.col); c3(u.uKey.value, o.key || o.col);

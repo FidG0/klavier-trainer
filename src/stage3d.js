@@ -103,7 +103,7 @@ vec3 scene(vec2 p){
     vec2 sc = floor(p / 7.0); float st = hash(sc);
     if (st > 0.985 && v < 0.62) { vec2 o = (hash2(sc) - 0.5) * 4.0; float dd = length(fract(p / 7.0) * 7.0 - 3.5 - o);
       c += vec3(0.85, 0.85, 1.0) * (0.35 + 0.35 * sin(t * (1.0 + st * 3.0) + st * 40.0)) * smoothstep(1.3, 0.0, dd); }
-    vec2 mc = vec2(uRes.x * 0.72, uKeyTop * 0.2); float mr = min(uRes.x * 0.15, uKeyTop * 0.13), md = length(p - mc);
+    vec2 mc = vec2(uRes.x * 0.84, uKeyTop * 0.11); float mr = min(uRes.x * 0.11, uKeyTop * 0.09), md = length(p - mc);   /* Mond oben am Rand, nicht hinter den Noten (Masterprompt 12, Bild 2) */
     /* Mond: leuchtende Scheibe mit weichen Kratern, Lichthof, Wolkenschleier davor */
     c += mix(uSp, vec3(0.8, 0.85, 1.0), 0.5) * (0.16 * exp(-max(0.0, md - mr) / (mr * 0.6)) + 0.06 * exp(-max(0.0, md - mr) / (mr * 2.5)));
     if (md < mr) {
@@ -430,7 +430,7 @@ void main(){
     float h = (yb - vP.y) / max(1.0, uGlowH * (1.0 + 0.6 * boost) * (0.75 + 0.5 * fl));
     float g = clamp(1.0 - h, 0.0, 1.0); g = g * g;
     vec3 gc = mix(uUi, bc / max(0.001, boost), clamp(boost, 0.0, 1.0));
-    a = 0.32 * g * (1.0 + 0.8 * clamp(boost, 0.0, 1.5)); c = gc * a;
+    a = 0.42 * g * (1.0 + 1.0 * clamp(boost, 0.0, 1.5)); c = gc * a;
     c += wc * 0.5 * exp(-(yb - vP.y) / 5.0) * uFx;
   } else {
     float y = (vP.y - yb) / max(1.0, uFz);
@@ -557,12 +557,12 @@ function init(canvas) {
   bloomComposer = new EffectComposer(R);
   bloomComposer.renderToScreen = false;
   bloomComposer.addPass(new RenderPass(scene, cam));
-  bloom = new UnrealBloomPass(new Vector2(256, 256), 0.9, 0.45, 0.0);
+  bloom = new UnrealBloomPass(new Vector2(256, 256), 1.05, 0.55, 0.0);
   bloomComposer.addPass(bloom);
   composer = new EffectComposer(R);
   composer.addPass(new RenderPass(scene, cam));
   const mixPass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.1 } },
+    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uK: { value: 1.35 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), clamp((m - 1.0) * 0.25, 0.0, 0.35)); gl_FragColor = vec4(c, 1.0); }'
   }, 'tDiffuse');
