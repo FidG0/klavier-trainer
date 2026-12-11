@@ -1987,6 +1987,7 @@ function handCanvas(h, U, dpr) {
   h.cB = document.createElement('canvas'); h.cB.width = w; h.cB.height = hh; h.xB = h.cB.getContext('2d');
   h.cL = document.createElement('canvas'); h.cL.width = w; h.cL.height = hh; h.xL = h.cL.getContext('2d');   /* Schattenebene der gezeichneten Hand */
   h.cG = document.createElement('canvas'); h.cG.width = w; h.cG.height = hh; h.xG = h.cG.getContext('2d');   /* Runde 10: Leuchtumriss der Geisterhand */
+  h.cS = document.createElement('canvas'); h.cS.width = w; h.cS.height = hh; h.xS = h.cS.getContext('2d');   /* Runde 35: getönte Fläche der Geisterhand */
   return sc;
 }
 /* Handfläche: Daumenballen und die Haut zwischen Daumen und Zeigefinger gehen mit dem Daumen mit.
@@ -2164,9 +2165,14 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     gx.shadowColor = 'rgb(' + col.join(',') + ')'; gx.shadowBlur = Math.max(3, kw * 0.16 * dpr); gx.shadowOffsetX = gB; gx.shadowOffsetY = 0; gx.drawImage(h.cB, -gB, 0); gx.drawImage(h.cB, -gB, 0);
     gx.shadowColor = 'transparent'; gx.shadowBlur = 0; gx.shadowOffsetX = 0; gx.globalCompositeOperation = 'destination-out'; gx.drawImage(h.cB, 0, 0); gx.globalCompositeOperation = 'source-over';
     /* Runde 12 (Prüfer r17: nur ein 1-px-Umriss wie ein Zeichenrest, bis in die Spiegelzone): schwache Füllung in Haut- und Handfarbe dazu, unter der Klaviatur abgeschnitten */
-    cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.globalCompositeOperation = 'lighter'; cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.85); cx.drawImage(h.cG, ox, oy, cw, ch);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.22); cx.drawImage(h.cB, ox, oy, cw, ch); cx.restore();
+    /* Runde 35 (Prüfer r41: Geisterhand nur blasse Linien, auf weißen Tasten fast unsichtbar, weil die Fläche nur aufgehellt wurde): Fläche als Silhouette in aufgehellter Handfarbe, normal gedeckt mit etwa 18 %, darüber der Leuchtumriss */
+    var sx2 = h.xS; sx2.setTransform(1, 0, 0, 1, 0, 0); sx2.globalCompositeOperation = 'source-over'; sx2.clearRect(0, 0, h.cS.width, h.cS.height); sx2.drawImage(h.cB, 0, 0);
+    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [255, 255, 255], 0.15).map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
+    cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.24); cx.drawImage(h.cS, ox, oy, cw, ch);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.5); cx.drawImage(h.cG, ox, oy, cw, ch);   /* Umriss auch normal gedeckt, sonst verschwindet er auf weißen Tasten */
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, alpha * gh.a * 0.6); cx.drawImage(h.cG, ox, oy, cw, ch);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.12); cx.drawImage(h.cB, ox, oy, cw, ch); cx.restore();
   }
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
@@ -3568,11 +3574,11 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [39.2, 48], key: [50.9, 73.6], finger: [24.0, 77.0] }, T = { t1: [46, 29], t2: [42.5, 91], t3: [3, 64] };   /* Runde 28 (Prüfer r34, Zoom selbst geprüft): der Punkt aus Runde 27 lag auf dem Ringfinger, die Kuppe des kleinen Fingers liegt bei 24,0/77,0; zurück auf den alten Anker. Prüfer r33 hatte sich vermessen */   /* Runde 20 (Prüfer r26: „Taste“ lag 20 pt auf der rechten Hand): Plättchen zwischen die Handgelenke, die Linie läuft von oben in seine Mitte */   /* Runde 19: Bild neu (Kristall mit großen Flächen); Prüfer r25: Finger zeigte auf den Mittelfinger, gedrückt sind kleiner Finger (D links) und Daumen (D rechts): Anker jetzt auf der Kuppe des kleinen Fingers */   /* Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen */   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [39.2, 48], key: [50.9, 73.6], finger: [24.0, 77.0] }, T = { t1: [46, 29], t2: [42.5, 91], t3: [4, 91] }   /* Runde 35 (Prüfer r41: „Finger“ deckte etwa 57 × 25 pt Tasten): Schild unter die Klaviatur links, auf Höhe von „Taste“ */;   /* Runde 28 (Prüfer r34, Zoom selbst geprüft): der Punkt aus Runde 27 lag auf dem Ringfinger, die Kuppe des kleinen Fingers liegt bei 24,0/77,0; zurück auf den alten Anker. Prüfer r33 hatte sich vermessen */   /* Runde 20 (Prüfer r26: „Taste“ lag 20 pt auf der rechten Hand): Plättchen zwischen die Handgelenke, die Linie läuft von oben in seine Mitte */   /* Runde 19: Bild neu (Kristall mit großen Flächen); Prüfer r25: Finger zeigte auf den Mittelfinger, gedrückt sind kleiner Finger (D links) und Daumen (D rechts): Anker jetzt auf der Kuppe des kleinen Fingers */   /* Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen */   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
   var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
-  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 6.5, T.t2[1]]) + ln(A.finger, [T.t3[0] + 12, T.t3[1] + 2.5]) + mk(A.note) + mk(A.key) + mk(A.finger);
+  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 6.5, T.t2[1]]) + ln(A.finger, [T.t3[0] + 7.5, T.t3[1]]) + mk(A.note) + mk(A.key) + mk(A.finger);
   Object.keys(T).forEach(function (k) { var el = document.querySelector('.onb-map .' + k); if (el) { el.style.left = T[k][0] + '%'; el.style.top = T[k][1] + '%'; } });
 })();
 
