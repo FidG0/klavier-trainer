@@ -1190,7 +1190,7 @@ function frame(dt) {
   var bars = [];
   for (i = i1; i < N.length && N[i].s <= t + fall; i++) {
     var n = N[i]; if (n.e < t - 0.02) continue;
-    if (playing && n.s > prevT && n.s <= t && t - prevT < 0.25) { flashT[n.p] = nowS; var ex = CX(n.p); if (ex > 0 && ex < W) emit(ex, keyTop, kw, n.h, n.p, n.s); }
+    if (playing && n.s > prevT && n.s <= t && t - prevT < 0.6) { flashT[n.p] = nowS;   /* Runde 53 (Helfer F: auf langsamen Geräten liegen 0,25 bis 0,35 s zwischen zwei Bildern; die alte Grenze 0,25 s verschluckte dann fast alle Anschläge, Sterne, Funken und Ringe; als Sprung gilt wie beim Funkenlöschen erst ab 0,6 s) */ var ex = CX(n.p); if (ex > 0 && ex < W) emit(ex, keyTop, kw, n.h, n.p, n.s); }
     if (n.s <= t + 0.01 && n.e >= t) { active[n.p] = n; padHand[n.p] = n.h; }
     if (n.s <= t + 0.55 && n.e >= t - 0.02) up[n.h].push(n);
     var xx = X(n.p), ww = Wd(n.p); if (xx + ww < 0 || xx > W) continue;
@@ -1316,8 +1316,8 @@ function frame(dt) {
     /* kleine Momente: Lichtwelle, wenn ein Teil geschafft ist; Funkenregen am Ende des Stücks */
     if (playing && S.set.fx) {
       if (Math.abs(t - prevT) > 0.6) KTStage3D.clear();   /* Sprung: alte Funken weg */
-      for (var sq = 0; sq < SEC.length; sq++) { var se0 = SEC[sq].e; if (prevT < se0 && t >= se0 && t - prevT < 0.25 && sq < SEC.length - 1 && !RMON) KTStage3D.sweep(nowS); }
-      if (ENV.end && prevT < ENV.end + 0.4 && t >= ENV.end + 0.4 && t - prevT < 0.25) KTStage3D.rain(COLS.L.rgb, COLS.R.rgb, ST3.lvl >= 3 ? 140 : 70);
+      for (var sq = 0; sq < SEC.length; sq++) { var se0 = SEC[sq].e; if (prevT < se0 && t >= se0 && t - prevT < 0.6 && sq < SEC.length - 1 && !RMON) KTStage3D.sweep(nowS); }
+      if (ENV.end && prevT < ENV.end + 0.4 && t >= ENV.end + 0.4 && t - prevT < 0.6) KTStage3D.rain(COLS.L.rgb, COLS.R.rgb, ST3.lvl >= 3 ? 140 : 70);
     }
   }
   if (!G3) bars.forEach(function (n) {
