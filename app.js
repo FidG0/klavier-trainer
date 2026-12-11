@@ -60,7 +60,8 @@ var ICO = {
   trash: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
   more: svg('<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'),
-  playc: svg('<circle cx="12" cy="12" r="9.5"/><path d="M10 8.4v7.2l5.8-3.6z" fill="currentColor" stroke="none"/>')
+  playc: svg('<circle cx="12" cy="12" r="9.5"/><path d="M10 8.4v7.2l5.8-3.6z" fill="currentColor" stroke="none"/>'),
+  cal: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')   /* Fortschritt: Tage mit Übung */
 };
 Array.prototype.forEach.call(document.querySelectorAll('[data-i]'), function (el) { el.insertAdjacentHTML('afterbegin', ICO[el.dataset.i] || ''); });
 function setPlayIcon(paused) { $('play').innerHTML = paused ? ICO.play : ICO.pause; }
@@ -3387,12 +3388,15 @@ function renderProg() {
   var bars = ['M', 'D', 'M', 'D', 'F', 'S', 'S'].map(function (lb, i) { var m = W.m[i]; return '<div class="col' + (m >= goal ? ' on' : '') + (i === W.wd ? ' today' : '') + '"><em>' + (m || '') + '</em><i style="height:' + (m ? Math.max(6, Math.round(m / mx * 70)) : 4) + '%"></i><b>' + lb + '</b></div>'; }).join('');
   /* Runde 15 (Prüfer r20: Karte „Diese Woche“ 210 pt hoch und fast leer): gestrichelte Ziellinie, und solange nichts geübt ist, ein kurzer Hinweis */
   bars += '<div class="wgl" style="bottom:' + (20 + Math.round(goal / mx * 0.7 * 130)) + 'px"><span>Ziel ' + goal + ' min</span></div>' + (wk ? '' : '<p class="wempty">Noch keine Minute diese Woche. Spiel ein Stück, dann wächst hier dein Tag.</p>');
+  /* Kacheln wie auf der Startseite: Symbol, Wert, Bezeichnung; Leuchtbalken nur, wo es einen echten Anteil gibt (Sterne, Teile) */
+  var sti = function (ic, cl) { return '<i class="sti' + (cl ? ' ' + cl : '') + '" aria-hidden="true">' + ICO[ic] + '</i>'; };
+  var stb = function (a, b) { return b ? '<div class="stb" aria-hidden="true"><i style="width:' + Math.round(Math.min(1, a / b) * 100) + '%"></i></div>' : ''; };
   $('pgbody').innerHTML = '<div class="stgrid">' +
-    '<div class="stc"><b>' + wk + ' min</b><span>diese Woche</span></div><div class="stc"><b>' + (h ? h + ' h ' : '') + mi + ' min</b><span>insgesamt geübt</span></div>' +
-    '<div class="stc"><b>' + ls.got + (ls.tot ? ' / ' + ls.tot : '') + '</b><span>Sterne</span></div><div class="stc"><b>' + ls.done + (ls.parts ? ' / ' + ls.parts : '') + '</b><span>Teile geschafft</span></div>' +
-    '<div class="stc"><b>' + days + '</b><span>Tage mit Übung</span></div><div class="stc"><b>' + best + (best === 1 ? ' Tag' : ' Tage') + '</b><span>längste Serie</span></div></div>' +
-    '<div class="gcard pg-week"><h4>Diese Woche</h4><div class="wbars">' + bars + '</div></div>' +
-    '<div class="gcard pg-goal"><h4>Tagesziel</h4><div class="wgoal">' + [5, 10, 15, 20, 30].map(function (g) { return '<button data-g="' + g + '"' + (g === goal ? ' class="on"' : '') + '>' + g + ' min</button>'; }).join('') + '</div><p class="wsheet-note">Ein Vorschlag für dich, kein Muss. Die Zeit zählt, während ein Stück läuft oder die App auf deinen Ton wartet.</p></div>';
+    '<div class="stc">' + sti('chart') + '<b>' + wk + ' min</b><span>diese Woche</span></div><div class="stc">' + sti('hourglass') + '<b>' + (h ? h + ' h ' : '') + mi + ' min</b><span>insgesamt geübt</span></div>' +
+    '<div class="stc">' + sti('star', 'gold') + '<b>' + ls.got + (ls.tot ? ' / ' + ls.tot : '') + '</b><span>Sterne</span>' + stb(ls.got, ls.tot) + '</div><div class="stc">' + sti('target') + '<b>' + ls.done + (ls.parts ? ' / ' + ls.parts : '') + '</b><span>Teile geschafft</span>' + stb(ls.done, ls.parts) + '</div>' +
+    '<div class="stc">' + sti('cal') + '<b>' + days + '</b><span>Tage mit Übung</span></div><div class="stc">' + sti('bolt') + '<b>' + best + (best === 1 ? ' Tag' : ' Tage') + '</b><span>längste Serie</span></div></div>' +
+    '<div class="gcard pg-week"><h4>' + ICO.chart + 'Diese Woche</h4><div class="wbars">' + bars + '</div></div>' +
+    '<div class="gcard pg-goal"><h4>' + ICO.target + 'Tagesziel</h4><div class="wgoal">' + [5, 10, 15, 20, 30].map(function (g) { return '<button data-g="' + g + '"' + (g === goal ? ' class="on"' : '') + '>' + g + ' min</button>'; }).join('') + '</div><p class="wsheet-note">Ein Vorschlag für dich, kein Muss. Die Zeit zählt, während ein Stück läuft oder die App auf deinen Ton wartet.</p></div>';
   Array.prototype.forEach.call(document.querySelectorAll('#pgbody .wgoal button'), function (b) { b.onclick = function () { try { localStorage.setItem('kt:goal', this.dataset.g); } catch (e) {} renderProg(); $('streak').innerHTML = weekHTML(); }; });
 }
 /* ---------- Bereiche der Startseite ---------- */

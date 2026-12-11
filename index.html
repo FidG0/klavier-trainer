@@ -1618,6 +1618,114 @@ body.calm .top,body.calm #secbar{opacity:.74!important}body.calm #focus{opacity:
 #onb.last .dots{display:none!important}   /* Runde 10 (Prüfer r15): die unsichtbaren Punkte nahmen der Auswahl Platz, die dritte Karte wurde abgeschnitten */
 @media (max-height:740px){#onb .onb-p[data-p="3"] .onb-badge{margin-top:calc(72px + env(safe-area-inset-top))!important;margin-bottom:6px!important;width:72px!important;height:72px!important}#onb .onb-badge svg.tick{width:40px!important;height:40px!important}#onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:29px!important;margin:10px 0 6px!important}#onb .onb-p[data-p="3"] .onb-txt4 p{font-size:16px!important}#onb .onb-p[data-p="3"] .lvl{margin-top:8px!important}#onb .onb-p[data-p="3"] .lvl button{min-height:58px!important;padding-top:7px!important;padding-bottom:7px!important}}   /* Runde 10: auf kleinen Handys (667 pt) war Seite 4 schon vorher um 66 pt abgeschnitten */
 .ihint{color:#A39BB8!important}   /* Runde 10 (Prüfer r14): Hinweistext beim Import lesbar (vorher 3,8 zu 1) */
+/* ===== Nebenbildschirme nach Referenzbild (Collage 2, Zuschnitte Startseite, Lieder, Import, Einstellungen): Glas mit Lichtkante, Neonrand, Leuchtbalken =====
+   Gemessen in der Collage: Kachelrand seitlich #64468C, oben #8466A0, Hero oben #E6D2FB (Lichtkante), dunkle Außenlinie #030014, Füllung oben #2B2047 nach #16102C.
+   Der Rand ist ein Pseudo-Element mit Maske (keine Animation, kein backdrop-filter), die Unschärfe hinter den Karten fällt hier weg: der Grund ist ruhig. */
+body #empty{background:radial-gradient(58% 26% at 96% 4%,rgba(98,34,158,.32),rgba(98,34,158,0) 72%),radial-gradient(46% 22% at 0% 0%,rgba(46,26,104,.26),rgba(46,26,104,0) 72%),radial-gradient(70% 30% at 50% 108%,rgba(84,44,170,.20),rgba(84,44,170,0) 70%),linear-gradient(180deg,#0B0921 0%,#0A0720 45%,#08051A 100%)!important}
+#v-home .qt,#v-prog .stc,#v-prog .gcard,#busy .bk-vis,#busy .bksteps{position:relative;border:0!important;border-radius:13px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:linear-gradient(180deg,rgba(64,44,110,.50) 0%,rgba(40,28,76,.34) 16%,rgba(26,18,52,0) 46%),linear-gradient(180deg,#1A1335,#15102B)!important;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 16px rgba(132,78,228,.17),0 10px 22px rgba(2,0,14,.42),inset 0 0 0 2.5px rgba(104,66,170,.30),inset 0 0 11px rgba(126,78,212,.40)!important}
+#v-home .qt::after,#v-prog .stc::after,#v-prog .gcard::after,#busy .bk-vis::after,#busy .bksteps::after,#v-home .hero::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:3;
+  background:radial-gradient(48% 3px at 50% 0,rgba(240,226,254,.72),rgba(240,226,254,0)) no-repeat,linear-gradient(180deg,#9A7BC8 0%,#7354A4 14%,#664A94 52%,#563E80 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#v-home .qt:active,#v-prog .stc:active{filter:brightness(1.12)}
+body #v-home #addbig.qt,body.neon #v-home #addbig.qt{position:relative!important;border:0!important;background:linear-gradient(180deg,rgba(64,44,110,.50) 0%,rgba(40,28,76,.34) 16%,rgba(26,18,52,0) 46%),linear-gradient(180deg,#1A1335,#15102B)!important;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 16px rgba(132,78,228,.17),0 10px 22px rgba(2,0,14,.42),inset 0 0 0 2.5px rgba(104,66,170,.30),inset 0 0 11px rgba(126,78,212,.40)!important}
+/* Startseite: Kacheln mit leuchtendem Symbol */
+#v-home .qt .qi{color:#F2E8FF!important;filter:drop-shadow(0 0 5px rgba(196,140,255,.85)) drop-shadow(0 0 12px rgba(150,90,250,.45))!important}
+#v-home .qt b{color:#E6DFEE!important}
+#v-home .qt small{color:#ABA4C2!important}
+/* Hero: Lichtkante oben hell (#F4E9FD), Rand violett, weicher Schein, Bild bekommt Glut links, Eis rechts und violettes Licht */
+#v-home .hero{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:16px!important;background:linear-gradient(180deg,#1E1646 0%,#17113A 55%,#120E30 100%)!important;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 22px rgba(146,86,240,.30),0 14px 30px rgba(2,0,14,.5),inset 0 0 0 2.5px rgba(104,66,170,.30),inset 0 0 13px rgba(126,78,212,.42)!important}
+#v-home .hero::after{background:radial-gradient(52% 3px at 50% 0,rgba(250,242,255,1),rgba(250,242,255,0)) no-repeat,linear-gradient(180deg,#B497E2 0%,#7C5EB6 10%,#6A4D9E 50%,#4E3A80 100%)}
+#v-home .hero{background:radial-gradient(40% 34% at 16% 64%,rgba(255,118,40,.30),rgba(255,118,40,0) 72%),radial-gradient(40% 34% at 84% 64%,rgba(52,130,255,.32),rgba(52,130,255,0) 72%),linear-gradient(180deg,#1E1646 0%,#17113A 55%,#120E30 100%)!important}
+#v-home .hero .th::before{background:radial-gradient(40% 50% at 20% 74%,rgba(255,122,40,.58),rgba(255,122,40,0) 72%),radial-gradient(40% 50% at 80% 74%,rgba(52,140,255,.58),rgba(52,140,255,0) 72%),radial-gradient(70% 62% at 50% 0%,rgba(150,88,255,.38),rgba(150,88,255,0) 78%),linear-gradient(180deg,rgba(110,60,210,.18),rgba(110,60,210,.22))!important}
+#v-home .hero .th::after{background:linear-gradient(180deg,rgba(23,17,58,0) 42%,rgba(23,17,58,.7) 80%,#17113A 100%)!important}
+#v-home .hero h3{font:500 22.5px/1.15 var(--ui)!important;color:#ECE6F0!important;text-shadow:0 1px 8px rgba(8,4,24,.6)}
+#v-home .hero .th{background-position:50% 80%!important;-webkit-mask-image:linear-gradient(180deg,#000 62%,rgba(0,0,0,.6) 84%,transparent 100%)!important;mask-image:linear-gradient(180deg,#000 62%,rgba(0,0,0,.6) 84%,transparent 100%)!important}
+#v-home .hero .hsub{color:#B9ACCB!important}
+#v-home .hero .hprog{height:6px!important;background:linear-gradient(90deg,#4F3E78,#3A2D5E)!important;box-shadow:inset 0 1px 1px rgba(0,0,0,.35)!important}
+#v-home .hero .hprog i{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 58%),linear-gradient(90deg,#8E2FEF,#C24CF6 55%,#F0B8F8 92%,#FFF)!important;box-shadow:0 0 10px rgba(204,92,250,.75),0 0 3px rgba(255,210,255,.8)!important}
+#v-home .hero .hprog i::after{width:10px!important;height:10px!important;right:-4px!important;margin-top:-5px!important;box-shadow:0 0 6px #fff,0 0 14px rgba(232,140,250,.95)!important}
+#v-home #welcome{position:relative}
+@media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:140px}}
+#v-home #welcome canvas{border-radius:16px!important;box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 22px rgba(146,86,240,.30),0 14px 30px rgba(2,0,14,.5)!important}
+#v-home #welcome::before,#v-home #welcome::after{content:'';position:absolute;left:0;right:0;top:0;height:var(--wch,190px);border-radius:16px;pointer-events:none;z-index:2}
+#v-home #welcome::before{mix-blend-mode:screen;background:radial-gradient(70% 60% at 50% 0%,rgba(150,88,255,.30),rgba(150,88,255,0) 78%),radial-gradient(36% 40% at 14% 70%,rgba(255,122,40,.20),rgba(255,122,40,0) 72%),radial-gradient(36% 40% at 86% 70%,rgba(52,140,255,.20),rgba(52,140,255,0) 72%)}
+#v-home #welcome::after{padding:1.5px;background:radial-gradient(50% 3px at 50% 0,rgba(248,238,255,.98),rgba(248,238,255,0)) no-repeat,linear-gradient(180deg,#A486D6 0%,#6E50A6 10%,#5A3F8E 50%,#43306E 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* Tagesziel-Balken: Spur mit Glanz, Füllung leuchtend violett nach pink */
+#hhead .hs-bar{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 1px rgba(0,0,0,.3)}
+#hhead .hs-bar i{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 58%),linear-gradient(90deg,#9B45F5,#C65CF8 60%,#F0A8F9)!important;box-shadow:0 0 10px rgba(204,100,250,.7)!important}
+/* Untere Leiste: aktiver Eintrag gefüllt pink-violett mit Schein */
+body #bnav button.on{background:radial-gradient(34% 40% at 50% 30%,rgba(219,86,252,.24),rgba(219,86,252,0) 100%)!important}
+body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-shadow(0 0 10px rgba(205,72,250,.7))!important}
+#bnav button.on svg :is(path,circle,rect){fill:rgba(219,86,252,.42)}
+#bnav button[data-v=lib].on svg path,#bnav button[data-v=prog].on svg path:not(:first-child){fill:none}
+#bnav button.on b{text-shadow:0 0 8px rgba(219,86,252,.6)}
+/* Lieder: Chips wie Referenz, Vorschaubild mit Rand in Liedfarbe, Abspielkreis mit Ring und Schein */
+#v-lib .vhead{border-bottom:1px solid #1A1734;padding-bottom:6px}
+#lchips button{min-height:31px!important;height:31px;background:#141223!important;border:1px solid #2C2846!important;color:#CBCDD5!important;font:500 13px var(--ui)!important;box-shadow:none!important}
+#lchips button.on{background:linear-gradient(180deg,#9A2FEA,#7A18CF)!important;border:1px solid #B47CF2!important;color:#fff!important;font-weight:600!important;box-shadow:0 0 12px rgba(160,80,240,.6),inset 0 1px 0 rgba(255,255,255,.22)!important}
+#v-lib .chips{border-bottom:1px solid #1A1734}
+#v-lib .llist:not(.grid) .srow .sth,#v-home #recent .srow .sth{width:78px!important;height:58px!important;border-radius:10px!important;box-shadow:inset 0 0 0 1.5px rgba(var(--hg,164,120,255),.85),0 0 9px rgba(var(--hg,164,120,255),.5),0 0 20px rgba(var(--hg,164,120,255),.2)!important}
+#v-lib .srow .stx b{font-size:15.5px!important;color:#ECE8F2!important}
+#v-lib .srow .stx small{color:#A6A3BF!important;font-size:13.5px!important}
+.srow .sact .pl{width:42px!important;height:42px!important;border-radius:50%!important;margin-left:2px;color:#F4F1FA!important;background:radial-gradient(circle at 50% 38%,#2E186E,#231255 70%)!important;box-shadow:inset 0 0 0 2px #F1EDF8,0 0 8px 1px rgba(176,110,255,.72),0 0 20px rgba(140,80,240,.4)!important}
+.srow .sact .pl svg{width:40px!important;height:40px!important;color:#F4F1FA!important;filter:none!important}
+.srow .sact .pl svg circle{display:none}
+/* Fortschritt: Kacheln mit Symbol und Leuchtbalken, Überschriften in der UI-Schrift */
+#v-prog .stgrid{gap:13px!important}
+#v-prog .stc{padding:13px 14px 12px!important;min-height:0;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
+#v-prog .stc .sti{grid-row:1/3;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#F2E8FF;background:radial-gradient(circle at 50% 35%,rgba(150,90,250,.34),rgba(90,50,180,.12) 70%);box-shadow:inset 0 0 0 1px rgba(196,150,255,.34)}
+#v-prog .stc .sti svg{width:21px;height:21px;filter:drop-shadow(0 0 4px rgba(196,140,255,.9))}
+#v-prog .stc .sti.gold{color:#FFC25A}#v-prog .stc .sti.gold svg{filter:drop-shadow(0 0 4px rgba(255,170,60,.85))}
+#v-prog .stc b{font:700 21px/1.1 var(--ui)!important;color:#F2EEF6;align-self:end}
+#v-prog .stc span{font-size:12.5px!important;color:#ABA4C2!important;align-self:start}
+#v-prog .stc .stb{grid-column:1/3;height:5px;border-radius:3px;margin-top:10px;background:linear-gradient(90deg,#4F3E78,#2F2650);box-shadow:inset 0 1px 1px rgba(0,0,0,.35);position:relative}
+#v-prog .stc .stb i{display:block;height:100%;min-width:5px;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 58%),linear-gradient(90deg,#8E2FEF,#C24CF6 60%,#F0B8F8);box-shadow:0 0 8px rgba(204,92,250,.7);position:relative}
+#v-prog .stc .stb i::after{content:'';position:absolute;right:-3px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff,0 0 12px rgba(232,140,250,.9)}
+#v-prog .gcard{border-radius:16px!important}
+#v-prog .pg-week h4,#v-prog .pg-goal h4{font:600 17px/1.2 var(--ui)!important;font-style:normal!important;color:#EEE9F3!important;display:flex;align-items:center;gap:9px}
+#v-prog .pg-week h4 svg,#v-prog .pg-goal h4 svg{width:20px;height:20px;color:#F2E8FF;filter:drop-shadow(0 0 4px rgba(196,140,255,.9))}
+#v-prog .wbars .col i{background:linear-gradient(180deg,#3E3166,#2C2350)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+#v-prog .wbars .col.on i,#v-prog .wbars .col i[style*="%"]:not([style*="height:4%"]){background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 30%),linear-gradient(0deg,#8E2FEF,#C24CF6 60%,#F0A8F9)!important;box-shadow:0 0 10px rgba(204,92,250,.6)!important}
+#v-prog .wbars .col.today b{color:#E2A2FF!important;text-shadow:0 0 8px rgba(219,86,252,.6)}
+#v-prog .wgoal button{background:#141223!important;border:1px solid #2E2A4C!important;color:#DAD6E4!important;border-radius:999px!important}
+#v-prog .wgoal button.on{background:linear-gradient(180deg,#9A2FEA,#7A18CF)!important;border:1px solid #B47CF2!important;color:#fff!important;box-shadow:0 0 12px rgba(160,80,240,.6),inset 0 1px 0 rgba(255,255,255,.22)!important}
+/* Video importieren, Vorschau: Titel in der UI-Schrift (Spezifikation 6.2: 20,7 pt Medium, mittig), Vorschau mit Neonrand, Knöpfe als Pillen */
+#isheet .p{background:radial-gradient(70% 34% at 100% 0%,rgba(98,34,158,.26),rgba(98,34,158,0) 72%),linear-gradient(180deg,#151033 0%,#0F0B26 60%,#0B081E 100%)!important;border:0!important;box-shadow:inset 0 1px 0 rgba(214,190,250,.55),inset 0 0 0 1px rgba(110,78,170,.45),0 -18px 50px rgba(0,0,0,.55)!important}
+#isheet h3{font:500 20.7px/1.2 var(--ui)!important;font-style:normal!important;text-align:center;color:#F3EEF8!important;margin:4px 0 6px!important}
+#isheet .iprev{border-radius:14px!important;box-shadow:0 0 0 1.5px #E3B8F5,0 0 14px rgba(238,170,247,.45),0 0 30px rgba(170,90,240,.22)!important}
+#isheet .ilab input{background:#1A1535!important;border:1px solid #534865!important;border-radius:11px!important}
+#isheet .key{border-radius:999px!important;border:0!important;background:linear-gradient(180deg,#9A3CE9 0%,#6A26BE 52%,#7728D2 100%)!important;box-shadow:inset 0 1px 0 #D6AEF4,inset 0 -1px 0 #F3ADFC,inset 0 0 0 1px rgba(198,157,234,.55),0 0 14px rgba(165,68,230,.6),0 8px 20px rgba(30,8,80,.5)!important;font-weight:600!important}
+#isheet .ghost{border-radius:999px!important;background:linear-gradient(180deg,#2A1D4A,#1C1236)!important;border:0!important;color:#D6CBE0!important;box-shadow:inset 0 1px 0 #AF91CB,inset 0 0 0 1px rgba(120,90,170,.7)!important}
+/* Video importieren, läuft: Glasflächen, blauer Pfeil, Leuchtbalken mit Glanz und hellem Kopf, Abbrechen als Pille mit Lichtkante */
+#busy .bk-vis,#busy .bksteps{background:linear-gradient(180deg,rgba(64,44,110,.40) 0%,rgba(40,28,76,.24) 14%,rgba(26,18,52,0) 40%),linear-gradient(180deg,#151030,#110C26)!important;box-shadow:0 0 0 1px rgba(2,0,14,.7),0 10px 22px rgba(2,0,14,.4),inset 0 0 9px rgba(126,78,212,.22)!important}
+#busy .bk-vis::after,#busy .bksteps::after{background:radial-gradient(46% 3px at 50% 0,rgba(236,220,252,.5),rgba(236,220,252,0)) no-repeat,linear-gradient(180deg,#7A5CA6 0%,#57408A 14%,#47336E 52%,#3B2B5E 100%)}
+#busy .bk-vis{grid-template-columns:112px 44px 1fr!important;padding-top:30px!important;padding-bottom:30px!important}
+#busy .bk-v{width:112px!important;height:74px!important;border-radius:12px!important;background:linear-gradient(180deg,#2A1840,#160E28)!important;color:#F6DDFB}
+#busy .bk-v svg{filter:drop-shadow(0 0 6px rgba(246,190,250,.8))}
+#busy .bk-arr{height:3px!important;border-radius:2px;background:linear-gradient(90deg,rgba(54,191,255,0),#5CC8FF)!important;filter:drop-shadow(0 0 4px #36BFFF) drop-shadow(0 0 10px rgba(54,191,255,.6))!important}
+#busy .bk-arr::after{top:-6.5px!important;border-width:8px 0 8px 11px!important;border-style:solid!important;border-color:transparent transparent transparent #8FDCFF!important;right:-4px!important}
+#busy #bkcv{box-shadow:0 0 0 1px #5B3C9E,0 0 12px rgba(120,70,220,.35),inset 0 0 14px rgba(150,80,240,.2)!important}
+#busy .bkprogli #bar{height:12px!important;border-radius:6px!important;background:linear-gradient(90deg,#452F65,#2B224A)!important;box-shadow:inset 0 0 0 1px rgba(120,90,170,.35),inset 0 1px 2px rgba(0,0,0,.35)!important;overflow:visible!important}
+#busy .bkprogli #barfill{border-radius:6px!important;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 55%),linear-gradient(90deg,#7A2FF6,#AB42FB 35%,#E251F7 70%,#FA90EB 92%,#F9CCE1)!important;box-shadow:0 0 10px rgba(226,81,247,.7),0 0 22px rgba(160,70,250,.35)!important}
+#busy .bksteps li:not(.todo){color:#E2DEEA}
+#busy .bksteps li.todo{opacity:1!important;color:#B3ADC2!important}
+#busy .bksteps li.todo i{box-shadow:inset 0 0 0 1.5px #A3A1AF!important}
+#busycancel{border-radius:999px!important;background:linear-gradient(180deg,#342255,#1C1135)!important;border:0!important;color:#DCD0E6!important;box-shadow:inset 0 1px 0 #AF91CB,inset 0 -1px 0 #4C346A,inset 0 0 0 1px rgba(110,80,160,.65),0 0 14px rgba(150,95,255,.22)!important}
+/* Einstellungen: dunkler Grund mit Lichthof oben rechts, Starten-Pille kräftig violett, Regler und Schalter leuchten */
+#sheet .p{background:radial-gradient(60% 26% at 100% 0%,rgba(96,34,156,.34),rgba(96,34,156,0) 72%),radial-gradient(50% 30% at 104% 52%,rgba(40,44,112,.30),rgba(40,44,112,0) 70%),linear-gradient(180deg,#0B0920 0%,#0A071C 50%,#08061A 100%)!important}
+#sheet .shead{background:linear-gradient(180deg,rgba(11,9,32,.97) 70%,rgba(11,9,32,.88))!important;box-shadow:0 -40px 0 #0B0920,0 10px 14px -6px rgba(11,9,32,.85)!important}
+#sheet .mini{background:linear-gradient(180deg,#8A3DD0 0%,#6B25A6 45%,#561A8A 100%)!important;color:#fff!important;border:0!important;box-shadow:inset 0 1px 0 #C48AF0,inset 0 -1px 0 #9850B6,inset 0 0 0 1px rgba(170,110,230,.5),0 0 12px rgba(150,70,230,.55),0 0 24px rgba(120,50,210,.25)!important}
+#sheet input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),linear-gradient(90deg,#843DDB,#B44AF7 var(--fill,50%),#55378D var(--fill,50%),#473070)!important;box-shadow:0 0 10px rgba(170,70,246,.35)!important}
+#sheet input[type=range]::-webkit-slider-thumb{background:radial-gradient(circle at 45% 38%,#C766FB,#B248F9 60%,#9A32E6)!important;box-shadow:0 0 0 3px #EAA8FD,0 0 10px 2px rgba(226,154,254,.9),0 0 22px rgba(190,90,250,.6)!important}
+#sheet .sw.on{background:linear-gradient(180deg,#A852F4,#8C40EE)!important;box-shadow:inset 0 1px 0 rgba(232,190,255,.7),inset 0 0 0 1px rgba(219,160,248,.55),0 0 12px rgba(154,72,241,.6)!important}
+#sheet .sw.on::after{background:#F6EDFF!important;box-shadow:0 1px 4px rgba(40,10,80,.45),0 0 6px rgba(255,255,255,.5)!important}
+#sheet #t3d.sw.on{background:linear-gradient(180deg,#45A6F8,#3192F0)!important;box-shadow:inset 0 1px 0 rgba(200,230,255,.7),inset 0 0 0 1px rgba(150,205,255,.55),0 0 12px rgba(51,151,242,.6)!important}   /* Spezifikation 6.3: Schalter der Effekt-Bühne (Neue Bühne) blau */
+#sheet .sw:not(.on){background:#1E1838!important;box-shadow:inset 0 0 0 1px #3A3260!important}
+#sheet select{background-color:#1A1535!important;border:1px solid #534865!important;color:#E4E0EA!important}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
