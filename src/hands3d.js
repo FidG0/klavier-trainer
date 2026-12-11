@@ -727,7 +727,8 @@ void main(){
     c = mix(c, mix(tnt, vec3(1.0, 0.97, 0.92), 0.55), smoothstep(0.92, 1.0, vQ.y) * 0.8 * topF);
     /* gedrückt: die Taste leuchtet von innen in der Handfarbe, an der Linie am stärksten */
     /* gedrückt: die Taste glüht von innen, hinten an der Linie fast weiß */
-    vec3 glow = mix(vCol, vec3(1.0), 0.08 + 0.2 * fl + 0.6 * smoothstep(0.89, 0.99, vQ.y)) * (0.82 + 0.18 * smoothstep(0.0, 0.8, vQ.y));   /* Runde 14 (Prüfer r19: oben 255/255/228 bis 20 pt tief): weißer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
+    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.2), 0.0, 1.0);   /* Runde 23 (Prüfer r29: gedrückte Taste Sättigung 0,66, Referenz Thema 3 #FF9A24 und #FE2963, 0,86 bis 0,92; Runde 22 hatte nur die flache Klaviatur geändert, gezeichnet wird ab Werk diese schräge) */
+    vec3 glow = mix(sc, vec3(1.0, 0.96, 0.9), 0.04 + 0.2 * fl + 0.5 * smoothstep(0.93, 0.995, vQ.y) + 0.26 * (1.0 - smoothstep(0.0, 0.55, vQ.y)));   /* satt in der Handfarbe, hinten ein schmaler heller Saum an der Linie, vorn heller wie im Referenzbild */   /* Runde 14 (Prüfer r19: oben 255/255/228 bis 20 pt tief): weißer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
     c = mix(c, glow * (1.0 + 0.1 * streak), pr * 0.95 * (topF + 0.75 * frontF));
   } else {
@@ -812,7 +813,7 @@ void main(){ vec2 q = position.xy * 2.0 - 1.0; vec3 w = vec3(aS.x + q.x * aS.w, 
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`, fragmentShader: `
 varying vec2 vQ; varying vec4 vC;
 void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) * 0.35) * (0.35 + 0.65 * smoothstep(1.0, -0.8, vQ.y)) * smoothstep(1.0, 0.8, abs(vQ.y)) * vC.a;
-  gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.06) * a, 0.0); }`, uniforms: this.ku, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+  vec3 s2 = clamp(mix(vec3(dot(vC.rgb, vec3(0.3, 0.55, 0.15))), vC.rgb, 1.9), 0.0, 1.0); gl_FragColor = vec4(s2 * a, 0.0); }`, uniforms: this.ku,   /* Runde 23: das Licht auf der Taste in satter Farbe, sonst bleicht es sie aus */ transparent: true, depthTest: true, depthWrite: false, blending: 2 });
     km.premultipliedAlpha = true;   /* Runde 6: ebenso das Leuchten auf der gedrückten Taste */
     this.kglow = new Mesh(kg, km); this.kglow.frustumCulled = false; this.kglow.renderOrder = 0.4; this.kglow.visible = false; scene.add(this.kglow);
   }

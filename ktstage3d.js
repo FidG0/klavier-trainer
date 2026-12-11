@@ -4624,7 +4624,8 @@ void main(){
     c = mix(c, mix(tnt, vec3(1.0, 0.97, 0.92), 0.55), smoothstep(0.92, 1.0, vQ.y) * 0.8 * topF);
     /* gedr\xFCckt: die Taste leuchtet von innen in der Handfarbe, an der Linie am st\xE4rksten */
     /* gedr\xFCckt: die Taste gl\xFCht von innen, hinten an der Linie fast wei\xDF */
-    vec3 glow = mix(vCol, vec3(1.0), 0.08 + 0.2 * fl + 0.6 * smoothstep(0.89, 0.99, vQ.y)) * (0.82 + 0.18 * smoothstep(0.0, 0.8, vQ.y));   /* Runde 14 (Pr\xFCfer r19: oben 255/255/228 bis 20 pt tief): wei\xDFer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
+    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.2), 0.0, 1.0);   /* Runde 23 (Pr\xFCfer r29: gedr\xFCckte Taste S\xE4ttigung 0,66, Referenz Thema 3 #FF9A24 und #FE2963, 0,86 bis 0,92; Runde 22 hatte nur die flache Klaviatur ge\xE4ndert, gezeichnet wird ab Werk diese schr\xE4ge) */
+    vec3 glow = mix(sc, vec3(1.0, 0.96, 0.9), 0.04 + 0.2 * fl + 0.5 * smoothstep(0.93, 0.995, vQ.y) + 0.26 * (1.0 - smoothstep(0.0, 0.55, vQ.y)));   /* satt in der Handfarbe, hinten ein schmaler heller Saum an der Linie, vorn heller wie im Referenzbild */   /* Runde 14 (Pr\xFCfer r19: oben 255/255/228 bis 20 pt tief): wei\xDFer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
     c = mix(c, glow * (1.0 + 0.1 * streak), pr * 0.95 * (topF + 0.75 * frontF));
   } else {
@@ -4674,7 +4675,7 @@ void main(){ vec2 q = position.xy * 2.0 - 1.0; vec3 w = vec3(aS.x + q.x * aS.w, 
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,fragmentShader:`
 varying vec2 vQ; varying vec4 vC;
 void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) * 0.35) * (0.35 + 0.65 * smoothstep(1.0, -0.8, vQ.y)) * smoothstep(1.0, 0.8, abs(vQ.y)) * vC.a;
-  gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.06) * a, 0.0); }`,uniforms:this.ku,transparent:!0,depthTest:!0,depthWrite:!1,blending:2});l.premultipliedAlpha=!0,this.kglow=new pt(o,l),this.kglow.frustumCulled=!1,this.kglow.renderOrder=.4,this.kglow.visible=!1,e.add(this.kglow)}link(e,t){["aRect","aK","aCol"].forEach(n=>{[this.w,this.mw].forEach(i=>i.geometry.setAttribute(n,e.A[n])),[this.b,this.mb].forEach(i=>i.geometry.setAttribute(n,t.A[n]))})}show(e){this.w.visible=this.b.visible=this.star.visible=this.kglow.visible=e,this.mw.visible=this.mb.visible=e&&this.refl,this.on=e}set(e,t,n,i){let r=this.u,a=e.kw;r.uKeyTop.value=e.keyTop,r.uZw.value=a*.3,this.hb=a*.5,r.uHb.value=this.hb,r.uDp.value=a*.16,r.uKw.value=a,r.uFront.value=e.keyBot+a*.3*ys,r.uH.value=e.H,r.uW.value=e.W,this.ku.uS.value=ni,this.ku.uLen.value=e.keyH;let o=(g,m)=>{g[0]=m[0]/255,g[1]=m[1]/255,g[2]=m[2]/255},l=e.scene==="mondnacht"||e.scene==="kristall",c=e.scene==="teich";if(l?(o(r.uW0.value,[238,231,246]),o(r.uW1.value,[233,225,243]),o(r.uW2.value,[208,198,224]),o(r.uFr0.value,[104,92,134]),o(r.uFr1.value,[222,216,236])):c?(o(r.uW0.value,[236,236,241]),o(r.uW1.value,[231,231,237]),o(r.uW2.value,[206,205,216]),o(r.uFr0.value,[98,98,116]),o(r.uFr1.value,[220,220,228])):(o(r.uW0.value,[244,228,212]),o(r.uW1.value,[241,226,210]),o(r.uW2.value,[223,208,195]),o(r.uFr0.value,[153,105,89]),o(r.uFr1.value,[227,217,207])),e.L&&o(r.uLt.value,e.L),e.R){let g=e.R;o(r.uRt.value,[g[0]*.55+230*.45,g[1]*.55+204*.45,g[2]*.55+255*.45])}o(r.uB0.value,[30,28,38]),o(r.uB1.value,[14,13,18]),o(r.uB2.value,[8,7,11]),o(r.uLine.value,e.mid||e.ui),r.uAct.value=i.uAct.value,r.uActCol.value=i.uActCol.value,r.uActN.value=i.uActN.value,[this.w,this.mw].forEach(g=>{g.geometry.instanceCount=t}),[this.b,this.mb].forEach(g=>{g.geometry.instanceCount=n}),this.refl=(e.fxl||0)>=3&&e.fx&&this.reflOn!==!1;let u=0,d=this.sS.array,h=this.sC.array;for(let g=0;g<Math.min(16,e.actN||0);g++){let m=e.act[g],y=m[4]||0;if(y>.6||!e.fx)continue;let A=m[5]?1:0,M=A?e.keyTop+e.keyH*.62*.72:e.keyTop+e.keyH*.8,T=A?this.hb+.6:.6,E=u*4,v=y<.25?1-y/.25:0,w=Math.exp(-y/.06);d[E]=m[0],d[E+1]=M,d[E+2]=T,d[E+3]=a*(.9+.9*v+.6*w),h[E]=m[3][0]/255,h[E+1]=m[3][1]/255,h[E+2]=m[3][2]/255,h[E+3]=Math.max(v,w)*1.1,u++}this.star.geometry.instanceCount=u,this.sS.needsUpdate=!0,this.sC.needsUpdate=!0;let f=0,p=this.gS.array,_=this.gC.array;for(let g=0;g<Math.min(16,e.actN||0);g++){let m=e.act[g],y=m[5]?1:0,A=f*4,M=m[4]||0;p[A]=m[0],p[A+1]=e.keyTop+e.keyH*.62,p[A+2]=(y?this.hb:0)+.8,p[A+3]=a*1.6,_[A]=m[3][0]/255,_[A+1]=m[3][1]/255,_[A+2]=m[3][2]/255,_[A+3]=(.55+.75*Math.exp(-M/.15))*(e.fx?1:.5),f++}this.kglow.geometry.instanceCount=f,this.gS.needsUpdate=!0,this.gC.needsUpdate=!0,this.show(!0)}};var et={note:1536,key:96,grid:160,label:1600,arc:64,veil:16,spark:300},Du=30,_f=["C","Cis","D","Dis","E","F","Fis","G","Gis","A","B","H"],El=_f.concat(["C0","C1","C2","C3","C4","C5","C6","C7","C8"]),Lu={klassik:0,mondnacht:1,glut:2,teich:3,kristall:4},Et=null,Ci,pr,Rn,Hn,Vn,Nu,Rl=!1,An=1,ii=1,Ta=1,yf=!1,hf=0,le={},nt={note:0,key:0,grid:0,label:0,arc:0,veil:0,tail:0},Sf=new Float32Array(El.length),At=null,mr=`
+  vec3 s2 = clamp(mix(vec3(dot(vC.rgb, vec3(0.3, 0.55, 0.15))), vC.rgb, 1.9), 0.0, 1.0); gl_FragColor = vec4(s2 * a, 0.0); }`,uniforms:this.ku,transparent:!0,depthTest:!0,depthWrite:!1,blending:2});l.premultipliedAlpha=!0,this.kglow=new pt(o,l),this.kglow.frustumCulled=!1,this.kglow.renderOrder=.4,this.kglow.visible=!1,e.add(this.kglow)}link(e,t){["aRect","aK","aCol"].forEach(n=>{[this.w,this.mw].forEach(i=>i.geometry.setAttribute(n,e.A[n])),[this.b,this.mb].forEach(i=>i.geometry.setAttribute(n,t.A[n]))})}show(e){this.w.visible=this.b.visible=this.star.visible=this.kglow.visible=e,this.mw.visible=this.mb.visible=e&&this.refl,this.on=e}set(e,t,n,i){let r=this.u,a=e.kw;r.uKeyTop.value=e.keyTop,r.uZw.value=a*.3,this.hb=a*.5,r.uHb.value=this.hb,r.uDp.value=a*.16,r.uKw.value=a,r.uFront.value=e.keyBot+a*.3*ys,r.uH.value=e.H,r.uW.value=e.W,this.ku.uS.value=ni,this.ku.uLen.value=e.keyH;let o=(g,m)=>{g[0]=m[0]/255,g[1]=m[1]/255,g[2]=m[2]/255},l=e.scene==="mondnacht"||e.scene==="kristall",c=e.scene==="teich";if(l?(o(r.uW0.value,[238,231,246]),o(r.uW1.value,[233,225,243]),o(r.uW2.value,[208,198,224]),o(r.uFr0.value,[104,92,134]),o(r.uFr1.value,[222,216,236])):c?(o(r.uW0.value,[236,236,241]),o(r.uW1.value,[231,231,237]),o(r.uW2.value,[206,205,216]),o(r.uFr0.value,[98,98,116]),o(r.uFr1.value,[220,220,228])):(o(r.uW0.value,[244,228,212]),o(r.uW1.value,[241,226,210]),o(r.uW2.value,[223,208,195]),o(r.uFr0.value,[153,105,89]),o(r.uFr1.value,[227,217,207])),e.L&&o(r.uLt.value,e.L),e.R){let g=e.R;o(r.uRt.value,[g[0]*.55+230*.45,g[1]*.55+204*.45,g[2]*.55+255*.45])}o(r.uB0.value,[30,28,38]),o(r.uB1.value,[14,13,18]),o(r.uB2.value,[8,7,11]),o(r.uLine.value,e.mid||e.ui),r.uAct.value=i.uAct.value,r.uActCol.value=i.uActCol.value,r.uActN.value=i.uActN.value,[this.w,this.mw].forEach(g=>{g.geometry.instanceCount=t}),[this.b,this.mb].forEach(g=>{g.geometry.instanceCount=n}),this.refl=(e.fxl||0)>=3&&e.fx&&this.reflOn!==!1;let u=0,d=this.sS.array,h=this.sC.array;for(let g=0;g<Math.min(16,e.actN||0);g++){let m=e.act[g],y=m[4]||0;if(y>.6||!e.fx)continue;let A=m[5]?1:0,M=A?e.keyTop+e.keyH*.62*.72:e.keyTop+e.keyH*.8,T=A?this.hb+.6:.6,E=u*4,v=y<.25?1-y/.25:0,w=Math.exp(-y/.06);d[E]=m[0],d[E+1]=M,d[E+2]=T,d[E+3]=a*(.9+.9*v+.6*w),h[E]=m[3][0]/255,h[E+1]=m[3][1]/255,h[E+2]=m[3][2]/255,h[E+3]=Math.max(v,w)*1.1,u++}this.star.geometry.instanceCount=u,this.sS.needsUpdate=!0,this.sC.needsUpdate=!0;let f=0,p=this.gS.array,_=this.gC.array;for(let g=0;g<Math.min(16,e.actN||0);g++){let m=e.act[g],y=m[5]?1:0,A=f*4,M=m[4]||0;p[A]=m[0],p[A+1]=e.keyTop+e.keyH*.62,p[A+2]=(y?this.hb:0)+.8,p[A+3]=a*1.6,_[A]=m[3][0]/255,_[A+1]=m[3][1]/255,_[A+2]=m[3][2]/255,_[A+3]=(.55+.75*Math.exp(-M/.15))*(e.fx?1:.5),f++}this.kglow.geometry.instanceCount=f,this.gS.needsUpdate=!0,this.gC.needsUpdate=!0,this.show(!0)}};var et={note:1536,key:96,grid:160,label:1600,arc:64,veil:16,spark:300},Du=30,_f=["C","Cis","D","Dis","E","F","Fis","G","Gis","A","B","H"],El=_f.concat(["C0","C1","C2","C3","C4","C5","C6","C7","C8"]),Lu={klassik:0,mondnacht:1,glut:2,teich:3,kristall:4},Et=null,Ci,pr,Rn,Hn,Vn,Nu,Rl=!1,An=1,ii=1,Ta=1,yf=!1,hf=0,le={},nt={note:0,key:0,grid:0,label:0,arc:0,veil:0,tail:0},Sf=new Float32Array(El.length),At=null,mr=`
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -4953,6 +4954,20 @@ vec3 scene(vec2 p){
   if (uScene > 2.5 && uScene < 3.5 && uArtMix > 0.005) { vec3 a0 = artC(p), ab = texture2D(uArt, artUV(p), 4.5).rgb; float lk = lotus(a0), lb = lotus(ab), pul = 0.88 + 0.12 * sin(uTime * 0.9 + p.x * 0.01), lm = max(a0.r, max(a0.g, a0.b));
     c = mix(c, min(a0 * vec3(1.0, 0.72, 0.84) * (0.86 + 0.12 * pul), vec3(0.94)), lk * 0.85 * uArtMix);   /* Runde 22 (Pr\xFCfer r28: Seerosen jetzt flache Bonbon-Silhouetten #F19FE3 ohne Blattzeichnung, Referenz #99679A schattiert): Farbe aus dem Bild selbst, nur rosa get\xF6nt, die Bl\xE4tter bleiben gezeichnet */
     c += vec3(0.5, 0.15, 0.36) * lb * lb * 0.3 * uArtMix * pul; }
+  /* Runde 23 (Pr\xFCfer r29, Referenz Thema 7: Mondnacht zu karg, im Bild glitzert der See unter dem Mond, Dunst liegt \xFCber dem Wasser; Teich ohne Glanzlichter, Wasser und Bl\xE4tter matt): Mondbahn und Dunst, im Teich Glitzern und stille Ringe abseits der Linie */
+  if (uFx > 0.5 && uArtMix > 0.005 && uScene > 0.5 && uScene < 1.5) { vec2 uv = artUV(p); float lk = smoothstep(0.64, 0.7, uv.y) * (1.0 - smoothstep(0.92, 0.99, uv.y)), hw = 0.035 + 0.06 * clamp((uv.y - 0.66) / 0.3, 0.0, 1.0), cx = exp(-pow((uv.x - 0.745) / hw, 2.0));
+    float gl = smoothstep(0.62, 0.82, noise(vec2(uv.x * 46.0, uv.y * 260.0 - t * 0.7))) * (0.6 + 0.4 * sin(t * 2.3 + uv.y * 90.0));
+    c += vec3(0.78, 0.84, 1.0) * lk * uArtMix * (0.5 * gl * cx + 0.07 * cx);
+    float hz = smoothstep(0.58, 0.66, uv.y) * (1.0 - smoothstep(0.7, 0.8, uv.y)) * smoothstep(0.45, 0.7, fbm(vec2(uv.x * 4.0 - t * 0.025, uv.y * 14.0)));
+    c += vec3(0.1, 0.1, 0.19) * hz * uArtMix; }
+  if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5 && uScene < 3.5) {
+    vec2 wc = floor(vec2(p.x / 26.0, p.y / 9.0)); float wh = hash(wc + 41.0);
+    if (wh > 0.9 && v > 0.18 && v < 0.9) { vec2 o = vec2(6.0 + hash(wc + 3.0) * 14.0, 4.5); vec2 q = p - vec2(wc.x * 26.0, wc.y * 9.0) - o;
+      float tw = max(0.0, sin(t * (1.1 + wh * 2.0) + wh * 80.0)); c += mix(uSp, vec3(1.0), 0.55) * 0.45 * tw * uArtMix * smoothstep(1.2, 0.0, abs(q.y)) * smoothstep(5.0, 1.0, abs(q.x)); }
+    vec2 rc = floor(p / 120.0); float rh = hash(rc + 57.0), ph = fract(t / 4.5 + rh * 7.0);
+    if (rh > 0.55 && v > 0.15 && v < 0.85) { vec2 o = (0.3 + 0.4 * hash2(rc + 9.0)) * 120.0; vec2 q = p - rc * 120.0 - o; q.y *= 2.6;
+      float rr = 6.0 + ph * 34.0; c += mix(uSp, vec3(0.8, 1.0, 0.9), 0.4) * 0.16 * (1.0 - ph) * exp(-pow((length(q) - rr) / 1.6, 2.0)) * uArtMix; }
+  }
   /* Runde 22 (Pr\xFCfer r27: Lichtpunkte im B\xFChnenbild Kristall 0,2 % gegen Referenz Thema 5 1,2 %, Teich 0,8 % gegen 1,5 %): Glanzsterne auf den hellen Kristallen des Bildes und mehr Gl\xFChw\xFCrmchen \xFCber dem Wasser, erst nach dem Abdunkeln */
   if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5) {
     bool kr = uScene > 3.5; float cs = kr ? 18.0 : 30.0; vec2 gc = floor(p / cs); float gh = hash(gc + (kr ? 21.0 : 13.0));
@@ -5077,7 +5092,7 @@ void main(){
   /* farbiges Glas: kr\xE4ftig ges\xE4ttigt, zur Mitte heller, durchscheinend */
   vec3 g = mix(col * 0.74, col * 0.9, pow(cyl, 1.3)) * dk;   /* Runde 5: satt wie im Video; unter 1 bleiben, der Bloom legt das Leuchten drauf, sonst bleicht er die Farbe aus */   /* Runde 5: leuchtet wie eine Neonr\xF6hre, Mitte hell, Rand satt */
   /* Innenstruktur je Thema: helle Lichtf\xE4den, die sich umeinander drehen */
-  float s = 0.0, vein = 0.0;
+  float s = 0.0, vein = 0.0, kseam = 0.0;
   if (uStyle > 3.5) {
     vec3 fc = facet3(vec2(u * 0.68 + yw * 0.05, yw * 0.42) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 22 (Pr\xFCfer r28: Fl\xE4chen etwa 8 pt auf 14 pt Notenbreite, wirken wie rissige Lava; Referenz Thema 5: 20 bis 30 pt): Fl\xE4chen etwa notenbreit und anderthalbmal so hoch */   /* Runde 19 (eigener Vergleich mit Referenz Thema 5: Fl\xE4chen dort fast quadratisch, etwa 0,6 bis 0,8 Notenbreiten; Runde 18 hatte lange Streifen): Fl\xE4chen etwa 0,6 Notenbreiten, kaum h\xF6her als breit (die Zellgr\xF6\xDFe im Bild ist etwa halb so gro\xDF wie der Rasterwert, daher 0,85) */   /* Runde 16 (Pr\xFCfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schr\xE4g angeleuchtet, helle Kanten */
     s = 0.3 * fc.y;
@@ -5089,7 +5104,8 @@ void main(){
     face += col * 0.38 * pow(abs(nx), 5.0);   /* die Glaskanten links und rechts leuchten wie im Bild */
     g = mix(g, face * dk, 0.95);
     float sm = smoothstep(0.05, 0.0, fc.x), sg = smoothstep(0.25, 0.0, fc.x);
-    g = mix(g, mix(col, vec3(1.0), 0.3) * dk, (0.75 * sm + 0.3 * sg * sg) * smoothstep(0.0, 0.2, cyl));   /* Runde 19: N\xE4hte golden statt wei\xDFlich */   /* N\xE4hte als gl\xFChende Kanten mit weichem Hof statt harter Haarlinie */
+    kseam = (0.75 * sm + 0.3 * sg * sg) * smoothstep(0.0, 0.2, cyl);
+    g = mix(g, mix(col, vec3(1.0), 0.3) * dk, kseam);   /* Runde 19: N\xE4hte golden statt wei\xDFlich */   /* N\xE4hte als gl\xFChende Kanten mit weichem Hof statt harter Haarlinie */
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
     s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.45 * pow(cyl, 2.0) + 0.3 * smoothstep(0.55, 0.85, w1) * cyl;   /* Runde 8 (Pr\xFCfer r12: Teich-Noten flach): runder Wasserk\xF6rper mit hellen Flecken */
@@ -5116,7 +5132,7 @@ void main(){
   g += mix(col, vec3(1.0), 0.12) * s * 0.3 * dk;   /* Runde 5: Innenmuster nur noch als feines Schimmern in der Notenfarbe */
   /* Lichtkern: heller Faden in der Mitte */
   g += col * (uStyle > 3.5 ? 0.03 : 0.1) * exp(-nx * nx * 9.0);
-  g = mix(g, mix(col, vec3(1.0), 0.5), (uStyle > 3.5 ? 0.12 : 0.62) * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 16 (Pr\xFCfer r21: Noten zu blass, #FEAA63 statt #F39B3E): Kern schmaler und weniger wei\xDF */   /* Runde 9 (Pr\xFCfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Pr\xFCfer r15, Video): Kern heller und etwas breiter */
+  g = mix(g, mix(col, vec3(1.0), 0.42), (uStyle > 3.5 ? 0.12 : 0.48) * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 16 (Pr\xFCfer r21: Noten zu blass, #FEAA63 statt #F39B3E): Kern schmaler und weniger wei\xDF */   /* Runde 9 (Pr\xFCfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Pr\xFCfer r15, Video): Kern heller und etwas breiter */
   /* Runde 14 (Pr\xFCfer r19, Spezifikation 7.4): lange Noten mit langsam ziehenden Schlieren, Abstand etwa 15 bis 20 pt, Helligkeit 15 bis 20 % */
   { float lg = smoothstep(vS.x * 1.3, vS.x * 2.6, vS.y), sw = sin(6.2832 * (vP.y / 17.0 + 0.2 * u) + 2.6 * noise(vec2(u * 1.6, vP.y / 26.0 + vInfo.w * 3.0)) - uTime * 1.1);
     g = mix(g, mix(col, vec3(1.0), 0.38), lg * 0.3 * smoothstep(0.7, 0.98, sw) * (0.5 + 0.5 * cyl) * (uStyle > 3.5 ? 0.0 : 1.0)); }   /* Runde 16 (Pr\xFCfer r21: dunkle Schlieren wirken wie Kratzer): Schlieren hellen auf wie im Referenzbild */
@@ -5133,8 +5149,9 @@ void main(){
   g = mix(g, vec3(1.0), 0.14 * sx * step(14.0, vS.y));
   /* klingend: der gespielte Teil gl\xFCht fast wei\xDF */
   float playZone = 1.0 - smoothstep(0.0, max(12.0, min(vS.y * 0.45, 70.0)), yb);
-  g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
-  g = mix(g, mix(col, vec3(1.0), 0.4), on * (1.0 - playZone) * 0.3);   /* Runde 7 (Video): die ganze gespielte Note leuchtet auf */
+  if (uStyle > 3.5) { g = min(g * (1.0 + 0.6 * on * playZone + 0.22 * on * (1.0 - playZone)), vec3(1.0)) + mix(col, vec3(1.0), 0.6) * kseam * on * 0.35; }   /* Runde 23 (Pr\xFCfer r29: Kristall wird beim Klingen einheitlich #FFA370, Referenz Thema 5 beh\xE4lt die Facetten): Kristall hellt beim Klingen auf, statt wei\xDF zu \xFCberblenden; Fl\xE4chen und N\xE4hte bleiben lesbar */
+  else { g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
+  g = mix(g, mix(col, vec3(1.0), 0.4), on * (1.0 - playZone) * 0.3); }   /* Runde 7 (Video): die ganze gespielte Note leuchtet auf */
   g += hot * on * 0.25;
   /* Nebel weit oben */
   float fog = clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0) * 0.4;
@@ -5228,7 +5245,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   if (aa <= 0.0) discard;
   /* Leuchten-Durchgang bei schr\xE4ger Klaviatur: nur gedr\xFCckte Tasten strahlen */
-  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.45 : 0.4) * (0.8 + 0.7 * fl) * mix(1.0, 0.25, vP.y / max(1.0, vS.y)); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }   /* Runde 6: die gedr\xFCckte Taste strahlt in Notenfarbe, oben am st\xE4rksten; st\xE4rker gab einen milchigen Schleier \xFCber der ganzen Linie */
+  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.45 : 0.36) * (0.8 + 0.7 * fl) * mix(1.0, 0.25, vP.y / max(1.0, vS.y)); vec3 bc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.0), 0.0, 1.0); gl_FragColor = vec4(bc * k * aa, aa * k); return; }   /* Runde 23: das Leuchten der Taste in satter Farbe, sonst bleicht es sie aus */   /* Runde 6: die gedr\xFCckte Taste strahlt in Notenfarbe, oben am st\xE4rksten; st\xE4rker gab einen milchigen Schleier \xFCber der ganzen Linie */
   float v = vP.y / max(1.0, vS.y), u = vP.x / max(1.0, vS.x);
   vec3 c;
   if (blk < 0.5) {
@@ -5239,9 +5256,9 @@ void main(){
     /* Vorderkante: abgerundete Lippe */
     c = mix(c, c * 0.82, smoothstep(vS.y - 6.0, vS.y, vP.y));
     /* Runde 6 (Video-Messlatte): gedr\xFCckt leuchtet die ganze Taste satt in der Notenfarbe, oben fast wei\xDF gl\xFChend */
-    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 1.8), 0.0, 1.0);   /* Runde 22 (Pr\xFCfer r28: gedr\xFCckte Taste #FFC082, S\xE4ttigung 50 %, Referenz Thema 3 #FE9B20 und #F92A5A, 87 %): satter, oben in voller Notenfarbe, nach unten heller wie im Bild */   /* Runde 12 (Pr\xFCfer r17, Video: gedr\xFCckte Taste satt in Notenfarbe, S\xE4ttigung 0,57 statt 0,4) */
-    vec3 pc = mix(mix(sc * 0.94, vec3(1.0), 0.4 * fl), mix(sc, vec3(1.0, 0.94, 0.86), 0.22), smoothstep(0.3, 1.0, v));
-    c = mix(c, pc, pr * mix(0.98, 0.9, v));
+    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.3), 0.0, 1.0);   /* Runde 23 (Pr\xFCfer r29: oben S\xE4ttigung 0,66, Referenz 0,86 bis 0,92; unten dunkler statt heller) */   /* Runde 22 (Pr\xFCfer r28: gedr\xFCckte Taste #FFC082, S\xE4ttigung 50 %, Referenz Thema 3 #FE9B20 und #F92A5A, 87 %): satter, oben in voller Notenfarbe, nach unten heller wie im Bild */   /* Runde 12 (Pr\xFCfer r17, Video: gedr\xFCckte Taste satt in Notenfarbe, S\xE4ttigung 0,57 statt 0,4) */
+    vec3 pc = mix(mix(sc * 0.96, vec3(1.0), 0.4 * fl), mix(sc, vec3(1.0, 0.95, 0.88), 0.34), smoothstep(0.3, 1.0, v));
+    c = mix(c, pc, pr * 0.98);
     /* Licht str\xF6mt von der Linie in die Taste */
     c += sc * pr * 0.14 * exp(-vP.y / max(8.0, vS.y * 0.3)) + vec3(1.0) * fl * 0.3 * exp(-vP.y / 10.0);
   } else {

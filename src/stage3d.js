@@ -335,6 +335,20 @@ vec3 scene(vec2 p){
   if (uScene > 2.5 && uScene < 3.5 && uArtMix > 0.005) { vec3 a0 = artC(p), ab = texture2D(uArt, artUV(p), 4.5).rgb; float lk = lotus(a0), lb = lotus(ab), pul = 0.88 + 0.12 * sin(uTime * 0.9 + p.x * 0.01), lm = max(a0.r, max(a0.g, a0.b));
     c = mix(c, min(a0 * vec3(1.0, 0.72, 0.84) * (0.86 + 0.12 * pul), vec3(0.94)), lk * 0.85 * uArtMix);   /* Runde 22 (Prüfer r28: Seerosen jetzt flache Bonbon-Silhouetten #F19FE3 ohne Blattzeichnung, Referenz #99679A schattiert): Farbe aus dem Bild selbst, nur rosa getönt, die Blätter bleiben gezeichnet */
     c += vec3(0.5, 0.15, 0.36) * lb * lb * 0.3 * uArtMix * pul; }
+  /* Runde 23 (Prüfer r29, Referenz Thema 7: Mondnacht zu karg, im Bild glitzert der See unter dem Mond, Dunst liegt über dem Wasser; Teich ohne Glanzlichter, Wasser und Blätter matt): Mondbahn und Dunst, im Teich Glitzern und stille Ringe abseits der Linie */
+  if (uFx > 0.5 && uArtMix > 0.005 && uScene > 0.5 && uScene < 1.5) { vec2 uv = artUV(p); float lk = smoothstep(0.64, 0.7, uv.y) * (1.0 - smoothstep(0.92, 0.99, uv.y)), hw = 0.035 + 0.06 * clamp((uv.y - 0.66) / 0.3, 0.0, 1.0), cx = exp(-pow((uv.x - 0.745) / hw, 2.0));
+    float gl = smoothstep(0.62, 0.82, noise(vec2(uv.x * 46.0, uv.y * 260.0 - t * 0.7))) * (0.6 + 0.4 * sin(t * 2.3 + uv.y * 90.0));
+    c += vec3(0.78, 0.84, 1.0) * lk * uArtMix * (0.5 * gl * cx + 0.07 * cx);
+    float hz = smoothstep(0.58, 0.66, uv.y) * (1.0 - smoothstep(0.7, 0.8, uv.y)) * smoothstep(0.45, 0.7, fbm(vec2(uv.x * 4.0 - t * 0.025, uv.y * 14.0)));
+    c += vec3(0.1, 0.1, 0.19) * hz * uArtMix; }
+  if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5 && uScene < 3.5) {
+    vec2 wc = floor(vec2(p.x / 26.0, p.y / 9.0)); float wh = hash(wc + 41.0);
+    if (wh > 0.9 && v > 0.18 && v < 0.9) { vec2 o = vec2(6.0 + hash(wc + 3.0) * 14.0, 4.5); vec2 q = p - vec2(wc.x * 26.0, wc.y * 9.0) - o;
+      float tw = max(0.0, sin(t * (1.1 + wh * 2.0) + wh * 80.0)); c += mix(uSp, vec3(1.0), 0.55) * 0.45 * tw * uArtMix * smoothstep(1.2, 0.0, abs(q.y)) * smoothstep(5.0, 1.0, abs(q.x)); }
+    vec2 rc = floor(p / 120.0); float rh = hash(rc + 57.0), ph = fract(t / 4.5 + rh * 7.0);
+    if (rh > 0.55 && v > 0.15 && v < 0.85) { vec2 o = (0.3 + 0.4 * hash2(rc + 9.0)) * 120.0; vec2 q = p - rc * 120.0 - o; q.y *= 2.6;
+      float rr = 6.0 + ph * 34.0; c += mix(uSp, vec3(0.8, 1.0, 0.9), 0.4) * 0.16 * (1.0 - ph) * exp(-pow((length(q) - rr) / 1.6, 2.0)) * uArtMix; }
+  }
   /* Runde 22 (Prüfer r27: Lichtpunkte im Bühnenbild Kristall 0,2 % gegen Referenz Thema 5 1,2 %, Teich 0,8 % gegen 1,5 %): Glanzsterne auf den hellen Kristallen des Bildes und mehr Glühwürmchen über dem Wasser, erst nach dem Abdunkeln */
   if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5) {
     bool kr = uScene > 3.5; float cs = kr ? 18.0 : 30.0; vec2 gc = floor(p / cs); float gh = hash(gc + (kr ? 21.0 : 13.0));
@@ -467,7 +481,7 @@ void main(){
   /* farbiges Glas: kräftig gesättigt, zur Mitte heller, durchscheinend */
   vec3 g = mix(col * 0.74, col * 0.9, pow(cyl, 1.3)) * dk;   /* Runde 5: satt wie im Video; unter 1 bleiben, der Bloom legt das Leuchten drauf, sonst bleicht er die Farbe aus */   /* Runde 5: leuchtet wie eine Neonröhre, Mitte hell, Rand satt */
   /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
-  float s = 0.0, vein = 0.0;
+  float s = 0.0, vein = 0.0, kseam = 0.0;
   if (uStyle > 3.5) {
     vec3 fc = facet3(vec2(u * 0.68 + yw * 0.05, yw * 0.42) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 22 (Prüfer r28: Flächen etwa 8 pt auf 14 pt Notenbreite, wirken wie rissige Lava; Referenz Thema 5: 20 bis 30 pt): Flächen etwa notenbreit und anderthalbmal so hoch */   /* Runde 19 (eigener Vergleich mit Referenz Thema 5: Flächen dort fast quadratisch, etwa 0,6 bis 0,8 Notenbreiten; Runde 18 hatte lange Streifen): Flächen etwa 0,6 Notenbreiten, kaum höher als breit (die Zellgröße im Bild ist etwa halb so groß wie der Rasterwert, daher 0,85) */   /* Runde 16 (Prüfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schräg angeleuchtet, helle Kanten */
     s = 0.3 * fc.y;
@@ -479,7 +493,8 @@ void main(){
     face += col * 0.38 * pow(abs(nx), 5.0);   /* die Glaskanten links und rechts leuchten wie im Bild */
     g = mix(g, face * dk, 0.95);
     float sm = smoothstep(0.05, 0.0, fc.x), sg = smoothstep(0.25, 0.0, fc.x);
-    g = mix(g, mix(col, vec3(1.0), 0.3) * dk, (0.75 * sm + 0.3 * sg * sg) * smoothstep(0.0, 0.2, cyl));   /* Runde 19: Nähte golden statt weißlich */   /* Nähte als glühende Kanten mit weichem Hof statt harter Haarlinie */
+    kseam = (0.75 * sm + 0.3 * sg * sg) * smoothstep(0.0, 0.2, cyl);
+    g = mix(g, mix(col, vec3(1.0), 0.3) * dk, kseam);   /* Runde 19: Nähte golden statt weißlich */   /* Nähte als glühende Kanten mit weichem Hof statt harter Haarlinie */
   } else if (uStyle > 2.5) {
     float w1 = noise(vec2(u * 4.0, yw * 1.4 - uTime * 0.9)), w2 = noise(vec2(u * 6.0 + 3.0, yw * 2.1 - uTime * 1.3));
     s = 0.9 * smoothstep(0.07, 0.0, abs(w1 - w2)) + 0.45 * pow(cyl, 2.0) + 0.3 * smoothstep(0.55, 0.85, w1) * cyl;   /* Runde 8 (Prüfer r12: Teich-Noten flach): runder Wasserkörper mit hellen Flecken */
@@ -506,7 +521,7 @@ void main(){
   g += mix(col, vec3(1.0), 0.12) * s * 0.3 * dk;   /* Runde 5: Innenmuster nur noch als feines Schimmern in der Notenfarbe */
   /* Lichtkern: heller Faden in der Mitte */
   g += col * (uStyle > 3.5 ? 0.03 : 0.1) * exp(-nx * nx * 9.0);
-  g = mix(g, mix(col, vec3(1.0), 0.5), (uStyle > 3.5 ? 0.12 : 0.62) * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 16 (Prüfer r21: Noten zu blass, #FEAA63 statt #F39B3E): Kern schmaler und weniger weiß */   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Prüfer r15, Video): Kern heller und etwas breiter */
+  g = mix(g, mix(col, vec3(1.0), 0.42), (uStyle > 3.5 ? 0.12 : 0.48) * exp(-nx * nx * 16.0) * (0.85 + 0.15 * noise(vec2(u * 3.0, yw * 1.1 - uTime * 0.6))));   /* Runde 16 (Prüfer r21: Noten zu blass, #FEAA63 statt #F39B3E): Kern schmaler und weniger weiß */   /* Runde 9 (Prüfer r13, Referenzbilder): heller Kern 3 bis 4 pt, die Note leuchtet aus der Mitte; Runde 10 (Prüfer r15, Video): Kern heller und etwas breiter */
   /* Runde 14 (Prüfer r19, Spezifikation 7.4): lange Noten mit langsam ziehenden Schlieren, Abstand etwa 15 bis 20 pt, Helligkeit 15 bis 20 % */
   { float lg = smoothstep(vS.x * 1.3, vS.x * 2.6, vS.y), sw = sin(6.2832 * (vP.y / 17.0 + 0.2 * u) + 2.6 * noise(vec2(u * 1.6, vP.y / 26.0 + vInfo.w * 3.0)) - uTime * 1.1);
     g = mix(g, mix(col, vec3(1.0), 0.38), lg * 0.3 * smoothstep(0.7, 0.98, sw) * (0.5 + 0.5 * cyl) * (uStyle > 3.5 ? 0.0 : 1.0)); }   /* Runde 16 (Prüfer r21: dunkle Schlieren wirken wie Kratzer): Schlieren hellen auf wie im Referenzbild */
@@ -523,8 +538,9 @@ void main(){
   g = mix(g, vec3(1.0), 0.14 * sx * step(14.0, vS.y));
   /* klingend: der gespielte Teil glüht fast weiß */
   float playZone = 1.0 - smoothstep(0.0, max(12.0, min(vS.y * 0.45, 70.0)), yb);
-  g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
-  g = mix(g, mix(col, vec3(1.0), 0.4), on * (1.0 - playZone) * 0.3);   /* Runde 7 (Video): die ganze gespielte Note leuchtet auf */
+  if (uStyle > 3.5) { g = min(g * (1.0 + 0.6 * on * playZone + 0.22 * on * (1.0 - playZone)), vec3(1.0)) + mix(col, vec3(1.0), 0.6) * kseam * on * 0.35; }   /* Runde 23 (Prüfer r29: Kristall wird beim Klingen einheitlich #FFA370, Referenz Thema 5 behält die Facetten): Kristall hellt beim Klingen auf, statt weiß zu überblenden; Flächen und Nähte bleiben lesbar */
+  else { g = mix(g, mix(col, vec3(1.0), 0.8), on * playZone * 0.9);
+  g = mix(g, mix(col, vec3(1.0), 0.4), on * (1.0 - playZone) * 0.3); }   /* Runde 7 (Video): die ganze gespielte Note leuchtet auf */
   g += hot * on * 0.25;
   /* Nebel weit oben */
   float fog = clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0) * 0.4;
@@ -637,7 +653,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   if (aa <= 0.0) discard;
   /* Leuchten-Durchgang bei schräger Klaviatur: nur gedrückte Tasten strahlen */
-  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.45 : 0.4) * (0.8 + 0.7 * fl) * mix(1.0, 0.25, vP.y / max(1.0, vS.y)); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }   /* Runde 6: die gedrückte Taste strahlt in Notenfarbe, oben am stärksten; stärker gab einen milchigen Schleier über der ganzen Linie */
+  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.45 : 0.36) * (0.8 + 0.7 * fl) * mix(1.0, 0.25, vP.y / max(1.0, vS.y)); vec3 bc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.0), 0.0, 1.0); gl_FragColor = vec4(bc * k * aa, aa * k); return; }   /* Runde 23: das Leuchten der Taste in satter Farbe, sonst bleicht es sie aus */   /* Runde 6: die gedrückte Taste strahlt in Notenfarbe, oben am stärksten; stärker gab einen milchigen Schleier über der ganzen Linie */
   float v = vP.y / max(1.0, vS.y), u = vP.x / max(1.0, vS.x);
   vec3 c;
   if (blk < 0.5) {
@@ -648,9 +664,9 @@ void main(){
     /* Vorderkante: abgerundete Lippe */
     c = mix(c, c * 0.82, smoothstep(vS.y - 6.0, vS.y, vP.y));
     /* Runde 6 (Video-Messlatte): gedrückt leuchtet die ganze Taste satt in der Notenfarbe, oben fast weiß glühend */
-    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 1.8), 0.0, 1.0);   /* Runde 22 (Prüfer r28: gedrückte Taste #FFC082, Sättigung 50 %, Referenz Thema 3 #FE9B20 und #F92A5A, 87 %): satter, oben in voller Notenfarbe, nach unten heller wie im Bild */   /* Runde 12 (Prüfer r17, Video: gedrückte Taste satt in Notenfarbe, Sättigung 0,57 statt 0,4) */
-    vec3 pc = mix(mix(sc * 0.94, vec3(1.0), 0.4 * fl), mix(sc, vec3(1.0, 0.94, 0.86), 0.22), smoothstep(0.3, 1.0, v));
-    c = mix(c, pc, pr * mix(0.98, 0.9, v));
+    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.3), 0.0, 1.0);   /* Runde 23 (Prüfer r29: oben Sättigung 0,66, Referenz 0,86 bis 0,92; unten dunkler statt heller) */   /* Runde 22 (Prüfer r28: gedrückte Taste #FFC082, Sättigung 50 %, Referenz Thema 3 #FE9B20 und #F92A5A, 87 %): satter, oben in voller Notenfarbe, nach unten heller wie im Bild */   /* Runde 12 (Prüfer r17, Video: gedrückte Taste satt in Notenfarbe, Sättigung 0,57 statt 0,4) */
+    vec3 pc = mix(mix(sc * 0.96, vec3(1.0), 0.4 * fl), mix(sc, vec3(1.0, 0.95, 0.88), 0.34), smoothstep(0.3, 1.0, v));
+    c = mix(c, pc, pr * 0.98);
     /* Licht strömt von der Linie in die Taste */
     c += sc * pr * 0.14 * exp(-vP.y / max(8.0, vS.y * 0.3)) + vec3(1.0) * fl * 0.3 * exp(-vP.y / 10.0);
   } else {
