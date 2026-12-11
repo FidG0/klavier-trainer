@@ -435,9 +435,9 @@ function drawRef0(c, M, N, pose, O) {
   M.lineCap = 'round';
   for (i = 1; i < 5; i++) {
     var Kt = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), Wb = [262 + (Kt[0] - 262) * 0.45, 400], Km = [Kt[0] + (Wb[0] - Kt[0]) * 0.18, Kt[1] + (Wb[1] - Kt[1]) * 0.18];
-    var sg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); sg.addColorStop(0, rgbi(P.shade, 0.3)); sg.addColorStop(1, rgbi(P.shade, 0));
+    var sg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); sg.addColorStop(0, rgbi(P.shade, 0.15)); sg.addColorStop(1, rgbi(P.shade, 0));   /* Runde 40 (Prüfer r46: Sehnen lesen sich wie durchscheinende zweite Finger): halb so stark */
     M.strokeStyle = sg; M.lineWidth = 5; M.beginPath(); M.moveTo(Km[0] - sdx * 3, Km[1]); M.lineTo(Wb[0] - sdx * 3, Wb[1]); M.stroke();
-    var lg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); lg.addColorStop(0, rgbi(P.light, 0.26)); lg.addColorStop(1, rgbi(P.light, 0));
+    var lg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); lg.addColorStop(0, rgbi(P.light, 0.13)); lg.addColorStop(1, rgbi(P.light, 0));
     M.strokeStyle = lg; M.lineWidth = 4; M.beginPath(); M.moveTo(Km[0] + Ls * 5, Km[1]); M.lineTo(Wb[0] + Ls * 5, Wb[1]); M.stroke();
   }
   /* Finger: kräftiger getönt, zur Kuppe heller, rund wie ein Zylinder (Lichtseite hell, Gegenseite dunkel) */
@@ -483,7 +483,7 @@ function drawRef0(c, M, N, pose, O) {
   });
   c.restore();
   };
-  if (!O.wsoft) drawArm();   /* Runde 39: mit weichem Handgelenk kommt der Arm erst nach der Haut, hinter sie */
+  if (!O.wsoft && !O.cuff) drawArm();   /* Runde 39: mit weichem Handgelenk kommt der Arm erst nach der Haut, hinter sie */
   /* 4) Leuchten in der Handfarbe um die ganze Hand (Schatten der Handform, ohne die Form selbst) */
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
   if (O.glow > 0) {
@@ -514,6 +514,39 @@ function drawRef0(c, M, N, pose, O) {
     wsf.addColorStop(0, 'rgba(0,0,0,0)'); wsf.addColorStop(0.35, 'rgba(0,0,0,' + (wsa * 0.22) + ')'); wsf.addColorStop(0.7, 'rgba(0,0,0,' + (wsa * 0.7) + ')'); wsf.addColorStop(1, 'rgba(0,0,0,' + wsa + ')');
     c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = wsf; c.fillRect(-300, w0, 1100, w1 - w0); if (wsa >= 1) { c.fillStyle = '#000'; c.fillRect(-300, w1, 1100, 900); } c.restore();
     c.save(); c.globalCompositeOperation = 'destination-over'; drawArm(); c.restore();
+  }
+  /* Runde 40 (Prüfer r46: der durchscheinende Ballen und der schmale kastige Ärmel wirkten falsch; Referenzbild Thema 3: die Hand deckt voll bis zum Gelenk und steckt in einem breiten dunklen Strickbündchen, das schräg nach außen unten läuft): Bündchen etwa 1,2-mal so breit wie das Gelenk, gerundet, oben ein Lichtsaum in der Handfarbe, unten läuft es aus */
+  if (O.cuff) {
+    var ca = wristT([185, 468], O), cb = wristT([327, 472], O), wyc = wristT([255, 476], O)[1], Wc = (cb[0] - ca[0]) * 1.36, cxm = (ca[0] + cb[0]) * 0.5 + 8, yt = wyc - 20, Lc = Math.max(40, (O.arm || 120) + 10), uxc = 0.3;
+    var p1 = [cxm - Wc * 0.5, yt + 8], p2 = [cxm + Wc * 0.5, yt - 2], p3 = [cxm + Wc * 0.5 + 46 + uxc * Lc, yt + Lc], p4 = [cxm - Wc * 0.5 - 14 + uxc * Lc, yt + Lc];
+    var cuffPath = function () {
+      c.beginPath(); c.moveTo(p1[0], p1[1] + 14);
+      c.quadraticCurveTo(p1[0] - 2, p1[1] - 2, p1[0] + 16, p1[1] - 6);
+      c.quadraticCurveTo(cxm, yt - 16, p2[0] - 16, p2[1] - 6);
+      c.quadraticCurveTo(p2[0] + 4, p2[1] - 2, p2[0] + 6, p2[1] + 14);
+      c.lineTo(p3[0], p3[1]); c.lineTo(p4[0], p4[1]); c.closePath();
+    };
+    c.save();
+    /* weicher Schatten des Bündchens auf dem Gelenk */
+    var shd = c.createLinearGradient(0, yt - 26, 0, yt + 4); shd.addColorStop(0, 'rgba(0,0,0,0)'); shd.addColorStop(1, 'rgba(0,0,0,0.28)');
+    c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = shd; c.fillRect(p1[0] - 20, yt - 26, Wc + 60, 30); c.restore();
+    var cf = c.createLinearGradient(0, yt - 12, 0, yt + Lc); cf.addColorStop(0, rgbi(P.armFill, 1)); cf.addColorStop(0.5, rgbi(P.armFill, 0.97)); cf.addColorStop(1, rgbi(P.armFill, 0.0));
+    c.lineJoin = 'round'; c.strokeStyle = rgbi(P.line, 0.9); c.lineWidth = ow * 2.2; cuffPath(); c.stroke();
+    c.fillStyle = cf; cuffPath(); c.fill();
+    /* Rippen des Bündchens */
+    c.save(); cuffPath(); c.clip();
+    var rib = mixc(P.armFill, P.arm || [120, 90, 90], 0.35);
+    for (var rx = p1[0] - 10; rx < p2[0] + 50; rx += 9) {
+      var rg = c.createLinearGradient(0, yt - 14, 0, yt + 40); rg.addColorStop(0, rgbi(rib, 0.5)); rg.addColorStop(1, rgbi(rib, 0));
+      c.strokeStyle = rg; c.lineWidth = 2.2; c.beginPath(); c.moveTo(rx, yt - 14); c.lineTo(rx + uxc * 40, yt + 40); c.stroke();
+    }
+    var sm = c.createLinearGradient(0, yt + 30, 0, yt + 46); sm.addColorStop(0, rgbi(P.armFill, 0)); sm.addColorStop(0.5, 'rgba(0,0,0,0.35)'); sm.addColorStop(1, rgbi(P.armFill, 0));
+    c.fillStyle = sm; c.fillRect(p1[0] - 10, yt + 30, Wc + 80, 16);
+    c.restore();
+    /* Lichtsaum oben in der Handfarbe */
+    c.strokeStyle = rgbi(O.col || P.light, 0.55); c.lineWidth = ow * 1.5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(p1[0] + 2, p1[1] + 4); c.quadraticCurveTo(p1[0] - 2, p1[1] - 2, p1[0] + 16, p1[1] - 6); c.quadraticCurveTo(cxm, yt - 16, p2[0] - 16, p2[1] - 6); c.quadraticCurveTo(p2[0] + 4, p2[1] - 2, p2[0] + 5, p2[1] + 6); c.stroke();
+    c.restore();
   }
   /* 7) ausblenden (App gibt den Bereich vor: [Beginn, Ende] in Fotopunkten) */
   if (O.fade) {

@@ -2136,7 +2136,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
 }
 /* Hände wie auf den Referenzbildern (6.5.0): gezeichnet von oben, Finger fast gestreckt, dunkle Kontur, Farbstich der Hand,
    Leuchten in der Handfarbe, Handgelenk mit zwei Unterarmlinien. Stellung und Lage kommen unverändert aus dem Planer. */
-var REFH = { fwm: 0.95, wy: 8, wt: 0.1, kn: 48, ow: 0.55, afa: 1, wsoft: 100, wsa: 1 };   /* Runde 39: Haut läuft über etwa 25 pt in den Ärmel aus */   /* Runde 37: weiches Handgelenk */   /* Runde 32: Kontur etwa 1 pt statt 1,2 pt */   /* Runde 10 (Prüfer r14, Referenzhand): Handgelenk tiefer und schmaler (Soll 2,4 W) */   /* 6.5.0 Runde 3: schlankere Finger, Kontur dünner (Referenz 1 bis 1,5 px), dunkler Ärmel deckend wie im Bild */   /* 6.5.0 Runde 2: breitere Hand, kürzere Finger wie Referenz (Breite mit Daumen ~5,8 W) */   /* Referenzhand: Finger etwa 0,9 W breit, Handrücken kürzer, Handgelenk schmaler */
+var REFH = { fwm: 0.95, wy: 8, wt: 0.1, kn: 48, ow: 0.55, afa: 1, wsoft: 0, cuff: 1 };   /* Runde 40: Hand deckt voll, breites Bündchen statt Auslauf (Runde 39 machte den Ballen durchsichtig) */   /* Runde 37: weiches Handgelenk */   /* Runde 32: Kontur etwa 1 pt statt 1,2 pt */   /* Runde 10 (Prüfer r14, Referenzhand): Handgelenk tiefer und schmaler (Soll 2,4 W) */   /* 6.5.0 Runde 3: schlankere Finger, Kontur dünner (Referenz 1 bis 1,5 px), dunkler Ärmel deckend wie im Bild */   /* 6.5.0 Runde 2: breitere Hand, kürzere Finger wie Referenz (Breite mit Daumen ~5,8 W) */   /* Referenzhand: Finger etwa 0,9 W breit, Handrücken kürzer, Handgelenk schmaler */
 var SKINS = { warm: [232, 179, 148], hell: [242, 200, 174], kraeftig: [214, 156, 120] };
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr), A = h.xA;
@@ -2151,7 +2151,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     if (THM.key !== 'glut' && THM.key !== 'klassik' && THM.bg) h.pal = Object.assign({}, h.pal, { armFill: mixc(h.pal.armFill, mixc(mixc(THM.bg, THM.ui || THM.bg, 0.14), BLACK, 0.15), 0.75) });
   }
   KTHand.drawRef(A, h.xB, h.xL, pose, {
-    pal: h.pal, col: col, mir: sd < 0, ow: clamp(kw * 0.12 * (REFH.ow || 1), 0.8, 2.4) / U, rim: Math.max(1.4, kw * 0.17 * dpr), glow: kw * 0.85 * dpr, ga: 0.5, fwm: REFH.fwm, wy: REFH.wy, wt: REFH.wt, kn: REFH.kn, afa: REFH.afa, wsoft: REFH.wsoft, wsa: REFH.wsa,
+    pal: h.pal, col: col, mir: sd < 0, ow: clamp(kw * 0.12 * (REFH.ow || 1), 0.8, 2.4) / U, rim: Math.max(1.4, kw * 0.17 * dpr), glow: kw * 0.85 * dpr, ga: 0.5, fwm: REFH.fwm, wy: REFH.wy, wt: REFH.wt, kn: REFH.kn, afa: REFH.afa, wsoft: REFH.wsoft, wsa: REFH.wsa, cuff: REFH.cuff,
     arm: clamp((H - yW) / U, 20, 135), fade: [HA[1] + (H - y0s - kw * 0.7) / U, HA[1] + (H - y0s) / U]
   });
   var ox = HBOX.x0 * U, oy = HBOX.y0 * U, cw = h.cA.width / dpr, ch = h.cA.height / dpr;
