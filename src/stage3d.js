@@ -540,7 +540,7 @@ void main(){
   /* Kante: helles Glas bricht das Licht */
   float edge = smoothstep(0.6, 1.3, -d) * (1.0 - smoothstep(1.6, 2.8, -d)), rim = 1.0 - smoothstep(0.0, vS.x * 0.22, -d);
   g += col * rim * (uStyle > 3.5 ? 0.3 : (uStyle > 2.5 ? 0.38 : 0.6));   /* Runde 17: Kristall mit schmalerem hellem Rand, die Flächen sollen wirken */
-  vec3 seam = col.g >= col.b ? mix(col, vec3(1.0, 0.93, 0.62), 0.8) : mix(col, vec3(1.0), 0.42);   /* Saum: gold bei Orange (#FDE09A), hellpink bei Pink (#FB89AF) */
+  bool mnS = uStyle > 0.5 && uStyle < 1.5; vec3 seam = col.g >= col.b ? mix(col, vec3(1.0, 0.93, 0.62), 0.8) : mix(col, mnS ? vec3(0.9, 0.96, 1.0) : vec3(1.0), mnS ? 0.8 : 0.42);   /* Runde 29 (Prüfer r35: Mondnacht blauer Rand L 129 bis 152, Referenz Thema 7 L 219 bis 246): fast weißer, leicht kühler Glasrand */   /* Saum: gold bei Orange (#FDE09A), hellpink bei Pink (#FB89AF) */
   g = mix(g, seam, edge * (uStyle > 2.5 && uStyle < 3.5 ? 0.6 : 1.0));   /* Runde 26: Teich-Saum weicher, in der Referenz leuchtet die Röhre, sie ist nicht umrandet */
   /* Glanzstreifen */
   float sx = smoothstep(0.16, 0.2, u) * (1.0 - smoothstep(0.27, 0.31, u)) * smoothstep(0.0, 8.0, vP.y) * (1.0 - smoothstep(vS.y * 0.55, vS.y * 0.7, vP.y));
@@ -732,7 +732,7 @@ void main(){
     /* Lichtwelle: läuft in 0,5 s nach beiden Seiten und verblasst */
     float age = uAct[j].w;
     /* Runde 8 (Prüfer r12, Video): beim Anschlag ein weißer Block in Notenbreite auf der Linie, etwa 0,25 s */
-    if (age < 0.3) { float kwb = uAct[j].y / (1.2 + clamp(1.0 - age / 0.45, 0.0, 1.0)) * (glut ? 0.78 : 1.0);   /* Runde 26 (Prüfer r32: Glut-Trefferkern zu breit und reinweiß, Referenz Thema 3 etwa 22 pt warmweiß 255/255/220) */ blk += (1.0 - smoothstep(kwb * 0.42, kwb * 0.56, dx)) * (1.0 - smoothstep(0.12, 0.3, age)); }
+    if (age < 0.3) { float kwb = uAct[j].y / (1.0 + 0.4 * clamp(1.0 - age / 0.45, 0.0, 1.0)) * (glut ? 0.9 : 1.0);   /* Runde 29 (Prüfer r35: heller Kern 7,5 bis 8 pt bei 13 pt Note, Video 14 bis 17 pt): Kern fast notenbreit, bleibt warmweiß und kurz */   /* Runde 26 (Prüfer r32: Glut-Trefferkern zu breit und reinweiß, Referenz Thema 3 etwa 22 pt warmweiß 255/255/220) */ blk += (1.0 - smoothstep(kwb * 0.42, kwb * 0.56, dx)) * (1.0 - smoothstep(0.12, 0.3, age)); }
     if (age < 0.5) { float wp = age * vS.x * 0.35, ww = exp(-pow((dx - wp) / (6.0 + age * 30.0), 2.0)) * (1.0 - age / 0.5); wave += ww; wc += uActCol[j] * ww; }
   }
   /* Lichtwelle über die ganze Linie, wenn ein Teil geschafft ist */
@@ -1068,16 +1068,18 @@ function spawn(x, y, vx, vy, life, sz, kind, rgb, grav) {
 }
 /* Anschlag: Kontaktblitz, Stern, Funken nach oben, Ring auf der Linie. lvl: 1 sparsam, 2 mittel, 3 hoch */
 /* Musik: tiefe Töne breite, langsame Impulse; hohe Töne feine, schnelle Funken; e: Stärke der Stelle 0..1; big: Schlussakkord */
+let curStyle = 0;   /* zuletzt gezeichnetes Thema (für die Funkenfarbe) */
 function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   if (!ok || !lvl) return;
   const sc = Math.max(0.6, Math.min(1.7, kw / 22)), en = e == null ? 0.6 : e, k = big ? 2.2 : 1;
   spawn(x, y, 0, 0, low ? 0.4 : 0.26, kw * (low ? 1.7 : 1.15) * k, 1, rgb, 0);
   spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
   /* Glutfunken steigen mit Auftrieb aus der Linie, 30 bis 120 px hoch, verglühen in 0,4 bis 1,2 s (Hoch alle, Mittel die Hälfte, Sparsam ein Viertel) */
-  const n = Math.round(56 * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));   /* Runde 7: Referenz 20 bis 60 Funken je Anschlag */
+  const gl = curStyle > 1.5 && curStyle < 2.5, HOT = [[255, 179, 71], [255, 214, 140], [255, 230, 160]];   /* Runde 29 (Prüfer r35, Referenz Thema 3: in Glut etwa 40 heiße orangegelbe Funken je Anschlag für beide Hände, App rosa Dunst mit etwa 10 Punkten): Glut-Funken heiß und dichter */
+  const n = Math.round(56 * (gl ? 1.5 : 1) * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));   /* Runde 7: Referenz 20 bis 60 Funken je Anschlag */
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 2.2 : 1.9), sp = (90 + Math.random() * 140) * (low ? 0.7 : high ? 1.3 : 1) * (big ? 1.6 : 1);   /* Runde 21 (Prüfer r27, Referenz Thema 3: 4 bis 8 pt lange Funkenstriche fächern aus der Linie; App: runde Punkte schweben 20 bis 60 pt hoch): schneller, breiter gefächert, kürzer am Leben, als Strich */
-    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.5, (high ? 0.72 : 0.8 + Math.random() * 0.6) * sc, 0, rgb, -20);   /* Runde 28 (Prüfer r34, Referenz Thema 3: 64 bis 70 kleine Funken je Anschlag, App 15 bis 30): gut anderthalbmal so viele, feinere Funken; Obergrenze 300 bleibt */   /* Runde 22 (Prüfer r28, Referenz Thema 3: Fontäne aus vielen feinen Strichen bis etwa 60 pt hoch, weit gefächert): mehr, schneller, breiter */
+    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.5, (high ? 0.72 : 0.8 + Math.random() * 0.6) * sc, 0, gl && Math.random() < 0.8 ? HOT[i % 3] : rgb, -20);   /* Runde 28 (Prüfer r34, Referenz Thema 3: 64 bis 70 kleine Funken je Anschlag, App 15 bis 30): gut anderthalbmal so viele, feinere Funken; Obergrenze 300 bleibt */   /* Runde 22 (Prüfer r28, Referenz Thema 3: Fontäne aus vielen feinen Strichen bis etwa 60 pt hoch, weit gefächert): mehr, schneller, breiter */
   }
   /* Runde 7 (Video): ein Kranz feiner Funken sprüht seitlich aus dem Kontaktpunkt und fällt */
   if (lvl >= 2) for (let i = 0, m = lvl >= 3 ? 10 : 5; i < m; i++) { const a = -Math.PI / 2 + (i / (m - 1) - 0.5) * 2.6 + (Math.random() - 0.5) * 0.3, sp = 60 + Math.random() * 70;
@@ -1161,7 +1163,7 @@ function end(P) {
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * 0.3 * COS : P.keyBot; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; nu.uFogY.value = P.fogY || 0;
+  const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);

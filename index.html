@@ -1844,13 +1844,12 @@ body.calm .top,body.calm #secbar{opacity:.74!important}body.calm #focus{opacity:
   function tickStat() {
     if (failed || !sp.parentNode) return;
     var n = countLoaded(), pc = d.getElementById('sppct'), bar = d.getElementById('spbar');
-    var pace0 = shownAt ? Math.min(1, (performance.now() - shownAt) / PACE) : 0;
-    d.getElementById('spmsg').textContent = (done && pace0 >= 1 ? 'App ist bereit' : 'App wird vorbereitet …') + (navigator.onLine === false ? ' (offline)' : '');
     /* Runde 11 (Prüfer r16: 61 % ohne einen Haken): jeder Schritt hat seinen Anteil, ein Haken kommt, sobald die Anzeige sein Ende erreicht; Referenz: bei 78 % drei von vier */
     var END = [0.5, 0.62, 0.78, 1];
     var real = n < NEED.length ? n / NEED.length * END[0] : done ? 1 : /Spielumgebung/.test(msg) ? 0.9 : /Musikbibliothek/.test(msg) ? 0.7 : 0.56;
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
     disp = shown < disp ? shown : Math.min(shown, disp + 0.08); shown = disp;   /* Runde 11: springt der Stand (letzte Datei da), läuft die Anzeige in etwa 0,6 s hoch und hakt jeden Schritt sichtbar ab */
+    d.getElementById('spmsg').textContent = (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (navigator.onLine === false ? ' (offline)' : '');   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
     pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
