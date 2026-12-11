@@ -82,7 +82,7 @@ class Hand {
     const m = new THREE.Mesh(g, mat);
     m.scale.set(s.x / 2 * 0.98, h, s.z / 2 * 0.98); m.position.set(0, h / 2, 0);
     const dreh = new THREE.Group(); dreh.position.set(c.x, maxY - 0.03, c.z); dreh.add(m);
-    this.armDreh = dreh; this.root.add(dreh); this.root.updateMatrixWorld(true);
+    this.armDreh = dreh; this.ringS = s; this.armMat = mat; this.root.add(dreh); this.root.updateMatrixWorld(true);
   }
   /* Beugung: je Finger [Grund, Mittel, End] in Bogenmaß, Spreizung je Finger, Daumen eigene Werte */
   pose(P) {
@@ -281,6 +281,30 @@ export async function haende(ebene) {
     return h.spitzen();
   };
   const tR = setz(hR, false), tL = setz(hL, true);
+  /* Runde 50 (agE): Unterarm als eigenes gerades Teil, schräg nach unten aus den Bildecken (Spezifikation 8.2),
+     beginnt etwas im Handgelenk, damit keine Naht reißt. UA = { d:[x,y,z] Richtung (rechte Hand, links gespiegelt),
+     l: Länge, ein: wie weit der Arm in der Hand beginnt, r: [Breite, Dicke] am Gelenk, rw: Aufweitung zum Ellbogen } */
+  if (UEBER.UA) {
+    const ua = UEBER.UA;
+    for (const [h, sp] of [[hR, 1], [hL, -1]]) {
+      h.armDreh.visible = false;
+      const M = h.root.matrixWorld;
+      const W0 = h.armDreh.position.clone().applyMatrix4(M);
+      const ax = new THREE.Vector3(0, 1, 0).transformDirection(M);
+      const start = W0.clone().addScaledVector(ax, -(ua.ein ?? 0.012));
+      const dir = new THREE.Vector3(ua.d[0] * sp, ua.d[1], ua.d[2]).normalize();
+      const hx = new THREE.Vector3(1, 0, 0).transformDirection(M);
+      const X = hx.clone().addScaledVector(dir, -hx.dot(dir)).normalize();
+      const Z = new THREE.Vector3().crossVectors(X, dir).normalize();
+      const sk = EINST.rechts.skala || 1, rx = h.ringS.x / 2 * sk * (ua.r ? ua.r[0] : 1), rz = h.ringS.z / 2 * sk * (ua.r ? ua.r[1] : 1), L = ua.l || 0.4;
+      const g = new THREE.CylinderGeometry(ua.rw || 1.5, 1.0, 1, 48, 16, true);
+      const m = new THREE.Mesh(g, h.armMat); m.matrixAutoUpdate = false; m.frustumCulled = false;
+      m.matrix.makeBasis(X.multiplyScalar(rx), dir.clone().multiplyScalar(L), Z.multiplyScalar(rz));
+      m.matrix.setPosition(start.clone().addScaledVector(dir, L / 2));
+      m.renderOrder = 2; h.mesh.renderOrder = 1;
+      scene.add(m);
+    }
+  }
   console.log('Kuppen rechts', JSON.stringify(tR.map((v) => v.toArray().map((x) => +x.toFixed(3)))));
   /* Tasten unter den Kuppen leuchten */
   const unter = (p) => kb.tasten.filter((t) => !t.schwarz).reduce((a, t) => (Math.abs(t.x - p.x) < Math.abs(a.x - p.x) ? t : a));
