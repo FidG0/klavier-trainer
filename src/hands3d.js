@@ -19,6 +19,8 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
    Von vorn gesehen wird alles um seine Höhe mal COS nach oben geschoben; die Tastenfläche selbst liegt dort,
    wo sie in der Draufsicht lag. Deshalb stimmen Planer, Noten und Tasten weiter Pixel für Pixel. */
 export const TILT = 38 * Math.PI / 180, SIN = Math.sin(TILT), COS = Math.cos(TILT);
+/* Runde 36 (Prüfer r42, Referenzbilder 3 bis 5: Tastenstirn 13 bis 21 pt hoch, App nur 2,5 pt): Tasten tiefer, die Stirnfläche wird etwa 10 pt hoch */
+export const KZ = 0.95;
 
 const NT = 16;                 /* Punkte rund um einen Finger */
 const NP = 64;                 /* Punkte am Rand der Handfläche */
@@ -680,7 +682,7 @@ export class Hands3D {
 /* ---------- Klaviatur in 3D: Elfenbein und Klavierlack, Tasten kippen beim Drücken vorn nach unten ---------- */
 const VERT_KEY3 = `
 attribute vec4 aRect; attribute vec4 aK; attribute vec3 aCol;
-uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk, uFront, uH, uW;
+uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk, uFront, uH, uW, uWob;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
   vec3 q = position + 0.5;
@@ -700,7 +702,7 @@ void main(){
   float yfc = 1.0 - 2.0 * uFront / uH;
   gl_Position.y = 2.0 * yfc * gl_Position.w - gl_Position.y;
   vMy = 2.0 * uFront - vMy;
-  gl_Position.x += sin(vMy * 0.35) * 2.0 / uW;
+  gl_Position.x += sin(vMy * 0.35) * 2.0 * uWob / uW;   /* Runde 36 (Prüfer r42: Spiegelungen klingender Tasten als Schlangenlinien auch ohne Wasser; Referenz gerade, weiche Streifen): Wellen nur in Teich und Mondnacht */
 #endif
 }`;
 const FRAG_KEY3 = `
@@ -719,7 +721,7 @@ void main(){
     vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.5, vQ.y));   /* Runde 13: Spezifikation hell bis zur Mitte (#F3E1D0, #F1E2D2), erst vorn dunkler (#DFD0C3) */          /* Elfenbein #F4F1EC zu #D9D4CC */
     top *= 0.88 + 0.12 * smoothstep(0.0, 0.1, ex);                  /* weiche Kanten; Runde 33: kräftiger, die Fugen zwischen den Tasten lesen sich wie im Referenzbild Thema 5 */
     top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
-    vec3 front = mix(uFr0, uFr1, smoothstep(0.55, 1.0, vQ.z)), sd = uW2 * 0.6;   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
+    vec3 front = mix(uFr0 * 0.72, uFr1 * 0.92, pow(smoothstep(0.12, 1.0, vQ.z), 1.7)) * (0.7 + 0.3 * smoothstep(0.0, 0.2, vQ.z)), sd = uW2 * 0.6;   /* Runde 36 (Stirn jetzt etwa 10 pt hoch; Referenz Thema 3 bis 5 oben hell, nach unten dunkler, L 60 bis 90, darunter eine dunkle Fuge): Verlauf über die ganze Stirn */   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
     c = top * topF + front * frontF + sd * max(0.0, side);
     /* Referenz: links leicht warm (#FAD6BA), rechts leicht rosa (#F4D0DF), hinten ein Lichtsaum der Trefferlinie */
     float sxp = clamp(vX / max(1.0, uW), 0.0, 1.0); vec3 tnt = mix(uLt, uRt, smoothstep(0.38, 0.62, sxp));
@@ -789,7 +791,7 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.08 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.08 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
       uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] } };
     this.u = u;
@@ -833,8 +835,8 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
   show(v) { this.w.visible = this.b.visible = this.star.visible = this.kglow.visible = v; this.mw.visible = this.mb.visible = v && this.refl; this.on = v; }
   set(P, nw, nb, act) {
     const u = this.u, kw = P.kw;
-    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * 0.3; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
-    u.uFront.value = P.keyBot + kw * 0.3 * COS; u.uH.value = P.H; u.uW.value = P.W;
+    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
+    u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.8 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */

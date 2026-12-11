@@ -2169,8 +2169,8 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var sx2 = h.xS; sx2.setTransform(1, 0, 0, 1, 0, 0); sx2.globalCompositeOperation = 'source-over'; sx2.clearRect(0, 0, h.cS.width, h.cS.height); sx2.drawImage(h.cB, 0, 0);
     sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [255, 255, 255], 0.15).map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
     cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.24); cx.drawImage(h.cS, ox, oy, cw, ch);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.5); cx.drawImage(h.cG, ox, oy, cw, ch);   /* Umriss auch normal gedeckt, sonst verschwindet er auf weißen Tasten */
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.3); cx.drawImage(h.cS, ox, oy, cw, ch);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.85); cx.drawImage(h.cG, ox, oy, cw, ch);   /* Runde 36 (Prüfer r42: orange Geisterhand auf Elfenbein kaum sichtbar, Umriss L 187 auf 210): Umriss kräftiger, Fläche 30 % */   /* Umriss auch normal gedeckt, sonst verschwindet er auf weißen Tasten */
     cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, alpha * gh.a * 0.6); cx.drawImage(h.cG, ox, oy, cw, ch);
     cx.globalAlpha = Math.min(1, alpha * gh.a * 0.12); cx.drawImage(h.cB, ox, oy, cw, ch); cx.restore();
   }
