@@ -2162,19 +2162,24 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
   /* Geisterhand: kurz vor einem großen Lagenwechsel dieselbe Hand ganz schwach am Ziel */
   var gh = h.ghost;
   if (gh && gh.a > 0.02 && S.set.ghostH !== false) {
-    /* Runde 10 (Prüfer r15): nur ein leuchtender Umriss in Handfarbe; die blasse Kopie mit dunklem Ärmel wirkte auf weißen Tasten wie grauer Schmutz */
-    var gx = h.xG, gB = h.cG.width + h.cG.height + 400; gx.setTransform(1, 0, 0, 1, 0, 0); gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, h.cG.width, h.cG.height);
-    gx.shadowColor = 'rgb(' + mixc(col, [0, 0, 0], 0.3).map(Math.round).join(',') + ')'; gx.shadowBlur = Math.max(3, kw * 0.16 * dpr);   /* Runde 47: Umriss in tieferer Handfarbe, auf hellen Tasten sonst unsichtbar */ gx.shadowOffsetX = gB; gx.shadowOffsetY = 0; gx.drawImage(h.cB, -gB, 0); gx.drawImage(h.cB, -gB, 0);
-    gx.shadowColor = 'transparent'; gx.shadowBlur = 0; gx.shadowOffsetX = 0; gx.globalCompositeOperation = 'destination-out'; gx.drawImage(h.cB, 0, 0); gx.globalCompositeOperation = 'source-over';
-    /* Runde 12 (Prüfer r17: nur ein 1-px-Umriss wie ein Zeichenrest, bis in die Spiegelzone): schwache Füllung in Haut- und Handfarbe dazu, unter der Klaviatur abgeschnitten */
-    /* Runde 35 (Prüfer r41: Geisterhand nur blasse Linien, auf weißen Tasten fast unsichtbar, weil die Fläche nur aufgehellt wurde): Fläche als Silhouette in aufgehellter Handfarbe, normal gedeckt mit etwa 18 %, darüber der Leuchtumriss */
+    /* Runde 51 (Prüfer 51: Geisterhand überlappt die echte Hand, in Kristall blau auf blau kaum zu trennen): die Vorschau sieht nicht mehr wie eine zweite Hand aus.
+       Doppelter Umriss (innen hell, außen tiefe Handfarbe: auf weißen Tasten wie auf dunklem Grund sichtbar), darin nur eine schwache helle Fläche, sanftes Atmen;
+       keine Hautkopie und kein Leuchten mehr. Ersetzt den Leuchtumriss und die getönte Fläche der Runden 10, 12, 35, 36, 45 und 47 (ein Zwischenstand mit wandernden Streifen wirkte billig) */
+    var gx = h.xG, GW = h.cG.width, GH = h.cG.height, rr = Math.max(3, kw * 0.17 * dpr), DIR = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+    var sx0 = h.xS; sx0.setTransform(1, 0, 0, 1, 0, 0); sx0.globalCompositeOperation = 'source-over'; sx0.clearRect(0, 0, h.cS.width, h.cS.height);
+    DIR.forEach(function (d) { sx0.drawImage(h.cB, d[0] * rr * 0.45, d[1] * rr * 0.45); });
+    sx0.globalCompositeOperation = 'source-in'; sx0.fillStyle = 'rgb(' + mixc(col, [255, 255, 255], 0.7).map(Math.round).join(',') + ')'; sx0.fillRect(0, 0, h.cS.width, h.cS.height); sx0.globalCompositeOperation = 'source-over';
+    gx.setTransform(1, 0, 0, 1, 0, 0); gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, GW, GH);
+    DIR.forEach(function (d) { gx.drawImage(h.cB, d[0] * rr, d[1] * rr); });
+    gx.globalCompositeOperation = 'source-in'; gx.fillStyle = 'rgb(' + mixc(col, [0, 0, 0], 0.22).map(Math.round).join(',') + ')'; gx.fillRect(0, 0, GW, GH);
+    gx.globalCompositeOperation = 'source-over'; gx.drawImage(h.cS, 0, 0);   /* innerer heller Ring über dem äußeren tiefen */
+    gx.globalCompositeOperation = 'destination-out'; gx.drawImage(h.cB, 0, 0);   /* nur der Ring außen um die Handform */
+    gx.globalCompositeOperation = 'source-over';
     var sx2 = h.xS; sx2.setTransform(1, 0, 0, 1, 0, 0); sx2.globalCompositeOperation = 'source-over'; sx2.clearRect(0, 0, h.cS.width, h.cS.height); sx2.drawImage(h.cB, 0, 0);
-    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [0, 0, 0], 0.22).map(Math.round).join(',') + ')';   /* Runde 47 (Prüfer r53: orange Geisterhand auf Elfenbein fast unsichtbar, Fläche L 211 auf Taste 206): Fläche in tieferer Handfarbe statt aufgehellt */ sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
+    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [255, 255, 255], 0.3).map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
     cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.56); cx.drawImage(h.cS, ox, oy, cw, ch);   /* Runde 45 (Prüfer r51: Geisterhand blass, links in Kristall auf Lila kaum zu sehen #CCCDF1 auf #F0DEE5; Vorschlag 35 bis 45 % deckend): Fläche 42 % in fast reiner Handfarbe, Umriss voll */
-    cx.globalAlpha = Math.min(1, alpha * gh.a); cx.drawImage(h.cG, ox, oy, cw, ch);   /* Runde 36 (Prüfer r42: orange Geisterhand auf Elfenbein kaum sichtbar, Umriss L 187 auf 210): Umriss kräftiger, Fläche 30 % */   /* Umriss auch normal gedeckt, sonst verschwindet er auf weißen Tasten */
-    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, alpha * gh.a * 0.6); cx.drawImage(h.cG, ox, oy, cw, ch);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.12); cx.drawImage(h.cB, ox, oy, cw, ch); cx.restore();
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.2); cx.drawImage(h.cS, ox, oy, cw, ch);
+    cx.globalAlpha = Math.min(1, alpha * gh.a * (0.84 + 0.16 * Math.sin((nowS || 0) * 4.2))); cx.drawImage(h.cG, ox, oy, cw, ch); cx.restore();
   }
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
