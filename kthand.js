@@ -506,9 +506,9 @@ function drawRef0(c, M, N, pose, O) {
   }
   /* Runde 37 (Prüfer r43, Spezifikation 8.3: Hände wie Aufkleber mit harter Handgelenkkante): das Handgelenk wird zur Kante hin halb durchsichtig, darunter bleibt der dunkle Unterarm */
   if (O.wsoft) {
-    var wy0 = wristT([255, 476], O)[1], wsf = c.createLinearGradient(0, wy0 - O.wsoft, 0, wy0 + O.wsoft * 0.6);
-    wsf.addColorStop(0, 'rgba(0,0,0,0)'); wsf.addColorStop(0.62, 'rgba(0,0,0,' + (O.wsa || 0.5) + ')'); wsf.addColorStop(1, 'rgba(0,0,0,0)');
-    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = wsf; c.fillRect(-300, wy0 - O.wsoft, 1100, O.wsoft * 1.6); c.restore();
+    var wy0 = wristT([255, 476], O)[1], wsa = O.wsa || 0.5, wsf = c.createLinearGradient(0, wy0 - O.wsoft, 0, wy0 + O.wsoft * 1.4);
+    wsf.addColorStop(0, 'rgba(0,0,0,0)'); wsf.addColorStop(0.42, 'rgba(0,0,0,' + wsa + ')'); wsf.addColorStop(0.7, 'rgba(0,0,0,' + (wsa * 0.7) + ')'); wsf.addColorStop(1, 'rgba(0,0,0,0)');   /* Runde 38 (Prüfer r44: Gelenk blendet auf L 95 ab, dann harter Sprung auf den dunklen Unterarm L 43): der Übergang läuft bis in den Unterarm weiter */
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = wsf; c.fillRect(-300, wy0 - O.wsoft, 1100, O.wsoft * 2.4); c.restore();
   }
   /* 7) ausblenden (App gibt den Bereich vor: [Beginn, Ende] in Fotopunkten) */
   if (O.fade) {
