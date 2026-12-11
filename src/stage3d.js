@@ -561,6 +561,35 @@ void main(){
       float fr4 = fract((p.x - uC4) / uKw), brk = wetS ? 0.45 + 0.55 * smoothstep(0.3, 0.62, noise(vec2(p.x * 0.06 + uTime * 0.04, 3.7))) : 1.0 - 0.85 * (1.0 - smoothstep(0.0, 0.07, min(fr4, 1.0 - fr4)));
       float ri = uScene > 3.5 ? 0.3 : (uScene > 0.5 && uScene < 1.5 ? 0.36 : (uScene > 2.5 ? 0.26 : 0.13));   /* Runde 52 (Prüfer r58: Boden ohne Hände, Spalten 300 bis 470, 4 bis 26 pt, Mittel Glut L 36,7 gegen Thema 3 24,6, Kristall 49,4 gegen Thema 5 40,0, Mondnacht 39,9 gegen Thema 6/7 35,9/30,8; Ursache vor allem das Linienspiegelband mit Spitze L 79 bis 134 bei 8 bis 10 pt): Band in Glut auf 40 %, Kristall auf 60 %, Mondnacht 60 %, Teich 84 %; in Glut und Kristall ist dafür der Grund dunkler (unten), damit etwas Glanz bleibt */   /* Stärke je Thema so, dass P99 im Band 4 bis 26 pt etwa die Referenz trifft (Thema 3 106, 4 102, 5 151, 6/7 138/148) */
       rfl = mix(lc0, vec3(1.0), 0.3) * (0.85 * exp(-dy * dy / 1.8) + (wetS ? 0.26 : 0.14) * exp(-dy * dy / 14.0)) * brk * ri * (1.0 + 0.4 * min(nearA, 1.5));   /* Runde 51 (eigene Sichtprüfung: die scharfe Linie von etwa 1,4 pt sah aus wie ein gespannter Draht): weicherer Kern, breiterer Schein, ein spiegelndes Lichtband statt einer Linie */
+      /* Runde 53 (Koordinator: Bodenmittel passen, aber P99 zu niedrig, Glut 56 gegen Thema 3 106, Kristall 97 gegen 151, Mondnacht 92 gegen 138 bis 148; Vorschlag eigene kleine Glanzpunkte statt eines helleren Bandes),
+         Nachbesserung Runde 53 (Koordinator nach Vergleich mit Referenz Thema 3 und 5: der polierte Fliesenboden spiegelt das Licht als senkrechte weiche Lichtstreifen unter den Lichtquellen, teils an den Fliesenfugen gebrochen; die waagerechten Glanzstriche wirkten wie verstreute Balken und unruhig):
+         senkrechte weiche Glanzstreifen, etwa 2,5 bis 3,5 pt breit und 6 bis 16 pt hoch, oben am hellsten und nach unten auslaufend; in Glut und Kristall an den Fliesenfugen (8 und 18 pt) leicht unterbrochen, auf Wasser (Teich, Mondnacht) leicht gewellt.
+         Ort: unter klingenden Tasten (je zwei Streifen an den Tastenrändern) und unter einer kleinen Auswahl der feinen Lichtsäulen der Bühne (dieselben Orte wie die Säulen oben), dort ruhig. Keine waagerechte Reihe. Das Linienspiegelband ist dafür leiser, damit Mittel und Median bleiben */
+      float gk = uScene > 3.5 ? 1.12 : (uScene > 0.5 && uScene < 1.5 ? 1.15 : (uScene > 2.5 ? 0.45 : 0.78));   /* Stärke je Thema auf P99 der Referenz abgestimmt (Thema 3 106, 4 102, 5 151, 6/7 138/148) */
+      rfl *= (uScene > 2.5 && uScene < 3.5) ? 0.75 : (uScene > 1.5 && uScene < 2.5 ? 0.4 : 0.55);
+      float tj = wetS ? 1.0 : 1.0 - 0.3 * exp(-(d - 8.5) * (d - 8.5) * 1.2) - 0.4 * exp(-(d - 18.0) * (d - 18.0) * 1.2);   /* Fliesenfugen brechen den Streifen */
+      float wq = wetS ? 1.5 * smoothstep(4.0, 12.0, d) : 0.0, vsum = 0.0, cw2 = max(7.0, uKw * 0.5);
+      for (int k = 0; k < 2; k++) {   /* Säulenorte wie im Bühnenbild (gleiche Zellen und Zufallswerte), nur knapp jede zweite Säule spiegelt */
+        float fk = float(k), off = fk * cw2 * 0.5, cc = floor((p.x + off) / cw2);
+        for (int m2 = -1; m2 <= 1; m2++) {
+          float ci = cc + float(m2), h = hash(vec2(ci, 31.0 + fk * 7.0)), hs = hash(vec2(ci, 41.0 + fk * 5.0));
+          if (h > 0.55 && hs > 0.5) {
+            float xc = (ci + 0.5 + (hash(vec2(ci, 5.0 + fk)) - 0.5) * 0.5) * cw2 - off;
+            float sx = p.x - xc + (noise(vec2(p.y * 0.3, uTime * 0.7 + ci * 1.7)) - 0.5) * wq, ln = 5.0 + 6.0 * hash(vec2(ci, 47.0 + fk));
+            float vy = smoothstep(1.5, 5.5, d) * exp(-max(d - 5.5, 0.0) / ln) * (1.0 - smoothstep(ln + 6.0, ln + 12.0, d));
+            vsum += (exp(-sx * sx / 2.5) + 0.15 * exp(-sx * sx / 10.0)) * vy * (0.4 + 0.6 * smoothstep(0.5, 0.95, hs)) * (wetS ? 0.8 + 0.2 * sin(uTime * 0.9 + ci * 2.3) : 0.9 + 0.1 * sin(uTime * 0.6 + ci * 2.3));
+          }
+        }
+      }
+      for (int j = 0; j < 16; j++) {   /* unter klingenden Tasten: zwei Streifen an den Tastenrändern, länger */
+        if (j >= uActN) break;
+        float ax = p.x - uAct[j].x, hw = uAct[j].y * 0.3;
+        if (abs(ax) > hw + 6.0) continue;
+        float wj = (noise(vec2(p.y * 0.3, uTime * 0.7 + float(j) * 2.9)) - 0.5) * wq, s1 = ax - hw + wj, s2 = ax + hw + wj;
+        float vy = smoothstep(1.5, 5.5, d) * exp(-max(d - 5.5, 0.0) / 9.0) * (1.0 - smoothstep(16.0, 24.0, d));
+        vsum += (exp(-s1 * s1 / 2.5) + exp(-s2 * s2 / 2.5)) * vy * 0.8 * clamp(uAct[j].z, 0.0, 1.0);
+      }
+      rfl += mix(lc0, vec3(1.0), 0.5) * gk * vsum * tj;
       c *= 1.0 - 0.3 * exp(-dy * dy / 12.0) * brk;   /* das Lichtband liegt in einer dunkleren Spiegelfuge; hält den Bodenmedian (Prüfer: Mediane halten) */
     }
     if (uScene > 0.5 && uScene < 1.5) c = c * vec3(0.49, 0.55, 0.92) + vec3(0.0, 0.004, 0.042);   /* Runde 42 (Prüfer r48: Referenz Thema 7 in handfreien Spalten L 18,5 #0E0F29, App 29,2 #1A192E): Mondnacht-Boden ein Drittel dunkler */ if (uScene > 2.5 && uScene < 3.5) c = c * vec3(0.95, 0.93, 1.02) + vec3(0.012, 0.012, 0.037);   /* Runde 47 (eigene Messung nach dem ruhigeren Teich-Boden: Median 23,6 gegen Referenz Thema 4 26,9): Grund etwas heller */   /* Runde 41 (Prüfer r47 und eigene Messung mit denselben Spalten: Mondnacht-Boden grau #1F1B24 L 31,7, Referenz Thema 7 tiefblau #181834 L 27,7; Teich #1F1D23 L 33, Referenz Thema 4 #1E1B2D L 30): Böden dunkler und blauer. Der Teich-Aufheller aus Runde 40 ist wieder raus, die Referenz Thema 4 liegt bei L 30, nicht 44 (die Prüferwerte widersprachen sich) */
@@ -1337,7 +1366,7 @@ function key(x, y, w, h, black, pr, rgb, flash, glow) {
 const SP = { n: CAP.spark, x: new Float32Array(CAP.spark), y: new Float32Array(CAP.spark), vx: new Float32Array(CAP.spark), vy: new Float32Array(CAP.spark),
   life: new Float32Array(CAP.spark), max: new Float32Array(CAP.spark), sz: new Float32Array(CAP.spark), kind: new Float32Array(CAP.spark), g: new Float32Array(CAP.spark),
   r: new Float32Array(CAP.spark), gg: new Float32Array(CAP.spark), b: new Float32Array(CAP.spark), next: 0, live: 0,
-  dr: new Float32Array(CAP.spark), ht: new Float32Array(CAP.spark), oy: new Float32Array(CAP.spark), dl: new Float32Array(CAP.spark) };   /* Runde 51: dl = Startverzögerung der Wellenringe */   /* Runde 50 (Prüfer r56: Funken zu matt): Bremsung, Hitze des weißen Kopfes, Starthöhe */
+  dr: new Float32Array(CAP.spark), ht: new Float32Array(CAP.spark), oy: new Float32Array(CAP.spark), dl: new Float32Array(CAP.spark), ri: new Float32Array(CAP.spark) };   /* Runde 53: ri = Nummer des Wellenrings (0 außen) */   /* Runde 51: dl = Startverzögerung der Wellenringe */   /* Runde 50 (Prüfer r56: Funken zu matt): Bremsung, Hitze des weißen Kopfes, Starthöhe */
 const FL = { part: true, veil: true, refl: true, bgm: true, bloom: true, rm: false };
 function spawn(x, y, vx, vy, life, sz, kind, rgb, grav, drag, heat) {
   if ((!FL.part || FL.rm) && (kind === 0 || kind === 2) && !(FL.rm && FL.part && Math.random() < 0.3)) return -1;   /* Partikel aus (oder stark reduziert bei weniger Bewegung) */
@@ -1362,8 +1391,8 @@ function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   const pond = curStyle > 2.5 && curStyle < 3.5;   /* Runde 51 */
   if (!pond) spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
   else for (let i = 0, nr = FL.rm ? 1 : (lvl >= 2 ? 4 : 2); i < nr; i++) {   /* Runde 51 (Prüfer r57: Teich-Ringe nicht lesbar; Referenz Thema 4: drei bis vier ineinanderliegende scharfe flache Ellipsen um den Anschlag, die äußere etwa 55 x 15 pt, die inneren etwa 32 und 18 pt breit): vier Wellenringe ineinander (Breite 1 : 0,78 : 0,56 : 0,34), sie laufen gemeinsam vom Anschlag nach außen (der innere setzt je 0,04 s später ein), 0,85 s lang und nach 0,6 s fast ausgedehnt, Kern über L 200, außen etwa 56 pt breit; die Mitte liegt 1,5 pt über der Linie, weil die untere Hälfte bei Händen hinter dem Tastendeck liegt */
-    const id = spawn(x, y - 1.5, 0, 0, i * 0.04 + 1.0, 38 * (1 - 0.19 * i) * (low ? 1.1 : high ? 0.9 : 1) * (big ? 1.15 : 1), 4, rgb, 0);   /* Runde 52 (Prüfer r58: von den Ringen blieben unter den Plättchen nur 2 bis 4 pt hohe Sicheln; Referenz Thema 4 drei bis vier Ellipsen, gut 40 pt breit, etwa 9 pt über die Linie; Vorschlag größer, Linien über L 200, seitlich neben den Plättchen sichtbar): außen etwa 65 pt breit, innen 50/36/28 pt, 1,0 s statt 0,85 s */
-    if (id >= 0) SP.dl[id] = i * 0.04;
+    const id = spawn(x, y - 1.5, 0, 0, i * 0.04 + 1.6, 38 * (1 - 0.19 * i) * (low ? 1.1 : high ? 0.9 : 1) * (big ? 1.15 : 1), 4, rgb, 0);   /* Runde 52 (Prüfer r58: von den Ringen blieben unter den Plättchen nur 2 bis 4 pt hohe Sicheln; Referenz Thema 4 drei bis vier Ellipsen, gut 40 pt breit, etwa 9 pt über die Linie; Vorschlag größer, Linien über L 200, seitlich neben den Plättchen sichtbar): außen etwa 65 pt breit, innen 50/36/28 pt, 1,0 s statt 0,85 s */
+    if (id >= 0) { SP.dl[id] = i * 0.04; SP.ri[id] = i; }
   }
   /* Glutfunken steigen mit Auftrieb aus der Linie, 30 bis 120 px hoch, verglühen in 0,4 bis 1,2 s (Hoch alle, Mittel die Hälfte, Sparsam ein Viertel) */
   const gl = curStyle > 1.5 && curStyle < 2.5, HOT = [[255, 179, 71], [255, 214, 140], [255, 230, 160]];   /* Runde 29 (Prüfer r35, Referenz Thema 3: in Glut etwa 40 heiße orangegelbe Funken je Anschlag für beide Hände, App rosa Dunst mit etwa 10 Punkten): Glut-Funken heiß und dichter */
@@ -1407,7 +1436,7 @@ function stepSparks(dt) {
     else if (k === 3) { sz *= 0.6 + 1.6 * (1 - f); al = f * 0.9; }
     else if (k === 2) al = Math.sin(f * Math.PI) * 0.9;
     else if (k === 4) { const ag = SP.max[i] - SP.life[i], dl = SP.dl[i], pr = Math.max(0, Math.min(1, (ag - dl) / Math.max(0.05, SP.max[i] - dl)));   /* Runde 51: Wellenring wächst schnell und wird langsamer, verblasst nach außen */
-      sz *= 0.55 + 0.45 * Math.pow(pr, 0.4); al = ag < dl ? 0 : Math.pow(1 - pr, 0.45) * Math.min(1, pr / 0.12); }   /* Runde 52: schneller groß (nach 0,25 s schon 85 %), bleibt länger hell, damit die Ringe in jedem Standbild neben den Plättchen stehen */   /* beginnt nicht im Kern (sonst fast weißer Fleck beim frischen Anschlag), blendet in 0,13 s ein */
+      { const tg = Math.max(0, ag - dl); sz *= 0.55 + 0.45 * Math.pow(Math.min(1, tg / 0.6), 0.5) + 0.05 * Math.max(0, tg - 0.6); al = ag < dl ? 0 : Math.min(1, tg / 0.1) * (1 - 0.3 * Math.min(1, tg / 1.2)) * (1 - Math.max(0, Math.min(1, (tg - 1.25) / 0.3))) * (1 - 0.12 * (3 - SP.ri[i])); } }   /* Runde 53 (Koordinator: Ringe nur bis etwa 0,8 s deutlich, in der Serie 1 von 8 Bildern; Ziel lesbar bis etwa 1,3 s, äußere dürfen leiser werden, aber als Linien über L 150 neben den Plättchen bleiben): 1,6 s Lebensdauer, Größe nach 0,6 s fast voll und danach nur noch langsam, Helligkeit sinkt bis 1,2 s auf 70 % und erlischt erst zwischen 1,25 und 1,55 s; der äußere Ring ist etwa ein Drittel leiser als der innere */   /* Runde 52: schneller groß (nach 0,25 s schon 85 %), bleibt länger hell, damit die Ringe in jedem Standbild neben den Plättchen stehen */   /* beginnt nicht im Kern (sonst fast weißer Fleck beim frischen Anschlag), blendet in 0,13 s ein */
     const hg = k === 0 && SP.g[i] <= 0 ? Math.min(1, Math.max(0, (SP.oy[i] - SP.y[i]) / 7)) : 1;   /* Runde 50 (Prüfer r56: kein weißer Block am Anschlag; eigene Messung: frischer Kristall-Anschlag fast weiß 16 bis 18 pt breit bei 3 und 5 pt, schon im Ausgangsstand, weil Dutzende Funken im ersten Augenblick übereinander am Kontaktpunkt liegen): aufsteigende Funken blenden auf den ersten 7 pt über der Linie ein */
     if (k === 0) al *= 0.12 + 0.88 * hg;   /* Runde 51 (gleiche Prüfung): Funken in den ersten 7 pt über dem Kontaktpunkt leiser (0,12 statt 0,3), sie lagen dort zu Dutzenden übereinander und machten den Fleck */
     p[j] = SP.x[i]; p[j + 1] = SP.y[i]; p[j + 2] = sz; p[j + 3] = k;
