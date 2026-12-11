@@ -1,4 +1,5 @@
 # Erzeugt start/lichtfaeden.svg (Lichtfäden des Startbilds). Aufruf: python3 tests/startbild/lichtfaeden.py start/lichtfaeden.svg /dev/null 5
+# Runde 52 (Prüfer r58: Fäden enden hart bei etwa 300/500 und 806/524 im Bildmaß, oben zu hell): Anfänge von TC und RT weich ausgeblendet (Masken k3, k4), TC-Schleier .26 auf .18; die feinen Fäden der oberen Familien (LT, RT, TC) auf gut die Hälfte, damit sie weniger wie Drähte wirken
 # Runde 51: Familie TC (blau-violetter Lichtwirbel oben Mitte über dem Ring), Schleier der Seitenfäden schwächer
 import math, random, sys
 def bez(pts, t):
@@ -33,18 +34,18 @@ g='''<linearGradient id='a' gradientUnits='userSpaceOnUse' x1='0' y1='1520' x2='
 <linearGradient id='m1' gradientUnits='userSpaceOnUse' x1='0' y1='1540' x2='0' y2='560'><stop offset='0' stop-color='#000'/><stop offset='.12' stop-color='#fff'/><stop offset='.85' stop-color='#fff'/><stop offset='1' stop-color='#000'/></linearGradient>
 <linearGradient id='m2' gradientUnits='userSpaceOnUse' x1='0' y1='640' x2='0' y2='0'><stop offset='0' stop-color='#000'/><stop offset='.15' stop-color='#fff'/><stop offset='.88' stop-color='#fff'/><stop offset='1' stop-color='#000'/></linearGradient>
 <mask id='k1' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'><rect width='1080' height='1920' fill='url(#m1)'/></mask>
-<mask id='k2' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'><rect width='1080' height='1920' fill='url(#m2)'/></mask>
+<mask id='k2' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'><rect width='1080' height='1920' fill='url(#m2)'/></mask><radialGradient id='e3' gradientUnits='userSpaceOnUse' cx='330' cy='445' r='190'><stop offset='0' stop-color='#000' stop-opacity='1'/><stop offset='.45' stop-color='#000' stop-opacity='.85'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient><radialGradient id='e4' gradientUnits='userSpaceOnUse' cx='762' cy='472' r='170'><stop offset='0' stop-color='#000' stop-opacity='1'/><stop offset='.45' stop-color='#000' stop-opacity='.85'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient><mask id='k3' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'><rect width='1080' height='1920' fill='url(#m2)'/><rect width='1080' height='1920' fill='url(#e3)'/></mask><mask id='k4' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'><rect width='1080' height='1920' fill='url(#m2)'/><rect width='1080' height='1920' fill='url(#e4)'/></mask>
 <filter id='f' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='10' result='g'/><feMerge><feMergeNode in='g'/><feMergeNode in='g'/><feMergeNode in='SourceGraphic'/></feMerge></filter>
 <filter id='h' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='28'/></filter>'''
 HW=64
-def grp(strs, grad, mask, haze):
+def grp(strs, grad, mask, haze, k=1.0):
     s="<g mask='url(#%s)'>"%mask
     s+="<g fill='none' stroke='url(#%s)' stroke-linecap='round' filter='url(#h)' opacity='%.2f'>"%(grad,haze)
     for d,w,o in strs[::2]: s+="<path d='%s' stroke-width='%d'/>"%(d,HW)
     s+="</g><g fill='none' stroke='url(#%s)' stroke-linecap='round' filter='url(#f)'>"%grad
-    for d,w,o in strs: s+="<path d='%s' stroke-width='%.1f' opacity='%.2f'/>"%(d,w,o)
+    for d,w,o in strs: s+="<path d='%s' stroke-width='%.1f' opacity='%.2f'/>"%(d,w,o*k)
     return s+"</g></g>"
-svg="<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'><defs>"+g+"</defs>"+grp(L,'a','k1',.09)+grp(LT,'a','k2',.1)+grp(R,'b','k1',.09)+grp(RT,'b','k2',.1)+grp(TC,'c','k2',.26)+"</svg>"
+svg="<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'><defs>"+g+"</defs>"+grp(L,'a','k1',.09)+grp(LT,'a','k2',.12,.55)+grp(R,'b','k1',.09)+grp(RT,'b','k4',.12,.55)+grp(TC,'c','k3',.18,.5)+"</svg>"
 svg=svg.replace('\n','')
 open(sys.argv[1],'w').write(svg)
 enc=svg.replace('%','%25').replace('#','%23').replace('<','%3C').replace('>','%3E')
