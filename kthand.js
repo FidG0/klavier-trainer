@@ -470,6 +470,7 @@ function drawRef0(c, M, N, pose, O) {
   M.shadowColor = rgbi(P.shade, 0.75); M.shadowBlur = O.rim * 1.7; M.shadowOffsetX = BIG - ld * O.rim * 0.9; M.shadowOffsetY = -O.rim * 0.2; M.drawImage(N.canvas, -BIG, 0);
   M.restore();
   /* 3) Unterarm: nur zwei dünne helle Linien mit dunkler Fläche dazwischen, läuft nach unten aus */
+  var drawArm = function () {
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
   var wa = wristT([186, 462], O), wb = wristT([338, 459], O), ux = 0.12,   /* Runde 10 (Prüfer r14, Referenzhand): die Linien laufen aus der Handkante weiter, nicht innen unter dem Ballen */ ul = (O.arm || 120) + (O.wy || 0), wa2 = [wa[0] + ux * ul - 7, wa[1] + ul], wb2 = [wb[0] + ux * ul + 9, wb[1] + ul];
   var af = c.createLinearGradient(0, 455, 0, 470 + ul); var afa = O.afa || 0; af.addColorStop(0, rgbi(P.armFill, 0.9 + 0.1 * afa)); af.addColorStop(0.55, rgbi(P.armFill, 0.6 + 0.38 * afa)); af.addColorStop(1, rgbi(P.armFill, 0));
@@ -481,6 +482,8 @@ function drawRef0(c, M, N, pose, O) {
     c.strokeStyle = al; c.lineWidth = ow * 1.05; c.beginPath(); c.moveTo(s2[0][0], s2[0][1] - 10); c.lineTo(s2[1][0], s2[1][1]); c.stroke();
   });
   c.restore();
+  };
+  if (!O.wsoft) drawArm();   /* Runde 39: mit weichem Handgelenk kommt der Arm erst nach der Haut, hinter sie */
   /* 4) Leuchten in der Handfarbe um die ganze Hand (Schatten der Handform, ohne die Form selbst) */
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
   if (O.glow > 0) {
@@ -505,10 +508,12 @@ function drawRef0(c, M, N, pose, O) {
     c.save(); fingerPath(c, bj); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(M.canvas, 0, 0); c.restore();
   }
   /* Runde 37 (Prüfer r43, Spezifikation 8.3: Hände wie Aufkleber mit harter Handgelenkkante): das Handgelenk wird zur Kante hin halb durchsichtig, darunter bleibt der dunkle Unterarm */
+  /* Runde 39 (Prüfer r45: Gelenk fällt weiter hart von L 167 auf 47, der halb durchsichtige Streifen von Runde 37/38 wirkte weichgezeichnet; Spezifikation 8.3: weicher Übergang in den Ärmel): die Haut läuft über etwa 25 pt durchgehend aus, der dunkle Ärmel liegt dahinter */
   if (O.wsoft) {
-    var wy0 = wristT([255, 476], O)[1], wsa = O.wsa || 0.5, wsf = c.createLinearGradient(0, wy0 - O.wsoft, 0, wy0 + O.wsoft * 1.4);
-    wsf.addColorStop(0, 'rgba(0,0,0,0)'); wsf.addColorStop(0.42, 'rgba(0,0,0,' + wsa + ')'); wsf.addColorStop(0.7, 'rgba(0,0,0,' + (wsa * 0.7) + ')'); wsf.addColorStop(1, 'rgba(0,0,0,0)');   /* Runde 38 (Prüfer r44: Gelenk blendet auf L 95 ab, dann harter Sprung auf den dunklen Unterarm L 43): der Übergang läuft bis in den Unterarm weiter */
-    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = wsf; c.fillRect(-300, wy0 - O.wsoft, 1100, O.wsoft * 2.4); c.restore();
+    var wy0 = wristT([255, 476], O)[1], wsa = O.wsa || 1, w0 = wy0 - O.wsoft, w1 = wy0 + 4, wsf = c.createLinearGradient(0, w0, 0, w1);
+    wsf.addColorStop(0, 'rgba(0,0,0,0)'); wsf.addColorStop(0.35, 'rgba(0,0,0,' + (wsa * 0.22) + ')'); wsf.addColorStop(0.7, 'rgba(0,0,0,' + (wsa * 0.7) + ')'); wsf.addColorStop(1, 'rgba(0,0,0,' + wsa + ')');
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = wsf; c.fillRect(-300, w0, 1100, w1 - w0); if (wsa >= 1) { c.fillStyle = '#000'; c.fillRect(-300, w1, 1100, 900); } c.restore();
+    c.save(); c.globalCompositeOperation = 'destination-over'; drawArm(); c.restore();
   }
   /* 7) ausblenden (App gibt den Bereich vor: [Beginn, Ende] in Fotopunkten) */
   if (O.fade) {
