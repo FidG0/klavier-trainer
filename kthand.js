@@ -423,7 +423,7 @@ function drawRef0(c, M, N, pose, O) {
   M.globalCompositeOperation = 'source-atop';
   /* waagerecht: Lichtseite heller, Gegenseite dunkler (etwa 3 Tastenbreiten Übergang) */
   var xl = Ls > 0 ? 400 : 70, xr = Ls > 0 ? 70 : 400, gh = M.createLinearGradient(xl, 0, xr, 0);
-  gh.addColorStop(0, rgbi(P.light, 0.42)); gh.addColorStop(0.35, rgbi(P.light, 0)); gh.addColorStop(0.68, rgbi(P.shade, 0)); gh.addColorStop(1, rgbi(P.shade, 0.5));
+  gh.addColorStop(0, rgbi(P.light, 0.6)); gh.addColorStop(0.35, rgbi(P.light, 0.08)); gh.addColorStop(0.62, rgbi(P.shade, 0)); gh.addColorStop(1, rgbi(P.shade, 0.62));   /* Runde 49 (Prüfer r55: Handrücken Spanne P5 bis P95 44 bis 47, Referenz Thema 5 83, Thema 3 113): Licht- und Schattenseite kräftiger */
   M.fillStyle = gh; M.fillRect(-200, -100, 800, 700);
   /* Handrücken leicht gewölbt: in der Mitte etwas heller */
   var rb = M.createRadialGradient(262 + Ls * 18, 318, 8, 258, 330, 150); rb.addColorStop(0, rgbi(P.light, 0.22)); rb.addColorStop(0.7, rgbi(P.light, 0)); rb.addColorStop(1, rgbi(P.shade, 0.12));
@@ -431,7 +431,7 @@ function drawRef0(c, M, N, pose, O) {
   /* Runde 32: zweite Toon-Stufe wie im Referenzbild Thema 5: harte Schattenfläche auf der Gegenseite des Handrückens, Kante schräg vom Mittelknöchel zum Handgelenk; dazu angedeutete Sehnen */
   var sdx = -Ls, Tt = [262 + sdx * 6, 196], Tb = [262 + sdx * 44, 482];
   M.beginPath(); M.moveTo(Tt[0], Tt[1]); M.lineTo(Tb[0], Tb[1]); M.lineTo(Tb[0] + sdx * 420, Tb[1]); M.lineTo(Tt[0] + sdx * 420, Tt[1]); M.closePath();
-  M.fillStyle = rgbi(P.shade, 0.4); M.fill();   /* Runde 46 (Prüfer r52: Hände flach, kaum Volumen): Schattenseite kräftiger */
+  M.fillStyle = rgbi(P.shade, 0.62); M.fill();   /* Runde 49: harte Schattenfläche dunkler (vorher 0,4) */   /* Runde 46 (Prüfer r52: Hände flach, kaum Volumen): Schattenseite kräftiger */
   M.lineCap = 'round';
   for (i = 1; i < 5; i++) {
     var Kt = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), Wb = [262 + (Kt[0] - 262) * 0.45, 400], Km = [Kt[0] + (Wb[0] - Kt[0]) * 0.18, Kt[1] + (Wb[1] - Kt[1]) * 0.18];
@@ -456,7 +456,7 @@ function drawRef0(c, M, N, pose, O) {
   /* Knöchel: angedeutete helle Kuppen (die dunklen Fugen zwischen den Fingern entstehen beim Übereinanderlegen, Schritt 6) */
   for (i = 1; i < 5; i++) {
     var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.62, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
-    kg.addColorStop(0, rgbi(P.light, 0.36));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+    kg.addColorStop(0, rgbi(P.light, 0.55));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
   }
   /* Runde 47 (Prüfer r53: Hände ohne Volumen, keine Schatten in den Fingerzwischenräumen, Referenz Thema 3 #472114; keine Lichter auf den Kuppen): weiche dunkle Mulde im Winkel zwischen zwei Fingern und ein kleines Glanzlicht auf jeder Kuppe zur Lichtseite */
   for (i = 1; i < 4; i++) {
