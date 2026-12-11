@@ -1241,7 +1241,7 @@ function frame(dt) {
         p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
         if (dtn > lead) return;
         var on = dtn <= 0.01, fin = clamp((lead - dtn) / 0.12, 0, 1); if (!on && fin < 0.04) return;
-        var a0 = on ? 1 : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.55 + 0.45 * (1 - (1 - fin) * (1 - fin));   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
+        var a0 = on ? 1 : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.85 + 0.15 * (1 - (1 - fin) * (1 - fin));   /* Runde 25 (Prüfer r31: Plättchen im Aufwachsen nur 8,5 pt mit 4,5 pt Buchstabe, unlesbar): startet bei 85 % statt 55 % */   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
         var fs = clamp(kw * 0.8, 9, 12.5);   /* Runde 17 (Prüfer r23: Buchstabe etwa 4 pt, Plättchen 7,5 bis 8,5 pt statt 11 pt) */   /* Runde 15 (Prüfer r20: Versalhöhe 5,5 pt, Spezifikation 6 pt) */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, sc: sc, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
