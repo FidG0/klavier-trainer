@@ -323,7 +323,7 @@ vec3 scene(vec2 p){
   /* Runde 15 (Prüfer r20: Mond flach, Helligkeit 170 bis 196; Referenz Thema 6: hell mit Lichthof): die Mondscheibe des Bildes wird nicht mit abgedunkelt */
   float moonK = (uScene > 0.5 && uScene < 1.5) ? smoothstep(0.6, 0.78, min(c.r, min(c.g, c.b))) * uArtMix : 0.0; vec3 moonC = c;
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
-  { bool gl = uScene > 1.5 && uScene < 2.5; c += uUi * (0.06 + 0.10 * uEnergy) * (gl ? 0.55 : 1.0) * exp(-(1.0 - v) * (gl ? 34.0 : 9.0)); }   /* Runde 20: in Glut nur noch ein schmaler Saum (vorher etwa 50 pt hoch, brauner Dunst über die ganze Breite) */
+  { bool gl = uScene > 1.5 && uScene < 2.5; c += uUi * (0.06 + 0.10 * uEnergy) * (gl ? 0.8 : 1.0) * exp(-(1.0 - v) * (gl ? 40.0 : 9.0)); }   /* Runde 22 (Prüfer r28: 8 pt über der Linie R 53, Referenz 67 bis 85; 20 pt im Ziel): Saum direkt an der Linie heller, oben gleich */   /* Runde 20: in Glut nur noch ein schmaler Saum (vorher etwa 50 pt hoch, brauner Dunst über die ganze Breite) */
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
   float dkA = (uScene > 1.5 && uScene < 2.5) ? 0.8 : (uScene > 0.5 && uScene < 1.5 ? 0.7 : 0.42);   /* Mondnacht: Himmel und Berge sichtbar (Spezifikation) */   /* Glut ist auf dem Referenzbild oben kaum dunkler */
   dkA = mix(dkA, uScene > 3.5 ? 0.62 : (uScene > 2.5 ? 0.6 : 0.8), uArtMix);   /* Runde 16 (Prüfer r21: Teich #222636 statt #151520, Kristall #221744 statt #191732): beide Bühnen oben dunkler */   /* gemaltes Bild: oben nur leicht dunkler (Runde 6: etwas heller, Referenz Bühnenmitte etwa 27 von 255) */
@@ -333,8 +333,8 @@ vec3 scene(vec2 p){
   float mx = max(c.r, max(c.g, c.b)); if (mx > lim) c *= lim / mx;   /* begrenzen, ohne die Farbe auszubleichen */
   /* Runde 21 (Prüfer r27, Referenz Thema 4: Seerosen #D3A1C3 mit Spitzen 234, App #A8A2B0 mit 180, grau und ohne Hof): Seerosen erst nach dem Abdunkeln und über der Grenze, satt rosa mit hellem Kern und 6 bis 10 pt Schein */
   if (uScene > 2.5 && uScene < 3.5 && uArtMix > 0.005) { vec3 a0 = artC(p), ab = texture2D(uArt, artUV(p), 4.5).rgb; float lk = lotus(a0), lb = lotus(ab), pul = 0.88 + 0.12 * sin(uTime * 0.9 + p.x * 0.01), lm = max(a0.r, max(a0.g, a0.b));
-    c = mix(c, min(vec3(0.95, 0.66, 0.86) * (0.62 + 0.5 * lm), vec3(0.97)), lk * 0.8 * uArtMix);
-    c += vec3(0.55, 0.16, 0.4) * lb * lb * 0.42 * uArtMix * pul; }
+    c = mix(c, min(a0 * vec3(1.0, 0.72, 0.84) * (0.86 + 0.12 * pul), vec3(0.94)), lk * 0.85 * uArtMix);   /* Runde 22 (Prüfer r28: Seerosen jetzt flache Bonbon-Silhouetten #F19FE3 ohne Blattzeichnung, Referenz #99679A schattiert): Farbe aus dem Bild selbst, nur rosa getönt, die Blätter bleiben gezeichnet */
+    c += vec3(0.5, 0.15, 0.36) * lb * lb * 0.3 * uArtMix * pul; }
   /* Runde 22 (Prüfer r27: Lichtpunkte im Bühnenbild Kristall 0,2 % gegen Referenz Thema 5 1,2 %, Teich 0,8 % gegen 1,5 %): Glanzsterne auf den hellen Kristallen des Bildes und mehr Glühwürmchen über dem Wasser, erst nach dem Abdunkeln */
   if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5) {
     bool kr = uScene > 3.5; float cs = kr ? 18.0 : 30.0; vec2 gc = floor(p / cs); float gh = hash(gc + (kr ? 21.0 : 13.0));
@@ -469,7 +469,7 @@ void main(){
   /* Innenstruktur je Thema: helle Lichtfäden, die sich umeinander drehen */
   float s = 0.0, vein = 0.0;
   if (uStyle > 3.5) {
-    vec3 fc = facet3(vec2(u * 0.85 + yw * 0.06, yw * 0.6) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 19 (eigener Vergleich mit Referenz Thema 5: Flächen dort fast quadratisch, etwa 0,6 bis 0,8 Notenbreiten; Runde 18 hatte lange Streifen): Flächen etwa 0,6 Notenbreiten, kaum höher als breit (die Zellgröße im Bild ist etwa halb so groß wie der Rasterwert, daher 0,85) */   /* Runde 16 (Prüfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schräg angeleuchtet, helle Kanten */
+    vec3 fc = facet3(vec2(u * 0.68 + yw * 0.05, yw * 0.42) + vec2(vInfo.w * 3.1, 0.0));   /* Runde 22 (Prüfer r28: Flächen etwa 8 pt auf 14 pt Notenbreite, wirken wie rissige Lava; Referenz Thema 5: 20 bis 30 pt): Flächen etwa notenbreit und anderthalbmal so hoch */   /* Runde 19 (eigener Vergleich mit Referenz Thema 5: Flächen dort fast quadratisch, etwa 0,6 bis 0,8 Notenbreiten; Runde 18 hatte lange Streifen): Flächen etwa 0,6 Notenbreiten, kaum höher als breit (die Zellgröße im Bild ist etwa halb so groß wie der Rasterwert, daher 0,85) */   /* Runde 16 (Prüfer r21, Referenz Thema 5: kristallin gebrochene Noten): geschliffene Facetten, jede schräg angeleuchtet, helle Kanten */
     s = 0.3 * fc.y;
     float sh = clamp(0.35 + 0.75 * (fc.y - 0.5) + 0.6 * fc.z, 0.0, 1.0), lo = smoothstep(0.0, vS.x * 2.5, yb);   /* lo: zur Unterkante hin heller wie im Bild */
     float eg = exp(-fc.x * 7.0);   /* Licht fängt sich an den Schnittkanten jeder Fläche */
@@ -637,7 +637,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   if (aa <= 0.0) discard;
   /* Leuchten-Durchgang bei schräger Klaviatur: nur gedrückte Tasten strahlen */
-  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.45 : 0.6) * (0.8 + 0.7 * fl) * mix(1.0, 0.25, vP.y / max(1.0, vS.y)); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }   /* Runde 6: die gedrückte Taste strahlt in Notenfarbe, oben am stärksten; stärker gab einen milchigen Schleier über der ganzen Linie */
+  if (uBloom > 0.5) { float k = pr * (blk > 0.5 ? 0.45 : 0.4) * (0.8 + 0.7 * fl) * mix(1.0, 0.25, vP.y / max(1.0, vS.y)); gl_FragColor = vec4(vCol * k * aa, aa * k); return; }   /* Runde 6: die gedrückte Taste strahlt in Notenfarbe, oben am stärksten; stärker gab einen milchigen Schleier über der ganzen Linie */
   float v = vP.y / max(1.0, vS.y), u = vP.x / max(1.0, vS.x);
   vec3 c;
   if (blk < 0.5) {
@@ -648,11 +648,11 @@ void main(){
     /* Vorderkante: abgerundete Lippe */
     c = mix(c, c * 0.82, smoothstep(vS.y - 6.0, vS.y, vP.y));
     /* Runde 6 (Video-Messlatte): gedrückt leuchtet die ganze Taste satt in der Notenfarbe, oben fast weiß glühend */
-    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 1.45), 0.0, 1.0);   /* Runde 12 (Prüfer r17, Video: gedrückte Taste satt in Notenfarbe, Sättigung 0,57 statt 0,4) */
-    vec3 pc = mix(mix(sc, vec3(1.0), 0.12 + 0.4 * fl), sc * 0.95, smoothstep(0.0, 0.4, v));
-    c = mix(c, pc, pr * mix(0.97, 0.9, v));
+    vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 1.8), 0.0, 1.0);   /* Runde 22 (Prüfer r28: gedrückte Taste #FFC082, Sättigung 50 %, Referenz Thema 3 #FE9B20 und #F92A5A, 87 %): satter, oben in voller Notenfarbe, nach unten heller wie im Bild */   /* Runde 12 (Prüfer r17, Video: gedrückte Taste satt in Notenfarbe, Sättigung 0,57 statt 0,4) */
+    vec3 pc = mix(mix(sc * 0.94, vec3(1.0), 0.4 * fl), mix(sc, vec3(1.0, 0.94, 0.86), 0.22), smoothstep(0.3, 1.0, v));
+    c = mix(c, pc, pr * mix(0.98, 0.9, v));
     /* Licht strömt von der Linie in die Taste */
-    c += vCol * pr * 0.4 * exp(-vP.y / max(8.0, vS.y * 0.3)) + vec3(1.0) * fl * 0.35 * exp(-vP.y / 12.0);
+    c += sc * pr * 0.14 * exp(-vP.y / max(8.0, vS.y * 0.3)) + vec3(1.0) * fl * 0.3 * exp(-vP.y / 10.0);
   } else {
     /* Klavierlack: tiefes Schwarz, scharfer Glanzstreifen, Spiegelung der Linie oben */
     c = v < 0.7 ? mix(uB0, uB1, v / 0.7) : mix(uB1, uB2, (v - 0.7) / 0.3);
@@ -831,8 +831,9 @@ void main(){
   float core = exp(-x * x * 40.0), soft = exp(-x * x * 5.0);
   float fl = 0.85 + 0.15 * sin(uTime * 23.0 + vS.x) * sin(uTime * 7.0 + h * 9.0);
   float cw = smoothstep(0.3, 0.85, vCol.a);   /* Runde 11 (Prüfer r16: Fäden zwischen den Noten): der helle Kern gehört nur zum frischen Anschlag, danach bleibt eine weiche Säule */
-  float a = (core * 0.85 * cw + soft * 0.2) * pow(1.0 - h, 1.8) * vCol.a * fl;
-  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), core * 0.45) * a, 0.0);
+  core = exp(-x * x * 9.0);   /* Runde 22 (Prüfer r28: 3 pt breite Lichtnadel bis 100 pt hoch, wirkt wie ein Laserstrich; Referenz Thema 3: notenbreite weiche Säule): Kern breiter, kürzer und leiser */
+  float a = (core * 0.42 * cw * pow(1.0 - h, 2.2) + soft * 0.22) * pow(1.0 - h, 1.8) * vCol.a * fl;
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), core * 0.25) * a, 0.0);
 }`;
 /* ---------- Lichtstern an der Linie: 8 Strahlen und ein waagerechter Lichtstreif ---------- */
 const VERT_FLARE = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
@@ -1046,10 +1047,10 @@ function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   spawn(x, y, 0, 0, low ? 0.4 : 0.26, kw * (low ? 1.7 : 1.15) * k, 1, rgb, 0);
   spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
   /* Glutfunken steigen mit Auftrieb aus der Linie, 30 bis 120 px hoch, verglühen in 0,4 bis 1,2 s (Hoch alle, Mittel die Hälfte, Sparsam ein Viertel) */
-  const n = Math.round(22 * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));   /* Runde 7: Referenz 20 bis 60 Funken je Anschlag */
+  const n = Math.round(34 * (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1));   /* Runde 7: Referenz 20 bis 60 Funken je Anschlag */
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 1.9 : 1.5), sp = (60 + Math.random() * 110) * (low ? 0.7 : high ? 1.3 : 1) * (big ? 1.6 : 1);   /* Runde 21 (Prüfer r27, Referenz Thema 3: 4 bis 8 pt lange Funkenstriche fächern aus der Linie; App: runde Punkte schweben 20 bis 60 pt hoch): schneller, breiter gefächert, kürzer am Leben, als Strich */
-    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.3 + Math.random() * 0.55, (high ? 1.0 : 1.1 + Math.random() * 0.9) * sc, 0, rgb, -30);
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * (low ? 2.2 : 1.9), sp = (90 + Math.random() * 140) * (low ? 0.7 : high ? 1.3 : 1) * (big ? 1.6 : 1);   /* Runde 21 (Prüfer r27, Referenz Thema 3: 4 bis 8 pt lange Funkenstriche fächern aus der Linie; App: runde Punkte schweben 20 bis 60 pt hoch): schneller, breiter gefächert, kürzer am Leben, als Strich */
+    spawn(x + (Math.random() - 0.5) * kw * 0.5, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.5, (high ? 0.9 : 1.0 + Math.random() * 0.8) * sc, 0, rgb, -20);   /* Runde 22 (Prüfer r28, Referenz Thema 3: Fontäne aus vielen feinen Strichen bis etwa 60 pt hoch, weit gefächert): mehr, schneller, breiter */
   }
   /* Runde 7 (Video): ein Kranz feiner Funken sprüht seitlich aus dem Kontaktpunkt und fällt */
   if (lvl >= 2) for (let i = 0, m = lvl >= 3 ? 10 : 5; i < m; i++) { const a = -Math.PI / 2 + (i / (m - 1) - 0.5) * 2.6 + (Math.random() - 0.5) * 0.3, sp = 60 + Math.random() * 70;
