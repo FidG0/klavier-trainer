@@ -27,8 +27,12 @@ function leuchtWerkstoff(o, arm) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: !arm });
   m.toneMapped = false;
   const U = { uD: { value: new THREE.Color(o.dunkel) }, uM1: { value: new THREE.Color(o.f1) }, uM2: { value: new THREE.Color(o.f2) },
-    uR: { value: new THREE.Color(o.rand) }, uX: { value: new THREE.Vector2(o.x0, o.x1) } };
-  const RR = UEBER.R || [7.0, 2.4, 16.0, 8.5], KS = UEBER.K || [1.05, 2.1], HK = UEBER.H || [0.6, 0.55, 8.0, 0.85], WW = UEBER.W || [0.4, 0.1, 0.25];   /* Runde 27 (Prüfer r33: Hände in Einführung 1 matt, Sättigung/Helligkeit 0,57/0,81 und 0,60/0,78 gegen Referenz 0,66/0,91 und 0,78/0,94): Kern heller und satter; eigene Messung heller Handpixel danach links 0,64/0,94, rechts 0,63/0,91, rechts bleibt weniger satt als die Referenz */   /* Runde 26 (Prüfer r32: Hände in Einführung 1 milchig, Sättigung 0,50 gegen 0,68): satter, Lichtkante und Glanz weniger weiß */   /* Runde 21 (Prüfer r27: hellstes Prozent der Hände 210 und 198, Referenz 236 und 223, Lichtkante #FFF9CB links, #C6F9FF rechts): schärfere, hellere Lichtkante; gemessen 231 und 217 */   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
+    uR: { value: new THREE.Color(o.rand) }, uD2: { value: new THREE.Color(o.dunkel2 ?? o.dunkel) }, uX: { value: new THREE.Vector2(o.x0, o.x1) },
+    /* Runde 53: Glanzpunkte an Kuppen und Knöcheln (uG, Weltlage, wird nach dem Posieren gesetzt) und Spitzenfarbe uS */
+    uG: { value: Array.from({ length: 9 }, () => new THREE.Vector3(100, 100, 100)) }, uGP: { value: new THREE.Vector4(0, 0, 0.01, 0.01) },
+    uS: { value: new THREE.Color(o.spitze ?? o.f2) }, uSK: { value: 0 }, uHell: { value: o.hell ?? 1 } };   /* hell: Helligkeit je Hand */
+  m.userData.U = U;
+  const RR = UEBER.R || [7.0, 2.4, 16.0, 8.5], KS = UEBER.K || [1.05, 2.1], HK = UEBER.H || [0.6, 0.55, 8.0, 0.85], WW = UEBER.W || [0.4, 0.1, 0.25], VZ = UEBER.VZ || [0.84, 1.14];   /* Runde 27 (Prüfer r33: Hände in Einführung 1 matt, Sättigung/Helligkeit 0,57/0,81 und 0,60/0,78 gegen Referenz 0,66/0,91 und 0,78/0,94): Kern heller und satter; eigene Messung heller Handpixel danach links 0,64/0,94, rechts 0,63/0,91, rechts bleibt weniger satt als die Referenz */   /* Runde 26 (Prüfer r32: Hände in Einführung 1 milchig, Sättigung 0,50 gegen 0,68): satter, Lichtkante und Glanz weniger weiß */   /* Runde 21 (Prüfer r27: hellstes Prozent der Hände 210 und 198, Referenz 236 und 223, Lichtkante #FFF9CB links, #C6F9FF rechts): schärfere, hellere Lichtkante; gemessen 231 und 217 */   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n#define KB0 ' + KS[0].toFixed(3) + '\n#define KSAT ' + KS[1].toFixed(3) + '\n#define HK0 ' + HK[0].toFixed(3) + '\n#define HK1 ' + HK[1].toFixed(3) + '\n#define HK2 ' + HK[2].toFixed(3) + '\n#define HL0 ' + HK[3].toFixed(3) + '\n' + sh.fragmentShader;
@@ -37,7 +41,7 @@ function leuchtWerkstoff(o, arm) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uD, uM1, uM2, uR; uniform vec2 uX; varying float vArmY; varying vec3 vWP;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uD, uD2, uM1, uM2, uR; uniform vec2 uX; uniform vec3 uG[9]; uniform vec4 uGP; uniform vec3 uS; uniform float uSK, uHell; varying float vArmY; varying vec3 vWP;')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         {
           vec3 vd = normalize(vViewPosition);
@@ -45,12 +49,19 @@ function leuchtWerkstoff(o, arm) {
           float licht = clamp(dot(outgoingLight, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
           float t = clamp((vWP.x - uX.x) / (uX.y - uX.x), 0.0, 1.0);
           vec3 mitte = mix(uM1, uM2, t);
+          float glanz = 0.0, spitz = 0.0;
+          for (int i = 0; i < 9; i++) { vec3 dg = vWP - uG[i]; float q = dot(dg, dg); glanz += exp(-q / (uGP.z * uGP.z)); if (i < 5) spitz += exp(-q / (uGP.w * uGP.w)); }
+          glanz = min(glanz, 1.0); spitz = min(spitz, 1.0);
+          mitte = mix(mitte, uS, spitz * uSK);   /* Runde 53: zu Kuppen und Daumen hin in die Spitzenfarbe (links Pink) */
           float fz = smoothstep(0.11, -0.035, vWP.z);   /* 1 an den Kuppen (zur Klaviatur hin), 0 am Handgelenk */
-          vec3 kern = mix(uD, mitte, smoothstep(0.0, 0.45, licht)) * (KB0 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(0.84, 1.14, fz);
+          vec3 kern = mix(mix(uD, uD2, t), mitte, smoothstep(0.0, 0.45, licht)) * (KB0 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(${VZ[0].toFixed(3)}, ${VZ[1].toFixed(3)}, fz);   /* Runde 53: dunkel2 = Kernfarbe zur Daumenseite (links Magenta), VZ = Helligkeit Handgelenk/Kuppen */
           kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, KSAT), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 14.0) * ${WW[0].toFixed(3)});
           vec3 c = kern + rand * (pow(fr, RW0) * RK0 + pow(fr, RW1) * RK1);   /* Runde 19 (Prüfer r25: Hände in Einführung 1 etwa 30 % weicher als die Referenz): schmalerer Schein, hellere scharfe Lichtkante */
-          c += mix(mitte, vec3(1.0, 0.97, 0.92), ${WW[1].toFixed(3)}) * smoothstep(HL0, 1.3, licht) * HK0 + mix(mitte, vec3(1.0, 0.96, 0.9), ${WW[2].toFixed(3)}) * pow(fz, HK2) * HK1;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
+          vec3 hellF = mix(vec3(1.0, 0.96, 0.9), uR, ${(WW[3] ?? 0).toFixed(3)});   /* Runde 53: Glanz in Randfarbe (links Gold, rechts Cyan) statt weiß, damit hell nicht milchig wird */
+          c += mix(mitte, hellF, ${WW[1].toFixed(3)}) * smoothstep(HL0, 1.3, licht) * HK0 + mix(mitte, hellF, ${WW[2].toFixed(3)}) * pow(fz, HK2) * HK1;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
+          c += mix(mitte, vec3(1.0, 0.97, 0.94), uGP.y) * glanz * uGP.x;   /* Runde 53: fast weiße Glanzlichter an Kuppen und Knöcheln */
+          c *= uHell;
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, ' + (UEBER.AD ?? 0.55).toFixed(3) + ' * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(' + (UEBER.AF || [-0.05, 0.5])[0].toFixed(3) + ', ' + (UEBER.AF || [-0.05, 0.5])[1].toFixed(3) + ', vArmY);' : ''}
           gl_FragColor = vec4(c, a);
@@ -282,6 +293,19 @@ export async function haende(ebene) {
     return h.spitzen();
   };
   const tR = setz(hR, false), tL = setz(hL, true);
+  /* Runde 53 (agE, Rückmeldung: Hände pastellig statt glühend): Glanzpunkte an Kuppen und Knöcheln, Spitzenfarbe.
+     GL = [Glanzstärke, Weißanteil, Radius m, Radius Spitzenfarbe m, Stärke Spitzenfarbe, Knöchel an (1) oder aus (0)], SL/SR = Spitzenfarbe links/rechts */
+  if (UEBER.GL) {
+    const GL = UEBER.GL, wp = (h, n) => new THREE.Vector3().setFromMatrixPosition(h.B[n].matrixWorld);
+    for (const [h, sp, mat] of [[hR, UEBER.SR ?? 0x7fe8ff, mR], [hL, UEBER.SL ?? 0xff4fa0, mL]]) {
+      const U = mat.userData.U; if (!U) continue;
+      const kuppe = (a, b) => wp(h, a).lerp(wp(h, b), 0.55);
+      const pts = [kuppe('thumb-phalanx-distal', 'thumb-tip'), ...FINGER.map((f) => kuppe(`${f}-finger-phalanx-distal`, `${f}-finger-tip`)),
+        ...FINGER.map((f) => wp(h, `${f}-finger-phalanx-proximal`))];
+      pts.forEach((p, i) => { if (i < 5 || (GL[5] ?? 1)) U.uG.value[i].copy(p); });   /* GL[5] = 0: nur Kuppen, keine Knöchel */
+      U.uGP.value.set(GL[0], GL[1], GL[2], GL[3]); U.uSK.value = GL[4]; U.uS.value.set(sp);
+    }
+  }
   /* Runde 50 (agE): Unterarm als eigenes gerades Teil, schräg nach unten aus den Bildecken (Spezifikation 8.2),
      beginnt etwas im Handgelenk, damit keine Naht reißt. UA = { d:[x,y,z] Richtung (rechte Hand, links gespiegelt),
      l: Länge, ein: wie weit der Arm in der Hand beginnt, r: [Breite, Dicke] am Gelenk, rw: Aufweitung zum Ellbogen } */
@@ -351,19 +375,19 @@ export async function haende(ebene) {
     r.setRenderTarget(null); cam.layers.set(0); scene.overrideMaterial = null; scene.background = altBg; r.setClearColor(altC, altA);
     const kante = new ShaderPass({
       uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / PW, 1 / PH) },
-        near: { value: cam.near }, far: { value: cam.far }, fk: { value: new THREE.Vector4(FK[0], FK[1], FK[2], FK[3]) }, rad: { value: FK[4] }, unten: { value: FK[5] },
+        near: { value: cam.near }, far: { value: cam.far }, fk: { value: new THREE.Vector4(FK[0], FK[1], FK[2], FK[3]) }, rad: { value: FK[4] }, unten: { value: FK[5] }, weich: { value: FK[6] ?? 1.0 },
         fL: { value: new THREE.Color(UEBER.FKL ?? 0xffd27a) }, fR: { value: new THREE.Color(UEBER.FKR ?? 0x9ff2ff) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `#include <packing>
-        uniform sampler2D tDiffuse, tTiefe; uniform vec2 px; uniform float near, far, rad, unten; uniform vec4 fk; uniform vec3 fL, fR; varying vec2 vUv;
+        uniform sampler2D tDiffuse, tTiefe; uniform vec2 px; uniform float near, far, rad, unten, weich; uniform vec4 fk; uniform vec3 fL, fR; varying vec2 vUv;
         float vz(vec2 uv) { float d = unpackRGBAToDepth(texture2D(tTiefe, uv)); return d > 0.9999 ? -1000.0 : perspectiveDepthToViewZ(d, near, far); }
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
           float z0 = vz(vUv); float vi = 0.0, va = 0.0, hi = 0.0;
-          for (int i = 0; i < 12; i++) {
-            float a = float(i) * 0.5236; vec2 d = vec2(cos(a), sin(a)) * px;
-            for (int k = 1; k <= 4; k++) {
-              float w = 1.0 - (float(k) - 1.0) * 0.22; float z = vz(vUv + d * rad * float(k) / 4.0);
+          for (int i = 0; i < 16; i++) {
+            float a = float(i) * 0.3927; vec2 d = vec2(cos(a), sin(a)) * px;
+            for (int k = 1; k <= 8; k++) {
+              float w = pow(1.0 - (float(k) - 1.0) / 8.0, weich); float z = vz(vUv + d * rad * float(k) / 8.0);   /* Runde 53: weicher Lichtsaum statt Linie */
               if (z < -999.0) va = max(va, w);
               else { vi = max(vi, smoothstep(fk.w, fk.w * 3.0, z0 - z) * w); hi = max(hi, smoothstep(fk.w, fk.w * 3.0, z - z0) * w); }
             }
@@ -378,6 +402,30 @@ export async function haende(ebene) {
         }` });
     kante.uniforms.tTiefe.value = dRT.texture;   /* ShaderPass klont die Uniforms ohne Render-Target-Texturen */
     ctx3.comp.insertPass(kante, 1);
+    /* Runde 53 (agE, Rückmeldung: Hände pastellig und milchig): die neutrale Tonabbildung bleicht helle Töne aus.
+       Nach ihr werden nur die Hände (weiche Maske aus dem Tiefenbild) satter und kontrastreicher: Kern dunkler, Glanz heller.
+       FS = [Sättigung, Kontrast, Maskenradius in px, Drehpunkt des Kontrasts] */
+    if (UEBER.FS) {
+      const FS = UEBER.FS;
+      const farbe = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / PW, 1 / PH) }, fs: { value: new THREE.Vector4(FS[0], FS[1], FS[2] ?? 4, FS[3] ?? 0.5) } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `#include <packing>
+          uniform sampler2D tDiffuse, tTiefe; uniform vec2 px; uniform vec4 fs; varying vec2 vUv;
+          float hand(vec2 uv) { return unpackRGBAToDepth(texture2D(tTiefe, uv)) > 0.9999 ? 0.0 : 1.0; }
+          void main() {
+            vec4 c = texture2D(tDiffuse, vUv);
+            float m = hand(vUv) * 0.2;
+            for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; m += hand(vUv + vec2(cos(a), sin(a)) * px * fs.z) * 0.1; }
+            vec3 g = clamp(c.rgb, 0.0, 1.0); float l = dot(g, vec3(0.299, 0.587, 0.114));
+            vec3 n = mix(vec3(l), g, fs.x);
+            n = clamp((n - fs.w) * fs.y + fs.w, 0.0, 1.0);
+            c.rgb = mix(c.rgb, n, m);
+            gl_FragColor = c;
+          }` });
+      farbe.uniforms.tTiefe.value = dRT.texture;
+      ctx3.comp.addPass(farbe);
+    }
   }
   window.__szene = scene; window.__THREE = THREE;
   ctx3.comp.render();
