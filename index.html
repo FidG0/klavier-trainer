@@ -64,7 +64,7 @@
 #splash .sp-sub{font-size:17px;color:#E9E3F3}
 #splash.sp-out #spfx{opacity:0;transition:opacity .25s}
 #splash.sp-art .sp-aura{opacity:.35}#splash.sp-art #spfx{mix-blend-mode:screen}   /* Runde 25 (Prüfer r31: durchscheinender Sägezahnstreifen im Flammenband 595 bis 607 pt): die Lichtebene legte sich deckend über das Bild und färbte die weißglühende Flammenbasis orange (#FFFFFF wurde #F5A158); jetzt addiert sie nur Licht */
-#spbg{position:absolute;inset:0;background:url(start/splash.webp) center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}
+#spbg{position:absolute;inset:0;background:radial-gradient(42% 10% at 50% 3%,rgba(36,32,176,.7),rgba(30,26,150,.25) 55%,rgba(20,16,90,0)),radial-gradient(24% 5.5% at 50% 78.5%,rgba(255,206,170,.55),rgba(240,150,140,.18) 60%,rgba(200,120,160,0)),url(start/splash.webp) center bottom/cover no-repeat;   /* Runde 30 (Prüfer r36: im Startbild fehlen zwei Lichtflächen, oben Mitte Blau #17158F und warm über der Klaviaturmitte #B15442 bis #FCD3BA) */transition:opacity .3s;animation:spBgIn .5s ease-out both}
 @keyframes spBgIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 #splash.sp-out #spbg{opacity:0}
 #splash.sp-out .sp-notes{opacity:0!important;transition:opacity .12s!important}

@@ -338,8 +338,8 @@ vec3 scene(vec2 p){
     c += vec3(0.5, 0.15, 0.36) * lb * lb * 0.3 * uArtMix * pul; }
   /* Runde 23 (Prüfer r29, Referenz Thema 7: Mondnacht zu karg, im Bild glitzert der See unter dem Mond, Dunst liegt über dem Wasser; Teich ohne Glanzlichter, Wasser und Blätter matt): Mondbahn und Dunst, im Teich Glitzern und stille Ringe abseits der Linie */
   if (uFx > 0.5 && uArtMix > 0.005 && uScene > 0.5 && uScene < 1.5) { vec2 uv = artUV(p); float lk = smoothstep(0.64, 0.7, uv.y) * (1.0 - smoothstep(0.92, 0.99, uv.y)), hw = 0.035 + 0.06 * clamp((uv.y - 0.66) / 0.3, 0.0, 1.0), cx = exp(-pow((uv.x - 0.745) / hw, 2.0));
-    float gl = smoothstep(0.64, 0.88, noise(vec2(uv.x * 58.0, uv.y * 190.0 - t * 0.45))) * (0.65 + 0.35 * sin(t * 1.3 + uv.y * 70.0));   /* Runde 26 (Prüfer r32: Mondbahn aus harten waagerechten Strichen wirkt unruhig): kürzere, weichere Glanzpunkte, ruhiger */
-    c += vec3(0.78, 0.84, 1.0) * lk * uArtMix * (0.4 * gl * cx + 0.08 * cx);
+    vec2 gp = vec2(uv.x * 150.0, uv.y * 110.0), gi = floor(gp), gf = fract(gp) - 0.5; float gh = hash(gi + 17.0); float gl = smoothstep(0.34, 0.05, length((gf - (vec2(hash(gi + 3.0), hash(gi + 9.0)) - 0.5) * 0.4) * vec2(1.0, 1.5))) * step(0.78, gh) * pow(max(0.0, sin(t * (1.0 + gh * 2.2) + gh * 70.0)), 2.0) * 1.6;   /* Runde 30 (Prüfer r35: Mondbahn aus waagerechten Strichreihen, wirkt gerastert; Referenz Thema 7: senkrechte schimmernde Lichtsäule mit feinen Funkeln): kleine runde Funkel statt Striche, dazu eine weiche senkrechte Säule mit Schlieren */   /* Runde 26 (Prüfer r32: Mondbahn aus harten waagerechten Strichen wirkt unruhig): kürzere, weichere Glanzpunkte, ruhiger */
+    c += vec3(0.78, 0.84, 1.0) * lk * uArtMix * (0.5 * gl * cx + 0.12 * cx * (0.7 + 0.3 * noise(vec2(uv.x * 34.0, uv.y * 6.0 - t * 0.2))));
     float hz = smoothstep(0.58, 0.66, uv.y) * (1.0 - smoothstep(0.7, 0.8, uv.y)) * smoothstep(0.45, 0.7, fbm(vec2(uv.x * 4.0 - t * 0.025, uv.y * 14.0)));
     c += vec3(0.1, 0.1, 0.19) * hz * uArtMix; }
   if (uFx > 0.5 && uArtMix > 0.005 && uScene > 2.5 && uScene < 3.5) {
@@ -561,7 +561,7 @@ void main(){
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
-  if (uStyle > 0.5 && uStyle < 3.5) { bool th = uStyle > 2.5, gt = uStyle > 1.5 && uStyle < 2.5; float vg = th ? 0.5 * (1.0 - smoothstep(40.0, 110.0, yb)) : (gt ? 0.22 * exp(-max(0.0, yb - 4.0) / 22.0) : exp(-max(0.0, yb - 6.0) / 40.0)), hold = max(max(max(edge, rim * 0.8), mthr * 0.9), max(max(bot * (gt ? 0.3 : 1.0), vg), on * playZone)); float gm = th ? 0.6 : (gt ? 0.34 + 0.3 * exp(-max(0.0, yb - 6.0) / 22.0) : 0.72), gl1 = dot(g, vec3(0.3, 0.59, 0.11)); g = mix(max(vec3(0.0), gl1 + (g - gl1) * (th || gt ? 1.3 : 1.65)) * gm * (gt ? vec3(1.0, 0.66, 0.6) : vec3(1.0)), g, hold); alpha = mix(alpha * (th ? 0.8 : (gt ? 0.8 : 0.95)), alpha, hold); /* Runde 28 (Prüfer r34, eigene Messung bestätigt: Glut-Mitte bei 8/25/50 pt L 169/124/106 gegen Referenz Thema 3 116 bis 131/72 bis 87/33 bis 46; Mondnacht-Körper Sättigung 0,62 bis 0,66 gegen 0,82 bis 0,97): Glut nach oben auf etwa die Hälfte abgedunkelt, Mondnacht satter und weniger durchscheinend */ if (th) { float mc = max(max(g.r, g.g), g.b); g *= mix(0.74 / max(1.0, mc * 0.85), 1.0, on * playZone); } }   /* Runde 27b (eigene Messung mit festen Abständen nach dem Umbau: Teich-Grün bei 8/15/25 pt L 210/200/165 gegen Referenz Thema 4 L 130/110/85 bis Prüferwert 114 bis 140 bei 25 pt): ganzer Teich-Körper ein Viertel leiser, überhelle Stellen an der Unterkante weich begrenzt (sonst blieb Grün bei 255 hängen), beim Klingen voll */   /* Runde 27 (Prüfer r33, eigene Messung in festen Abständen: Teich bei 25 pt L 153 bis 169 gegen Referenz 114 bis 140, Mondnacht-Orange über dem blauen Grund braun #925A42 gegen #E86437, Glut siehe oben): Teich unten gedämpft und Verlauf erst ab 40 pt, Glut als dunkles Orangeglas mit hellem Rand und heller Unterkante wie Thema 3, Mondnacht deckender */   /* Runde 25 (Prüfer r31: Glasnoten zu hell und deckend, Teich Violett #9577D3 gegen Referenz Thema 4 #694F98 bis #7558A8, Grün #6CBE86 gegen #40593F, Mondnacht Blau #4F8EEF gegen Thema 6 #134EBC): Körper dunkler und durchscheinend, Rand, Unterkante und klingender Teil bleiben hell */   /* Runde 26 (Prüfer r32: Körper 60 pt über der Unterkante zu dunkel, Teich L 101 gegen Referenz L 130; eigene Messung Referenz Thema 4: unten L 120 bis 140, nach 50 bis 70 pt L 40): Abdunklung mit Verlauf, unten hell wie vorher, nach oben auslaufend */
+  if (uStyle > 0.5 && uStyle < 3.5) { bool th = uStyle > 2.5, gt = uStyle > 1.5 && uStyle < 2.5; float vg = th ? 0.5 * (1.0 - smoothstep(40.0, 110.0, yb)) : (gt ? 0.22 * exp(-max(0.0, yb - 4.0) / 22.0) : exp(-max(0.0, yb - 6.0) / 22.0)), eF = gt ? 0.4 + 0.6 * exp(-max(0.0, yb - 18.0) / 35.0) : 1.0, hold = max(max(max(edge * eF, rim * 0.8 * eF), mthr * 0.9), max(max(bot * (gt ? 0.3 : 1.0), vg), on * playZone)); float gm = th ? 0.6 : (gt ? 0.34 + 0.3 * exp(-max(0.0, yb - 6.0) / 22.0) : 0.72), gl1 = dot(g, vec3(0.3, 0.59, 0.11)); g = mix(max(vec3(0.0), gl1 + (g - gl1) * (th || gt ? 1.3 : 1.65)) * gm * (gt ? vec3(1.0, 0.66, 0.6) : vec3(1.0)), g, hold); alpha = mix(alpha * (th ? 0.8 : (gt ? 0.8 : 0.95)), alpha, hold); /* Runde 28 (Prüfer r34, eigene Messung bestätigt: Glut-Mitte bei 8/25/50 pt L 169/124/106 gegen Referenz Thema 3 116 bis 131/72 bis 87/33 bis 46; Mondnacht-Körper Sättigung 0,62 bis 0,66 gegen 0,82 bis 0,97): Glut nach oben auf etwa die Hälfte abgedunkelt, Mondnacht satter und weniger durchscheinend */ if (th) { float mc = max(max(g.r, g.g), g.b); g *= mix(0.74 / max(1.0, mc * 0.85), 1.0, on * playZone); } if (gt && col.g >= col.b * 1.2) g *= mix(mix(0.55, 0.7, exp(-max(0.0, yb - 8.0) / 30.0)), 1.0, max(on * playZone, max(edge, rim * 0.5) * eF)); }   /* Runde 30 (Prüfer r36: Glut-Orange bei 8/25/50 pt L 165 bis 173/89 bis 162/71 bis 85 gegen Referenz Thema 3 108 bis 119/57 bis 75/25 bis 47, Pink passte): nur der orange Körper leiser, Rand und klingender Teil bleiben hell; Mondnacht-Verlauf steiler (Prüfer: 166/163 ohne Verlauf gegen 149 bis 161/100 bis 125) */   /* Runde 27b (eigene Messung mit festen Abständen nach dem Umbau: Teich-Grün bei 8/15/25 pt L 210/200/165 gegen Referenz Thema 4 L 130/110/85 bis Prüferwert 114 bis 140 bei 25 pt): ganzer Teich-Körper ein Viertel leiser, überhelle Stellen an der Unterkante weich begrenzt (sonst blieb Grün bei 255 hängen), beim Klingen voll */   /* Runde 27 (Prüfer r33, eigene Messung in festen Abständen: Teich bei 25 pt L 153 bis 169 gegen Referenz 114 bis 140, Mondnacht-Orange über dem blauen Grund braun #925A42 gegen #E86437, Glut siehe oben): Teich unten gedämpft und Verlauf erst ab 40 pt, Glut als dunkles Orangeglas mit hellem Rand und heller Unterkante wie Thema 3, Mondnacht deckender */   /* Runde 25 (Prüfer r31: Glasnoten zu hell und deckend, Teich Violett #9577D3 gegen Referenz Thema 4 #694F98 bis #7558A8, Grün #6CBE86 gegen #40593F, Mondnacht Blau #4F8EEF gegen Thema 6 #134EBC): Körper dunkler und durchscheinend, Rand, Unterkante und klingender Teil bleiben hell */   /* Runde 26 (Prüfer r32: Körper 60 pt über der Unterkante zu dunkel, Teich L 101 gegen Referenz L 130; eigene Messung Referenz Thema 4: unten L 120 bis 140, nach 50 bis 70 pt L 40): Abdunklung mit Verlauf, unten hell wie vorher, nach oben auslaufend */
   float ftk = max(ft, on * 0.85);   /* klingend leuchtet die ganze Note */
   if (uStyle > 3.5) { float kq = smoothstep(0.42, 1.0, ftk); g *= mix(0.8, 1.0, kq); float kmc = max(max(g.r, g.g), g.b); g *= mix(0.8 / max(1.0, kmc * 0.85), 1.0, max(kseam * 0.6, on * playZone));   /* Runde 28: Kristall-Körper weich begrenzt und leiser, Nähte und Klingen bleiben hell (die dunkleren Flächen allein senkten den Median kaum, weil die Farbe über 1 lag) */ alpha *= mix(0.9, 1.0, kq); }   /* Runde 21 (Prüfer r27: oben #643928 bis #72412E, Referenz #8A4935 bis #A8573F): Kristall oben heller */ else { g *= mix(0.82, 1.0, ftk); alpha *= mix(0.3, 1.0, ftk); float gl0 = dot(g, vec3(0.3, 0.59, 0.11)); g = max(vec3(0.0), gl0 + (g - gl0) * mix(1.3, 1.0, ftk)); }   /* Runde 20 (Prüfer r26: Kristall oben #351F1F, Regel nie unter 50 % verletzt, weil Farbe und Deckkraft doppelt abgesenkt wurden; Teich und Mondnacht oben grau, Sättigung 0,22): Kristall oben jetzt etwa halb so hell wie unten; die anderen Themen blenden oben über die Deckkraft aus und behalten ihre Farbe */   /* Runde 19: Kristall oben durchscheinend wie Referenz Thema 5; Prüfer r25: lange Mondnacht-Noten oben bräunlich #794D3C, wirken nicht wie Glas: oben mehr Durchsicht statt dunkler Farbe */
   if (ft < 0.999) g = mix(g, mix(col, vec3(1.0), 0.55), exp(-yb / 3.5) * 0.45 * (1.0 - on));   /* heller Kern 6 bis 8 pt an der Unterkante, dort steht der Name im Bild */
@@ -627,7 +627,7 @@ void main(){
   float inside = 1.0 - smoothstep(-0.6, 0.6, d);
   float ring = (1.0 - inside) * (1.0 - smoothstep(0.55, 1.35, d));   /* Runde 15: Ring knapp 1 pt, damit zwischen Nachbarn 2 pt Luft bleiben */   /* Runde 10 (Prüfer r15): dunkler Ring, das helle Plättchen verschwand sonst im weißen Anschlagblitz */
   float glow = exp(-max(d - 1.0, 0.0) / 1.3) * (1.0 - inside) * (1.0 - ring) * (1.0 - smoothstep(1.8, 2.9, d));   /* Runde 6 (Prüfer): Schein läuft vor dem Rand aus, kein rechteckiger Hof */
-  vec3 fill = mix(vec3(1.0), vCol.rgb, 0.12 + 0.18 * smoothstep(-b.y, b.y, c.y));
+  vec3 fill = mix(vec3(1.0, 0.99, 0.965), vCol.rgb, 0.04 + 0.08 * smoothstep(-b.y, b.y, c.y));   /* Runde 30 (Prüfer r36: Plättchen gräulich #EAE0E0, Referenz #FDFBF6): fast weiß, nur ein Hauch Tonfarbe */
   float aI = inside, aR = ring * 0.78, aG = glow * 0.5;
   vec3 rgb = fill * aI + mix(vCol.rgb, vec3(0.02, 0.01, 0.04), 0.84) * aR + vCol.rgb * aG;
   gl_FragColor = vec4(rgb * vCol.a, (aI + aR + aG) * vCol.a);
@@ -725,14 +725,14 @@ void main(){
     boost += w; bc += uActCol[j] * w;
     bn += exp(-pow(dx / max(1.0, uAct[j].y * 0.5), 2.0)) * uAct[j].z;   /* Runde 15: schmale Glut nur über der eigenen Taste (die breite Glocke verschmolz benachbarte Töne zum Band) */
     if (uScene > 2.5 && uScene < 3.5) {   /* Teich: flache Ringe laufen auf der Linie nach außen */
-      float kwj = uAct[j].y / 1.6; vec2 q = vec2(vP.x - uAct[j].x, (vP.y - ylc) * 2.3); float lq = length(q);
-      for (int k = 0; k < 3; k++) { float ph = fract(uTime * 0.5 + float(k) / 3.0 + float(j) * 0.13), rr = kwj * (0.7 + 3.2 * ph);
+      float kwj = uAct[j].y / 1.6; vec2 q = vec2(vP.x - uAct[j].x, (vP.y - ylc) * 4.0); float lq = length(q);   /* Runde 30 (Prüfer r36: Ringe 65 bis 70 x 27 pt, überlagern sich zum Gitter; Referenz Thema 4 flache Ellipsen etwa 55 x 13 pt): flacher und kleiner */
+      for (int k = 0; k < 3; k++) { float ph = fract(uTime * 0.5 + float(k) / 3.0 + float(j) * 0.13), rr = kwj * (0.6 + 2.4 * ph);
         float rg = exp(-pow((lq - rr) / 1.6, 2.0)) * (1.0 - ph) * 1.3; rings += rg; rc += uActCol[j] * rg; }
     }
     /* Lichtwelle: läuft in 0,5 s nach beiden Seiten und verblasst */
     float age = uAct[j].w;
     /* Runde 8 (Prüfer r12, Video): beim Anschlag ein weißer Block in Notenbreite auf der Linie, etwa 0,25 s */
-    if (age < 0.3) { float kwb = uAct[j].y / (1.0 + 0.4 * clamp(1.0 - age / 0.45, 0.0, 1.0)) * (glut ? 0.9 : 1.0);   /* Runde 29 (Prüfer r35: heller Kern 7,5 bis 8 pt bei 13 pt Note, Video 14 bis 17 pt): Kern fast notenbreit, bleibt warmweiß und kurz */   /* Runde 26 (Prüfer r32: Glut-Trefferkern zu breit und reinweiß, Referenz Thema 3 etwa 22 pt warmweiß 255/255/220) */ blk += (1.0 - smoothstep(kwb * 0.42, kwb * 0.56, dx)) * (1.0 - smoothstep(0.12, 0.3, age)); }
+    if (age < 0.3) { float kwb = uAct[j].y / (1.2 + clamp(1.0 - age / 0.45, 0.0, 1.0)) * (glut ? 0.78 : 1.0);   /* Runde 30 (Prüfer r36: der in Runde 29 verbreiterte Kern war 3 pt über der Linie 22,5 bis 34 pt breit, Referenz 6 bis 14 pt; vorher 12,5 bis 17,5): zurück auf die Breite von Runde 26; Prüfer r35 hatte 6 pt über der Linie gemessen, wo der Kern schon schmaler ist */   /* Runde 26 (Prüfer r32: Glut-Trefferkern zu breit und reinweiß, Referenz Thema 3 etwa 22 pt warmweiß 255/255/220) */ blk += (1.0 - smoothstep(kwb * 0.42, kwb * 0.56, dx)) * (1.0 - smoothstep(0.12, 0.3, age)); }
     if (age < 0.5) { float wp = age * vS.x * 0.35, ww = exp(-pow((dx - wp) / (6.0 + age * 30.0), 2.0)) * (1.0 - age / 0.5); wave += ww; wc += uActCol[j] * ww; }
   }
   /* Lichtwelle über die ganze Linie, wenn ein Teil geschafft ist */
@@ -792,7 +792,7 @@ void main(){
 /* ---------- Energieschleier: weiche Bänder steigen aus der gespielten Taste, verdrehen sich und lösen sich auf ---------- */
 const VERT_VEIL = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_VEIL = `
-uniform float uTime;
+uniform float uTime, uGain;
 varying vec2 vP; varying vec2 vS; varying vec3 vCol; varying vec4 vInfo;   /* Alter, Zufall, Stärke, hält */
 ${NOISE}
 void main(){
@@ -810,7 +810,7 @@ void main(){
     acc += exp(-pow((x - sway) / (wdt * (0.35 + 0.65 * tw)), 2.0)) * (0.5 + 0.5 * tw) * (1.0 - fk * 0.22);
   }
   float fade = (1.0 - smoothstep(0.35, 1.0, h / max(0.01, grow))) * smoothstep(0.0, 0.06, h + 0.02);
-  float a = acc * fade * st * 0.34 * (1.0 - smoothstep(0.72, 1.0, abs(x)));   /* Runde 8: seitlich weich auslaufen, sonst harte Kante am Rand der Fläche */
+  float a = acc * fade * st * 0.34 * uGain * (1.0 - smoothstep(0.72, 1.0, abs(x)));   /* Runde 8: seitlich weich auslaufen, sonst harte Kante am Rand der Fläche */
   gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.18) * a, 0.0);
 }`;
 
@@ -937,7 +937,7 @@ function init(canvas) {
   M.bg.mesh.material.transparent = false;
 
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
-  layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.2, null, { blending: AdditiveBlending });
+  layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
   layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 } }, 2);
   const gm = new ShaderMaterial({ vertexShader: VERT_NOTE, fragmentShader: FRAG_NOTE, uniforms: M.note.u, defines: { GLOW: 1 }, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   gm.premultipliedAlpha = true;   /* Runde 6: ohne das wurde der Schein mit Deckkraft 0 addiert und war unsichtbar */
@@ -1167,7 +1167,7 @@ function end(P) {
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
-  M.veil.u.uTime.value = P.time; upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
+  M.veil.u.uTime.value = P.time; M.veil.u.uGain.value = (curStyle > 0.5 && curStyle < 1.5) || curStyle > 3.5 ? 1.8 : 1.0;   /* Runde 30 (Prüfer r36: in Mondnacht und Kristall nach Anschlägen keine Energieschleier zu sehen, Spezifikation 7.5): auf den dunklen blauen Bühnen kräftiger */ upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
   c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]);
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
