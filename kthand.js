@@ -466,7 +466,7 @@ function drawRef0(c, M, N, pose, O) {
       if (sx3 * fa.n[0] + sy3 * fa.n[1] > 0.8) { rv = Math.max(8, halfW(fa.f, sa) * 1.9); Va = [(a0[0] + a1[0]) / 2 - fa.u[0] * rv * 0.3, (a0[1] + a1[1]) / 2 - fa.u[1] * rv * 0.3]; break; }
     }
     if (!Va) continue;
-    var wv = M.createRadialGradient(Va[0], Va[1], 0.5, Va[0], Va[1], rv); wv.addColorStop(0, 'rgba(71,33,20,0.7)'); wv.addColorStop(0.45, 'rgba(71,33,20,0.26)'); wv.addColorStop(1, 'rgba(71,33,20,0)');
+    var wv = M.createRadialGradient(Va[0], Va[1], 0.5, Va[0], Va[1], rv); wv.addColorStop(0, 'rgba(96,46,26,0.3)'); wv.addColorStop(0.45, 'rgba(96,46,26,0.11)');   /* Runde 48 (Prüfer r54: Mulden wirken als dunkle Flecken, L 100 neben Haut 155 bis 160): weniger als halb so stark, Ziel etwa L 130 */ wv.addColorStop(1, 'rgba(71,33,20,0)');
     M.fillStyle = wv; M.fillRect(Va[0] - rv, Va[1] - rv, rv * 2, rv * 2);
   }
   for (i = 0; i < 5; i++) {
