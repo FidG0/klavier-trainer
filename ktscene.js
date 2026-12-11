@@ -52,8 +52,8 @@
         var c = kind === 0 ? (p.h < 0.5 ? '255,170,90' : '120,190,255') : (p.h < 0.6 ? '200,160,255' : '255,200,140');
         var gr = g.createRadialGradient(x, y, 0, x, y, p.s * 3); gr.addColorStop(0, 'rgba(' + c + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x - p.s * 3, y - p.s * 3, p.s * 6, p.s * 6); });
       if (kind === 0) { /* weiche Lichtschleier über den Händen */
-        for (var k = 0; k < 3; k++) { var xx = W * (0.25 + k * 0.25) + Math.sin(t * 0.7 + k) * 18, vg = g.createLinearGradient(0, H * 0.2, 0, H * 0.75); var cc = k === 0 ? '255,140,60' : k === 1 ? '180,120,255' : '80,170,255';
-          vg.addColorStop(0, 'rgba(' + cc + ',0)'); vg.addColorStop(0.7, 'rgba(' + cc + ',' + (0.1 + 0.06 * Math.sin(t * 1.3 + k)) + ')'); vg.addColorStop(1, 'rgba(' + cc + ',0)'); g.fillStyle = vg; g.beginPath(); g.ellipse(xx, H * 0.5, W * 0.08, H * 0.28, Math.sin(t * 0.5 + k) * 0.15, 0, 7); g.fill(); } }
+        for (var k = 0; k < 3; k++) { var xx = W * (0.25 + k * 0.25) + Math.sin(t * 0.7 + k) * 18, vg = g.createLinearGradient(0, H * 0.12, 0, H * 0.55); var cc = k === 0 ? '255,140,60' : k === 1 ? '180,120,255' : '80,170,255';
+          vg.addColorStop(0, 'rgba(' + cc + ',0)'); vg.addColorStop(0.6, 'rgba(' + cc + ',' + (0.055 + 0.03 * Math.sin(t * 1.3 + k)) + ')'); vg.addColorStop(1, 'rgba(' + cc + ',0)'); g.fillStyle = vg; g.beginPath(); g.ellipse(xx, H * 0.34, W * 0.08, H * 0.22, Math.sin(t * 0.5 + k) * 0.15, 0, 7); g.fill(); } }   /* Runde 26 (Prüfer r32: Hände auf Einführung 1 milchig, Sättigung rechts 0,50 gegen 0,68 im Bild): Schleier über den Noten statt über den Händen, halb so stark */
       g.globalCompositeOperation = 'source-over'; raf = requestAnimationFrame(frame);
     }
     return { start: function () { if (on || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return; init(); on = true; t0 = performance.now(); raf = requestAnimationFrame(frame); }, stop: function () { on = false; cancelAnimationFrame(raf); } };
