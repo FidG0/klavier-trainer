@@ -27,10 +27,10 @@ function leuchtWerkstoff(o, arm) {
   m.toneMapped = false;
   const U = { uD: { value: new THREE.Color(o.dunkel) }, uM1: { value: new THREE.Color(o.f1) }, uM2: { value: new THREE.Color(o.f2) },
     uR: { value: new THREE.Color(o.rand) }, uX: { value: new THREE.Vector2(o.x0, o.x1) } };
-  const RR = UEBER.R || [7.0, 2.4, 16.0, 8.5], KS = UEBER.K || [0.86, 1.12];   /* Runde 21 (Prüfer r27: hellstes Prozent der Hände 210 und 198, Referenz 236 und 223, Lichtkante #FFF9CB links, #C6F9FF rechts): schärfere, hellere Lichtkante; gemessen 231 und 217 */   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
+  const RR = UEBER.R || [7.0, 2.4, 16.0, 8.5], KS = UEBER.K || [0.86, 1.3], HK = UEBER.H || [0.6, 0.55, 8.0, 0.85];   /* Runde 21 (Prüfer r27: hellstes Prozent der Hände 210 und 198, Referenz 236 und 223, Lichtkante #FFF9CB links, #C6F9FF rechts): schärfere, hellere Lichtkante; gemessen 231 und 217 */   /* Runde 20 (Prüfer r26: Hände in Einführung 1 lachsrot und violett, hellste Stellen #D47867 und #7067D8, Referenz golden #FEDB76 und himmelblau #64B6FE; Entscheidung: hellere Hände bei gleicher Sättigung): links goldener, rechts himmelblau, heller, weniger übersättigt, kräftigere Lichtkante */
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n#define KB0 ' + KS[0].toFixed(3) + '\n#define KSAT ' + KS[1].toFixed(3) + '\n' + sh.fragmentShader;
+    sh.fragmentShader = '#define RW0 ' + RR[0].toFixed(2) + '\n#define RK0 ' + RR[1].toFixed(2) + '\n#define RW1 ' + RR[2].toFixed(2) + '\n#define RK1 ' + RR[3].toFixed(2) + '\n#define KB0 ' + KS[0].toFixed(3) + '\n#define KSAT ' + KS[1].toFixed(3) + '\n#define HK0 ' + HK[0].toFixed(3) + '\n#define HK1 ' + HK[1].toFixed(3) + '\n#define HK2 ' + HK[2].toFixed(3) + '\n#define HL0 ' + HK[3].toFixed(3) + '\n' + sh.fragmentShader;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vArmY; varying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;')
@@ -49,7 +49,7 @@ function leuchtWerkstoff(o, arm) {
           kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, KSAT), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 14.0) * 0.8);
           vec3 c = kern + rand * (pow(fr, RW0) * RK0 + pow(fr, RW1) * RK1);   /* Runde 19 (Prüfer r25: Hände in Einführung 1 etwa 30 % weicher als die Referenz): schmalerer Schein, hellere scharfe Lichtkante */
-          c += mix(mitte, vec3(1.0, 0.97, 0.92), 0.3) * smoothstep(0.85, 1.3, licht) * 0.6 + mix(mitte, vec3(1.0, 0.96, 0.9), 0.5) * pow(fz, 8.0) * 0.55;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
+          c += mix(mitte, vec3(1.0, 0.97, 0.92), 0.3) * smoothstep(HL0, 1.3, licht) * HK0 + mix(mitte, vec3(1.0, 0.96, 0.9), 0.5) * pow(fz, HK2) * HK1;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           float a = 1.0;
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
           gl_FragColor = vec4(c, a);
@@ -257,8 +257,8 @@ export async function haende(ebene) {
   /* Hände */
   const [sr, sl] = await Promise.all([laden('hand3d.glb'), laden('hand3d.glb')]);
   const ROH = /roh/.test(location.search);
-  const FL = Object.assign({ dunkel: 0xa85a36, f1: 0xffc254, f2: 0xffa070, rand: 0xfff9cb, x0: -0.2, x1: -0.02 }, UEBER.FL || {});
-  const FR = Object.assign({ dunkel: 0x26409a, f1: 0x3cb4ff, f2: 0x4a90ff, rand: 0xc6f9ff, x0: 0.2, x1: 0.02 }, UEBER.FR || {});
+  const FL = Object.assign({ dunkel: 0x9a3f1c, f1: 0xff9a3a, f2: 0xff6f7a, rand: 0xfff9cb, x0: -0.2, x1: -0.02 }, UEBER.FL || {});
+  const FR = Object.assign({ dunkel: 0x1c3290, f1: 0x2f8cff, f2: 0x3fb8ff, rand: 0xc6f9ff, x0: 0.2, x1: 0.02 }, UEBER.FR || {});
   const mR = ROH ? new THREE.MeshStandardMaterial({ color: 0x8899bb, side: THREE.DoubleSide }) : leuchtWerkstoff(FR);
   const mL = ROH ? new THREE.MeshStandardMaterial({ color: 0xbb9977, side: THREE.DoubleSide }) : leuchtWerkstoff(FL);
   const aR = ROH ? mR : leuchtWerkstoff(FR, true);
@@ -285,7 +285,7 @@ export async function haende(ebene) {
   const unter = (p) => kb.tasten.filter((t) => !t.schwarz).reduce((a, t) => (Math.abs(t.x - p.x) < Math.abs(a.x - p.x) ? t : a));
   const getroffen = new Set();
   /* nur die angeschlagenen Tasten glühen in der Handfarbe (dunkle Grundfarbe, starkes Eigenleuchten) */
-  const glueh = (t, f) => { const m = t.m.material.clone(); m.color = new THREE.Color(f).multiplyScalar(0.2); m.emissive = new THREE.Color(f); m.emissiveIntensity = 0.55; t.m.material = m; t.m.position.y -= 0.003; };
+  const glueh = (t, f) => { const m = t.m.material.clone(); m.color = new THREE.Color(f).multiplyScalar(0.2); m.emissive = new THREE.Color(f); m.emissiveIntensity = UEBER.G || 1.4; t.m.material = m; t.m.position.y -= 0.003; };
   /* angeschlagen: Daumen, Mittelfinger, kleiner Finger (ein Dreiklang je Hand) */
   [0, 2, 4].forEach((i) => { const t = unter(tR[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0x4f6bff); } });
   [0, 2, 4].forEach((i) => { const t = unter(tL[i]); if (!getroffen.has(t)) { getroffen.add(t); glueh(t, 0xff7a2f); } });
@@ -300,8 +300,8 @@ export async function haende(ebene) {
   /* keine Lichtflächen mehr auf den Tasten */
 
   /* Fingerkuppen glühen: weiche Lichtpunkte an den Kuppen */
-  const pt = punktTextur();
-  const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(1.4), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })); sp.scale.set(g, g, 1); sp.position.copy(p); scene.add(sp); };
+  const pt = punktTextur(), KP = UEBER.KP || [2.0, 1.1];   /* Runde 24 (Prüfer r30: Einführung 1 matt; eigene Messung: Hände Sättigung 0,63, Referenz 0,73; heller machen bleichte sie nur aus, Fassungen mit 5 bis 6 % hellen Punkten wurden milchig): Hände satter, links Orange zu Rosa, rechts Blau zu Türkis wie im Referenzbild, Kuppen und angeschlagene Tasten leuchten stärker */
+  const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(KP[0]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })); sp.scale.set(g * KP[1], g * KP[1], 1); sp.position.copy(p); scene.add(sp); };
   tL.forEach((p, i) => kuppe(p, i ? 0xff8fd0 : 0xffd0f0, i ? 0.03 : 0.034));
   tR.forEach((p, i) => kuppe(p, i ? 0x8fd8ff : 0xc0f4ff, i ? 0.03 : 0.034));
 
