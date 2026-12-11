@@ -2165,19 +2165,33 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     /* Runde 52 (Prüfer r58: Geisterhand als Linienknäuel, doppelte Kontur etwa 1 pt auf Elfenbein, die Umrisse kreuzen sich, die Gelenklinien kringeln sich;
        Vorschlag Tönung 25 bis 30 % plus eine Kontur, Gelenk weglassen): getönte Fläche 28 % in Handfarbe, eine einzige Kontur in tiefer Handfarbe (etwa 2 pt),
        ab der Mittelhand zum Handgelenk weich ausgeblendet, ruhig ohne Pulsieren. Ersetzt den doppelten Umriss mit Atmen aus Runde 51 */
-    var gx = h.xG, GW = h.cG.width, GH = h.cG.height, rr = Math.max(2, kw * 0.08 * dpr), DIR = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+    /* Runde 53 (Prüfer: Fläche nicht erkennbar, innen #E8B5BD gegen daneben #E4BAC1; die Umrisse wirken als Linienzeichnung): Tönung 40 % in etwas tieferer Handfarbe,
+       Kontur ruhig und etwas schmaler. Die Geisterhand entsteht auf einer eigenen Bildschirmfläche; dort wird die schon gezeichnete andere echte Hand ausgestanzt,
+       so liegt keine Linie über einer echten Hand (die eigene echte Hand kommt ohnehin danach und deckt) */
+    var gx = h.xG, GW = h.cG.width, GH = h.cG.height, rr = Math.max(2, kw * 0.065 * dpr), DIR = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
     var sx2 = h.xS; sx2.setTransform(1, 0, 0, 1, 0, 0); sx2.globalCompositeOperation = 'source-over'; sx2.clearRect(0, 0, h.cS.width, h.cS.height); sx2.drawImage(h.cB, 0, 0);
-    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + col.map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
+    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [0, 0, 0], 0.18).map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
     gx.setTransform(1, 0, 0, 1, 0, 0); gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.clearRect(0, 0, GW, GH);
     DIR.forEach(function (d) { gx.drawImage(h.cB, d[0] * rr, d[1] * rr); });
     gx.globalCompositeOperation = 'source-in'; gx.fillStyle = 'rgb(' + mixc(col, [0, 0, 0], 0.3).map(Math.round).join(',') + ')'; gx.fillRect(0, 0, GW, GH);
     gx.globalCompositeOperation = 'destination-out'; gx.drawImage(h.cB, 0, 0);   /* nur der Ring außen um die Handform */
-    gx.globalCompositeOperation = 'destination-over'; gx.globalAlpha = 0.28; gx.drawImage(h.cS, 0, 0); gx.globalAlpha = 1;   /* Tönung unter der Kontur */
+    gx.globalCompositeOperation = 'destination-over'; gx.globalAlpha = 0.4; gx.drawImage(h.cS, 0, 0); gx.globalAlpha = 1;   /* Tönung unter der Kontur */
     var gya = (280 + 45) * U * dpr, gyb = (420 + 45) * U * dpr, gfd = gx.createLinearGradient(0, gya, 0, gyb);   /* Fotopunkte: Mittelhand 280 bis kurz über dem Handgelenk 420 */
     gfd.addColorStop(0, 'rgba(0,0,0,1)'); gfd.addColorStop(1, 'rgba(0,0,0,0)');
     gx.globalCompositeOperation = 'destination-in'; gx.fillStyle = gfd; gx.fillRect(0, 0, GW, GH); gx.globalCompositeOperation = 'source-over';
-    cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
-    cx.globalAlpha = Math.min(1, alpha * gh.a); cx.drawImage(h.cG, ox, oy, cw, ch); cx.restore();
+    var cvs = cx.canvas;
+    if (!h.cX || h.cX.width !== cvs.width || h.cX.height !== cvs.height) { h.cX = document.createElement('canvas'); h.cX.width = cvs.width; h.cX.height = cvs.height; h.xX = h.cX.getContext('2d'); }
+    var tq2 = h.xX; tq2.setTransform(1, 0, 0, 1, 0, 0); tq2.globalCompositeOperation = 'source-over'; tq2.globalAlpha = 1; tq2.clearRect(0, 0, cvs.width, cvs.height);
+    tq2.setTransform(cx.getTransform()); tq2.save(); tq2.beginPath(); tq2.rect(0, 0, W, keyBot + kw * 0.6); tq2.clip(); tq2.translate(HXU(gh.X, hk), y0s); tq2.scale(sd, 1); tq2.rotate(-HAND.a0);
+    tq2.drawImage(h.cG, ox, oy, cw, ch); tq2.restore();
+    var hk2 = hk === 'L' ? 'R' : 'L', h2 = hands[hk2];
+    if (hk === 'R' && (S.focus === 'B' || S.focus === hk2) && h2 && h2.cB && h2.X != null) {   /* die linke echte Hand ist in diesem Bild schon gezeichnet */
+      tq2.save(); tq2.globalCompositeOperation = 'destination-out'; tq2.translate(HXU(h2.X, hk2), y0s); tq2.scale(-sd, 1); tq2.rotate(-((h2.a || 0) + HAND.a0));
+      var cw2 = h2.cB.width / dpr, ch2 = h2.cB.height / dpr, od = kw * 0.06;
+      [[0, 0], [od, 0], [-od, 0], [0, od], [0, -od]].forEach(function (d) { tq2.drawImage(h2.cB, ox + d[0], oy + d[1], cw2, ch2); });
+      tq2.restore();
+    }
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = Math.min(1, alpha * gh.a); cx.drawImage(h.cX, 0, 0); cx.restore();
   }
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
