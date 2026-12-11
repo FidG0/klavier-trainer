@@ -413,6 +413,8 @@ function drawRef0(c, M, N, pose, O) {
   var P = O.pal, ow = O.ow, order = [0, 4, 3, 2, 1], i, j, dev = c.getTransform(), CW = c.canvas.width, CH = c.canvas.height, BIG = CW + CH + 400;
   /* Licht von links auf dem Bildschirm: bei der rechten Hand ist das die Daumenseite, bei der gespiegelten linken die Kleinfingerseite */
   var Ls = O.mir ? 1 : -1;   /* Richtung zur Lichtseite in Fotokoordinaten (x) */
+  /* Runde 49 (Prüfer r55: Handrücken Spanne P5 bis P95 links etwa 50, rechts etwa 39, eigene Messung ohne Randsaum; Spielhand-Referenzen 63 und 72, Thema 5 83, Thema 3 113): tiefer Schattenton (Hautfarbe dunkler und satter, nicht grau) und heller Glanzton für Licht- und Schattenseite */
+  var dk = [P.shade[0] * 0.9, P.shade[1] * 0.7, P.shade[2] * 0.58], hi = mixc(P.light, [255, 246, 232], 0.4);
   var shapes = function (x, fn) { order.forEach(function (q) { fingerPath(x, bs[q]); fn(); }); x.beginPath(); spline(x, G.palm, true); x.closePath(); fn(); webPath(x, G.web); fn(); };
   /* 1) Haut auf M: eine Fläche ohne Nähte, dann Verläufe nur auf der Haut */
   M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-over'; M.clearRect(0, 0, CW, CH); M.restore();
@@ -423,15 +425,20 @@ function drawRef0(c, M, N, pose, O) {
   M.globalCompositeOperation = 'source-atop';
   /* waagerecht: Lichtseite heller, Gegenseite dunkler (etwa 3 Tastenbreiten Übergang) */
   var xl = Ls > 0 ? 400 : 70, xr = Ls > 0 ? 70 : 400, gh = M.createLinearGradient(xl, 0, xr, 0);
-  gh.addColorStop(0, rgbi(P.light, 0.6)); gh.addColorStop(0.35, rgbi(P.light, 0.08)); gh.addColorStop(0.62, rgbi(P.shade, 0)); gh.addColorStop(1, rgbi(P.shade, 0.62));   /* Runde 49 (Prüfer r55: Handrücken Spanne P5 bis P95 44 bis 47, Referenz Thema 5 83, Thema 3 113): Licht- und Schattenseite kräftiger */
+  gh.addColorStop(0, rgbi(hi, 0.6)); gh.addColorStop(0.35, rgbi(P.light, 0.08)); gh.addColorStop(0.62, rgbi(P.shade, 0)); gh.addColorStop(1, rgbi(P.shade, 0.62));   /* Runde 49 (Prüfer r55: Handrücken Spanne P5 bis P95 44 bis 47, Referenz Thema 5 83, Thema 3 113): Licht- und Schattenseite kräftiger */
   M.fillStyle = gh; M.fillRect(-200, -100, 800, 700);
   /* Handrücken leicht gewölbt: in der Mitte etwas heller */
-  var rb = M.createRadialGradient(262 + Ls * 18, 318, 8, 258, 330, 150); rb.addColorStop(0, rgbi(P.light, 0.22)); rb.addColorStop(0.7, rgbi(P.light, 0)); rb.addColorStop(1, rgbi(P.shade, 0.12));
+  var rb = M.createRadialGradient(262 + Ls * 18, 318, 8, 258, 330, 150); rb.addColorStop(0, rgbi(hi, 0.3));   /* Runde 49: Mittelhand stärker gewölbt */ rb.addColorStop(0.7, rgbi(P.light, 0)); rb.addColorStop(1, rgbi(P.shade, 0.12));
   M.fillStyle = rb; M.fillRect(60, 150, 400, 360);
   /* Runde 32: zweite Toon-Stufe wie im Referenzbild Thema 5: harte Schattenfläche auf der Gegenseite des Handrückens, Kante schräg vom Mittelknöchel zum Handgelenk; dazu angedeutete Sehnen */
   var sdx = -Ls, Tt = [262 + sdx * 6, 196], Tb = [262 + sdx * 44, 482];
   M.beginPath(); M.moveTo(Tt[0], Tt[1]); M.lineTo(Tb[0], Tb[1]); M.lineTo(Tb[0] + sdx * 420, Tb[1]); M.lineTo(Tt[0] + sdx * 420, Tt[1]); M.closePath();
-  M.fillStyle = rgbi(P.shade, 0.62); M.fill();   /* Runde 49: harte Schattenfläche dunkler (vorher 0,4) */   /* Runde 46 (Prüfer r52: Hände flach, kaum Volumen): Schattenseite kräftiger */
+  var spg = M.createLinearGradient(0, 196, 0, 482); spg.addColorStop(0, rgbi(dk, 0.3)); spg.addColorStop(0.2, rgbi(dk, 0.55)); spg.addColorStop(0.32, rgbi(dk, 0.78)); spg.addColorStop(1, rgbi(dk, 0.86));
+  M.fillStyle = spg; M.fill();   /* Runde 49: harte Schattenfläche im tiefen Schattenton, zu den Knöcheln schwächer (Mulden bleiben hell); vorher 0,62 Schattenfarbe, davor 0,4 */   /* Runde 46 (Prüfer r52: Hände flach, kaum Volumen): Schattenseite kräftiger */
+  /* Runde 49: Glanzfläche auf der Lichtseite des Handrückens entlang der Mittelhandknochen (Spielhand-Referenz rechts: helle Zone neben der Daumenseite, links an der Kleinfingerseite); rechts kräftiger, dort deckt der Daumen die Handkante und die Lichtkante fehlt auf dem Handrücken */
+  M.save(); M.translate(262 + Ls * 58, 335); M.rotate(Ls * 0.12); M.scale(1, 2.6);
+  var glz = M.createRadialGradient(0, 0, 1, 0, 0, 34); var gw = mixc(hi, [255, 255, 250], 0.35), ga = Ls < 0 ? 0.75 : 0.5; glz.addColorStop(0, rgbi(gw, ga)); glz.addColorStop(0.55, rgbi(gw, ga * 0.4)); glz.addColorStop(1, rgbi(gw, 0));
+  M.fillStyle = glz; M.fillRect(-40, -40, 80, 80); M.restore();
   M.lineCap = 'round';
   for (i = 1; i < 5; i++) {
     var Kt = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), Wb = [262 + (Kt[0] - 262) * 0.45, 400], Km = [Kt[0] + (Wb[0] - Kt[0]) * 0.18, Kt[1] + (Wb[1] - Kt[1]) * 0.18];
@@ -449,7 +456,7 @@ function drawRef0(c, M, N, pose, O) {
     M.fillStyle = gf; M.fillRect(R[0], R[1], R[2], R[3]);
     var sl = Ls;   /* nrm zeigt zur Kleinfingerseite (+x im Foto), Ls ebenso */
     var e0 = b.at(0.5, sl * wm * 0.62), e1 = b.at(0.5, -sl * wm * 0.62), cy = M.createLinearGradient(e0[0], e0[1], e1[0], e1[1]);
-    cy.addColorStop(0, rgbi(P.light, 0.4)); cy.addColorStop(0.28, rgbi(P.light, 0)); cy.addColorStop(0.66, rgbi(P.shade, 0)); cy.addColorStop(1, rgbi(P.shade, 0.55));   /* Runde 46: Finger runder */
+    cy.addColorStop(0, rgbi(hi, 0.5));   /* Runde 49: Glanz auf dem Fingerrücken */ cy.addColorStop(0.28, rgbi(P.light, 0)); cy.addColorStop(0.66, rgbi(P.shade, 0)); cy.addColorStop(1, rgbi(P.shade, 0.55));   /* Runde 46: Finger runder */
     M.fillStyle = cy; M.fillRect(R[0], R[1], R[2], R[3]);
     M.restore();
   }
@@ -457,6 +464,8 @@ function drawRef0(c, M, N, pose, O) {
   for (i = 1; i < 5; i++) {
     var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.62, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
     kg.addColorStop(0, rgbi(P.light, 0.55));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+    var kx2 = K[0] + Ls * r * 0.25, ky2 = K[1] - 5, kc = M.createRadialGradient(kx2, ky2, 0.5, kx2, ky2, r * 0.55); kc.addColorStop(0, rgbi(hi, 0.6)); kc.addColorStop(1, rgbi(hi, 0));   /* Runde 49: kleiner Glanzpunkt auf jedem Knöchel zur Lichtseite */
+    M.fillStyle = kc; M.fillRect(kx2 - r, ky2 - r, r * 2, r * 2);
   }
   /* Runde 47 (Prüfer r53: Hände ohne Volumen, keine Schatten in den Fingerzwischenräumen, Referenz Thema 3 #472114; keine Lichter auf den Kuppen): weiche dunkle Mulde im Winkel zwischen zwei Fingern und ein kleines Glanzlicht auf jeder Kuppe zur Lichtseite */
   for (i = 1; i < 4; i++) {
@@ -481,6 +490,7 @@ function drawRef0(c, M, N, pose, O) {
   M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-atop';
   M.shadowColor = rgbi(P.rim || P.light, 0.95); M.shadowBlur = O.rim; M.shadowOffsetX = BIG + ld * O.rim * 0.7; M.shadowOffsetY = O.rim * 0.25; M.drawImage(N.canvas, -BIG, 0);
   if (P.rim) { M.shadowBlur = O.rim * 0.7; M.shadowOffsetX = BIG + ld * O.rim * 0.8; M.drawImage(N.canvas, -BIG, 0); M.shadowColor = rgbi(P.rim, 0.4); M.shadowBlur = O.rim * 1.1; M.shadowOffsetX = BIG; M.shadowOffsetY = O.rim * 0.35; M.drawImage(N.canvas, -BIG, 0); }   /* Runde 32: Lichtkante schärfer und schmaler (vorher breiter, verwaschener blauer Saum innen) */   /* Runde 8: kalte Farbe als deutliche Lichtkante (Lichtseite) und schwacher Saum rundum */
+  M.shadowColor = rgbi(hi, 0.55); M.shadowBlur = O.rim * 2.6; M.shadowOffsetX = BIG + ld * O.rim * 1.8; M.shadowOffsetY = O.rim * 0.3; M.drawImage(N.canvas, -BIG, 0);   /* Runde 49: breite Lichtkante an der Lichtseite (Hand und Finger) */
   M.shadowColor = rgbi(P.rim || mixc(P.light, [255, 255, 255], 0.3), 0.42); M.shadowBlur = O.rim * 0.6; M.shadowOffsetX = BIG; M.shadowOffsetY = 0; M.drawImage(N.canvas, -BIG, 0);   /* Runde 10 (Prüfer r13/r14): feiner heller Innensaum rundum, die Hand wirkt nicht mehr wie ein flacher Aufkleber */
   M.shadowColor = rgbi(P.shade, 0.75); M.shadowBlur = O.rim * 1.7; M.shadowOffsetX = BIG - ld * O.rim * 0.9; M.shadowOffsetY = -O.rim * 0.2; M.drawImage(N.canvas, -BIG, 0);
   M.restore();
