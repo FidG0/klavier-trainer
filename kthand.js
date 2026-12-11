@@ -531,7 +531,12 @@ function drawRef0(c, M, N, pose, O) {
     var shd = c.createLinearGradient(0, yt - 26, 0, yt + 4); shd.addColorStop(0, 'rgba(0,0,0,0)'); shd.addColorStop(1, 'rgba(0,0,0,0.28)');
     c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = shd; c.fillRect(p1[0] - 20, yt - 26, Wc + 60, 30); c.restore();
     var cf = c.createLinearGradient(0, yt - 12, 0, yt + Lc); cf.addColorStop(0, rgbi(P.armFill, 1)); cf.addColorStop(0.5, rgbi(P.armFill, 0.97)); cf.addColorStop(1, rgbi(P.armFill, 0.0));
-    c.lineJoin = 'round'; c.strokeStyle = rgbi(P.line, 0.9); c.lineWidth = ow * 2.2; cuffPath(); c.stroke();
+    /* Runde 41 (Prüfer r47: unten zeichnet die Kontur ein hartes Trapez in den Spiegelboden): Kontur nur an den Seiten und oben, nach unten auslaufend */
+    var cs = c.createLinearGradient(0, yt, 0, yt + Lc); cs.addColorStop(0, rgbi(P.line, 0.9)); cs.addColorStop(0.45, rgbi(P.line, 0.85)); cs.addColorStop(1, rgbi(P.line, 0));
+    c.lineJoin = 'round'; c.strokeStyle = cs; c.lineWidth = ow * 2.2;
+    c.beginPath(); c.moveTo(p4[0], p4[1]); c.lineTo(p1[0], p1[1] + 14);
+    c.quadraticCurveTo(p1[0] - 2, p1[1] - 2, p1[0] + 16, p1[1] - 6); c.quadraticCurveTo(cxm, yt - 16, p2[0] - 16, p2[1] - 6); c.quadraticCurveTo(p2[0] + 4, p2[1] - 2, p2[0] + 6, p2[1] + 14);
+    c.lineTo(p3[0], p3[1]); c.stroke();
     c.fillStyle = cf; cuffPath(); c.fill();
     /* Rippen des Bündchens */
     c.save(); cuffPath(); c.clip();
