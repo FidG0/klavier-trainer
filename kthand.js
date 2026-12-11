@@ -365,6 +365,7 @@ function hueOf(c) {
   h *= 60; return h < 0 ? h + 360 : h;
 }
 /* neutrale Haut #E8B394 (Spezifikation), Farbstich je Zone nach den Messwerten der Referenz */
+/* Runde 32 (Prüfer r38: Kontur der blauen Hand fast schwarzblau #1B1F3E, Hände wie Aufkleber): Kontur in dunklem Hautton #3A2622 mit etwas Handfarbe wie im Referenzbild */
 var SKIN0 = [232, 179, 148];
 function refPalette(col, skin) {
   var sk = skin || SKIN0, h = hueOf(col);
@@ -375,13 +376,13 @@ function refPalette(col, skin) {
   if (wk > 0.9 && (h >= 285 || h < 12)) return {
     knuckle: mixc(t(0.3), [255, 205, 200], 0.2), base: t(0.24), wrist: mulc(t(0.3), 0.93), wrist2: mulc(t(0.4), 0.76),
     light: mixc(t(0.45), [255, 214, 222], 0.38), shade: mulc(t(0.78), 0.88), finger: t(0.74), tip: mixc(t(0.55), [255, 214, 228], 0.38),
-    line: mixc(mulc(col, 0.3), [40, 10, 22], 0.45), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
+    line: mixc(mulc(col, 0.4), [58, 30, 34], 0.62), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
     arm: mixc(t(0.4), [110, 50, 60], 0.5), armFill: mixc(mulc(col, 0.12), [48, 28, 34], 0.85)
   };
   return {
     knuckle: mixc(t(0.3), [255, 214, 150], 0.2), base: t(0.34), wrist: mulc(t(0.42), 0.92), wrist2: mulc(t(0.5), 0.74),
     light: mixc(t(0.2), [255, 236, 186], 0.55), shade: mulc(t(0.62), 0.8), finger: t(0.46), tip: mixc(t(0.36), [255, 232, 150], 0.48),
-    line: mixc(mulc(col, wk > 0.9 ? 0.4 : 0.3), [40, 12, 16], 0.3), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
+    line: mixc(mulc(col, 0.38), [58, 38, 34], 0.66), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
     arm: mixc(t(0.45), [120, 64, 40], 0.45), armFill: mixc(mulc(col, 0.12), [52, 32, 25], 0.85),
     rim: wk > 0.9 ? null : mixc(col, [255, 255, 255], 0.3)   /* kalte Handfarbe als helle Kante an der Lichtseite, die Haut bleibt warm */
   };
@@ -426,6 +427,18 @@ function drawRef0(c, M, N, pose, O) {
   /* Handrücken leicht gewölbt: in der Mitte etwas heller */
   var rb = M.createRadialGradient(262 + Ls * 18, 318, 8, 258, 330, 150); rb.addColorStop(0, rgbi(P.light, 0.22)); rb.addColorStop(0.7, rgbi(P.light, 0)); rb.addColorStop(1, rgbi(P.shade, 0.12));
   M.fillStyle = rb; M.fillRect(60, 150, 400, 360);
+  /* Runde 32: zweite Toon-Stufe wie im Referenzbild Thema 5: harte Schattenfläche auf der Gegenseite des Handrückens, Kante schräg vom Mittelknöchel zum Handgelenk; dazu angedeutete Sehnen */
+  var sdx = -Ls, Tt = [262 + sdx * 6, 196], Tb = [262 + sdx * 44, 482];
+  M.beginPath(); M.moveTo(Tt[0], Tt[1]); M.lineTo(Tb[0], Tb[1]); M.lineTo(Tb[0] + sdx * 420, Tb[1]); M.lineTo(Tt[0] + sdx * 420, Tt[1]); M.closePath();
+  M.fillStyle = rgbi(P.shade, 0.3); M.fill();
+  M.lineCap = 'round';
+  for (i = 1; i < 5; i++) {
+    var Kt = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), Wb = [262 + (Kt[0] - 262) * 0.45, 400], Km = [Kt[0] + (Wb[0] - Kt[0]) * 0.18, Kt[1] + (Wb[1] - Kt[1]) * 0.18];
+    var sg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); sg.addColorStop(0, rgbi(P.shade, 0.3)); sg.addColorStop(1, rgbi(P.shade, 0));
+    M.strokeStyle = sg; M.lineWidth = 5; M.beginPath(); M.moveTo(Km[0] - sdx * 3, Km[1]); M.lineTo(Wb[0] - sdx * 3, Wb[1]); M.stroke();
+    var lg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); lg.addColorStop(0, rgbi(P.light, 0.26)); lg.addColorStop(1, rgbi(P.light, 0));
+    M.strokeStyle = lg; M.lineWidth = 4; M.beginPath(); M.moveTo(Km[0] + Ls * 5, Km[1]); M.lineTo(Wb[0] + Ls * 5, Wb[1]); M.stroke();
+  }
   /* Finger: kräftiger getönt, zur Kuppe heller, rund wie ein Zylinder (Lichtseite hell, Gegenseite dunkel) */
   for (i = 0; i < 5; i++) {
     var b = bs[i], wm = WM[b.f.n][3], R = fbox(b), pr = pose.pr ? pose.pr[i] || 0 : 0;
@@ -451,7 +464,7 @@ function drawRef0(c, M, N, pose, O) {
   var ld = -Ls;   /* der Saum entsteht an der Lichtseite: die Umgebung dort wird zur Hand hin verschoben */
   M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.globalCompositeOperation = 'source-atop';
   M.shadowColor = rgbi(P.rim || P.light, 0.95); M.shadowBlur = O.rim; M.shadowOffsetX = BIG + ld * O.rim * 0.7; M.shadowOffsetY = O.rim * 0.25; M.drawImage(N.canvas, -BIG, 0);
-  if (P.rim) { M.shadowBlur = O.rim * 1.6; M.shadowOffsetX = BIG + ld * O.rim * 1.1; M.drawImage(N.canvas, -BIG, 0); M.shadowColor = rgbi(P.rim, 0.55); M.shadowBlur = O.rim * 2.2; M.shadowOffsetX = BIG; M.shadowOffsetY = O.rim * 0.6; M.drawImage(N.canvas, -BIG, 0); }   /* Runde 8: kalte Farbe als deutliche Lichtkante (Lichtseite) und schwacher Saum rundum */
+  if (P.rim) { M.shadowBlur = O.rim * 0.7; M.shadowOffsetX = BIG + ld * O.rim * 0.8; M.drawImage(N.canvas, -BIG, 0); M.shadowColor = rgbi(P.rim, 0.4); M.shadowBlur = O.rim * 1.1; M.shadowOffsetX = BIG; M.shadowOffsetY = O.rim * 0.35; M.drawImage(N.canvas, -BIG, 0); }   /* Runde 32: Lichtkante schärfer und schmaler (vorher breiter, verwaschener blauer Saum innen) */   /* Runde 8: kalte Farbe als deutliche Lichtkante (Lichtseite) und schwacher Saum rundum */
   M.shadowColor = rgbi(P.rim || mixc(P.light, [255, 255, 255], 0.3), 0.42); M.shadowBlur = O.rim * 0.6; M.shadowOffsetX = BIG; M.shadowOffsetY = 0; M.drawImage(N.canvas, -BIG, 0);   /* Runde 10 (Prüfer r13/r14): feiner heller Innensaum rundum, die Hand wirkt nicht mehr wie ein flacher Aufkleber */
   M.shadowColor = rgbi(P.shade, 0.75); M.shadowBlur = O.rim * 1.7; M.shadowOffsetX = BIG - ld * O.rim * 0.9; M.shadowOffsetY = -O.rim * 0.2; M.drawImage(N.canvas, -BIG, 0);
   M.restore();
