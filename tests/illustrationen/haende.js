@@ -247,7 +247,9 @@ export async function haende(ebene) {
     { w: 3, h: 2, p: [-3, 1.5, -1], c: 0xff7a20, k: 2 }, { w: 3, h: 2, p: [3, 1.5, -1], c: 0x2a80ff, k: 2 },
     { w: 6, h: 1.5, p: [0, 3, -2], c: 0xa060ff, k: 1.6 }, { w: 3, h: 1, p: [0, 1, 3], c: 0xffffff, k: 0.8 }]);
 
-  const kb = klaviatur(-19, 19, { versatz: 0.0117 * 0.55, envW: 0.35, hinterH: 0.05, sx: 0.55, sl: 0.8 });   /* Runde 14 (Prüfer r19: grobe Quader 25 bis 30 pt): Tasten etwa halb so breit wie vorher, wie im Referenzbild */
+  const KL = UEBER.KL || 1;   /* Runde 54 (agE): Tasten länger zur Kamera hin (Faktor), Hinterkante und Leuchtlinie bleiben, wo sie waren */
+  const kb = klaviatur(-19, 19, { versatz: 0.0117 * 0.55, envW: 0.35, hinterH: 0.05, sx: 0.55, sl: 0.8 * KL });   /* Runde 14 (Prüfer r19: grobe Quader 25 bis 30 pt): Tasten etwa halb so breit wie vorher, wie im Referenzbild */
+  kb.g.position.z = kb.T.laenge - 0.12;
   kb.mw.color.set(0x383052); kb.mw.emissive = new THREE.Color(0x201a3a); kb.mw.emissiveIntensity = 1.0; kb.mw.clearcoat = 0.8; kb.mw.roughness = 0.3; kb.ms.color.set(0x05040a);
   scene.add(kb.g);
   /* Leuchtlinie hinten auf der Klaviatur */
@@ -256,7 +258,7 @@ export async function haende(ebene) {
   lx.fillStyle = lg; lx.fillRect(0, 0, 512, 4);
   const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
   const linie = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.0026, 0.0026), new THREE.MeshBasicMaterial({ map: ltex, color: new THREE.Color(3.2, 3.2, 3.2), toneMapped: false }));
-  linie.position.set(0, 0.0235, -kb.T.laenge - 0.0015);   /* Runde 14: Leuchtlinie heller und über die ganze Breite (Referenz) */ scene.add(linie);
+  linie.position.set(0, 0.0235, -0.12 - 0.0015);   /* Runde 14: Leuchtlinie heller und über die ganze Breite (Referenz) */ scene.add(linie);
 
   /* Licht */
   scene.add(new THREE.HemisphereLight(0x9a80ff, 0x1a0828, 0.3));
