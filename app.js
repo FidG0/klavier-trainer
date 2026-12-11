@@ -1290,7 +1290,7 @@ function frame(dt) {
         var row = rowC - bhh * 0.5;
         /* Runde 14: Reihe gut 10 pt über der Linie, darunter bleibt der weiße Anschlagpunkt sichtbar (Prüfer r19: Plättchen verschwand im Weiß) */
         /* Runde 13 (Prüfer r18: Buchstabe 3,7:1; Spezifikation und Zuschnitt: helles Plättchen #FDFBF6 bzw. #FFD8DC, Buchstabe dunkel in Notenfarbe #B2855D / #7F4A5D): mindestens 4,5:1 */
-        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, mixc(col.rgb, [255, 255, 255], on ? 0.8 : 0.7), (on ? 1 : 0.94) * a0);   /* Runde 19 (Prüfer r25: wartende Plättchen Teich 3,1:1, Kristall 3,3 bis 3,6:1): Buchstabe der wartenden dunkler, weiter in Notenfarbe */
+        KTStage3D.badge(b.cx - bw / 2, row, bw, bhh, mixc(col.rgb, [255, 255, 255], on ? 0.8 : 0.7), a0);   /* Runde 31 (Prüfer r37: Füllung abseits des Blitzes #E6DFD6 statt #FDFBF6, die wartenden lagen mit 94 % Deckkraft auf der dunklen Bühne): voll deckend */   /* Runde 19 (Prüfer r25: wartende Plättchen Teich 3,1:1, Kristall 3,3 bis 3,6:1): Buchstabe der wartenden dunkler, weiter in Notenfarbe */
         var lc = mixc(col.rgb, [48, 22, 34], on ? 0.6 : 0.72); KTStage3D.label(li, b.cx, rowC + fs * 0.37, fs, lc, a0, lc);
       });
     }
@@ -2094,7 +2094,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     if (gh && gh.a > 0.02 && Math.abs(HXU(gh.X, hk) - tx3) > kw * 3) {   /* Runde 27 (Prüfer r33: Geisterhand lag großteils hinter der echten Hand und las sich als Doppelbild): nur zeigen, wenn das Ziel mindestens drei weiße Tasten entfernt ist */
       var gx = HXU(gh.X, hk), G3m = ST3.hm[hk + 'g'] || (ST3.hm[hk + 'g'] = [1, 0, 0, 1, 0, 0]);
       G3m[0] = a3; G3m[1] = b3; G3m[2] = c3m; G3m[3] = d3; G3m[4] = gx - a3 * HA[0] - c3m * HA[1]; G3m[5] = ty3 - b3 * HA[0] - d3 * HA[1];
-      KTStage3D.hand(hk + 'g', ST3.relax, G3m, { U: U3, col: col, key: col, alpha: gh.a * 0.08, skin: sk3, tint: 1, ghost: true, hullK: 3.2, ow: 1.1, rim: 0.25, fade: fd3 });
+      KTStage3D.hand(hk + 'g', ST3.relax, G3m, { U: U3, col: col, key: col, alpha: gh.a * 0.16, ga: gh.a, skin: sk3, tint: 1, ghost: true, hullK: 3.2, ow: 1.1, rim: 0.25, fade: fd3 });   /* Runde 31: Geisterhand mit farbigem Umriss, Fläche etwas heller */
     }
     return;
   }
