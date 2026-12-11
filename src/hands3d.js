@@ -754,13 +754,15 @@ void main(){
     c += vCol * pr * 0.25 * topF;
   }
   /* Lichthof dezent auf den Nachbartasten, Spiegelstreifen im Lack nimmt die Notenfarben auf */
-  vec3 halo = vec3(0.0);
+  vec3 halo = vec3(0.0), tw = vec3(0.0);
   for (int j = 0; j < 16; j++) {
     if (j >= uActN) break;
     float dx = (vX - uAct[j].x) / max(1.0, uKw);
     halo += uActCol[j] * exp(-dx * dx * 0.7) * clamp(uAct[j].z, 0.0, 1.2);
+    tw += uActCol[j] * exp(-dx * dx * 0.42) * clamp(uAct[j].z, 0.0, 1.2);
   }
-  c += halo * (blk < 0.5 ? 0.10 : 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0))) * (topF + 0.5 * frontF) * (1.0 - pr);
+  if (blk < 0.5) { float tm = max(tw.r, max(tw.g, tw.b)); vec3 tt = clamp(tw / max(0.01, tm), 0.0, 1.0); tt = clamp(1.0 - (1.0 - tt) * 1.25, 0.0, 1.0); float tk = min(tm, 1.0) * 0.62 * (topF + 0.6 * frontF) * (1.0 - pr) * (0.5 + 0.5 * smoothstep(0.0, 0.95, vQ.y)); c = mix(c, c * tt, tk); c += halo * 0.05 * (topF + 0.5 * frontF) * (1.0 - pr); }   /* Runde 47 (eigener Vergleich mit Referenz Thema 3, 5, 6, 7 an der Trefferlinie: das Licht der gedrückten Taste färbt die Nachbartasten etwa anderthalb Tasten weit in seiner Farbe; satt-helle Pixel 0 bis 60 pt unter der Linie Referenz 20 bis 36 %, App 0 bis 11 %): Elfenbein nimmt den Farbton an, statt nur aufgehellt zu werden (Aufhellen blieb auf Weiß unsichtbar) */
+  else c += halo * 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0)) * (topF + 0.5 * frontF) * (1.0 - pr);
 #ifdef MIRROR
   float fd = clamp(1.0 - (vMy - uFront) / (uKw * 4.5), 0.0, 1.0);
   gl_FragColor = vec4(c * uMirA * fd * fd, 1.0) * 1.0;
@@ -838,7 +840,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
   set(P, nw, nb, act) {
     const u = this.u, kw = P.kw;
     u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
-    u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.8 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;
+    u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.3 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;   /* Runde 47 (Prüfer r53: Teich-Boden unruhig, Spaltenstreuung 15,5 gegen Referenz Thema 4 5,0, gewellte Tastenspiegel wie Zickzack-Blitze): Wellen im Teich flacher, Tastenstreifen im Boden halb so stark, Glanzstreifen gerader */
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */

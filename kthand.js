@@ -431,7 +431,7 @@ function drawRef0(c, M, N, pose, O) {
   /* Runde 32: zweite Toon-Stufe wie im Referenzbild Thema 5: harte Schattenfläche auf der Gegenseite des Handrückens, Kante schräg vom Mittelknöchel zum Handgelenk; dazu angedeutete Sehnen */
   var sdx = -Ls, Tt = [262 + sdx * 6, 196], Tb = [262 + sdx * 44, 482];
   M.beginPath(); M.moveTo(Tt[0], Tt[1]); M.lineTo(Tb[0], Tb[1]); M.lineTo(Tb[0] + sdx * 420, Tb[1]); M.lineTo(Tt[0] + sdx * 420, Tt[1]); M.closePath();
-  M.fillStyle = rgbi(P.shade, 0.3); M.fill();
+  M.fillStyle = rgbi(P.shade, 0.4); M.fill();   /* Runde 46 (Prüfer r52: Hände flach, kaum Volumen): Schattenseite kräftiger */
   M.lineCap = 'round';
   for (i = 1; i < 5; i++) {
     var Kt = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), Wb = [262 + (Kt[0] - 262) * 0.45, 400], Km = [Kt[0] + (Wb[0] - Kt[0]) * 0.18, Kt[1] + (Wb[1] - Kt[1]) * 0.18];
@@ -449,14 +449,29 @@ function drawRef0(c, M, N, pose, O) {
     M.fillStyle = gf; M.fillRect(R[0], R[1], R[2], R[3]);
     var sl = Ls;   /* nrm zeigt zur Kleinfingerseite (+x im Foto), Ls ebenso */
     var e0 = b.at(0.5, sl * wm * 0.62), e1 = b.at(0.5, -sl * wm * 0.62), cy = M.createLinearGradient(e0[0], e0[1], e1[0], e1[1]);
-    cy.addColorStop(0, rgbi(P.light, 0.34)); cy.addColorStop(0.28, rgbi(P.light, 0)); cy.addColorStop(0.7, rgbi(P.shade, 0)); cy.addColorStop(1, rgbi(P.shade, 0.42));
+    cy.addColorStop(0, rgbi(P.light, 0.4)); cy.addColorStop(0.28, rgbi(P.light, 0)); cy.addColorStop(0.66, rgbi(P.shade, 0)); cy.addColorStop(1, rgbi(P.shade, 0.55));   /* Runde 46: Finger runder */
     M.fillStyle = cy; M.fillRect(R[0], R[1], R[2], R[3]);
     M.restore();
   }
   /* Knöchel: angedeutete helle Kuppen (die dunklen Fugen zwischen den Fingern entstehen beim Übereinanderlegen, Schritt 6) */
   for (i = 1; i < 5; i++) {
-    var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.55, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
-    kg.addColorStop(0, rgbi(P.light, 0.22)); kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+    var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.62, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
+    kg.addColorStop(0, rgbi(P.light, 0.36));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+  }
+  /* Runde 47 (Prüfer r53: Hände ohne Volumen, keine Schatten in den Fingerzwischenräumen, Referenz Thema 3 #472114; keine Lichter auf den Kuppen): weiche dunkle Mulde im Winkel zwischen zwei Fingern und ein kleines Glanzlicht auf jeder Kuppe zur Lichtseite */
+  for (i = 1; i < 4; i++) {
+    var fa = bs[i], fb = bs[i + 1], Va = null, rv = 10;
+    for (var dq = (O.kn || 0) + 0.04 * fa.La; dq < fa.La * 0.7; dq += 1.5) {   /* Scheitel der Lücke: dort, wo sich die einander zugewandten Fingerkanten trennen */
+      var sa = dq / fa.La, sb = dq / fb.La, a0 = fa.at(sa, halfW(fa.f, sa)), a1 = fb.at(sb, -halfW(fb.f, sb)), sx3 = a1[0] - a0[0], sy3 = a1[1] - a0[1];
+      if (sx3 * fa.n[0] + sy3 * fa.n[1] > 0.8) { rv = Math.max(8, halfW(fa.f, sa) * 1.9); Va = [(a0[0] + a1[0]) / 2 - fa.u[0] * rv * 0.3, (a0[1] + a1[1]) / 2 - fa.u[1] * rv * 0.3]; break; }
+    }
+    if (!Va) continue;
+    var wv = M.createRadialGradient(Va[0], Va[1], 0.5, Va[0], Va[1], rv); wv.addColorStop(0, 'rgba(71,33,20,0.7)'); wv.addColorStop(0.45, 'rgba(71,33,20,0.26)'); wv.addColorStop(1, 'rgba(71,33,20,0)');
+    M.fillStyle = wv; M.fillRect(Va[0] - rv, Va[1] - rv, rv * 2, rv * 2);
+  }
+  for (i = 0; i < 5; i++) {
+    var wt = WM[bs[i].f.n][3], Tq = bs[i].at(0.86, Ls * wt * 0.16), rt = wt * 0.36, tg2 = M.createRadialGradient(Tq[0], Tq[1], 0.5, Tq[0], Tq[1], rt);
+    tg2.addColorStop(0, rgbi(P.light, 0.42)); tg2.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = tg2; M.fillRect(Tq[0] - rt, Tq[1] - rt, rt * 2, rt * 2);
   }
   M.restore();
   /* 2) Saum innen: heller Lichtsaum an der Lichtseite, dunklerer Rand an der Gegenseite (Schatten der Umgebung nach innen) */
