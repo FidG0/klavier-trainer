@@ -4,6 +4,7 @@ import { THREE, renderer3d, nachbearbeitung, hintergrund, umgebung, klaviatur, l
 import { notenMalen, notenbahnen } from './glasnoten.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 const ORANGE = 0xff8a28, BLAU = 0x3a9cff;
 export const EINST = {
@@ -336,6 +337,48 @@ export async function haende(ebene) {
   if (ROH) { scene.background = new THREE.Color(0x202030); }
   const BL = UEBER.B || [0.4, 0.28];
   nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : BL[0], radius: BL[1], schwelle: 0.95 });   /* Runde 19: Bloom knapper, die Hände bleiben scharf (vorher 0,55 und 0,4) */
+  /* Runde 52 (agE, Prüfer 51: je Hand nur zwei Fingerbögen lesbar, Hände klumpig): Fingerkanten aus einem Tiefenbild
+     der Hände. Liegt ein Finger vor einem anderen, bekommt seine Kante einen hellen Saum (links gold, rechts cyan) und
+     die Fläche dahinter einen schmalen dunklen Spalt; so trennen sich auch Finger, die sich im Bild überdecken.
+     FK = [Saum innen, Saum außen, Spalt, Schwelle in m, Radius in px, Ausblendung unten (uv.y)] */
+  if (!ROH && UEBER.FK) {
+    const FK = UEBER.FK;
+    const dRT = new THREE.WebGLRenderTarget(PW, PH);
+    for (const h of [hR, hL]) h.root.traverse((o) => { if (o.isMesh) o.layers.enable(1); });
+    const altBg = scene.background, altC = r.getClearColor(new THREE.Color()), altA = r.getClearAlpha();
+    scene.background = null; scene.overrideMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+    cam.layers.set(1); r.setRenderTarget(dRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(scene, cam);
+    r.setRenderTarget(null); cam.layers.set(0); scene.overrideMaterial = null; scene.background = altBg; r.setClearColor(altC, altA);
+    const kante = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / PW, 1 / PH) },
+        near: { value: cam.near }, far: { value: cam.far }, fk: { value: new THREE.Vector4(FK[0], FK[1], FK[2], FK[3]) }, rad: { value: FK[4] }, unten: { value: FK[5] },
+        fL: { value: new THREE.Color(UEBER.FKL ?? 0xffd27a) }, fR: { value: new THREE.Color(UEBER.FKR ?? 0x9ff2ff) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `#include <packing>
+        uniform sampler2D tDiffuse, tTiefe; uniform vec2 px; uniform float near, far, rad, unten; uniform vec4 fk; uniform vec3 fL, fR; varying vec2 vUv;
+        float vz(vec2 uv) { float d = unpackRGBAToDepth(texture2D(tTiefe, uv)); return d > 0.9999 ? -1000.0 : perspectiveDepthToViewZ(d, near, far); }
+        void main() {
+          vec4 c = texture2D(tDiffuse, vUv);
+          float z0 = vz(vUv); float vi = 0.0, va = 0.0, hi = 0.0;
+          for (int i = 0; i < 12; i++) {
+            float a = float(i) * 0.5236; vec2 d = vec2(cos(a), sin(a)) * px;
+            for (int k = 1; k <= 4; k++) {
+              float w = 1.0 - (float(k) - 1.0) * 0.22; float z = vz(vUv + d * rad * float(k) / 4.0);
+              if (z < -999.0) va = max(va, w);
+              else { vi = max(vi, smoothstep(fk.w, fk.w * 3.0, z0 - z) * w); hi = max(hi, smoothstep(fk.w, fk.w * 3.0, z - z0) * w); }
+            }
+          }
+          float yf = smoothstep(unten, unten + 0.08, vUv.y);
+          if (z0 > -999.0) {
+            vec3 rim = mix(fL, fR, step(0.5, vUv.x));
+            c.rgb *= 1.0 - fk.z * hi * (1.0 - vi) * yf;
+            c.rgb += rim * (fk.x * vi + fk.y * va) * yf;
+          }
+          gl_FragColor = c;
+        }` });
+    kante.uniforms.tTiefe.value = dRT.texture;   /* ShaderPass klont die Uniforms ohne Render-Target-Texturen */
+    ctx3.comp.insertPass(kante, 1);
+  }
   window.__szene = scene; window.__THREE = THREE;
   ctx3.comp.render();
   await warten(50);
