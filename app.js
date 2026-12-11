@@ -1241,10 +1241,10 @@ function frame(dt) {
         p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
         if (dtn > lead) return;
         var on = dtn <= 0.01, fin = clamp((lead - dtn) / 0.12, 0, 1); if (!on && fin < 0.04) return;
-        var hA = -dtn, a0 = on ? (playing && hA < 0.32 ? 0.35 + 0.65 * Math.pow(clamp((hA - 0.06) / 0.26, 0, 1), 1.5) : 1) : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.85 + 0.15 * (1 - (1 - fin) * (1 - fin));   /* Runde 25 (Prüfer r31: Plättchen im Aufwachsen nur 8,5 pt mit 4,5 pt Buchstabe, unlesbar): startet bei 85 % statt 55 % */   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
+        var hA = -dtn, a0 = on ? (playing && hA < 0.42 ? 0.12 + 0.88 * Math.pow(clamp((hA - 0.08) / 0.34, 0, 1), 1.5) : 1) : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.85 + 0.15 * (1 - (1 - fin) * (1 - fin));   /* Runde 25 (Prüfer r31: Plättchen im Aufwachsen nur 8,5 pt mit 4,5 pt Buchstabe, unlesbar): startet bei 85 % statt 55 % */   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
         var fs = clamp(kw * 0.8, 9, 12.5);   /* Runde 17 (Prüfer r23: Buchstabe etwa 4 pt, Plättchen 7,5 bis 8,5 pt statt 11 pt) */   /* Runde 15 (Prüfer r20: Versalhöhe 5,5 pt, Spezifikation 6 pt) */
-        /* Runde 42 (Prüfer r48: das Plättchen deckte Kern und Aufwärtsstrahlen des Anschlagsterns, Vorbildvideo blitzt frei weiß auf): beim Anschlag blendet das Plättchen für etwa 0,3 s auf ein Drittel ab, vorher und danach voll lesbar; Runde 43 (Prüfer r49: im Pausenbild blieb es blass): nur während das Lied läuft */
+        /* Runde 42 (Prüfer r48: das Plättchen deckte Kern und Aufwärtsstrahlen des Anschlagsterns, Vorbildvideo blitzt frei weiß auf): beim Anschlag blendet das Plättchen für etwa 0,3 s auf ein Drittel ab, vorher und danach voll lesbar; Runde 43 (Prüfer r49: im Pausenbild blieb es blass): nur während das Lied läuft; Runde 45 (Prüfer r51: das Schild verdeckt den oberen Teil des Sterns in allen Themen): beim Anschlag auf ein Achtel und etwa 0,4 s, vorher und danach voll lesbar */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, sc: sc, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
       /* Runde 15 (Prüfer r20: Plättchen queroval 13 x 11 pt, in Runde 19 rund): ein Buchstabe sitzt immer in einem Kreis (innen etwa 0,66 Tastenbreiten, Spezifikation 9 pt),
@@ -2168,10 +2168,10 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     /* Runde 12 (Prüfer r17: nur ein 1-px-Umriss wie ein Zeichenrest, bis in die Spiegelzone): schwache Füllung in Haut- und Handfarbe dazu, unter der Klaviatur abgeschnitten */
     /* Runde 35 (Prüfer r41: Geisterhand nur blasse Linien, auf weißen Tasten fast unsichtbar, weil die Fläche nur aufgehellt wurde): Fläche als Silhouette in aufgehellter Handfarbe, normal gedeckt mit etwa 18 %, darüber der Leuchtumriss */
     var sx2 = h.xS; sx2.setTransform(1, 0, 0, 1, 0, 0); sx2.globalCompositeOperation = 'source-over'; sx2.clearRect(0, 0, h.cS.width, h.cS.height); sx2.drawImage(h.cB, 0, 0);
-    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [255, 255, 255], 0.15).map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
+    sx2.globalCompositeOperation = 'source-in'; sx2.fillStyle = 'rgb(' + mixc(col, [255, 255, 255], 0.05).map(Math.round).join(',') + ')'; sx2.fillRect(0, 0, h.cS.width, h.cS.height); sx2.globalCompositeOperation = 'source-over';
     cx.save(); cx.beginPath(); cx.rect(0, 0, W, keyBot + kw * 0.6); cx.clip(); cx.translate(HXU(gh.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-HAND.a0);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.3); cx.drawImage(h.cS, ox, oy, cw, ch);
-    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.85); cx.drawImage(h.cG, ox, oy, cw, ch);   /* Runde 36 (Prüfer r42: orange Geisterhand auf Elfenbein kaum sichtbar, Umriss L 187 auf 210): Umriss kräftiger, Fläche 30 % */   /* Umriss auch normal gedeckt, sonst verschwindet er auf weißen Tasten */
+    cx.globalAlpha = Math.min(1, alpha * gh.a * 0.42); cx.drawImage(h.cS, ox, oy, cw, ch);   /* Runde 45 (Prüfer r51: Geisterhand blass, links in Kristall auf Lila kaum zu sehen #CCCDF1 auf #F0DEE5; Vorschlag 35 bis 45 % deckend): Fläche 42 % in fast reiner Handfarbe, Umriss voll */
+    cx.globalAlpha = Math.min(1, alpha * gh.a); cx.drawImage(h.cG, ox, oy, cw, ch);   /* Runde 36 (Prüfer r42: orange Geisterhand auf Elfenbein kaum sichtbar, Umriss L 187 auf 210): Umriss kräftiger, Fläche 30 % */   /* Umriss auch normal gedeckt, sonst verschwindet er auf weißen Tasten */
     cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, alpha * gh.a * 0.6); cx.drawImage(h.cG, ox, oy, cw, ch);
     cx.globalAlpha = Math.min(1, alpha * gh.a * 0.12); cx.drawImage(h.cB, ox, oy, cw, ch); cx.restore();
   }
@@ -2189,6 +2189,23 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     cx.globalCompositeOperation = 'source-over';
   }
   cx.drawImage(h.cA, ox, oy, cw, ch);
+  /* Runde 45 (Prüfer r51: Tastenlicht auf den Händen nicht nachweisbar, Daumen über klingender blauer Taste #DCB19B wie vorher; es war nur in der 3D-Hand eingebaut, Standard ist diese gezeichnete Hand; Referenz Thema 4 und 6, Vorbildvideo): Finger auf einer klingenden Taste nehmen deren Farbe an, zur Handfläche auslaufend */
+  var klm = 0; for (var kq = 0; kq < 5; kq++) klm = Math.max(klm, h.fg[kq].pr || 0);
+  if (klm > 0.05 && S.set.fx !== false) {
+    if (!h.cT || h.cT.width !== h.cA.width || h.cT.height !== h.cA.height) { h.cT = document.createElement('canvas'); h.cT.width = h.cA.width; h.cT.height = h.cA.height; h.xT = h.cT.getContext('2d'); }
+    var tq = h.xT, kx = h.cA.width / cw, ky = h.cA.height / ch;
+    tq.setTransform(1, 0, 0, 1, 0, 0); tq.globalCompositeOperation = 'source-over'; tq.clearRect(0, 0, h.cT.width, h.cT.height);
+    for (var ki = 0; ki < 5; ki++) {
+      var kf = h.fg[ki]; if (kf.pr < 0.05) continue;
+      var km = HAND.mcp[ki], kxp = ((km[0] + Math.sin(kf.th) * kf.ln) * kw - ox) * kx, kyp = (-(km[1] + Math.cos(kf.th) * kf.ln) * kw - oy) * ky, kr = kw * 2.2 * kx;
+      var kg = tq.createRadialGradient(kxp, kyp, 0, kxp, kyp, kr);
+      kg.addColorStop(0, rgba(col, 0.95 * kf.pr)); kg.addColorStop(0.35, rgba(col, 0.6 * kf.pr)); kg.addColorStop(1, rgba(col, 0));
+      tq.fillStyle = kg; tq.fillRect(kxp - kr, kyp - kr, kr * 2, kr * 2);
+    }
+    tq.globalCompositeOperation = 'destination-in'; tq.drawImage(h.cA, 0, 0); tq.globalCompositeOperation = 'source-over';
+    cx.globalAlpha = alpha * 0.75; cx.drawImage(h.cT, ox, oy, cw, ch);
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = alpha * 0.4; cx.drawImage(h.cT, ox, oy, cw, ch); cx.globalCompositeOperation = 'source-over';
+  }
   cx.restore();
 }
 function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU) {

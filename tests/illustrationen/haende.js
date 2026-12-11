@@ -51,7 +51,7 @@ function leuchtWerkstoff(o, arm) {
           vec3 c = kern + rand * (pow(fr, RW0) * RK0 + pow(fr, RW1) * RK1);   /* Runde 19 (Prüfer r25: Hände in Einführung 1 etwa 30 % weicher als die Referenz): schmalerer Schein, hellere scharfe Lichtkante */
           c += mix(mitte, vec3(1.0, 0.97, 0.92), ${WW[1].toFixed(3)}) * smoothstep(HL0, 1.3, licht) * HK0 + mix(mitte, vec3(1.0, 0.96, 0.9), ${WW[2].toFixed(3)}) * pow(fz, HK2) * HK1;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           float a = 1.0;
-          ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, 0.55 * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(-0.05, 0.5, vArmY);' : ''}
+          ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, ' + (UEBER.AD ?? 0.55).toFixed(3) + ' * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(' + (UEBER.AF || [-0.05, 0.5])[0].toFixed(3) + ', ' + (UEBER.AF || [-0.05, 0.5])[1].toFixed(3) + ', vArmY);' : ''}
           gl_FragColor = vec4(c, a);
         }`);
   };
@@ -77,7 +77,7 @@ class Hand {
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(this.mesh.matrixWorld); pts.push(v.clone()); if (v.y > maxY) maxY = v.y; }
     const ring = pts.filter((p) => p.y > maxY - 0.006);
     const bx = new THREE.Box3().setFromPoints(ring), c = bx.getCenter(new THREE.Vector3()), s = bx.getSize(new THREE.Vector3());
-    const h = 0.32;
+    const h = UEBER.AH || 0.32;
     const g = new THREE.CylinderGeometry(1.75, 1.0, 1, 40, 12, true);
     const m = new THREE.Mesh(g, mat);
     m.scale.set(s.x / 2 * 0.98, h, s.z / 2 * 0.98); m.position.set(0, h / 2, 0);
@@ -120,7 +120,7 @@ class Hand {
 function lage(o, spiegel) {
   const R0 = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0));
   const R = new THREE.Matrix4().makeRotationY(o.gier).multiply(new THREE.Matrix4().makeRotationX(o.nick)).multiply(new THREE.Matrix4().makeRotationZ(o.roll)).multiply(R0);
-  const M = new THREE.Matrix4().makeTranslation(o.pos[0], o.pos[1], o.pos[2]).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-0.0391, -0.0558, -0.0092));
+  const M = new THREE.Matrix4().makeTranslation(o.pos[0], o.pos[1], o.pos[2]).multiply(new THREE.Matrix4().makeScale(o.skala || 1, o.skala || 1, o.skala || 1)).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-0.0391, -0.0558, -0.0092));
   if (spiegel) M.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1));
   return M;
 }
@@ -182,7 +182,8 @@ function vordergrundMalen(c, lagen) {
   leuchte(ctx, PW / 2, PH * 0.45, 70, [230, 200, 255], 0.05);
   ctx.restore();
   funken(ctx, 70, rnd, (r) => [PW * (0.1 + r() * 0.8), PH * (0.08 + r() * 0.3), -Math.PI / 2], [[255, 170, 70], [120, 180, 255], [200, 140, 255], [255, 230, 190]], 1.0);
-  auslauf(ctx, PH * 0.485, PH * 0.69, [14, 10, 40]);
+  const AL = UEBER.AL || [0.485, 0.69];
+  auslauf(ctx, PH * AL[0], PH * AL[1], [14, 10, 40]);
 }
 
 /* ---------- Notenbuchstabe ---------- */
@@ -301,7 +302,7 @@ export async function haende(ebene) {
 
   /* Fingerkuppen glühen: weiche Lichtpunkte an den Kuppen */
   const pt = punktTextur(), KP = UEBER.KP || [2.0, 1.1];   /* Runde 24 (Prüfer r30: Einführung 1 matt; eigene Messung: Hände Sättigung 0,63, Referenz 0,73; heller machen bleichte sie nur aus, Fassungen mit 5 bis 6 % hellen Punkten wurden milchig): Hände satter, links Orange zu Rosa, rechts Blau zu Türkis wie im Referenzbild, Kuppen und angeschlagene Tasten leuchten stärker */
-  const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(KP[0]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })); sp.scale.set(g * KP[1], g * KP[1], 1); sp.position.copy(p); scene.add(sp); };
+  const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(KP[0]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !!UEBER.KT, toneMapped: false })); sp.scale.set(g * KP[1], g * KP[1], 1); sp.position.copy(p); scene.add(sp); };
   tL.forEach((p, i) => kuppe(p, i ? 0xff8fd0 : 0xffd0f0, i ? 0.03 : 0.034));
   tR.forEach((p, i) => kuppe(p, i ? 0x8fd8ff : 0xc0f4ff, i ? 0.03 : 0.034));
 
@@ -311,6 +312,7 @@ export async function haende(ebene) {
   if (ROH) { scene.background = new THREE.Color(0x202030); }
   const BL = UEBER.B || [0.4, 0.28];
   nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : BL[0], radius: BL[1], schwelle: 0.95 });   /* Runde 19: Bloom knapper, die Hände bleiben scharf (vorher 0,55 und 0,4) */
+  window.__szene = scene; window.__THREE = THREE;
   ctx3.comp.render();
   await warten(50);
   /* Lage der Hände auf dem Bild für den weichen Schein */
