@@ -4614,7 +4614,7 @@ void main(){
   float ex = min(vQ.x, 1.0 - vQ.x);                                 /* Abstand zur Seitenkante 0..0,5 */
   if (blk < 0.5) {
     vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.5, vQ.y));   /* Runde 13: Spezifikation hell bis zur Mitte (#F3E1D0, #F1E2D2), erst vorn dunkler (#DFD0C3) */          /* Elfenbein #F4F1EC zu #D9D4CC */
-    top *= 0.94 + 0.06 * smoothstep(0.0, 0.12, ex);                 /* weiche Kanten */
+    top *= 0.88 + 0.12 * smoothstep(0.0, 0.1, ex);                  /* weiche Kanten; Runde 33: kr\xE4ftiger, die Fugen zwischen den Tasten lesen sich wie im Referenzbild Thema 5 */
     top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
     vec3 front = mix(uFr0, uFr1, smoothstep(0.55, 1.0, vQ.z)), sd = uW2 * 0.6;   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
     c = top * topF + front * frontF + sd * max(0.0, side);
@@ -4637,6 +4637,12 @@ void main(){
     float gl = exp(-pow((vQ.y - 0.16) / 0.05, 2.0)) * smoothstep(0.08, 0.2, ex);
     c += vec3(0.32) * gl * topF + uLine * 0.25 * smoothstep(0.75, 1.0, vQ.y) * topF;
     c += vec3(0.12) * (1.0 - smoothstep(0.0, 0.06, ex)) * topF;
+    /* Runde 33 (Pr\xFCfer r38: Klaviatur flach; Referenz Thema 5: schwarze Tasten mit abgeschr\xE4gten, hell gl\xE4nzenden Kanten und hellerer Stirnfl\xE4che):
+       Fase rundum hell in der Farbe der Leuchtlinie, Stirn vorn heller mit Glanzkante oben */
+    float bev = (1.0 - smoothstep(0.02, 0.2, ex)) * smoothstep(0.02, 0.1, vQ.y);
+    c += mix(vec3(0.14, 0.15, 0.2), uLine * 0.4, 0.45) * bev * topF;
+    c += mix(vec3(0.2, 0.2, 0.26), uLine * 0.45, 0.4) * (1.0 - smoothstep(0.0, 0.05, vQ.y)) * topF;
+    c = mix(c, mix(uB0 * 2.4, uLine * 0.3, 0.16) + vec3(0.22, 0.22, 0.27) * smoothstep(0.75, 1.0, vQ.z), frontF);
     c = mix(c, mix(vCol, vCol * 0.55, 1.0 - vQ.y), pr * 0.85 * (topF + frontF));
     c += vCol * pr * 0.25 * topF;
   }
