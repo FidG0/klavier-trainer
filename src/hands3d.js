@@ -706,7 +706,7 @@ void main(){
 #endif
 }`;
 const FRAG_KEY3 = `
-uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1;
+uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1, uBv;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
@@ -745,9 +745,9 @@ void main(){
     /* Runde 33 (Prüfer r38: Klaviatur flach; Referenz Thema 5: schwarze Tasten mit abgeschrägten, hell glänzenden Kanten und hellerer Stirnfläche):
        Fase rundum hell in der Farbe der Leuchtlinie, Stirn vorn heller mit Glanzkante oben */
     float bev = (1.0 - smoothstep(0.02, 0.2, ex)) * smoothstep(0.02, 0.1, vQ.y);
-    c += mix(vec3(0.14, 0.15, 0.2), uLine * 0.4, 0.45) * bev * topF;
-    c += mix(vec3(0.2, 0.2, 0.26), uLine * 0.45, 0.4) * (1.0 - smoothstep(0.0, 0.05, vQ.y)) * topF;
-    c = mix(c, mix(uB0 * 2.4, uLine * 0.3, 0.16) + vec3(0.22, 0.22, 0.27) * smoothstep(0.75, 1.0, vQ.z), frontF);
+    c += mix(uBv, uLine * 0.4, 0.45) * bev * topF;   /* Runde 37 (Prüfer r43: Fase in Glut kühl lila #716782, Spezifikation #2E2428): Grundton der Fase je Thema */
+    c += mix(uBv * 1.35, uLine * 0.45, 0.4) * (1.0 - smoothstep(0.0, 0.05, vQ.y)) * topF;
+    c = mix(c, mix(uB0 * 2.4, uLine * 0.3, 0.16) + uBv * 1.5 * smoothstep(0.75, 1.0, vQ.z), frontF);
     c = mix(c, mix(vCol, vCol * 0.55, 1.0 - vQ.y), pr * 0.85 * (topF + frontF));
     c += vCol * pr * 0.25 * topF;
   }
@@ -793,7 +793,7 @@ class Deck {
     const box = new BoxGeometry(1, 1, 1);
     const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.08 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
-      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] } };
+      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] }, uBv: { value: [0.14, 0.15, 0.2] } };
     this.u = u;
     const mk = (mirror) => {
       const g = new InstancedBufferGeometry();
@@ -845,7 +845,9 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     else if (pond) { c(u.uW0.value, [236, 236, 241]); c(u.uW1.value, [231, 231, 237]); c(u.uW2.value, [206, 205, 216]); c(u.uFr0.value, [98, 98, 116]); c(u.uFr1.value, [220, 220, 228]); }
     else { c(u.uW0.value, [244, 228, 212]); c(u.uW1.value, [241, 226, 210]); c(u.uW2.value, [223, 208, 195]); c(u.uFr0.value, [153, 105, 89]); c(u.uFr1.value, [227, 217, 207]); }   /* Runde 13 (Prüfer r18: Weiß dumpf, gemessen #E4CDB8): Mitte genau #F1E2D2 wie Spezifikation */   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
     if (P.L) c(u.uLt.value, P.L); if (P.R) { const r = P.R; c(u.uRt.value, [r[0] * 0.55 + 230 * 0.45, r[1] * 0.55 + 204 * 0.45, r[2] * 0.55 + 255 * 0.45]); }
-    c(u.uB0.value, [30, 28, 38]); c(u.uB1.value, [14, 13, 18]); c(u.uB2.value, [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
+    const glut = P.scene === 'glut';
+    c(u.uB0.value, glut ? [34, 24, 24] : [30, 28, 38]); c(u.uB1.value, glut ? [17, 11, 11] : [14, 13, 18]); c(u.uB2.value, glut ? [10, 6, 6] : [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
+    c(u.uBv.value, glut ? [40, 24, 20] : [36, 38, 51]);   /* Runde 37: in Glut warmer Lack und braune Fase */
     u.uAct.value = act.uAct.value; u.uActCol.value = act.uActCol.value; u.uActN.value = act.uActN.value;
     [this.w, this.mw].forEach((m) => { m.geometry.instanceCount = nw; }); [this.b, this.mb].forEach((m) => { m.geometry.instanceCount = nb; });
     this.refl = (P.fxl || 0) >= 3 && P.fx && this.reflOn !== false;

@@ -374,10 +374,11 @@ function refPalette(col, skin) {
   var t = function (k) { return mixc(sk, col, Math.min(0.9, k * wk)); };
   /* Pink (rechte Hand im Glut-Thema): Handrücken nur leicht, Finger kräftig getönt (Spezifikation 8.1: 13 bis 26 % bzw. 50 bis 100 %) */
   if (wk > 0.9 && (h >= 285 || h < 12)) return {
-    knuckle: mixc(t(0.3), [255, 205, 200], 0.2), base: t(0.24), wrist: mulc(t(0.3), 0.93), wrist2: mulc(t(0.4), 0.76),
-    light: mixc(t(0.45), [255, 214, 222], 0.38), shade: mulc(t(0.78), 0.88), finger: t(0.74), tip: mixc(t(0.55), [255, 214, 228], 0.38),
+    knuckle: mixc(t(0.16), [255, 214, 190], 0.2), base: t(0.13), wrist: mulc(t(0.2), 0.93), wrist2: mulc(t(0.3), 0.78),
+    light: mixc(t(0.3), [255, 220, 214], 0.38), shade: mulc(t(0.5), 0.86), finger: t(0.3), tip: mixc(t(0.62), [255, 210, 222], 0.25),
     line: mixc(mulc(col, 0.4), [58, 30, 34], 0.62), gap: mixc(mulc(col, 0.2), [22, 6, 8], 0.55),
-    arm: mixc(t(0.4), [110, 50, 60], 0.5), armFill: mixc(mulc(col, 0.12), [48, 28, 34], 0.85)
+    arm: mixc(t(0.4), [110, 50, 60], 0.5), armFill: mixc(mulc(col, 0.12), [48, 28, 34], 0.85),
+    rim: mixc(col, [255, 225, 235], 0.35)   /* Runde 37 (Prüfer r43: rechte Glut-Hand wie ein rosa Handschuh, Rücken #E89491; Spezifikation 8.1 #F3A596, Referenz Thema 3 rot beleuchtete Haut): Haut bleibt Haut, Pink an Kuppen und als Lichtkante */
   };
   return {
     knuckle: mixc(t(0.3), [255, 214, 150], 0.2), base: t(0.34), wrist: mulc(t(0.42), 0.92), wrist2: mulc(t(0.5), 0.74),
@@ -502,6 +503,12 @@ function drawRef0(c, M, N, pose, O) {
     c.lineJoin = 'round'; c.strokeStyle = rgbi(oi ? P.line : P.line, 1); c.lineWidth = ow * 2; fingerPath(c, bj); c.stroke();
     c.restore();
     c.save(); fingerPath(c, bj); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(M.canvas, 0, 0); c.restore();
+  }
+  /* Runde 37 (Prüfer r43, Spezifikation 8.3: Hände wie Aufkleber mit harter Handgelenkkante): das Handgelenk wird zur Kante hin halb durchsichtig, darunter bleibt der dunkle Unterarm */
+  if (O.wsoft) {
+    var wy0 = wristT([255, 476], O)[1], wsf = c.createLinearGradient(0, wy0 - O.wsoft, 0, wy0 + O.wsoft * 0.6);
+    wsf.addColorStop(0, 'rgba(0,0,0,0)'); wsf.addColorStop(0.62, 'rgba(0,0,0,' + (O.wsa || 0.5) + ')'); wsf.addColorStop(1, 'rgba(0,0,0,0)');
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = wsf; c.fillRect(-300, wy0 - O.wsoft, 1100, O.wsoft * 1.6); c.restore();
   }
   /* 7) ausblenden (App gibt den Bereich vor: [Beginn, Ende] in Fotopunkten) */
   if (O.fade) {
