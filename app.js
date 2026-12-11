@@ -1241,10 +1241,10 @@ function frame(dt) {
         p = +p; var n = nameAt[p], col = COLS[n.h], blk = isBlack[p], kwp = Wd(p), lead = Math.max(0.8, fall * 0.55), dtn = n.s - t;
         if (dtn > lead) return;
         var on = dtn <= 0.01, fin = clamp((lead - dtn) / 0.12, 0, 1); if (!on && fin < 0.04) return;
-        var hA = -dtn, a0 = on ? (hA < 0.32 ? 0.35 + 0.65 * Math.pow(clamp((hA - 0.06) / 0.26, 0, 1), 1.5) : 1) : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.85 + 0.15 * (1 - (1 - fin) * (1 - fin));   /* Runde 25 (Prüfer r31: Plättchen im Aufwachsen nur 8,5 pt mit 4,5 pt Buchstabe, unlesbar): startet bei 85 % statt 55 % */   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
+        var hA = -dtn, a0 = on ? (playing && hA < 0.32 ? 0.35 + 0.65 * Math.pow(clamp((hA - 0.06) / 0.26, 0, 1), 1.5) : 1) : 0.84 + 0.16 * clamp(1 - dtn / lead, 0, 1), sc = on ? 1 : 0.85 + 0.15 * (1 - (1 - fin) * (1 - fin));   /* Runde 25 (Prüfer r31: Plättchen im Aufwachsen nur 8,5 pt mit 4,5 pt Buchstabe, unlesbar): startet bei 85 % statt 55 % */   /* Runde 15 (Prüfer r20: beim Einblenden leere Scheibe ohne Buchstaben): das Plättchen wächst in 0,12 s auf, statt durchsichtig zu sein */
         var li = p % 12, oc = Math.floor(p / 12) - 1, li0 = li; if (li === 0 && oc >= 0 && oc <= 8) li = 12 + oc;
         var fs = clamp(kw * 0.8, 9, 12.5);   /* Runde 17 (Prüfer r23: Buchstabe etwa 4 pt, Plättchen 7,5 bis 8,5 pt statt 11 pt) */   /* Runde 15 (Prüfer r20: Versalhöhe 5,5 pt, Spezifikation 6 pt) */
-        /* Runde 42 (Prüfer r48: das Plättchen deckte Kern und Aufwärtsstrahlen des Anschlagsterns, Vorbildvideo blitzt frei weiß auf): beim Anschlag blendet das Plättchen für etwa 0,3 s auf ein Drittel ab, vorher und danach voll lesbar */
+        /* Runde 42 (Prüfer r48: das Plättchen deckte Kern und Aufwärtsstrahlen des Anschlagsterns, Vorbildvideo blitzt frei weiß auf): beim Anschlag blendet das Plättchen für etwa 0,3 s auf ein Drittel ab, vorher und danach voll lesbar; Runde 43 (Prüfer r49: im Pausenbild blieb es blass): nur während das Lied läuft */
         LB.push({ p: p, n: n, col: col, blk: blk, on: on, a0: a0, sc: sc, li: li, li0: li0, fs: fs, cx: X(p) + kwp / 2, lift: 0 });
       });
       /* Runde 15 (Prüfer r20: Plättchen queroval 13 x 11 pt, in Runde 19 rund): ein Buchstabe sitzt immer in einem Kreis (innen etwa 0,66 Tastenbreiten, Spezifikation 9 pt),
