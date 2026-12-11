@@ -302,7 +302,7 @@ export async function haende(ebene) {
 
   /* Fingerkuppen glühen: weiche Lichtpunkte an den Kuppen */
   const pt = punktTextur(), KP = UEBER.KP || [2.0, 1.1];   /* Runde 24 (Prüfer r30: Einführung 1 matt; eigene Messung: Hände Sättigung 0,63, Referenz 0,73; heller machen bleichte sie nur aus, Fassungen mit 5 bis 6 % hellen Punkten wurden milchig): Hände satter, links Orange zu Rosa, rechts Blau zu Türkis wie im Referenzbild, Kuppen und angeschlagene Tasten leuchten stärker */
-  const kuppe = (p, f, g) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(KP[0]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !!UEBER.KT, toneMapped: false })); sp.scale.set(g * KP[1], g * KP[1], 1); sp.position.copy(p); scene.add(sp); };
+  const kuppe = (p, f, g) => { if (UEBER.NK) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(f).multiplyScalar(KP[0]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !!UEBER.KT, toneMapped: false })); sp.scale.set(g * KP[1], g * KP[1], 1); sp.position.copy(p); scene.add(sp); };
   tL.forEach((p, i) => kuppe(p, i ? 0xff8fd0 : 0xffd0f0, i ? 0.03 : 0.034));
   tR.forEach((p, i) => kuppe(p, i ? 0x8fd8ff : 0xc0f4ff, i ? 0.03 : 0.034));
 
