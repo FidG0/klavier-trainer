@@ -506,9 +506,11 @@ void main(){
     c += lip * (0.2 * exp(-d / 3.0) + 0.03 * exp(-d / 22.0)) * uFx;
     vec3 glo = vec3(0.0);   /* Runde 50: Lichtstreifen klingender Tasten, nach den Thementönungen addiert (sonst färbt die Glut-Tönung das Weiß rot und dunkel) */
     bool wetS = uScene > 0.5 && uScene < 1.5 || uScene > 2.5 && uScene < 3.5;
+    float nearA = 0.0;   /* Runde 51: Nähe zu klingenden Tasten für das Spiegelbild der Linie */
     for (int j = 0; j < 16; j++) {
       if (j >= uActN) break;
       float dx = (p.x - uAct[j].x) / max(1.0, uAct[j].y * 0.8);
+      nearA += exp(-dx * dx * 0.12) * clamp(uAct[j].z, 0.0, 1.0);
       float sh = 0.75 + 0.25 * sin(p.y * 0.35 - uTime * 3.0 + float(j));
       c += uActCol[j] * ((0.30 * exp(-d / 40.0) + 0.16 * exp(-d / 110.0)) * exp(-dx * dx) + 0.16 * exp(-d / 28.0) * exp(-dx * dx * 12.0)) * sh * uRefl * clamp(uAct[j].z, 0.0, 1.0);   /* Runde 50: der weiche Fleck unter der Taste halb so stark, der scharfe Lichtstreifen unten trägt */
       /* Runde 50 (Prüfer r56: Spiegelboden ohne Glanzspitzen, P99 im Band 4 bis 26 pt Glut 68 gegen Thema 3 106, Teich 54 gegen Thema 4 102, Mondnacht 97 gegen 138 bis 148, Kristall 128 gegen 151; Vorschlag farbige Lichtstreifen unter klingenden Tasten, 20 bis 30 pt lang, Glitzer nur dort):
@@ -525,9 +527,21 @@ void main(){
       { float gx = dx * 0.8 + (noise(vec2(p.y * 0.21, uTime * 0.8 + float(j))) - 0.5) * ((uScene > 2.5 && uScene < 3.5) ? 0.18 : 0.5), gb = 0.55 + 0.45 * smoothstep(0.25, 0.75, noise(vec2(p.x * 0.35, p.y * 0.09 - uTime * 0.5)));
         c += mix(uActCol[j], vec3(1.0), 0.35) * (uScene > 3.5 ? 0.66 : (uScene > 0.5 && uScene < 1.5 ? 0.58 : 0.42)) * 0.6 * exp(-d / 30.0) * smoothstep(1.5, 4.0, d) * exp(-gx * gx * 30.0) * gb * uRefl * clamp(uAct[j].z, 0.0, 1.0) * uFx; }   /* Runde 46 (Prüfer r52: Spiegelboden ohne Glanz, P99 im Band 4 bis 26 pt 47 bis 92, Referenz 100 bis 148; Vorschlag schmale helle Streifen bis L 130): unter jeder klingenden Taste ein schmaler, leicht gebrochener Glanzstreifen wie auf nassem Lack */   /* Runde 50: dieser breitere Glanz auf 60 %, der neue scharfe Streifen führt */   /* Runde 37 (Referenz Thema 5: unter der klingenden Taste ein schmaler heller Lichtstreifen im Boden) */   /* Runde 6: die Spiegelung reicht weiter in den Boden */   /* Runde 47 (Prüfer r53, Band 4 bis 26 pt: Kristall Median 32,5 / P99 118 gegen Referenz Thema 5 38,3 / 158, Mondnacht P99 80 gegen Thema 7 102): Glanzstreifen in Kristall und Mondnacht kräftiger, Kristall-Tastenstreifen etwas heller */
     }
+    /* Runde 51 (Prüfer r57: Spiegelboden ohne Glanz außerhalb klingender Tasten, ohne Hände 4 bis 26 pt unter Bodenbeginn P99 Glut 69 gegen Thema 3 106, Teich 54 gegen Thema 4 102, Mondnacht 59 gegen Thema 6/7 138/148, Kristall 97 gegen Thema 5 151; Vorschlag ruhige, farbige Spiegelung der Szene über die ganze Breite statt verstreuter Punkte, Bodenmediane halten):
+       die Trefferlinie spiegelt sich als schmales Lichtband in ihren Farben etwa 8 bis 9 pt unter der Tastenkante, auf Wasser (Teich, Mondnacht) leicht gewellt und in Stücke gebrochen, auf Fliesen (Glut, Kristall) gerade und an den Tastenfugen unterbrochen; neben klingenden Tasten heller. Billig (zwei Rauschabfragen), darum ab Stufe 2. */
+    vec3 rfl = vec3(0.0);
+    if (uFx > 0.5 && uKw > 1.0) {
+      vec3 lc0 = mix(uL, uR, smoothstep(0.3, 0.7, p.x / max(1.0, uRes.x)));
+      float wb = wetS ? (noise(vec2(p.x * 0.045, uTime * 0.3)) - 0.5) * 1.0 + (noise(vec2(p.x * 0.17, uTime * 0.7 + 4.0)) - 0.5) * 0.5 : 0.0;   /* Runde 51 (eigene Sichtprüfung: gewellt wirkte die Linie wie ein Draht): ruhigere Wellen */
+      float dy = d - ((uScene > 2.5 && uScene < 3.5) ? 8.0 : (wetS ? 8.5 : 9.0)) - wb;
+      float fr4 = fract((p.x - uC4) / uKw), brk = wetS ? 0.45 + 0.55 * smoothstep(0.3, 0.62, noise(vec2(p.x * 0.06 + uTime * 0.04, 3.7))) : 1.0 - 0.85 * (1.0 - smoothstep(0.0, 0.07, min(fr4, 1.0 - fr4)));
+      float ri = uScene > 3.5 ? 0.5 : (uScene > 0.5 && uScene < 1.5 ? 0.6 : (uScene > 2.5 ? 0.31 : 0.32));   /* Stärke je Thema so, dass P99 im Band 4 bis 26 pt etwa die Referenz trifft (Thema 3 106, 4 102, 5 151, 6/7 138/148) */
+      rfl = mix(lc0, vec3(1.0), 0.3) * (0.85 * exp(-dy * dy / 1.8) + (wetS ? 0.26 : 0.14) * exp(-dy * dy / 14.0)) * brk * ri * (1.0 + 0.4 * min(nearA, 1.5));   /* Runde 51 (eigene Sichtprüfung: die scharfe Linie von etwa 1,4 pt sah aus wie ein gespannter Draht): weicherer Kern, breiterer Schein, ein spiegelndes Lichtband statt einer Linie */
+      c *= 1.0 - 0.3 * exp(-dy * dy / 12.0) * brk;   /* das Lichtband liegt in einer dunkleren Spiegelfuge; hält den Bodenmedian (Prüfer: Mediane halten) */
+    }
     if (uScene > 0.5 && uScene < 1.5) c = c * vec3(0.49, 0.55, 0.92) + vec3(0.0, 0.004, 0.042);   /* Runde 42 (Prüfer r48: Referenz Thema 7 in handfreien Spalten L 18,5 #0E0F29, App 29,2 #1A192E): Mondnacht-Boden ein Drittel dunkler */ if (uScene > 2.5 && uScene < 3.5) c = c * vec3(0.95, 0.93, 1.02) + vec3(0.012, 0.012, 0.037);   /* Runde 47 (eigene Messung nach dem ruhigeren Teich-Boden: Median 23,6 gegen Referenz Thema 4 26,9): Grund etwas heller */   /* Runde 41 (Prüfer r47 und eigene Messung mit denselben Spalten: Mondnacht-Boden grau #1F1B24 L 31,7, Referenz Thema 7 tiefblau #181834 L 27,7; Teich #1F1D23 L 33, Referenz Thema 4 #1E1B2D L 30): Böden dunkler und blauer. Der Teich-Aufheller aus Runde 40 ist wieder raus, die Referenz Thema 4 liegt bei L 30, nicht 44 (die Prüferwerte widersprachen sich) */
     if (uScene > 1.5 && uScene < 2.5) c *= vec3(1.5, 0.58, 0.34);   /* Runde 47 (Prüfer r53, gleiche Regel für App und Referenz: Band 4 bis 26 pt unter Bodenbeginn, Spalten 300 bis 470; App #2D1014 Median 25,2, Referenz Thema 3 #3F1313 32,3; der Vorprüfer hatte die Referenz ohne die Fuge unter der Tastenstirn gemessen): Boden etwa ein Viertel heller und ohne Blau */    /* Runde 46 (Prüfer r52: Glut-Boden L 30 #301418, Referenz Thema 3 L 24 #2F0E0D): tiefer ins Rot */   /* Runde 35 (Prüfer r41: Glut-Spiegelzone braun #493028, Referenz Thema 3 dunkelrot #3B110F): Boden ins Rot ziehen */
-    c += glo * uFx;   /* Runde 50: Lichtstreifen klingender Tasten nach den Tönungen */
+    c += glo * uFx + rfl;   /* Runde 50: Lichtstreifen klingender Tasten nach den Tönungen */   /* Runde 51: Spiegelbild der Trefferlinie ebenso */
     if (d < 1.5 && uFloor < 0.5) c = mix(c, mix(uUi, vec3(1.0), 0.35), 0.9);
   }
   c += (hash(p) - 0.5) * 0.03 * 0.4;
@@ -1025,25 +1039,28 @@ void main(){
 
 const VERT_SPARK = `
 attribute vec4 aP; attribute vec4 aV; attribute vec4 aCol;   /* Mitte, Größe, Art | Richtung, Streckung | Farbe, Deckkraft */
-varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr; varying float vHeat;
+varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr; varying float vHeat; varying float vSz;
 void main(){
   vec2 q = position.xy * 2.0 - 1.0; vHeat = aV.w;   /* Runde 50: Hitze des Funkenkopfs */
   float kind = aP.w, sz = aP.z, str = max(1.0, aV.z);
   vec2 dir = length(aV.xy) > 0.001 ? normalize(aV.xy) : vec2(0.0, -1.0), nrm = vec2(-dir.y, dir.x);
-  vec2 off = kind < 0.5 ? dir * q.y * sz * str + nrm * q.x * sz : (kind > 2.5 && kind < 3.5 ? vec2(q.x, q.y * 0.42) * sz : q * sz);
-  vQ = q; vCol = aCol; vKind = kind; vStr = str;
+  vec2 off = kind < 0.5 ? dir * q.y * sz * str + nrm * q.x * sz : (kind > 2.5 && kind < 3.5 ? vec2(q.x, q.y * 0.42) * sz : (kind > 3.5 ? vec2(q.x, q.y * 0.3) * sz : q * sz));   /* Runde 51: Art 4 = flacher Wellenring im Teich */
+  vSz = sz; vQ = q; vCol = aCol; vKind = kind; vStr = str;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xy + off, 0.0, 1.0);
 }`;
 const FRAG_SPARK = `
-varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr; varying float vHeat;
+uniform float uBl;
+varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr; varying float vHeat; varying float vSz;
 void main(){
   float r = length(vQ), a, wh = 0.0;
   if (vKind < 0.5) { float dh = vQ.y * vStr - (vStr - 1.0), hd = exp(-(vQ.x * vQ.x + dh * dh) * 6.0); a = min(1.0, hd * (1.0 + 1.7 * vHeat)) + 0.4 * exp(-vQ.x * vQ.x * 10.0) * smoothstep(-2.0 * vStr + 1.0, 0.0, dh) * step(dh, 0.0) * (1.0 - 0.35 * vHeat);
     wh = vHeat * smoothstep(0.2, 0.7, hd) * 0.8; }   /* Runde 50 (Prüfer r56: Funken zu matt, Spitze L über 200 Glut 11 gegen Thema 3 44): heiße Funken mit weißglühendem, randlos hellem Kopf (deckt auch bei 1 pt Größe ein ganzes Pixel) und farbigem Schweif */   /* Runde 8 (Prüfer r12: Funken wie Kommas): runder heller Kopf, kurze feine Spur dahinter */
-  else if (vKind < 1.5) { float an = atan(vQ.y, vQ.x), ray = pow(abs(cos(an * 4.0)), 18.0) * (0.6 + 0.4 * pow(abs(cos(an * 2.0)), 6.0));
-    a = ray * exp(-r * 2.2) * 1.1 + exp(-r * r * 12.0) * 0.9; }   /* Stern mit 8 Strahlen */
+  else if (vKind < 1.5) { float an = atan(vQ.y, vQ.x), ray = pow(abs(cos(an * 4.0)), 40.0) * (0.6 + 0.4 * pow(abs(cos(an * 2.0)), 6.0));
+    a = ray * exp(-r * 1.6) * 1.2 + exp(-r * r * 40.0) * 0.9; }   /* Stern mit 8 Strahlen */   /* Runde 51 (Prüfer r57: Anschlagkern als Fleck statt Stern; eigene Ebenenprüfung an frischen Anschlägen mit angehaltener Bildschleife: ohne Funken fast weiß 3 pt über der Linie Mondnacht 6,5 statt 13,5 pt, Teich 6,5 statt 19,5 pt): der Blitzstern beim Anschlag mit kleinem Kern (vorher etwa 10 pt fast weiß) und dünneren, längeren Strahlen */
   else if (vKind < 2.5) a = exp(-r * r * 7.0);                                                     /* Lichtpunkt */
-  else a = exp(-pow((r - 0.85) / 0.06, 2.0));                                                         /* Ring auf der Linie */
+  else if (vKind < 3.5) a = exp(-pow((r - 0.85) / 0.06, 2.0));                                      /* Ring auf der Linie */
+  else { vec2 P = vec2(vQ.x, vQ.y * 0.3) * vSz; float A = 0.86 * vSz, B = A * 0.3, e = length(vec2(P.x / A, P.y / B)), g = length(vec2(P.x / (A * A), P.y / (B * B))) / max(e, 0.001), dd = (e - 1.0) / max(g, 0.001);
+    a = (min(1.3, exp(-dd * dd / 0.5) * 2.0) + 0.18 * exp(-abs(dd) / 1.2)) * (P.y < 0.0 ? 1.0 : 0.7) * mix(0.12, 1.0, smoothstep(5.0, 11.0, abs(P.x))) * (1.0 - 0.85 * uBl); wh = 0.5; }   /* über dem Kern (Lichtsäule, Notenfuß) treten die Ringe zurück, sonst lagen ihre flachen Scheitel als weißer Balken 3 bis 6 pt über der Linie */   /* Runde 51 (Prüfer r57: Teich-Ringe nicht als Ringe lesbar, 4 pt über der Linie springt Thema 4 zwischen 185 bis 217 und 80 bis 110, die App fällt glatt ab; Vorschlag Ellipsenlinien 1 bis 1,5 pt stark, 40 bis 60 pt breit, Kern über L 200): scharfe Ellipsenlinie mit fester Strichstärke von etwa 1,5 pt in Punkten, unabhängig von der Größe, Linienkern auf etwa L 200 begrenzt (eigene Messung im Ringtest 197 bis 207), die untere Hälfte vor den Tasten etwas leiser; im Leuchten-Durchgang fast aus (uBl) */
   a *= vCol.a;
   gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), max(wh, vKind > 0.5 && vKind < 1.5 ? 0.55 : 0.25)) * a, 0.0);
 }`;
@@ -1083,23 +1100,26 @@ void main(){
   float ray = pow(abs(cos(an * 4.0)), 60.0) * (0.12 + 0.88 * pow(abs(cos(an * 2.0)), 6.0));   /* Runde 38 (Prüfer r44: Strahlen 15 bis 20 pt über der Linie 2,5 bis 8,5 pt breit, Referenz 0,5 bis 1,8): Strahlen dünner */   /* Runde 17 (Prüfer r23: schräge Strahlen benachbarter Noten kreuzten sich zu einem X und machten an der Linie eine Lichtwand): Schrägstrahlen schwach, senkrecht und waagerecht bleiben */
   if (uHalo > 0.3 && uHalo < 0.45) ray *= mix(0.35, 1.0, smoothstep(0.3, 0.6, abs(sin(an))));   /* Runde 40: in Glut die waagerechten Arme an der Linie leiser (frischer Kern zu breit) */
   float rpt = length(vec2(q.x * vS.x, (q.y + 0.12) * vS.y) * 0.5 / 1.3), cut = 1.0 - smoothstep(9.0, uRay > 1.25 ? 19.0 : 16.0, rpt);   /* Runde 39 (Prüfer r45: Strahlen bei 25 bis 30 pt noch L 153 bis 185, Referenz Thema 5 bei 12 pt hell, ab 20 pt weg, Spezifikation 1.5: 8 bis 16 pt): alle Strahlen enden bei etwa 16 pt */
-  float aR = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay * cut, a = aR + exp(-r * r * 30.0) * 1.3 + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 50: aR = nur die Strahlen (für den Blitz) */   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
+  float hit0 = clamp((vCol.a - 0.95) / 1.1, 0.0, 1.0), kc = (0.95 + 0.35 * hit0) / max(vCol.a, 0.5);   /* Runde 51 (Prüfer r57: Anschlagkern als Fleck statt Stern, fast weiß 3 pt über der Linie Teich 6 bis 11 pt gegen Thema 4 0,9, Mondnacht 6 bis 13 gegen Thema 6/7 4,2/9,2; eigene Ebenenprüfung: ohne Anschlagstern fast weiß 0 bis 8 pt² statt 95 bis 155): Kern, runder Fleck und Hof wachsen beim frischen Anschlag nur noch um ein Drittel statt auf das Doppelte, der Blitz geht in die Strahlen */
+  float rbw = uHalo < 0.3 ? 120.0 : (uHalo > 0.7 ? 85.0 : 30.0);   /* Runde 51: runder Lichtfleck in Teich und Mondnacht etwa halb so breit (er trug den breiten fast weißen Fleck) */
+  float aR = ray * exp(-r * 2.6 / uRay) * 1.4 * uRay * cut, aB = exp(-r * r * rbw) * 1.3 * kc, a = aR + aB + exp(-q.y * q.y * 900.0) * exp(-abs(q.x) * 2.2) * 0.8;   /* Runde 50: aR = nur die Strahlen (für den Blitz) */   /* Runde 6: Kristall und Mondnacht mit längeren Sternstrahlen (Referenzbilder 5 und 7) */
   /* Runde 6 (Video-Messlatte): weißglühender Kern, wo die Note die Taste trifft, sitzt knapp über der Linie */
   float hit = clamp((vCol.a - 0.95) / 1.1, 0.0, 1.0), fan = 0.0, fel = 1.0, fwr = 0.0;
   float qy = q.y + 0.12, hc = exp(-(q.x * q.x * mix(80.0, 70.0, hit) / ((uRay > 1.1 && uRay < 1.25) ? 2.3 : 1.0) * (uHalo < 0.45 ? (uHalo > 0.3 ? mix(0.8, 2.0, hit) : mix(1.9, 2.6, hit)) : 1.0) + qy * qy * mix(20.0, 15.0, hit)) * (uRay > 1.25 ? 2.1 : 1.0))   /* Runde 47 (Prüfer r53: Glut-Anschlag hell (L über 200) 3 pt über der Linie 13 bis 15 pt, Referenz Thema 3 18 bis 22, Vorschlag 4 pt breiter): Glut-Kern etwa ein Viertel breiter */   /* Runde 39 (Prüfer r45: fast weiß 3 pt über der Linie, Glut frisch 13 bis 14,5 pt, Referenz Thema 3 bis 8,7; Teich 13 bis 20, Referenz Thema 4 bis 16,4): der frische Kern wird beim Anschlag schmaler statt breiter */   /* Runde 37 (Prüfer r43, fast weiß 3 pt über der Linie: Glut Median 12,5 pt, Teich bis 32,5; Referenz Thema 3 3 bis 9, Thema 4 5 bis 16): Kern in Glut und Teich schmaler */   /* Runde 36 (Prüfer r42: Mondnacht-Kern 12 bis 16 pt, Referenz Thema 7 23 bis 29, Thema 6 12 bis 22): in Mondnacht breiter */   /* Runde 35 (Prüfer r41, eigene dichte Messung: Glut im Median 19 pt, beim frischen Anschlag bis 36 pt): der Kern wächst beim Anschlag kaum noch */   /* Runde 33 (Prüfer r39: 3 pt über der Linie 30 bis 37 pt weiß, Referenz Thema 3 bis 5 16 bis 22 pt; eigene Ebenen-Prüfung: allein dieser Kern macht die Breite): Kern schmaler, Strahlen und Fächer bleiben */   /* Runde 19 (Prüfer r25, Video: weißglühender Fleck etwa eine Tastenbreite und mehr): beim frischen Anschlag Kern rund 20 pt breit, danach wieder knapp */, hh = exp(-(q.x * q.x * (uHalo < 0.3 ? 55.0 : ((uRay > 1.1 && uRay < 1.25) ? 13.5 : 24.0)) + qy * qy * 10.0));   /* Runde 39 (Prüfer r45: grüner Teich-Hof L über 200 3 pt über der Linie 28 bis 42 pt, Referenz Thema 4 16 bis 19): Teich-Hof schmaler */   /* Runde 18 (Prüfer r24: heller Fleck 400 bis 570 pt² statt 90 bis 180 pt²): Hof 40 % kleiner */
   { float fxp = q.x * vS.x * 0.5 / 1.3, fyp = -q.y * vS.y * 0.5 / 1.3;   /* in Punkten, y nach oben ab Linienmitte */
-    float glc = (uHalo > 0.3 && uHalo < 0.45) ? 1.0 : 0.0; float wxc = uHalo > 0.7 ? 7.5 : (uRay > 1.25 ? 6.0 : (glc > 0.5 ? 8.0 : (uHalo < 0.3 ? 5.0 : 5.5))), wyc = uHalo > 0.7 ? 6.0 : (uRay > 1.25 ? 6.0 : (glc > 0.5 ? 6.0 : (uHalo < 0.3 ? 4.5 : 5.0)));
+    float glc = (uHalo > 0.3 && uHalo < 0.45) ? 1.0 : 0.0; float wxc = uHalo > 0.7 ? 4.2 : (uRay > 1.25 ? 6.0 : (glc > 0.5 ? 8.0 : (uHalo < 0.3 ? 2.8 : 5.5))), wyc = uHalo > 0.7 ? 5.5 : (uRay > 1.25 ? 6.0 : (glc > 0.5 ? 6.0 : (uHalo < 0.3 ? 4.0 : 5.0)));   /* Runde 51 (Prüfer r57, Vorschlag Kern 3 bis 4 pt): Sternkern in Teich (5,0 auf 2,8) und Mondnacht (7,5 auf 4,2) schmaler */
     float stc = pow(abs(fxp) / wxc, 0.7) + pow(abs(fyp - 1.0) / wyc, 0.7); hc = exp(-stc * stc * 1.1); }   /* Runde 49 (Prüfer r55: Anschlag als weißer Block mit flacher Oberkante, fast weiß bei 1/3/5/7/9 pt über der Linie Glut 17/12,5/12,5/12/9,5 pt, Mondnacht 31,5/23,5/22,5/22/20; Referenz Thema 3 15/5/1,4/1,4/0, Thema 5 27/10/6/2/2, Thema 7 23/20/13/4/2): der Kern ist jetzt ein spitzer Stern (Sternkurve statt Ellipse), breit an der Linie und nach oben spitz auslaufend; Glut am spitzesten, Mondnacht am breitesten */
   /* Runde 18 (Prüfer r24, Referenzbilder 3 und 5, Video): beim frischen Anschlag ein Fächer aus feinen Funkenlinien, 15 bis 25 pt nach oben */
-  float hitF = max(hit, uRay > 1.25 ? 0.6 : (uRay > 1.1 ? 0.45 : 0.0));   /* Runde 48 (Referenz Thema 5 und 7: auch eine klingende Note trägt an der Linie einen kleinen weißen Kern mit feinen Haarstrahlen, nicht nur der frische Anschlag): in Kristall und Mondnacht bleibt der Stern leiser stehen und funkelt langsam */
+  float hitF = max(hit, uRay > 1.25 ? 0.6 : (uRay > 1.1 ? 0.6 : 0.0));   /* Runde 51 (Prüfer r57: Thema 5 und 7 zeigen feine Strahlen um 15 pt): Mondnacht klingend 0,6 statt 0,45 */   /* Runde 48 (Referenz Thema 5 und 7: auch eine klingende Note trägt an der Linie einen kleinen weißen Kern mit feinen Haarstrahlen, nicht nur der frische Anschlag): in Kristall und Mondnacht bleibt der Stern leiser stehen und funkelt langsam */
   if (hitF > 0.02) {
     vec2 fp = vec2(q.x * vS.x, -qy * vS.y) * 0.5 / 1.3;   /* in Punkten, y nach oben */
     float sd = floor(uTime * (hit > 0.02 ? 7.0 : 3.0));
     /* Runde 38 (Spezifikation 1.5: Anschlag als Stern mit 12 bis 16 feinen Strahlen und hellem Kern; Prüfer r44: Strahlenkrone statt Haarstrahlen): 14 Haarstrahlen rundum, etwa 1 pt breit, 8 bis 16 pt lang, nach unten leiser */
-    float rp = length(fp), an2 = atan(fp.x, fp.y), stp = 6.2831853 / 14.0, kr = floor(an2 / stp + 0.5), dang = an2 - kr * stp;
-    float dd = abs(sin(dang)) * rp, rl = (8.0 + 8.0 * fh1(kr + 3.0 + sd * 0.37)) * (uRay > 1.25 ? 1.5 : 1.0);
+    bool lg = uHalo < 0.3 || uHalo > 0.7; float nr = lg ? 12.0 : 14.0, ofs = lg ? 0.5 : 0.0;   /* Runde 51 (Prüfer r57: Licht in 6 bis 8 lange Haarstrahlen verlagern): Teich und Mondnacht 12 Strahlen um eine halbe Teilung gedreht, also 6 obere bei 15, 45 und 75 Grad, 11 bis 20 pt lang */
+    float rp = length(fp), an2 = atan(fp.x, fp.y), stp = 6.2831853 / nr, kr = floor(an2 / stp + 0.5 - ofs) + ofs, dang = an2 - kr * stp;
+    float dd = abs(sin(dang)) * rp, rl = lg ? 11.0 + 9.0 * fh1(kr + 3.0 + sd * 0.37) : (8.0 + 8.0 * fh1(kr + 3.0 + sd * 0.37)) * (uRay > 1.25 ? 1.5 : 1.0);
     fel = smoothstep(0.35, 0.62, abs(fp.y) / max(rp, 0.001));   /* Runde 40 (Prüfer r46: frischer Glut-Kern fast weiß 6,5 bis 12,5 pt, weil die flachen Strahlen direkt an der Linie weiß sind): Strahlen unter etwa 30 Grad leiser und in Notenfarbe */
-    fan = exp(-dd * dd * 3.5) * exp(-rp / rl) * smoothstep(3.0, 7.0, rp) * (fp.y > 0.0 ? 1.0 : 0.35) * (0.6 + 0.4 * fh1(kr + 11.0 + sd)) * (uRay > 1.25 ? 2.3 : 1.5) * mix(0.3, 1.0, fel);
+    fan = exp(-dd * dd * 3.5) * exp(-rp / rl) * smoothstep(3.0, 7.0, rp) * (fp.y > 0.0 ? 1.0 : 0.35) * (0.6 + 0.4 * fh1(kr + 11.0 + sd)) * (uRay > 1.25 ? 2.3 : (lg ? 1.9 : 1.5)) * mix(0.3, 1.0, fel);
     fan *= hitF * cut;
     fwr = smoothstep(9.0, 13.0, rp) * smoothstep(0.55, 0.8, abs(fp.y) / max(rp, 0.001));   /* Runde 50 (Prüfer r56: zu wenig Spitzlicht, aber kein weißer Block): weiß aufglühen dürfen nur die steilen Haarstrahlen ab etwa 11 pt Abstand (mit 7 pt und allen Winkeln wurde der frische Kristall-Kern 16 pt breit fast weiß) */
   }   /* Runde 14 (Prüfer r19: heller Hof 43 bis 60 pt statt 22 bis 30 pt): weißer Kern nur noch eine Tastenbreite, Hof etwa zwei Tastenbreiten in voller Notenfarbe */   /* Runde 9 (Prüfer r13, Video): weißer Kontakt etwa 1,5 Tasten breit, Hof in Notenfarbe */   /* etwa eine Tastenbreite weiß, schmaler Lichthof in Notenfarbe (breiter gab milchigen Schleier) */
@@ -1111,7 +1131,7 @@ void main(){
   float fla = smoothstep(0.3, 0.85, hit), ndl = 0.0;
   if (fla > 0.01) { float nx = q.x * vS.x * 0.5 / 1.3, ny = -qy * vS.y * 0.5 / 1.3;
     ndl = fla * exp(-nx * nx / 0.25) * smoothstep(5.0, 8.0, ny) * exp(-max(ny - 6.5, 0.0) / (uRay > 1.1 ? 12.0 : 9.0)) * cut; }
-  vec3 col = mix(vCol.rgb, vec3(1.0), 0.1) * a + (vec3(1.0) - vCol.rgb) * 0.5 * fla * aR * smoothstep(0.25, 0.6, r) + mix(vCol.rgb, vec3(1.0), uRay > 1.25 ? 0.8 : 0.92) * hc * (uHalo < 0.3 ? 2.2 : (uRay > 1.25 ? 2.6 : 3.0)) + vCol.rgb * hh * uHalo + mix(vCol.rgb, vec3(1.0), mix(mix(0.12, 0.5, fel), 0.75, fla * fwr)) * fan * 3.0 + vec3(1.0) * ndl * 1.2;   /* Runde 50: Blitz färbt nur die Strahlen außerhalb des Kerns weiß (erste Fassung machte bei 3 bis 7 pt einen 17 pt breiten weißen Fleck) */   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
+  vec3 col = mix(vCol.rgb, vec3(1.0), 0.1) * a + (vec3(1.0) - vCol.rgb) * 0.5 * fla * aR * smoothstep(0.25, 0.6, r) + mix(vCol.rgb, vec3(1.0), uRay > 1.25 ? 0.8 : 0.92) * hc * (uHalo < 0.3 ? 2.2 : (uRay > 1.25 ? 2.6 : 3.0)) * kc + vCol.rgb * hh * uHalo * kc + mix(vCol.rgb, vec3(1.0), mix(mix(0.12, 0.5, fel), 0.75, fla * fwr)) * fan * 3.0 + vec3(1.0) * ndl * 1.2;   /* Runde 50: Blitz färbt nur die Strahlen außerhalb des Kerns weiß (erste Fassung machte bei 3 bis 7 pt einen 17 pt breiten weißen Fleck) */   /* Runde 12 (Prüfer r17: Schein pastellig): Strahlen und Hof in Notenfarbe, weiß nur der Kern */   /* Runde 7: ohne Bloom etwas heißer im Kern */
   gl_FragColor = vec4(col * vCol.a * win, 0.0);
 }`;
 
@@ -1183,7 +1203,7 @@ function init(canvas) {
   layer('tail', CAP.note, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_TAIL, { uPad: { value: 0 } }, 1.9, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('dust', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_DUST, { uPad: { value: 0 }, uTime: { value: 0 }, uStyle: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* Runde 46: Funkenstaub */
-  layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, {}, 9, null, { blending: AdditiveBlending });
+  layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, { uBl: { value: 0 } }, 9, null, { blending: AdditiveBlending });
   M.act = act;
 
   /* Leuchten: erst nur das Leuchtende weich zeichnen, dann im Farbton gehalten zum ganzen Bild geben */
@@ -1280,10 +1300,10 @@ function key(x, y, w, h, black, pr, rgb, flash, glow) {
 const SP = { n: CAP.spark, x: new Float32Array(CAP.spark), y: new Float32Array(CAP.spark), vx: new Float32Array(CAP.spark), vy: new Float32Array(CAP.spark),
   life: new Float32Array(CAP.spark), max: new Float32Array(CAP.spark), sz: new Float32Array(CAP.spark), kind: new Float32Array(CAP.spark), g: new Float32Array(CAP.spark),
   r: new Float32Array(CAP.spark), gg: new Float32Array(CAP.spark), b: new Float32Array(CAP.spark), next: 0, live: 0,
-  dr: new Float32Array(CAP.spark), ht: new Float32Array(CAP.spark), oy: new Float32Array(CAP.spark) };   /* Runde 50 (Prüfer r56: Funken zu matt): Bremsung, Hitze des weißen Kopfes, Starthöhe */
+  dr: new Float32Array(CAP.spark), ht: new Float32Array(CAP.spark), oy: new Float32Array(CAP.spark), dl: new Float32Array(CAP.spark) };   /* Runde 51: dl = Startverzögerung der Wellenringe */   /* Runde 50 (Prüfer r56: Funken zu matt): Bremsung, Hitze des weißen Kopfes, Starthöhe */
 const FL = { part: true, veil: true, refl: true, bgm: true, bloom: true, rm: false };
 function spawn(x, y, vx, vy, life, sz, kind, rgb, grav, drag, heat) {
-  if ((!FL.part || FL.rm) && (kind === 0 || kind === 2) && !(FL.rm && FL.part && Math.random() < 0.3)) return;   /* Partikel aus (oder stark reduziert bei weniger Bewegung) */
+  if ((!FL.part || FL.rm) && (kind === 0 || kind === 2) && !(FL.rm && FL.part && Math.random() < 0.3)) return -1;   /* Partikel aus (oder stark reduziert bei weniger Bewegung) */
   /* freien Platz suchen, sonst den ältesten überschreiben */
   let i = -1;
   for (let k = 0; k < SP.n; k++) { const q = (SP.next + k) % SP.n; if (SP.life[q] <= 0) { i = q; break; } }
@@ -1291,16 +1311,23 @@ function spawn(x, y, vx, vy, life, sz, kind, rgb, grav, drag, heat) {
   SP.next = (i + 1) % SP.n;
   SP.x[i] = x; SP.y[i] = y; SP.vx[i] = vx; SP.vy[i] = vy; SP.life[i] = life; SP.max[i] = life; SP.sz[i] = sz; SP.kind[i] = kind; SP.g[i] = grav;
   SP.r[i] = rgb[0] / 255; SP.gg[i] = rgb[1] / 255; SP.b[i] = rgb[2] / 255;
-  SP.dr[i] = drag || 0; SP.ht[i] = heat || 0; SP.oy[i] = y;
+  SP.dr[i] = drag || 0; SP.ht[i] = heat || 0; SP.oy[i] = y; SP.dl[i] = 0;
+  return i;
 }
 /* Anschlag: Kontaktblitz, Stern, Funken nach oben, Ring auf der Linie. lvl: 1 sparsam, 2 mittel, 3 hoch */
 /* Musik: tiefe Töne breite, langsame Impulse; hohe Töne feine, schnelle Funken; e: Stärke der Stelle 0..1; big: Schlussakkord */
 let curStyle = 0;   /* zuletzt gezeichnetes Thema (für die Funkenfarbe) */
 function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   if (!ok || !lvl) return;
+  lineY = y;   /* Runde 51: Höhe der Trefferlinie für den Ausklang */
   const sc = Math.max(0.6, Math.min(1.7, kw / 22)), en = e == null ? 0.6 : e, k = big ? 2.2 : 1;
   spawn(x, y, 0, 0, low ? 0.4 : 0.26, kw * (low ? 1.7 : 1.15) * k, 1, rgb, 0);
-  spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
+  const pond = curStyle > 2.5 && curStyle < 3.5;   /* Runde 51 */
+  if (!pond) spawn(x, y, 0, 0, low ? 0.75 : 0.45, kw * (low ? 1.4 : 0.8) * k, 3, rgb, 0);
+  else for (let i = 0, nr = FL.rm ? 1 : (lvl >= 2 ? 4 : 2); i < nr; i++) {   /* Runde 51 (Prüfer r57: Teich-Ringe nicht lesbar; Referenz Thema 4: drei bis vier ineinanderliegende scharfe flache Ellipsen um den Anschlag, die äußere etwa 55 x 15 pt, die inneren etwa 32 und 18 pt breit): vier Wellenringe ineinander (Breite 1 : 0,78 : 0,56 : 0,34), sie laufen gemeinsam vom Anschlag nach außen (der innere setzt je 0,04 s später ein), 0,85 s lang und nach 0,6 s fast ausgedehnt, Kern über L 200, außen etwa 56 pt breit; die Mitte liegt 1,5 pt über der Linie, weil die untere Hälfte bei Händen hinter dem Tastendeck liegt */
+    const id = spawn(x, y - 1.5, 0, 0, i * 0.04 + 0.85, 33 * (1 - 0.22 * i) * (low ? 1.1 : high ? 0.9 : 1) * (big ? 1.2 : 1), 4, rgb, 0);
+    if (id >= 0) SP.dl[id] = i * 0.04;
+  }
   /* Glutfunken steigen mit Auftrieb aus der Linie, 30 bis 120 px hoch, verglühen in 0,4 bis 1,2 s (Hoch alle, Mittel die Hälfte, Sparsam ein Viertel) */
   const gl = curStyle > 1.5 && curStyle < 2.5, HOT = [[255, 179, 71], [255, 214, 140], [255, 230, 160]];   /* Runde 29 (Prüfer r35, Referenz Thema 3: in Glut etwa 40 heiße orangegelbe Funken je Anschlag für beide Hände, App rosa Dunst mit etwa 10 Punkten): Glut-Funken heiß und dichter */
   const spz = (curStyle > 0.5 && curStyle < 1.5) || (curStyle > 2.5 && curStyle < 3.5) ? 1.35 : 1;   /* Runde 44 (Prüfer r50: Hochpassfläche der Funken Mondnacht 68, Teich 83 pt², Referenz Thema 7 102 bis 229, Thema 4 119 bis 176; mehr Funken je Anschlag änderten nichts, der Vorrat ist bei 300 gedeckelt und verdrängt nur ältere): Funken in Mondnacht und Teich gut ein Drittel größer */
@@ -1342,8 +1369,10 @@ function stepSparks(dt) {
     if (k === 1) { sz *= 0.6 + 0.6 * (1 - f); al = f * f; }
     else if (k === 3) { sz *= 0.6 + 1.6 * (1 - f); al = f * 0.9; }
     else if (k === 2) al = Math.sin(f * Math.PI) * 0.9;
+    else if (k === 4) { const ag = SP.max[i] - SP.life[i], dl = SP.dl[i], pr = Math.max(0, Math.min(1, (ag - dl) / Math.max(0.05, SP.max[i] - dl)));   /* Runde 51: Wellenring wächst schnell und wird langsamer, verblasst nach außen */
+      sz *= 0.4 + 0.6 * Math.pow(pr, 0.45); al = ag < dl ? 0 : Math.pow(1 - pr, 0.6) * Math.min(1, pr / 0.15); }   /* beginnt nicht im Kern (sonst fast weißer Fleck beim frischen Anschlag), blendet in 0,13 s ein */
     const hg = k === 0 && SP.g[i] <= 0 ? Math.min(1, Math.max(0, (SP.oy[i] - SP.y[i]) / 7)) : 1;   /* Runde 50 (Prüfer r56: kein weißer Block am Anschlag; eigene Messung: frischer Kristall-Anschlag fast weiß 16 bis 18 pt breit bei 3 und 5 pt, schon im Ausgangsstand, weil Dutzende Funken im ersten Augenblick übereinander am Kontaktpunkt liegen): aufsteigende Funken blenden auf den ersten 7 pt über der Linie ein */
-    if (k === 0) al *= 0.3 + 0.7 * hg;
+    if (k === 0) al *= 0.12 + 0.88 * hg;   /* Runde 51 (gleiche Prüfung): Funken in den ersten 7 pt über dem Kontaktpunkt leiser (0,12 statt 0,3), sie lagen dort zu Dutzenden übereinander und machten den Fleck */
     p[j] = SP.x[i]; p[j + 1] = SP.y[i]; p[j + 2] = sz; p[j + 3] = k;
     const spd = Math.hypot(SP.vx[i], SP.vy[i]);
     v[j] = SP.vx[i]; v[j + 1] = SP.vy[i]; v[j + 2] = k === 0 ? 1 + Math.min(2.0, spd * 0.011) : 1;   /* Runde 38 (Prüfer r43, Referenz Thema 3 und 5: Funken als Punkte mit kurzem Schweif statt langer Striche) */
@@ -1406,7 +1435,7 @@ function end(P) {
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
-  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
+  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
   const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
@@ -1462,10 +1491,10 @@ function end(P) {
   if (P.fx && lv >= 2 && FL.bloom) {
     const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust];   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     hide.forEach((L) => { L.mesh.visible = false; });
-    M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1;
+    M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1; M.spark.u.uBl.value = 1;   /* Runde 51 (eigene Ebenenprüfung mit angehaltener Bildschleife: das Leuchten füllte die flachen Wellenringe zu einer hellen Kuppel, 4 pt über der Linie 48 pt breit um L 210): Wellenringe leuchten nur schwach mit */
     bloomComposer.render();
     hide.forEach((L) => { L.mesh.visible = true; });
-    M.note.u.uBloom.value = 0; M.keyW.u.uBloom.value = 0;
+    M.note.u.uBloom.value = 0; M.keyW.u.uBloom.value = 0; M.spark.u.uBl.value = 0;
     if (tilt) { M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = false; }
     composer.render();
     M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = true;
@@ -1481,8 +1510,12 @@ function end(P) {
 function setRect(L, x, y, w, h) { const r = L.A.aRect.array; r[0] = x; r[1] = y; r[2] = w; r[3] = h; upd(L, 1, ['aRect']); }
 let sweepT = -99;
 function sweep(t) { sweepT = t; }
-/* Funkenregen am Ende: fällt von oben über die ganze Breite */
-function rain(rgbA, rgbB, n) { for (let i = 0; i < n; i++) { const c = i % 2 ? rgbA : rgbB; spawn(Math.random() * W, -10 - Math.random() * H * 0.3, (Math.random() - 0.5) * 30, 60 + Math.random() * 120, 1.6 + Math.random() * 1.6, 1.4 + Math.random() * 2.2, i % 3 ? 0 : 2, c, 40); } }
+/* Runde 51 (Prüfer r57: Schauer kleiner Kometen im obersten Bühnenstreifen, nur im Bild am Liedende, wirkt ohne Zusammenhang wie eine Störung; das war der Funkenregen 0,4 s nach dem letzten Ton, der von oberhalb des Bildes als Striche herabfiel; Vorgabe Prompt Visual Upgrade 10.5: Schlussakkorde erzeugen einen weichen, großflächigen Lichtausklang):
+   Ausklang statt Regen: weiche Lichtpunkte steigen aus der Trefferlinie über die ganze Breite langsam auf und verglimmen, keine Striche, nichts fällt von oben ins Bild */
+let lineY = 0;
+function rain(rgbA, rgbB, n) { const y0 = lineY > 0 ? lineY : H * 0.6, m = Math.round(n * 0.6);
+  for (let i = 0; i < m; i++) { const c = i % 5 === 4 ? [255, 236, 200] : (i % 2 ? rgbA : rgbB), u = Math.random();
+    spawn(W * (0.04 + 0.92 * Math.random()), y0 - 4 - u * u * y0 * 0.45, (Math.random() - 0.5) * 12, -(10 + Math.random() * 26), 1.8 + Math.random() * 1.8, 1.6 + Math.random() * 2.4, 2, c, -4); } }
 /* Springen in der Zeitleiste: keine zurückbleibenden Effekte */
 function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
