@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.5.3';
+var VERSION = '6.5.4';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
@@ -2145,18 +2145,30 @@ var SKINS = { warm: [232, 179, 148], hell: [242, 200, 174], kraeftig: [214, 156,
 /* 6.5.1 Leistung (Marvins Leistungstest 12.12.: 4,8 Bilder pro Sekunde, Hände 191 ms je Bild): jede gezeichnete Hand entsteht auf einem eigenen Rechenstrang (kthandw.js).
    Die Seite schickt Stellung und Farben hin und setzt immer das zuletzt fertige Handbild ein; Lage und Drehung der Hand kommen weiter aus diesem Bild, nur der Fingerstand ist bis zu einem Handbild alt.
    Ohne Worker (alter Browser, Fehler) und bis das erste Bild da ist, zeichnet die Seite selbst wie bisher. Ändert sich nichts, wird gar nicht neu gezeichnet */
-var HW = { ok: null, mode: 'main', seq: 0, w: {}, n: 0, ms: 0, frame: 0, em: 0, emN: 0, wms: [], t0: 0, why: '' };
+var HW = { ok: null, mode: 'main', seq: 0, w: {}, n: 0, ms: 0, frame: 0, em: 0, emN: 0, wms: [], wl: [[], []], wlo: null, rec: [], nodata: false, t0: 0, why: '' };
 /* Wege: 'main' die Seite zeichnet selbst (bei mehr als 5 ms je Hand abwechselnd nur eine Hand je Bild), 'trial' der Rechenstrang wird nebenher ausprobiert,
    'worker' die Hände kommen aus dem Rechenstrang. Gewählt wird nach eigener Messung auf dem Gerät: der Rechenstrang nur, wenn er eine Hand nicht viel langsamer
    zeichnet, als die Seite bisher für ein ganzes Bild brauchte (dann ist alles andere flüssig und die Finger mindestens so schnell wie vorher) */
+/* 6.5.4: Die Wahl (Seite oder Rechenstrang, klein oder fein) wird je Gerät gemerkt (14 Tage). Marvins Handy 12.12.: Seite 170 ms je Hand, nebenher 5 ms;
+   die Probephase lief dort viele Sekunden mit 3 bis 6 Bildern pro Sekunde und schaltete mitten im Spiel um. Mit der gemerkten Wahl startet es gleich richtig */
+function hwMem() { try { var m = JSON.parse(localStorage.getItem('kt:hwpick') || 'null'); return m && m.v === 1 && Date.now() - (m.ts || 0) < 14 * 864e5 ? m : null; } catch (e) { return null; } }
+function hwSave(m) { if (/[?&](hw|lr)=/.test(location.search)) return; try { m.v = 1; m.ts = Date.now(); m.d = new Date().toLocaleDateString('de-DE'); localStorage.setItem('kt:hwpick', JSON.stringify(m)); } catch (e) {} }
+function hwForget() { try { localStorage.removeItem('kt:hwpick'); } catch (e) {} }
 function hwOn() {
   if (HW.ok !== null) return HW.ok;
   HW.ok = false;
   try { HW.ok = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && !!OffscreenCanvas.prototype.transferToImageBitmap && !/[?&]hw=0/.test(location.search); } catch (e) { HW.ok = false; }
   if (HW.ok && /[?&]hw=1/.test(location.search)) { HW.mode = 'worker'; HW.tried = true; HW.why = 'fest eingestellt'; }   /* zum Prüfen: Rechenstrang erzwingen */
+  var mem = /[?&](hw|lr)=/.test(location.search) ? null : hwMem();
+  if (mem && window.KTHand && KTHand.lores) {
+    if (mem.m === 'worker' && HW.ok) { HW.mode = 'worker'; HW.tried = true; HW.wlo = !!mem.lo; HW.why = 'gemerkt seit ' + mem.d + (mem.w ? ', ' + mem.w : ''); }
+    else if (mem.m === 'main') { HW.tried = true; LR.slow = !!mem.slow; }
+    if (mem.m === 'main' || HW.mode === 'worker') { LR.pick = !!mem.lo; LR.why = 'gemerkt seit ' + mem.d; KTHand.lores(LR.pick); }
+  }
   return HW.ok;
 }
-function hwOff(why) {
+function hwOff(why, keep) {
+  if (!keep) { hwForget(); HW.nodata = true; }   /* Fehler oder Hänger: nichts merken, beim nächsten Start neu wählen */
   HW.ok = false; HW.why = why || ''; HW.mode = 'main';
   Object.keys(HW.w).forEach(function (k) { try { HW.w[k].terminate(); } catch (e) {} }); HW.w = {};
   ['L', 'R'].forEach(function (k) { var h = hands[k]; if (h) { h.wFly = null; h.wPend = null; h.wSig = ''; if (h.wImg) ['a', 'b', 't'].forEach(function (q) { if (h.wImg[q]) h.wImg[q].close(); }); h.wImg = null; h.sSig = ''; } });
@@ -2178,17 +2190,28 @@ function hwDone(hk, d) {
   var old = h.wImg; if (old) ['a', 'b', 't'].forEach(function (k) { if (old[k]) old[k].close(); });
   h.wImg = { a: d.a, b: d.b, t: d.t || null, sc: rq.msg.sc, fg: rq.fg };
   h.wFly = null; h.wN = (h.wN || 0) + 1; HW.n++; HW.ms += d.ms || 0; if (PERF.test) PERF.test.hw.push(d.ms || 0);
-  if (HW.mode === 'trial' && h.wN > 2) HW.wms.push(d.ms || 0);   /* die ersten Bilder eines Rechenstrangs sind Anlauf */
+  if (HW.mode === 'trial' && h.wN > 2) { HW.wms.push(d.ms || 0); HW.wl[rq.msg.lores ? 0 : 1].push(d.ms || 0); }   /* die ersten Bilder eines Rechenstrangs sind Anlauf; 6.5.4: getrennt nach klein und fein */
   if (h.wPend) { var p = h.wPend; h.wPend = null; hwSend(h, hk, p); }
-  if (HW.mode === 'worker') dirty();
+  if (HW.mode !== 'main') dirty();
 }
 function hwDecide() {
   if (HW.mode !== 'trial') return;
-  var done = HW.wms.length >= 8, late = performance.now() - HW.t0 > 5000;
+  var el = performance.now() - HW.t0, done = HW.wms.length >= 8, late = el > 5000 && (HW.wms.length >= 3 || el > 15000);   /* 6.5.4: ohne 3 Messbilder bis 15 s warten (der Rechenstrang braucht beim ersten Start Anlauf) */
   if (!done && !late) return;
   var b = HW.wms.slice().sort(function (x, y) { return x - y; }), med = b.length ? b[b.length >> 1] : 1e9, mainF = HW.em * 2;   /* bisher je Bild (beide Hände) */
-  if (b.length >= 3 && med <= Math.max(30, 1.5 * mainF)) { HW.mode = 'worker'; HW.why = 'gewählt: ' + med.toFixed(0) + ' ms je Hand nebenher gegen ' + mainF.toFixed(0) + ' ms je Bild'; }
-  else { hwOff('Seite schneller: ' + (b.length ? med.toFixed(0) : '-') + ' ms je Hand nebenher gegen ' + mainF.toFixed(0) + ' ms je Bild'); HW.ok = false; }
+  if (b.length >= 3 && med <= Math.max(30, 1.5 * mainF)) {
+    var mk = lrMed(HW.wl[0]), mf = lrMed(HW.wl[1]);
+    HW.wlo = !(HW.wl[0].length >= 2 && HW.wl[1].length >= 2 && mf < 0.85 * mk);   /* nebenher 'fein' nur, wenn klar schneller */
+    HW.mode = 'worker'; HW.why = 'gewählt: ' + med.toFixed(0) + ' ms je Hand nebenher gegen ' + mainF.toFixed(0) + ' ms je Bild';
+    var wtx = 'nebenher klein ' + (HW.wl[0].length ? mk.toFixed(1) : '-') + ' ms, fein ' + (HW.wl[1].length ? mf.toFixed(1) : '-') + ' ms je Hand';
+    LR.pick = HW.wlo; LR.why = 'gemessen: ' + wtx; KTHand.lores(HW.wlo);
+    hwSave({ m: 'worker', lo: HW.wlo, w: med.toFixed(0) + ' ms je Hand nebenher gegen ' + mainF.toFixed(0) + ' ms je Bild' });
+  }
+  else {
+    hwOff((b.length ? 'Seite schneller: ' + med.toFixed(0) : 'Rechenstrang lieferte zu wenig: -') + ' ms je Hand nebenher gegen ' + mainF.toFixed(0) + ' ms je Bild', true); HW.ok = false; HW.nodata = b.length < 3;
+    if (LR.pick === null) { LR.t0 = 0; LR.last = 0; LR.iv = [[], []]; }   /* die Wahl klein/fein auf der Seite beginnt neu */
+    else if (!HW.nodata) hwSave({ m: 'main', lo: LR.pick, slow: LR.slow });
+  }
 }
 /* 6.5.2: Rechenart der Hände selbst wählen. 'klein': weiche Ebenen in halber oder viertel Auflösung, fertige Hautverläufe (am Rechner deutlich schneller);
    'fein': alles in voller Auflösung wie 6.5.0. Beide sehen gleich aus (mittlere Abweichung unter 1 von 255). Welche auf einem Gerät flüssiger läuft,
@@ -2209,6 +2232,7 @@ function lrTick() {
     LR.pick = fx ? fx[1] === '1' : !(LR.iv[1].length >= 3 && LR.iv[0].length >= 3 && b < 0.85 * a);
     KTHand.lores(LR.pick); LR.slow = Math.min(a || 1e9, b || 1e9) > 22;
     LR.why = fx ? 'fest eingestellt' : 'gemessen: klein ' + a.toFixed(0) + ' ms, fein ' + b.toFixed(0) + ' ms je Bild';
+    if (!HW.nodata && (!hwOn() || HW.tried || !(HW.em > 6 || LR.slow))) hwSave({ m: 'main', lo: LR.pick, slow: LR.slow });   /* 6.5.4: kein Rechenstrang mehr zu probieren */
     ['L', 'R'].forEach(function (q) { if (hands[q]) hands[q].sSig = ''; });
     return;
   }
@@ -2226,11 +2250,11 @@ function handImage(h, hk, sc, pose, RO, tint, col, fgS) {
     else {
       if (sig !== h.wSig) {
         h.wSig = sig;
-        var rq = { msg: { seq: ++HW.seq, w: W0, h: H0, sc: sc, x0: HBOX.x0, y0: HBOX.y0, HA: HA, pose: pose, O: RO, tint: tint, col: col, lores: KTHand.lores() }, fg: fgS };
+        var rq = { msg: { seq: ++HW.seq, w: W0, h: H0, sc: sc, x0: HBOX.x0, y0: HBOX.y0, HA: HA, pose: pose, O: RO, tint: tint, col: col, lores: HW.mode === 'trial' ? HW.seq % 2 === 0 : HW.wlo !== null ? HW.wlo : KTHand.lores() }, fg: fgS };   /* 6.5.4: in der Probe abwechselnd klein und fein */
         if (h.wFly) h.wPend = rq; else hwSend(h, hk, rq);
       }
       hwDecide();
-      if (HW.mode === 'worker' && h.wImg) return h.wImg;
+      if ((HW.mode === 'worker' || HW.mode === 'trial') && h.wImg) return h.wImg;   /* 6.5.4: schon während der Probe, die Seite zeichnet dann nicht mehr selbst */
     }
   }
   /* auf der Seite zeichnen. Unverändert: das letzte Bild bleibt. Teuer (über 5 ms je Hand): abwechselnd nur eine Hand je Bild */
@@ -2247,13 +2271,14 @@ function handImage(h, hk, sc, pose, RO, tint, col, fgS) {
     }
     h.sSig = sig; h.sImg = { a: h.cA, b: h.cB, t: t, sc: sc, fg: fgS };
     if (!v.paused || S.demo) {
-      var dtm = performance.now() - t0; HW.emN++; HW.em = HW.emN < 4 ? dtm : HW.em * 0.85 + dtm * 0.15;
-      if (HW.mode === 'main' && LR.pick !== null && HW.emN > 20 && (HW.em > 6 || LR.slow) && hwOn() && !HW.tried) { HW.tried = true; HW.mode = 'trial'; HW.t0 = performance.now(); HW.wms = []; }
+      var dtm = performance.now() - t0; HW.emN++; HW.em = HW.emN < 4 ? dtm : HW.em * 0.85 + dtm * 0.15; HW.rec.push(dtm); if (HW.rec.length > 4) HW.rec.shift();
+      if (HW.mode === 'main' && ((LR.pick !== null && HW.emN > 20 && (HW.em > 6 || LR.slow)) || (HW.emN >= 6 && Math.min.apply(null, HW.rec) > 30)) && hwOn() && !HW.tried) { HW.tried = true; HW.mode = 'trial'; HW.t0 = performance.now(); HW.wms = []; HW.wl = [[], []]; }   /* 6.5.4: sind die letzten 4 Handbilder alle über 30 ms, sofort probieren, ohne erst klein/fein zu messen */
     }
   }
   return h.sImg;
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
+  var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr);
   var y0s = keyBot - Yd * kw, yW = y0s + (468 - HA[1]) * U;   /* Handgelenk auf dem Bildschirm (ohne Drehung) */
   var pk = hk + ':' + col.join(',') + ':' + (S.set.skin || 'warm') + ':' + THM.key;
@@ -2273,7 +2298,9 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var kf = fgS[ki]; if (kf.pr < 0.05) continue;
     var km = HAND.mcp[ki]; tint.push([((km[0] + Math.sin(kf.th) * kf.ln) * kw - ox) * kxs, (-(km[1] + Math.cos(kf.th) * kf.ln) * kw - oy) * kxs, kw * 2.2 * kxs, kf.pr]);
   }
-  var im = handImage(h, hk, sc, pose, RO, tint, col, fgS), cw = im.a.width / im.sc * U, ch = im.a.height / im.sc * U, gs = sc / im.sc, hb = im.b, hfg = im.fg;
+  var im = handImage(h, hk, sc, pose, RO, tint, col, fgS);
+  if (pT0) pT1 = performance.now();
+  var cw = im.a.width / im.sc * U, ch = im.a.height / im.sc * U, gs = sc / im.sc, hb = im.b, hfg = im.fg;
   h.imB = hb; h.imSc = im.sc;
   cx.save();
   if (vis.split) { var x0 = hk === 'L' ? 0 : vis.a.w * kw + (vis.g || 0), x1 = hk === 'L' ? vis.a.w * kw : W; cx.beginPath(); cx.rect(x0, 0, x1 - x0, H); cx.clip(); }
@@ -2312,6 +2339,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     }
     cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = Math.min(1, alpha * gh.a); cx.drawImage(h.cX, 0, 0); cx.restore();
   }
+  if (pT0) pT2 = performance.now();
   cx.globalAlpha = alpha;
   cx.translate(HXU(h.X, hk), y0s); cx.scale(sd, 1); cx.rotate(-(h.a + HAND.a0));
   /* Kontaktschatten und Leuchten unter gedrückten Kuppen */
@@ -2333,6 +2361,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = alpha * 0.4; cx.drawImage(im.t, ox, oy, cw, ch); cx.globalCompositeOperation = 'source-over';
   }
   cx.restore();
+  if (pT0 && PERF.test) { var pt = PERF.test.pt; pt[0] += pT1 - pT0; pt[1] += pT2 - pT1; pt[2] += performance.now() - pT2; }
 }
 function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU) {
   HW.frame++;
@@ -2604,7 +2633,7 @@ var PERF = { hud: false, test: null, lastTs: 0, win: { n: 0, f: 0, s: 0, h: 0, m
 function perfIv(ts) {
   if (PERF.lastTs) {
     var d = ts - PERF.lastTs;
-    if (d > 0 && d < 500) { PERF.win.iv += d; PERF.win.ivn++; if (PERF.test) PERF.test.iv.push(d); }
+    if (d > 0 && d < 500) { PERF.win.iv += d; PERF.win.ivn++; if (PERF.test) { PERF.test.iv.push(d); PERF.test.ivm.push(HW.mode); } }
   }
   PERF.lastTs = ts;
 }
@@ -2637,7 +2666,7 @@ function perfTestStart() {
   $('sheet').style.display = 'none';
   var started = false;
   if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
-  PERF.test = { t0: performance.now(), iv: [], fr: [], st: [], hd: [], hw: [], started: started, probe: perfProbe() };
+  PERF.test = { t0: performance.now(), iv: [], ivm: [], fr: [], st: [], hd: [], hw: [], pt: [0, 0, 0], started: started, probe: perfProbe() };
   PERF.lastTs = 0; toast('Leistungstest läuft, 30 Sekunden. Bitte nichts antippen.');
 }
 function perfTestTick(ts) {
@@ -2657,6 +2686,13 @@ function perfTestTick(ts) {
     'Zeichenprobe: ' + T0.probe.toFixed(2) + ' ms (über 4 ms: die Hände zeichnet der Prozessor, darunter der Grafikchip)',
     'Hände: ' + ({ main: 'die Seite zeichnet selbst', trial: 'Rechenstrang wird ausprobiert', worker: 'Rechenstrang nebenher' })[HW.mode] + ', Seite je Hand ' + HW.em.toFixed(1) + ' ms' + (HW.why ? ' (' + HW.why + ')' : ''),
     'Handzeichnung: ' + (LR.pick === null ? 'Wahl läuft noch (' + (KTHand.lores() ? 'klein' : 'fein') + ')' : (LR.pick ? 'klein gerechnet' : 'fein gerechnet') + ', ' + LR.why) + (LR.slow ? ', Hände abwechselnd' : '') + (function () { var f = KTHand.fsp ? KTHand.fsp() : null; return f && f.hit + f.neu > 0 ? ', Finger-Bausteine ' + Math.round(100 * f.hit / (f.hit + f.neu)) + ' % wiederverwendet (' + f.len + ' gespeichert, ' + f.mb + ' MB)' : ''; })(),
+    'Hände auf der Seite je Bild: Handbilder ' + (T0.pt[0] / Math.max(1, T0.fr.length)).toFixed(2) + ' ms, Geisterhand ' + (T0.pt[1] / Math.max(1, T0.fr.length)).toFixed(2) + ' ms, Einsetzen ' + (T0.pt[2] / Math.max(1, T0.fr.length)).toFixed(2) + ' ms',
+    (function () {   /* 6.5.4: hat die App während des Tests umgeschaltet, zählen die Werte danach getrennt */
+      var m = T0.ivm, last = 0; for (var q = 1; q < m.length; q++) if (m[q] !== m[q - 1]) last = q;
+      if (!last) return 'Umstellung während des Tests: keine';
+      var iv2 = iv.slice(last), at = iv.slice(0, last).reduce(function (s2, x) { return s2 + x; }, 0) / 1000, mi2 = mean(iv2), dr2 = iv2.filter(function (d) { return d > 20; }).length;
+      return 'Umstellung während des Tests nach ' + at.toFixed(1) + ' s (' + ({ main: 'Seite', trial: 'Probe', worker: 'nebenher' })[m[last - 1]] + ' auf ' + ({ main: 'Seite', trial: 'Probe', worker: 'nebenher' })[m[last]] + '). Danach: ' + (mi2 ? (1000 / mi2).toFixed(1) : '-') + ' Bilder pro Sekunde, schlechteste 5 %: ' + (iv2.length ? (1000 / pct(iv2, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv2.length ? (100 * dr2 / iv2.length).toFixed(1) : '0') + ' %';
+    })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
   $('perftxt').textContent = lines.join('\n'); $('perfres').style.display = 'block';
@@ -3895,7 +3931,7 @@ window.addEventListener('offline', function () { var o = $('offl'); if (o) o.hid
 })();
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { hw: HW, lr: LR, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();
 
 /* Regler zeigen ihren Füllstand (für die leuchtende Spur in den Einstellungen) */
