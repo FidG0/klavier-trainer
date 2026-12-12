@@ -8,7 +8,7 @@ async def main():
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         ctx=await b.new_context(viewport={'width':393,'height':852},device_scale_factor=2,is_mobile=True,has_touch=True)
         pg=await ctx.new_page(); await pg.goto('http://localhost:8878/index.html'); await pg.wait_for_timeout(800)
-        await pg.set_input_files('#file','/mnt/user-data/uploads/47382.mp4')
+        await pg.set_input_files('#file','/tmp/kt-beispiel/Beispiel - Praeludium C-Dur (Bach).m4a')
         for i in range(160):
             await pg.wait_for_timeout(500)
             if await pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"): break

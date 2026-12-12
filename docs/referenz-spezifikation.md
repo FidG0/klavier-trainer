@@ -656,7 +656,7 @@ Seitenrand 11 Rpx (21 pt). Kachelabstand waagerecht 8 Rpx (15 pt), senkrecht 9 R
 | Hallo Marvin | 21 pt SemiBold | #E7D4B8 (warm durch Emoji-Mischung, Text selbst weiß) |
 | Lv. 12 | 17 pt Medium | #C5BCD3 |
 | 3.450 / 4.000 XP | 14,4 pt Regular, tabellarisch | #C5BCD3 |
-| Aria Math (U+2013) C418 | 22,5 pt Medium | #DCD6DE |
+| Liedtitel mit Halbgeviertstrich (U+2013) und Interpret | 22,5 pt Medium | #DCD6DE |
 | Teil 4 von 14 | 18,4 pt Regular | #AFA1BF |
 | Kacheltitel | 16 bis 17,6 pt SemiBold | #D2C5D9 |
 | Kachel-Untertitel | 9 bis 10 pt Regular | #A19BB5 |
@@ -788,7 +788,7 @@ Widerspruch: PB verlangt zusätzlich Gruppen "Grafik und Effekte" und "Audio und
 | Kopfzeile gesamt | 2,0 | 15 | 72 | 45 | 3,6 | 14 | 358 |
 | Zurück-Button (Glas, Radius 7 Rpx) | 2,7 | 21 | 66 | 35 | 3,6 | 14 | 35 |
 | Song-Thumbnail (Rand orange #C1623C, Radius 5 Rpx) | 2,0 | 15 | 72 | 45 | 14,5 | 56 | 45 |
-| Titel "Aria Math ..." 12,8 pt SemiBold #C9C8CB bis weiß | 3,0 | 23 | 43 | 15 | 28,1 | 108 | 77 |
+| Liedtitel 12,8 pt SemiBold #C9C8CB bis weiß | 3,0 | 23 | 43 | 15 | 28,1 | 108 | 77 |
 | Untertitel "Teil 11 von 14" 11,9 pt #6F6684 | 6,2 | 48 | 64 | 12 | 28,1 | 108 | 76 |
 | Icon-Buttons Herz, Video, Regler (je 24 Rpx = 37 pt) | 2,5 | 19 | 68 | 39 | 63,1 | 242 | 130 |
 | Abschnitts-Segmente (15 Stück) | 10,4 | 81 | 87 | 5 | 4,8 | 19 | 349 |
