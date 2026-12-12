@@ -1596,7 +1596,7 @@ body.home-on::after{display:block!important;content:'';position:fixed;left:0;rig
 .lvl button{min-height:64px!important;padding-top:9px!important;padding-bottom:9px!important}   /* Runde 7 (Prüfer r11, echte Punkte): Karten 66 bis 69 pt statt 78 bis 80 */
 .onb-p[data-p="3"] .lvl{gap:10px!important}
 .sp-steps li{min-height:38px!important;padding:5px 2px!important}.sp-steps{gap:2px!important}   /* Runde 7: Ladeliste Zeilenabstand etwa 40 pt (Referenz 38,6 pt, vorher 50) */
-.onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important;mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important}   /* Runde 7 (Prüfer r11): Unterarme laufen ins Dunkle aus, keine sichtbaren Schnittflächen */
+.onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(180deg,#000 55%,rgba(0,0,0,.62) 64%,rgba(0,0,0,.2) 75%,transparent 88%)!important;mask-image:linear-gradient(180deg,#000 55%,rgba(0,0,0,.62) 64%,rgba(0,0,0,.2) 75%,transparent 88%)!important}   /* Runde 7 (Prüfer r11): Unterarme laufen ins Dunkle aus, keine sichtbaren Schnittflächen. Paket D 12.12.: Hände und Unterarme reichen weiter nach unten wie in der Referenz */
 .onb-txt{z-index:6!important}   /* Runde 5: der Fußverlauf lag über der letzten Textzeile (3/4 unlesbar, Prüfer r8) */
 #app{padding-top:max(14px,calc(6px + env(safe-area-inset-top)))!important}   /* Runde 5: Kopf nicht am oberen Rand (Prüfer r8: Vorschaubild 4,5 pt, Soll 13 bis 15 pt) */
 .onb-p[data-p="0"] .onb-txt{margin-bottom:34px!important}   /* Runde 8 (Prüfer r12): Text auf Seite 1 etwa 26 pt tiefer wie im Referenzbild */
@@ -1741,6 +1741,10 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
 /* Paket A 12.12.: verdeckte Spielansicht nicht mitzeichnen (Unschärfe-Knöpfe, Maske, Ebenen hinter Startseite, Einführung und Ladebildschirm) */
 body.stage-off #app{visibility:hidden}
 body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
+.onb-bot .dots i:not(.on){background:#55437D!important}   /* Paket D 12.12. (Prüfer): inaktive Seitenpunkte violett wie Referenz (#55437D statt grau) */
+#onb .onb-top{top:calc(24px + env(safe-area-inset-top))!important;color:#D9CBE2!important}   /* Paket D: „1 / 4“ etwa 18 pt tiefer und leicht violett wie Referenz */
+#onbnext{background:linear-gradient(180deg,#5B25B4,#4A1896)!important;box-shadow:inset 0 0 0 1.5px rgba(205,170,255,.8),0 0 18px rgba(140,80,255,.42)!important}   /* Paket D: „Weiter“ satter mit hellem Leuchtrand (Referenz #4F1B9C) */
+.onb-p[data-p="0"] .onb-txt p{transform:translateY(14px)}   /* Paket D: Fließtext Einführung 1 etwa 15 pt tiefer wie Referenz */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>

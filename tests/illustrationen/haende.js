@@ -242,18 +242,20 @@ function hintergrundMalen(c) {
   b.addColorStop(0, 'rgba(160,90,255,0)'); b.addColorStop(0.6, 'rgba(170,100,255,0.16)'); b.addColorStop(1, 'rgba(160,90,255,0)');
   ctx.fillStyle = b; ctx.fillRect(0, PH * 0.36, PW, PH * 0.08);
   ctx.restore();
-  sterne(ctx, 360, rnd, [0, 0, PW, PH * 0.45], [[255, 255, 255], [210, 190, 255], [180, 200, 255]], [0.5, 2.4], [0.2, 0.9]);
+  const D = UEBER.D || null;   /* Paket D (12.12., Prüfer: Hintergrund unruhig, Bäume nur Blütenwolken): weniger Sterne und Funken, Bäume größer mit dunklem Stamm vor hellerem Schein */
+  sterne(ctx, D ? D.sterne : 360, rnd, [0, 0, PW, PH * 0.45], [[255, 255, 255], [210, 190, 255], [180, 200, 255]], [0.5, 2.4], [0.2, 0.9]);
   notenbahnen(ctx);
   /* Kirschblüten an beiden Rändern oben */
   /* Lichtschein hinter den Bäumen, damit die Silhouetten lesbar sind */
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, 60, PH * 0.27, 340, [110, 40, 160], 0.18); leuchte(ctx, PW - 60, PH * 0.38, 340, [110, 40, 160], 0.18);
+  leuchte(ctx, 60, PH * 0.27, 340, [110, 40, 160], D ? D.baumschein : 0.18); leuchte(ctx, PW - 60, PH * 0.38, 340, [110, 40, 160], D ? D.baumschein : 0.18);
   ctx.restore();
-  ctx.save(); ctx.globalAlpha = 0.7;
-  bluetenast(ctx, zufall(5), -20, PH * 0.4, -1.3, 100, 22, 4, { s: 0.6, hell: 0.6, dichte: 2.4 });
-  bluetenast(ctx, zufall(8), -20, PH * 0.2, -0.35, 80, 12, 3, { s: 0.54, hell: 0.55, dichte: 2.2 });
-  bluetenast(ctx, zufall(13), PW + 20, PH * 0.47, Math.PI + 1.3, 95, 20, 4, { s: 0.6, hell: 0.55, dichte: 2.4 });
-  bluetenast(ctx, zufall(21), PW + 20, PH * 0.3, Math.PI + 0.4, 75, 11, 3, { s: 0.54, hell: 0.5, dichte: 2.2 });
+  ctx.save(); ctx.globalAlpha = D ? D.baumalpha : 0.7;
+  const BS = D ? D.baum : [1, 1, 1];
+  bluetenast(ctx, zufall(5), -20, PH * 0.4, -1.3, 100 * BS[0], 22 * BS[1], 4, { s: 0.6, hell: 0.6 * BS[2], dichte: 2.4 });
+  bluetenast(ctx, zufall(8), -20, PH * 0.2, -0.35, 80 * BS[0], 12 * BS[1], 3, { s: 0.54, hell: 0.55 * BS[2], dichte: 2.2 });
+  bluetenast(ctx, zufall(13), PW + 20, PH * 0.47, Math.PI + 1.3, 95 * BS[0], 20 * BS[1], 4, { s: 0.6, hell: 0.55 * BS[2], dichte: 2.4 });
+  bluetenast(ctx, zufall(21), PW + 20, PH * 0.3, Math.PI + 0.4, 75 * BS[0], 11 * BS[1], 3, { s: 0.54, hell: 0.5 * BS[2], dichte: 2.2 });
   ctx.restore();
 }
 
@@ -261,8 +263,10 @@ function vordergrundMalen(c, lagen) {
   const ctx = c.getContext('2d'), rnd = zufall(777);
   /* weicher additiver Schein in Handfarbe */
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (!UEBER.D) {   /* Paket D: der Schein der alten Hände entfällt, die neuen Hände bringen ihr Licht selbst mit */
   leuchte(ctx, lagen[0][0], lagen[0][1] + 20, 300, [255, 110, 60], 0.12);   /* Runde 15: der große Schein über den Händen machte sie milchig */
   leuchte(ctx, lagen[1][0], lagen[1][1] + 20, 300, [70, 110, 255], 0.13);
+  }
   ctx.restore();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.save(); ctx.translate(PW * 0.505, PH * 0.402); ctx.scale(2.2, 0.5); leuchte(ctx, 0, 0, 130, [190, 120, 255], 0.3); ctx.restore();   /* Runde 16 (Prüfer r21: Hände milchig): der lila Lichtfleck lag über den Daumen, nur noch halb so stark */
@@ -270,7 +274,7 @@ function vordergrundMalen(c, lagen) {
   ctx.restore();
   notenMalen(ctx);
   /* fliegende Blütenblätter */
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (UEBER.D ? UEBER.D.blaetter : 12); i++) {
     const links = rnd() < 0.5, x = links ? rnd() * PW * 0.25 : PW - rnd() * PW * 0.25, y = PH * (0.05 + rnd() * 0.3);
     ctx.save(); ctx.globalAlpha = 0.6 + rnd() * 0.4; ctx.translate(x, y); ctx.rotate(rnd() * 6.28);
     const r = 5 + rnd() * 9; const f = [[255, 170, 215], [255, 130, 200], [240, 150, 230]][(rnd() * 3) | 0];
@@ -281,7 +285,7 @@ function vordergrundMalen(c, lagen) {
   leuchte(ctx, PW / 2, PH * 0.45, 220, [170, 90, 255], 0.06);
   leuchte(ctx, PW / 2, PH * 0.45, 70, [230, 200, 255], 0.05);
   ctx.restore();
-  funken(ctx, 70, rnd, (r) => [PW * (0.1 + r() * 0.8), PH * (0.08 + r() * 0.3), -Math.PI / 2], [[255, 170, 70], [120, 180, 255], [200, 140, 255], [255, 230, 190]], 1.0);
+  funken(ctx, UEBER.D ? UEBER.D.funken : 70, rnd, (r) => [PW * (0.1 + r() * 0.8), PH * (0.08 + r() * 0.3), -Math.PI / 2], [[255, 170, 70], [120, 180, 255], [200, 140, 255], [255, 230, 190]], 1.0);
   const AL = UEBER.AL || [0.485, 0.69];
   auslauf(ctx, PH * AL[0], PH * AL[1], [14, 10, 40]);
 }
@@ -347,6 +351,7 @@ export async function haende(ebene) {
   const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
   const linie = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.0026, 0.0026), new THREE.MeshBasicMaterial({ map: ltex, color: new THREE.Color(3.2, 3.2, 3.2), toneMapped: false }));
   linie.position.set(0, 0.0235, -0.12 - 0.0015);   /* Runde 14: Leuchtlinie heller und über die ganze Breite (Referenz) */ scene.add(linie);
+  if (UEBER.OK) { kb.g.visible = false; linie.visible = false; }   /* Paket D (12.12.): Hintergrund ohne Klaviatur für den Blender-Neuaufbau */
 
   /* Licht */
   scene.add(new THREE.HemisphereLight(0x9a80ff, 0x1a0828, 0.3));

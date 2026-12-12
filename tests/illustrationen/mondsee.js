@@ -85,22 +85,23 @@ const mx = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
 
 function mond(ctx, x, y, r) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  leuchte(ctx, x, y, r * 7.5, [90, 80, 200], 0.35);
-  leuchte(ctx, x, y, r * 3.6, [160, 170, 255], 0.45);
-  leuchte(ctx, x, y, r * 1.7, [210, 220, 255], 0.6);
+  /* Paket D 12.12. (Prüfer: Mond grau #D1D1EB statt bläulich #7E9FF1, Hof zu weiß): blauer Hof, bläuliche Scheibe mit weichen Kratern */
+  leuchte(ctx, x, y, r * 7.5, [60, 90, 230], 0.32);
+  leuchte(ctx, x, y, r * 3.6, [100, 140, 255], 0.42);
+  leuchte(ctx, x, y, r * 1.7, [150, 185, 255], 0.5);
   ctx.restore();
   /* Scheibe */
   const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef0ff'); g.addColorStop(1, '#c9cdf2');
+  g.addColorStop(0, '#e6eeff'); g.addColorStop(0.45, '#b4c6fa'); g.addColorStop(1, '#7e9ff1');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
   /* Mare und Krater */
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.clip();
   const rnd = zufall(77);
   const mare = [[-0.25, -0.2, 0.42], [0.2, 0.1, 0.33], [-0.05, 0.35, 0.25], [0.35, -0.35, 0.2]];
-  mare.forEach(([a, b, c]) => { const m = ctx.createRadialGradient(x + a * r, y + b * r, 0, x + a * r, y + b * r, c * r); m.addColorStop(0, 'rgba(120,125,175,0.40)'); m.addColorStop(1, 'rgba(120,125,175,0)'); ctx.fillStyle = m; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); });
-  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * 0.9, cr = r * (0.03 + rnd() * 0.07); ctx.strokeStyle = 'rgba(130,135,185,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, cr, 0, 6.283); ctx.stroke(); }
+  mare.forEach(([a, b, c]) => { const m = ctx.createRadialGradient(x + a * r, y + b * r, 0, x + a * r, y + b * r, c * r); m.addColorStop(0, 'rgba(70,95,175,0.42)'); m.addColorStop(1, 'rgba(70,95,175,0)'); ctx.fillStyle = m; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); });
+  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * 0.9, cr = r * (0.03 + rnd() * 0.07); const kx = x + Math.cos(a) * d, ky = y + Math.sin(a) * d, kg = ctx.createRadialGradient(kx + cr * 0.25, ky + cr * 0.25, 0, kx, ky, cr * 1.2); kg.addColorStop(0, 'rgba(70,90,170,0.38)'); kg.addColorStop(0.75, 'rgba(70,90,170,0.18)'); kg.addColorStop(1, 'rgba(210,225,255,0)'); ctx.fillStyle = kg; ctx.beginPath(); ctx.arc(kx, ky, cr * 1.2, 0, 6.283); ctx.fill(); }
   const sh = ctx.createRadialGradient(x + r * 0.35, y + r * 0.35, r * 0.4, x, y, r * 1.05);
-  sh.addColorStop(0, 'rgba(90,90,160,0)'); sh.addColorStop(1, 'rgba(90,90,160,0.35)'); ctx.fillStyle = sh; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  sh.addColorStop(0, 'rgba(50,70,160,0)'); sh.addColorStop(1, 'rgba(50,70,160,0.4)'); ctx.fillStyle = sh; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   ctx.restore();
 }
 
@@ -181,7 +182,7 @@ export function mondsee(ziel) {
   ctx.fillStyle = '#08070E'; ctx.fillRect(0, 0, PW, PH);
   seeLandschaft(ctx, {
     hor: 520, k: 1, wasserEnde: 900, mond: [880, 165, 92], gluehw: 38,
-    himmel: [[0, '#0b0a26'], [0.35, '#191548'], [0.7, '#352063'], [1, '#5a3383']],
+    himmel: [[0, '#06051a'], [0.35, '#0d0b2e'], [0.7, '#1e1442'], [1, '#3a2262']],   /* Paket D 12.12. (Prüfer: Himmel etwa doppelt so hell wie die Referenz) */
     vorne: (c, rnd) => {
       /* violetter Baum links oben, dunkle Zweige rechts am Rand */
       laubbaum(c, rnd, -70, 470, 200, 0.8);
