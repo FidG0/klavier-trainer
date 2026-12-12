@@ -1520,7 +1520,7 @@ function frame(dt) {
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
   var _p1 = performance.now();
-  if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
   if (G3) KTStage3D.end(ST3.P);   /* erst jetzt: die 3D-Hände sind gesetzt */
   else if (S.set.fing) {
     Object.keys(active).forEach(function (p) {
@@ -2686,33 +2686,55 @@ function perfTestStart() {
   var started = false;
   if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
   PERF.test = { t0: performance.now(), iv: [], ivm: [], fr: [], st: [], hd: [], hw: [], pt: [0, 0, 0], tl: [], pa: [], started: started, probe: perfProbe(), gt: window.KTStage3D && KTStage3D.gpu ? KTStage3D.gpu(true) : false };
-  PERF.lastTs = 0; toast('Leistungstest läuft, etwa eine Minute. Bitte nichts antippen. In der zweiten Hälfte wechselt das Bild kurz, das gehört zum Test.');
+  try { navigator.getBattery && navigator.getBattery().then(function (b) { if (PERF.test) PERF.test.bat = Math.round(b.level * 100) + ' %' + (b.charging ? ', lädt' : ''); }); } catch (e) {}
+  try {   /* Paket B Teil 2: lange Bilder (über 50 ms) samt verursachendem Skript, auch rückwirkend seit dem Start der App */
+    var LF = PERF.test.loaf = [], lfAdd = PERF.test.lfAdd = function (es) { es.forEach(function (e) { if (LF.length < 600) LF.push({ t: e.startTime, d: e.duration, s: (e.scripts || []).map(function (x) { return [(x.sourceURL || '').split('/').pop().split('?')[0] + (x.sourceFunctionName ? ' ' + x.sourceFunctionName : '') + (x.invoker ? ' (' + String(x.invoker).slice(0, 40) + ')' : ''), x.duration]; }) }); }); }, po = new PerformanceObserver(function (l) { lfAdd(l.getEntries()); });
+    po.observe({ type: 'long-animation-frame', buffered: true }); PERF.test.po = po;
+  } catch (e) { PERF.test.loaf = null; }
+  PERF.lastTs = 0; toast('Leistungstest läuft, gut eine Minute. Bitte nichts antippen. In der zweiten Hälfte wechselt und steht das Bild kurz, das gehört zum Test.');
 }
 /* Paket B 12.12.: Grafikprobe nach den 30 Sekunden. Je 4 Sekunden wird ein Teil abgeschaltet, damit man auf dem Handy sieht, was die Zeit kostet:
    Grafikchip (Leuchten, Auflösung, Hintergrund, ganze Bühne) oder das Zusammensetzen der Seite (Hand-Ebene, Glasknöpfe). Danach ist alles wie vorher. */
 var GP_SEG = [
   ['Normal', function () {}, function () {}],
+  /* Paket B Teil 2 (Marvins Test 6.5.9: auch ohne Bühne nur 36 bis 46 Bilder/s): Grundlinie, was das Handy ohne jede Zeichenarbeit schafft */
+  ['Leere Seite (nichts gezeichnet, Video läuft)', function (G) { G.fl.skip = true; }, function (G) { G.fl.skip = false; }],
+  ['Leere Seite, Video angehalten', function (G) { gpVid(G, true); G.fl.skip = true; }, function (G) { G.fl.skip = false; gpVid(G, false); }],
+  ['Video angehalten, alles gezeichnet', function (G) { gpVid(G, true); }, function (G) { gpVid(G, false); }],
+  ['ohne Hände (nicht gerechnet)', function (G) { G.fl.noH = true; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }, function (G) { G.fl.noH = false; }],
+  ['fest 60 Bilder/s (jeden zweiten Takt auslassen, wenn der Bildschirm schneller taktet)', function (G) { G.fl.c60 = true; G.ld = 0; }, function (G) { G.fl.c60 = false; }],
   ['ohne Leuchten', function () { GP_SEG.b = S.set.bloom; S.set.bloom = false; }, function () { S.set.bloom = GP_SEG.b; }],
   ['Bühne mit halber Pixelzahl', function () { KTStage3D.probe({ pr: 0.7071 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
-  ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
-  ['ohne Hand-Ebene (nur ausgeblendet)', function () { cv.style.visibility = 'hidden'; }, function () { cv.style.visibility = ''; }],
   ['ohne Glasknöpfe', function () { document.documentElement.classList.add('kt-noglass'); }, function () { document.documentElement.classList.remove('kt-noglass'); }],
   ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }]
 ];
+/* Video für einen Abschnitt anhalten, die Zeit läuft dann von der App weiter (wie in der Demo); danach an derselben Stelle weiter */
+function gpVid(G, on) {
+  if (on) { G.vt0 = T(); G.vts = performance.now(); G.fl.vid = true; if (!v.paused) { v.pause(); G.vp = true; } return; }
+  G.fl.vid = false; TOV = null;
+  if (G.vp) { G.vp = false; try { v.currentTime = Math.max(0, G.vt0 + (performance.now() - G.vts) / 1000 - S.set.sync / 1000); } catch (e) {} v.play().catch(function () {}); }
+}
+/* Bildabstände in Klassen: Bildschirmtakt 120 Hz (8,3 ms), 60 Hz (16,7), ein Takt zu spät bei 120 Hz (25), ein Bild ausgelassen bei 60 Hz (33), mehr */
+function ivHist(iv) {
+  if (!iv.length) return '-';
+  var B = [0, 0, 0, 0, 0, 0], L = [12, 18.5, 21, 29, 38];
+  iv.forEach(function (d) { var k = 0; while (k < L.length && d >= L[k]) k++; B[k]++; });
+  return ['8', '17', '20', '25', '33', 'länger'].map(function (n, i) { return n + ':' + Math.round(100 * B[i] / iv.length); }).join(' ') + ' %';
+}
 function gpStep(ts, T0) {
   var G = T0.gp;
   if (!G) {
     if (!window.KTStage3D || !KTStage3D.probe || !ST3.on) return false;   /* ohne neue Bühne keine Grafikprobe */
-    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], g0: KTStage3D.gpuRead() };
-    GP_SEG[0][1](); return true;
+    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], fl: {}, g0: KTStage3D.gpuRead() };
+    GP_SEG[0][1](G); return true;
   }
   if (ts - G.t < 4000) return true;
   var gr = KTStage3D.gpuRead();
   G.res.push({ n: GP_SEG[G.i][0], iv: G.cur, f: G.curF, gb: gr.b, gm: gr.m });
-  GP_SEG[G.i][2]();
+  GP_SEG[G.i][2](G);
   G.i++; G.cur = []; G.curF = []; G.t = ts;
   if (G.i >= GP_SEG.length) return false;
-  GP_SEG[G.i][1](); dirty(); return true;
+  GP_SEG[G.i][1](G); dirty(); return true;
 }
 function perfTestTick(ts) {
   var T0 = PERF.test;
@@ -2720,6 +2742,7 @@ function perfTestTick(ts) {
   if (!T0.g30) T0.g30 = window.KTStage3D && KTStage3D.gpuRead ? KTStage3D.gpuRead() : { b: [], m: [] };
   if (gpStep(ts, T0)) return;
   if (window.KTStage3D && KTStage3D.gpu) KTStage3D.gpu(false);
+  try { if (T0.po) { T0.lfAdd(T0.po.takeRecords()); T0.po.disconnect(); } } catch (e) {}
   PERF.test = null; if (T0.started) v.pause();
   var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
   var lines = [
@@ -2743,9 +2766,18 @@ function perfTestTick(ts) {
     })(),
     (function () {   /* Paket A 12.12.: Ladebildschirm und Menüs, gemessen beim normalen Benutzen vor dem Test */
       var f = function (a) { if (!a || a.length < 10) return null; var m = mean(a), dr = a.filter(function (d) { return d > 20; }).length; return (1000 / m).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * dr / a.length).toFixed(1) + ' %, längste Pause ' + Math.round(pct(a, 1)) + ' ms'; };
-      var si = window.KTStartIv, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '')];
+      var si = window.KTStartIv, ws = si && si.wst, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '') + (ws && ws.n > 10 ? ' (dort selbst ' + (1000 * ws.n / ws.s).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * ws.j / ws.n).toFixed(1) + ' %, längste Pause ' + Math.round(ws.mx) + ' ms)' : '') + (si && si.end ? ', Dauer ' + (si.end / 1000).toFixed(1) + ' s' : '')];   /* Paket B Teil 2: dazu die Bildrate der Lichteffekte auf ihrem eigenen Rechenstrang und wie lange der Ladebildschirm stand */
       ['Startseite', 'Lieder', 'Fortschritt', 'Einstellungen', 'Einführung'].forEach(function (k) { var r = f(UIP.d[k]); if (r) o.push(k + ': ' + r); });
       return o.join('\n');
+    })(),
+    'Abstände im Test (ms:Anteil): ' + ivHist(iv),
+    'Video: ' + (v.videoWidth ? v.videoWidth + ' x ' + v.videoHeight : 'keins') + (function () { try { var q = v.getVideoPlaybackQuality(); return q ? ', ' + q.totalVideoFrames + ' Bilder dekodiert, ' + q.droppedVideoFrames + ' verworfen' : ''; } catch (e) { return ''; } })() + '; Prozessorkerne ' + (navigator.hardwareConcurrency || '?') + (navigator.deviceMemory ? ', Speicher ' + navigator.deviceMemory + ' GB' : '') + (T0.bat ? '; Akku ' + T0.bat : '') + ' (Energiesparmodus kann die Seite nicht auslesen)',
+    (function () {   /* lange Bilder der Seite (über 50 ms) mit dem Skript, das sie verursacht hat */
+      var L = T0.loaf; if (!L) return 'Lange Bilder: vom Gerät nicht gemeldet';
+      var f = function (a) { if (!a.length) return 'keine'; var by = {}; a.forEach(function (e) { (e.s.length ? e.s : [['(Seite: Stil, Layout, Malen)', e.d]]).forEach(function (x) { by[x[0]] = (by[x[0]] || 0) + x[1]; }); });
+        return a.length + ', längstes ' + Math.round(Math.max.apply(null, a.map(function (e) { return e.d; }))) + ' ms; meiste Zeit: ' + Object.keys(by).sort(function (x, y) { return by[y] - by[x]; }).slice(0, 3).map(function (k) { return k + ' ' + Math.round(by[k]) + ' ms'; }).join(', '); };
+      var sp = window.KTStartIv && KTStartIv.end ? KTStartIv.end : 0;
+      return 'Lange Bilder über 50 ms im Ladebildschirm: ' + f(L.filter(function (e) { return sp && e.t < sp; })) + '\nLange Bilder über 50 ms im Test: ' + f(L.filter(function (e) { return e.t >= T0.t0; }));
     })(),
     'Zeitleiste je Bild: ' + mean(T0.tl).toFixed(2) + ' ms, Seitenaufbau nach dem Zeichnen (Stil, Malen, Übergabe): Mittel ' + mean(T0.pa).toFixed(2) + ' ms, 95 % unter ' + pct(T0.pa, 0.95).toFixed(2) + ' ms',
     (function () {   /* Paket B: Grafikchip-Zeit je Bild, gemessen vom Grafikchip selbst */
@@ -2758,8 +2790,11 @@ function perfTestTick(ts) {
       var G = T0.gp; if (!G || !G.res.length) return 'Grafikprobe: nicht gelaufen (nur mit der neuen Bühne)';
       return 'Grafikprobe (je 4 s, ein Teil aus):\n' + G.res.map(function (r) {
         var iv = r.iv, m = mean(iv), dr = iv.filter(function (d) { return d > 20; }).length;
-        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '');
-      }).join('\n');
+        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '') + '\n      Abstände (ms:Anteil) ' + ivHist(iv);
+      }).join('\n') + (function () {   /* Takt des Bildschirms aus der leeren Seite: kürzeste übliche Abstände */
+        var e = G.res[1] && G.res[1].iv.length > 20 ? G.res[1].iv : null; if (!e) return '';
+        var q = pct(e, 0.1); return '\nBildschirmtakt gemessen (leere Seite, kurze Abstände): ' + q.toFixed(1) + ' ms, also etwa ' + Math.round(1000 / q) + ' Hz';
+      })();
     })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
@@ -2810,7 +2845,10 @@ function tick(ts) {
   var cov = !PERF.test && stageCovered();
   if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
   if (cov) { uiIv(ts); if (!stageCov) { stageCov = true; PERF.lastTs = 0; } }
-  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; frame(dt); if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } else PERF.lastTs = 0; }
+  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; var GF = PERF.test && PERF.test.gp ? PERF.test.gp.fl : null;
+    if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */
+    else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
+    frame(dt); if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */

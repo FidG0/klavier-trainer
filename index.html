@@ -1864,7 +1864,7 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
   function exit(opt) {
     if (loader) loader.stop();
     var mk = d.getElementById('spmark'), wd = sp.querySelector('.sp-word'), tm = opt.markTo && opt.markTo(), tw = opt.wordTo && opt.wordTo();
-    function finish() { if (!sp.parentNode) return; if (FX) FX.stop(); sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
+    function finish() { if (!sp.parentNode) return; if (FX) FX.stop(); SIV.end = performance.now(); SIV.wst = window.KTFX && KTFX.st ? JSON.parse(JSON.stringify(KTFX.st)) : null; sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
     if (RM || !tm || !mk.getBoundingClientRect().width) { d.body.classList.remove('ui-cover'); sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
     d.body.classList.remove('ui-cover');
     var a = mk.getBoundingClientRect(), b = tm.getBoundingClientRect();
