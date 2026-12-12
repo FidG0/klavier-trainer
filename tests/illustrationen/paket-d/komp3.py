@@ -1,10 +1,11 @@
 # komp3.py <hand_rgba.png> <out.png> [json mit Noten]
 # Einführung 3 (quadratisch): Hintergrund, Glasnoten wie Bild 1, Linie, Aufprall, Blender-Ebene, Leuchten
-import sys, json, numpy as np
+import sys, os, json, numpy as np
 from PIL import Image, ImageFilter, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter
 hp, out = sys.argv[1:3]
-W = H = 1080; LY = int(0.40 * H)
+W = H = 1080; LY = int((float(sys.argv[4]) if len(sys.argv) > 4 else 0.40) * H)
+KF = float(sys.argv[5]) if len(sys.argv) > 5 else 0.70   # Vorderkante der Tasten (Bildanteil)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 FONT = '/home/claude/w/outfit600.ttf'
 def blur(x, r):
@@ -24,14 +25,18 @@ def grad(t):
     return np.where((t < 0.5)[..., None], c1 + (c2 - c1) * a, c2 + (c3_ - c2) * b)
 G = grad(t)
 rng = np.random.default_rng(11)
+BGP = sys.argv[6] if len(sys.argv) > 6 else None
+if BGP:   # Hintergrund aus Bild 1 (ohne Noten), Ausschnitt um die Lichtlinie (Bild 1: Linie bei 765 von 1920)
+    bgi = np.asarray(Image.open(BGP).convert('RGB')).astype(np.float32) / 255
+    y0 = 765 - LY; B = bgi[y0:y0 + H, :W] * 0.92
 # Sterne
 st = np.zeros((H, W), np.float32)
-for _ in range(110):
+for _ in range(0 if BGP else 110):
     x, y = rng.uniform(0, W), rng.uniform(0, LY * 0.92); r = rng.uniform(0.6, 2.2); k = rng.uniform(0.25, 0.9)
     st += k * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * r * r))
 B = screen(B, (blur(st, 0.6) * 0.9)[..., None] * np.array([0.92, 0.88, 1.0]))
 # Notenbahnen: schwache senkrechte Bahnen zwischen den Tasten
-for x0 in np.arange(0.06, 1.0, 0.0585 * 2) * W:
+for x0 in (np.arange(0.06, 1.0, 0.0585 * 2) * W if not BGP else []):
     lane = np.exp(-((xx - x0) / 3.5) ** 2) * np.clip(yy / LY, 0, 1) ** 2 * (yy < LY)
     B = screen(B, (lane * 0.10)[..., None] * G)
 # Strahlen über der Linie
@@ -115,12 +120,28 @@ for n in NOTEN:
             a = rng.uniform(-2.6, -0.55); dist = rng.uniform(14, 120); x = cx + np.cos(a) * dist; y = LY + np.sin(a) * dist * 0.8
             rr = rng.uniform(1.0, 2.6); sp += rng.uniform(0.5, 1.0) * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * rr * rr))
         B = screen(B, (blur(sp, 0.8) * 1.2 + blur(sp, 5) * 0.8)[..., None] * (F * 0.6 + I * 0.4))
+# Schimmer unter der Vorderkante der Tasten (glänzende Fläche, Prüfer: leere schwarze Fläche unter der Klaviatur)
+KY = KF * H
+sch = np.clip((yy - KY) / 30, 0, 1) * np.where(yy > KY, np.exp(-(yy - KY) / 70), 0) * (0.12 + 0.05 * np.cos((xx / W - 0.5) * 3.1))   # weich einsetzend, keine Kante
+B = screen(B, sch[..., None] * G * 0.9)
 # ---------- Hand- und Klaviaturebene ----------
 a = np.asarray(Image.open(hp).convert('RGBA').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
 rgb, al = a[..., :3], a[..., 3:4]
 SAT, GAIN = 1.12, 1.3
 Lm = (rgb * np.array([0.3, 0.55, 0.15], np.float32)).sum(2, keepdims=True)
 rgb = np.clip((Lm + (rgb - Lm) * SAT) * GAIN, 0, 1)
+# Paket D Runde 4 (Prüfer: Gummiglanz, Inneres zu hell, Spezifikation 8.2: dunkles Inneres, helle Kante)
+if os.environ.get('INNEN'):
+    ki = float(os.environ['INNEN'])
+    a0 = al[..., 0]; inner = np.clip((blur(a0, 16) - 0.55) / 0.45, 0, 1)
+    Lh = rgb.max(2)
+    dunkel = 1 - ki * inner * np.clip((Lh - 0.15) / 0.5, 0, 1)
+    sat = 1 + 0.25 * inner
+    Lm2 = (rgb * np.array([0.3, 0.55, 0.15], np.float32)).sum(2, keepdims=True)
+    rgb = np.clip((Lm2 + (rgb - Lm2) * sat[..., None]) * dunkel[..., None], 0, 1)
+    rim = np.clip((a0 - blur(a0, 3.5)) * 3.0, 0, 1)[..., None]
+    hm = np.clip((blur(Lh, 2) - 0.25) / 0.25, 0, 1)[..., None]   # nur an den Händen, nicht an den Tasten
+    rgb = np.clip(rgb + rim * hm * (rgb * 0.7 + 0.3), 0, 1)
 comp = rgb * al + B * (1 - al)
 # Linie liegt hinter den Fingerspitzen, aber vor der Klaviatur-Oberkante: nochmals schwach darüber, wo keine Hand ist
 lum = rgb.max(2, keepdims=True)

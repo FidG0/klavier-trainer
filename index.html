@@ -1745,6 +1745,9 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 #onb .onb-top{top:calc(24px + env(safe-area-inset-top))!important;color:#D9CBE2!important}   /* Paket D: „1 / 4“ etwa 18 pt tiefer und leicht violett wie Referenz */
 #onbnext{background:linear-gradient(180deg,#5B25B4,#4A1896)!important;box-shadow:inset 0 0 0 1.5px rgba(205,170,255,.8),0 0 18px rgba(140,80,255,.42)!important}   /* Paket D: „Weiter“ satter mit hellem Leuchtrand (Referenz #4F1B9C) */
 .onb-p[data-p="0"] .onb-txt p{transform:translateY(14px)}   /* Paket D: Fließtext Einführung 1 etwa 15 pt tiefer wie Referenz */
+.onb-p[data-p="1"] .onb-txt p{margin-top:12px!important;font-size:18.5px!important;max-width:31ch!important}   /* Paket D 12.12. (Prüfer: Abstand Überschrift zu Fließtext auf Seite 3 nur 18 pt, Fließtext zu groß und zu nah an den Punkten) */
+.onb-scene.onb-map>canvas.onb-fx{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent)}   /* Paket D (Prüfer: Lichtpunkt an der Unterkante der Szene hart halbiert) */
+.onb-map .tag{background:rgba(28,14,58,.78)!important;border:1px solid rgba(186,146,255,.6)!important;box-shadow:0 0 12px rgba(140,80,255,.35),inset 0 1px 0 rgba(255,255,255,.12)!important}   /* Paket D (Prüfer: Schilder waren graue Standard-Pillen) */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>

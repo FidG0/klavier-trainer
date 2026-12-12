@@ -34,6 +34,17 @@ rgb, al = a[..., :3], a[..., 3:4]
 SAT, GAM, GAIN = 1.12, 1.0, 1.3
 Lm = (rgb * np.array([0.3, 0.55, 0.15], np.float32)).sum(2, keepdims=True)
 rgb = np.clip((Lm + (rgb - Lm) * SAT) * GAIN, 0, 1) ** GAM
+# Paket D Runde 4 (Prüfer: Gummiglanz, Inneres zu hell; Spezifikation 8.2: dunkles Inneres, helle Kante)
+import os
+if os.environ.get('INNEN'):
+    ki = float(os.environ['INNEN']); a0 = al[..., 0]
+    inner = np.clip((blur(a0, 16) - 0.55) / 0.45, 0, 1); Lh = rgb.max(2)
+    dunkel = 1 - ki * inner * np.clip((Lh - 0.15) / 0.5, 0, 1); sat = 1 + 0.25 * inner
+    Lm2 = (rgb * np.array([0.3, 0.55, 0.15], np.float32)).sum(2, keepdims=True)
+    rgb = np.clip((Lm2 + (rgb - Lm2) * sat[..., None]) * dunkel[..., None], 0, 1)
+    rim = np.clip((a0 - blur(a0, 3.5)) * 3.0, 0, 1)[..., None]
+    hm = np.clip((blur(Lh, 2) - 0.25) / 0.25, 0, 1)[..., None]
+    rgb = np.clip(rgb + rim * hm * (rgb * 0.7 + 0.3), 0, 1)
 comp = rgb * al + B * (1 - al)
 # Linie über der Klaviatur nochmals (liegt in der Ebene hinter den Händen? Hände verdecken sie)
 lum = rgb.max(2, keepdims=True)

@@ -272,7 +272,7 @@ function vordergrundMalen(c, lagen) {
   ctx.save(); ctx.translate(PW * 0.505, PH * 0.402); ctx.scale(2.2, 0.5); leuchte(ctx, 0, 0, 130, [190, 120, 255], 0.3); ctx.restore();   /* Runde 16 (Prüfer r21: Hände milchig): der lila Lichtfleck lag über den Daumen, nur noch halb so stark */
   leuchte(ctx, PW * 0.505, PH * 0.4, 40, [240, 220, 255], 0.35);
   ctx.restore();
-  notenMalen(ctx);
+  if (!(UEBER.D && UEBER.D.ohneNoten)) notenMalen(ctx);   /* Paket D: Hintergrund für Einführung 3 ohne die Noten von Bild 1 */
   /* fliegende Blütenblätter */
   for (let i = 0; i < (UEBER.D ? UEBER.D.blaetter : 12); i++) {
     const links = rnd() < 0.5, x = links ? rnd() * PW * 0.25 : PW - rnd() * PW * 0.25, y = PH * (0.05 + rnd() * 0.3);
