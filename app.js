@@ -234,7 +234,7 @@ function openFileGo(f) {
   S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
-  $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); libAdd(f); S.nameOverride = null;
+  $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
   $('empty').style.display = 'none'; homeOn(false); stopDemo(); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
@@ -340,7 +340,7 @@ function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, f
 function analyze() {
   var f = S.file; if (!f) return;
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
-  bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02); BK.later = null;
+  bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02);
   /* Merkzeichen: stürzt die Seite beim Import ab, startet die App danach nicht denselben Import automatisch neu */
   try { localStorage.setItem('kt:importing', JSON.stringify({ id: S.songId, neu: !!S.isNew })); } catch (e) {}
   awakeSync();
@@ -3424,7 +3424,7 @@ function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) retu
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
-  if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); return true; }
+  if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
@@ -4032,8 +4032,8 @@ function impErrText(e) {
     zuGrossAnders: ['Die Datei ist zu groß', 'Diese Datei ist so gespeichert, dass die App sie nur bis ' + Math.round(KTAudio_LIM('maxOtherBytes') / 1e6) + ' MB lesen kann. Videos direkt aus der Handykamera gehen in jeder Größe.'],
     speicher: ['Zu wenig Arbeitsspeicher', 'Dem Handy ist beim Lesen der Speicher ausgegangen. Schließe andere Apps und versuche es nochmal. Hilft das nicht, kürze das Video.'],
     keinTon: ['Das Video hat keinen Ton', 'Die App erkennt die Noten am Klang. Wähle ein Video, in dem man das Klavier hört.'],
-    zuKurz: ['Zu wenig Ton', 'Die Aufnahme ist kürzer als eine Sekunde. Wähle ein längeres Video.'],
-    keineToene: ['Keine Töne gefunden', 'In diesem Video hat die App kein Klavier gehört. Ist es sehr leise, stell in den Einstellungen die Empfindlichkeit höher und versuche es nochmal.'],
+    zuKurz: ['Zu wenig Ton', 'Die Aufnahme ist kürzer als eine Sekunde. Wähle eine längere.'],
+    keineToene: ['Keine Töne gefunden', 'In ' + (vid ? 'diesem Video' : 'dieser Aufnahme') + ' hat die App kein Klavier gehört.' + (S.raw && S.set.sens < 100 ? ' Ist es sehr leise, tippe auf „Empfindlicher suchen“.' : ' Nimm eine Aufnahme, in der man das Klavier deutlich hört.')],
     keinVideo: ['Das ist kein Video', 'Diese Datei ist ein Bild, Text oder Dokument. Wähle ein Video oder eine Tonaufnahme, zum Beispiel aus deiner Galerie.'],
     kaputt: ['Die Datei ist beschädigt', 'Das Video ist unvollständig oder kaputt. Lade es nochmal herunter oder nimm eine andere Datei.'],
     leer: ['Die Datei ist leer', 'Wähle eine andere Datei.'],
@@ -4055,11 +4055,15 @@ function busyFail(e) {
   $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
   /* nochmal versuchen nur, wenn es etwas bringen kann */
   $('busyretry').style.display = /^(zuLang|zuGrossAnders|keinTon|zuKurz|keinVideo|kaputt|leer|tonUnlesbar|andersTon)$/.test(x.code) ? 'none' : '';
+  /* keine Töne: Rohdaten behalten und direkt empfindlicher suchen lassen (ohne die KI nochmal laufen zu lassen) */
+  BK.sens = x.code === 'keineToene' && !!S.raw && S.set.sens < 100;
+  $('busyretry').textContent = BK.sens ? 'Empfindlicher suchen' : 'Nochmal versuchen';
   bkHome(); $('busy').classList.add('bkfail'); if (BK.ld) BK.ld.stop();
+  if (x.code === 'keineToene' && BK.steps[BK.steps.length - 1] === 'Hände und Finger werden zugeordnet') BK.steps.pop();   /* gescheitert ist die Erkennung, nicht die Hände */
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'fail') + '"><i></i>' + s + '</li>'; }).join(''));
-  impMarkOff(); BK.later = null; S.raw = null;
+  impMarkOff(); BK.later = null; if (!BK.sens) S.raw = null;
   /* neues Stück ohne gespeicherte Noten: nicht als kaputten Eintrag in der Bibliothek lassen. Stücke, die schon in der Bibliothek waren, bleiben. */
-  if (S.songId && S.isNew && !songHasNotes()) { libRemove(S.songId); BK.failId = S.songId; } else BK.failId = null;
+  if (S.songId && S.isNew && !songHasNotes()) { var fid = S.songId; libRemove(fid); BK.failId = fid; setTimeout(function () { if (!libList().some(function (q) { return q.id === fid; })) libPurge(fid); }, 3000); } else BK.failId = null;   /* zweites Aufräumen: das Vorschaubild kann noch nachkommen */
   setTimeout(awakeSync, 0);
 }
 function songHasNotes() { try { var d = JSON.parse(localStorage.getItem(S.key) || 'null'); return !!(d && d.n && d.n.length); } catch (e) { return false; } }
@@ -4069,7 +4073,16 @@ function busyLeave() {
   busy(false); bpStop(); S.raw = null;
   if (BK.failId || !S.notes.length) { S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true); showHome(); }
 }
-$('busyretry').onclick = function () { if (BK.failId && S.file) { libAdd(S.file); S.isNew = true; } analyze(); };
+$('busyretry').onclick = function () {
+  if (BK.sens && S.raw) {
+    S.set.sens = Math.min(100, S.set.sens + 25); saveSettings(); try { $('sens').value = S.set.sens; } catch (e) {}
+    buildFromRaw();
+    if (!S.notes.length) { busyFail(impErr('keineToene', 'auch mit Empfindlichkeit ' + S.set.sens + ' nichts')); return; }
+    if (BK.failId && S.file) { libAdd(S.file); S.isNew = false; saveSong(); BK.failId = null; }
+    BK.sens = false; bkReset(); busy(false); toast(S.notes.length + (S.notes.length === 1 ? ' Ton' : ' Töne') + ' mit höherer Empfindlichkeit gefunden'); return;
+  }
+  if (BK.failId && S.file) { libAdd(S.file); S.isNew = true; } analyze();
+};
 $('busyclose').onclick = busyLeave;
 $('busyother').onclick = function () { busyLeave(); setTimeout(function () { $('file2').click(); }, 50); };
 $('busycancel').onclick = function () {
@@ -4135,7 +4148,7 @@ function awakeSync() {
   AWK.t = setTimeout(function () { if (v.paused && !M.on) awakeSet(false); }, 120000);
 }
 ['play', 'playing', 'pause', 'ended'].forEach(function (ev) { v.addEventListener(ev, awakeSync); });
-document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); bgPause(); } else { try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
+document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); bgPause(); } else { awakeSync(); try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
 window.addEventListener('pagehide', saveLast);
 setInterval(function () { if (!document.hidden) saveLast(); }, 20000);
 /* 6.5.8 (Marvin 12.12., Handy im WLAN mit VPN: „wieso bin ich angeblich offline“): Hauptursache war die Gestaltung (.offl[hidden] fehlte, Meldung stand immer da). Dazu: navigator.onLine und die online/offline-Ereignisse
@@ -4179,6 +4192,7 @@ netCheck();
     onbSeen = !!localStorage.getItem('kt:onb') || hasData; if (onbSeen) localStorage.setItem('kt:onb', '1');
     lv = JSON.parse(localStorage.getItem('kt:lastView') || 'null');
     /* 12.12.: Import wurde unterbrochen (Seite abgestürzt oder App beendet): nicht automatisch wieder öffnen, sonst droht eine Absturzschleife */
+    if (/[?&]neustart=1/.test(location.search)) lv = null;   /* nach Absturz der Seite nichts automatisch wieder öffnen */
     var imp = JSON.parse(localStorage.getItem('kt:importing') || 'null');
     if (imp && imp.id) {
       localStorage.removeItem('kt:importing');
@@ -4194,7 +4208,7 @@ netCheck();
   var after = function () {
     if (hm) hm.style.visibility = '';
     if (!onbSeen) { if ($('onb').hidden) onbOpen(); return; }
-    if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.'); }, 600);
+    if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.', 'OK'); }, 600);
     else if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
     if (warm && lv && lv.id && Date.now() - lv.at < 30 * 60e3 && libList().some(function (x) { return x.id === lv.id; })) { RESTORE = { id: lv.id, t: lv.t || 0 }; libOpen(lv.id); }
   };

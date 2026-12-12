@@ -91,10 +91,14 @@ public class MainActivity extends Activity {
     protected void onResume() { super.onResume(); web.onResume(); }
 
     @Override
-    protected void onPause() {
-        /* Akku: Video, Ton und Mikrofon anhalten, wenn die App in den Hintergrund geht (12.12.) */
-        if (web != null) { web.evaluateJavascript("try{window.ktBg&&window.ktBg()}catch(e){}", null); web.onPause(); }
-        super.onPause();
+    protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
+
+    /* Akku: Video, Ton und Mikrofon anhalten, wenn die App wirklich in den Hintergrund geht (12.12.).
+       Bewusst in onStop, nicht onPause: der Dialog für die Mikrofon-Erlaubnis pausiert die App nur kurz und darf das Üben nicht beenden. */
+    @Override
+    protected void onStop() {
+        if (web != null) web.evaluateJavascript("try{window.ktBg&&window.ktBg()}catch(e){}", null);
+        super.onStop();
     }
 
     @Override
@@ -139,6 +143,7 @@ public class MainActivity extends Activity {
             if (view != web) return true;
             try { ((android.view.ViewGroup) view.getParent()).removeView(view); } catch (Exception e) { /* schon weg */ }
             view.destroy(); web = null;
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   /* die neue Seite entscheidet selbst wieder */
             makeWeb();
             web.loadUrl(HOME + "?neustart=1");
             return true;
