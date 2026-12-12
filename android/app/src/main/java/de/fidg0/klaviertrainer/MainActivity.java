@@ -14,6 +14,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -52,6 +53,13 @@ public class MainActivity extends Activity {
         w.setNavigationBarColor(BG);
         w.getDecorView().setBackgroundColor(BG);
 
+        makeWeb();
+        if (saved != null && web.restoreState(saved) != null) return;
+        web.loadUrl(HOME);
+    }
+
+    /* Fenster mit der App bauen (auch nach einem Absturz der Seite neu) */
+    private void makeWeb() {
         web = new WebView(this);
         web.setBackgroundColor(BG);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -71,9 +79,6 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "KTNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
-
-        if (saved != null && web.restoreState(saved) != null) return;
-        web.loadUrl(HOME);
     }
 
     @Override
@@ -86,7 +91,11 @@ public class MainActivity extends Activity {
     protected void onResume() { super.onResume(); web.onResume(); }
 
     @Override
-    protected void onPause() { web.onPause(); super.onPause(); }
+    protected void onPause() {
+        /* Akku: Video, Ton und Mikrofon anhalten, wenn die App in den Hintergrund geht (12.12.) */
+        if (web != null) { web.evaluateJavascript("try{window.ktBg&&window.ktBg()}catch(e){}", null); web.onPause(); }
+        super.onPause();
+    }
 
     @Override
     protected void onDestroy() {
@@ -121,6 +130,18 @@ public class MainActivity extends Activity {
                 offlineShown = true;
                 view.loadUrl("file:///android_asset/offline.html");
             }
+        }
+
+        /* 12.12.: Geht der Seite der Speicher aus (z. B. riesiges Video), beendet Android die Seite. Ohne das hier
+           stürzte die ganze App ab. Jetzt: neues Fenster, App lädt neu und sagt, was passiert ist. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != web) return true;
+            try { ((android.view.ViewGroup) view.getParent()).removeView(view); } catch (Exception e) { /* schon weg */ }
+            view.destroy(); web = null;
+            makeWeb();
+            web.loadUrl(HOME + "?neustart=1");
+            return true;
         }
 
         @Override

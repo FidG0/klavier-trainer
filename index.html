@@ -889,6 +889,9 @@ body:not(.home-on) #bnav{display:none}
 #busycancel{width:100%;margin-top:22px}
 #busybtns{display:none;grid-template-columns:1fr;gap:8px;margin-top:16px}
 #busyerr{border-radius:var(--r-s);background:rgba(255,96,120,.08);border:1px solid rgba(255,96,120,.25);padding:10px;color:#FFC2CB}
+#busyerr details summary{cursor:pointer;color:#B9AFD6;min-height:24px}#busyerr details p{margin:8px 0 0}
+/* 12.12.: Entwicklerbereich in den Einstellungen nur nach 7 Mal Tippen auf die Version */
+#sheet:not(.devon) .dev{display:none!important}
 
 /* ---------- Einstellungen ---------- */
 #sheet .p{padding-top:6px}
@@ -1746,6 +1749,14 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
+<style>
+/* 12.12. (Verkaufsreife Punkt 13): unsichtbar größere Trefferflächen in der Spielansicht, Aussehen bleibt gleich. Ziel mindestens 44 bis 48 Pixel. */
+#homebtn,.top .acts .ib,.seg button,#spdc2,#abc2{position:relative}
+#homebtn::after,.top .acts .ib::after{content:'';position:absolute;inset:-6px -4px}
+.seg button::after{content:'';position:absolute;inset:-4px -2px}
+#spdc2::after,#abc2::after{content:'';position:absolute;inset:-14px -3px}
+#secbar i::before{content:"";position:absolute;left:-1px;right:-1px;top:-9px;bottom:-8px}
+</style>
 </head>
 <body>
 <div id="splash" role="status" aria-label="Klavier Trainer wird gestartet"><div id="spkb" aria-hidden="true"></div>
@@ -1965,7 +1976,7 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
       <button class="qt" id="qprac"><span class="qi" data-i="target"></span><b>Üben</b><small>Lernweg</small></button>
     </div>
     <div id="recent"></div>
-    <p class="hint">Am besten klappen Videos mit fallenden Noten im Synthesia-Stil.</p>
+    <p class="hint">Am besten klappen Videos mit fallenden Noten.</p>
   </section>
 
   <section class="hview" id="v-lib" hidden>
@@ -1992,8 +2003,8 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
   <button class="on" data-v="home"><span data-i="home"></span><b>Start</b></button>
   <button data-v="lib"><span data-i="library"></span><b>Lieder</b></button>
   <button data-v="prac"><span data-i="skip"></span><b>Üben</b></button>
-  <button data-v="prog"><span data-i="trophy"></span><b>Erfolge</b></button>
-  <button data-v="set"><span data-i="user"></span><b>Profil</b></button>
+  <button data-v="prog"><span data-i="trophy"></span><b>Fortschritt</b></button>
+  <button data-v="set"><span data-i="gear"></span><b>Einstellungen</b></button>
 </nav>
 
 <div id="onb" hidden role="dialog" aria-label="Einführung">
@@ -2008,8 +2019,8 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
       <div class="onb-list">
         <div class="ol"><span data-i="hands2"></span><div><b>Beide Hände</b><small>oder getrennt üben</small></div></div>
         <div class="ol"><span data-i="gauge"></span><div><b>Tempo anpassen</b><small>(25 % bis 100 %)</small></div></div>
-        <div class="ol"><span data-i="loop"></span><div><b>Abschnitte wiederholen</b><small>(A-B Schleife)</small></div></div>
-        <div class="ol"><span data-i="mic"></span><div><b>Mitspielen &amp; Feedback</b><small>über das Mikrofon</small></div></div>
+        <div class="ol"><span data-i="loop"></span><div><b>Abschnitte wiederholen</b><small>(A-B-Schleife)</small></div></div>
+        <div class="ol"><span data-i="mic"></span><div><b>Mitspielen mit Rückmeldung</b><small>über das Mikrofon</small></div></div>
       </div>
     </section>
     <section class="onb-p" data-p="1">
@@ -2056,7 +2067,7 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
   <div class="bk-prog"><div id="bar"><i id="barfill"></i></div><b id="bkpct"></b></div>
   <div id="busytxt"></div>
   <div id="busyerr"></div>
-  <div id="busybtns"><button id="busyretry" class="key">Nochmal versuchen</button><button id="busyclose" class="ghost">Schließen</button></div>
+  <div id="busybtns"><button id="busyretry" class="key">Nochmal versuchen</button><button id="busyother" class="ghost">Andere Datei</button><button id="busyclose" class="ghost">Zur Startseite</button></div>
   <button id="busycancel" class="ghost"><span data-i="x"></span>Abbrechen</button>
 </div></div>
 
@@ -2074,12 +2085,12 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
   <div class="sgrp">
     <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
     <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
-    <div class="set"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
+    <div class="set dev"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
   </div>
 
   <h4 id="sg-ans"><span data-i="eye"></span>Ansicht</h4>
   <div class="sgrp">
-    <div class="set col"><label for="sWidth">Tastatur<small>Automatisch zoomt so, dass alle gleich gebrauchten Tasten gut sichtbar sind</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
+    <div class="set col"><label for="sWidth">Tastatur<small>Zoomt automatisch auf die gerade gebrauchten Tasten</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
     <div class="set"><label>Kamerabewegung<small>Aus: die Ansicht bleibt beim ganzen Stück stehen</small></label><button class="sw on" id="tCam" aria-label="Kamerabewegung"></button></div>
     <div class="set"><label>Geteilte Klaviatur<small>Weit auseinander liegende Hände bekommen je einen eigenen Ausschnitt</small></label><button class="sw on" id="tSplit" aria-label="Geteilte Klaviatur"></button></div>
     <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
@@ -2102,13 +2113,13 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
     <div class="set"><label>Effekt-Bühne<small>Leuchtende Noten, gezeichnete Hände, Bilder je Thema, Funken und Spiegelung. Nur ausschalten, wenn das Handy ruckelt.</small></label><button class="sw" id="t3d" aria-label="Effekt-Bühne"></button></div>
     <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch passt sich dem Handy an. Hoch zeigt immer alle Effekte, Sparsam schont den Akku.</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
     <div class="set"><label>Effekte<small>Alle Lichteffekte an der Linie, aus für die ruhigste Ansicht</small></label><button class="sw on" id="tFx" aria-label="Effekte"></button></div>
-    <div class="set"><label>Leuchten (Bloom)</label><button class="sw on" id="tBloom" aria-label="Leuchten"></button></div>
+    <div class="set"><label>Leuchten</label><button class="sw on" id="tBloom" aria-label="Leuchten"></button></div>
     <div class="set"><label>Funken und Partikel</label><button class="sw on" id="tPart" aria-label="Partikel"></button></div>
     <div class="set"><label>Lichtschleier</label><button class="sw on" id="tVeil" aria-label="Lichtschleier"></button></div>
     <div class="set"><label>Spiegelungen</label><button class="sw on" id="tRefl" aria-label="Spiegelungen"></button></div>
     <div class="set"><label>Hintergrundbewegung</label><button class="sw on" id="tBgMove" aria-label="Hintergrundbewegung"></button></div>
     <div class="set col"><label for="sRM">Reduzierte Bewegung<small>Weniger Bewegung in der Oberfläche und auf der Bühne</small></label><select id="sRM"><option value="auto">Wie im System eingestellt</option><option value="on">An</option><option value="off">Aus</option></select></div>
-    <div class="set col"><label for="sLook">Aussehen der alten Bühne</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
+    <div class="set col dev"><label for="sLook">Aussehen der einfachen Ansicht</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
   </div>
 
   <h4 id="sg-aud"><span data-i="music"></span>Audio und Üben</h4>
@@ -2127,9 +2138,9 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
     <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
     <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
     <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
-    <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikro und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
-    <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
-    <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
+    <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
+    <div class="set dev"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
+    <div class="set dev"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
     <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>
   </div>
 </div></div>
@@ -2146,7 +2157,7 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
   </div>
   <div class="set" id="rowflow"><label>Musik zwischen den Tönen<small>Das Video läuft bis zum nächsten Ton weiter</small></label><button class="sw" id="pflow" aria-label="Musik zwischen den Tönen"></button></div>
   <div class="set" id="rowauto"><label>Tempo anpassen<small>Schneller, wenn es klappt, langsamer, wenn nicht</small></label><button class="sw" id="pauto" aria-label="Tempo anpassen"></button></div>
-  <div class="set" id="rowmusic"><label>Musik mitspielen<small>Nur mit Kopfhörern, sonst hört das Mikro die Musik mit</small></label><button class="sw" id="pmusic" aria-label="Musik mitspielen"></button></div>
+  <div class="set" id="rowmusic"><label>Musik mitspielen<small>Nur mit Kopfhörern, sonst hört das Mikrofon die Musik mit</small></label><button class="sw" id="pmusic" aria-label="Musik mitspielen"></button></div>
   <div class="set" id="rowcount"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="pcount" aria-label="Einzählen"></button></div>
   <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="pmetro" aria-label="Metronom"></button></div>
   <h4>Dein Lernweg</h4>
@@ -2182,6 +2193,8 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 <script src="ktthemes.js"></script>
 <script src="kthand.js"></script>
 <script src="ktscene.js"></script>
+<script src="ktaudio.js"></script>
+<script src="ktnotes.js"></script>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>

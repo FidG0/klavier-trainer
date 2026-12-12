@@ -235,7 +235,7 @@ function openFileGo(f) {
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0];
   $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); libAdd(f); S.nameOverride = null;
-  $('empty').style.display = 'none'; homeOn(false); stopDemo(); ktAwake(true);
+  $('empty').style.display = 'none'; homeOn(false); stopDemo(); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) {
@@ -255,7 +255,15 @@ function saveSong() {
     localStorage.setItem(S.key, JSON.stringify({
       v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
     }));
-  } catch (e) {}
+  } catch (e) { storeFull(e); }
+}
+/* 12.12. (Import härten): Speicher voll wurde still verschluckt, das Stück fehlte nach dem Neustart ohne Hinweis */
+var STF = 0;
+function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota|storage/i.test(String(e.message || e.name || ''))); }
+function storeFull(e) {
+  if (e && !isQuota(e)) return;
+  if (Date.now() - STF < 20000) return; STF = Date.now();
+  toast('Speicher voll: Neues wird nicht gespeichert. Lösche alte Stücke.', 'Lieder', function () { showHome(); homeView('lib'); });
 }
 function loadSong() {
   try {
@@ -304,17 +312,41 @@ function findPreset(dur) {
     return null;
   });
 }
+/* 12.12. (Import härten): Tonerkennung im Hintergrund-Rechenstrang. Vorher stand die App bei einem 8-Minuten-Stück gut 3 Minuten still
+   (KI im Vordergrund gut 70 s, Herausziehen der Noten über 100 s), „Abbrechen“ reagierte nicht. Jetzt: KI in ktbpw.js, Noten mit ktnotes.js
+   (gleiches Ergebnis, Sekundenbruchteile), Abbrechen beendet den Strang sofort. Ohne Hintergrund-Strang (sehr alte Geräte) alter Weg. */
+var BPW = { w: null };
+function bpStop() { if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
+function bpRun(pcm, th, onP, onBk) {
+  return new Promise(function (res, rej) {
+    var w; try { w = new Worker('ktbpw.js'); } catch (e) { rej({ noWorker: true, e: e }); return; }
+    bpStop(); BPW.w = w; var started = false, si = 0;
+    try { si = parseInt(localStorage.getItem('kt:backend'), 10) || 0; } catch (e) {}
+    w.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.t === 'loaded') started = true;
+      else if (m.t === 'bk') onBk(m.id);
+      else if (m.t === 'p') onP(m.p);
+      else if (m.t === 'ls') { try { if (m.v == null) localStorage.removeItem(m.k); else localStorage.setItem(m.k, m.v); } catch (e) {} }
+      else if (m.t === 'done') { bpStop(); res({ raw: { F: m.F, O: m.O, n: m.n, backend: m.backend }, notes: m.notes, backend: m.backend }); }
+      else if (m.t === 'err') { bpStop(); rej(started && !/Tonerkennung nicht m/.test(m.msg) ? impErr(m.mem ? 'speicher' : 'ki', m.msg) : { noWorker: true, e: m.msg }); }
+    };
+    w.onerror = function (e) { e.preventDefault && e.preventDefault(); bpStop(); rej(started ? impErr('ki', (e && e.message) || 'Worker') : { noWorker: true, e: e && e.message }); };
+    w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th });
+  });
+}
+function impErr(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
+function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, frame: 0.4 - 0.2 * sv, minLen: 5 }; }
 function analyze() {
   var f = S.file; if (!f) return;
-  BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; };
+  BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
   bkReset(); busy(true, 'Video wird analysiert', 'Datei wird gelesen …', 0.02);
-  var t0 = Date.now();
-  f.arrayBuffer().then(function (ab) {
+  var t0 = Date.now(), pcm = null;
+  if (!window.KTAudio) { busyFail(impErr('altBrowser', 'ktaudio.js fehlt')); return; }
+  KTAudio.read(f, { alive: isAlive, progress: function (p) { if (isAlive()) busy(true, null, 'Datei wird gelesen … ' + Math.round(p * 100) + ' %', 0.02 + 0.05 * p); } }).then(function (r) {
     alive();
     busy(true, null, 'Ton wird entschlüsselt …', 0.08);
-    return decode(ab);
-  }).then(function (buf) {
-    alive();
+    pcm = r.pcm; var buf = KTAudio.asBuffer(r);
     return findPreset(buf.duration).then(function (p) {
       if (p) { S.preset = p; return null; }
       if (!isVideoFile(S.file)) return buf;
@@ -327,26 +359,29 @@ function analyze() {
   }).then(function (buf) {
     alive();
     if (!buf) return null;
-    busy(true, null, 'Ton wird vorbereitet …', 0.14);
-    var len = Math.max(1, Math.ceil(buf.duration * 22050));
-    var oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, len, 22050);
-    var src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
-    return new Promise(function (res, rej) {
-      var p = oc.startRendering(); if (p && p.then) p.then(res, rej); else oc.oncomplete = function (e) { res(e.renderedBuffer); };
-    });
-  }).then(function (out) {
-    alive();
-    if (!out) return null;
+    /* Ton liegt schon in 22050 Hz mono vor (ktaudio.js), keine zweite Umrechnung nötig */
+    busy(true, 'Video wird analysiert', 'Ton wird vorbereitet …', 0.14);
+    var bk = '', tP = 0, p0 = 0, prog = function (p) {
+      if (!isAlive()) return;
+      if (!tP) { tP = Date.now(); p0 = p; }
+      var left = p - p0 > 0.04 ? Math.round((Date.now() - tP) / 1000 * (1 - p) / (p - p0)) : null;
+      busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : '') + (bk ? '\n' + bk : ''), 0.2 + 0.72 * p);
+    }, onBk = function (id) { S.backend = id; bk = 'Rechenweg: ' + (BACKEND_TXT[id] || id); if (isAlive()) busy(true, null, 'KI-Modell wird gestartet …\n' + bk); };
     busy(true, null, 'KI-Modell wird geladen …', 0.18);
-    return ensureEngine().then(function () {
-      var bk = '';
-      return window.BP.transcribe(out.getChannelData(0), {}, function (p) {
-        var left = p > 0.06 ? Math.round((Date.now() - t0) / 1000 * (1 - p) / p) : null;
-        busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : '') + (bk ? '\n' + bk : ''), 0.2 + 0.72 * p);
-      }, function (id) { S.backend = id; bk = 'Rechenweg: ' + (BACKEND_TXT[id] || id); busy(true, null, 'KI-Modell wird gestartet …\n' + bk); });
+    return bpRun(pcm, null, prog, onBk).catch(function (e) {
+      if (!e || !e.noWorker) throw e;
+      alive();
+      /* kein Hintergrund-Strang möglich: alter Weg im Vordergrund (friert bei langen Stücken, geht aber) */
+      if (window.console) console.warn('Hintergrund-Strang nicht nutzbar, Vordergrund:', e.e);
+      return ensureEngine().catch(function (x) { throw impErr('laden', x && x.message); }).then(function () {
+        alive();
+        return window.BP.transcribe(pcm, {}, prog, onBk).then(function (res) {
+          return { raw: { F: packRows(res.frames), O: packRows(res.onsets), n: res.frames.length, backend: res.backend }, backend: res.backend };
+        });
+      });
     });
   }).then(function (res) {
-    alive();
+    alive(); pcm = null;
     if (!res && S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
       S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; });
@@ -359,20 +394,23 @@ function analyze() {
       finishNotes(true); saveSong(); busyDone();
       toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
     }
-    S.raw = res; S.backend = res.backend;
+    S.raw = res.raw; S.backend = res.backend;
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
     return new Promise(function (r) { setTimeout(r, 30); });
   }).then(function (r) {
     if (r === 'done') return;
     alive();
     buildFromRaw();
-    if (!S.notes.length) { busy(false); toast('Keine Töne gefunden. Erhöhe die Empfindlichkeit in den Einstellungen.'); }
+    if (!S.notes.length) { busyFail(impErr('keineToene', 'keine Töne über der Schwelle')); }
     else busyDone(S.notes.length + ' Töne erkannt' + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
   }).catch(function (err) {
+    pcm = null;
     if (err && err.cancel) return;
-    busyFail((err && err.message ? err.message : String(err)) + '\n(Version ' + VERSION + ')');
+    if (!isAlive()) return;
+    busyFail(err);
   });
 }
+function packRows(rows) { var K = 88, a = new Float32Array(rows.length * K); for (var i = 0; i < rows.length; i++) a.set(rows[i], i * K); return a; }
 
 /* ============ Noten direkt aus dem Video lesen (Falling-Notes-Stil) ============ */
 function prettyName(n) {
@@ -501,10 +539,10 @@ function dedupe(notes, win) {
 }
 function buildFromRaw() {
   if (!S.raw) return;
-  var sv = S.set.sens / 100;
-  var th = { onset: 0.7 - 0.4 * sv, frame: 0.4 - 0.2 * sv, minLen: 5 };
+  var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.6 - 0.3 * sv, dmin = 0.16 - 0.08 * sv;
-  S.notes = dedupe(window.BP.extract(S.raw, th), 0.12).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
+  /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
+  S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.12).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
   finishNotes(true); saveSong();
 }
 
@@ -2620,7 +2658,7 @@ function st3Ready() {
       ST3.loading = true;
       var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
       sc.onload = function () { dirty(); };
-      sc.onerror = function () { ST3.fail = true; toast('Neue Bühne konnte nicht geladen werden'); };
+      sc.onerror = function () { ST3.fail = true; toast('Die Effekt-Bühne konnte nicht geladen werden, die einfache Ansicht übernimmt'); };
       document.head.appendChild(sc);
     }
     return false;
@@ -2629,9 +2667,9 @@ function st3Ready() {
     ST3.cv = document.createElement('canvas'); ST3.cv.id = 'stage3d';
     ST3.cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     cv.parentNode.insertBefore(ST3.cv, cv);
-    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = true; ST3.cv.style.display = 'none'; toast('Neue Bühne gestoppt, die alte Bühne übernimmt'); dirty(); });
+    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = true; ST3.cv.style.display = 'none'; toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); dirty(); });
     ST3.ok = KTStage3D.init(ST3.cv);
-    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die neue Bühne nicht zeichnen, die alte Bühne bleibt'); return false; }
+    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
   }
   if (KTStage3D.lost()) { ST3.fail = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
   ST3.cv.style.display = 'block';
@@ -2769,7 +2807,7 @@ $('perftest').onclick = perfTestStart;
 $('perfclose').onclick = function () { $('perfres').style.display = 'none'; };
 $('perfcopy').onclick = function () {
   var t = $('perftxt').textContent;
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Kopiert. Schick es Claude.'); }).catch(function () {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Ergebnis kopiert'); }).catch(function () {
     var r = document.createRange(); r.selectNodeContents($('perftxt')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Text markiert: lange drücken und kopieren');
   });
 };
@@ -2959,12 +2997,12 @@ function micStart(cb) {
     };
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
     if (M.ctx.state === 'suspended') M.ctx.resume();
-    M.on = true; M.ok = 0; M.bad = 0; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60);
+    M.on = true; M.ok = 0; M.bad = 0; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60); setTimeout(awakeSync, 0);
     $('micbtn').classList.add('on'); $('chip').style.display = 'none'; updateUI();
     if (cb) cb(); else { micResync(); toast('Mithören an. Spiel die gezeigten Töne'); }
   }).catch(function (err) {
     var m = (err && err.name) || ''; 
-    toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. In der Claude-Vorschau kann es gesperrt sein, in der installierten App geht es.' : 'Mikrofon nicht verfügbar');
+    toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar');
   });
 }
 function micStop() {
@@ -2973,7 +3011,7 @@ function micStop() {
   M.on = false; clearInterval(M.timer);
   try { if (M.proc) M.proc.disconnect(); if (M.stream) M.stream.getTracks().forEach(function (t) { t.stop(); }); if (M.ctx) M.ctx.close(); } catch (e) {}
   M.proc = null; M.stream = null; M.ctx = null; M.an = null;
-  $('micbar').style.display = 'none'; $('micbtn').classList.remove('on'); applyFocusUI(); updateUI();
+  $('micbar').style.display = 'none'; $('micbtn').classList.remove('on'); applyFocusUI(); updateUI(); setTimeout(awakeSync, 0);
 }
 $('micbtn').onclick = function () { if (P.active) { pracStop(); if (M.on) micStop(); return; } if (M.on) micStop(); else micStart(); };
 
@@ -3019,7 +3057,7 @@ $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSet
 $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
 $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
-  if (S.raw) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal "Starten" bei Neu analysieren tippen');
+  if (S.raw) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
 };
 $('reanalyze').onclick = function () { $('sheet').style.display = 'none'; if (S.file) { S.noPreset = true; if (window.BP && window.BP.resetBackend) window.BP.resetBackend(); analyze(); } else toast('Erst ein Video wählen'); };
 $('setbtn').onclick = function () { applySettingsUI(); $('sheet').style.display = 'block'; };
@@ -3378,6 +3416,8 @@ try { if (/Android/i.test(navigator.userAgent) && !window.KTNative) $('rowapk').
 try { if (/Windows NT/i.test(navigator.userAgent) && !window.KTDesktop) $('rowwin').style.display = ''; } catch (e) {}
 try { if ($('winlink')) $('winlink').onclick = function () { toast('Download startet. Windows warnt beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.'); }; } catch (e) {}
 function ktAwake(on) { try { if (window.KTNative && KTNative.keepAwake) KTNative.keepAwake(!!on); } catch (e) {} }
+var AWK = AWK || { on: null, t: 0 };
+function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) return; AWK.on = on; ktAwake(on); }
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   if (vis1('resc')) { hideRes(); return true; }
@@ -3482,15 +3522,29 @@ function libDB() {
   });
 }
 function libList() { try { return JSON.parse(localStorage.getItem('kt:lib') || '[]'); } catch (e) { return []; } }
-function libSave(L) { try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) {} }
+function libSave(L) {
+  /* höchstens 30 Stücke; was hinten herausfällt, wird ganz entfernt (vorher blieben Videos unsichtbar im Speicher liegen) */
+  if (L.length > 30) L.slice(30).forEach(function (x) { libPurge(x.id); });
+  try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) { storeFull(e); }
+}
+/* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
+function libPurge(id) {
+  if (!id) return;
+  try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kt:') === 0 && k !== 'kt:lib' && k.slice(-id.length - 1) === ':' + id) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+  libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
+}
 function libAdd(file) {
   var id = S.songId, L0 = libList(), L = L0.filter(function (x) { return x.id !== id; });
   var _old = L0.filter(function (x) { return x.id === id; })[0];
   L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
   libSave(L);
   if (file.size < 600e6) libDB().then(function (db) {
-    return new Promise(function (res, rej) { var tx = db.transaction('v', 'readwrite'); tx.objectStore('v').put(file, id); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; });
-  }).then(function () { var L2 = libList(), it = L2.filter(function (x) { return x.id === id; })[0]; if (it) { it.saved = true; libSave(L2); } }).catch(function () {});
+    return new Promise(function (res, rej) { var tx = db.transaction('v', 'readwrite'); tx.objectStore('v').put(file, id); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error); }; });
+  }).then(function () { var L2 = libList(), it = L2.filter(function (x) { return x.id === id; })[0]; if (it) { it.saved = true; libSave(L2); } }).catch(function (e) {
+    if (isQuota(e)) toast('Speicher voll: Das Video wird nicht in der App gespeichert. Die Noten bleiben.', 'Lieder', function () { showHome(); homeView('lib'); });
+  });
+  /* sehr große Videos bleiben nur so lange, wie die App offen ist (sonst läuft das Handy voll) */
+  else setTimeout(function () { toast('Großes Video: Gespeichert werden nur die Noten. Zum Üben wählst du es beim nächsten Mal nochmal aus.'); }, 400);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 }
 function libTouch() {
@@ -3509,8 +3563,7 @@ function libOpen(id) {
 }
 function libRemove(id) {
   libSave(libList().filter(function (x) { return x.id !== id; }));
-  try { localStorage.removeItem('kt:hero:' + id); localStorage.removeItem('kt:heroT:' + id); } catch (e) {}   /* Runde 5: Bühnenfoto gehört zum Stück */
-  libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
+  libPurge(id);   /* 12.12.: Noten, Fortschritt, Bilder und Video mit entfernen (vorher blieben Noten und Bilder liegen) */
   renderLib();
 }
 var REM = true;
@@ -3582,7 +3635,7 @@ function toggleFav(id) {
   updTop();
 }
 function homeOn(on) { document.body.classList.toggle('home-on', !!on); }
-function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); ktAwake(true); applyTheme(true); dirty(); return; } libOpen(id); }
+function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync(); applyTheme(true); dirty(); return; } libOpen(id); }
 function renderLib() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length); renderHHead();
@@ -3737,7 +3790,7 @@ function updateSub() {
 function showHome() {
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
-  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; renderLib(); if (HV !== 'home') homeView(HV); ktAwake(false);
+  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false);
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
 /* Erststart: ein kleines Klavier spielt die Demo, damit man sofort sieht, worum es geht */
@@ -3956,18 +4009,62 @@ function busyDone(msg) {
   $('busyh').textContent = 'Fertig'; $('busytxt').textContent = msg || ''; $('barfill').style.width = '100%'; $('bkpct').textContent = '100 %'; $('busycancel').style.display = 'none';
   setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
 }
-function busyFail(msg) {
-  busy(true, 'Das hat nicht geklappt', 'Du kannst es nochmal versuchen. Falls es wieder scheitert, schick mir den Text unten.', 0);
-  $('bar').parentNode.style.display = 'none'; $('busycancel').style.display = 'none'; $('busyerr').textContent = msg; $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
+/* 12.12. (Import härten): Fehler in Klartext. Vorher stand „schick mir den Text unten“, englische Technik und die Version da.
+   Jetzt: was passiert ist und was man tun kann; die Technik nur aufklappbar. Der Eintrag eines gescheiterten neuen Stücks verschwindet wieder. */
+function impErrText(e) {
+  var c = e && e.code, m = String((e && e.message) || e || ''), min = Math.round(KTAudio_LIM('maxSec') / 60);
+  if (!c) {
+    if (/allocation|out of memory|Array buffer|RangeError/i.test(m)) c = 'speicher';
+    else if (/Konnte .* nicht laden|Laden im Hintergrund|Failed to fetch|NetworkError/i.test(m)) c = 'laden';
+    else if (/Tonerkennung nicht m/i.test(m)) c = 'ki';
+    else if (/Ton dieses Videos|decodeAudioData|Unable to decode|EncodingError/i.test(m)) c = 'tonUnlesbar';
+  }
+  var T = {
+    zuLang: ['Das Stück ist zu lang', 'Die App schafft Stücke bis ' + min + ' Minuten' + (e && e.sec ? ', dieses hat ' + Math.round(e.sec / 60) + ' Minuten' : '') + '. Kürze das Video in deiner Galerie und lade es dann neu.'],
+    zuGrossAnders: ['Die Datei ist zu groß', 'Bei diesem Dateiformat schafft die App höchstens ' + Math.round(KTAudio_LIM('maxOtherBytes') / 1e6) + ' MB. Videos im MP4-Format, wie sie das Handy aufnimmt, gehen in jeder Größe.'],
+    speicher: ['Zu wenig Arbeitsspeicher', 'Dem Handy ist beim Lesen der Speicher ausgegangen. Schließe andere Apps und versuche es nochmal. Hilft das nicht, kürze das Video.'],
+    keinTon: ['Das Video hat keinen Ton', 'Die App erkennt die Noten am Klang. Wähle ein Video, in dem man das Klavier hört.'],
+    zuKurz: ['Zu wenig Ton', 'Die Aufnahme ist kürzer als eine Sekunde. Wähle ein längeres Video.'],
+    keineToene: ['Keine Töne gefunden', 'In diesem Video hat die App kein Klavier gehört. Ist es sehr leise, stell in den Einstellungen die Empfindlichkeit höher und versuche es nochmal.'],
+    keinVideo: ['Das ist kein Video', 'Diese Datei ist ein Bild, Text oder Dokument. Wähle ein Video oder eine Tonaufnahme, zum Beispiel aus deiner Galerie.'],
+    kaputt: ['Die Datei ist beschädigt', 'Das Video ist unvollständig oder kaputt. Lade es nochmal herunter oder nimm eine andere Datei.'],
+    leer: ['Die Datei ist leer', 'Wähle eine andere Datei.'],
+    tonUnlesbar: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind MP4-Videos, wie sie das Handy aufnimmt.'],
+    andersTon: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind MP4-Videos, wie sie das Handy aufnimmt.'],
+    lesen: ['Datei nicht lesbar', 'Die Datei konnte nicht gelesen werden. Liegt sie nur in einer Cloud, lade sie erst aufs Handy und wähle sie dann nochmal.'],
+    laden: ['Einmal Internet nötig', 'Für die erste Analyse lädt die App einmal die Tonerkennung. Verbinde dich mit dem Internet und versuche es nochmal. Danach geht es auch offline.'],
+    ki: ['Tonerkennung gestört', 'Die Tonerkennung ist auf diesem Gerät gerade ausgestiegen. Schließe die App ganz, öffne sie neu und versuche es nochmal.'],
+    altBrowser: ['Gerät zu alt', 'Dieses Gerät kann Ton nicht so lesen, wie die App es braucht. Aktualisiere Android System WebView oder Chrome im Play Store.']
+  };
+  return { code: c || 'unbekannt', t: T[c] || ['Das hat nicht geklappt', 'Etwas ist beim Lesen schiefgegangen. Versuche es nochmal. Klappt es wieder nicht, nimm eine andere Datei.'], tech: m };
+}
+function KTAudio_LIM(k) { return window.KTAudio ? KTAudio.LIM[k] : { maxSec: 900, maxOtherBytes: 250e6 }[k]; }
+function busyFail(e) {
+  var x = impErrText(e);
+  busy(true, x.t[0], x.t[1], 0);
+  $('bar').parentNode.style.display = 'none'; $('busycancel').style.display = 'none';
+  $('busyerr').innerHTML = '<details><summary>Technische Details</summary><p>' + esc(x.code + ': ' + x.tech) + ' · Version ' + esc(VERSION) + '</p></details>';
+  $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
+  /* nochmal versuchen nur, wenn es etwas bringen kann */
+  $('busyretry').style.display = /^(zuLang|zuGrossAnders|keinTon|zuKurz|keinVideo|kaputt|leer|tonUnlesbar|andersTon)$/.test(x.code) ? 'none' : '';
   bkHome(); $('busy').classList.add('bkfail');
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : '') + '"><i></i>' + s + '</li>'; }).join(''));
+  /* neues Stück ohne gespeicherte Noten: nicht als kaputten Eintrag in der Bibliothek lassen */
+  var hasNotes = false; try { hasNotes = !!localStorage.getItem(S.key); } catch (er) {}
+  if (S.songId && !hasNotes) { libRemove(S.songId); BK.failId = S.songId; } else BK.failId = null;
 }
-$('busyretry').onclick = function () { analyze(); };
-$('busyclose').onclick = function () { busy(false); };
+function busyLeave() {
+  /* nach einem Fehler nicht in einer leeren Spielansicht landen */
+  busy(false); bpStop();
+  if (BK.failId || !S.notes.length) { S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true); showHome(); }
+}
+$('busyretry').onclick = function () { if (BK.failId && S.file) libAdd(S.file); analyze(); };
+$('busyclose').onclick = busyLeave;
+$('busyother').onclick = function () { busyLeave(); setTimeout(function () { $('file2').click(); }, 50); };
 $('busycancel').onclick = function () {
-  BK.gen++; BK.dead = true; if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
-  busy(false); var id = S.songId;
-  libRemove(id); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
+  BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
+  busy(false); var id = S.songId, hasNotes = false; try { hasNotes = !!localStorage.getItem(S.key); } catch (e) {}
+  if (!hasNotes) libRemove(id); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
   showHome(); toast('Import abgebrochen');
 };
 /* ============ RESONANCE: weitere Einstellungen ============ */
@@ -4011,7 +4108,18 @@ function saveLast() {
     localStorage.setItem('kt:lastView', JSON.stringify(home || S.demo || !S.songId ? { home: 1, at: Date.now() } : { id: S.songId, t: +T().toFixed(2), at: Date.now() }));
   } catch (e) {}
 }
-document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); } else { try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
+/* 12.12. (Import härten, Akku): Beim Verlassen der App liefen Video, Ton und Mikrofon weiter und der Bildschirm blieb an.
+   Jetzt: anhalten, Mikrofon aus, Bildschirm darf wieder ausgehen. Zurück in der App tippt man selbst wieder auf Abspielen. */
+function bgPause() { try { if (!v.paused) v.pause(); if (M.on) micStop(); } catch (e) {} awakeSet(false); }
+/* Bildschirm nur wach halten, solange gespielt wird oder das Mikrofon hört; nach 2 Minuten Pause darf er ausgehen */
+function awakeSync() {
+  AWK = AWK || { on: null, t: 0 }; clearTimeout(AWK.t);
+  if (document.hidden || $('empty').style.display !== 'none') { awakeSet(false); return; }
+  if (!v.paused || M.on) { awakeSet(true); return; }
+  AWK.t = setTimeout(function () { if (v.paused && !M.on) awakeSet(false); }, 120000);
+}
+['play', 'playing', 'pause', 'ended'].forEach(function (ev) { v.addEventListener(ev, awakeSync); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); bgPause(); } else { try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
 window.addEventListener('pagehide', saveLast);
 setInterval(function () { if (!document.hidden) saveLast(); }, 20000);
 /* 6.5.8 (Marvin 12.12., Handy im WLAN mit VPN: „wieso bin ich angeblich offline“): Hauptursache war die Gestaltung (.offl[hidden] fehlte, Meldung stand immer da). Dazu: navigator.onLine und die online/offline-Ereignisse
@@ -4071,6 +4179,28 @@ netCheck();
   });
   else after();
 })();
+/* 12.12. (Verkaufsreife Punkt 9): Mikrofon-Test, Leistungsanzeige und Leistungstest sind Werkzeuge zum Fehlersuchen und
+   stehen nicht mehr offen in den Einstellungen. Freischalten: 7 Mal schnell auf die Versionszeile tippen (nochmal 7 Mal blendet sie aus). */
+(function () {
+  var n = 0, t = 0, row = $('ver') && $('ver').parentNode, sh = $('sheet');
+  try { if (localStorage.getItem('kt:dev') === '1') sh.classList.add('devon'); } catch (e) {}
+  if (!row) return;
+  row.addEventListener('click', function () {
+    var now = Date.now(); n = now - t < 900 ? n + 1 : 1; t = now;
+    if (n < 7) return; n = 0;
+    var on = !sh.classList.contains('devon'); sh.classList.toggle('devon', on);
+    try { if (on) localStorage.setItem('kt:dev', '1'); else localStorage.removeItem('kt:dev'); } catch (e) {}
+    toast(on ? 'Entwicklerbereich eingeblendet' : 'Entwicklerbereich ausgeblendet');
+  });
+})();
+/* 12.12. (Import härten): Android-Hülle ruft ktBg beim Verlassen der App und lädt nach einem Speicher-Absturz mit ?neustart=1 neu */
+window.ktBg = bgPause;
+/* Prüfhilfe für die Testskripte (wie window.__kt) */
+window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.on; }, libRemove: libRemove, saveSong: saveSong, showHome: showHome, play: play, analyze: analyze };
+if (/[?&]neustart=1/.test(location.search)) {
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  setTimeout(function () { toast('Die App wurde neu gestartet, weil dem Handy der Speicher ausging. Nimm am besten ein kürzeres Video.'); }, 2500);
+}
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
 window.__kt = { hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
