@@ -6,11 +6,18 @@
 # Ablauf: Hände je um die Zeigefingerspitze vergrößern (Spitzen bleiben auf der Lichtlinie), Silhouette runden, Verlauf (links Orange
 # nach Rot, rechts Blau nach Cyan), weiche Lichtstufen, Fingertrennung aus Tiefensprüngen, fester heller Randstrich innen,
 # Schein nur unter der Hand. Rechnet in 3facher Auflösung, verkleinert mit Lanczos. Danach WebP 97 und nachschaerfen.py.
+# Runde 61b (alle Zusätze aus, solange die Einstellung fehlt; einfuehrung1_runde61.json ergibt weiter das Bild von 61): weißheiße Bahnen auf den
+# Fingeroberseiten (aus den Knochen) und weicher heller Saum innen an Oberkanten (heiss, hbahn, hgl, hkante, hluecke), satter Lichtsaum außen
+# mit schmaler Fuge (saumglow, sluecke), stetiger Untergrund am Unterarm ohne Bögen (unterweich). Vorlagen für 61b aus
+# einfuehrung1_runde61b_pose.json (60a mit gebeugtem Zeigefinger), 2D-Einstellungen einfuehrung1_runde61b.json.
+# Runde 61c: Einstellungen je Hand möglich (Name mit L oder R, z. B. heissR, hglR, hbahnR, hlaengeR, hdaumenR, kanteR, fresnelR, randkR);
+# einfuehrung1_runde61c.json: linke Hand wie 61b, rechte Hand fester und satter blau mit kurzem weichem Glanz statt Röhren.
 import sys, json, numpy as np
 from PIL import Image, ImageFilter
 pre, out = sys.argv[1], sys.argv[2]
 P = dict(s=1.25, dy=0.0, rim=7, saum=18, glow=[8, 28], glowk=[0.85, 0.5], stufen=[0.42, 0.62], ton=[0.5, 0.72, 0.92],
-         alpha=0.88, kante=0.7, fresnel=0.4, frb=[0.25, 0.85], licht=0.25, knoechel=0.6, linie=[5, 0.8], kontakt=0.45, falte=0.4, armf=[0.0, 0.3], qs=0.7, q0=0.15, spw=0.0, glatt=0.0, armlicht=0.0, army=None, mitte=0.0,
+         alpha=0.88, kante=0.7, fresnel=0.4, frb=[0.25, 0.85], licht=0.25, knoechel=0.6, linie=[5, 0.8], kontakt=0.45, falte=0.4, armf=[0.0, 0.3], qs=0.7, q0=0.15, spw=0.0, glatt=0.0, armlicht=0.0, army=None, mitte=0.0, heiss=0.0, hfr=[0.35, 0.75], hl=[0.5, 0.7], hk=0.8, hb=1.2, HL1=(255, 240, 185), HL2=(255, 205, 230), HR=(200, 245, 255),
+         saumglow=None, SG1=(1.0, 0.45, 0.08), SG2=(1.0, 0.2, 0.55), SGR=(0.15, 0.4, 1.0), unterweich=False, hrand=0.5, hbahn=[3.5, 5.0], hgl=[1.0, 0.85, 0.7], hkante=None, hvorn=0.0, hluecke=[2, 8], sluecke=0.0, hdaumen=1, hlaenge=1.0, randk=0.95,
          VL=[(255, 110, 25), (235, 40, 50), (255, 70, 120)], VR=[(25, 50, 225), (40, 110, 255), (70, 200, 255)],
          EL=(255, 190, 80), ER=(80, 220, 255), SL=(255, 242, 196), SR=(200, 250, 255), GL=(1.0, 0.42, 0.15), GR=(0.2, 0.45, 1.0))
 if len(sys.argv) > 3: P.update(json.load(open(sys.argv[3])))
@@ -39,6 +46,8 @@ def blur(x, sig):
     r = max(int(round((np.sqrt(4 * sig * sig + 1) - 1) / 2)), 0); a = x.astype(np.float32)
     for _ in range(3): a = _box(_box(a, r, 0), r, 1)
     return a
+FI = ['index', 'middle', 'ring', 'pinky']
+def ps(n, seite): return P.get(n + seite, P[n])   # Runde 61c: Einstellung je Hand (Name + L/R), sonst gemeinsam
 def ss_(a, b, x): u = np.clip((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
 def rl(x, dx, dy): return np.roll(np.roll(x, dy, 0), dx, 1)
 def scheibe(r): return [(dx, dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if (dx or dy) and dx * dx + dy * dy <= r * r]
@@ -63,7 +72,7 @@ links = np.zeros((H, W), bool); links[:, :W // 2] = True
 e = Image.fromarray(maske.astype(np.uint8) * 255); dist = np.zeros((H, W), np.float32); N = P['saum'] + P['rim']
 for k in range(N): e = e.filter(ImageFilter.MinFilter(3)); dist += (np.asarray(e) > 0)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-farbe = np.zeros((H, W, 3), np.float32); kF = np.zeros_like(farbe); sF = np.zeros_like(farbe)
+farbe = np.zeros((H, W, 3), np.float32); kF = np.zeros_like(farbe); sF = np.zeros_like(farbe); qmap = np.zeros((H, W), np.float32)
 for seite, sel in (('L', links), ('R', ~links)):
     wx, wy = kp(seite, 'wrist'); tx, ty = kp(seite, 'middle-finger-tip'); vx, vy = tx - wx, ty - wy
     t = np.clip(((xx - wx) * vx + (yy - wy) * vy) / (vx * vx + vy * vy), 0, 1)[..., None]
@@ -73,7 +82,7 @@ for seite, sel in (('L', links), ('R', ~links)):
         ax_, ay_ = kp(seite, 'pinky-finger-phalanx-proximal'); bx_, by_ = kp(seite, 'index-finger-phalanx-proximal'); ux, uy = bx_ - ax_, by_ - ay_
         q = np.clip(((xx - ax_) * ux + (yy - ay_) * uy) / (ux * ux + uy * uy) * P['qs'] + P['q0'], 0, 1)[..., None]
         co, ci = [np.array(c, np.float32) / 255 for c in P['Q' + seite]]
-        g = co + (ci - co) * q; g = g + (1 - g) * P['spw'] * t ** 2
+        g = co + (ci - co) * q; g = g + (1 - g) * P['spw'] * t ** 2; qmap[sel] = q[..., 0][sel]
     farbe[sel] = g[sel]; kF[sel] = np.array(P['E' + seite], np.float32) / 255; sF[sel] = np.array(P['S' + seite], np.float32) / 255
 # Licht in weichen Stufen
 ls = np.where(maske, blur(np.where(maske, licht, 0.5), 2.5 * SS), 0.5)
@@ -88,7 +97,8 @@ col = farbe * stufe[..., None]
 # leuchtender Saum innen (Glas) und Kantenlicht aus dem Modell
 innen = np.clip(1 - dist / N, 0, 1) ** 1.3
 fr = blur(np.where(maske, fres, 0), 1.5 * SS)
-w = np.clip(innen * P['kante'] + ss_(P['frb'][0], P['frb'][1], fr) * P['fresnel'], 0, 0.92)
+seiteW = lambda n: np.where(links, ps(n, 'L'), ps(n, 'R')).astype(np.float32)
+w = np.clip(innen * seiteW('kante') + ss_(P['frb'][0], P['frb'][1], fr) * seiteW('fresnel'), 0, 0.92)
 col = col + (kF - col) * w[..., None]
 col = col + sF * (P['licht'] * ss_(0.66, 0.82, ls))[..., None]
 if P['mitte']:   # innen etwas heller als außen, ohne Weißstich (Farbton bleibt, nur Helligkeit)
@@ -125,9 +135,40 @@ for M in (M1, M2):
         falte = np.maximum(falte, x2 * (1 - (dx * dx + dy * dy) ** 0.5 / 3))
 falte = blur(falte, 0.8 * SS)
 col = col * (1 - P['falte'] * np.clip(falte * 1.5, 0, 1))[..., None]
+if P['heiss']:   # Runde 61b: weißheiße Lichter innen, auf Oberkanten (streifend und zum Licht gewandt) und über den Knöcheln
+    hot = ss_(P['hfr'][0], P['hfr'][1], fr) * ss_(P['hl'][0], P['hl'][1], ls) * maske * P['hrand']
+    # Bahnen entlang der Fingeroberseiten: vom Knöchel über die Gelenke zur Spitze, leicht nach oben versetzt, nur auf dem eigenen Finger
+    for seite in ('L', 'R'):
+        sig, off = ps('hbahn', seite)[0] * SS, ps('hbahn', seite)[1] * SS; hgl_ = ps('hgl', seite)
+        for fi, f in enumerate(['thumb'] + FI):
+            if f == 'thumb' and not ps('hdaumen', seite): continue
+            kette = ['thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'] if f == 'thumb' else [f'{f}-finger-phalanx-proximal', f'{f}-finger-phalanx-intermediate', f'{f}-finger-phalanx-distal', f'{f}-finger-tip']
+            pk = [np.array(kp(seite, k_), np.float32) - [0, off] for k_ in kette]
+            eigen = blur((finger == fi + 1).astype(np.float32), 1.5 * SS) * maske
+            for si in range(len(pk) - 1):
+                A_, B_ = pk[si], pk[si + 1]
+                if si == len(pk) - 2: B_ = A_ + (B_ - A_) * 0.75   # vor der Spitze auslaufen
+                B_ = A_ + (B_ - A_) * ps('hlaenge', seite)   # 61c: kürzere Glanzstücke statt durchgehender Röhre
+                x0, x1 = int(max(min(A_[0], B_[0]) - 4 * sig, 0)), int(min(max(A_[0], B_[0]) + 4 * sig, W)); y0, y1 = int(max(min(A_[1], B_[1]) - 4 * sig, 0)), int(min(max(A_[1], B_[1]) + 4 * sig, H))
+                if x1 <= x0 or y1 <= y0: continue
+                px_, py_ = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]; d_ = B_ - A_; L2 = max(float(d_ @ d_), 1.0)
+                tt = np.clip(((px_ - A_[0]) * d_[0] + (py_ - A_[1]) * d_[1]) / L2, 0, 1)
+                dd = (px_ - A_[0] - tt * d_[0]) ** 2 + (py_ - A_[1] - tt * d_[1]) ** 2
+                k_ = np.exp(-dd / (2 * sig * sig)) * (hgl_[si] if si < len(hgl_) else hgl_[-1])
+                hot[y0:y1, x0:x1] = np.maximum(hot[y0:y1, x0:x1], k_ * eigen[y0:y1, x0:x1])
+    if P['hkante']:   # weicher weißheißer Saum innen an den Rändern, an Oberkanten stärker (Bildschirmnormale nach oben)
+        gm = blur(maske.astype(np.float32), P['hkante'][0] * SS); gy = np.gradient(gm, axis=0); gx = np.gradient(gm, axis=1)
+        upw = ss_(-0.3, 0.7, gy / (np.sqrt(gx * gx + gy * gy) + 1e-6))
+        kb = (1 - ss_(0.5, P['hkante'][1], gm)) * (P['hkante'][2] + (1 - P['hkante'][2]) * upw) * maske * ss_(P['rim'] + P['hluecke'][0], P['rim'] + P['hluecke'][1], dist)   # Abstand zum Randstrich, damit er fest bleibt
+        hot = np.maximum(hot, kb * P['hkante'][3]); del gm, gy, gx, upw, kb
+    hot = np.maximum(hot, blur(vorn, 2.0 * SS) * P['hvorn'])
+    hot = blur(np.maximum(hot, kg * P['hk']), P['hb'] * SS) * maske
+    h1, h2, hr = [np.array(c, np.float32) / 255 for c in (P['HL1'], P['HL2'], P['HR'])]
+    hc = np.where(links[..., None], h1 + (h2 - h1) * qmap[..., None], hr)
+    col = col + (hc - col) * np.clip(seiteW('heiss') * hot, 0, 1)[..., None]
 # fester heller Randstrich innen an der Silhouette (etwa 2,3 px auf 1080)
 rimw = np.clip((P['rim'] - dist) / 2.0, 0, 1) * maske
-col = col + (sF - col) * (rimw * 0.95)[..., None]
+col = col + (sF - col) * (rimw * seiteW('randk'))[..., None]
 col = np.clip(col, 0, 1)
 # Deckkraft: innen leicht durchscheinend, Unterarm blendet aus
 armfade = 1 - ss_(P['armf'][0], P['armf'][1], army)
@@ -143,8 +184,13 @@ schein = np.zeros((H, W, 3), np.float32)
 for r, k in zip(P['glow'], P['glowk']):
     g = blur(mfa, r * SS)
     schein += (g * k)[..., None] * np.where(links[..., None], np.array(P['GL'], np.float32), np.array(P['GR'], np.float32))
+if P['saumglow']:   # Runde 61b: satter Lichtsaum außen am Randstrich, links Orange bis Pink, rechts Blau
+    gq = blur(mfa, P['saumglow'][0] * SS) * P['saumglow'][1]
+    if P['sluecke']: sl_ = P['sluecke'] if isinstance(P['sluecke'], list) else [P['sluecke'], 1.2]; gq = gq * (1 - ss_(0.04, sl_[0], blur(maske.astype(np.float32), sl_[1] * SS)))   # schmale dunkle Fuge direkt außen, Kante bleibt fest
+    s1, s2, sr = [np.array(c, np.float32) for c in (P['SG1'], P['SG2'], P['SGR'])]
+    schein += gq[..., None] * np.where(links[..., None], s1 + (s2 - s1) * qmap[..., None], sr)
 Bg = 1 - (1 - B) * (1 - np.clip(schein, 0, 1))   # Schein nur außerhalb sichtbar; durch die Hand scheint die Klaviatur, nicht der Schein
-unter = np.where((maske & ~arm)[..., None], B, Bg)
+unter = np.where((maske & ~arm)[..., None], B, Bg) if not P['unterweich'] else B * mfa[..., None] + Bg * (1 - mfa[..., None])   # 61b: stetig, keine Bögen am Unterarm
 C = unter * (1 - alpha[..., None]) + col * alpha[..., None]
 full = np.asarray(bg).astype(np.float32) / 255; full = full.copy(); full[Y0:] = C
 img = Image.fromarray((np.clip(full, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((Wd // SS, Hd // SS), Image.LANCZOS).convert('RGBA')
