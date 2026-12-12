@@ -26,3 +26,20 @@ Die Blender-Datei liegt nicht im Repo (Marvins PC: Downloads/KT-Paket-D/einfuehr
 | 4 (Blüten dunkler, Hände innen dunkler) | 76 / 74 | 64 / 69 |
 Festgeschrieben ist Runde 2 für Seite 1 und Runde 2 mit den Verbesserungen aus 3 und 4 für Seite 3.
 Größte Lücke laut allen Prüfern: Hände wirken wie glattes Gummi (keine Knöchel, Sehnen, Nägel). Das Modell hat zu wenig Form; ein detaillierteres freies Handmodell wäre der nächste Schritt.
+
+## Runde 5: MakeHuman-Hände für Seite 3 (12.12.2026, 21 Uhr UTC)
+- Modell: MakeHuman über die Blender-Erweiterung MPFB (kostenlos; Grundnetz und Ziele CC0, das Programm selbst GPL, im Bild steckt nur CC0-Form).
+  `HumanService.create_human(feet_on_ground=False, scale=0.1)` plus `add_builtin_rig(..., "default")`.
+- Rechter Unterarm und Hand ausgeschnitten (Gruppen lowerarm, wrist, metacarpal, finger .R), Formschlüssel eingebacken,
+  mit einer Lageabbildung (Handgelenk, Mittelfinger-Grundgelenk, Zeige- und Kleinfingerseite) in den Raum der alten WebXR-Hand gelegt.
+  Dadurch passen Stoffe KThautL/R, Halter und Posen weiter. Linke Hand ist eine Kopie unter `HalterL`.
+- Danach Finger 14 % schlanker und 7 % länger, Unterarm schmaler, Knöchel und Sehnen wie `kt_detail`, Nägel im Stoff (Attribut `nagel`).
+- Pose wird von der alten Hand übernommen (`match`), Zeigefingerkuppe auf die alte gesetzt (`align`). Code: `mh_haende.py`
+  (Textblock `kt_mh`, Blender-Datei Downloads/KT-Paket-D/einfuehrung_mh.blend).
+- Blindvergleich, zwei frische Prüfer, gleiche Seite in drei Fassungen:
+  | Seite | alte Hand | MakeHuman hell | MakeHuman innen dunkel |
+  |---|---|---|---|
+  | 3 | 67 / 74 | 76 / 82 | 70 / 79 |
+  | 1 | 74 / 80 | (Runde davor 66 / 68) | alte Hand innen dunkel 71 / 82 |
+- Ergebnis: Seite 3 bekommt die MakeHuman-Hand (hell). Seite 1 bleibt bei der alten Hand: aus diesem Blickwinkel wirkt die
+  MakeHuman-Hand klobiger und die Finger stapeln sich. Dunkles Handinneres (Vorgabe 8.2) bringt im Schnitt nichts, Schalter `KTinnen_k` steht auf 0.
