@@ -447,8 +447,9 @@ function drawRef0(c, M, N, pose, O) {
   var rb = M.createRadialGradient(262 + Ls * 18, 318, 8, 258, 330, 150); rb.addColorStop(0, rgbi(hi, 0.42));   /* Runde 54 (Prüfer: Hände flach): Licht von oben auf den Handrücken kräftiger */   /* Runde 49: Mittelhand stärker gewölbt */ rb.addColorStop(0.7, rgbi(P.light, 0)); rb.addColorStop(1, rgbi(P.shade, 0.12));
   M.fillStyle = rb; M.fillRect(60, 150, 400, 360);
   /* Runde 55 (Prüfer: Handrücken-Mitte zu dunkel und zu satt): zweites weiches Licht von oben auf die untere Mitte des Handrückens, warm und wenig satt */
-  var rb2 = M.createRadialGradient(262 + Ls * 10, 395, 4, 262, 400, 85); rb2.addColorStop(0, rgbi(mixc(P.light, [236, 222, 210], 0.4), 0.34)); rb2.addColorStop(1, rgbi(P.light, 0));
-  M.fillStyle = rb2; M.fillRect(150, 300, 230, 200);
+  /* Runde 56 (Prüferkasten Handrücken-Mitte nach Runde 55 noch L 115 bis 126 gegen Ziel etwa 140): dieses Licht breiter und kräftiger, noch weniger satt; Ränder, Mulden und Fugen bleiben dunkel */
+  var rb2 = M.createRadialGradient(262 + Ls * 10, 405, 4, 262, 408, 108), rl2 = mixc(P.light, [234, 208, 190], 0.45); rb2.addColorStop(0, rgbi(rl2, 0.5)); rb2.addColorStop(0.55, rgbi(rl2, 0.24)); rb2.addColorStop(1, rgbi(P.light, 0));
+  M.fillStyle = rb2; M.fillRect(130, 290, 270, 220);
   /* Runde 32: zweite Toon-Stufe wie im Referenzbild Thema 5: harte Schattenfläche auf der Gegenseite des Handrückens, Kante schräg vom Mittelknöchel zum Handgelenk; dazu angedeutete Sehnen */
   var sdx = -Ls;
   /* Runde 50 (Prüfer: helle Sehnenstriche wirken auf der dunkleren Schattenseite wie Kratzer): Sehnen zuerst, der Kernschatten deckt sie auf der Schattenseite weich zu */
@@ -483,9 +484,9 @@ function drawRef0(c, M, N, pose, O) {
   M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.drawImage(N.canvas, 0, 0); M.restore();
   /* Runde 51 (Prüfer 51, Vorschlag Tastenlicht von unten): farbiges Licht aus dem Spiegelboden in die untere Handhälfte, auch in den Schatten (farbiges Rücklicht statt Grau); nur bei warmen Handfarben, kalte Handfarben lassen die Haut warm */
   var hcl = hueOf(O.col || [0, 0, 0]);
-  var blg = null; if (hcl >= 0 && (hcl <= 55 || hcl >= 285)) { var bcl = mixc(O.col, [190, 50, 30], 0.4); blg = M.createLinearGradient(0, 300, 0, 470); blg.addColorStop(0, rgbi(bcl, 0)); blg.addColorStop(1, rgbi(bcl, 0.12));   /* Runde 52: Rücklicht tiefer und röter (Referenz 3 unten rotbraun) */ M.fillStyle = blg; M.fillRect(-100, 300, 700, 260); }
+  var blg = null; if (hcl >= 0 && (hcl <= 55 || hcl >= 285)) { var bcl = mixc(O.col, [190, 50, 30], 0.4); blg = M.createLinearGradient(0, 300, 0, 470); blg.addColorStop(0, rgbi(bcl, 0)); blg.addColorStop(1, rgbi(bcl, 0.08));   /* Runde 52: Rücklicht tiefer und röter (Referenz 3 unten rotbraun); Runde 56: schwächer, die untere Handrücken-Mitte (Prüferkasten) bleibt heller */ M.fillStyle = blg; M.fillRect(-100, 300, 700, 260); }
   /* Runde 54 (Prüfer: Hände flach; Auftrag weiche Schattierung zum Handgelenk): der Handrücken fällt unten zum Gelenk hin ab */
-  var wsg = M.createLinearGradient(0, 385, 0, 478); wsg.addColorStop(0, rgbi(dkc, 0)); wsg.addColorStop(1, rgbi(dkc, 0.14));   /* Runde 55: leichter, Handrücken-Mitte heller */ M.fillStyle = wsg; M.fillRect(-100, 385, 700, 120);
+  var wsg = M.createLinearGradient(0, 385, 0, 478); wsg.addColorStop(0, rgbi(dkc, 0)); wsg.addColorStop(1, rgbi(dkc, 0.07));   /* Runde 55: leichter, Handrücken-Mitte heller; Runde 56: noch einmal halbiert */ M.fillStyle = wsg; M.fillRect(-100, 385, 700, 120);
   /* Runde 49: Glanzfläche auf der Lichtseite des Handrückens entlang der Mittelhandknochen (Spielhand-Referenz rechts: helle Zone neben der Daumenseite, links an der Kleinfingerseite); rechts kräftiger, dort deckt der Daumen die Handkante und die Lichtkante fehlt auf dem Handrücken */
   M.save(); M.translate(262 + Ls * 58, 335); M.rotate(Ls * 0.12); M.scale(1, 2.6);
   var glz = M.createRadialGradient(0, 0, 1, 0, 0, 34); var gw = mixc(hi, [255, 255, 250], 0.35), ga = Ls < 0 ? (blg ? 1 : 0.92) : 0.7;   /* Runde 50: rechts 0,85 (vorher 0,75); Runde 51: rechts 0,92, mit farbigem Bodenlicht 1, links 0,7 (Teich rechts sonst über 100), damit das Volumen bei dunkleren Mitteltönen bleibt */ glz.addColorStop(0, rgbi(gw, ga)); glz.addColorStop(0.55, rgbi(gw, ga * 0.4)); glz.addColorStop(1, rgbi(gw, 0));
