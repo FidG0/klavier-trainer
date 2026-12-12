@@ -10,7 +10,6 @@ import {
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Hands3D, COS, KZ } from './hands3d.js';
 
@@ -78,7 +77,7 @@ const addv = (V, a, b) => V.replace('varying vec2 vS;', 'varying vec2 vS; ' + a)
 const FRAG_BG = `
 uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uSw, uScene, uEnergy, uFloor, uRefl, uKw, uC4;
 uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
-uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform vec2 uNb[16];
 uniform sampler2D uArt; uniform float uArtMix, uArtA;
 varying vec2 vP; varying vec2 vS;
 ${NOISE}
@@ -412,8 +411,7 @@ vec3 scene(vec2 p){
         if (abs(p.x - uAct[j].x) > 40.0 + hh * 0.8) continue;   /* Runde 50: weit entfernte Noten überspringen, spart Rechenzeit */
         float z = clamp(uAct[j].z * 1.45, 0.0, 1.0), kwj = uAct[j].y / 1.2, sd = fract(uAct[j].x * 0.0137);
         float env = smoothstep(10.0, 38.0, hh) * (1.0 - smoothstep(85.0, 170.0, hh));
-        for (int k = 0; k < 2; k++) { float sg = k == 0 ? -1.0 : 1.0, nbF = 0.0;
-          for (int i = 0; i < 16; i++) { if (i >= uActN) break; float dn = (uAct[i].x - uAct[j].x) * sg; if (i != j && dn > 1.0 && dn < 130.0) nbF = 1.0; }   /* Runde 51: Abstand 130 statt 80 pt, sonst kreuzten sich die Schwaden zweier Noten rund 100 pt auseinander zum Netz; zur Nachbarnote hin nur ein leiser Schwaden, sonst kreuzen sie sich zum Gitter */
+        for (int k = 0; k < 2; k++) { float sg = k == 0 ? -1.0 : 1.0, nbF = k == 0 ? uNb[j].x : uNb[j].y;   /* Paket B 12.12. (Leistung): ob auf dieser Seite ein Nachbarton liegt, rechnet jetzt einmal je Bild die App (uNb), nicht mehr jeder Bildpunkt in einer Schleife über alle Töne; gleiche Regel wie hier vorher: */   /* Runde 51: Abstand 130 statt 80 pt, sonst kreuzten sich die Schwaden zweier Noten rund 100 pt auseinander zum Netz; zur Nachbarnote hin nur ein leiser Schwaden, sonst kreuzen sie sich zum Gitter */
           for (int m = 0; m < 2; m++) { float fm = float(m); if (m == 1 && nbF > 0.5) break; float ph = sd * 6.2832 + sg * 1.9 + fm * 2.4;
             float xc = uAct[j].x + sg * (kwj * 0.42 + fm * (5.0 + hh * 0.05) + hh * (0.16 + 0.08 * sin(ph)) + hh * hh * 0.0012) + 5.0 * sin(hh * 0.045 - t * 0.7 + ph) + 2.5 * sin(hh * 0.11 + t * 1.1 + ph * 2.0);
             float wd = 2.3 + hh * 0.03 - 0.6 * fm, tw = 0.5 + 0.5 * sin(hh * 0.06 - t * 1.2 + ph * 3.0), dq = (p.x - xc) / wd;
@@ -1271,7 +1269,7 @@ function init(canvas) {
 
   const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
   const v3 = () => ({ value: [0, 0, 0] });
-  const ub = Object.assign({ uSw: { value: 0 }, uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
+  const ub = Object.assign({ uNb: { value: new Float32Array(32) }, uSw: { value: 0 }, uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
     uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
@@ -1279,6 +1277,10 @@ function init(canvas) {
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
   layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
   layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 } }, 2);
+  /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenkörper verwirft alles außerhalb der Note (d > 0), rechnete aber auf einem Rechteck mit 30 px Rand für den Schein;
+     bei einer 13,5 x 60 pt großen Note gut elfmal so viele Bildpunkte wie nötig, im Bild und im Leuchten-Durchgang. Er bekommt darum 1 px Rand, der Schein behält seine 30 px.
+     Alle übrigen Werte teilen sich beide Programme weiter (gleiche Objekte), nur uPad ist getrennt */
+  M.note.mesh.material.uniforms = Object.assign({}, M.note.u, { uPad: { value: 1 } });
   const gm = new ShaderMaterial({ vertexShader: VERT_NOTE, fragmentShader: FRAG_NOTE, uniforms: M.note.u, defines: { GLOW: 1 }, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   gm.premultipliedAlpha = true;   /* Runde 6: ohne das wurde der Schein mit Deckkraft 0 addiert und war unsichtbar */
   const glowMesh = new Mesh(M.note.g, gm); glowMesh.frustumCulled = false; glowMesh.renderOrder = 1.5; scene.add(glowMesh); M.noteGlow = { mesh: glowMesh };
@@ -1322,9 +1324,12 @@ function init(canvas) {
   /* Hände über der Bühne, Notennamen zuletzt */
   hands = new Hands3D(R);
   hands.deck.link(M.keyW, M.keyB);
-  const hp = new RenderPass(hands.scene, hands.cam); hp.clear = false; hp.clearDepth = true; composer.addPass(hp); M.handPass = hp;
-  const lp = new RenderPass(labelScene, cam); lp.clear = false; composer.addPass(lp);
-  composer.addPass(new OutputPass());
+  /* Paket B 12.12. (Leistung, Aussehen gleich): Mischung, Hände und Notennamen zeichnen direkt auf den Bildschirm. Vorher liefen sie in einen
+     Zwischenpuffer mit Halbfließkomma und ein eigener Durchgang (OutputPass, hier ohne Farbumrechnung und ohne Tonwertkurve) kopierte ihn danach
+     ganz auf den Bildschirm: ein voller Lese- und Schreibdurchgang über die ganze Bühne je Bild weniger. Abweichung höchstens eine Farbstufe
+     an halbdurchsichtigen Kanten (Rundung auf 8 Bit vor statt nach dem Überblenden) */
+  mixPass.renderToScreen = true;
+  M.handPass = { enabled: false };
 
   buildAtlas();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(buildAtlas);
@@ -1519,10 +1524,40 @@ function artFor(key, dt, u, on) {
   if (tex) { u.uArt.value = tex; ART.mix = Math.min(1, ART.mix + Math.max(dt || 0, 0.016) * 3); } else ART.mix = 0;
   u.uArtMix.value = tex ? ART.mix : 0;
 }
+/* Paket B 12.12.: Grafikprobe für den Leistungstest auf dem Handy. Einzelne Teile der Bühne lassen sich für ein paar Sekunden abschalten
+   (Leuchten über die App-Einstellung, hier Auflösung, Bühnenbild-Hintergrund oder die ganze Bühne), dazu misst der Grafikchip selbst, wie lange
+   er für Leuchten und Bühne braucht (EXT_disjoint_timer_query_webgl2, wo das Gerät es anbietet). Im normalen Betrieb ist alles aus und kostet nichts. */
+const PROBE = { pr: 1, bg: true, skip: false };
+const GT = { on: false, ext: null, gl: null, pend: [], free: [], b: [], m: [] };
+function gtBegin() {
+  if (!GT.on || !GT.ext) return null;
+  const gl = GT.gl, q = GT.free.pop() || gl.createQuery();
+  gl.beginQuery(GT.ext.TIME_ELAPSED_EXT, q); return q;
+}
+function gtEnd(q, tag) { if (!q) return; GT.gl.endQuery(GT.ext.TIME_ELAPSED_EXT); GT.pend.push([q, tag]); }
+function gtPoll() {
+  if (!GT.ext || !GT.pend.length) return;
+  const gl = GT.gl, dis = gl.getParameter(GT.ext.GPU_DISJOINT_EXT);
+  while (GT.pend.length) {
+    const [q, tag] = GT.pend[0];
+    if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break;
+    GT.pend.shift();
+    if (!dis && GT[tag].length < 4000) GT[tag].push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+    GT.free.push(q);
+  }
+}
+function gpu(on) {
+  if (on && !GT.gl && R) { GT.gl = R.getContext(); try { GT.ext = GT.gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch (e) { GT.ext = null; } }
+  GT.on = !!on && !!GT.ext; return !!GT.ext;
+}
+function gpuRead() { const r = { b: GT.b, m: GT.m }; GT.b = []; GT.m = []; return r; }
+function probe(o) { Object.assign(PROBE, o || {}); }
 /* P: W, H, pr, keyTop, keyBot, keyH, kw, fz, fx, fxl, time, scene, fogY, bgTop, bgBot, ui, sp, L, R, mid, bed0, bed1, white[4], black[3], act[], actN */
 function end(P) {
   if (!ok) return;
-  const pr = Math.min(P.pr, 2);
+  gtPoll();
+  if (PROBE.skip) return;
+  const pr = Math.min(P.pr, 2) * PROBE.pr;
   if (P.W !== W || P.H !== H || pr !== PR) {
     W = P.W; H = P.H; PR = pr;
     R.setPixelRatio(PR); R.setSize(W, H, false); composer.setPixelRatio(PR); composer.setSize(W, H);
@@ -1533,7 +1568,7 @@ function end(P) {
   }
   let dt = P.time - lastT; lastT = P.time; if (!(dt > 0) || dt > 0.1) dt = dt > 0.1 ? 0.1 : 0;
   const u = M.bg.u;
-  setRect(M.bg, 0, 0, W, H);
+  setRect(M.bg, 0, 0, W, H); M.bg.mesh.material.visible = PROBE.bg;
   const lv = P.fx ? (P.fxl || 3) : 0;
   FL.part = P.part !== false; FL.veil = P.veil !== false; FL.refl = P.refl !== false; FL.bgm = P.bgm !== false && !P.rm; FL.bloom = P.bloom !== false; FL.rm = !!P.rm;
   u.uKw.value = P.c4 != null ? P.kw : 0; u.uC4.value = P.c4 || 0;
@@ -1543,7 +1578,7 @@ function end(P) {
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
-  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
+  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
   const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
@@ -1562,6 +1597,10 @@ function end(P) {
   const na = Math.min(16, P.actN || 0), av = M.act.uAct.value, ac = M.act.uActCol.value;
   for (let j = 0; j < na; j++) { const a = P.act[j]; av[j * 4] = a[0]; av[j * 4 + 1] = a[1]; av[j * 4 + 2] = a[2]; av[j * 4 + 3] = a[4] || 0; ac[j * 3] = a[3][0] / 255; ac[j * 3 + 1] = a[3][1] / 255; ac[j * 3 + 2] = a[3][2] / 255; }
   M.act.uActN.value = na;
+  { const nb = M.bg.u.uNb.value, f = Math.fround;   /* Paket B: Nachbartöne für die Mondnacht-Schwaden (vorher je Bildpunkt im Grafikprogramm), gleiche Rechnung in 32 Bit */
+    for (let j = 0; j < na; j++) for (let k = 0; k < 2; k++) { const sg = k === 0 ? -1 : 1; let fl = 0;
+      for (let i = 0; i < na; i++) { const dn = f(f(av[i * 4] - av[j * 4]) * sg); if (i !== j && dn > 1 && dn < 130) { fl = 1; break; } }
+      nb[j * 2 + k] = fl; } }
   stepSparks(dt);
   /* Lichtsäulen und Lichtsterne an jeder klingenden Taste */
   {
@@ -1606,22 +1645,29 @@ function end(P) {
   hands.end(P);
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2 && FL.bloom) {
-    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust];   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
+    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     if (P.scene === 'glut' && !M.bf.skG) hide.push(M.spark);   /* Runde 59 (eigene Ebenenprüfung, siehe BF_GLUT oben: der Dunst zwischen den Glut-Noten kommt vor allem aus dem Leuchten der Funken, ohne Funken im Leuchten-Durchgang zwischen den Noten etwa 8 L weniger): in Glut zeichnen die Funken nicht mehr in den Leuchten-Durchgang, sie selbst bleiben unverändert (Zahl, Form, Farbe, Flug) */
     hide.forEach((L) => { L.mesh.visible = false; });
     { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = P.scene === 'glut' ? 0.85 : 1.15; }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1; M.spark.u.uBl.value = 1;   /* Runde 51 (eigene Ebenenprüfung mit angehaltener Bildschleife: das Leuchten füllte die flachen Wellenringe zu einer hellen Kuppel, 4 pt über der Linie 48 pt breit um L 210): Wellenringe leuchten nur schwach mit */
-    bloomComposer.render();
+    const qb = gtBegin(); bloomComposer.render(); gtEnd(qb, 'b');
     hide.forEach((L) => { L.mesh.visible = true; });
     M.note.u.uBloom.value = 0; M.keyW.u.uBloom.value = 0; M.spark.u.uBl.value = 0;
     if (tilt) { M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = false; }
-    composer.render();
+    const qm = gtBegin();
+    composer.render();   /* Bühne in den Puffer, dann Mischung mit dem Leuchten direkt auf den Bildschirm */
+    R.autoClear = false;
+    if (M.handPass.enabled) { R.clearDepth(); R.render(hands.scene, hands.cam); }
+    R.render(labelScene, cam); R.autoClear = true;
+    gtEnd(qm, 'm');
     M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = true;
   } else {
     if (tilt) { M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = false; }
+    const qm = gtBegin();
     R.render(scene, cam); R.autoClear = false;
     if (hands.visible()) { R.clearDepth(); R.render(hands.scene, hands.cam); }
     R.render(labelScene, cam); R.autoClear = true;
+    gtEnd(qm, 'm');
     M.keyW.mesh.visible = M.keyB.mesh.visible = M.shade.mesh.visible = true;
   }
 }
@@ -1640,4 +1686,4 @@ function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { badge, clear, dbg: () => hands, dbgM: () => M, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };

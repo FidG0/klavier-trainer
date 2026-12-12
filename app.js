@@ -2638,7 +2638,7 @@ function st3Ready() {
 function st3Level(dt) {
   if (S.set.fxq) { ST3.lvl = S.set.fxq; return; }
   if (!(dt > 0) || dt > 0.25) return;
-  if (v.paused || S.demo || document.body.classList.contains('home-on') || document.hidden) { ST3.slow = 0; return; }   /* Runde 10 (Prüfer r15): nur beim echten Spielen messen; im Hintergrund der Startseite sprang die Absenkung an und der Hinweis lag über den Kacheln */
+  if (v.paused || S.demo || document.body.classList.contains('home-on') || document.hidden || (PERF.test && PERF.test.gp)) { ST3.slow = 0; return; }   /* Paket B: die Grafikprobe darf die Effektstufe nicht absenken */   /* Runde 10 (Prüfer r15): nur beim echten Spielen messen; im Hintergrund der Startseite sprang die Absenkung an und der Hinweis lag über den Kacheln */
   ST3.slow = dt > 1 / 50 ? ST3.slow + dt : Math.max(0, ST3.slow - dt * 0.5);
   if (ST3.slow > 2 && ST3.lvl > 1) { ST3.lvl--; ST3.slow = 0; toast('Effekte etwas sparsamer, damit es flüssig bleibt'); }
 }
@@ -2649,14 +2649,14 @@ var PERF = { hud: false, test: null, lastTs: 0, win: { n: 0, f: 0, s: 0, h: 0, m
 function perfIv(ts) {
   if (PERF.lastTs) {
     var d = ts - PERF.lastTs;
-    if (d > 0 && d < 500) { PERF.win.iv += d; PERF.win.ivn++; if (PERF.test) { PERF.test.iv.push(d); PERF.test.ivm.push(HW.mode); } }
+    if (d > 0 && d < 500) { PERF.win.iv += d; PERF.win.ivn++; if (PERF.test) { var G = PERF.test.gp; if (G) { if (ts - G.t > 600) G.cur.push(d); } else { PERF.test.iv.push(d); PERF.test.ivm.push(HW.mode); } } }   /* Paket B: in der Grafikprobe zählt jeder Abschnitt für sich, die erste gut halbe Sekunde nach dem Umschalten nicht */
   }
   PERF.lastTs = ts;
 }
 function perfRec(p0, p1, p2) {
   if (!PERF.hud && !PERF.test) return;
   var f = p2 - p0, w = PERF.win; w.n++; w.f += f; w.s += p1 - p0; w.h += p2 - p1; if (f > w.mx) w.mx = f;
-  if (PERF.test) { PERF.test.fr.push(f); PERF.test.st.push(p1 - p0); PERF.test.hd.push(p2 - p1); }
+  if (PERF.test) { if (PERF.test.gp) PERF.test.gp.curF.push(f); else { PERF.test.fr.push(f); PERF.test.st.push(p1 - p0); PERF.test.hd.push(p2 - p1); } }
   if (PERF.hud && p2 - PERF.hudT > 500) {
     var fps = w.ivn ? 1000 / (w.iv / w.ivn) : 0;
     $('perfhud').textContent = (fps ? fps.toFixed(0) + ' Bilder/s' : 'Ruhe') + '\nBild ' + (w.f / w.n).toFixed(1) + ' ms (max ' + w.mx.toFixed(1) + ')\nBühne ' + (w.s / w.n).toFixed(1) + '  Hände ' + (w.h / w.n).toFixed(1);
@@ -2682,12 +2682,41 @@ function perfTestStart() {
   $('sheet').style.display = 'none';
   var started = false;
   if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
-  PERF.test = { t0: performance.now(), iv: [], ivm: [], fr: [], st: [], hd: [], hw: [], pt: [0, 0, 0], started: started, probe: perfProbe() };
-  PERF.lastTs = 0; toast('Leistungstest läuft, 30 Sekunden. Bitte nichts antippen.');
+  PERF.test = { t0: performance.now(), iv: [], ivm: [], fr: [], st: [], hd: [], hw: [], pt: [0, 0, 0], tl: [], pa: [], started: started, probe: perfProbe(), gt: window.KTStage3D && KTStage3D.gpu ? KTStage3D.gpu(true) : false };
+  PERF.lastTs = 0; toast('Leistungstest läuft, etwa eine Minute. Bitte nichts antippen. In der zweiten Hälfte wechselt das Bild kurz, das gehört zum Test.');
+}
+/* Paket B 12.12.: Grafikprobe nach den 30 Sekunden. Je 4 Sekunden wird ein Teil abgeschaltet, damit man auf dem Handy sieht, was die Zeit kostet:
+   Grafikchip (Leuchten, Auflösung, Hintergrund, ganze Bühne) oder das Zusammensetzen der Seite (Hand-Ebene, Glasknöpfe). Danach ist alles wie vorher. */
+var GP_SEG = [
+  ['Normal', function () {}, function () {}],
+  ['ohne Leuchten', function () { GP_SEG.b = S.set.bloom; S.set.bloom = false; }, function () { S.set.bloom = GP_SEG.b; }],
+  ['Bühne mit halber Pixelzahl', function () { KTStage3D.probe({ pr: 0.7071 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
+  ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
+  ['ohne Hand-Ebene (nur ausgeblendet)', function () { cv.style.visibility = 'hidden'; }, function () { cv.style.visibility = ''; }],
+  ['ohne Glasknöpfe', function () { document.documentElement.classList.add('kt-noglass'); }, function () { document.documentElement.classList.remove('kt-noglass'); }],
+  ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }]
+];
+function gpStep(ts, T0) {
+  var G = T0.gp;
+  if (!G) {
+    if (!window.KTStage3D || !KTStage3D.probe || !ST3.on) return false;   /* ohne neue Bühne keine Grafikprobe */
+    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], g0: KTStage3D.gpuRead() };
+    GP_SEG[0][1](); return true;
+  }
+  if (ts - G.t < 4000) return true;
+  var gr = KTStage3D.gpuRead();
+  G.res.push({ n: GP_SEG[G.i][0], iv: G.cur, f: G.curF, gb: gr.b, gm: gr.m });
+  GP_SEG[G.i][2]();
+  G.i++; G.cur = []; G.curF = []; G.t = ts;
+  if (G.i >= GP_SEG.length) return false;
+  GP_SEG[G.i][1](); dirty(); return true;
 }
 function perfTestTick(ts) {
   var T0 = PERF.test;
   if (ts - T0.t0 < 30000) return;
+  if (!T0.g30) T0.g30 = window.KTStage3D && KTStage3D.gpuRead ? KTStage3D.gpuRead() : { b: [], m: [] };
+  if (gpStep(ts, T0)) return;
+  if (window.KTStage3D && KTStage3D.gpu) KTStage3D.gpu(false);
   PERF.test = null; if (T0.started) v.pause();
   var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
   var lines = [
@@ -2714,6 +2743,20 @@ function perfTestTick(ts) {
       var si = window.KTStartIv, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '')];
       ['Startseite', 'Lieder', 'Fortschritt', 'Einstellungen', 'Einführung'].forEach(function (k) { var r = f(UIP.d[k]); if (r) o.push(k + ': ' + r); });
       return o.join('\n');
+    })(),
+    'Zeitleiste je Bild: ' + mean(T0.tl).toFixed(2) + ' ms, Seitenaufbau nach dem Zeichnen (Stil, Malen, Übergabe): Mittel ' + mean(T0.pa).toFixed(2) + ' ms, 95 % unter ' + pct(T0.pa, 0.95).toFixed(2) + ' ms',
+    (function () {   /* Paket B: Grafikchip-Zeit je Bild, gemessen vom Grafikchip selbst */
+      var g = T0.g30 || { b: [], m: [] };
+      if (!T0.gt) return 'Grafikchip-Zeit: vom Gerät nicht angeboten (dafür zählt die Grafikprobe unten)';
+      if (!g.m.length) return 'Grafikchip-Zeit: keine Werte erhalten';
+      return 'Grafikchip je Bild: Leuchten ' + (g.b.length ? mean(g.b).toFixed(2) + ' ms (95 % unter ' + pct(g.b, 0.95).toFixed(2) + ')' : 'aus') + ', Bühne, Hände-Tasten und Namen ' + mean(g.m).toFixed(2) + ' ms (95 % unter ' + pct(g.m, 0.95).toFixed(2) + '), ' + g.m.length + ' Bilder';
+    })(),
+    (function () {
+      var G = T0.gp; if (!G || !G.res.length) return 'Grafikprobe: nicht gelaufen (nur mit der neuen Bühne)';
+      return 'Grafikprobe (je 4 s, ein Teil aus):\n' + G.res.map(function (r) {
+        var iv = r.iv, m = mean(iv), dr = iv.filter(function (d) { return d > 20; }).length;
+        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '');
+      }).join('\n');
     })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
@@ -2764,8 +2807,16 @@ function tick(ts) {
   var cov = !PERF.test && stageCovered();
   if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
   if (cov) { uiIv(ts); if (!stageCov) { stageCov = true; PERF.lastTs = 0; } }
-  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; frame(dt); drawTimeline(); perfIv(ts); } else PERF.lastTs = 0; }
+  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; frame(dt); if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
+}
+/* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
+var PAINT_MC = null, PAINT_T = 0;
+function perfPaint() {
+  if (!window.MessageChannel) return;
+  if (!PAINT_MC) { PAINT_MC = new MessageChannel(); PAINT_MC.port1.onmessage = function () { if (PERF.test && !PERF.test.gp && PAINT_T) PERF.test.pa.push(performance.now() - PAINT_T); PAINT_T = 0; }; }
+  if (PAINT_T) return;
+  PAINT_T = performance.now(); PAINT_MC.port2.postMessage(0);
 }
 window.addEventListener('resize', function () { renderTimelineLayer(); dirty(); });
 window.addEventListener('orientationchange', function () { setTimeout(function () { renderTimelineLayer(); dirty(); }, 250); });
