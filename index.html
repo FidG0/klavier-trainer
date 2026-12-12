@@ -1738,6 +1738,9 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
 #splash.sp-art:not(.sp-loading) #spbg::before{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;-webkit-mask-image:linear-gradient(180deg,transparent 68%,#000 75%);mask-image:linear-gradient(180deg,transparent 68%,#000 75%);background:radial-gradient(9% 8% at 31% 86%,rgb(255,140,70),rgba(255,140,70,0)) 0 78.5%/100% 13.5% no-repeat,radial-gradient(9% 8% at 70% 86%,rgb(80,140,255),rgba(80,140,255,0)) 0 78.5%/100% 13.5% no-repeat,linear-gradient(90deg,rgb(255,150,90),rgb(255,165,112) 36%,rgb(238,176,255) 50%,rgb(140,175,255) 64%,rgb(118,162,255)) 0 100%/100% 30% no-repeat}#splash.sp-art:not(.sp-loading)::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(1.5% 5.5% at 31% 86%,rgba(255,222,180,.75),rgba(255,222,180,0)),radial-gradient(1.5% 5.5% at 70% 86%,rgba(190,225,255,.75),rgba(190,225,255,0)),radial-gradient(7.5% 8% at 31% 86%,rgba(255,120,36,.95),rgba(255,110,30,0)),radial-gradient(7.5% 8% at 70% 86%,rgba(40,130,255,.95),rgba(40,130,255,0)),radial-gradient(3% .8% at 31% 96.8%,rgba(255,240,215,.9),rgba(255,240,215,0)),radial-gradient(3% .8% at 70% 96.8%,rgba(215,235,255,.9),rgba(215,235,255,0)),radial-gradient(10% 2% at 31% 96.8%,rgba(255,135,45,.95),rgba(255,120,40,0)),radial-gradient(10% 2% at 70% 96.8%,rgba(50,150,255,.95),rgba(50,150,255,0)),radial-gradient(1.6% 8% at 31% 71%,rgba(255,150,60,.55),rgba(255,150,60,0)),radial-gradient(1.6% 8% at 70% 71%,rgba(70,160,255,.55),rgba(70,160,255,0))}#splash.sp-art:not(.sp-loading).sp-out::before{opacity:0;transition:opacity .1s}   /* Runde 56b (Koordinator: unten satt-hell 13,3 gegen Zuschnitt 19,8 %; dort satte orange und blaue Spiegelungen mit hellem Kern auf den Tasten, Lichtflecken auf dem Boden und Lichtsäulen über den Tasten): gezielte satte Lichter bei 31 und 70 % Breite (Lichtsäule über den Tasten, Spiegelung mit hellem Kern auf den Tasten, Lichtfleck auf dem Boden) als ::before mit screen; dazu färbt #spbg::before das untere Drittel per multiply links orange und rechts blau ein (weiche Maske ab 68 %), so werden weißliche helle Tasten satt, ohne dass das Drittel heller wird; nur im Startbild, das Ladebild nutzt sein eigenes ::before */
 #splash.sp-art:not(.sp-loading) #spbg::after{background:linear-gradient(180deg,rgb(92,88,122),rgb(160,155,188) 15%,rgb(222,218,236) 26%,rgba(255,255,255,0) 36%),linear-gradient(180deg,rgba(255,255,255,0) 66%,rgb(250,150,255) 70%,rgb(236,112,250) 75%,rgb(250,165,255) 81%,rgb(240,170,250) 90%,rgb(215,180,235) 100%),linear-gradient(180deg,rgba(150,146,172,0) 29%,rgb(150,146,172) 37%,rgb(150,146,172) 57%,rgba(150,146,172,0) 64%)}#splash.sp-art:not(.sp-loading) #spmark .om-c{stroke-width:3.2px;stroke-dasharray:42 58}#splash.sp-art:not(.sp-loading) #spmark .om-b{stroke-width:8.2px}#splash.sp-art:not(.sp-loading) #spmark .om-gl[stroke-width='12']{opacity:.55}#splash.sp-art:not(.sp-loading) #spmark .om-gl[stroke-width='20']{opacity:.28}#splash.sp-art:not(.sp-loading):not(.sp-out) .sp-word{filter:drop-shadow(0 0 9px rgba(180,130,255,.6)) drop-shadow(0 0 24px rgba(140,80,255,.2))}   /* Runde 56 Nachmessung (Prüfer 55 Methode: Mitte L 58,9 gegen Zuschnitt 48,8, Ringkern Halbwertsbreite 3,0 gegen 5,2 pt): Grundbild im mittleren Drittel per multiply etwa 40 % dunkler (Schrift, Ring und Lichtfäden liegen darüber und bleiben), Leuchtschein der Schrift im Startbild schwächer (er machte etwa 6 Punkte der Mitte aus), heller Ringkern breiter und länger, Ringkörper 8,2 statt 7 und der satte Ringschein etwas kräftiger (oberes Drittel satt-hell 7,5 gegen 8,3); das Ladebild behält Ring und Schrift */
 #spkb{display:none}#splash.sp-art:not(.sp-loading) #spkb{display:block;position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'%3E%3Cdefs%3E%3ClinearGradient id='w' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1792'%3E%3Cstop offset='0' stop-color='%233a3550'/%3E%3Cstop offset='.4' stop-color='%2336324c'/%3E%3Cstop offset='.75' stop-color='%234a4562'/%3E%3Cstop offset='.92' stop-color='%233a3650'/%3E%3Cstop offset='1' stop-color='%232a2638'/%3E%3C/linearGradient%3E%3CradialGradient id='lo' gradientUnits='userSpaceOnUse' cx='361' cy='1732' r='230'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.80'/%3E%3Cstop offset='.5' stop-color='%23ff7a1e' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='lb' gradientUnits='userSpaceOnUse' cx='729' cy='1732' r='230'%3E%3Cstop offset='0' stop-color='%232f86ff' stop-opacity='0.80'/%3E%3Cstop offset='.5' stop-color='%232f86ff' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='vg' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.06' stop-color='%23000' stop-opacity='0.50'/%3E%3Cstop offset='.3' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='.7' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='.94' stop-color='%23000' stop-opacity='0.50'/%3E%3C/linearGradient%3E%3ClinearGradient id='fh' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.3' stop-color='%23ff7a1e'/%3E%3Cstop offset='.5' stop-color='%23b45cff'/%3E%3Cstop offset='.7' stop-color='%232f86ff'/%3E%3C/linearGradient%3E%3ClinearGradient id='fv' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cmask id='fm' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'%3E%3Crect x='0' y='1522' width='1080' height='102' fill='url(%23fv)'/%3E%3C/mask%3E%3ClinearGradient id='fo' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='fb' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%232f86ff' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='so' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.15'/%3E%3Cstop offset='.3' stop-color='%23ff7a1e' stop-opacity='0.12'/%3E%3Cstop offset='.5' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='sb' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.5' stop-color='%232f86ff' stop-opacity='0'/%3E%3Cstop offset='.7' stop-color='%232f86ff' stop-opacity='0.12'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0.15'/%3E%3C/linearGradient%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231c1926'/%3E%3Cstop offset='1' stop-color='%230a0810'/%3E%3C/linearGradient%3E%3ClinearGradient id='lc' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.25'/%3E%3Cstop offset='.42' stop-color='%23ff7a1e' stop-opacity='0.07'/%3E%3Cstop offset='.58' stop-color='%232f86ff' stop-opacity='0.07'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0.25'/%3E%3C/linearGradient%3E%3ClinearGradient id='bt' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230c0a14'/%3E%3Cstop offset='.7' stop-color='%231e1a2c'/%3E%3Cstop offset='1' stop-color='%233a3452'/%3E%3C/linearGradient%3E%3ClinearGradient id='bf' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234c4668'/%3E%3Cstop offset='1' stop-color='%2315121f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='1510' width='1080' height='312' fill='%230b0913'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23w)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23vg)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23so)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23sb)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23lo)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23lb)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23fh)' mask='url(%23fm)'/%3E%3Crect x='0' y='1792' width='1080' height='26' fill='url(%23l)'/%3E%3Crect x='0' y='1792' width='1080' height='26' fill='url(%23lc)'/%3E%3Crect x='0' y='1792' width='1080' height='2' fill='%23fff' opacity='0.30'/%3E%3Cpolygon points='-70,1522 -66,1522 -177,1818 -183,1818' fill='%23151020'/%3E%3Cpolygon points='-2,1522 2,1522 -97,1818 -103,1818' fill='%23151020'/%3E%3Cpolygon points='65,1522 69,1522 -17,1818 -23,1818' fill='%23151020'/%3E%3Cpolygon points='133,1522 137,1522 63,1818 57,1818' fill='%23151020'/%3E%3Cpolygon points='200,1522 204,1522 143,1818 137,1818' fill='%23151020'/%3E%3Cpolygon points='268,1522 272,1522 223,1818 217,1818' fill='%23151020'/%3E%3Cpolygon points='336,1522 339,1522 303,1818 297,1818' fill='%23151020'/%3E%3Cpolygon points='403,1522 407,1522 383,1818 377,1818' fill='%23151020'/%3E%3Cpolygon points='471,1522 474,1522 463,1818 457,1818' fill='%23151020'/%3E%3Cpolygon points='538,1522 542,1522 543,1818 537,1818' fill='%23151020'/%3E%3Cpolygon points='606,1522 609,1522 623,1818 617,1818' fill='%23151020'/%3E%3Cpolygon points='673,1522 677,1522 703,1818 697,1818' fill='%23151020'/%3E%3Cpolygon points='741,1522 744,1522 783,1818 777,1818' fill='%23151020'/%3E%3Cpolygon points='808,1522 812,1522 863,1818 857,1818' fill='%23151020'/%3E%3Cpolygon points='876,1522 880,1522 943,1818 937,1818' fill='%23151020'/%3E%3Cpolygon points='943,1522 947,1522 1023,1818 1017,1818' fill='%23151020'/%3E%3Cpolygon points='1011,1522 1015,1522 1103,1818 1097,1818' fill='%23151020'/%3E%3Cpolygon points='1078,1522 1082,1522 1183,1818 1177,1818' fill='%23151020'/%3E%3Cpolygon points='1146,1522 1150,1522 1263,1818 1257,1818' fill='%23151020'/%3E%3Cpolygon points='-19,1522 18,1522 -39,1684 -81,1684' fill='%2306040a'/%3E%3Cpolygon points='16,1506 -40,1662 -39,1684 18,1522' fill='%232a2440'/%3E%3Cpolygon points='-76,1662 -40,1662 -39,1684 -81,1684' fill='url(%23bf)'/%3E%3Cpolygon points='-16,1506 16,1506 -40,1662 -76,1662' fill='url(%23bt)'/%3E%3Cpolyline points='16,1506 -40,1662 -76,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='49,1522 86,1522 36,1684 -6,1684' fill='%2306040a'/%3E%3Cpolygon points='83,1506 35,1662 36,1684 86,1522' fill='%232a2440'/%3E%3Cpolygon points='-1,1662 35,1662 36,1684 -6,1684' fill='url(%23bf)'/%3E%3Cpolygon points='51,1506 83,1506 35,1662 -1,1662' fill='url(%23bt)'/%3E%3Cpolyline points='83,1506 35,1662 -1,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='184,1522 221,1522 186,1684 144,1684' fill='%2306040a'/%3E%3Cpolygon points='218,1506 184,1662 186,1684 221,1522' fill='%232a2440'/%3E%3Cpolygon points='149,1662 184,1662 186,1684 144,1684' fill='url(%23bf)'/%3E%3Cpolygon points='186,1506 218,1506 184,1662 149,1662' fill='url(%23bt)'/%3E%3Cpolyline points='218,1506 184,1662 149,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='251,1522 288,1522 261,1684 219,1684' fill='%2306040a'/%3E%3Cpolygon points='286,1506 259,1662 261,1684 288,1522' fill='%232a2440'/%3E%3Cpolygon points='223,1662 259,1662 261,1684 219,1684' fill='url(%23bf)'/%3E%3Cpolygon points='254,1506 286,1506 259,1662 223,1662' fill='url(%23bt)'/%3E%3Cpolyline points='286,1506 259,1662 223,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='386,1522 424,1522 411,1684 369,1684' fill='%2306040a'/%3E%3Cpolygon points='421,1506 408,1662 411,1684 424,1522' fill='%232a2440'/%3E%3Cpolygon points='373,1662 408,1662 411,1684 369,1684' fill='url(%23bf)'/%3E%3Cpolygon points='389,1506 421,1506 408,1662 373,1662' fill='url(%23bt)'/%3E%3Cpolyline points='421,1506 408,1662 373,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='454,1522 491,1522 486,1684 444,1684' fill='%2306040a'/%3E%3Cpolygon points='489,1506 483,1662 486,1684 491,1522' fill='%232a2440'/%3E%3Cpolygon points='448,1662 483,1662 486,1684 444,1684' fill='url(%23bf)'/%3E%3Cpolygon points='456,1506 489,1506 483,1662 448,1662' fill='url(%23bt)'/%3E%3Cpolyline points='489,1506 483,1662 448,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='521,1522 559,1522 561,1684 519,1684' fill='%2306040a'/%3E%3Cpolygon points='524,1506 522,1662 519,1684 521,1522' fill='%232a2440'/%3E%3Cpolygon points='522,1662 558,1662 561,1684 519,1684' fill='url(%23bf)'/%3E%3Cpolygon points='524,1506 556,1506 558,1662 522,1662' fill='url(%23bt)'/%3E%3Cpolyline points='524,1506 522,1662 558,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='656,1522 694,1522 711,1684 669,1684' fill='%2306040a'/%3E%3Cpolygon points='659,1506 672,1662 669,1684 656,1522' fill='%232a2440'/%3E%3Cpolygon points='672,1662 707,1662 711,1684 669,1684' fill='url(%23bf)'/%3E%3Cpolygon points='659,1506 691,1506 707,1662 672,1662' fill='url(%23bt)'/%3E%3Cpolyline points='659,1506 672,1662 707,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='724,1522 761,1522 786,1684 744,1684' fill='%2306040a'/%3E%3Cpolygon points='727,1506 746,1662 744,1684 724,1522' fill='%232a2440'/%3E%3Cpolygon points='746,1662 782,1662 786,1684 744,1684' fill='url(%23bf)'/%3E%3Cpolygon points='727,1506 759,1506 782,1662 746,1662' fill='url(%23bt)'/%3E%3Cpolyline points='727,1506 746,1662 782,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='859,1522 896,1522 936,1684 894,1684' fill='%2306040a'/%3E%3Cpolygon points='862,1506 896,1662 894,1684 859,1522' fill='%232a2440'/%3E%3Cpolygon points='896,1662 931,1662 936,1684 894,1684' fill='url(%23bf)'/%3E%3Cpolygon points='862,1506 894,1506 931,1662 896,1662' fill='url(%23bt)'/%3E%3Cpolyline points='862,1506 896,1662 931,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='927,1522 964,1522 1011,1684 969,1684' fill='%2306040a'/%3E%3Cpolygon points='929,1506 971,1662 969,1684 927,1522' fill='%232a2440'/%3E%3Cpolygon points='971,1662 1006,1662 1011,1684 969,1684' fill='url(%23bf)'/%3E%3Cpolygon points='929,1506 961,1506 1006,1662 971,1662' fill='url(%23bt)'/%3E%3Cpolyline points='929,1506 971,1662 1006,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='994,1522 1031,1522 1086,1684 1044,1684' fill='%2306040a'/%3E%3Cpolygon points='997,1506 1045,1662 1044,1684 994,1522' fill='%232a2440'/%3E%3Cpolygon points='1045,1662 1081,1662 1086,1684 1044,1684' fill='url(%23bf)'/%3E%3Cpolygon points='997,1506 1029,1506 1081,1662 1045,1662' fill='url(%23bt)'/%3E%3Cpolyline points='997,1506 1045,1662 1081,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3C/svg%3E") center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}#splash.sp-out #spkb{opacity:0}#splash.sp-art:not(.sp-loading):not(.sp-out) #spfx{opacity:.8}#splash.sp-loading #spmark .om-bk{display:none}   /* Runde 58 (Prüfer 57/A7: Kennwerte passen, die Form nicht; offener Bogen statt geschlossener Umlaufbahn, Klaviatur flach von vorn statt in Aufsicht): im Startbild liegt über der flachen Klaviatur des Grundbilds eine eigene Klaviatur in Aufsicht schräg von oben (Ein-Punkt-Perspektive, kleine SVG im Maß von start/splash.webp, Erzeuger tests/startbild/tasten.py): weiße Tasten mit Oberfläche und Vorderkante, hinten vom Flammenlicht orange, violett, blau angestrahlt, schwarze Tasten mit Oberseite, Vorderfläche, Seitenfläche zur Mitte und heller Kante; die Lichtebenen sind auf die neue Vorderkante (93,4 %) und den Boden darunter verschoben, der hellweiße Lavendelstreifen über den alten Tasten entfällt, das Funkenband im Startbild 80 % (sonst stieg das untere Drittel um 10 L); der Ring ist hinter dem Logo zur Ellipse geschlossen, hinten dünn und dunkel (Klasse om-bk), vorn wie bisher dick und hell; das Ladebild blendet den hinteren Bogen aus und zeigt die Tastenebene nicht */
+/* Paket A 12.12.: verdeckte Spielansicht nicht mitzeichnen (Unschärfe-Knöpfe, Maske, Ebenen hinter Startseite, Einführung und Ladebildschirm) */
+body.stage-off #app{visibility:hidden}
+body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
@@ -1764,6 +1767,7 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
     <button id="spcopy">Fehlertext kopieren</button>
   </div>
 </div>
+<script src="ktfx.js"></script>
 <script>
 /* RESONANCE Start: Splash, echte Ladeanzeige, Fehlerzustand. Läuft vor allen anderen Skripten. */
 (function () {
@@ -1777,6 +1781,10 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
     sessionStorage.setItem('kt:alive', '1');
   } catch (e) {}
   if (warm) sp.classList.add('sp-warm');
+  d.body.classList.add('ui-cover', 'stage-off');
+  /* Paket A: Bildabstände der Seite während des Ladebildschirms messen (für den Leistungstest auf dem Handy) */
+  var SIV = window.KTStartIv = { iv: [], fx: '' };
+  (function m(ts) { if (SIV.last) SIV.iv.push(ts - SIV.last); SIV.last = ts; if (sp.parentNode && SIV.iv.length < 2000) requestAnimationFrame(m); })(0);   /* Paket A 12.12.: Startseite und Spielansicht unter dem Ladebildschirm nicht mitzeichnen */
   /* echter Fortschritt: wie viele der Programmdateien schon geladen sind */
   var NEED = ['ktlisten.js', 'ktvideo.js', 'ktthemes.js', 'kthand.js', 'ktscene.js', 'app.js', 'ktpiano.js', 'ktexport.js'], got = {};
   function countLoaded() {
@@ -1784,193 +1792,22 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
     return Object.keys(got).length;
   }
   /* Musikalische Ladeanzeige: kleine Klaviatur, Noten fallen, Kontaktstern, Schleier, Funken, Spiegelung. Stumm. */
-  function KTLoad(cv) {
-    var g = cv.getContext('2d'), on = false, raf = 0, last = 0, W = 0, H = 0, dpr = 1, notes = [], fx = [], keys = {}, seed = 7, nextT = 0, t = 0;
-    function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-    var NW = 15, BL = [1, 1, 0, 1, 1, 1, 0], COL = { L: [255, 172, 82], R: [67, 186, 255], V: [164, 120, 255] };
-    function size() { var r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = Math.max(1, r.width); H = Math.max(1, r.height); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
-    function spawn() {
-      var k = 1 + Math.floor(rnd() * (NW - 2)), side = k < NW / 2 ? 'L' : 'R'; if (rnd() < 0.15) side = 'V';
-      notes.push({ k: k, c: COL[side], y: -0.3, len: 0.12 + rnd() * 0.16, hit: false });
-    }
-    function draw(dt) {
-      t += dt; var lineY = H * 0.5, kh = H * 0.3, kw = W * 0.86 / NW, x0 = W * 0.07, sp = H * 0.62;
-      if (t >= nextT) { spawn(); nextT = t + 0.26 + rnd() * 0.22; }
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      /* Noten */
-      for (var i = notes.length - 1; i >= 0; i--) {
-        var n = notes[i]; n.y += dt * sp / H;
-        var bot = n.y * H, top = bot - n.len * H, x = x0 + n.k * kw + kw * 0.19, w = kw * 0.62;
-        if (bot >= lineY && !n.hit) { n.hit = true; keys[n.k] = { c: n.c, a: 1 }; fx.push({ k: 'star', x: x + w / 2, c: n.c, a: 0 }); fx.push({ k: 'veil', x: x + w / 2, c: n.c, a: 0, s: rnd() }); for (var q = 0; q < 5; q++) fx.push({ k: 'spk', x: x + w / 2, y: lineY, vx: (rnd() - 0.5) * 26, vy: -18 - rnd() * 30, c: n.c, a: 0, l: 0.4 + rnd() * 0.8 }); }
-        if (top >= lineY) { notes.splice(i, 1); continue; }
-        var b2 = Math.min(bot, lineY), gr = g.createLinearGradient(0, top, 0, b2); gr.addColorStop(0, rgba(n.c, 0.25)); gr.addColorStop(1, rgba(n.c, 0.95));
-        g.fillStyle = gr; var r = Math.min(w / 2, 3); g.beginPath(); g.moveTo(x + r, top); g.arcTo(x + w, top, x + w, b2, r); g.arcTo(x + w, b2, x, b2, r); g.arcTo(x, b2, x, top, r); g.arcTo(x, top, x + w, top, r); g.fill();
-        g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + w * 0.42, top + 2, Math.max(1, w * 0.16), Math.max(0, b2 - top - 4));
-      }
-      /* Klaviatur mit Spiegelung */
-      for (var pass = 0; pass < 2; pass++) {
-        g.save(); if (pass) { g.translate(0, (lineY + kh) * 2 + 2); g.scale(1, -1); g.globalAlpha = 0.16; }
-        for (var k = 0; k < NW; k++) { var ky = keys[k], x2 = x0 + k * kw; var lg = g.createLinearGradient(0, lineY, 0, lineY + kh); lg.addColorStop(0, ky ? rgba(ky.c, 0.55 + 0.45 * ky.a) : '#F4F1EC'); lg.addColorStop(1, ky ? rgba(ky.c, 0.35) : '#D9D4CC'); g.fillStyle = lg; g.fillRect(x2 + 0.6, lineY + 1, kw - 1.2, kh); }
-        for (k = 0; k < NW - 1; k++) if (BL[k % 7]) { g.fillStyle = '#0E0C16'; g.fillRect(x0 + (k + 1) * kw - kw * 0.3, lineY + 1, kw * 0.6, kh * 0.6); }
-        g.restore();
-      }
-      var fade = g.createLinearGradient(0, lineY + kh, 0, H); fade.addColorStop(0, 'rgba(8,7,14,0)'); fade.addColorStop(1, 'rgba(8,7,14,1)'); g.fillStyle = fade; g.fillRect(0, lineY + kh, W, H);
-      /* Trefferlinie und Effekte */
-      g.globalCompositeOperation = 'lighter';
-      var lg2 = g.createLinearGradient(x0, 0, x0 + NW * kw, 0); lg2.addColorStop(0, 'rgba(255,172,82,.0)'); lg2.addColorStop(0.2, 'rgba(255,172,82,.8)'); lg2.addColorStop(0.5, 'rgba(164,120,255,.9)'); lg2.addColorStop(0.8, 'rgba(67,186,255,.8)'); lg2.addColorStop(1, 'rgba(67,186,255,0)');
-      g.fillStyle = lg2; g.fillRect(x0, lineY - 1, NW * kw, 2);
-      for (var key in keys) { keys[key].a -= dt * 2.2; if (keys[key].a <= 0) delete keys[key]; }
-      for (i = fx.length - 1; i >= 0; i--) {
-        var f = fx[i]; f.a += dt;
-        if (f.k === 'star') { var L = f.a / 0.25; if (L >= 1) { fx.splice(i, 1); continue; } var R = kw * (0.9 + L * 1.2), al = (1 - L); g.strokeStyle = rgba(f.c, al); g.lineWidth = 1.2; g.beginPath(); for (var q2 = 0; q2 < 8; q2++) { var an = q2 * Math.PI / 4, rr = q2 % 2 ? R * 0.55 : R; g.moveTo(f.x, lineY); g.lineTo(f.x + Math.cos(an) * rr, lineY + Math.sin(an) * rr * 0.6); } g.stroke(); var rg = g.createRadialGradient(f.x, lineY, 0, f.x, lineY, kw * 1.6); rg.addColorStop(0, rgba([255, 255, 255], 0.9 * al)); rg.addColorStop(0.3, rgba(f.c, 0.6 * al)); rg.addColorStop(1, rgba(f.c, 0)); g.fillStyle = rg; g.fillRect(f.x - kw * 1.6, lineY - kw * 1.6, kw * 3.2, kw * 3.2); }
-        else if (f.k === 'veil') { var L2 = f.a / 0.85; if (L2 >= 1) { fx.splice(i, 1); continue; } var vh = H * 0.42 * (0.4 + L2), sw = Math.sin(f.a * 5 + f.s * 6) * kw * 0.5, vg = g.createLinearGradient(0, lineY - vh, 0, lineY); vg.addColorStop(0, rgba(f.c, 0)); vg.addColorStop(1, rgba(f.c, 0.32 * (1 - L2))); g.fillStyle = vg; g.beginPath(); g.moveTo(f.x - kw * 0.5, lineY); g.quadraticCurveTo(f.x - kw * 0.2 + sw, lineY - vh * 0.6, f.x + sw * 1.4, lineY - vh); g.quadraticCurveTo(f.x + kw * 0.3 + sw, lineY - vh * 0.5, f.x + kw * 0.5, lineY); g.fill(); }
-        else { if (f.a >= f.l) { fx.splice(i, 1); continue; } f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 6 * dt; var a2 = 1 - f.a / f.l; g.fillStyle = rgba(f.c, a2); g.fillRect(f.x - 0.8, f.y - 0.8, 1.6, 1.6); }
-      }
-      g.globalCompositeOperation = 'source-over';
-    }
-    function loop(ts) { if (!on) return; var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016; last = ts; if (!d.hidden) draw(dt); raf = requestAnimationFrame(loop); }
-    return {
-      start: function () { if (on) return; size(); on = true; last = 0; if (RM) { for (var i = 0; i < 90; i++) draw(1 / 30); on = false; return; } raf = requestAnimationFrame(loop); },
-      stop: function () { on = false; cancelAnimationFrame(raf); },
-      resize: size
-    };
-  }
+  /* Musikalische Ladeanzeige (Laden und Import): Zeichenprogramm in ktfx.js, Paket A 12.12. nebenher auf eigenem Rechenstrang */
+  function KTLoad(cv) { return window.KTFX ? KTFX.make(cv, 'load') : { start: function () {}, stop: function () {}, resize: function () {} }; }
   window.KTLoad = KTLoad;
   /* Lichtbogen um das Zeichen (amber, violett, azur), Funken und leuchtende Klaviatur unten: wie auf den Referenzbildern */
-  var fxOn = !RM, fxKb = true, fxArt = false, fxCv = d.getElementById('spfx');
+  var fxOn = !RM, fxKb = true, fxArt = false, fxCv = d.getElementById('spfx'), FX = null;
   /* gerenderter Hintergrund (start/splash.webp): ersetzt die gemalten Flammen, Bogen und Klaviatur; Funken laufen weiter */
-  (function () { var im = new Image(); im.onload = function () { fxArt = true; var bg = d.createElement('div'); bg.id = 'spbg'; sp.insertBefore(bg, sp.firstChild); sp.classList.add('sp-art'); }; im.src = 'start/splash.webp'; })();
-  function spFx() {
-    var g = fxCv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, P = [], seed = 3, t1 = performance.now();
-    fxCv.width = W * dpr; fxCv.height = H * dpr;
-    function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-    for (var i = 0; i < 70; i++) P.push({ x: rnd(), y: 0.55 + rnd() * 0.5, v: 0.03 + rnd() * 0.08, s: 0.6 + rnd() * 1.6, h: rnd(), o: rnd() * 6 });
-    /* 6.5.0 nach Referenzbild: seidige Energiebänder (viele feine, schwache Striche ergeben ein weiches Band), Rauch oben, Flammenzungen auf der Klaviatur */
-    var BANDS = [
-      { c: [[0.16, 0.76], [-0.12, 0.6], [0.02, 0.36], [0.3, 0.33]], w: [6, 46, 40, 8], g: [[0, '255,214,120'], [0.3, '255,128,40'], [0.65, '255,70,120'], [1, '190,90,255']], n: 26, a: 0.05, ph: 0 },
-      { c: [[0.3, 0.76], [0.06, 0.68], [-0.02, 0.5], [0.08, 0.4]], w: [4, 30, 22, 4], g: [[0, '255,190,90'], [0.5, '255,96,40'], [1, '255,60,140']], n: 18, a: 0.045, ph: 1.7 },
-      { c: [[0.84, 0.76], [1.12, 0.6], [0.98, 0.36], [0.7, 0.33]], w: [6, 46, 40, 8], g: [[0, '150,230,255'], [0.3, '50,150,255'], [0.65, '80,90,255'], [1, '170,100,255']], n: 26, a: 0.05, ph: 0.8 },
-      { c: [[0.7, 0.76], [0.94, 0.68], [1.02, 0.5], [0.92, 0.4]], w: [4, 30, 22, 4], g: [[0, '140,220,255'], [0.5, '40,130,255'], [1, '120,90,255']], n: 18, a: 0.045, ph: 2.4 },
-      { c: [[0.02, 0.16], [0.3, 0.05], [0.55, 0.2], [0.98, 0.06]], w: [10, 50, 50, 10], g: [[0, '120,60,230'], [0.5, '90,70,255'], [1, '160,80,255']], n: 20, a: 0.03, ph: 3.1 }
-    ];
-    function bz(a, b, c2, d2, u) { var v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c2 + u * u * u * d2; }
-    function artFx(t, k) {
-      BANDS.forEach(function (B) {
-        var C = B.c.map(function (q) { return [q[0] * W, q[1] * H]; });
-        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); B.g.forEach(function (st) { gr.addColorStop(st[0], 'rgba(' + st[1] + ',1)'); });
-        g.strokeStyle = gr; g.lineWidth = 1.1;
-        for (var j = 0; j < B.n; j += 2) {
-          var f = j / (B.n - 1) - 0.5, ph = B.ph + j * 0.37, o = [0, 1, 2, 3].map(function (q) { return B.w[q] * (f + 0.18 * Math.sin(t * (0.7 + q * 0.21) + ph + q * 1.3)); });
-          /* Normale grob senkrecht zur Sehne */
-          var dx = C[3][0] - C[0][0], dy = C[3][1] - C[0][1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-          g.globalAlpha = B.a * k * (1 - Math.abs(f) * 1.2 + 0.25);
-          g.beginPath(); g.moveTo(C[0][0] + nx * o[0], C[0][1] + ny * o[0]);
-          g.bezierCurveTo(C[1][0] + nx * o[1], C[1][1] + ny * o[1], C[2][0] + nx * o[2], C[2][1] + ny * o[2], C[3][0] + nx * o[3], C[3][1] + ny * o[3]); g.stroke();
-        }
-        /* heller Kern des Bandes */
-        /* kein harter Kern mehr (wirkte wie Draht); nur ein weicher Schein, der Rauch liegt im Hintergrundbild */
-        g.globalAlpha = 0.05 * k; g.lineWidth = 18; g.beginPath(); g.moveTo(C[0][0], C[0][1]); g.bezierCurveTo(C[1][0], C[1][1], C[2][0], C[2][1], C[3][0], C[3][1]); g.stroke();
-      });
-      /* Runde 16 (Prüfer r21: oben rechts hellstes Pixel #363286 statt #3566F9, unten blass #F3B963/#6FE1F5 statt #E3602B/#1279F8):
-         zwei durchgehende, satte Lichtbänder vom unteren Viertel bis an den oberen Rand, schmaler Kern mit weichem Schleier */
-      [{ c: [[0.25, 0.75], [-0.16, 0.6], [0.36, 0.3], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
-       { c: [[0.75, 0.75], [1.16, 0.6], [0.64, 0.3], [0.9, -0.01]], g: [[0, '18,121,248'], [0.45, '40,110,255'], [0.75, '53,102,249'], [1, '120,90,255']], ph: 2.1 }].forEach(function (R) {
-        var sw = Math.sin(t * 0.8 + R.ph) * W * 0.012, C = R.c.map(function (q, i) { return [q[0] * W + (i === 1 || i === 2 ? sw * (i === 1 ? 1 : -0.7) : 0), q[1] * H]; });
-        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); gr.addColorStop(0, 'rgba(' + R.g[0][1] + ',0)'); R.g.forEach(function (st) { var up = Math.max(0, Math.min(1, (st[0] - 0.35) / 0.4)); gr.addColorStop(0.09 + st[0] * 0.91, 'rgba(' + st[1] + ',' + (1 - 0.82 * up * up * (3 - 2 * up)).toFixed(3) + ')'); });   /* Runde 32 (Prüfer r38: Startbild linker Rand obere Hälfte L 59, Referenz 15; die leiseren Schleier allein änderten nur 1 %): Lichtbänder nach oben gut 80 % leiser, Bildränder oben dunkler */   /* Runde 17 (Prüfer r23: Bänder endeten auf den Tasten): Start über der Klaviatur, unten weich eingeblendet */
-        g.strokeStyle = gr; g.lineCap = 'butt';
-        var lk = d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading') ? 0.45 : 1;   /* im Ladebildschirm leiser, dort steht die Liste im Vordergrund */
-        /* seidig statt Draht: weicher Schleier, darin ein heller Kern und vier feine Begleitfäden, die sich langsam gegeneinander verschieben */
-        var dx = C[3][0] - C[0][0], dy = C[3][1] - C[0][1], Ln = Math.hypot(dx, dy) || 1, nx = -dy / Ln, ny = dx / Ln;
-        [[26, 0.08, 0], [11, 0.16, 0], [3.2, 0.42, 0], [1.4, 0.75, 0], [1, 0.32, -7], [1, 0.26, 6], [0.8, 0.2, -13], [0.8, 0.16, 12]].forEach(function (L, li) {
-          var o = L[2] ? L[2] * (1 + 0.35 * Math.sin(t * 1.1 + R.ph + li)) : 0, oo = [0, o * 1.6, o * 1.2, o * 0.4];
-          g.globalAlpha = L[1] * k * lk; g.lineWidth = L[0]; g.beginPath(); g.moveTo(C[0][0] + nx * oo[0], C[0][1] + ny * oo[0]);
-          g.bezierCurveTo(C[1][0] + nx * oo[1], C[1][1] + ny * oo[1], C[2][0] + nx * oo[2], C[2][1] + ny * oo[2], C[3][0] + nx * oo[3], C[3][1] + ny * oo[3]); g.stroke();
-        });
-      });
-      g.globalAlpha = 1;
-      /* 6.5.0 Runde 3: im Ladebildschirm keine Glut über der Klaviatur (lief als Lichtstreifen durch die Checkliste) */
-      if (d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading')) return;
-      /* Glutschein über der Klaviatur und Flammenzungen: links orange, rechts blau */
-      var kt = H * 0.785;
-      [[0.3, '255,120,30', 0.62], [0.7, '40,140,255', 0.55]].forEach(function (Q) {
-        var rg = g.createRadialGradient(Q[0] * W, kt, 0, Q[0] * W, kt, W * 0.42); rg.addColorStop(0, 'rgba(' + Q[1] + ',' + Q[2] * k + ')'); rg.addColorStop(0.45, 'rgba(' + Q[1] + ',' + 0.18 * k + ')'); rg.addColorStop(1, 'rgba(' + Q[1] + ',0)');
-        g.fillStyle = rg; g.fillRect(0, kt - W * 0.42, W, W * 0.42 + 3);   /* Runde 19 (Prüfer r25: Startbild-Klaviatur milchig, schwarze Tasten #58476D statt #120205): Glutschein nur über der Linie, die Tasten bleiben klar */
-      });
-      for (var i = 0; i < 34; i++) {
-        var left = i < 17, u = (i % 17) / 16, x = W * (left ? 0.04 + u * 0.44 : 0.52 + u * 0.44), nz = Math.sin(t * 3.1 + i * 2.3) * 0.5 + Math.sin(t * 5.3 + i * 1.1) * 0.3 + 0.8;
-        var mid = left ? 1 - Math.abs(u - 0.6) * 1.4 : 1 - Math.abs(u - 0.4) * 1.4, h = H * (0.02 + 0.045 * Math.max(0, mid) * nz), w = W * 0.026 * (0.7 + 0.5 * nz), sw = Math.sin(t * 2 + i) * w * 0.8;
-        var fg = g.createLinearGradient(0, kt, 0, kt - h); var cc = left ? ['255,236,170', '255,140,40', '255,70,40'] : ['210,240,255', '70,170,255', '90,80,255'];
-        fg.addColorStop(0, 'rgba(' + cc[0] + ',' + 0.2 * k + ')'); fg.addColorStop(0.35, 'rgba(' + cc[1] + ',' + 0.13 * k + ')');   /* 6.5.0: leiser, die Glut liegt im Hintergrundbild */ fg.addColorStop(1, 'rgba(' + cc[2] + ',0)');
-        g.fillStyle = fg; g.beginPath(); g.moveTo(x - w * 1.2, kt); g.bezierCurveTo(x - w * 1.0 + sw * 0.3, kt - h * 0.5, x - w * 0.45 + sw, kt - h, x + sw, kt - h); g.bezierCurveTo(x + w * 0.45 + sw, kt - h, x + w * 1.0 + sw * 0.3, kt - h * 0.5, x + w * 1.2, kt); g.closePath(); g.fill();   /* Runde 10 (Prüfer r15): runde, weiche Zungen statt harter Dreieckszacken */
-      }
-    }
-    function frame(now) {
-      if (!fxOn || !fxCv.isConnected) return;
-      var t = (now - t1) / 1000, k = Math.min(1, t / 0.6), mk = d.getElementById('spmark').getBoundingClientRect(), cx = mk.left + mk.width / 2, cy = mk.top + mk.height * 0.55;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
-      if (fxArt) { try { artFx(t, k); } catch (e) {} P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k; g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); }); g.globalCompositeOperation = 'source-over'; requestAnimationFrame(frame); return; }
-      /* Nebel: violett oben, Glut unten links, Eisblau unten rechts */
-      [[0.5, 0.32, 0.55, '110,50,210', 0.16], [0.05, 0.86, 0.45, '255,100,30', 0.2], [0.95, 0.84, 0.45, '30,130,255', 0.2]].forEach(function (N) {
-        var rg = g.createRadialGradient(N[0] * W, N[1] * H, 0, N[0] * W, N[1] * H, N[2] * Math.max(W, H)); rg.addColorStop(0, 'rgba(' + N[3] + ',' + N[4] * k + ')'); rg.addColorStop(1, 'rgba(' + N[3] + ',0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
-      /* Sterne */
-      for (var st = 0; st < 60; st++) { var sx = ((st * 0.618) % 1) * W, sy = ((st * 0.377) % 1) * H * 0.7, tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + st)); g.fillStyle = 'rgba(230,220,255,' + 0.5 * tw * k + ')'; g.fillRect(sx, sy, 1.2, 1.2); }
-      /* Flammenbänder: steigen an beiden Seiten auf und schwingen */
-      [-1, 1].forEach(function (sd) {
-        for (var j = 0; j < 7; j++) {
-          var sw = Math.sin(t * (0.9 + j * 0.13) + j * 1.7) * 18, bx = W * (0.5 + sd * (0.06 + j * 0.055)), ex = W * (0.5 + sd * (0.2 + j * 0.035)) + sw, ey = H * (0.2 + j * 0.045);
-          var fg = g.createLinearGradient(0, H, 0, ey); var col = sd < 0 ? (j % 3 ? '255,130,50' : '255,80,140') : (j % 3 ? '60,160,255' : '150,110,255');
-          fg.addColorStop(0, 'rgba(' + col + ',0)'); fg.addColorStop(0.35, 'rgba(' + col + ',' + 0.9 * k + ')'); fg.addColorStop(1, 'rgba(' + col + ',0)');
-          g.strokeStyle = fg; g.lineWidth = 1 + (j % 3) * 2.2; g.beginPath(); g.moveTo(bx, H * 0.98);
-          g.bezierCurveTo(bx + sd * W * 0.5 + sw, H * (0.86 - j * 0.02), ex + sd * W * 0.42 - sw, H * 0.42, ex, ey); g.stroke();
-          g.lineWidth = 10; g.globalAlpha = 0.22; g.stroke(); g.lineWidth = 22; g.globalAlpha = 0.08; g.stroke(); g.globalAlpha = 1;
-        }
-      });
-      /* Bogen: mehrere Striche, außen breit und schwach, innen schmal und hell */
-      var R = mk.width * 1.12, ry = R * 0.44, rot = -0.3, sweep = 1.85 * Math.PI * k;
-      var gr = g.createLinearGradient(cx - R, 0, cx + R, 0); gr.addColorStop(0, 'rgba(255,150,60,1)'); gr.addColorStop(0.45, 'rgba(180,110,255,1)'); gr.addColorStop(1, 'rgba(70,180,255,1)');
-      [[34, 0.07], [18, 0.14], [9, 0.3], [4, 0.7], [1.6, 1]].forEach(function (L) {
-        g.strokeStyle = gr; g.globalAlpha = L[1]; g.lineWidth = L[0]; g.beginPath();
-        g.ellipse(cx, cy, R, ry, rot, Math.PI * 0.78 + Math.sin(t * 0.8) * 0.03, Math.PI * 0.78 + sweep); g.stroke();
-      });
-      /* zweiter, kleinerer Bogen */
-      g.globalAlpha = 0.5 * k; g.lineWidth = 1.4; g.beginPath(); g.ellipse(cx, cy + 6, R * 0.82, ry * 0.7, rot - 0.1, Math.PI * 1.9, Math.PI * 1.9 + 1.2 * Math.PI * k); g.stroke();
-      g.globalAlpha = 1;
-      /* leuchtende Klaviatur unten mit Spiegelung */
-      if (!fxKb) {
-        /* beim Laden fallen leuchtende Glasnoten mit Namen von oben herab */
-        var NN = [['E', 0.1, 0, '255,150,60'], ['C', 0.85, 0.35, '70,170,255'], ['E', 0.7, 0.6, '170,110,255'], ['G', 0.25, 0.75, '255,120,80'], ['A', 0.55, 0.15, '90,190,255']];
-        g.font = '700 11px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        NN.forEach(function (q) { var ph = (t * 0.35 + q[2]) % 1, x = q[1] * W, y = -60 + ph * H * 0.42, a = Math.min(1, ph * 6) * (1 - Math.max(0, ph - 0.8) * 5), nh = 46, nw = 16;
-          var tg = g.createLinearGradient(0, y - 110, 0, y); tg.addColorStop(0, 'rgba(' + q[3] + ',0)'); tg.addColorStop(1, 'rgba(' + q[3] + ',' + 0.35 * a + ')'); g.fillStyle = tg; g.fillRect(x - 1.5, y - 110, 3, 110 - nh);
-          g.shadowColor = 'rgba(' + q[3] + ',1)'; g.shadowBlur = 14; g.fillStyle = 'rgba(' + q[3] + ',' + 0.85 * a + ')'; g.beginPath(); g.roundRect ? g.roundRect(x - nw / 2, y - nh, nw, nh, 5) : g.rect(x - nw / 2, y - nh, nw, nh); g.fill(); g.shadowBlur = 0;
-          g.fillStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; g.fillRect(x - 1, y - nh + 4, 2, nh - 18); g.fillStyle = 'rgba(20,12,30,' + a + ')'; g.fillText(q[0], x, y - 8); });
-        g.globalCompositeOperation = 'source-over'; requestAnimationFrame(frame); return;
-      }
-      var kt = H * 0.86, kh = H * 0.075, n = 22, kw = W / n * 1.02, x0 = (W - kw * n) / 2;
-      [[0.3, '255,130,50'], [0.5, '190,120,255'], [0.7, '60,160,255']].forEach(function (Q) { var rg2 = g.createRadialGradient(Q[0] * W, kt, 0, Q[0] * W, kt, W * 0.32); rg2.addColorStop(0, 'rgba(' + Q[1] + ',' + 0.55 * k + ')'); rg2.addColorStop(1, 'rgba(' + Q[1] + ',0)'); g.fillStyle = rg2; g.fillRect(0, kt - W * 0.32, W, W * 0.64); });
-      g.globalCompositeOperation = 'source-over';
-      for (var q = 0; q < n; q++) { var kg = g.createLinearGradient(0, kt, 0, kt + kh); kg.addColorStop(0, 'rgba(244,241,236,' + 0.9 * k + ')'); kg.addColorStop(1, 'rgba(160,150,190,' + 0.7 * k + ')'); g.fillStyle = kg; g.fillRect(x0 + q * kw + 0.7, kt, kw - 1.4, kh); }
-      var BL = [1, 1, 0, 1, 1, 1, 0]; g.fillStyle = 'rgba(10,8,18,' + k + ')';
-      for (q = 0; q < n - 1; q++) if (BL[q % 7]) g.fillRect(x0 + (q + 1) * kw - kw * 0.3, kt, kw * 0.6, kh * 0.6);
-      var rf = g.createLinearGradient(0, kt + kh, 0, H); rf.addColorStop(0, 'rgba(200,170,255,' + 0.22 * k + ')'); rf.addColorStop(1, 'rgba(8,7,14,0)'); g.fillStyle = rf; g.fillRect(0, kt + kh, W, H - kt - kh);
-      g.globalCompositeOperation = 'lighter';
-      var ln = g.createLinearGradient(0, 0, W, 0); ln.addColorStop(0, 'rgba(255,150,60,' + k + ')'); ln.addColorStop(0.5, 'rgba(200,150,255,' + k + ')'); ln.addColorStop(1, 'rgba(70,180,255,' + k + ')'); g.fillStyle = ln; g.fillRect(0, kt - 1.5, W, 3);
-      /* Tasten nehmen das Licht auf: links warm, rechts kalt */
-      var kl = g.createLinearGradient(0, 0, W, 0); kl.addColorStop(0, 'rgba(255,120,40,' + 0.45 * k + ')'); kl.addColorStop(0.5, 'rgba(150,100,255,' + 0.15 * k + ')'); kl.addColorStop(1, 'rgba(50,150,255,' + 0.45 * k + ')'); g.fillStyle = kl; g.fillRect(0, kt, W, kh * 1.6);
-      /* aufsteigende Funken */
-      P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k;
-        g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); });
-      g.globalCompositeOperation = 'source-over';
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+  (function () { var im = new Image(); im.onload = function () { fxArt = true; if (FX) FX.set({ art: true }); var bg = d.createElement('div'); bg.id = 'spbg'; sp.insertBefore(bg, sp.firstChild); sp.classList.add('sp-art'); }; im.src = 'start/splash.webp'; })();
+  function spFx() {   /* Paket A 12.12.: Zeichenprogramm in ktfx.js, läuft nebenher auf eigenem Rechenstrang (sonst auf der Seite) */
+    var mr = d.getElementById('spmark').getBoundingClientRect();
+    FX = KTFX.make(fxCv, 'splash', { loading: !fxKb, art: fxArt, mk: { left: mr.left, top: mr.top, width: mr.width, height: mr.height } }, { full: true }); FX.start(); SIV.fx = FX.worker ? 'nebenher' : 'auf der Seite';
   }
-  if (fxOn) try { spFx(); } catch (e) {}
+  if (fxOn && window.KTFX) try { spFx(); } catch (e) {}
   var loader = null, shownAt = 0, disp = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
   function showLoad() {
     if (failed || !sp.parentNode || sp.classList.contains('sp-out')) return;
-    d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading'); shownAt = performance.now();
+    d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading'); if (FX) FX.set({ loading: true }); shownAt = performance.now();
     loader = KTLoad(d.getElementById('spcv')); loader.start();
     tickStat();
   }
@@ -2021,8 +1858,9 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
   function exit(opt) {
     if (loader) loader.stop();
     var mk = d.getElementById('spmark'), wd = sp.querySelector('.sp-word'), tm = opt.markTo && opt.markTo(), tw = opt.wordTo && opt.wordTo();
-    function finish() { if (!sp.parentNode) return; sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
-    if (RM || !tm || !mk.getBoundingClientRect().width) { sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
+    function finish() { if (!sp.parentNode) return; if (FX) FX.stop(); sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
+    if (RM || !tm || !mk.getBoundingClientRect().width) { d.body.classList.remove('ui-cover'); sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
+    d.body.classList.remove('ui-cover');
     var a = mk.getBoundingClientRect(), b = tm.getBoundingClientRect();
     if (opt.before) opt.before();
     var spn2 = sp.querySelector('.sp-notes'); if (spn2) spn2.style.visibility = 'hidden';

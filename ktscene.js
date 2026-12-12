@@ -71,6 +71,7 @@
       Array.prototype.forEach.call((root || document).querySelectorAll('.onb-art'), useArt);
       Array.prototype.forEach.call((root || document).querySelectorAll('.onb-paint'), function (cv) { if (cv.style.display === 'none') return; var r = cv.getBoundingClientRect(); if (!r.width) return; var key = cv.dataset.kind + r.width + 'x' + r.height; if (painted[key] === cv) return; painted[key] = cv; paintLand(cv, cv.dataset.kind); });
     },
-    fx: FX, paintLand: paintLand
+    fx: function (cv, kind) { return window.KTFX ? KTFX.make(cv, 'onb', { kind: kind }) : FX(cv, kind); },   /* Paket A 12.12.: Funken nebenher auf eigenem Rechenstrang (ktfx.js) */
+    paintLand: paintLand
   };
 })();
