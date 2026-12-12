@@ -1,0 +1,152 @@
+# einfuehrung1_aufbau61.py <prefix> <out.png> [einstellungen.json]: Runde 61 (agE, Weg 3). Baut die Hände von Einführung 1 in 2D neu auf.
+# Vorlagen aus dem Modell (haende.js mit den Einstellungen aus einfuehrung1_runde60a.json plus "PASS"):
+#   PASS "bg":  <prefix>_bg.png = 3D-Leinwand ohne Hände (3240x5760), <prefix>_vg.png = 2D-Vordergrund mit Alpha (1080x1920)
+#   PASS "id":  <prefix>_id.png = R Gliedkennung 16*Finger+4*Glied+2, G Licht 0,5+0,5 n.l, B Tiefe; dazu window.__knochen als <prefix>_knochen.json
+#   PASS "id2": <prefix>_id2.png = R Kantenlicht 1-|n.z|, G Unterarmkoordinate, B stetige Gliedkennung
+# Ablauf: Hände je um die Zeigefingerspitze vergrößern (Spitzen bleiben auf der Lichtlinie), Silhouette runden, Verlauf (links Orange
+# nach Rot, rechts Blau nach Cyan), weiche Lichtstufen, Fingertrennung aus Tiefensprüngen, fester heller Randstrich innen,
+# Schein nur unter der Hand. Rechnet in 3facher Auflösung, verkleinert mit Lanczos. Danach WebP 97 und nachschaerfen.py.
+import sys, json, numpy as np
+from PIL import Image, ImageFilter
+pre, out = sys.argv[1], sys.argv[2]
+P = dict(s=1.25, dy=0.0, rim=7, saum=18, glow=[8, 28], glowk=[0.85, 0.5], stufen=[0.42, 0.62], ton=[0.5, 0.72, 0.92],
+         alpha=0.88, kante=0.7, fresnel=0.4, frb=[0.25, 0.85], licht=0.25, knoechel=0.6, linie=[5, 0.8], kontakt=0.45, falte=0.4, armf=[0.0, 0.3], qs=0.7, q0=0.15, spw=0.0, glatt=0.0, armlicht=0.0, army=None, mitte=0.0,
+         VL=[(255, 110, 25), (235, 40, 50), (255, 70, 120)], VR=[(25, 50, 225), (40, 110, 255), (70, 200, 255)],
+         EL=(255, 190, 80), ER=(80, 220, 255), SL=(255, 242, 196), SR=(200, 250, 255), GL=(1.0, 0.42, 0.15), GR=(0.2, 0.45, 1.0))
+if len(sys.argv) > 3: P.update(json.load(open(sys.argv[3])))
+SS = 3
+bg = Image.open(f'{pre}_bg.png').convert('RGB'); Wd, Hd = bg.size
+idI = Image.open(f'{pre}_id.png').convert('RGB'); id2I = Image.open(f'{pre}_id2.png').convert('RGB')
+kn = json.load(open(f'{pre}_knochen.json'))
+Y0 = int(0.25 * Hd)
+def skal(im, seite, res):
+    px, py = [v * SS for v in kn[seite]['index-finger-tip']]; s = P['s']; py2 = py + P['dy'] * SS
+    ox = 0 if seite == 'L' else Wd // 2
+    full = Image.new(im.mode, (Wd, Hd)); full.paste(im.crop((ox, 0, ox + Wd // 2, Hd)), (ox, 0))
+    return full.transform((Wd, Hd), Image.AFFINE, (1 / s, 0, px - px / s, 0, 1 / s, py - py2 / s), resample=res).crop((0, Y0, Wd, Hd))
+def kp(seite, name):
+    px, py = [v * SS for v in kn[seite]['index-finger-tip']]; x, y = [v * SS for v in kn[seite][name]]; s = P['s']
+    return (px + (x - px) * s, py + P['dy'] * SS + (y - py) * s - Y0)
+ID = np.zeros((Hd - Y0, Wd, 3), np.uint8); ID2 = np.zeros_like(ID)
+for seite in ('L', 'R'):
+    a = np.asarray(skal(idI, seite, Image.NEAREST)); b = np.asarray(skal(id2I, seite, Image.NEAREST))
+    m = a.sum(2) > 0; ID[m] = a[m]; ID2[m] = b[m]
+def _box(a, r, ax):
+    if r < 1: return a
+    c = np.cumsum(np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in range(a.ndim)], mode='edge'), axis=ax, dtype=np.float64)
+    n = a.shape[ax]; return ((np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), axis=ax) - np.take(c, np.arange(n), axis=ax)) / (2 * r + 1)).astype(np.float32)
+def blur(x, sig):
+    r = max(int(round((np.sqrt(4 * sig * sig + 1) - 1) / 2)), 0); a = x.astype(np.float32)
+    for _ in range(3): a = _box(_box(a, r, 0), r, 1)
+    return a
+def ss_(a, b, x): u = np.clip((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
+def rl(x, dx, dy): return np.roll(np.roll(x, dy, 0), dx, 1)
+def scheibe(r): return [(dx, dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if (dx or dy) and dx * dx + dy * dy <= r * r]
+if P['glatt'] > 0:   # Vieleck-Silhouette des Modells runden: Maske weichzeichnen, neu schwellen, neue Randpixel vom Nachbarn füllen
+    m0 = ID.sum(2) > 0; ms = blur(m0.astype(np.float32), P['glatt'] * SS) > 0.5; voll = m0.copy()
+    for _ in range(int(3 * P['glatt'] * SS)):
+        offen = ms & ~voll
+        if not offen.any(): break
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            src = rl(voll, dx, dy) & offen & ~voll
+            for arr in (ID, ID2): arr[src] = rl(arr, dx, dy)[src]
+            voll |= src
+    weg = ~(ms & voll); ID[weg] = 0; ID2[weg] = 0
+code = ID[..., 0].astype(int); licht = ID[..., 1] / 255.0; tiefe = ID[..., 2] / 255.0
+fres = ID2[..., 0] / 255.0; army = ID2[..., 1] / 255.0; V = ID2[..., 2].astype(np.float32)
+maske = ID.sum(2) > 0; H, W = maske.shape
+gueltig = np.isin(code, [2, 18, 22, 26, 38, 42, 46, 54, 58, 62, 70, 74, 78, 86, 90, 94])
+finger = np.where(gueltig, (code - 2) // 16, -1)
+arm = maske & (code == 0)
+links = np.zeros((H, W), bool); links[:, :W // 2] = True
+# Abstand zur Silhouette innen (wiederholtes Erodieren)
+e = Image.fromarray(maske.astype(np.uint8) * 255); dist = np.zeros((H, W), np.float32); N = P['saum'] + P['rim']
+for k in range(N): e = e.filter(ImageFilter.MinFilter(3)); dist += (np.asarray(e) > 0)
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+farbe = np.zeros((H, W, 3), np.float32); kF = np.zeros_like(farbe); sF = np.zeros_like(farbe)
+for seite, sel in (('L', links), ('R', ~links)):
+    wx, wy = kp(seite, 'wrist'); tx, ty = kp(seite, 'middle-finger-tip'); vx, vy = tx - wx, ty - wy
+    t = np.clip(((xx - wx) * vx + (yy - wy) * vy) / (vx * vx + vy * vy), 0, 1)[..., None]
+    c0, c1, c2 = [np.array(c, np.float32) / 255 for c in P['V' + seite]]
+    g = np.where(t < 0.55, c0 + (c1 - c0) * (t / 0.55), c1 + (c2 - c1) * ((t - 0.55) / 0.45))
+    if 'Q' + seite in P:   # Querverlauf außen (Kleinfinger) nach innen (Daumen), zur Spitze heller
+        ax_, ay_ = kp(seite, 'pinky-finger-phalanx-proximal'); bx_, by_ = kp(seite, 'index-finger-phalanx-proximal'); ux, uy = bx_ - ax_, by_ - ay_
+        q = np.clip(((xx - ax_) * ux + (yy - ay_) * uy) / (ux * ux + uy * uy) * P['qs'] + P['q0'], 0, 1)[..., None]
+        co, ci = [np.array(c, np.float32) / 255 for c in P['Q' + seite]]
+        g = co + (ci - co) * q; g = g + (1 - g) * P['spw'] * t ** 2
+    farbe[sel] = g[sel]; kF[sel] = np.array(P['E' + seite], np.float32) / 255; sF[sel] = np.array(P['S' + seite], np.float32) / 255
+# Licht in weichen Stufen
+ls = np.where(maske, blur(np.where(maske, licht, 0.5), 2.5 * SS), 0.5)
+ls = np.where(arm, np.maximum(ls, P['armlicht']), ls)
+if P['army']:   # unterhalb des Handgelenks keine dunklen Bögen, wo sich Handrand und Unterarm überdecken
+    for seite, sel in (('L', links), ('R', ~links)):
+        wy_ = kp(seite, 'wrist')[1]; k_ = ss_(wy_ - 70 * SS, wy_ - 20 * SS, yy)
+        ls = np.where(sel & maske, ls + (np.maximum(ls, P['armlicht']) - ls) * k_, ls)
+st, tn = P['stufen'], P['ton']
+stufe = tn[0] + (tn[1] - tn[0]) * ss_(st[0] - 0.04, st[0] + 0.04, ls) + (tn[2] - tn[1]) * ss_(st[1] - 0.04, st[1] + 0.04, ls)
+col = farbe * stufe[..., None]
+# leuchtender Saum innen (Glas) und Kantenlicht aus dem Modell
+innen = np.clip(1 - dist / N, 0, 1) ** 1.3
+fr = blur(np.where(maske, fres, 0), 1.5 * SS)
+w = np.clip(innen * P['kante'] + ss_(P['frb'][0], P['frb'][1], fr) * P['fresnel'], 0, 0.92)
+col = col + (kF - col) * w[..., None]
+col = col + sF * (P['licht'] * ss_(0.66, 0.82, ls))[..., None]
+if P['mitte']:   # innen etwas heller als außen, ohne Weißstich (Farbton bleibt, nur Helligkeit)
+    mb = blur(maske.astype(np.float32), 10 * SS); col = col + (np.minimum(col * 1.3, 1) - col) * (P['mitte'] * ss_(0.55, 0.95, mb) * maske)[..., None]
+# Knöchelglanz
+kg = np.zeros((H, W), np.float32)
+for seite in ('L', 'R'):
+    for f in ('index', 'middle', 'ring', 'pinky'):
+        for nm, r_, k_ in ((f'{f}-finger-phalanx-proximal', 5.0, 1.0), (f'{f}-finger-phalanx-intermediate', 3.5, 0.6)):
+            x, y = kp(seite, nm); r = r_ * SS * P['s']
+            kg += k_ * np.exp(-(((xx - x) / (r * 1.4)) ** 2 + ((yy - (y - 1.5 * SS)) / r) ** 2))
+kg = np.clip(kg, 0, 1) * maske
+col = col + (sF - col) * (kg * P['knoechel'])[..., None]
+# Fingertrennung: Tiefensprung oder Nachbarfinger
+hinten = np.zeros((H, W), np.float32); vorn = np.zeros_like(hinten); kontakt = np.zeros_like(hinten)
+r1 = P['linie'][0]
+for dx, dy in scheibe(r1):
+    f2 = rl(finger, dx, dy); t2 = rl(tiefe, dx, dy); w_ = 1 - (dx * dx + dy * dy) ** 0.5 / (r1 + 1)
+    beide = (finger >= 0) & (f2 >= 0); sprung = beide & (np.abs(t2 - tiefe) > 0.012)
+    hinten = np.maximum(hinten, np.where(sprung & (t2 < tiefe), w_, 0)); vorn = np.maximum(vorn, np.where(sprung & (t2 > tiefe), w_, 0))
+    nb = beide & ~sprung & (f2 != finger) & (finger >= 1) & (f2 >= 1)
+    kontakt = np.maximum(kontakt, np.where(nb, w_, 0))
+hinten = blur(hinten, 0.7 * SS); vorn = blur(vorn, 0.6 * SS); kontakt = blur(kontakt, 1.4 * SS)
+col = col * (1 - P['linie'][1] * hinten - P['kontakt'] * kontakt)[..., None]
+col = col + (kF * 1.1 - col) * (0.75 * vorn)[..., None]
+# Gelenkfalten: glatte Linie, wo die stetige Gliedkennung die Mitte zwischen zwei Gliedern kreuzt
+M1 = np.where(finger >= 2, 16 * finger + 8, np.where(finger == 1, 24, -1)).astype(np.float32)
+M2 = np.where(finger >= 2, 16 * finger + 12, -1).astype(np.float32)
+falte = np.zeros((H, W), np.float32)
+for M in (M1, M2):
+    sg = np.sign(V - M)
+    for dx, dy in scheibe(2):
+        x2 = (rl(sg, dx, dy) != sg) & (rl(finger, dx, dy) == finger) & (M >= 0)
+        falte = np.maximum(falte, x2 * (1 - (dx * dx + dy * dy) ** 0.5 / 3))
+falte = blur(falte, 0.8 * SS)
+col = col * (1 - P['falte'] * np.clip(falte * 1.5, 0, 1))[..., None]
+# fester heller Randstrich innen an der Silhouette (etwa 2,3 px auf 1080)
+rimw = np.clip((P['rim'] - dist) / 2.0, 0, 1) * maske
+col = col + (sF - col) * (rimw * 0.95)[..., None]
+col = np.clip(col, 0, 1)
+# Deckkraft: innen leicht durchscheinend, Unterarm blendet aus
+armfade = 1 - ss_(P['armf'][0], P['armf'][1], army)
+if P['army']:   # Ausblenden nach Bildzeile statt Unterarmkoordinate (keine Sprünge, wo sich die Unterarmröhre überdeckt)
+    armfade = np.zeros((H, W), np.float32)
+    for seite, sel in (('L', links), ('R', ~links)):
+        wy_ = kp(seite, 'wrist')[1]; armfade[sel] = (1 - ss_(wy_ + P['army'][0] * SS, wy_ + P['army'][1] * SS, yy))[sel]
+alpha = np.where(maske, P['alpha'] + (1 - P['alpha']) * innen, 0) * np.where(arm | bool(P['army']), armfade, 1)
+# Hintergrund mit Schein unter der Hand
+B = np.asarray(bg.crop((0, Y0, Wd, Hd))).astype(np.float32) / 255
+mfa = np.where(maske, np.where(arm | bool(P['army']), armfade, 1), 0).astype(np.float32)
+schein = np.zeros((H, W, 3), np.float32)
+for r, k in zip(P['glow'], P['glowk']):
+    g = blur(mfa, r * SS)
+    schein += (g * k)[..., None] * np.where(links[..., None], np.array(P['GL'], np.float32), np.array(P['GR'], np.float32))
+Bg = 1 - (1 - B) * (1 - np.clip(schein, 0, 1))   # Schein nur außerhalb sichtbar; durch die Hand scheint die Klaviatur, nicht der Schein
+unter = np.where((maske & ~arm)[..., None], B, Bg)
+C = unter * (1 - alpha[..., None]) + col * alpha[..., None]
+full = np.asarray(bg).astype(np.float32) / 255; full = full.copy(); full[Y0:] = C
+img = Image.fromarray((np.clip(full, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((Wd // SS, Hd // SS), Image.LANCZOS).convert('RGBA')
+img.alpha_composite(Image.open(f'{pre}_vg.png').convert('RGBA'))
+img.convert('RGB').save(out); print('fertig', out, img.size)

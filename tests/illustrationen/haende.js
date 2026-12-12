@@ -71,17 +71,65 @@ function leuchtWerkstoff(o, arm) {
   return m;
 }
 
+/* Runde 61 (agE, Weg 3): Zeichenvorlage aus dem Modell. art 0: R Gliedkennung, G Licht (0,5 + 0,5 n·l), B Tiefe;
+   art 1: R Kantenlicht (1 - |n.z|), G Lage längs des Unterarms (0 am Handgelenk), B Gliedkennung stetig (für glatte Gelenkfalten) */
+function vorlageWerkstoff(art) {
+  return new THREE.ShaderMaterial({
+    uniforms: { art: { value: art }, lr: { value: new THREE.Vector3(...(UEBER.VL || [-0.25, 0.85, 0.45])).normalize() }, zb: { value: new THREE.Vector2(0.6, 1.3) } },
+    side: THREE.DoubleSide,
+    vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+attribute float seg; flat varying float vSeg; varying float vSegS; varying vec3 vN; varying float vZ; varying float vY;
+void main() {
+  #include <skinbase_vertex>
+  #include <beginnormal_vertex>
+  #include <skinnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  #include <project_vertex>
+  vSeg = seg; vSegS = seg; vN = normalize(transformedNormal); vZ = -mvPosition.z; vY = position.y + 0.5;
+}`,
+    fragmentShader: `flat varying float vSeg; varying float vSegS; varying vec3 vN; varying float vZ; varying float vY; uniform int art; uniform vec3 lr; uniform vec2 zb;
+void main() {
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  float l = 0.5 + 0.5 * dot(n, lr), fr = 1.0 - abs(n.z);
+  if (art == 0) gl_FragColor = vec4(vSeg / 255.0, l, clamp((vZ - zb.x) / (zb.y - zb.x), 0.0, 1.0), 1.0);
+  else gl_FragColor = vec4(fr, vSeg < 1.0 ? clamp(vY, 0.0, 1.0) : 0.0, vSegS / 255.0, 1.0);
+}` });
+}
+
 class Hand {
   constructor(root, mat, armMat) {
     this.root = root; root.matrixAutoUpdate = false; root.matrix.identity(); root.updateMatrixWorld(true);
     this.B = {}; root.traverse((o) => { if (o.isBone) this.B[o.name] = o; if (o.isSkinnedMesh) { this.mesh = o; o.frustumCulled = false; } });
     this.mesh.material = mat;
+    if (UEBER.PASS) this.glieder();
     this.rp = {}; this.rwq = {};
     for (const n in this.B) { this.rp[n] = new THREE.Vector3().setFromMatrixPosition(this.B[n].matrixWorld); this.rwq[n] = this.B[n].getWorldQuaternion(new THREE.Quaternion()); }
     const arm = this.B.wrist.parent;
     this.armInv = arm.matrixWorld.clone().invert();
     this.armQ = new THREE.Quaternion().setFromRotationMatrix(arm.matrixWorld).invert();
     this.unterarm(armMat || mat);
+  }
+  /* Runde 61 (agE, Weg 3): Gliedkennung je Ecke für die Zeichenvorlage: 16 * Finger + 4 * Glied + 2
+     (Finger 0 Handrücken mit Mittelhand, 1 Daumen, 2 Zeige- bis 5 kleiner Finger; Glied 0 bis 3), Unterarm 0 */
+  glieder() {
+    const g = this.mesh.geometry; if (g.attributes.seg) return;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = this.mesh.skeleton.bones, F = ['thumb', ...FINGER];
+    const code = (nm) => {
+      const k = F.findIndex((x) => nm.startsWith(x)); let f = 0, gl = 0;
+      if (k === 0) { f = 1; gl = nm.includes('metacarpal') ? 0 : nm.includes('proximal') ? 1 : 2; }
+      else if (k > 0 && !nm.includes('metacarpal')) { f = k + 1; gl = nm.includes('proximal') ? 1 : nm.includes('intermediate') ? 2 : 3; }
+      return 16 * f + 4 * gl + 2;
+    };
+    const a = new Float32Array(si.count);
+    for (let i = 0; i < si.count; i++) {
+      const w = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)], b = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)];
+      let j = 0; for (let q = 1; q < 4; q++) if (w[q] > w[j]) j = q;
+      a[i] = code(bones[b[j]].name);
+    }
+    g.setAttribute('seg', new THREE.BufferAttribute(a, 1));
   }
   /* Unterarm: Röhre, die am Handgelenk anschließt (Modell endet dort offen) */
   unterarm(mat) {
@@ -361,6 +409,19 @@ export async function haende(ebene) {
   const K = EINST.kamera;
   const cam = new THREE.PerspectiveCamera(K.fov, W / H, 0.01, 20);
   cam.position.set(...K.pos); cam.lookAt(...K.ziel);
+  if (UEBER.PASS) {   /* Runde 61 (agE, Weg 3): Hände als Vorlage für den 2D-Neuaufbau ausgeben */
+    cam.updateMatrixWorld(true);
+    const knochen = {};
+    for (const [n, h] of [['L', hL], ['R', hR]]) { knochen[n] = {}; for (const b in h.B) { const v = new THREE.Vector3().setFromMatrixPosition(h.B[b].matrixWorld).project(cam); knochen[n][b] = [+((v.x + 1) / 2 * PW).toFixed(2), +((1 - v.y) / 2 * PH).toFixed(2)]; } }
+    window.__knochen = knochen;
+    if (UEBER.PASS === 'bg') { sr.visible = false; sl.visible = false; }
+    else {
+      for (const h of [hR, hL]) h.root.traverse((o) => { if (o.isMesh) o.layers.enable(1); });
+      scene.background = null; scene.overrideMaterial = vorlageWerkstoff(UEBER.PASS === 'id' ? 0 : 1);
+      cam.layers.set(1); r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(); r.render(scene, cam);
+      return;
+    }
+  }
   if (ROH) { scene.background = new THREE.Color(0x202030); }
   const BL = UEBER.B || [0.4, 0.28];
   nachbearbeitung(ctx3, scene, cam, { staerke: ROH ? 0 : BL[0], radius: BL[1], schwelle: 0.95 });   /* Runde 19: Bloom knapper, die Hände bleiben scharf (vorher 0,55 und 0,4) */
