@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.5.2';
+var VERSION = '6.5.3';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
@@ -2656,7 +2656,7 @@ function perfTestTick(ts) {
     'davon Bühne ' + mean(T0.st).toFixed(2) + ' ms, Hände ' + mean(T0.hd).toFixed(2) + ' ms (Budget 16,67 ms)',
     'Zeichenprobe: ' + T0.probe.toFixed(2) + ' ms (über 4 ms: die Hände zeichnet der Prozessor, darunter der Grafikchip)',
     'Hände: ' + ({ main: 'die Seite zeichnet selbst', trial: 'Rechenstrang wird ausprobiert', worker: 'Rechenstrang nebenher' })[HW.mode] + ', Seite je Hand ' + HW.em.toFixed(1) + ' ms' + (HW.why ? ' (' + HW.why + ')' : ''),
-    'Handzeichnung: ' + (LR.pick === null ? 'Wahl läuft noch (' + (KTHand.lores() ? 'klein' : 'fein') + ')' : (LR.pick ? 'klein gerechnet' : 'fein gerechnet') + ', ' + LR.why) + (LR.slow ? ', Hände abwechselnd' : ''),
+    'Handzeichnung: ' + (LR.pick === null ? 'Wahl läuft noch (' + (KTHand.lores() ? 'klein' : 'fein') + ')' : (LR.pick ? 'klein gerechnet' : 'fein gerechnet') + ', ' + LR.why) + (LR.slow ? ', Hände abwechselnd' : '') + (function () { var f = KTHand.fsp ? KTHand.fsp() : null; return f && f.hit + f.neu > 0 ? ', Finger-Bausteine ' + Math.round(100 * f.hit / (f.hit + f.neu)) + ' % wiederverwendet (' + f.len + ' gespeichert, ' + f.mb + ' MB)' : ''; })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
   $('perftxt').textContent = lines.join('\n'); $('perfres').style.display = 'block';
