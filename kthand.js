@@ -448,7 +448,7 @@ function drawRef0(c, M, N, pose, O) {
   M.fillStyle = rb; M.fillRect(60, 150, 400, 360);
   /* Runde 55 (Prüfer: Handrücken-Mitte zu dunkel und zu satt): zweites weiches Licht von oben auf die untere Mitte des Handrückens, warm und wenig satt */
   /* Runde 56 (Prüferkasten Handrücken-Mitte nach Runde 55 noch L 115 bis 126 gegen Ziel etwa 140): dieses Licht breiter und kräftiger, noch weniger satt; Ränder, Mulden und Fugen bleiben dunkel */
-  var rb2 = M.createRadialGradient(262 + Ls * 10, 405, 4, 262, 408, 108), rl2 = mixc(P.light, [234, 208, 190], 0.45); rb2.addColorStop(0, rgbi(rl2, 0.5)); rb2.addColorStop(0.55, rgbi(rl2, 0.24)); rb2.addColorStop(1, rgbi(P.light, 0));
+  var rb2 = M.createRadialGradient(262 + Ls * 10, 405, 4, 262, 408, 108), rl2 = mixc(P.light, [234, 208, 190], 0.45); rb2.addColorStop(0, rgbi(rl2, 0.7)); rb2.addColorStop(0.55, rgbi(rl2, 0.36));   /* Runde 57b (Koordinator: Fläche im Prüferkasten L 128 bis 146, Ziel 145 bis 150): Licht von oben kräftiger, wenig satt, Knöchel und Finger bleiben */ rb2.addColorStop(1, rgbi(P.light, 0));
   M.fillStyle = rb2; M.fillRect(130, 290, 270, 220);
   /* Runde 32: zweite Toon-Stufe wie im Referenzbild Thema 5: harte Schattenfläche auf der Gegenseite des Handrückens, Kante schräg vom Mittelknöchel zum Handgelenk; dazu angedeutete Sehnen */
   var sdx = -Ls;
@@ -487,6 +487,8 @@ function drawRef0(c, M, N, pose, O) {
   var blg = null; if (hcl >= 0 && (hcl <= 55 || hcl >= 285)) { var bcl = mixc(O.col, [190, 50, 30], 0.4); blg = M.createLinearGradient(0, 300, 0, 470); blg.addColorStop(0, rgbi(bcl, 0)); blg.addColorStop(1, rgbi(bcl, 0.08));   /* Runde 52: Rücklicht tiefer und röter (Referenz 3 unten rotbraun); Runde 56: schwächer, die untere Handrücken-Mitte (Prüferkasten) bleibt heller */ M.fillStyle = blg; M.fillRect(-100, 300, 700, 260); }
   /* Runde 54 (Prüfer: Hände flach; Auftrag weiche Schattierung zum Handgelenk): der Handrücken fällt unten zum Gelenk hin ab */
   var wsg = M.createLinearGradient(0, 385, 0, 478); wsg.addColorStop(0, rgbi(dkc, 0)); wsg.addColorStop(1, rgbi(dkc, 0.07));   /* Runde 55: leichter, Handrücken-Mitte heller; Runde 56: noch einmal halbiert */ M.fillStyle = wsg; M.fillRect(-100, 385, 700, 120);
+  /* Runde 57b: dasselbe Licht von oben noch einmal schwach über dem Kernschatten, nur auf der unteren Handrücken-Mitte (Fläche Richtung L 145 bis 150); Finger, Gelenke und Knöchel liegen außerhalb */
+  var rb3 = M.createRadialGradient(262, 412, 4, 262, 412, 92); rb3.addColorStop(0, rgbi(rl2, 0.26)); rb3.addColorStop(0.6, rgbi(rl2, 0.12)); rb3.addColorStop(1, rgbi(rl2, 0)); M.fillStyle = rb3; M.fillRect(160, 310, 210, 200);
   /* Runde 49: Glanzfläche auf der Lichtseite des Handrückens entlang der Mittelhandknochen (Spielhand-Referenz rechts: helle Zone neben der Daumenseite, links an der Kleinfingerseite); rechts kräftiger, dort deckt der Daumen die Handkante und die Lichtkante fehlt auf dem Handrücken */
   M.save(); M.translate(262 + Ls * 58, 335); M.rotate(Ls * 0.12); M.scale(1, 2.6);
   var glz = M.createRadialGradient(0, 0, 1, 0, 0, 34); var gw = mixc(hi, [255, 255, 250], 0.35), ga = Ls < 0 ? (blg ? 1 : 0.92) : 0.7;   /* Runde 50: rechts 0,85 (vorher 0,75); Runde 51: rechts 0,92, mit farbigem Bodenlicht 1, links 0,7 (Teich rechts sonst über 100), damit das Volumen bei dunkleren Mitteltönen bleibt */ glz.addColorStop(0, rgbi(gw, ga)); glz.addColorStop(0.55, rgbi(gw, ga * 0.4)); glz.addColorStop(1, rgbi(gw, 0));
