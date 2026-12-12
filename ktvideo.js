@@ -1,4 +1,4 @@
-/* Klavier Trainer: Noten direkt aus Falling-Notes-Videos lesen (Synthesia / Gabriel-Piano-Stil).
+/* Klavier Trainer: Noten direkt aus Falling-Notes-Videos lesen (Synthesia-Stil).
    Läuft im Browser (Bilder aus einem <video>) und in Node (Bilder aus ffmpeg) mit demselben Code. */
 (function (G) {
   'use strict';
