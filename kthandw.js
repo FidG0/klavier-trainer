@@ -7,6 +7,7 @@ function cv(k, w, h) { var c = C[k]; if (!c || c.canvas.width !== w || c.canvas.
 onmessage = function (e) {
   var q = e.data;
   try {
+    if (q.lores != null) KTHand.lores(q.lores);   /* 6.5.2: dieselbe Rechenart wie auf der Seite */
     var t0 = performance.now(), A = cv('A', q.w, q.h), B = cv('B', q.w, q.h), L = cv('L', q.w, q.h);
     if (!A || !B || !L) throw new Error('keine 2D-Fläche');
     A.setTransform(1, 0, 0, 1, 0, 0); A.globalCompositeOperation = 'source-over'; A.globalAlpha = 1; A.clearRect(0, 0, q.w, q.h);
