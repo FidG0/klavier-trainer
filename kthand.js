@@ -458,8 +458,8 @@ function drawRef0(c, M, N, pose, O) {
     var Kt = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), Wb = [262 + (Kt[0] - 262) * 0.45, 400], Km = [Kt[0] + (Wb[0] - Kt[0]) * 0.18, Kt[1] + (Wb[1] - Kt[1]) * 0.18];
     var sg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); sg.addColorStop(0, rgbi(P.shade, 0.15)); sg.addColorStop(1, rgbi(P.shade, 0));   /* Runde 40 (Prüfer r46: Sehnen lesen sich wie durchscheinende zweite Finger): halb so stark */
     M.strokeStyle = sg; M.lineWidth = 5; M.beginPath(); M.moveTo(Km[0] - sdx * 3, Km[1]); M.lineTo(Wb[0] - sdx * 3, Wb[1]); M.stroke();
-    var lg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); lg.addColorStop(0, rgbi(P.light, 0.09)); lg.addColorStop(1, rgbi(P.light, 0));
-    M.strokeStyle = lg; M.lineWidth = 11;   /* Runde 55 (Prüfer: dünne weiße Striche wie Kratzer): Sehnenlicht breit und weich */ M.beginPath(); M.moveTo(Km[0] + Ls * 5, Km[1]); M.lineTo(Wb[0] + Ls * 5, Wb[1]); M.stroke();
+    var lg = M.createLinearGradient(Km[0], Km[1], Wb[0], Wb[1]); lg.addColorStop(0, rgbi(P.light, 0.13)); lg.addColorStop(1, rgbi(P.light, 0));
+    M.strokeStyle = lg; M.lineWidth = 8;   /* Runde 57: Sehnen als schmalere, klarere Grate zwischen den Tälern */   /* Runde 55 (Prüfer: dünne weiße Striche wie Kratzer): Sehnenlicht breit und weich */ M.beginPath(); M.moveTo(Km[0] + Ls * 5, Km[1]); M.lineTo(Wb[0] + Ls * 5, Wb[1]); M.stroke();
   }
   /* Runde 50 (Prüfer: die harte Schattenkante lief als gerade Linie über Hand und Daumenansatz, Polygonknick): Kernschatten mit gewölbter Grenze wie bei einer runden Mittelhand
      (zur Lichtseite ausgebaucht, oben zum Mittelknöchel und am Gelenk zur Kante zurück), weiche Kante etwa 8 pt. Auf der Hilfsfläche N weichgezeichnet,
@@ -499,13 +499,15 @@ function drawRef0(c, M, N, pose, O) {
     gf.addColorStop(0, rgbi(P.finger, 0)); gf.addColorStop(0.3, rgbi(P.finger, 0.5)); gf.addColorStop(0.72, rgbi(P.finger, 0.45)); gf.addColorStop(1, rgbi(P.tip, 0.8 + 0.2 * pr));
     M.fillStyle = gf; M.fillRect(R[0], R[1], R[2], R[3]);
     var sl = Ls;   /* nrm zeigt zur Kleinfingerseite (+x im Foto), Ls ebenso */
-    var e0 = b.at(0.5, sl * wm * 0.62), e1 = b.at(0.5, -sl * wm * 0.62), cy = M.createLinearGradient(e0[0], e0[1], e1[0], e1[1]);
     /* Runde 54 (Prüfer: Hände wie flache Aufkleber; Referenz 3 und 5: heller Grat entlang jedes Fingers, dunkle Flanken): Zylinder mit Grat etwas zur Lichtseite, beide Flanken dunkler.
        Ersetzt den Glanz an der Lichtkante der Runden 49 und 53 */
     /* Runde 55 (Prüfer: die Fingergrate sind dünne weiße Striche, wirken wie Kratzer; Vorschlag Grat 3 bis 4 pt breit und weich): breite weiche Glanzbahn über etwa ein Drittel
        der Fingerbreite, warm getönt (Licht- und Glanzton gemischt), Flanken wie in Runde 54 */
     var rdg = mixc(P.light, hi, 0.45);
-    cy.addColorStop(0, rgbi(P.shade, 0.3)); cy.addColorStop(0.2, rgbi(rdg, 0)); cy.addColorStop(0.42, rgbi(rdg, 0.52)); cy.addColorStop(0.62, rgbi(rdg, 0)); cy.addColorStop(0.8, rgbi(P.shade, 0.18)); cy.addColorStop(1, rgbi(P.shade, 0.6));
+    /* Runde 57 (Prüfer 56: die breiten Lichtbahnen auf den Fingern wirken verwischt; Auftrag Glanzkante 2 bis 3 pt, weich, aber klar begrenzt, dazu dunklere Flanke): schmale Glanzkante
+       statt der breiten Bahn aus Runde 55, Farbton wie Runde 55 (warm, nicht weiß); ersetzt den Querverlauf der Runden 54 und 55.
+       Die Glanzkante als Strich entlang der Fingerachse (etwas zur Lichtseite): beginnt weich über dem Knöchel, läuft nicht als Streifen in den Handrücken */
+    var rgA = b.at(0.1, sl * wm * 0.24), rgB = b.at(0.93, sl * wm * 0.2), rgl = function (a) { var g = M.createLinearGradient(rgA[0], rgA[1], rgB[0], rgB[1]); g.addColorStop(0, rgbi(rdg, 0)); g.addColorStop(0.16, rgbi(rdg, a)); g.addColorStop(0.85, rgbi(rdg, a * 0.9)); g.addColorStop(1, rgbi(rdg, 0)); return g; };
     if (i === 0) {   /* Runde 50: Daumen rund über zwei weiche Ellipsen (Licht- und eigene kleine Schattenseite) statt des Zylinderverlaufs; der endete an der inneren Daumengrenze im Handrücken mit harter Kante */
       var tan = Math.atan2(b.u[1], b.u[0]);
       [[sl * wm * 0.34, hi, 0.5], [-sl * wm * 0.4, dk, 0.62]].forEach(function (e) {
@@ -513,13 +515,36 @@ function drawRef0(c, M, N, pose, O) {
         var tsg = M.createRadialGradient(0, 0, 1, 0, 0, 30); tsg.addColorStop(0, rgbi(e[1], e[2])); tsg.addColorStop(0.6, rgbi(e[1], e[2] * 0.6)); tsg.addColorStop(1, rgbi(e[1], 0));
         M.fillStyle = tsg; M.fillRect(-32, -32, 64, 64); M.restore();
       });
-    } else { M.fillStyle = cy; M.fillRect(R[0], R[1], R[2], R[3]); }
+    } else {
+      /* Flanken nicht mehr als Querverlauf über das ganze Fingerrechteck (der endete unter dem Knöchel als heller Kasten im Handrücken), sondern als Striche an den Fingerkanten,
+         die über dem Knöchel weich einsetzen: Schattenflanke in vier Lagen (dunkel zur Kante), Lichtseite schwach */
+      var flk = function (side, col, a, n) { var fA = b.at(0.02, side * wm * 0.5), fB = b.at(0.98, side * wm * 0.42), fg = M.createLinearGradient(fA[0], fA[1], fB[0], fB[1]);
+        fg.addColorStop(0, rgbi(col, 0)); fg.addColorStop(0.16, rgbi(col, a)); fg.addColorStop(1, rgbi(col, a)); M.strokeStyle = fg; M.lineCap = 'butt';
+        for (var q = 0; q < n; q++) { M.lineWidth = wm * (0.62 - q * 0.13); M.beginPath(); M.moveTo(fA[0], fA[1]); M.lineTo(fB[0], fB[1]); M.stroke(); } };
+      flk(-sl, P.shade, 0.17, 4); flk(sl, P.shade, 0.1, 2);
+      M.lineCap = 'round'; M.strokeStyle = rgl(0.3); M.lineWidth = wm * 0.26; M.beginPath(); M.moveTo(rgA[0], rgA[1]); M.lineTo(rgB[0], rgB[1]); M.stroke();   /* weicher Hof */
+      M.strokeStyle = rgl(0.62); M.lineWidth = wm * 0.13; M.beginPath(); M.moveTo(rgA[0], rgA[1]); M.lineTo(rgB[0], rgB[1]); M.stroke();   /* klare Kante, etwa 2 bis 3 pt */
+      /* Runde 57 (Prüfer 56: Hände flach, ohne Knöchel; Auftrag Knöchel als kleine helle Kuppen mit Schatten darunter, auch an den Mittelgelenken): Mittelgelenk deutlich, Endgelenk schwächer;
+         Licht von oben: die zur Kuppe gewandte Hälfte hell, darunter (zur Hand hin) ein weicher Schatten */
+      [[b.f.pip, 1], [b.f.dip, 0.55]].forEach(function (jt) {
+        var jc = b.at(jt[0], sl * wm * 0.06), jr = wm * 0.5;
+        M.save(); M.translate(jc[0], jc[1]); M.rotate(Math.atan2(b.u[1], b.u[0]));
+        M.save(); M.translate(-jr * 0.42, 0); M.scale(0.5, 1); var js = M.createRadialGradient(0, 0, 0.5, 0, 0, jr * 0.95);
+        js.addColorStop(0, rgbi(dk, 0.34 * jt[1])); js.addColorStop(0.6, rgbi(dk, 0.16 * jt[1])); js.addColorStop(1, rgbi(dk, 0)); M.fillStyle = js; M.fillRect(-jr, -jr, jr * 2, jr * 2); M.restore();
+        M.save(); M.translate(jr * 0.12, sl * jr * 0.12); M.scale(0.55, 1); var jl = M.createRadialGradient(0, 0, 0.5, 0, 0, jr * 0.8);
+        jl.addColorStop(0, rgbi(hi, 0.5 * jt[1])); jl.addColorStop(0.55, rgbi(hi, 0.3 * jt[1])); jl.addColorStop(1, rgbi(hi, 0)); M.fillStyle = jl; M.fillRect(-jr, -jr, jr * 2, jr * 2); M.restore();
+        M.restore();
+      });
+    }
     M.restore();
   }
   /* Knöchel: angedeutete helle Kuppen (die dunklen Fugen zwischen den Fingern entstehen beim Übereinanderlegen, Schritt 6) */
   for (i = 1; i < 5; i++) {
     var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.62, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
-    kg.addColorStop(0, rgbi(P.light, 0.55));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(1, rgbi(P.light, 0)); M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+    kg.addColorStop(0, rgbi(P.light, 0.6));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(0.55, rgbi(P.light, 0.4)); kg.addColorStop(1, rgbi(P.light, 0));   /* Runde 57: Kuppe klarer begrenzt */ M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
+    /* Runde 57 (Prüfer 56: keine Knöchel; Auftrag Knöchel als helle Kuppen mit Schatten darunter): weicher Schattenbogen unter jedem Knöchel, zum Handgelenk hin */
+    M.save(); M.translate(K[0] - bs[i].u[0] * r * 0.8, K[1] - bs[i].u[1] * r * 0.8); M.rotate(Math.atan2(bs[i].u[1], bs[i].u[0])); M.scale(0.45, 1);
+    var ksh = M.createRadialGradient(0, 0, 0.5, 0, 0, r * 0.95); ksh.addColorStop(0, rgbi(dkc, 0.3)); ksh.addColorStop(0.6, rgbi(dkc, 0.14)); ksh.addColorStop(1, rgbi(dkc, 0)); M.fillStyle = ksh; M.fillRect(-r, -r, r * 2, r * 2); M.restore();
     var kx2 = K[0] + Ls * r * 0.25, ky2 = K[1] - 5, kc = M.createRadialGradient(kx2, ky2, 0.5, kx2, ky2, r * 0.55); kc.addColorStop(0, rgbi(hi, 0.92)); kc.addColorStop(0.5, rgbi(hi, 0.35)); kc.addColorStop(1, rgbi(hi, 0));   /* Runde 53 (Prüfer: Hände flach): Knöchelglanz klarer */   /* Runde 49: kleiner Glanzpunkt auf jedem Knöchel zur Lichtseite */
     M.fillStyle = kc; M.fillRect(kx2 - r, ky2 - r, r * 2, r * 2);
   }
@@ -529,6 +554,10 @@ function drawRef0(c, M, N, pose, O) {
     M.save(); M.translate((Ka[0] + Kb[0]) / 2, (Ka[1] + Kb[1]) / 2 + kd * 0.45); M.scale(1, 2.2);
     var kgr = M.createRadialGradient(0, 0, 0.5, 0, 0, kd * 0.42); kgr.addColorStop(0, rgbi(dkc, 0.3)); kgr.addColorStop(1, rgbi(dkc, 0));
     M.fillStyle = kgr; M.fillRect(-kd, -kd, kd * 2, kd * 2); M.restore();
+    /* Runde 57 (Auftrag: Sehnen- und Mittelhandtäler leicht dunkler): flaches Tal zwischen zwei Mittelhandknochen, vom Knöchelspalt zum Handgelenk auslaufend */
+    var Vm = [(Ka[0] + Kb[0]) / 2, (Ka[1] + Kb[1]) / 2 + kd * 0.5], Vw = [262 + (Vm[0] - 262) * 0.5, 405], vg = M.createLinearGradient(Vm[0], Vm[1], Vw[0], Vw[1]);
+    vg.addColorStop(0, rgbi(dkc, 0.2)); vg.addColorStop(0.6, rgbi(dkc, 0.1)); vg.addColorStop(1, rgbi(dkc, 0));
+    M.strokeStyle = vg; M.lineWidth = kd * 0.34; M.lineCap = 'round'; M.beginPath(); M.moveTo(Vm[0], Vm[1]); M.lineTo(Vw[0], Vw[1]); M.stroke();
   }
   /* Runde 47 (Prüfer r53: Hände ohne Volumen, keine Schatten in den Fingerzwischenräumen, Referenz Thema 3 #472114; keine Lichter auf den Kuppen): weiche dunkle Mulde im Winkel zwischen zwei Fingern und ein kleines Glanzlicht auf jeder Kuppe zur Lichtseite */
   for (i = 1; i < 4; i++) {
