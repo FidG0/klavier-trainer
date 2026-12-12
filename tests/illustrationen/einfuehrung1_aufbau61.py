@@ -12,12 +12,14 @@
 # einfuehrung1_runde61b_pose.json (60a mit gebeugtem Zeigefinger), 2D-Einstellungen einfuehrung1_runde61b.json.
 # Runde 61c: Einstellungen je Hand möglich (Name mit L oder R, z. B. heissR, hglR, hbahnR, hlaengeR, hdaumenR, kanteR, fresnelR, randkR);
 # einfuehrung1_runde61c.json: linke Hand wie 61b, rechte Hand fester und satter blau mit kurzem weichem Glanz statt Röhren.
+# Runde 58: Kernzone (kern, KC, kernb, kerns je Hand), Daumen ohne Fuge zum Ballen (dfuge), Daumenglanz nur zur Kuppe (hdlaenge).
+# Vorlagen aus einfuehrung1_runde58_pose.json (Finger verjüngt mit Gelenkeinschnürung und Daumenballen über VJ, Finger gefächert).
 import sys, json, numpy as np
 from PIL import Image, ImageFilter
 pre, out = sys.argv[1], sys.argv[2]
 P = dict(s=1.25, dy=0.0, rim=7, saum=18, glow=[8, 28], glowk=[0.85, 0.5], stufen=[0.42, 0.62], ton=[0.5, 0.72, 0.92],
          alpha=0.88, kante=0.7, fresnel=0.4, frb=[0.25, 0.85], licht=0.25, knoechel=0.6, linie=[5, 0.8], kontakt=0.45, falte=0.4, armf=[0.0, 0.3], qs=0.7, q0=0.15, spw=0.0, glatt=0.0, armlicht=0.0, army=None, mitte=0.0, heiss=0.0, hfr=[0.35, 0.75], hl=[0.5, 0.7], hk=0.8, hb=1.2, HL1=(255, 240, 185), HL2=(255, 205, 230), HR=(200, 245, 255),
-         saumglow=None, SG1=(1.0, 0.45, 0.08), SG2=(1.0, 0.2, 0.55), SGR=(0.15, 0.4, 1.0), unterweich=False, hrand=0.5, hbahn=[3.5, 5.0], hgl=[1.0, 0.85, 0.7], hkante=None, hvorn=0.0, hluecke=[2, 8], sluecke=0.0, hdaumen=1, hlaenge=1.0, randk=0.95,
+         saumglow=None, SG1=(1.0, 0.45, 0.08), SG2=(1.0, 0.2, 0.55), SGR=(0.15, 0.4, 1.0), unterweich=False, hrand=0.5, hbahn=[3.5, 5.0], hgl=[1.0, 0.85, 0.7], hkante=None, hvorn=0.0, hluecke=[2, 8], sluecke=0.0, hdaumen=1, hlaenge=1.0, randk=0.95, dfuge=0.0, hdlaenge=1.0, kern=0.0, kernb=5.0, kerns=[0.8, 0.99], KC=(255, 200, 150),
          VL=[(255, 110, 25), (235, 40, 50), (255, 70, 120)], VR=[(25, 50, 225), (40, 110, 255), (70, 200, 255)],
          EL=(255, 190, 80), ER=(80, 220, 255), SL=(255, 242, 196), SR=(200, 250, 255), GL=(1.0, 0.42, 0.15), GR=(0.2, 0.45, 1.0))
 if len(sys.argv) > 3: P.update(json.load(open(sys.argv[3])))
@@ -101,6 +103,11 @@ seiteW = lambda n: np.where(links, ps(n, 'L'), ps(n, 'R')).astype(np.float32)
 w = np.clip(innen * seiteW('kante') + ss_(P['frb'][0], P['frb'][1], fr) * seiteW('fresnel'), 0, 0.92)
 col = col + (kF - col) * w[..., None]
 col = col + sF * (P['licht'] * ss_(0.66, 0.82, ls))[..., None]
+if ps('kern', 'L') or ps('kern', 'R'):   # Runde 58: hellere Kernzone in Handrücken und Fingermitten (weit weg vom Rand), Fläche bleibt satt
+    mk = blur(maske.astype(np.float32), P['kernb'] * SS)
+    kc = np.where(links[..., None], np.array(ps('KC', 'L'), np.float32), np.array(ps('KC', 'R'), np.float32)) / 255
+    kw = np.where(links, ps('kern', 'L'), ps('kern', 'R')) * ss_(P['kerns'][0], P['kerns'][1], mk) * (0.6 + 0.4 * ss_(0.5, 0.9, ls)) * maske
+    col = col + (kc - col) * kw[..., None]; del mk, kw
 if P['mitte']:   # innen etwas heller als außen, ohne Weißstich (Farbton bleibt, nur Helligkeit)
     mb = blur(maske.astype(np.float32), 10 * SS); col = col + (np.minimum(col * 1.3, 1) - col) * (P['mitte'] * ss_(0.55, 0.95, mb) * maske)[..., None]
 # Knöchelglanz
@@ -118,7 +125,8 @@ r1 = P['linie'][0]
 for dx, dy in scheibe(r1):
     f2 = rl(finger, dx, dy); t2 = rl(tiefe, dx, dy); w_ = 1 - (dx * dx + dy * dy) ** 0.5 / (r1 + 1)
     beide = (finger >= 0) & (f2 >= 0); sprung = beide & (np.abs(t2 - tiefe) > 0.012)
-    hinten = np.maximum(hinten, np.where(sprung & (t2 < tiefe), w_, 0)); vorn = np.maximum(vorn, np.where(sprung & (t2 > tiefe), w_, 0))
+    wf_ = w_ * np.where(((finger == 1) & (f2 == 0)) | ((finger == 0) & (f2 == 1)), 1 - P['dfuge'], 1)   # Runde 58: Daumen wächst aus dem Ballen, keine Fuge zur Handfläche
+    hinten = np.maximum(hinten, np.where(sprung & (t2 < tiefe), wf_, 0)); vorn = np.maximum(vorn, np.where(sprung & (t2 > tiefe), wf_, 0))
     nb = beide & ~sprung & (f2 != finger) & (finger >= 1) & (f2 >= 1)
     kontakt = np.maximum(kontakt, np.where(nb, w_, 0))
 hinten = blur(hinten, 0.7 * SS); vorn = blur(vorn, 0.6 * SS); kontakt = blur(kontakt, 1.4 * SS)
@@ -149,6 +157,7 @@ if P['heiss']:   # Runde 61b: weißheiße Lichter innen, auf Oberkanten (streife
                 A_, B_ = pk[si], pk[si + 1]
                 if si == len(pk) - 2: B_ = A_ + (B_ - A_) * 0.75   # vor der Spitze auslaufen
                 B_ = A_ + (B_ - A_) * ps('hlaenge', seite)   # 61c: kürzere Glanzstücke statt durchgehender Röhre
+                if f == 'thumb': A_ = B_ + (A_ - B_) * ps('hdlaenge', seite)   # Runde 58: Daumenglanz nur zur Kuppe hin, keine Röhre über den Ballen
                 x0, x1 = int(max(min(A_[0], B_[0]) - 4 * sig, 0)), int(min(max(A_[0], B_[0]) + 4 * sig, W)); y0, y1 = int(max(min(A_[1], B_[1]) - 4 * sig, 0)), int(min(max(A_[1], B_[1]) + 4 * sig, H))
                 if x1 <= x0 or y1 <= y0: continue
                 px_, py_ = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]; d_ = B_ - A_; L2 = max(float(d_ @ d_), 1.0)

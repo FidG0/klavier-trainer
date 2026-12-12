@@ -110,6 +110,7 @@ class Hand {
     const arm = this.B.wrist.parent;
     this.armInv = arm.matrixWorld.clone().invert();
     this.armQ = new THREE.Quaternion().setFromRotationMatrix(arm.matrixWorld).invert();
+    if (UEBER.VJ) this.verjuengen(UEBER.VJ);
     this.unterarm(armMat || mat);
   }
   /* Runde 61 (agE, Weg 3): Gliedkennung je Ecke für die Zeichenvorlage: 16 * Finger + 4 * Glied + 2
@@ -130,6 +131,44 @@ class Hand {
       a[i] = code(bones[b[j]].name);
     }
     g.setAttribute('seg', new THREE.BufferAttribute(a, 1));
+  }
+  /* Runde 58 (agE): Fingerform in der Ruhelage. VJ = [Spitze, Einschnürung, Breite, Ballen]: Finger verjüngen sich zur Kuppe
+     (Querschnitt bis Faktor Spitze), leichte Einschnürung an zwei Gelenken je Finger (Tiefe Einschnürung, Breite in Metern),
+     Daumen mit breitem Ballen (Mittelhandglied bis Faktor Ballen verdickt). Nur der Abstand zur Fingerachse wird skaliert. */
+  verjuengen(VJ) {
+    const g = this.mesh.geometry; if (g.userData.vj) return; g.userData.vj = true;
+    const [kt, c, w, th] = VJ, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = this.mesh.skeleton.bones;
+    const M = this.mesh.matrixWorld, Mi = M.clone().invert(), v = new THREE.Vector3();
+    const ketten = { thumb: ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'].map((n) => this.rp[n]) };
+    for (const f of FINGER) ketten[f] = [`${f}-finger-phalanx-proximal`, `${f}-finger-phalanx-intermediate`, `${f}-finger-phalanx-distal`, `${f}-finger-tip`].map((n) => this.rp[n]);
+    for (let i = 0; i < pos.count; i++) {
+      const wv = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)], bi = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)];
+      let j = 0; for (let q = 1; q < 4; q++) if (wv[q] > wv[j]) j = q;
+      const nm = bones[bi[j]].name, f = nm.startsWith('thumb') ? 'thumb' : FINGER.find((x) => nm.startsWith(x));
+      if (!f || (f !== 'thumb' && nm.includes('metacarpal'))) continue;
+      const P = ketten[f]; v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      let best = null, s0 = 0; const L = [];
+      for (let k = 0; k < 3; k++) {
+        const d = P[k + 1].clone().sub(P[k]), l = d.length(), t = v.clone().sub(P[k]).dot(d) / (l * l), tc = Math.min(Math.max(t, 0), 1);
+        const ab = v.distanceTo(P[k].clone().addScaledVector(d, tc));
+        if (!best || ab < best.ab) best = { ab, k, t, tc, d, l, s0 };
+        s0 += l; L.push(l);
+      }
+      const t = best.k === 0 && best.t < 0 ? best.t : best.tc;   /* hinter der Spitze ganz mitskalieren: runde Kuppe statt Spitze */
+      const fuss = P[best.k].clone().addScaledVector(best.d, t), s = best.s0 + best.tc * best.l;
+      let k;
+      if (best.k === 0 && best.t < 0) k = 1;
+      else if (f === 'thumb') {
+        if (best.k === 0) k = 1 + (th - 1) * Math.sin(Math.PI * Math.min(best.tc * 1.15, 1));   /* Ballen: Mitte des Mittelhandglieds am dicksten */
+        else k = 1 + (kt - 1) * (s - L[0]) / (L[1] + L[2]);
+        k *= 1 - c * Math.exp(-(((s - L[0] - L[1]) / w) ** 2)) - 0.6 * c * Math.exp(-(((s - L[0]) / w) ** 2));
+      } else {
+        k = 1 + (kt - 1) * s / (L[0] + L[1] + L[2]);
+        k *= 1 - c * Math.exp(-(((s - L[0]) / w) ** 2)) - c * Math.exp(-(((s - L[0] - L[1]) / w) ** 2));
+      }
+      v.sub(fuss).multiplyScalar(k).add(fuss).applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true; g.computeBoundingSphere();
   }
   /* Unterarm: Röhre, die am Handgelenk anschließt (Modell endet dort offen) */
   unterarm(mat) {
