@@ -13,7 +13,7 @@ async def main():
             if await pg.evaluate("!document.getElementById('splash')"): break
             await pg.wait_for_timeout(100)
         await pg.evaluate("(function(){var o=document.getElementById('onb'); if(o&&!o.hidden){localStorage.setItem('kt:onb','1'); o.hidden=true;}})()")
-        await pg.set_input_files('#file','/mnt/user-data/uploads/47382.mp4')
+        await pg.set_input_files('#file','/tmp/kt-beispiel/Beispiel - Praeludium C-Dur (Bach).m4a')
         await pg.wait_for_timeout(600)
         await pg.evaluate("(function(){var s=document.getElementById('isheet'); if(s&&!s.hidden) document.getElementById('igo').click();})()")
         for i in range(160):
