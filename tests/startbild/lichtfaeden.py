@@ -1,4 +1,5 @@
 # Erzeugt start/lichtfaeden.svg (Lichtfäden des Startbilds). Aufruf: python3 tests/startbild/lichtfaeden.py start/lichtfaeden.svg /dev/null 5
+# Runde 56 (Prüfer r61/A4): obere Familien LT, RT, TC als wenige feine Lichtfäden mit Verjüngung, Hof und leisem Rauch (Funktion faeden), weiter gefächert; schleier bleibt ungenutzt im Skript
 # Runde 55b (Rückmeldung: Schleier wirkten wie gleich breite Schläuche): Rauchschleier mit Verjüngung an beiden Enden, wechselnder Breite und Deckkraft, Bruchstellen, nur stellenweise sattem Kern, feinen hellen Kanten und leicht verrauschter Mittellinie (Funktion schleier)
 # Runde 55 (Prüfer r60/A7: oben weiter dünne Drahtfäden, oberes Drittel satt-hell 2,8 gegen 8,3 %): die oberen Familien LT, RT und TC sind jetzt weiche Lichtschleier (breite, stark weichgezeichnete Bahn mit sattem, schmalerem Kern, Funktion schleier), keine Linien mehr
 # Runde 54 (Prüfer: Lichtfäden wie Drahtbündel, oben zu hell, zu wenig satte Farbe): je Familie nur 2 bis 3 breitere, weichere Lichtbahnen statt 6 bis 8 dünner Linien; die oberen Seitenfamilien LT und RT laufen im oberen Achtel aus (Maske m3), Schleier leiser
@@ -26,11 +27,11 @@ def fam(pts, n, fan, wob, rng, side):
     return out
 rng=random.Random(int(sys.argv[3]) if len(sys.argv)>3 else 5)
 L=fam([(170,1520),(96,1280),(104,1040),(170,860),(250,720),(330,630),(390,600)],3,40,16,rng,-1)
-LT=fam([(330,610),(230,520),(150,400),(130,260),(190,120),(300,50)],2,40,18,rng,-1)
+LT=fam([(330,610),(230,520),(150,400),(130,260),(190,120),(300,50)],2,90,16,rng,-1)
 R=fam([(910,1520),(986,1280),(978,1040),(910,860),(830,700),(770,560),(740,470)],3,40,16,rng,1)
-TC=fam([(330,440),(400,330),(500,250),(620,215),(720,150),(770,60),(760,-30)],3,50,24,rng,1)
+TC=fam([(330,440),(400,330),(500,250),(620,215),(720,150),(770,60),(760,-30)],3,100,18,rng,1)
 LO=fam([(110,860),(150,700),(240,560),(360,480),(470,470)],5,36,14,rng,-1)
-RT=fam([(760,470),(850,380),(940,290),(965,170),(910,70),(800,30)],2,40,18,rng,1)
+RT=fam([(760,470),(850,380),(940,290),(965,170),(910,70),(800,30)],2,90,16,rng,1)
 g='''<linearGradient id='a' gradientUnits='userSpaceOnUse' x1='0' y1='1520' x2='0' y2='120'><stop offset='0' stop-color='#FF9A2E'/><stop offset='.28' stop-color='#FF4FA8'/><stop offset='.55' stop-color='#B050FF'/><stop offset='1' stop-color='#7A5CFF'/></linearGradient>
 <linearGradient id='b' gradientUnits='userSpaceOnUse' x1='0' y1='1520' x2='0' y2='60'><stop offset='0' stop-color='#3FA6FF'/><stop offset='.45' stop-color='#4C7BFF'/><stop offset='.8' stop-color='#8A62FF'/><stop offset='1' stop-color='#6E7CFF'/></linearGradient>
 <linearGradient id='c' gradientUnits='userSpaceOnUse' x1='0' y1='430' x2='0' y2='-20'><stop offset='0' stop-color='#9A5CFF'/><stop offset='.45' stop-color='#5A6CFF'/><stop offset='1' stop-color='#3A8CFF'/></linearGradient><linearGradient id='o' gradientUnits='userSpaceOnUse' x1='0' y1='860' x2='0' y2='470'><stop offset='0' stop-color='#FF8A2A'/><stop offset='.5' stop-color='#FF4F9A'/><stop offset='1' stop-color='#B050FF'/></linearGradient>
@@ -42,6 +43,9 @@ g='''<linearGradient id='a' gradientUnits='userSpaceOnUse' x1='0' y1='1520' x2='
 <filter id='h' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='28'/></filter>
 <filter id='v' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='VB'/></filter>
 <filter id='w' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='WB'/></filter>
+<filter id='t' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='FB' result='g'/><feMerge><feMergeNode in='g'/><feMergeNode in='g'/><feMergeNode in='SourceGraphic'/></feMerge></filter>
+<filter id='t2' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='1' result='g'/><feMerge><feMergeNode in='g'/><feMergeNode in='SourceGraphic'/></feMerge></filter>
+<filter id='s2' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='SB'/></filter>
 <filter id='e' x='-30%' y='-30%' width='160%' height='160%'><feGaussianBlur stdDeviation='2' result='g'/><feMerge><feMergeNode in='g'/><feMergeNode in='SourceGraphic'/></feMerge></filter>'''
 HW=64
 KANTEN=0   # Koordinator Runde 54: feine helle Kanten aus, sie wirkten gekritzelt; der Rauch bleibt weich
@@ -87,6 +91,43 @@ def schleier(strs, grad, mask, edge):
         +"<g stroke='url(#%s)' filter='url(#v)'>%s</g>"%(grad,V)
         +"<g stroke='url(#%s)' filter='url(#w)'>%s</g>"%(grad,K)
         +"<g stroke='%s' stroke-linecap='round' filter='url(#e)'>%s</g>"%(edge,Ka)+'</g>')
+FW,FB,HWF,HO,SW,SB,SO,RV2=12,2.2,34,.2,110,30,.05,3
+def faeden(strs, grad, mask, hi):
+    # Runde 56 (Prüfer r61/A4: Schleier als dicke verwischte Würste, Halbwertsbreite 18 bis 27 pt; Zuschnitt: wenige feine helle Lichtfäden von 5 bis 6 pt,
+    # die sich verjüngen und auslaufen, in einem sehr weichen, schwachen Rauch): je Bahn ein feiner Faden (Abschnitte ohne Überlappung, Breite und Helligkeit
+    # folgen Hüllkurve und Rauschen, beide Enden spitz), an hellen Stellen eine noch feinere helle Innenlinie, ein schwacher weicher Hof und ganz leiser Rauch dahinter
+    vr=random.Random(sum(map(ord,grad+mask))*7+11)
+    def nz(fs):
+        a=[(vr.uniform(*f), vr.uniform(0,6.28)) for f in fs]
+        return lambda t: 0.5+0.5*(0.6*math.sin(6.28*a[0][0]*t+a[0][1])+0.4*math.sin(6.28*a[1][0]*t+a[1][1]))
+    seg=lambda a,b: 'M%.0f %.0f L%.0f %.0f'%(a[0],a[1],b[0],b[1])
+    F=''; I=''; Hh=''; S=''
+    for j,(d,w,o) in enumerate(strs):
+        P0=[tuple(map(float,q.split())) for q in d[1:].split(' L')]
+        P=[]
+        for k in range(len(P0)-1):
+            for u in (0,.5): P.append((P0[k][0]+(P0[k+1][0]-P0[k][0])*u,P0[k][1]+(P0[k+1][1]-P0[k][1])*u))
+        P.append(P0[-1])
+        n=len(P)-1; nb=nz([(0.9,1.8),(2.4,4.2)]); nd=nz([(2.0,3.5),(5.0,8.0)])
+        # Fäden unterschiedlich lang: Anfang und Ende je Faden verschoben
+        t0=vr.uniform(0,.18); t1=vr.uniform(.8,1.0); hell=vr.uniform(.85,1.0)
+        Q=[]
+        for k,(x,y) in enumerate(P):
+            a=P[max(k-1,0)]; b=P[min(k+1,n)]; dx,dy=b[0]-a[0],b[1]-a[1]; l=math.hypot(dx,dy) or 1; nx,ny=-dy/l,dx/l
+            off=RV2*(nd(k/n)-0.5)*2; Q.append((x+nx*off,y+ny*off))
+        for k in range(n):
+            t=(k+.5)/n
+            if t<t0 or t>t1: continue
+            u=(t-t0)/(t1-t0); e=math.sin(math.pi*u)**0.7; b_=hell*(0.45+0.55*nb(t))
+            F+="<path d='%s' stroke-width='%.1f' opacity='%.2f'/>"%(seg(Q[k],Q[k+1]),FW*(0.2+0.8*e),min(1,e*b_))
+            if b_>0.62: I+="<path d='%s' stroke-width='%.1f' opacity='%.2f'/>"%(seg(Q[k],Q[k+1]),3.2*(0.3+0.7*e),min(1,e*(b_-0.62)/0.3))
+            Hh+="<path d='%s' stroke-width='%.0f' opacity='%.2f'/>"%(seg(Q[k],Q[k+1]),HWF*(0.4+0.6*e),HO*e*b_)
+            S+="<path d='%s' stroke-width='%.0f' opacity='%.2f'/>"%(seg(Q[k],Q[k+1]),SW*(0.5+0.5*e),SO*e)
+    return ("<g mask='url(#%s)' fill='none' stroke-linecap='butt' stroke-linejoin='round'>"%mask
+        +"<g stroke='url(#%s)' filter='url(#s2)'>%s</g>"%(grad,S)
+        +"<g stroke='url(#%s)' filter='url(#v)'>%s</g>"%(grad,Hh)
+        +"<g stroke='url(#%s)' filter='url(#t)'>%s</g>"%(grad,F)
+        +"<g stroke='%s' filter='url(#t2)'>%s</g>"%(hi,I)+'</g>')
 def grp(strs, grad, mask, haze, k=1.0):
     s="<g mask='url(#%s)'>"%mask
     s+="<g fill='none' stroke='url(#%s)' stroke-linecap='round' filter='url(#h)' opacity='%.2f'>"%(grad,haze)
@@ -94,7 +135,8 @@ def grp(strs, grad, mask, haze, k=1.0):
     s+="</g><g fill='none' stroke='url(#%s)' stroke-linecap='round' filter='url(#f)'>"%grad
     for d,w,o in strs: s+="<path d='%s' stroke-width='%.1f' opacity='%.2f'/>"%(d,w,o*k)
     return s+"</g></g>"
-svg="<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'><defs>"+g+"</defs>"+grp(L,'a','k1',.08)+schleier(LT,'a','k2','#C7A6FF')+grp(R,'b','k1',.08)+schleier(RT,'b','k4','#A8C2FF')+schleier(TC,'c','k3','#AFB6FF')+"</svg>"
+g=g.replace('FB',str(FB)).replace('SB',str(SB))
+svg="<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'><defs>"+g+"</defs>"+grp(L,'a','k1',.08)+faeden(LT,'a','k2','#E9DCFF')+grp(R,'b','k1',.08)+faeden(RT,'b','k4','#DCE8FF')+faeden(TC,'c','k3','#DDE2FF')+"</svg>"
 svg=svg.replace('\n','')
 open(sys.argv[1],'w').write(svg)
 enc=svg.replace('%','%25').replace('#','%23').replace('<','%3C').replace('>','%3E')
