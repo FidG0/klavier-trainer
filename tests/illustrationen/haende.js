@@ -56,6 +56,7 @@ function leuchtWerkstoff(o, arm) {
           float fz = smoothstep(0.11, -0.035, vWP.z);   /* 1 an den Kuppen (zur Klaviatur hin), 0 am Handgelenk */
           vec3 kern = mix(mix(uD, uD2, t), mitte, smoothstep(0.0, 0.45, licht)) * (KB0 + 0.16 * smoothstep(0.35, 1.1, licht)) * mix(${VZ[0].toFixed(3)}, ${VZ[1].toFixed(3)}, fz);   /* Runde 53: dunkel2 = Kernfarbe zur Daumenseite (links Magenta), VZ = Helligkeit Handgelenk/Kuppen */
           kern = max(mix(vec3(dot(kern, vec3(0.3, 0.5, 0.2))), kern, KSAT), 0.0);   /* satter, damit heller nicht milchig wird (die Tonabbildung bleicht helle Töne aus) */   /* Runde 17 (Prüfer r23: Hände jetzt zu dunkel, V 0,61 statt 0,82/0,70; Bild: Finger glühen hell, zum Handgelenk satt dunkel): heller mit Verlauf zu den Fingern */   /* Runde 16 (Prüfer r21: Hände milchig, Sättigung 0,52 statt 0,69): Körper bleibt unter der Schwelle der neutralen Tonabbildung, die alles darüber Richtung Weiß zieht */   /* Runde 15 (Prüfer r20: Handmitte pastell 242/170/159, Referenz 209/67/126 und 74/101/248): innen satte Handfarbe statt aufgehellt */
+          ${UEBER.PL ? 'kern *= mix(' + UEBER.PL[0].toFixed(3) + ', ' + UEBER.PL[1].toFixed(3) + ', smoothstep(0.05, 1.0, licht));' : ''}   /* Runde 60 (agE, Prüfer: Hand flach): plastischer, Licht/Schatten der Szene auf Handrücken und Fingergliedern stärker */
           vec3 rand = mix(uR, vec3(1.0, 0.98, 0.95), pow(fr, 14.0) * ${WW[0].toFixed(3)});
           vec3 c = kern + rand * (pow(fr, RW0) * RK0 + pow(fr, RW1) * RK1);   /* Runde 19 (Prüfer r25: Hände in Einführung 1 etwa 30 % weicher als die Referenz): schmalerer Schein, hellere scharfe Lichtkante */
           vec3 hellF = mix(vec3(1.0, 0.96, 0.9), uR, ${(WW[3] ?? 0).toFixed(3)});   /* Runde 53: Glanz in Randfarbe (links Gold, rechts Cyan) statt weiß, damit hell nicht milchig wird */
@@ -397,7 +398,7 @@ export async function haende(ebene) {
           float yf = smoothstep(unten, unten + 0.08, vUv.y);
           if (z0 > -999.0) {
             vec3 rim = mix(fL, fR, step(0.5, vUv.x));
-            c.rgb *= 1.0 - fk.z * hi * (1.0 - vi) * yf;
+            c.rgb *= max(1.0 - fk.z * hi * (1.0 - vi) * yf, 0.0);   /* Runde 60 (agE): nicht unter 0, sonst kippt die Farbe ins Grüne */
             c.rgb += rim * (fk.x * vi + fk.y * va) * yf;
           }
           gl_FragColor = c;
