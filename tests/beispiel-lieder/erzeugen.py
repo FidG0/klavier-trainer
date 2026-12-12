@@ -80,11 +80,11 @@ def main():
         os.remove(wav)
         dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', m4a],
                                    check=True, capture_output=True, text=True).stdout)
-        liste.append({'id': st['id'], 'name': st['name'], 'dur': round(dur, 2), 'src': 'eigen',
+        liste.append({'id': st['id'], 'name': st['name'], 'dur': round(dur, 2), 'tol': 0.15, 'match': st['match'], 'src': 'eigen',
                       'n': [[round(s, 3), round(e, 3), p, h] for s, e, p, h in noten]})
         print(st['id'], len(noten), 'Töne', round(dur, 2), 's ->', m4a)
     kopf = ('/* Eingebaute Beispiel-Stücke: nur gemeinfreie Kompositionen, Noten selbst erzeugt (tests/beispiel-lieder).\n'
-            '   Die App erkennt die passende Beispiel-Tondatei an ihrer Länge und nimmt dann diese geprüfte Tonliste. */\n')
+            '   Die App erkennt die passende Beispiel-Tondatei an Länge (tol) und Dateiname (match) und nimmt dann diese geprüfte Tonliste. */\n')
     with open(os.path.join(APP, 'songs.js'), 'w', encoding='utf-8') as f:
         f.write(kopf + 'window.KT_SONGS=' + json.dumps(liste, ensure_ascii=False, separators=(',', ':')) + ';\n')
 

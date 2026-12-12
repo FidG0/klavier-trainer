@@ -298,7 +298,9 @@ function findPreset(dur) {
   songsP = songsP || loadScript('songs.js').catch(function () {});
   return songsP.then(function () {
     var L = window.KT_SONGS || [];
-    for (var i = 0; i < L.length; i++) if (Math.abs(L[i].dur - dur) < 0.35) return L[i];
+    /* Paket F: eigene Beispiel-Stücke nur bei passender Länge UND passendem Dateinamen, damit fremde Aufnahmen gleicher Länge nie eine falsche Liste bekommen */
+    var nm = ((S.file && S.file.name) || '').toLowerCase();
+    for (var i = 0; i < L.length; i++) if (Math.abs(L[i].dur - dur) < (L[i].tol || 0.35) && (!L[i].match || L[i].match.some(function (m) { return nm.indexOf(m) >= 0; }))) return L[i];
     return null;
   });
 }

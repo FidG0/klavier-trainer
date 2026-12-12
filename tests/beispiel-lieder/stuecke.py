@@ -40,9 +40,10 @@ FE_TAKTE = {
     't9':   [(0, 6, "c", 'L'), (1, 5, "g", 'L'), (2, 4, "c'", 'L'), (0, 3, "e''", 'R'), (3, 1, "g'", 'R'), (4, 1, "f''", 'R'), (5, 1, "e''", 'R')],
     't10':  [(0, 6, "g,", 'L'), (1, 5, "g", 'L'), (2, 4, "b", 'L'), (0, 3, "d''", 'R'), (3, 1, "f'", 'R'), (4, 1, "e''", 'R'), (5, 1, "d''", 'R')],
     't11':  [(0, 6, "a,", 'L'), (1, 5, "e", 'L'), (2, 4, "a", 'L'), (0, 3, "c''", 'R'), (3, 1, "e'", 'R'), (4, 1, "d''", 'R'), (5, 1, "c''", 'R')],
-    't12':  [(0, 3, "e,", 'L'), (1, 2, "e", 'L'), (0, 2, "b'", 'R'), (3, 1, "e'", 'L'), (4, 1, "e''", 'R')],
-    't13':  [(1, 1, "e''", 'R'), (2, 1, "e'''", 'R'), (5, 1, "dis''", 'R')],
-    't14':  [(0, 2, "e''", 'R'), (3, 1, "dis''", 'R'), (4, 1, "e''", 'R'), (5, 1, "dis''", 'R')],
+    # Takte 12 bis 14: die E-Kette wechselt zwischen den Händen (so steht es in der gemeinfreien Ausgabe)
+    't12':  [(0, 3, "e,", 'L'), (1, 2, "e", 'L'), (2, 1, "e'", 'L'), (0, 2, "b'", 'R'), (3, 1, "e'", 'R'), (4, 1, "e''", 'R'), (5, 1, "e'", 'L')],
+    't13':  [(0, 1, "e''", 'L'), (1, 1, "e''", 'R'), (2, 1, "e'''", 'R'), (3, 1, "dis''", 'L'), (4, 1, "e''", 'L'), (5, 1, "dis''", 'R')],
+    't14':  [(0, 1, "e''", 'R'), (1, 1, "dis''", 'L'), (2, 1, "e''", 'L'), (3, 1, "dis''", 'R'), (4, 1, "e''", 'R'), (5, 1, "dis''", 'R')],
     'ende': [(0, 12, "a,", 'L'), (1, 11, "e", 'L'), (2, 10, "a", 'L'), (0, 12, "a'", 'R')],
 }
 FE_FOLGE = (['t1', 't2', 't3', 't4', 't1', 't2', 't7', 't8a'] +
@@ -111,6 +112,6 @@ def praeludium(s16=0.21, start=1.0):
 
 
 STUECKE = [
-    {"id": "fuer-elise", "name": "Beethoven: Für Elise (WoO 59)", "datei": "Beispiel - Fuer Elise (Beethoven)", "noten": fuer_elise},
-    {"id": "praeludium-c", "name": "Bach: Präludium C-Dur (BWV 846)", "datei": "Beispiel - Praeludium C-Dur (Bach)", "noten": praeludium},
+    {"id": "fuer-elise", "name": "Beethoven: Für Elise (WoO 59)", "datei": "Beispiel - Fuer Elise (Beethoven)", "match": ["elise"], "noten": fuer_elise},
+    {"id": "praeludium-c", "name": "Bach: Präludium C-Dur (BWV 846)", "datei": "Beispiel - Praeludium C-Dur (Bach)", "match": ["praeludium", "präludium", "prelude"], "noten": praeludium},
 ]
