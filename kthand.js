@@ -545,8 +545,12 @@ function drawRef0(c, M, N, pose, O) {
     var K = bs[i].at(0.06 + (O.kn || 0) / bs[i].La, 0), r = WM[bs[i].f.n][0] * 0.62, kg = M.createRadialGradient(K[0], K[1] - 4, 1, K[0], K[1], r);
     kg.addColorStop(0, rgbi(P.light, 0.6));   /* Runde 46 (Prüfer r52, Referenz Thema 3: Knöchellichter): Knöchel deutlicher */ kg.addColorStop(0.55, rgbi(P.light, 0.4)); kg.addColorStop(1, rgbi(P.light, 0));   /* Runde 57: Kuppe klarer begrenzt */ M.fillStyle = kg; M.fillRect(K[0] - r, K[1] - r, r * 2, r * 2);
     /* Runde 57 (Prüfer 56: keine Knöchel; Auftrag Knöchel als helle Kuppen mit Schatten darunter): weicher Schattenbogen unter jedem Knöchel, zum Handgelenk hin */
-    M.save(); M.translate(K[0] - bs[i].u[0] * r * 0.8, K[1] - bs[i].u[1] * r * 0.8); M.rotate(Math.atan2(bs[i].u[1], bs[i].u[0])); M.scale(0.45, 1);
-    var ksh = M.createRadialGradient(0, 0, 0.5, 0, 0, r * 0.95); ksh.addColorStop(0, rgbi(dkc, 0.3)); ksh.addColorStop(0.6, rgbi(dkc, 0.14)); ksh.addColorStop(1, rgbi(dkc, 0)); M.fillStyle = ksh; M.fillRect(-r, -r, r * 2, r * 2); M.restore();
+    /* Runde 58 (Prüfer 57: Knöchel nur schwache helle Punkte; Auftrag über jedem Grundgelenk eine sichtbare Kuppe, Licht oben, klarer Schatten unten wie Referenz 3 und 5):
+       Kuppe als Ellipse mit festerem Rand zur Fingerseite hin, der Schattenbogen darunter etwa doppelt so kräftig wie in Runde 57 */
+    M.save(); M.translate(K[0] + bs[i].u[0] * r * 0.14, K[1] + bs[i].u[1] * r * 0.14); M.rotate(Math.atan2(bs[i].u[1], bs[i].u[0])); M.scale(0.62, 1);
+    var kcp = M.createRadialGradient(0, 0, 0.5, 0, 0, r * 0.9); kcp.addColorStop(0, rgbi(hi, 0.62)); kcp.addColorStop(0.55, rgbi(hi, 0.48)); kcp.addColorStop(0.8, rgbi(hi, 0.12)); kcp.addColorStop(1, rgbi(hi, 0)); M.fillStyle = kcp; M.fillRect(-r, -r, r * 2, r * 2); M.restore();
+    M.save(); M.translate(K[0] - bs[i].u[0] * r * 0.74, K[1] - bs[i].u[1] * r * 0.74); M.rotate(Math.atan2(bs[i].u[1], bs[i].u[0])); M.scale(0.44, 1);
+    var ksh = M.createRadialGradient(0, 0, 0.5, 0, 0, r * 1.02); ksh.addColorStop(0, rgbi(dkc, 0.62)); ksh.addColorStop(0.5, rgbi(dkc, 0.38)); ksh.addColorStop(1, rgbi(dkc, 0)); M.fillStyle = ksh; M.fillRect(-r, -r, r * 2, r * 2); M.restore();
     var kx2 = K[0] + Ls * r * 0.25, ky2 = K[1] - 5, kc = M.createRadialGradient(kx2, ky2, 0.5, kx2, ky2, r * 0.55); kc.addColorStop(0, rgbi(hi, 0.92)); kc.addColorStop(0.5, rgbi(hi, 0.35)); kc.addColorStop(1, rgbi(hi, 0));   /* Runde 53 (Prüfer: Hände flach): Knöchelglanz klarer */   /* Runde 49: kleiner Glanzpunkt auf jedem Knöchel zur Lichtseite */
     M.fillStyle = kc; M.fillRect(kx2 - r, ky2 - r, r * 2, r * 2);
   }
@@ -621,10 +625,21 @@ function drawRef0(c, M, N, pose, O) {
   if (!O.wsoft && !O.cuff) drawArm();   /* Runde 39: mit weichem Handgelenk kommt der Arm erst nach der Haut, hinter sie */
   /* 4) Leuchten in der Handfarbe um die ganze Hand (Schatten der Handform, ohne die Form selbst) */
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  /* Runde 58 (Prüfer 57: kaum Kontaktschatten auf den Tasten; Auftrag breiter, sehr weicher Schatten der ganzen Hand, leicht nach unten versetzt): dunkler weicher Schatten der Handform unter dem farbigen Leuchten */
+  if (O.glow > 0) { c.shadowColor = 'rgba(12,6,20,0.6)'; c.shadowBlur = O.glow * 1.05; c.shadowOffsetX = BIG; c.shadowOffsetY = O.glow * 0.26; c.drawImage(M.canvas, -BIG, 0); c.shadowOffsetY = 0; }
   if (O.glow > 0) {
     c.shadowColor = rgbi(O.col, O.ga); c.shadowBlur = O.glow; c.shadowOffsetX = BIG; c.drawImage(M.canvas, -BIG, 0);
     c.shadowColor = rgbi(O.col, O.ga * 0.8); c.shadowBlur = O.glow * 0.35; c.drawImage(M.canvas, -BIG, 0);
     c.shadowColor = rgbi(esc, 1); c.shadowBlur = O.rim * 0.6; c.drawImage(M.canvas, -BIG, 0); c.drawImage(M.canvas, -BIG, 0);   /* Runde 53 (Prüfer: Rand blass): satter Schein außen in der Randfarbe, doppelt */   /* Runde 52 (Prüfer r58: Kante schwach): enger, kräftiger Farbsaum direkt außen an der Kontur */
+  }
+  /* Runde 58 (Auftrag: unter jeder aufliegenden Kuppe ein weicher dunkler Schatten auf der Taste, etwa 1,5 bis 2 Fingerbreiten lang, dunkelster Kern direkt an der Kuppe):
+     über dem Leuchten, unter Kontur und Haut; die Hälfte unter dem Finger deckt die Haut, sichtbar bleibt der Hof um die Kuppe. Bei gedrückter Taste etwas schwächer, das Tastenlicht bleibt lesbar */
+  c.shadowColor = 'rgba(0,0,0,0)'; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0; c.setTransform(dev);
+  for (i = 0; i < 5; i++) {
+    var tb = bs[i], tw = WM[tb.f.n][6], tp = tb.at(1, 0), tk = (i === 0 ? 0.8 : 1) * (1 - 0.3 * (pose.pr ? pose.pr[i] || 0 : 0));
+    c.save(); c.translate(tp[0], tp[1]); c.rotate(Math.atan2(tb.u[1], tb.u[0])); c.scale(1, 0.66);
+    var csh = c.createRadialGradient(0, 0, 0.5, -tw * 0.2, 0, tw * 0.95); csh.addColorStop(0, 'rgba(14,8,18,' + (0.62 * tk) + ')'); csh.addColorStop(0.3, 'rgba(14,8,18,' + (0.36 * tk) + ')'); csh.addColorStop(0.65, 'rgba(14,8,18,' + (0.12 * tk) + ')'); csh.addColorStop(1, 'rgba(14,8,18,0)');
+    c.fillStyle = csh; c.fillRect(-tw * 1.3, -tw * 1.3, tw * 2.6, tw * 2.6); c.restore();
   }
   c.restore();
   /* 5) Kontur um die ganze Hand: dicker Strich unter der Haut, die Haut deckt die Innenhälfte */
