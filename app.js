@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.5.7';
+var VERSION = '6.5.8';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2980,7 +2980,7 @@ $('file2').onchange = function (e) { openFile(e.target.files[0]); e.target.value
 var swReg = null;
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   try {
-    navigator.serviceWorker.register('sw.js').then(function (reg) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
       swReg = reg;
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing; if (!nw) return;
@@ -2988,6 +2988,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       });
     }).catch(function () {});
     document.addEventListener('visibilitychange', function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); });
+    setInterval(function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); }, 30 * 60 * 1000);   /* 6.5.8: auch wenn die App lange offen bleibt, kommt ein Update an */
   } catch (e) {}
 }
 $('upd').onclick = function () {
@@ -3535,7 +3536,7 @@ function renderLib() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length); renderHHead();
   $('welcome').style.display = L.length ? 'none' : '';
-  $('offl').hidden = navigator.onLine !== false;
+  $('offl').hidden = window.ktNetOff !== true;   /* 6.5.8: nur nach echtem Erreichbarkeitstest (netCheck), nicht nach navigator.onLine */
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
   if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; startDemo(); renderLibView(); return; }
   stopDemo(); box.style.display = 'block';
@@ -3962,8 +3963,38 @@ function saveLast() {
 document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); } else { try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
 window.addEventListener('pagehide', saveLast);
 setInterval(function () { if (!document.hidden) saveLast(); }, 20000);
-window.addEventListener('online', function () { var o = $('offl'); if (o) o.hidden = true; });
-window.addEventListener('offline', function () { var o = $('offl'); if (o) o.hidden = false; });
+/* 6.5.8 (Marvin 12.12., Handy im WLAN mit VPN: „wieso bin ich angeblich offline“): Hauptursache war die Gestaltung (.offl[hidden] fehlte, Meldung stand immer da). Dazu: navigator.onLine und die online/offline-Ereignisse
+   sind in der Android-WebView unzuverlässig (mit VPN meldet Android der WebView teils „kein Netz“, obwohl alles geht). Die Meldung kommt
+   deshalb nur noch, wenn ein echter kleiner Abruf vom eigenen Server zweimal hintereinander scheitert. Läuft am Start, beim Zurückkehren
+   in die App und bei jedem Netzwechsel; solange „offline“ gilt, alle 15 s erneut, damit die Meldung von selbst verschwindet. */
+var NET = { off: false, busy: null, timer: 0 };
+function netProbe() {
+  return new Promise(function (res) {
+    var done = false, ac = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function () { if (done) return; done = true; if (ac) ac.abort(); res(false); }, 5000);
+    /* HEAD geht am Service Worker vorbei (der nimmt nur GET) und lädt keinen Inhalt; jede Antwort des Servers heißt: erreichbar */
+    fetch('manifest.webmanifest?net=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: ac ? ac.signal : undefined })
+      .then(function () { if (!done) { done = true; clearTimeout(to); res(true); } }, function () { if (!done) { done = true; clearTimeout(to); res(false); } });
+  });
+}
+function netSet(off) {
+  NET.off = off; window.ktNetOff = off;
+  var o = $('offl'); if (o) o.hidden = !off;
+  clearTimeout(NET.timer); if (off) NET.timer = setTimeout(function () { if (!document.hidden) netCheck(); else NET.timer = 0; }, 15000);
+}
+function netCheck() {
+  if (!/^https?:$/.test(location.protocol)) return Promise.resolve();
+  if (NET.busy) return NET.busy;
+  NET.busy = netProbe().then(function (ok) {
+    return ok ? true : new Promise(function (r) { setTimeout(r, 1500); }).then(netProbe);
+  }).then(function (ok) { NET.busy = null; netSet(!ok); }, function () { NET.busy = null; });
+  return NET.busy;
+}
+window.ktNetCheck = netCheck;
+window.addEventListener('online', function () { netSet(false); netCheck(); });
+window.addEventListener('offline', function () { netCheck(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) netCheck(); });
+netCheck();
 (function startFlow() {
   if (window.KTSplash) KTSplash.status('Spielumgebung wird vorbereitet …');
   var prevVer = null, onbSeen = true, lv = null, hasData = false;
