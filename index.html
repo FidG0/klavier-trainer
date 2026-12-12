@@ -1744,6 +1744,68 @@ body.stage-off #app{visibility:hidden}
 body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 /* Paket B 12.12.: nur für die Grafikprobe im Leistungstest (4 s), sonst nie aktiv */
 html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* ===== Beispiel für neue Nutzer (12.12., Marvin hat Variante A gewählt): große Startkarte mit Für Elise, drei Hinweise, Abschlusskarte ===== */
+#v-home #welcome{--wch:236px}
+.bsp{position:relative;display:block;width:100%;height:var(--wch,236px);padding:0;border:0;border-radius:16px;overflow:hidden;background:#110D2F;color:#F5F1FF;text-align:left;font:inherit;cursor:pointer;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 22px rgba(146,86,240,.30),0 14px 30px rgba(2,0,14,.5);transition:transform .18s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
+.bsp:active{transform:scale(.985)}
+.bsp-th{position:absolute;inset:0;background:#0d0b1d url(beispiel/fuer-elise.webp) center 78%/cover no-repeat}
+.bsp-th::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,7,14,0) 0%,rgba(8,7,14,.10) 38%,rgba(17,13,47,.92) 78%,#110D2F 100%)}
+.bsp-spk{position:absolute;inset:0;pointer-events:none}
+.bsp-spk i{position:absolute;left:var(--x);top:var(--y);width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px rgba(255,211,106,.85);opacity:0;transform:scale(var(--s));animation:bspTw 3.2s ease-in-out var(--d) infinite}
+@keyframes bspTw{0%,100%{opacity:0;transform:translateY(6px) scale(calc(var(--s)*.4))}45%{opacity:.95;transform:translateY(0) scale(var(--s))}70%{opacity:.5}}
+.bsp-pill{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:6px;font:600 11.5px var(--sans);color:#F5F1FF;padding:5px 10px 5px 8px;border-radius:999px;
+  background:rgba(8,7,14,.55);border:1px solid rgba(206,184,255,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 12px rgba(164,120,255,.35)}
+.bsp-pill i{width:7px;height:7px;border-radius:50%;background:#FFD36A;box-shadow:0 0 8px #FFD36A;animation:bspDot 2.4s ease-in-out infinite}
+@keyframes bspDot{50%{box-shadow:0 0 14px 2px #FFD36A}}
+.bsp-hb{position:absolute;left:0;right:0;bottom:0;padding:0 16px 15px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end}
+.bsp-hb b{grid-column:1;font:italic 600 27px/1.05 var(--serif);color:#F5F1FF;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+.bsp-hb small{grid-column:1;margin-top:3px;font:400 13px var(--sans);color:#C5BCD3}
+.bsp-hb em{font-style:normal;color:#FFD36A;font-weight:600}
+.bsp-play{grid-column:2;grid-row:1/3;position:relative;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 35%,rgba(120,60,220,.55),rgba(20,10,50,.55));border:2px solid #F1E2FF;box-shadow:0 0 18px rgba(168,85,247,.95),0 0 44px rgba(168,85,247,.45),inset 0 0 12px rgba(168,85,247,.5)}
+.bsp-play::before,.bsp-play::after{content:'';position:absolute;inset:-9px;border-radius:50%;border:1.5px solid rgba(206,160,255,.55);box-shadow:0 0 14px rgba(190,130,255,.5)}
+.bsp-play::after{inset:-9px;border-width:1px;animation:bspRing 2.6s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes bspRing{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.45);opacity:0}}
+.bsp-play svg{width:22px;height:22px;margin-left:4px;filter:drop-shadow(0 0 6px #fff)}
+.bsp.ld .bsp-play svg{opacity:.25}
+.bsp.ld .bsp-play::before{border-color:transparent;border-top-color:#F1E2FF;animation:bspSpin .8s linear infinite}
+@keyframes bspSpin{to{transform:rotate(360deg)}}
+.bsp-tip{position:fixed;inset:0;z-index:9000;-webkit-tap-highlight-color:transparent}
+.bsp-spot{position:absolute;border-radius:999px;box-shadow:0 0 0 9999px rgba(5,3,16,.74),0 0 0 2px #F1E2FF,0 0 22px 4px rgba(190,120,255,.9);pointer-events:none;animation:bspIn .28s ease-out both}
+.bsp-spot::after{content:'';position:absolute;inset:-8px;border-radius:inherit;border:1.5px solid rgba(206,160,255,.5);animation:bspRing 2.2s cubic-bezier(.2,.6,.3,1) infinite}
+.bsp-bub{position:absolute;left:16px;right:16px;padding:16px 16px 14px;border-radius:18px;color:#F5F1FF;font-family:var(--sans);
+  background:linear-gradient(180deg,#33206D 0%,#1E0A49 45%,#0B0523 100%);border:1px solid #402F8A;
+  box-shadow:inset 0 1px 0 rgba(244,233,253,.55),0 0 0 1px rgba(164,120,255,.10),0 0 30px rgba(164,120,255,.30),0 18px 40px rgba(0,0,0,.6);animation:bspUp .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes bspIn{from{opacity:0}}
+@keyframes bspUp{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.bsp-bub .n{font:600 11.5px var(--sans);color:#C49AFF;letter-spacing:.04em;margin:0 0 6px;display:flex;gap:5px;align-items:center}
+.bsp-bub .n i{width:16px;height:4px;border-radius:2px;background:rgba(196,154,255,.25)}.bsp-bub .n i.on{background:#C49AFF;box-shadow:0 0 8px #C49AFF}
+.bsp-bub h4{margin:0 0 4px;font:italic 600 21px/1.15 var(--serif)}
+.bsp-bub p{margin:0;font:400 14px/1.4 var(--sans);color:#C5BCD3}
+.bsp-bub .r{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.bsp-bub .r button{flex:none;width:auto;margin:0;min-height:0;font:inherit;border:0;background:none;color:#A9A2BB;font-size:13.5px;font-weight:500;padding:8px 4px}
+.bsp-bub .r .go{font-size:14px;font-weight:600;padding:9px 18px;border-radius:999px;color:#fff;background:linear-gradient(180deg,#9A3CE9,#491C92 60%,#7728D2);border:1px solid #C69DEA;box-shadow:0 0 14px rgba(165,68,230,.6)}
+.bsp-ar{position:absolute;width:16px;height:16px;transform:rotate(45deg);border:1px solid #402F8A}
+.bsp-ar.dn{bottom:-9px;border-top:0;border-left:0;background:#0B0523}.bsp-ar.up{top:-9px;border-bottom:0;border-right:0;background:#33206D}
+.bsp-end{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:0 18px;background:radial-gradient(80% 50% at 50% 40%,rgba(60,20,120,.55),rgba(5,3,16,.88));animation:bspIn .35s ease-out both}
+.bsp-end .fw{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bsp-end .fw i{position:absolute;left:var(--x);top:var(--y);width:4px;height:4px;border-radius:50%;background:var(--c);box-shadow:0 0 8px 2px var(--c);opacity:0;animation:bspFw 3.4s ease-out var(--d) infinite}
+@keyframes bspFw{0%{opacity:0;transform:translateY(30px) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}
+.bsp-card{position:relative;width:100%;max-width:420px;padding:26px 20px 20px;border-radius:22px;text-align:center;color:#F5F1FF;
+  background:linear-gradient(180deg,#33206D 0%,#1E0A49 42%,#0B0523 100%);border:1px solid #402F8A;
+  box-shadow:inset 0 1px 0 rgba(244,233,253,.6),0 0 40px rgba(164,120,255,.35),0 24px 60px rgba(0,0,0,.7);animation:bspUp .45s cubic-bezier(.2,.8,.2,1) .1s both}
+.bsp-stars{display:flex;justify-content:center;align-items:flex-end;gap:10px;margin:-58px 0 10px}
+.bsp-stars svg{width:48px;height:48px;filter:drop-shadow(0 0 10px rgba(255,211,106,.9)) drop-shadow(0 0 22px rgba(255,160,60,.6));animation:bspStar .55s cubic-bezier(.3,1.6,.5,1) both}
+.bsp-stars svg:nth-child(1){animation-delay:.35s}.bsp-stars svg:nth-child(2){width:64px;height:64px;margin-bottom:12px;animation-delay:.55s}.bsp-stars svg:nth-child(3){animation-delay:.75s}
+@keyframes bspStar{from{opacity:0;transform:scale(.2) rotate(-40deg)}}
+.bsp-card h3{margin:4px 0 6px;font:italic 600 30px/1.1 var(--serif);background:linear-gradient(180deg,#FFFFFF,#E3C8FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bsp-card p{margin:0 0 18px;font:400 15px/1.45 var(--sans);color:#C5BCD3}
+.bsp-card .key{border-radius:999px!important;min-height:56px}
+.bsp-card .gh{display:block;margin:12px auto 0;font:500 14.5px var(--sans);color:#C4BEC8;background:none;border:0;padding:6px 10px}
+@media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
+@media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
@@ -1953,9 +2015,13 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
     <p class="offl" id="offl" hidden><span data-i="cloudoff"></span>Offline. Deine gespeicherten Stücke funktionieren trotzdem, neue Videos brauchen beim ersten Mal Internet.</p>
     <div id="streak" class="gcard pcard" role="button" tabindex="0" aria-label="Fortschritt ansehen"></div>
     <div id="welcome">
-      <canvas id="democv" aria-hidden="true"></canvas>
+      <button class="bsp" id="bsp" type="button" aria-label="Beispiel spielen: Für Elise von Beethoven, 39 Sekunden, ohne eigenes Video">
+        <span class="bsp-th" aria-hidden="true"></span><span class="bsp-spk" aria-hidden="true"><i style="--x:8%;--y:30%;--d:0.0s;--s:1.00"></i><i style="--x:17%;--y:52%;--d:1.3s;--s:0.70"></i><i style="--x:26%;--y:24%;--d:2.1s;--s:1.20"></i><i style="--x:34%;--y:61%;--d:0.6s;--s:0.80"></i><i style="--x:43%;--y:38%;--d:1.8s;--s:0.60"></i><i style="--x:51%;--y:20%;--d:0.9s;--s:1.00"></i><i style="--x:58%;--y:57%;--d:2.6s;--s:0.90"></i><i style="--x:66%;--y:33%;--d:0.3s;--s:1.30"></i><i style="--x:74%;--y:49%;--d:1.5s;--s:0.70"></i><i style="--x:83%;--y:26%;--d:2.3s;--s:1.00"></i><i style="--x:90%;--y:58%;--d:1.1s;--s:0.80"></i><i style="--x:95%;--y:40%;--d:0.4s;--s:0.60"></i></span>
+        <span class="bsp-pill" aria-hidden="true"><i></i>Zum Ausprobieren, ohne eigenes Video</span>
+        <span class="bsp-hb" aria-hidden="true"><b>Für Elise</b><small>Beethoven · 39 Sekunden · <em>Leicht</em></small><span class="bsp-play"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg></span></span>
+      </button>
       <h2>Dein Lieblingsvideo wird zur Klavierstunde.</h2>
-      <p>Wähle ein Video mit fallenden Noten. Die App liest die Töne, zeigt dir Tasten und Finger und hört beim Spielen mit.</p>
+      <p>Tippe auf Play und spiel sofort mit. Danach machst du aus jedem Video mit fallenden Noten deine eigene Stunde.</p>
     </div>
     <div id="lib"></div>
     <div class="qgrid">
