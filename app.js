@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.5.6';
+var VERSION = '6.5.7';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -247,7 +247,8 @@ function openFileGo(f) {
   dirty();
 }
 /* Stand der eingebauten Tonlisten (songs.js). Wird eine Liste korrigiert, steigt die Zahl: gespeicherte alte Fassungen werden dann ersetzt. */
-var PRESET_REV = { 'aria-math': 3, 'beanie': 2 }, PRESET_OLD_N = { 1344: 'aria-math', 854: 'beanie' };
+/* 12.12. (Paket F): nur noch gemeinfreie Beispiel-Stücke mit selbst erzeugten Noten (tests/beispiel-lieder). Ältere Speicher ohne Marke werden nicht mehr zugeordnet. */
+var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
   if (S.demo) return;
   try {
@@ -270,7 +271,7 @@ function loadSong() {
 }
 
 /* ============ Analyse (KI-Tonerkennung) ============ */
-var BACKEND_TXT = { video: 'aus den Video-Blöcken', wasm: 'schneller Rechenweg', gpu: 'Grafikchip', gpu2: 'Grafikchip (sicherer Modus)', cpu: 'Prozessor (langsam)' };
+var BACKEND_TXT = { video: 'aus den Video-Blöcken', liste: 'geprüfte Notenliste', wasm: 'schneller Rechenweg', gpu: 'Grafikchip', gpu2: 'Grafikchip (sicherer Modus)', cpu: 'Prozessor (langsam)' };
 function loadScript(src) {
   return new Promise(function (res, rej) {
     var s = document.createElement('script'); s.src = src; s.onload = res;
@@ -297,7 +298,9 @@ function findPreset(dur) {
   songsP = songsP || loadScript('songs.js').catch(function () {});
   return songsP.then(function () {
     var L = window.KT_SONGS || [];
-    for (var i = 0; i < L.length; i++) if (Math.abs(L[i].dur - dur) < 0.35) return L[i];
+    /* Paket F: eigene Beispiel-Stücke nur bei passender Länge UND passendem Dateinamen, damit fremde Aufnahmen gleicher Länge nie eine falsche Liste bekommen */
+    var nm = ((S.file && S.file.name) || '').toLowerCase();
+    for (var i = 0; i < L.length; i++) if (Math.abs(L[i].dur - dur) < (L[i].tol || 0.35) && (!L[i].match || L[i].match.some(function (m) { return nm.indexOf(m) >= 0; }))) return L[i];
     return null;
   });
 }
@@ -351,10 +354,10 @@ function analyze() {
       return 'done';
     }
     if (!res && S.preset) {
-      var p = S.preset; S.preset = null; S.raw = null; S.backend = 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
+      var p = S.preset; S.preset = null; S.raw = null; S.backend = p.src === 'eigen' ? 'liste' : 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
       S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
       finishNotes(true); saveSong(); busyDone();
-      toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
+      toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
     }
     S.raw = res; S.backend = res.backend;
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
@@ -525,7 +528,7 @@ function fixHands() {
         var pick = Math.abs(cl.p - refO(cl)) <= Math.abs(ch.p - refO(ch)) ? cl : ch;
         if (n === pick && span(rest) < span(mine)) why = 'span';
       }
-      if (!why && S.backend !== 'video') {
+      if (!why && S.backend !== 'video' && S.backend !== 'liste') {
         var pv = lastOf(H, n);
         if (pv && n.s - pv.s < 0.25 && Math.abs(n.p - pv.p) > 15 && pv.e <= n.s + 0.04) {
           var po = lastOf(O, n);

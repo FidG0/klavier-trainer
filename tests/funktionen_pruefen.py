@@ -1,9 +1,9 @@
 # Funktionsprüfung: Import mit Vorschau, Abbrechen, Import fertig, Warmstart stellt das Stück wieder her, Favorit, Umbenennen, Löschen
 from playwright.sync_api import sync_playwright
-V = '/tmp/tv/aria50.mp4'; R = []
+V = '/tmp/kt-beispiel/Beispiel - Praeludium C-Dur (Bach).m4a'; R = []
 def ok(name, cond, info=''): R.append(('OK ' if cond else 'FEHLER ') + name + (' ' + str(info) if info else '')); 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+    b = p.chromium.launch(args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
     c = b.new_context(viewport={'width': 384, 'height': 782}, is_mobile=True, has_touch=True); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.setItem('kt:onb','1')")
     pg.goto('http://localhost:8765/index.html')
@@ -27,7 +27,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(500)
         if pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"): break
     ok('Import fertig', pg.evaluate("window.__kt.S.notes.length>50"), pg.evaluate("window.__kt.S.notes.length"))
-    ok('Name aus Vorschau (zweiter Import ohne Änderung)', pg.evaluate("document.getElementById('fname').textContent") == 'aria50')
+    ok('Name aus Vorschau (zweiter Import ohne Änderung)', pg.evaluate("document.getElementById('fname').textContent") in ('Beispiel - Praeludium C-Dur (Bach)', 'Bach: Präludium C-Dur (BWV 846)'), pg.evaluate("document.getElementById('fname').textContent"))
     pg.evaluate("window.__kt.seekDisp ? 0 : 0; document.querySelector('video').currentTime=12.5"); pg.wait_for_timeout(500)
     pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.evaluate("window.dispatchEvent(new Event('pagehide'))")
     pg.reload(); pg.wait_for_timeout(4000)

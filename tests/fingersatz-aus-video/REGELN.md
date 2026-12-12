@@ -1,5 +1,8 @@
 # Fingersatz-Regeln aus echten Pianisten-Videos
 
+> Hinweis 12.12.2026 (Paket F): Die beiden Quellvideos und die daraus gewonnenen Fingersatz-Vorlagen (fingers/*.json) sind aus der App entfernt, weil die Stücke geschützt sind. Was hier bleibt, sind allgemeine Erkenntnisse über Fingersätze, keine Noten. Die Skripte in diesem Ordner laufen nur noch mit eigenem Material.
+
+
 Stand: Klavier Trainer 4.6.0, Dezember 2026.
 Quelle: zwei Videos von Gabriel Piano mit sichtbaren Händen von oben, Aria Math (C418) und Beanie (Chezile).
 Für jeden Ton wurde im Video erkannt, welcher Finger auf der Taste liegt. Das sind 1072 sichere Töne in Aria Math und 736 in Beanie.
