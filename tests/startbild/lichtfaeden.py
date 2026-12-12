@@ -1,4 +1,5 @@
 # Erzeugt start/lichtfaeden.svg (Lichtfäden des Startbilds). Aufruf: python3 tests/startbild/lichtfaeden.py start/lichtfaeden.svg /dev/null 5
+# Runde 56b (Koordinator: Fäden wie gekräuselte Haare; Zuschnitt: lange, ruhige, weit geschwungene Bögen mit höchstens ein bis zwei Richtungswechseln): obere Familien LT, RT, TC als je ein kubischer Bézierbogen ohne Wendepunkt (ein Richtungswechsel, keine Haken an den Enden), ohne Wellen (Schwankung 3 statt 16 bis 18, Mittellinienrauschen aus)
 # Runde 56 (Prüfer r61/A4): obere Familien LT, RT, TC als wenige feine Lichtfäden mit Verjüngung, Hof und leisem Rauch (Funktion faeden), weiter gefächert; schleier bleibt ungenutzt im Skript
 # Runde 55b (Rückmeldung: Schleier wirkten wie gleich breite Schläuche): Rauchschleier mit Verjüngung an beiden Enden, wechselnder Breite und Deckkraft, Bruchstellen, nur stellenweise sattem Kern, feinen hellen Kanten und leicht verrauschter Mittellinie (Funktion schleier)
 # Runde 55 (Prüfer r60/A7: oben weiter dünne Drahtfäden, oberes Drittel satt-hell 2,8 gegen 8,3 %): die oberen Familien LT, RT und TC sind jetzt weiche Lichtschleier (breite, stark weichgezeichnete Bahn mit sattem, schmalerem Kern, Funktion schleier), keine Linien mehr
@@ -11,7 +12,12 @@ def bez(pts, t):
     n=len(pts)-1; s=min(n-1e-9, t*n); i=int(s); u=s-i
     p0=pts[max(i-1,0)]; p1=pts[i]; p2=pts[i+1]; p3=pts[min(i+2,n)]
     return tuple(0.5*((2*p1[k])+(-p0[k]+p2[k])*u+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*u*u+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*u*u*u) for k in (0,1))
-def fam(pts, n, fan, wob, rng, side):
+def bz(pts, t):
+    # Runde 56b: ein einziger Bézierbogen über alle Kontrollpunkte (ruhig, ohne Knicke), für die oberen Familien
+    q=list(pts)
+    while len(q)>1: q=[(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t) for a,b in zip(q,q[1:])]
+    return q[0]
+def fam(pts, n, fan, wob, rng, side, bez=bez):
     out=[]
     for i in range(n):
         o=(i-(n-1)/2)/max(1,(n-1)/2); ph=rng.uniform(0,6.28); fr=rng.uniform(1.6,3.2); amp=wob*rng.uniform(.5,1.3)
@@ -27,11 +33,11 @@ def fam(pts, n, fan, wob, rng, side):
     return out
 rng=random.Random(int(sys.argv[3]) if len(sys.argv)>3 else 5)
 L=fam([(170,1520),(96,1280),(104,1040),(170,860),(250,720),(330,630),(390,600)],3,40,16,rng,-1)
-LT=fam([(330,610),(230,520),(150,400),(130,260),(190,120),(300,50)],2,90,16,rng,-1)
+LT=fam([(330,610),(140,480),(100,240),(230,30)],2,90,3,rng,-1,bz)
 R=fam([(910,1520),(986,1280),(978,1040),(910,860),(830,700),(770,560),(740,470)],3,40,16,rng,1)
-TC=fam([(330,440),(400,330),(500,250),(620,215),(720,150),(770,60),(760,-30)],3,100,18,rng,1)
+TC=fam([(330,440),(370,250),(560,110),(900,70)],3,100,3,rng,1,bz)
 LO=fam([(110,860),(150,700),(240,560),(360,480),(470,470)],5,36,14,rng,-1)
-RT=fam([(760,470),(850,380),(940,290),(965,170),(910,70),(800,30)],2,90,16,rng,1)
+RT=fam([(760,470),(930,330),(1010,180),(1060,-20)],2,90,3,rng,1,bz)
 g='''<linearGradient id='a' gradientUnits='userSpaceOnUse' x1='0' y1='1520' x2='0' y2='120'><stop offset='0' stop-color='#FF9A2E'/><stop offset='.28' stop-color='#FF4FA8'/><stop offset='.55' stop-color='#B050FF'/><stop offset='1' stop-color='#7A5CFF'/></linearGradient>
 <linearGradient id='b' gradientUnits='userSpaceOnUse' x1='0' y1='1520' x2='0' y2='60'><stop offset='0' stop-color='#3FA6FF'/><stop offset='.45' stop-color='#4C7BFF'/><stop offset='.8' stop-color='#8A62FF'/><stop offset='1' stop-color='#6E7CFF'/></linearGradient>
 <linearGradient id='c' gradientUnits='userSpaceOnUse' x1='0' y1='430' x2='0' y2='-20'><stop offset='0' stop-color='#9A5CFF'/><stop offset='.45' stop-color='#5A6CFF'/><stop offset='1' stop-color='#3A8CFF'/></linearGradient><linearGradient id='o' gradientUnits='userSpaceOnUse' x1='0' y1='860' x2='0' y2='470'><stop offset='0' stop-color='#FF8A2A'/><stop offset='.5' stop-color='#FF4F9A'/><stop offset='1' stop-color='#B050FF'/></linearGradient>
@@ -91,7 +97,7 @@ def schleier(strs, grad, mask, edge):
         +"<g stroke='url(#%s)' filter='url(#v)'>%s</g>"%(grad,V)
         +"<g stroke='url(#%s)' filter='url(#w)'>%s</g>"%(grad,K)
         +"<g stroke='%s' stroke-linecap='round' filter='url(#e)'>%s</g>"%(edge,Ka)+'</g>')
-FW,FB,HWF,HO,SW,SB,SO,RV2=12,2.2,34,.2,110,30,.05,3
+FW,FB,HWF,HO,SW,SB,SO,RV2=12,2.2,34,.2,110,30,.05,0
 def faeden(strs, grad, mask, hi):
     # Runde 56 (Prüfer r61/A4: Schleier als dicke verwischte Würste, Halbwertsbreite 18 bis 27 pt; Zuschnitt: wenige feine helle Lichtfäden von 5 bis 6 pt,
     # die sich verjüngen und auslaufen, in einem sehr weichen, schwachen Rauch): je Bahn ein feiner Faden (Abschnitte ohne Überlappung, Breite und Helligkeit
