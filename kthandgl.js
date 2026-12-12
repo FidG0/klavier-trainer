@@ -113,7 +113,7 @@ var FS = [
 '  col+=sc3(cHi)*spec*(0.55+0.45*isF);',
 /* Mulden und Fugen */
 '  col*=1.-0.38*crease;',
-'  for(int i=1;i<4;i++){ vec2 Ka=uK[i], Kb=uK[i+1]; vec2 m=(Ka+Kb)*0.5+vec2(0.,length(Kb-Ka)*0.42); vec2 q=(p-m)/vec2(length(Kb-Ka)*0.42,length(Kb-Ka)*0.95); col=mix(col,sc3(cDkc),0.28*exp(-dot(q,q)*2.2)*pal); }',
+'  for(int i=1;i<4;i++){ vec2 Ka=uK[i], Kb=uK[i+1]; vec2 m=(Ka+Kb)*0.5+vec2(0.,length(Kb-Ka)*0.42); vec2 q=(p-m)/vec2(length(Kb-Ka)*0.42,length(Kb-Ka)*0.95); col=mix(col,sc3(cDkc),0.4*exp(-dot(q,q)*2.2)*pal); }',
 /* Gelenkfalten und Nägel im Fingerrahmen */
 '  if(fi>=0 && isF>0.5){',
 '    vec4 FI=uFI[fi]; float La=FI.x, tw=FI.y, sEnd=FI.z; vec4 cu=uCut[fi];',
@@ -122,7 +122,7 @@ var FS = [
 '      for(int k=0;k<=0;k++){ float off=float(k)*(j==0?0.24:0.12)*fr; float bow=0.3*fr*(1.-(vl*vl)/(fr*fr+1e-3)); float dd=abs(sl-(jl+off+bow*0.25));',
 '        float ln=smoothstep(1.6,0.4,dd)*smoothstep(fr*0.85,fr*0.45,abs(vl)); col=mix(col,sc3(cDk)*0.6,0.2*ln*str);',
 '        float hl=smoothstep(1.4,0.3,abs(sl-(jl+off+bow*0.25)-2.2))*smoothstep(fr*0.8,fr*0.4,abs(vl)); col=mix(col,sc3(cHi),0.12*hl*str); } }',
-'    { float sT0=1.-tw*0.47*0.3/La; vec2 tq2=vec2((sl-(sT0*La-tw*0.55))/(tw*0.7),(vl+uLs*tw*0.1)/(tw*0.45)); col=mix(col,mix(sc3(cLight),vec3(1.,0.86,0.56),0.5),0.62*exp(-dot(tq2,tq2)*1.3)); }',   /* Kuppenlicht (Prüfrunde 3) */
+'    { float sT0=1.-tw*0.47*0.3/La; vec2 tq2=vec2((sl-(sT0*La-tw*0.55))/(tw*0.7),(vl+uLs*tw*0.1)/(tw*0.45)); col=mix(col,mix(sc3(cLight),vec3(1.,0.86,0.56),0.5),0.8*exp(-dot(tq2,tq2)*1.2)); }',   /* Kuppenlicht (Prüfrunde 3) */
 '    if(fi>0){ float jl=cu.y*La; float cw=smoothstep(fr*0.95,fr*0.3,abs(vl));',
 '      float cap=exp(-pow((sl-(jl-tw*0.25))/(tw*0.38),2.)); col=mix(col,mix(alb,sc3(cLight),0.55)*1.03,0.38*cap*cw);',   /* Prüfrunde 5: angedeutete Beugung im Mittelgelenk: heller Knöchelbuckel, dahinter ein weiches Schattenband */
 '      float bnd=exp(-pow((sl-(jl+tw*0.42))/(tw*0.42),2.)); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.2),0.28*bnd*(0.6+0.4*cw)); }',
@@ -146,13 +146,16 @@ var FS = [
 '  vec3 rimC = uRimOn>.5?sc3(cRim):sc3(cLight);',
 '  col=mix(col,mix(rimC,sc3(cHi),0.3),(uRimOn>.5?0.85:0.35)*rimB*smoothstep(0.,0.7,side));',
 '  col=mix(col,sc3(cDkc)*0.85,0.5*exp(-e/(uRim*0.75))*smoothstep(0.,0.8,-side));',
-'  col=mix(col,sc3(cEsc),0.8*smoothstep(uPt*2.3,uPt*1.4,e)*smoothstep(0.05,0.5,side));',
+'  float lsd=smoothstep(0.05,0.5,side);',
+'  col=mix(col,sc3(cEsc),0.8*smoothstep(uPt*2.8,uPt*1.6,e)*lsd);',
+'  col=mix(col,mix(sc3(cEsc),sc3(cCol),uRimOn>.5?0.15:0.4),0.7*smoothstep(uPt*1.3,uPt*0.5,e)*lsd);',   /* Prüfrunde 7: Saum als Verlauf, außen satter (Spielhand 10x #E98B39 > #FEBF68 > #FED393) */
 '  col=mix(col,mix(sc3(cEsc),sc3(cCol),0.35),0.5*smoothstep(uPt*1.9,uPt*1.,e)*smoothstep(0.05,0.5,-side));',   /* Prüfrunde 5: schmaler, satterer Saum auch auf der Schattenseite (Spielhand 10x) */   /* Lichtsaum 2 pt (Spezifikation 8.1, Prüfrunde 2) */
 /* Fugen zwischen anliegenden Fingern */
 '  col=mix(col,sc3(cLine),0.85*gapL);',
 '  float skin=1.-smoothstep(-px,px,d);',
 /* Kontur außen (eine Linie um die ganze Hand) */
-'  float lin=1.-smoothstep(uOw-px,uOw+px,d);',
+'  float owS=uOw*mix(1.,0.62,smoothstep(0.25,0.95,lat));',   /* Kontur auf der Lichtseite der Hand dünner (Prüfrunde 7) */
+'  float lin=1.-smoothstep(owS-px,owS+px,d);',
 '  vec4 res=vec4(sc3(cLine),1.)*lin;',
 /* Leuchten außen: dunkler Schatten leicht nach unten, Schein in der Handfarbe, satter Farbsaum */
 '  if(d>0.){',
@@ -174,8 +177,8 @@ var FS = [
 /* Bündchen: dunkles Strickbündchen über dem Handgelenk */
 '  if(uCuffI.w>.5){ float dc=sdPoly(p,2); float ca=1.-smoothstep(-px,px,dc);',
 '    float yy=(p.y-uCuffI.y)/uCuffI.z; float fade=1.-smoothstep(0.45,1.,yy);',
-'    float rib=0.5+0.5*sin((p.x-uCuffI.x)*6.2832/(uPt*2.2)); vec3 kc=sc3(cArm)*(0.8+0.32*rib)*(1.-0.25*smoothstep(0.,0.7,yy));',
-'    float top=exp(-max(0.,p.y-(uCuffI.y-14.))/7.)*smoothstep(-1.,1.,-dc);',
+'    float rib=0.5+0.5*sin((p.x-uCuffI.x)*6.2832/(uPt*3.4)); vec3 kc=sc3(cArm)*(0.74+0.44*rib)*(1.-0.25*smoothstep(0.,0.7,yy));',
+'    float top=exp(-max(0.,p.y-(uCuffI.y-14.))/12.)*smoothstep(-1.,1.,-dc);',
 '    kc=mix(kc,mix(sc3(cArm),sc3(cCol),0.25)*1.25,0.3*top);',
 '    float tl=smoothstep(uPt*1.6,uPt*0.6,abs(dc+uOw*1.1+uPt*0.8))*step(p.y,uCuffI.y+6.); kc=mix(kc,mix(sc3(cCol),sc3(cLight),0.3),0.42*tl);',   /* Lichtkante oben am Bündchen (Themenbilder), gedämpft */
 '    float cl=(1.-smoothstep(uOw*1.1-px,uOw*1.1+px,abs(dc)))*(1.-smoothstep(0.35,0.9,yy));',

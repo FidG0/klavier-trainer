@@ -2323,7 +2323,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
   var im, glq = null;
   if (useGL) {
     var org = [HA[0] + HBOX.x0, HA[1] + HBOX.y0], tintP = tint.map(function (q) { return [q[0] / sc + org[0], q[1] / sc + org[1], q[2] / sc, q[3]]; });
-    glq = { pose: pose, O: Object.assign({}, RO, { wt: Math.max(RO.wt || 0, 0.36) }), W0: h.cA.width, H0: h.cA.height, sc: sc, org: org, tint: tintP, ppt: 1 / U, wt0: RO.wt || 0 };
+    glq = { pose: pose, O: Object.assign({}, RO, { wt: Math.max(RO.wt || 0, 0.36), wty: 290 }), W0: h.cA.width, H0: h.cA.height, sc: sc, org: org, tint: tintP, ppt: 1 / U, wt0: RO.wt || 0 };
     var pkg = hk + '|' + h.palK + '|' + S.set.skin; if (h.glPalK !== pkg) { h.glPalK = pkg; h.glPal = KTHand.palRef(RO.pal, col, true, SKINS[S.set.skin] || SKINS.warm); } glq.pal = h.glPal;
     glq.geo = KTHand.geomRef(pose, glq.O);
     im = { a: h.cA, b: h.cB, t: null, sc: sc, fg: fgS, gl: true };

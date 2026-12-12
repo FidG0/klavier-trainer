@@ -412,7 +412,7 @@ function drawRef(c, M, N, pose, O) {
 var WRT = null;
 function wristT(p, O) {
   var wy = O.wy || 0, wt = O.wt || 0; if (!wy && !wt) return p;
-  var t = Math.max(0, Math.min(1, (p[1] - 340) / 130));   /* Runde 10: über die ganze untere Handhälfte, die Seiten laufen gerade zum Gelenk statt unten rund einzuknicken */
+  var ty = O.wty || 340, t = Math.max(0, Math.min(1, (p[1] - ty) / (470 - ty)));   /* O.wty: ab hier wird schmaler (Grafikkarten-Hand Prüfrunde 7: Taille am Handgelenk) */   /* Runde 10: über die ganze untere Handhälfte, die Seiten laufen gerade zum Gelenk statt unten rund einzuknicken */
   t = t * t * (3 - 2 * t);
   return [262 + (p[0] - 262) * (1 - wt * t), p[1] - wy * t];
 }
