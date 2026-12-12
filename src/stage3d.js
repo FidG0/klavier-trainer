@@ -20,6 +20,8 @@ const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
 const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
 const SCENES = { klassik: 0, mondnacht: 1, glut: 2, teich: 3, kristall: 4 };
+/* Runde 59 (Koordinator nach Prüfer 58: Glut im Lauf diesig, zwischen den Noten L 55 gegen Referenz Thema 3 35, Band 0 bis 40 pt satt-hell 18,2 gegen 11,5 %, 10 pt über der Linie 76 gegen 41; Standbilder passen; eigene Ebenenprüfung mit angehaltener Bildschleife im laufenden Spiel, 6 Zeitpunkte: ohne Leuchten (Bloom) Band L 73 auf 54, zwischen den Noten 47 auf 39, 10 pt 53 auf 34; ohne Funken 73 auf 59, aber ohne Leuchten und Funken nur 52, also kommt der Dunst fast ganz aus dem Leuchten der Funken und Noten; Flammen, Rauch, Staub, Säulen, Stern, Bogen und Tasten ändern zwischen den Noten höchstens 2): in Glut tragen die breiten Leuchtstufen (ab etwa einer Notenbreite seitlich) deutlich weniger, die engen bleiben, so klebt der Schein an Note und Funke */
+const BF_STD = [1.0, 0.85, 0.5, 0.18, 0.06], BF_GLUT = [1.0, 0.75, 0.2, 0.04, 0.0];
 
 let R = null, scene, labelScene, cam, composer, bloomComposer, bloom, ok = false, W = 1, H = 1, PR = 1, atlasReady = false, lastT = 0;
 const M = {};                          /* Ebenen */
@@ -1302,7 +1304,7 @@ function init(canvas) {
   bloomComposer.renderToScreen = false;
   bloomComposer.addPass(new RenderPass(scene, cam));
   bloom = new UnrealBloomPass(new Vector2(256, 256), 1.25, 0, 0.32);   /* nur helle Kerne strahlen: knackig statt neblig */
-  bloom.compositeMaterial.uniforms.bloomFactors.value = [1.0, 0.85, 0.5, 0.18, 0.06];   /* Runde 6: die groben Stufen fast aus, sonst legt sich ein milchiger Schleier über die ganze Linie */
+  bloom.compositeMaterial.uniforms.bloomFactors.value = BF_STD.slice();   /* Runde 6: die groben Stufen fast aus, sonst legt sich ein milchiger Schleier über die ganze Linie */
   bloomComposer.addPass(bloom);
   composer = new EffectComposer(R);
   composer.addPass(new RenderPass(scene, cam));
@@ -1312,7 +1314,7 @@ function init(canvas) {
     fragmentShader: 'uniform sampler2D tDiffuse, tBloom; uniform float uK; varying vec2 vUv; void main(){ vec4 b = texture2D(tDiffuse, vUv); vec3 g = texture2D(tBloom, vUv).rgb; vec3 c = b.rgb + g * uK; float m = max(c.r, max(c.g, c.b)); if (m > 1.0) { float mn = min(c.r, min(c.g, c.b)); c = mix(c / m, vec3(1.0), max(clamp((m - 1.5) * 0.3, 0.0, 0.35), smoothstep(1.6, 2.8, mn))); } gl_FragColor = vec4(c, 1.0); }'
   }, 'tDiffuse');   /* Runde 15 (Prüfer r20: hellstes Pixel am Anschlag nur 255/186/213): wo alle drei Kanäle überlaufen (der weiße Kern), wird es echtes Weiß; satte Farben behalten ihren Ton */
   mixPass.uniforms.tBloom.value = bloomComposer.renderTarget2.texture;
-  M.mix = mixPass;
+  M.mix = mixPass; M.bf = { std: BF_STD, glut: BF_GLUT, skG: false };   /* Runde 59: Leuchtstufen je Thema, für Tests von außen erreichbar */
   composer.addPass(mixPass);
   /* Hände über der Bühne, Notennamen zuletzt */
   hands = new Hands3D(R);
@@ -1599,7 +1601,9 @@ function end(P) {
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2 && FL.bloom) {
     const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust];   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
+    if (P.scene === 'glut' && !M.bf.skG) hide.push(M.spark);   /* Runde 59 (eigene Ebenenprüfung, siehe BF_GLUT oben: der Dunst zwischen den Glut-Noten kommt vor allem aus dem Leuchten der Funken, ohne Funken im Leuchten-Durchgang zwischen den Noten etwa 8 L weniger): in Glut zeichnen die Funken nicht mehr in den Leuchten-Durchgang, sie selbst bleiben unverändert (Zahl, Form, Farbe, Flug) */
     hide.forEach((L) => { L.mesh.visible = false; });
+    { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = P.scene === 'glut' ? 0.85 : 1.15; }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1; M.spark.u.uBl.value = 1;   /* Runde 51 (eigene Ebenenprüfung mit angehaltener Bildschleife: das Leuchten füllte die flachen Wellenringe zu einer hellen Kuppel, 4 pt über der Linie 48 pt breit um L 210): Wellenringe leuchten nur schwach mit */
     bloomComposer.render();
     hide.forEach((L) => { L.mesh.visible = true; });
