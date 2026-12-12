@@ -15,7 +15,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="f-outfit-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="f-play-600i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="f-play-vi.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="f-corm-600i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="start/splash.webp" as="image" type="image/webp">
 <title>Klavier Trainer</title>
 <style>
 /* ===== RESONANCE: Start (muss vor allem anderen stehen, damit das Zeichen sofort da ist) ===== */
@@ -24,7 +26,7 @@
 #splash .sp-aura{position:absolute;left:50%;top:44%;width:150vmin;height:150vmin;transform:translate(-50%,-50%);pointer-events:none;
   background:radial-gradient(closest-side,rgba(164,120,255,.20),rgba(120,80,220,.07) 46%,rgba(8,7,14,0) 72%);animation:spAura .9s ease-out both}
 #splash .sp-center{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:-6vh}
-#spmark{width:min(38vw,156px);height:auto;overflow:visible;animation:spMark .65s linear both;filter:drop-shadow(0 0 18px rgba(164,120,255,.28))}
+#spmark{width:min(38vw,156px);height:auto;overflow:visible;animation:spMark .5s linear both;filter:drop-shadow(0 0 18px rgba(164,120,255,.28))}
 #spmark .rm-noteL,#spmark .rm-noteR,#spmark .sp-pulse,#spmark .sp-spk{transform-box:fill-box;transform-origin:50% 50%}
 #spmark .rm-noteL{animation:spFall .18s .12s cubic-bezier(.55,0,1,.7) both}
 #spmark .rm-noteR{animation:spFall .16s .15s cubic-bezier(.55,0,1,.7) both}
@@ -32,9 +34,9 @@
 #spmark .sp-pulse{opacity:0;animation:spPulse .24s .3s ease-out both}
 #spmark .sp-spk{opacity:0;animation:spSpark .38s ease-out both}
 #splash .sp-word{margin:22px 0 0;font:italic 600 clamp(40px,12vw,58px)/.98 'Cormorant',Georgia,serif;letter-spacing:-.4px;text-align:center;
-  background:linear-gradient(100deg,#F5F0E8 20%,#CEB8FF 80%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:spWord .25s .55s ease-out both}
+  background:linear-gradient(100deg,#F5F0E8 20%,#CEB8FF 80%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:spWord .25s .4s ease-out both}
 #splash .sp-word span{display:block}
-#splash .sp-sub{margin:14px 0 0;color:#A9A2BB;font-size:15px;letter-spacing:.2px;animation:spWord .25s .66s ease-out both}
+#splash .sp-sub{margin:14px 0 0;color:#A9A2BB;font-size:15px;letter-spacing:.2px;animation:spWord .25s .5s ease-out both}
 #splash .sp-load{position:absolute;left:0;right:0;bottom:calc(36px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;animation:spWord .3s ease-out both}
 #splash .sp-load[hidden],#splash .sp-err[hidden]{display:none}
 #spcv{width:min(82vw,340px);height:124px;display:block}
@@ -42,6 +44,8 @@
 #splash .sp-stat b{color:#F5F0E8;font-weight:600;font-variant-numeric:tabular-nums}
 #splash .sp-bar{width:min(60vw,220px);height:3px;border-radius:2px;background:rgba(206,184,255,.12);overflow:hidden;position:relative}
 #splash .sp-bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:linear-gradient(90deg,#FFAC52,#A478FF,#43BAFF);transition:width .25s}
+#splash .sp-bar:not(.ind) i{transition:none}
+#splash.sp-loading #spfx{-webkit-mask-image:linear-gradient(180deg,#000 50%,transparent 70%);mask-image:linear-gradient(180deg,#000 50%,transparent 70%)}   /* Runde 4: Lichtschweife im Ladebildschirm laufen weich aus statt hart abgeschnitten */
 #splash .sp-bar.ind i{width:36%;animation:spInd 1.3s ease-in-out infinite}
 #splash .sp-err{position:absolute;left:24px;right:24px;bottom:calc(32px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;text-align:center}
 #splash .sp-err h2{font:600 26px/1.15 'Cormorant',Georgia,serif;margin:0 0 6px}
@@ -59,10 +63,12 @@
 #splash .sp-word{font-size:clamp(52px,16vw,78px);margin-top:18px;font-weight:700;background:linear-gradient(180deg,#FFFFFF 25%,#F0E6FF 55%,#C9A6FF 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 14px rgba(180,130,255,.85)) drop-shadow(0 0 34px rgba(140,80,255,.5))}
 #splash .sp-sub{font-size:17px;color:#E9E3F3}
 #splash.sp-out #spfx{opacity:0;transition:opacity .25s}
-#splash.sp-art .sp-aura{opacity:.35}
-#spbg{position:absolute;inset:0;background:url(start/splash.webp) center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}
+#splash.sp-art .sp-aura{opacity:.35}#splash.sp-art #spfx{mix-blend-mode:screen}   /* Runde 25 (Prüfer r31: durchscheinender Sägezahnstreifen im Flammenband 595 bis 607 pt): die Lichtebene legte sich deckend über das Bild und färbte die weißglühende Flammenbasis orange (#FFFFFF wurde #F5A158); jetzt addiert sie nur Licht */
+#spbg{position:absolute;inset:0;background:radial-gradient(40% 56% at 0% 26%,rgba(6,4,18,.88),rgba(6,4,18,.42) 55%,rgba(6,4,18,0)),radial-gradient(38% 54% at 100% 26%,rgba(6,4,18,.78),rgba(6,4,18,.34) 55%,rgba(6,4,18,0)),radial-gradient(42% 10% at 50% 3%,rgba(36,32,176,.7),rgba(30,26,150,.25) 55%,rgba(20,16,90,0)),radial-gradient(24% 5.5% at 50% 78.5%,rgba(255,206,170,.55),rgba(240,150,140,.18) 60%,rgba(200,120,160,0)),linear-gradient(180deg,rgba(6,4,18,.86),rgba(6,4,18,.6) 12%,rgba(6,4,18,.24) 26%,rgba(6,4,18,.62) 40%,rgba(6,4,18,.8) 55%,rgba(6,4,18,.62) 68%,rgba(6,4,18,.28) 76%,rgba(6,4,18,.06) 80%,rgba(6,4,18,0) 82%),linear-gradient(90deg,rgb(226,104,30),rgb(226,128,64) 30%,rgb(160,140,210) 50%,rgb(84,124,236) 70%,rgb(60,104,232)) 0 88%/100% 10.5% no-repeat,url(start/splash.webp) center bottom/cover no-repeat;background-blend-mode:normal,normal,normal,normal,normal,multiply,normal;   /* Runde 30 (Prüfer r36: im Startbild fehlen zwei Lichtflächen, oben Mitte Blau #17158F und warm über der Klaviaturmitte #B15442 bis #FCD3BA) */   /* Runde 33 (Prüfer r39: obere Hälfte links L 40 gegen Referenz 17, obere 15 % L 24 gegen 16): Ecken und oberer Rand dunkler */transition:opacity .3s;animation:spBgIn .5s ease-out both}
 @keyframes spBgIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 #splash.sp-out #spbg{opacity:0}
+#splash.sp-out .sp-notes{opacity:0!important;transition:opacity .12s!important}
+#splash .sp-notes.fin{opacity:0!important;transition:opacity .3s!important}   /* Runde 12 (Prüfer r17: Ladenoten lagen im Übergang über „Willkommen“): nur das Zeichen fliegt, die Noten sind sofort weg */
 #splash .sp-center{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 #splash.sp-loading .sp-center{transform:translateY(-22vh) scale(.62)}
 #splash.sp-loading .sp-load{top:34vh;bottom:auto;gap:12px}
@@ -77,7 +83,7 @@
 .sp-steps li.run{color:#F5F0E8}.sp-steps li.run i{border-top:2px solid #CEB8FF;animation:bkSpin .9s linear infinite}
 @keyframes bkSpin{to{transform:rotate(360deg)}}
 @keyframes spAura{from{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
-@keyframes spMark{0%{opacity:0}18%{opacity:.34}64%{opacity:.4}100%{opacity:1}}
+@keyframes spMark{0%{opacity:0}22%{opacity:.55}60%{opacity:.9}100%{opacity:1}}   /* Runde 6 (Prüfer r9): Logo früher voll sichtbar (Spezifikation 420 bis 650 ms) */
 @keyframes spFall{from{opacity:0;transform:translateY(-44px) scaleY(1.25)}}
 @keyframes spLane{from{opacity:0}}
 @keyframes spPulse{0%{opacity:0;transform:scaleX(.08)}45%{opacity:.95}100%{opacity:0;transform:scaleX(1.12)}}
@@ -96,6 +102,7 @@
 @font-face{font-family:'Playfair';src:url(f-play-600i.woff2) format('woff2');font-weight:500 600;font-style:italic;font-display:swap}
 @font-face{font-family:'Playfair';src:url(f-play-600.woff2) format('woff2');font-weight:500 700;font-style:normal;font-display:swap}
 @font-face{font-family:'Playfair';src:url(f-play-700i.woff2) format('woff2');font-weight:700 900;font-style:italic;font-display:swap}
+@font-face{font-family:'PlayfairL';src:url(f-play-vi.woff2) format('woff2-variations'),url(f-play-vi.woff2) format('woff2');font-weight:400 600;font-style:italic;font-display:swap}   /* Runde 4: Playfair Display kursiv als variable Schrift (OFL, Lizenz liegt bei), für die Überschrift 1/4 in Regular bis Medium */
 :root{
   /* Flügel bei Nacht */
   --saal:#15122B;--lack:#211D3E;--lack2:#2B2652;--lack3:#36305F;
@@ -574,7 +581,7 @@ body.neon #toast{background:linear-gradient(180deg,#3B2380,#2A1866);color:#F4ECF
 /* ===== Bedienung neu (Plan Phase 8): Bühne randlos, Glasflächen, Beschriftungen, ruhig beim Spielen ===== */
 body.neon{background:radial-gradient(120% 60% at 50% 0%,rgba(var(--ac),.10),transparent 60%),rgb(var(--bgD))}
 body.neon #stagewrap{margin:0 calc(-10px - env(safe-area-inset-right)) 0 calc(-10px - env(safe-area-inset-left));border-radius:0;box-shadow:none;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 100%);mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 100%)}
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 26px,#000 calc(100% - 18px),transparent 100%)}   /* Runde 7 (Prüfer r11): Spiegelzone läuft unten weich in die Zeitleiste aus statt harter Kante */
 body.neon #focus{position:relative;z-index:2;margin-bottom:-14px}
 body.neon #fname{font:600 24px/1.05 Cormorant,Bodoni,Georgia,serif;letter-spacing:.3px;color:#F6F0FF;text-shadow:0 0 14px rgba(var(--ac),.35)}
 body.neon .seg,body.neon .pill,body.neon .sp,body.neon .top .acts .ib,body.neon #homebtn{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -896,9 +903,9 @@ body:not(.home-on) #bnav{display:none}
 .set.col{flex-direction:column;align-items:stretch;gap:8px}
 .set.col select,.set.col input[type=range]{width:100%;max-width:none}
 .set small{color:var(--tx2)}
-.thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:0 0 10px;box-shadow:inset 0 0 0 1px var(--stroke)}
+.thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 12px;border:1px solid rgba(255,255,255,.16)}   /* Runde 7 (Prüfer r11): Abstand zur Trennlinie, dunkles Feld sichtbar */
 .thprev:empty{display:none}
-.thprev i{flex:1}
+.thprev i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.94);text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 6px rgba(0,0,0,.35)}   /* Runde 12 (Prüfer r17: Farbleiste ohne Beschriftung) */
 
 /* ---------- Üben: drei Karten, Lernweg ---------- */
 .mcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0;background:none}
@@ -1227,7 +1234,7 @@ html,body,#empty{background:radial-gradient(80% 45% at 50% 38%,rgba(59,28,140,.3
 #sheet .scats{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:30px}
 /* Ladezustand nach Prüferliste */
 #splash.sp-loading #spcv{display:none}
-#splash.sp-loading #spfx{opacity:.4;transition:opacity .4s}
+#splash.sp-loading #spfx{opacity:.75;transition:opacity .4s}   /* Runde 46 (Prüfer r52: Ladebild blass, satte helle Pixel 1,5 gegen 5,2 %) */
 #splash.sp-loading .sp-center{transform:translateY(-21vh) scale(.78)!important}
 #splash.sp-loading .sp-load{top:44vh!important;gap:14px!important;padding:0 28px}
 #splash .sp-stat{flex-direction:column;align-items:center;gap:6px!important}
@@ -1268,20 +1275,22 @@ body.neon #fname{font-size:20px!important}
 
 /* Orbit-Marke (Referenzbild): Tasten steigen nacheinander auf, Ring zeichnet sich */
 #spmark{width:min(76vw,320px)!important;height:auto;animation:none!important;filter:none!important}
-#spmark .om-key{transform-box:fill-box;transform-origin:50% 100%;animation:omKey .5s cubic-bezier(.2,.8,.2,1) both}
-#spmark .om-k0{animation-delay:.05s}#spmark .om-k1{animation-delay:.13s}#spmark .om-k2{animation-delay:.21s}#spmark .om-k3{animation-delay:.29s}
-#spmark .om-ring ellipse{stroke-dasharray:100 100;animation:omRing .9s .15s cubic-bezier(.4,0,.2,1) both}
-#spmark .om-front{animation:omFade .4s .7s both}
-@keyframes omKey{from{transform:scaleY(.2);opacity:0}to{transform:none;opacity:1}}
+#spmark .om-key{transform-box:fill-box;transform-origin:50% 100%;animation:omKey .3s cubic-bezier(.2,.8,.2,1) both}   /* Runde 6: Marke nach gut 0,5 s voll da (Spezifikation 420 bis 650 ms) */
+#spmark .om-k0{animation-delay:.02s}#spmark .om-k1{animation-delay:.06s}#spmark .om-k2{animation-delay:.10s}#spmark .om-k3{animation-delay:.14s}
+#spmark .om-ring ellipse{stroke-dasharray:100 100;animation:omRing .45s .05s cubic-bezier(.4,0,.2,1) both}
+#spmark .om-front{animation:omFadeK .25s .3s both}   /* Runde 31 (Prüfer r37: rechter Ringbogen bei x 260 pt nur 11 pt breit über L 150, Referenz 50 pt; Seitenschleier machten die obere Hälfte zu hell, L 52 gegen 40): breiter leuchtender Bogen rechts, Schleier ein Fünftel leiser */
+#spmark .om-ring{opacity:.92}#spmark .om-ring ellipse{stroke-width:3}#spmark .om-ring ellipse.om-core{stroke-width:1.1}   /* Runde 22 (Prüfer r28: oberer Ringbogen 161 bis 185, Referenz 174 bis 253 mit hellem Kern): feiner heller Kernstrich im Ring */#spmark .om-comet{animation:omFade .3s .32s both}   /* Runde 21 (Prüfer r27: oberer Ringbogen nur noch 121, vorher 179, Referenz 209): Grundring wieder kräftig, der Komet bleibt */ /* Runde 20 (Prüfer r26, Referenz Splash und Laden: offener Kometenring, links vorn dick und hell, nach hinten dünn): Ring dünner und blasser, darüber ein Kometenkopf unten links */
+@keyframes omKey{from{transform:scaleY(.62);opacity:.42}to{transform:none;opacity:1}}   /* Runde 11 (Prüfer r16: beim Kaltstart nach 0,5 s nur ein Bruchstück): alle vier Tasten sind sofort da und wachsen nur noch auf */
+@keyframes omFadeK{from{opacity:.42}to{opacity:1}}
 @keyframes omRing{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 @keyframes omFade{from{opacity:0}to{opacity:1}}
-#splash.sp-warm #spmark .om-key,#splash.sp-warm #spmark .om-ring ellipse,#splash.sp-warm #spmark .om-front{animation-duration:.01s!important;animation-delay:0s!important}
+#splash.sp-warm #spmark .om-key,#splash.sp-warm #spmark .om-ring ellipse,#splash.sp-warm #spmark .om-front,#splash.sp-warm #spmark .om-comet{animation-duration:.01s!important;animation-delay:0s!important}
 .htop .rmark.omark{width:58px!important;height:31px!important}
 @media (prefers-reduced-motion:reduce){#spmark *{animation:none!important}}
 
 /* Titelschrift wie im Referenzbild: Playfair Display kursiv (freie Lizenz, liegt in der App) */
 :root{--serif:'Playfair','Cormorant','Bodoni',Georgia,serif}
-#splash .sp-word{font-family:'Playfair','Cormorant',Georgia,serif!important;font-weight:600!important;font-style:italic;letter-spacing:-.5px!important;-webkit-text-stroke:0!important;
+#splash .sp-word{font-family:'PlayfairL','Playfair','Cormorant',Georgia,serif!important;font-weight:500!important;font-style:italic;letter-spacing:-.5px!important;-webkit-text-stroke:0!important;
   background:linear-gradient(180deg,#F2EBF0 30%,#CC78F9 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;font-size:clamp(54px,16.5vw,80px)!important}
 body.neon #fname,.onb-txt h2,.hero h3,.hero b,#welcome h2,.wordmark,#hword,.vhead h2,#sheet h3{font-family:var(--serif)!important;font-style:italic}
 /* ===== Prüfrunde 1 (Referenz-Spezifikation): Schriften, Kopf, Leiste, Einführung ===== */
@@ -1304,7 +1313,7 @@ body.home-on::after{display:none}
 .hero{min-height:234px}
 .qt{min-height:94px!important}
 /* Einführung 1: Titel 42 pt, normales Gewicht */
-.onb-p[data-p="0"] .onb-txt h2{font-size:42px!important;font-weight:500!important;line-height:1.08!important}
+.onb-p[data-p="0"] .onb-txt h2{font-size:42px!important;font-weight:480!important;line-height:1.08!important;font-family:'PlayfairL','Playfair',Georgia,serif!important}   /* Spezifikation: Serif kursiv, Regular bis Medium */
 .onb-btns .key,.onb-btns .ghost{min-height:44px!important;border-radius:17px!important;font-size:16px!important}
 /* Einführung 4: Titel aufrecht, Abzeichen orange glühend, gewählte Karte mit Haken */
 .onb-p[data-p="3"] .onb-txt4 h2{font-style:normal!important;font-weight:600!important;font-size:38px!important;color:#E8E5ED!important}
@@ -1336,7 +1345,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 #sheet h4 svg{display:none}
 #sheet input[type=range]::-webkit-slider-runnable-track{height:10px!important;border-radius:5px!important;background:linear-gradient(90deg,#8641DE,#B248F6 var(--fill,50%),rgba(206,184,255,.14) var(--fill,50%))!important}
 #sheet input[type=range]::-webkit-slider-thumb{width:19px!important;height:19px!important;margin-top:-4.5px!important;background:#B248F9!important;box-shadow:0 0 0 3px #E29AFE,0 0 14px rgba(226,154,254,.95)!important}
-#sheet .mini{background:#906FB1!important;border:0!important;box-shadow:0 0 12px rgba(144,111,177,.6)!important;border-radius:999px!important;min-width:84px;min-height:37px}
+#sheet .mini{background:#8762A8!important;border:0!important;box-shadow:0 0 12px rgba(144,111,177,.6)!important;border-radius:999px!important;min-width:84px;min-height:37px}   /* Runde 22 (Prüfer r27: weiße Schrift auf #906FB1 nur 4,1 zu 1 Kontrast): etwas dunkler, jetzt 4,8 zu 1 */
 #sheet .p{padding-left:24px!important;padding-right:24px!important}
 /* Import wie Referenz: Titel oben, zwei Glasflächen, Balken unter dem aktiven Schritt */
 #busy .box{padding-top:calc(18px + env(safe-area-inset-top))!important;gap:0!important}
@@ -1371,17 +1380,22 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 .sp-notes{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
 #splash.sp-loading .sp-notes{opacity:1}
 .sp-notes i{position:absolute;width:23px;height:39px;border-radius:5px;display:grid;place-items:end center;padding-bottom:3px;box-sizing:border-box;font:700 13px 'Outfit',system-ui;color:#fff;font-style:normal;animation:spNote 3.2s linear infinite}
-.sp-notes i::before{content:"";position:absolute;left:50%;bottom:100%;width:3px;height:160px;transform:translateX(-50%);border-radius:2px;opacity:.55}
+.sp-notes i::before{content:"";position:absolute;left:50%;bottom:100%;width:4px;height:230px;transform:translateX(-50%);border-radius:2px;opacity:.92;filter:drop-shadow(0 0 4px rgba(255,255,255,.35))}   /* Runde 46 (Prüfer r52: Ladebild blass; Referenz Laden: lange, kräftige Lichtspuren über den Noten) */
 .sp-notes .n1{left:calc(23% - 11px);top:7%;background:linear-gradient(180deg,#FFB24A,#FF7A1A);box-shadow:inset 0 0 0 1.5px #FFE981,0 0 14px #FF8A2B,0 0 30px rgba(255,138,43,.6)}
 .sp-notes .n1::before{background:linear-gradient(0deg,#FF9A3D,transparent)}
 .sp-notes .n2{left:calc(82% - 11px);top:7%;background:linear-gradient(180deg,#7FC8FF,#2F7BFF);box-shadow:inset 0 0 0 1.5px #BFE9FF,0 0 14px #3A9BFF,0 0 30px rgba(58,155,255,.6);animation-delay:-1.1s}
 .sp-notes .n2::before{background:linear-gradient(0deg,#5AB0FF,transparent)}
-.sp-notes .n3{left:calc(12% - 11px);top:19%;background:linear-gradient(180deg,#B58CFF,#7A3CF0);box-shadow:inset 0 0 0 1.5px #967EFB,0 0 14px #9A6BFF,0 0 30px rgba(154,107,255,.6);animation-delay:-2.2s}
+.sp-notes .n3{left:68.2%;top:15%;background:linear-gradient(180deg,#B58CFF,#7A3CF0);box-shadow:inset 0 0 0 1.5px #967EFB,0 0 14px #9A6BFF,0 0 30px rgba(154,107,255,.6);animation-delay:-2.2s}
 .sp-notes .n3::before{background:linear-gradient(0deg,#A47CFF,transparent)}
-@keyframes spNote{0%{transform:translateY(-14px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(22px);opacity:0}}
+.sp-notes .n4{left:7%;top:24%;width:12px;height:26px;border-radius:4px;background:linear-gradient(180deg,#FFB24A,#FF6A12);box-shadow:inset 0 0 0 1px #FFE981,0 0 10px #FF8A2B,0 0 22px rgba(255,138,43,.6);animation-delay:-0.6s;animation-duration:3.8s}
+.sp-notes .n4::before{background:linear-gradient(0deg,#FF9A3D,transparent);height:190px;width:3px}
+.sp-notes .n5{left:91%;top:20%;width:12px;height:26px;border-radius:4px;background:linear-gradient(180deg,#9FD4FF,#3C7CFF);box-shadow:inset 0 0 0 1px #BFE9FF,0 0 10px #3A9BFF,0 0 22px rgba(58,155,255,.6);animation-delay:-2.7s;animation-duration:4.1s}
+.sp-notes .n5::before{background:linear-gradient(0deg,#6AB8FF,transparent);height:200px;width:3px}   /* Runde 47 (Prüfer r53: Ladebild zu wenig satt, satt-helle Pixel 1,5 gegen Referenz Laden 5,1 %; Referenz mit kleinen Noten und Lichtspuren an beiden Rändern): zwei kleine fallende Noten an den Rändern */
+@keyframes spNote{0%{transform:translateY(-14px);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(22px);opacity:0}}
+#splash.sp-loading .sp-notes::before{content:'';position:absolute;left:-54%;top:30%;width:64%;height:36%;border-radius:50%;border:5px solid transparent;border-top-color:rgba(255,168,70,1);border-right-color:rgba(255,104,40,.7);transform:rotate(-18deg);filter:drop-shadow(0 0 6px #FF7A1A) drop-shadow(0 0 18px rgba(255,110,30,.9)) drop-shadow(0 0 34px rgba(255,90,20,.6))}#splash.sp-loading .sp-notes::after{content:'';position:absolute;right:-54%;top:27%;width:64%;height:36%;border-radius:50%;border:5px solid transparent;border-top-color:rgba(110,170,255,1);border-left-color:rgba(150,96,255,.7);transform:rotate(18deg);filter:drop-shadow(0 0 6px #3A8BFF) drop-shadow(0 0 18px rgba(70,120,255,.9)) drop-shadow(0 0 34px rgba(60,100,255,.6))}   /* Runde 48 (Prüfer r54: Ladebild satt-helle Pixel 2,1 gegen Referenz Laden 5,2 %; Referenz mit leuchtenden Lichtbögen links in Orange und rechts in Blau): zwei leuchtende Bögen an den Rändern, frei von Logo und Text */
 @media (prefers-reduced-motion:reduce){.sp-notes i{animation:none}}
 #spmark{overflow:visible}
-#splash:not(.sp-loading) .sp-center{margin-top:-14vh!important}
+#splash:not(.sp-loading) .sp-center{margin-top:-16.5vh!important}   /* 6.5.0 Runde 4: Marke gut 20 pt höher wie im Referenzbild */
 #splash .sp-sub{color:#E7E5EB!important;font-size:16.4px!important;font-weight:500!important}
 #busy .bkprogli .bk-prog{display:flex!important;flex-direction:column-reverse!important;align-items:stretch!important}
 #busy .bkprogli #bkpct{align-self:flex-end}
@@ -1403,12 +1417,19 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 /* Lieder: Fortschritt als feiner Balken, Chips nicht abgeschnitten, Plus-Knopf ruhiger */
 .srow .sbar{display:block!important;height:2px!important;margin-top:7px!important;max-width:150px}
 #lchips{padding:10px 2px!important;margin:-6px 0 2px!important;overflow-x:auto;overflow-y:visible}
+/* Runde 6 (Prüfer r9): Leuchten des aktiven Chips nicht abschneiden, rechts weich ausblenden statt harter Kante */
+#lchips{padding:10px 16px!important;margin:-6px -16px 2px!important;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
 #v-lib .vhead .addsm{background:none!important;border:0!important;box-shadow:none!important;color:#E9DDFF!important}
 #lchips button{min-height:31px!important;font-size:13px!important}
 /* Einstellungen: Kopf ohne Rechteck, gemeinsame Kante */
 #sheet .shead{background:transparent!important;margin:0 -24px!important;padding:8px 24px!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-#sheet h4{padding-left:2px!important}
+#sheet h4{padding-left:0!important}
 #sheet .sgrp{padding:0!important}
+/* Runde 6 (Prüfer r9): eine gemeinsame linke Kante für Zurück-Pfeil, Abschnittstitel und Einträge wie im Referenzbild */
+#sheet h4>span[data-i]{display:none!important}
+#sheet .p{padding-left:28px!important;padding-right:28px!important}
+#sheet .shead{margin:0 -28px!important;padding:8px 28px!important;background:linear-gradient(180deg,rgba(14,10,41,.97) 70%,rgba(14,10,41,.88))!important;box-shadow:0 -40px 0 rgb(14,10,41),0 10px 14px -6px rgba(14,10,41,.85)}   /* Runde 7 (Prüfer r11): beim Scrollen schaute Text über und durch den Kopf */
+#sheet #sclose{margin-left:-11px!important}
 /* Startseite: einheitliche Kacheln */
 .qt{min-height:94px!important;padding:12px 10px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px!important}
 .qt .qi,body #addbig .qi{height:28px!important;display:grid!important;place-items:center;margin:0 0 6px!important}
@@ -1435,10 +1456,17 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 #busy .bksteps li.run i::after{content:'';width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 #busy .bksteps li.run i{display:grid!important;place-items:center}
 /* Laden: breitere Schweife, kräftiger Balken */
-.sp-notes i::before{width:22px!important;height:120px!important;border-radius:6px 6px 0 0!important;opacity:.7!important;filter:blur(1px)}
-.sp-notes .n1::before{background:linear-gradient(0deg,rgba(255,150,60,.7),rgba(255,150,60,0))!important}
-.sp-notes .n2::before{background:linear-gradient(0deg,rgba(90,176,255,.75),rgba(90,176,255,0))!important}
-.sp-notes .n3::before{background:linear-gradient(0deg,rgba(164,124,255,.7),rgba(164,124,255,0))!important}
+.sp-notes i::before{width:4px!important;height:170px!important;border-radius:2px!important;opacity:1!important;filter:none}
+.sp-notes .n1::before{background:linear-gradient(0deg,#FFB050,rgba(255,120,30,.55) 45%,rgba(255,120,30,0))!important;box-shadow:0 0 6px 1px rgba(255,130,40,.85),0 0 16px 4px rgba(255,110,30,.45)}
+.sp-notes .n2::before{background:linear-gradient(0deg,#8CCBFF,rgba(70,150,255,.55) 45%,rgba(70,150,255,0))!important;box-shadow:0 0 6px 1px rgba(70,150,255,.85),0 0 16px 4px rgba(60,120,255,.45)}
+.sp-notes .n3::before{background:linear-gradient(0deg,#C2A2FF,rgba(150,100,255,.55) 45%,rgba(150,100,255,0))!important;box-shadow:0 0 6px 1px rgba(150,100,255,.85),0 0 16px 4px rgba(130,80,255,.45)}   /* Runde 49 (eigener Vergleich mit dem Zuschnitt Laden: dort dünne, hell leuchtende Neonspuren über den Noten, hier breite blasse Säulen; satt-helle Pixel im oberen Sechstel 3,4 gegen 10,9 %) */
+.sp-notes i{animation-name:spNote2!important}.sp-notes .n1{--fall:84px;animation-delay:-1.6s}.sp-notes .n4{animation-delay:-2.1s!important}.sp-notes .n2{--fall:70px}.sp-notes .n3{--fall:24px}.sp-notes .n4,.sp-notes .n5{--fall:64px}
+@keyframes spNote2{0%{transform:translateY(calc(var(--fall,40px) * -.45));opacity:0}6%{opacity:1}94%{opacity:1}100%{transform:translateY(calc(var(--fall,40px) * .55));opacity:0}}
+.sp-notes i::before{width:19px!important;height:160px!important;border-radius:9px!important;box-shadow:none!important;filter:blur(1.2px)!important;-webkit-mask-image:linear-gradient(0deg,#000,rgba(0,0,0,.75) 30%,transparent);mask-image:linear-gradient(0deg,#000,rgba(0,0,0,.75) 30%,transparent)}
+.sp-notes .n4::before,.sp-notes .n5::before{width:11px!important;height:150px!important}
+.sp-notes .n1::before,.sp-notes .n4::before{background:linear-gradient(90deg,rgba(255,120,30,0),rgba(255,120,30,.6) 16%,#FF9A3D 36%,#FFE2B0 50%,#FF9A3D 64%,rgba(255,120,30,.6) 84%,rgba(255,120,30,0))!important}
+.sp-notes .n2::before,.sp-notes .n5::before{background:linear-gradient(90deg,rgba(60,140,255,0),rgba(60,140,255,.6) 16%,#5AB0FF 36%,#D6EEFF 50%,#5AB0FF 64%,rgba(60,140,255,.6) 84%,rgba(60,140,255,0))!important}
+.sp-notes .n3::before{background:linear-gradient(90deg,rgba(140,90,255,0),rgba(140,90,255,.6) 16%,#A47CFF 36%,#EBDDFF 50%,#A47CFF 64%,rgba(140,90,255,.6) 84%,rgba(140,90,255,0))!important}   /* Runde 50 (Prüfer r56: Ladenoten „hängen an dünnen Fäden“, oranges E im Foto schlammig braun, weil es gerade ausblendete): breite, weich leuchtende Lichtspuren mit hellem Kern wie im Zuschnitt Laden, Noten fallen sichtbar weiter, kürzeres Ein- und Ausblenden */
 #splash.sp-loading .sp-bar{height:18px!important;border-radius:9px!important;background:#25236B!important;box-shadow:inset 0 0 0 1px #6866CC,0 0 16px rgba(104,102,204,.4)!important}
 #splash .sp-bar:not(.ind) i::after{background:#BBEFFF!important;box-shadow:0 0 10px 4px #BBEFFF,0 0 22px 9px rgba(79,114,253,.8)!important;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);width:18px!important;height:18px!important;margin-top:-9px!important;right:-9px!important;border-radius:0!important}
 .sp-steps li{border-bottom:0!important;background:linear-gradient(90deg,transparent,transparent) bottom/100% 1px no-repeat}
@@ -1451,19 +1479,278 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 #scanv{display:none!important}
 #busy{overflow-y:auto!important;-webkit-overflow-scrolling:touch}
 #busy .box{min-height:100%;box-sizing:border-box;max-height:none!important}
+/* 6.5.0 Spielansicht nach Referenzbild: Glas-Quadrate 37 pt, gedämpfte Teil-Segmente, Handwahl weinrot, Zeitleiste ohne Kasten, Transport 37/48 */
+body.neon .top{gap:8px!important;min-height:45px!important}
+body.neon .top .acts{gap:6px!important}
+body.neon .top .acts .ib,body.neon #homebtn{width:37px!important;height:37px!important;border-radius:11px!important;background:linear-gradient(180deg,#1C1531,#160F25)!important;box-shadow:inset 0 0 0 1px #474052,inset 0 1px 0 rgba(255,255,255,.05)!important;color:#F4F0FA}
+body.neon #homebtn{width:35px!important;height:35px!important}
+body.neon .top .ib svg{width:19px;height:19px}
+body.neon .top .acts .ib.on{background:linear-gradient(180deg,rgb(var(--wine2)),rgb(var(--wine)))!important;box-shadow:inset 0 0 0 1.5px rgb(var(--wineB))!important}
+body.neon #fthumb{width:45px!important;height:45px!important;flex:0 0 45px!important;border-radius:8px!important;box-shadow:0 0 0 1.5px rgb(var(--thb)),0 0 10px rgba(var(--thb),.32)!important;margin:0 2px!important}
+body.neon #secbar{gap:3px!important;padding:0 5px!important;margin:0!important}
+body.neon #secbar i{height:9px!important}
+body.neon #secbar i::after{top:2px!important;height:4px!important;border-radius:2px!important;background:rgb(var(--seg0))!important;box-shadow:none!important}
+body.neon #secbar i.dn::after{background:rgb(var(--seg1))!important}
+body.neon #secbar i.cu::after{background:rgb(var(--segC))!important;box-shadow:0 0 6px rgba(var(--segC),.5)!important}
+@media (orientation:portrait),(min-height:541px){   /* 6.5.0: Handwahl und Zeitleiste nur im Hochformat umgestalten, das Querformat behält seine Spalte */
+body.neon #focus.seg{height:48px;box-sizing:border-box;padding:3px!important;border-radius:18px!important;background:#161023!important;border:0!important;box-shadow:inset 0 1px 0 #564D6F,inset 0 -1px 0 #2E253B,inset 1px 0 0 rgba(86,77,111,.55),inset -1px 0 0 rgba(86,77,111,.55)!important}
+body.neon #focus button{height:42px!important;border-radius:15px!important;font:600 14px/1 var(--ui)!important;color:#E0DDE6!important;background:transparent!important;box-shadow:none!important;gap:0!important}
+body.neon #focus button span[data-i]{display:none}
+body.neon #focus button.on{color:#fff!important;background:linear-gradient(180deg,rgb(var(--wine)),rgb(var(--wine2)))!important;box-shadow:inset 0 0 0 1.5px rgba(var(--wineB),.9),inset 0 1.5px 0 rgb(var(--wineB)),0 0 12px rgba(var(--wineB),.2)!important}
+body.neon #tlw{background:transparent!important;box-shadow:none!important;border-radius:0!important}
+body.neon #tl{height:46px!important}
+}
+.tchip{display:none}
+@media (orientation:portrait),(min-height:541px){
+  body.neon #controls{position:relative;isolation:isolate;gap:7px!important}
+  body.neon #controls::before{content:'';position:absolute;z-index:-1;left:calc(-10px - env(safe-area-inset-left));right:calc(-10px - env(safe-area-inset-right));top:-8px;bottom:calc(-10px - env(safe-area-inset-bottom));background:linear-gradient(180deg,rgb(var(--stb)) 0,#140C1B 30%,#1B1029 62%,#26133D 100%);pointer-events:none}
+  body.neon .row2{display:none!important}
+  body.neon .trow{padding:0 5px!important;font:500 12px/1 var(--ui)!important;color:#BBB8C2!important;align-items:center!important;min-height:26px}
+  body.neon .trow b{color:#fff;font-weight:600}
+  body.neon .tmid{display:flex;gap:6px}
+  body.neon .tchip{display:inline-grid;place-items:center;height:20px;min-width:42px;padding:0 8px;border:0;border-radius:7px;background:linear-gradient(180deg,#221A33,#1F172F);box-shadow:inset 0 0 0 1px #362E46;color:#BBB8C2;font:500 11px/1 var(--ui);font-variant-numeric:tabular-nums;position:relative;cursor:pointer}
+  body.neon .tchip::before{content:'';position:absolute;inset:-9px -3px}
+  body.neon .tchip.on{color:#F3E6F1;background:linear-gradient(180deg,#2A1730,#231329);box-shadow:inset 0 0 0 1.2px rgb(var(--ph,226,68,133)),0 0 8px rgba(var(--ph,226,68,133),.35)}
+  body.neon .trans{padding:7px 1px 6px!important;justify-content:space-between!important}
+  body.neon .trans .rb:not(.play){position:relative;width:37px!important;height:37px!important;border-radius:11px!important;background:linear-gradient(180deg,#231B35,#1F172F)!important;border:0!important;box-shadow:inset 0 0 0 1px #362E46,inset 0 1px 0 rgba(255,255,255,.05)!important;color:#fff}
+  body.neon .trans .rb:not(.play)::before{content:'';position:absolute;inset:-6px -4px}
+  body.neon .trans .rb:not(.play) svg{width:22px!important;height:22px!important}
+  body.neon .trans .rb.on:not(.play){background:linear-gradient(180deg,rgb(var(--wine)),rgb(var(--wine2)))!important;box-shadow:inset 0 0 0 1.5px rgb(var(--wineB))!important}
+  body.neon .trans .rb.play{width:48px!important;height:48px!important;border:0!important;background:radial-gradient(circle at 50% 35%,#4D2594,#421E7F 55%,#351A6F)!important;box-shadow:inset 0 0 0 2px #DDAAF4,inset 0 0 0 3.5px rgba(192,131,231,.5),0 0 8px 1px rgba(176,110,255,.55),0 0 20px rgba(140,80,240,.32)!important}
+  body.neon .trans .rb.play svg{width:23px!important;height:23px!important}
+}
+/* 6.5.0 Startseite nach Referenzbild: Begrüßung mit Wertzeile, Balken und Ring, Hero mit Bild oben, ruhige Kacheln, Leiste mit 5 Einträgen */
+#v-home>#hhead{order:0}
+#hhead{display:grid;grid-template-columns:1fr 71px;column-gap:14px;align-items:center;margin:2px 0 16px;position:relative}
+#hhead::before{content:'';position:absolute;right:-60px;top:-56px;width:260px;height:210px;background:radial-gradient(closest-side,rgba(120,45,180,.34),rgba(26,12,44,0));pointer-events:none}
+#hhead .greet{grid-column:1;grid-row:1;align-self:end;margin:0!important;font:600 21px/1.2 var(--ui)!important;font-style:normal!important;color:#fff!important;position:relative}
+#hhead .hs-row{grid-column:1;grid-row:2;align-self:start;display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;cursor:pointer;position:relative}
+#hhead .hs-row b{font:500 17px/1 var(--ui);color:#C5BCD3}
+#hhead .hs-row span{font:400 14.4px/1 var(--ui);color:#C5BCD3;font-variant-numeric:tabular-nums}
+#hhead .hs-ring{grid-column:2;grid-row:1/3;width:71px;height:71px;border-radius:50%;border:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;cursor:pointer;
+  background:radial-gradient(circle at 50% 38%,#2C1544,#150A25 72%);box-shadow:inset 0 0 0 2.5px #A14BC2,inset 0 0 0 4px rgba(112,70,133,.85),0 0 20px rgba(161,75,194,.45);color:#FFA640}
+#hhead .hs-ring svg{width:25px;height:25px;filter:drop-shadow(0 0 6px rgba(255,140,50,.75))}
+#hhead .hs-ring b{font:700 14px/1 var(--ui);color:#FFE3BF;font-variant-numeric:tabular-nums}
+#hhead .hs-bar{grid-column:1/3;grid-row:3;height:8px;border-radius:4px;margin-top:14px;background:linear-gradient(90deg,#554380,#2D2849)}
+#hhead .hs-bar i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#AC54F7,#E47FF8);position:relative;box-shadow:0 0 8px rgba(200,100,250,.45)}
+#hhead .hs-bar i::after{content:'';position:absolute;right:-4px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 7px #fff,0 0 14px rgba(228,127,248,.9)}
+#v-home .hero{border-radius:20px!important;border:0!important;background:#110D2F!important;box-shadow:inset 0 1px 0 #6A4FA0,inset 0 0 0 1px rgba(81,58,130,.8),0 12px 30px rgba(4,2,16,.5)!important;min-height:234px!important}
+#v-home .hero .th{inset:0 0 34% 0!important;-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.55) 78%,transparent 100%);mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.55) 78%,transparent 100%)}   /* 6.5.0 Runde 3: Bild läuft unten weich aus */
+#v-home .hero .th::before{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(60% 75% at 18% 100%,rgba(255,120,40,.42),rgba(255,120,40,0) 70%),radial-gradient(60% 75% at 82% 100%,rgba(60,140,255,.4),rgba(60,140,255,0) 70%),radial-gradient(50% 40% at 50% 0%,rgba(150,90,255,.22),rgba(150,90,255,0) 80%)}   /* 6.5.0: Glut links, Eis rechts wie im Hero der Referenz */
+#v-home .hero .th::after{background:linear-gradient(180deg,rgba(17,13,47,0) 45%,rgba(17,13,47,.75) 80%,#110D2F 100%)!important}
+#v-home .hero .hpill{display:none!important}
+#v-home .hero .hb{padding:0 16px 16px!important;row-gap:3px!important}
+#v-home .hero h3{font:600 20px/1.15 var(--ui)!important;font-style:normal!important;color:#DCD6DE!important}
+#v-home .hero .hsub{font:400 14.5px/1.25 var(--ui)!important;color:#AFA1BF!important;margin-top:4px!important}
+#v-home .hero .hprog{grid-column:1!important;height:5px!important;border-radius:3px!important;background:#4B3B70!important;margin-top:10px!important;overflow:visible!important}
+#v-home .hero .hprog i{background:linear-gradient(90deg,#A82EEF,#E9B8F6 92%,#F7E9F8)!important;position:relative;min-width:6px;box-shadow:0 0 8px rgba(190,90,250,.5)}
+#v-home .hero .hprog i::after{content:'';position:absolute;right:-3px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff}
+#v-home .hero .hplay{width:56px!important;height:56px!important;background:radial-gradient(circle at 50% 38%,#2B1A66,#211454 70%)!important;border:0!important;box-shadow:inset 0 0 0 2.5px #EBDDFF,inset 0 0 0 4px rgba(176,120,255,.55),0 0 8px 1px rgba(170,110,255,.6),0 0 20px rgba(140,80,240,.35)!important}
+#v-home .qgrid{gap:17px 15px!important;margin:1px 0 16px!important}
+#v-home .offl{font-size:11.5px!important;line-height:1.3!important;padding:7px 10px!important;margin:0 0 12px!important}
+#v-home .qt{min-height:94px!important;padding:12px 10px!important;border-radius:16px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;text-align:center!important;background:linear-gradient(180deg,#17112E,#16102C)!important;border:1px solid #5F4388!important;box-shadow:inset 0 0 0 1px #3F2862!important}
+#v-home .qt:nth-child(n+3){min-height:79px!important}
+#v-home .qt .qi{width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;color:#fff!important;margin:0 0 5px!important}
+#v-home .qt .qi svg{width:24px!important;height:24px!important}
+#v-home .qt b{font:600 16.5px/1.15 var(--ui)!important;font-style:normal!important;color:#D2C5D9!important}
+#v-home .qt small{font:400 10px/1.2 var(--ui)!important;color:#A19BB5!important}
+#bnav{left:6px!important;right:6px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;border-radius:22px!important;background:linear-gradient(180deg,rgba(15,13,48,.95),rgba(11,10,41,.97))!important;border:0!important;box-shadow:inset 0 1px 0 #373462,inset 0 0 0 1px rgba(55,52,98,.7),0 -8px 24px rgba(4,2,16,.55)!important;padding:12px 6px!important}
+#bnav button.on{background:none!important}
+#bnav button.on span{filter:none!important}
+#bnav button{color:#8E88AA!important;font:600 11.2px/1 var(--ui)!important;gap:5px!important}
+#bnav button b{font:600 11.2px/1 var(--ui)!important;color:#8E88AA!important}   /* Runde 23 (Prüfer r29: #736D90 auf #0B0A2A nur 3,96 zu 1): heller, gut 5 zu 1 */
+#bnav button svg{width:28px!important;height:28px!important}   /* Runde 21 (Prüfer r27: Symbole der unteren Leiste wirken 19 pt groß, Referenz 25 bis 29 pt): größer, Leiste innen etwas knapper */ #bnav{padding:10px 6px!important}
+#bnav button.on{color:#DB56FC!important}
+#bnav button.on b{color:#C695F4!important}
+#bnav button.on svg{filter:drop-shadow(0 0 6px rgba(219,86,252,.85))!important}
+/* 6.5.0 Einführung nach Referenzbild (Titel 1/4 bleibt kursiv laut Spezifikation 4.1): Funktionskarten größer mit Neon-Symbolen, Stufe hervorgehoben */
+.onb-p[data-p="2"] .onb-list{margin-top:-62px!important;gap:18px!important}
+.onb-list .ol{min-height:96px!important;gap:12px!important}
+.onb-list .ol>span{width:68px!important;height:64px!important;display:flex!important;align-items:center;justify-content:center;overflow:visible;filter:drop-shadow(0 0 9px rgba(180,120,255,1)) drop-shadow(0 0 2px rgba(225,200,255,.9))!important}
+.onb-list .ol>span svg{width:66px!important;height:62px!important;stroke-width:1.7!important}
+.onb-list .ol b{font-size:17px!important;letter-spacing:-.25px;white-space:normal!important}.onb-list .ol small{font-size:15px!important}
+.onb-list .ol>span[data-i="hands2"] svg{width:70px!important;height:40px!important;stroke-width:1.35!important}
+/* Runde 14 (Prüfer r19: Hände 63 x 35 statt 84 x 50 pt, Tacho 50 x 43 statt 65 x 50 pt): Hände und Tacho so groß wie im Referenzbild, Text beginnt wie dort bei etwa 112 pt */
+.onb-list .ol{padding-left:16px!important;gap:10px!important}
+.onb-list .ol>span{width:78px!important}
+.onb-list .ol>span svg{flex:0 0 auto!important}   /* sonst schrumpft das breite Symbol auf die Breite des Kastens */
+.onb-list .ol>span[data-i="hands2"] svg{width:93px!important;height:53px!important}
+.onb-list .ol>span[data-i="gauge"] svg{width:86px!important;height:81px!important;stroke-width:1.4!important}
+.onb-list .ol b{font-size:16.5px!important}
+/* Runde 15: Wochendiagramm mit Ziellinie und Hinweis, solange nichts geübt ist */
+.pg-week .wbars{position:relative}
+.pg-week .wgl{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed rgba(206,184,255,.38);pointer-events:none}
+.pg-week .wgl span{position:absolute;right:0;top:-18px;font:600 11px/1 var(--ui);color:var(--tx3)}
+.pg-week .wempty{position:absolute;left:10px;right:10px;top:40px;margin:0;text-align:center;font:400 13.5px/1.45 var(--ui);color:var(--tx2)}
+.lvl button.on{box-shadow:0 0 0 1px rgba(215,155,241,.5),0 0 22px rgba(190,118,253,.55),inset 0 1px 0 rgba(255,255,255,.2)!important}
+.onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 3px #FFB25A,0 0 0 9px rgba(255,160,60,.18),0 0 38px rgba(255,140,40,.75),0 0 80px rgba(255,120,40,.35)!important;background:radial-gradient(circle at 50% 38%,#5A2A9E,#24104F 72%)!important}
+body.home-on::after{display:block!important;content:'';position:fixed;left:0;right:0;bottom:0;height:calc(124px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(11,10,41,0) 0,rgba(11,10,41,.9) 42%,#0B0A29 58%);z-index:21;pointer-events:none}   /* Runde 4: unter der Leiste schaut kein Inhalt mehr hervor */   /* 6.5.0 Runde 4: Breite wird alle 90 ms neu gesetzt; die Übergangsanimation startete dabei immer neu und der Balken blieb bei gut einem Drittel stehen */
+/* 6.5.0 Runde 4: Fuß der Einführung ohne harte Kante, Punkte und Knöpfe höher wie im Referenzbild; Erfolgskreis kräftiger */
+.onb-bot{padding-bottom:calc(26px + env(safe-area-inset-bottom))!important;gap:22px!important}
+.onb-bot:has(#onbgo:not([hidden]))::before{display:none}
+.onb-bot:has(#onbgo:not([hidden])){padding-bottom:calc(8px + env(safe-area-inset-bottom))!important;gap:10px!important}   /* Seite 4 braucht den Platz für alle drei Stufen */
+.onb-bot::before{content:'';position:absolute;left:-50vw;right:-50vw;top:-40px;height:40px;pointer-events:none;background:linear-gradient(180deg,rgba(8,3,23,0),rgba(8,3,23,.85) 70%,#080317)}
+.onb-btns .key,.onb-btns .ghost{min-height:48px!important}
+#onb .onb-p[data-p="3"] .onb-badge{box-shadow:0 0 0 1.5px #FEECBC,0 0 0 4.5px #FFA845,0 0 14px 5px rgba(255,170,70,.7),0 0 40px rgba(255,140,40,.55),0 0 80px rgba(255,120,40,.3)!important;background:#461A68!important}
+#onb .onb-badge svg.tick{width:58px!important;height:58px!important}
+.lvl button{min-height:64px!important;padding-top:9px!important;padding-bottom:9px!important}   /* Runde 7 (Prüfer r11, echte Punkte): Karten 66 bis 69 pt statt 78 bis 80 */
+.onb-p[data-p="3"] .lvl{gap:10px!important}
+.sp-steps li{min-height:38px!important;padding:5px 2px!important}.sp-steps{gap:2px!important}   /* Runde 7: Ladeliste Zeilenabstand etwa 40 pt (Referenz 38,6 pt, vorher 50) */
+.onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important;mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.42) 63%,rgba(0,0,0,.12) 74%,transparent 86%)!important}   /* Runde 7 (Prüfer r11): Unterarme laufen ins Dunkle aus, keine sichtbaren Schnittflächen */
+.onb-txt{z-index:6!important}   /* Runde 5: der Fußverlauf lag über der letzten Textzeile (3/4 unlesbar, Prüfer r8) */
+#app{padding-top:max(14px,calc(6px + env(safe-area-inset-top)))!important}   /* Runde 5: Kopf nicht am oberen Rand (Prüfer r8: Vorschaubild 4,5 pt, Soll 13 bis 15 pt) */
+.onb-p[data-p="0"] .onb-txt{margin-bottom:34px!important}   /* Runde 8 (Prüfer r12): Text auf Seite 1 etwa 26 pt tiefer wie im Referenzbild */
+.onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(100px,14vh,186px) + env(safe-area-inset-top))!important}   /* Runde 8 (Prüfer r12): Seite 4 Kopf und Auswahl etwas tiefer */
+#splash.sp-loading #spmark{width:180px!important}   /* Runde 9 (Prüfer r13, Zuschnitt Laden): Ring etwa 140 pt statt 218 pt, Logo etwa 70 pt */
+@media (orientation:portrait){#splash.sp-loading .sp-load{top:calc(52vh - 34px)!important}}   /* Runde 9: Ladetext näher an den Schriftzug wie in der Referenz */
+@media (orientation:portrait){#splash.sp-loading .sp-load{top:calc(52vh - 12px)!important}#splash.sp-loading .sp-center{transform:translateY(-12.2vh) scale(.92)!important}}   /* Runde 10 (Prüfer r15): ganzer Ladeblock gut 20 pt tiefer, unten blieben 140 pt leer (Mitte zwischen Messung in Punkten und in Prozent der Höhe) */
+#splash.sp-loading #spmark .om-key{transform-box:view-box!important;transform-origin:115px 100px!important;transform:scale(1.25)!important}   /* Runde 19 (Prüfer r25, Spezifikation 3.2: Logo-Tasten 78 x 62 pt, waren 58 x 46): im Ladebildschirm nur die Tasten größer, der Ring bleibt 130 pt; violette Note rechts bei 68 % (Spezifikation: blau und violett rechts) */
+#splash.sp-loading::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(36% 40% at 0% 78%,rgba(255,104,40,.5),transparent 72%),radial-gradient(36% 40% at 100% 74%,rgba(60,110,255,.5),transparent 72%),radial-gradient(70% 16% at 50% 103%,rgba(139,92,246,.26),transparent 72%)}   /* Runde 20 (eigener Vergleich Laden gegen Referenz Collage 1): Lichtschleier laufen an den Rändern bis unten weiter statt unter dem Balken abzubrechen, unten ein violetter Schimmer */   /* Runde 47 (Prüfer r53: Ladebild 1,5 gegen 5,1 % satt-helle Pixel): Randschleier größer und kräftiger */
+#splash.sp-loading::after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:linear-gradient(180deg,transparent 2%,rgba(255,140,52,.95) 22%,rgba(255,140,52,.5) 30%,transparent 36%) 6% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 2%,rgba(255,140,52,.32) 22%,transparent 36%) 6% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 9%,rgba(255,140,52,.95) 30%,rgba(255,140,52,.5) 38%,transparent 45%) 11.5% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 9%,rgba(255,140,52,.32) 30%,transparent 45%) 11.5% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(255,96,150,.95) 10%,rgba(255,96,150,.5) 18%,transparent 26%) 17% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(255,96,150,.32) 10%,transparent 26%) 17% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 14%,rgba(255,140,52,.95) 28%,rgba(255,140,52,.5) 34%,transparent 41%) 23% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 14%,rgba(255,140,52,.32) 28%,transparent 41%) 23% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 4%,rgba(150,100,255,.95) 16%,rgba(150,100,255,.5) 24%,transparent 31%) 77% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 4%,rgba(150,100,255,.32) 16%,transparent 31%) 77% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 12%,rgba(80,150,255,.95) 30%,rgba(80,150,255,.5) 40%,transparent 47%) 83% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 12%,rgba(80,150,255,.32) 30%,transparent 47%) 83% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(150,100,255,.95) 14%,rgba(150,100,255,.5) 26%,transparent 36%) 89.5% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(150,100,255,.32) 14%,transparent 36%) 89.5% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 8%,rgba(80,150,255,.95) 20%,rgba(80,150,255,.5) 24%,transparent 29%) 95% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 8%,rgba(80,150,255,.32) 20%,transparent 29%) 95% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(150,100,255,.95) 6%,rgba(150,100,255,.5) 10%,transparent 15%) 41% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(150,100,255,.32) 6%,transparent 15%) 41% 0/9px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(255,96,150,.95) 8%,rgba(255,96,150,.5) 13%,transparent 19%) 59% 0/2px 100% no-repeat,linear-gradient(180deg,transparent 0%,rgba(255,96,150,.32) 8%,transparent 19%) 59% 0/9px 100% no-repeat,radial-gradient(circle at 8% 40%,rgba(255,140,52,.95) 0,rgba(255,140,52,.95) 1.1px,rgba(255,140,52,.25) 2.4px,transparent 4px),radial-gradient(circle at 14% 20%,rgba(255,140,52,.95) 0,rgba(255,140,52,.95) 1.1px,rgba(255,140,52,.25) 2.4px,transparent 4px),radial-gradient(circle at 20% 46%,rgba(255,96,150,.95) 0,rgba(255,96,150,.95) 1.1px,rgba(255,96,150,.25) 2.4px,transparent 4px),radial-gradient(circle at 27% 8%,rgba(255,140,52,.95) 0,rgba(255,140,52,.95) 1.1px,rgba(255,140,52,.25) 2.4px,transparent 4px),radial-gradient(circle at 31% 36%,rgba(255,140,52,.95) 0,rgba(255,140,52,.95) 1.1px,rgba(255,140,52,.25) 2.4px,transparent 4px),radial-gradient(circle at 68% 12%,rgba(150,100,255,.95) 0,rgba(150,100,255,.95) 1.1px,rgba(150,100,255,.25) 2.4px,transparent 4px),radial-gradient(circle at 72% 40%,rgba(80,150,255,.95) 0,rgba(80,150,255,.95) 1.1px,rgba(80,150,255,.25) 2.4px,transparent 4px),radial-gradient(circle at 80% 22%,rgba(150,100,255,.95) 0,rgba(150,100,255,.95) 1.1px,rgba(150,100,255,.25) 2.4px,transparent 4px),radial-gradient(circle at 86% 6%,rgba(80,150,255,.95) 0,rgba(80,150,255,.95) 1.1px,rgba(80,150,255,.25) 2.4px,transparent 4px),radial-gradient(circle at 92% 44%,rgba(150,100,255,.95) 0,rgba(150,100,255,.95) 1.1px,rgba(150,100,255,.25) 2.4px,transparent 4px),radial-gradient(circle at 36% 18%,rgba(255,96,150,.95) 0,rgba(255,96,150,.95) 1.1px,rgba(255,96,150,.25) 2.4px,transparent 4px),radial-gradient(circle at 64% 30%,rgba(80,150,255,.95) 0,rgba(80,150,255,.95) 1.1px,rgba(80,150,255,.25) 2.4px,transparent 4px),radial-gradient(circle at 4% 12%,rgba(255,140,52,.95) 0,rgba(255,140,52,.95) 1.1px,rgba(255,140,52,.25) 2.4px,transparent 4px),radial-gradient(circle at 97% 16%,rgba(80,150,255,.95) 0,rgba(80,150,255,.95) 1.1px,rgba(80,150,255,.25) 2.4px,transparent 4px);-webkit-mask-image:linear-gradient(180deg,#000 38%,transparent 54%);mask-image:linear-gradient(180deg,#000 38%,transparent 54%)}   /* Runde 51 (Prüfer 51: Ladebild satt-hell 3,2 gegen 5,2 %; Zuschnitt Laden mit feinen fallenden Lichtstrichen links orange, rechts violett und blau, dazu Funken): je Seite vier dünne Lichtstriche mit Schein und verstreute Funken, nur im oberen Drittel, hinter Schriftzug und Liste */
+#splash.sp-art:not(.sp-loading)::after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:url(start/lichtfaeden.svg) center bottom/cover no-repeat,radial-gradient(40% 8% at 27% 97.5%,rgba(255,112,30,.8),transparent 72%),radial-gradient(40% 8% at 74% 97.5%,rgba(50,130,255,.8),transparent 72%),radial-gradient(40% 34% at 4% 66%,rgba(255,110,36,.14),transparent 72%),radial-gradient(30% 28% at 9% 40%,rgba(222,64,196,.08),transparent 72%),radial-gradient(40% 34% at 96% 62%,rgba(40,120,255,.14),transparent 72%),radial-gradient(30% 28% at 91% 34%,rgba(118,76,255,.08),transparent 72%),radial-gradient(12% 11% at 32% 85.5%,rgba(255,140,40,.5),transparent 72%),radial-gradient(12% 11% at 71% 85.5%,rgba(80,200,255,.5),transparent 72%),radial-gradient(9% 2.6% at 32% 96.6%,rgba(255,150,50,.7),transparent 72%),radial-gradient(9% 2.6% at 71% 96.6%,rgba(60,175,255,.7),transparent 72%),radial-gradient(1.6% 4.5% at 32% 97.6%,rgba(255,210,150,.75),transparent 80%),radial-gradient(1.6% 4.5% at 71% 97.6%,rgba(170,230,255,.7),transparent 80%),radial-gradient(11% 3.2% at 32% 92%,rgba(255,176,90,.78),transparent 72%),radial-gradient(11% 3.2% at 71% 92%,rgba(110,225,255,.72),transparent 72%),radial-gradient(15% .55% at 32% 93.4%,rgba(255,244,220,.5),transparent 80%),radial-gradient(15% .55% at 71% 93.4%,rgba(214,250,255,.5),transparent 80%)}   /* Runde 51 (Prüfer 51: Startbild Mittel L 65 gegen 51, oben satt-hell 7,5 gegen 11,0, Tasten flach weiß): blau-violetter Lichtwirbel oben Mitte in lichtfaeden.svg (Erzeuger tests/startbild/lichtfaeden.py), Seitenlichter halbiert, Schleier in der Mitte dunkler, Tasten satter getönt; eigene Messung oben satt-hell 2,8 auf 6,6 %, zweites Achtel 6,3 auf 10,4 %, Mittel L 64,8 auf 62,3 */   /* Runde 49 (Lichtfäden als eigene Vektorgrafik, Tasten links orange und rechts blau angestrahlt; Prüfer r55: Startbild satt-hell 13,0 gegen 16,6 %; eigene Bandmessung: oben 0 bis 8,6 gegen 7,5 bis 18,4 %, ganz unten 1,0 gegen 22,5 %; Zuschnitt Splash mit violetten und blauen Lichtwirbeln oben und farbigem Lichtschein unter den Tasten) */   /* Runde 46 (Prüfer r52: Startbild-Lichtschweife pastellig, satte helle Pixel 10,2 gegen 16,6 %): Seitenschleier größer und satter */   /* Runde 24 (Prüfer r30: Tasten im Startbild p90 #A06D95, Referenz #C882BF): Lichtkegel auf den Tasten breiter und heller, weiße Tasten insgesamt etwas heller, Spiegelung des Lichts auf dem Boden unter der Klaviatur wie im Referenzbild */   /* Runde 23 (Prüfer r29: Glanz wirkte wie ein Linsenfleck, Tasten unter dem blauen Licht lavendel statt #8AF6FF): Glanz als Linie über drei bis vier Tasten, blaues Licht türkis */   /* Runde 22 (Prüfer r28, Referenz Splash: das Licht fällt auf die Tasten und glänzt scharf an ihrer Vorderkante; vorher lagen matte Ovale losgelöst unter der Klaviatur) */   /* Runde 21 (Prüfer r27: im Referenz-Startbild zwei Lichtflecken auf dem Boden, Orange bei 32 % und Blau bei 71 % der Breite, Helligkeit 185 und 124, App 28 und 23): Lichtflecken unten */   /* Runde 20 (Prüfer r26: Seitenlicht nur Neonlinien mit 2 pt Kern, Referenz 20 bis 60 pt breite Lichtschleier): je Seite zwei breite, weiche Lichtschleier */
+body.calm .top,body.calm #secbar{opacity:.74!important}body.calm #focus{opacity:.95!important}body.calm .trow,body.calm .trans,body.calm .row2,body.calm #tlw{opacity:.82!important}   /* Runde 10 (Prüfer r14: beim Spielen nur 2:1 Kontrast): nur Kopf und Handwahl treten zurück, Zeit und Steuerung bleiben lesbar; Runde 11 (Prüfer r16: Untertitel 1,7:1): Kopf 74 % statt 50 % */   /* Runde 25 (Prüfer r31: Handwahl beim Spielen blass, Schrift #A9A5B5 statt #E0DDE6, Rand #B169A8 statt #E695DD, Füllung #431331 statt #541B32; Ursache war das Zurücktreten auf 74 %, die Farben selbst stimmen): Handwahl bleibt beim Spielen fast voll sichtbar */
+#v-prog .vhead{padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:14px;min-height:44px}   /* Runde 8 (Prüfer r12): Titel auf gleicher Höhe wie bei Lieder */
+.onb-scene.onb-map{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important;mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)!important}   /* Runde 8: "Taste" lag im Auslauf und wirkte grau */
+.onb-scene.onb-map{-webkit-mask-image:none!important;mask-image:none!important;background:none!important;box-shadow:none!important}.onb-scene.onb-map>img,.onb-scene.onb-map>svg{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 89%,transparent)}   /* Runde 20: nur Bild und Linien laufen weich aus, die Plättchen bleiben klar (das Plättchen „Taste“ sitzt jetzt zwischen den Handgelenken, Prüfer r26) */
+.onb-p[data-p="0"] .onb-scene.has-art>img{transform:scale(1.15)!important;transform-origin:50% 0}   /* Runde 10 (Prüfer r14): Lichtlinie auf Seite 1 bei 315 statt 276 pt, Hände größer wie im Referenzbild */
+.onb-p[data-p="2"] .onb-list{margin-top:-2px!important}   /* Runde 10 (Prüfer r14): Karten auf Seite 2 etwa 30 pt tiefer */
+.onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(116px,16.4vh,212px) + env(safe-area-inset-top))!important}   /* Runde 10 (Prüfer r14): Kopf und Auswahl auf Seite 4 tiefer */
+#onb.last .dots{display:none!important}   /* Runde 10 (Prüfer r15): die unsichtbaren Punkte nahmen der Auswahl Platz, die dritte Karte wurde abgeschnitten */
+@media (max-height:740px){#onb .onb-p[data-p="3"] .onb-badge{margin-top:calc(72px + env(safe-area-inset-top))!important;margin-bottom:6px!important;width:72px!important;height:72px!important}#onb .onb-badge svg.tick{width:40px!important;height:40px!important}#onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:29px!important;margin:10px 0 6px!important}#onb .onb-p[data-p="3"] .onb-txt4 p{font-size:16px!important}#onb .onb-p[data-p="3"] .lvl{margin-top:8px!important}#onb .onb-p[data-p="3"] .lvl button{min-height:58px!important;padding-top:7px!important;padding-bottom:7px!important}}   /* Runde 10: auf kleinen Handys (667 pt) war Seite 4 schon vorher um 66 pt abgeschnitten */
+.ihint{color:#A39BB8!important}   /* Runde 10 (Prüfer r14): Hinweistext beim Import lesbar (vorher 3,8 zu 1) */
+/* ===== Nebenbildschirme nach Referenzbild (Collage 2, Zuschnitte Startseite, Lieder, Import, Einstellungen): Glas mit Lichtkante, Neonrand, Leuchtbalken =====
+   Gemessen in der Collage: Kachelrand seitlich #64468C, oben #8466A0, Hero oben #E6D2FB (Lichtkante), dunkle Außenlinie #030014, Füllung oben #2B2047 nach #16102C.
+   Der Rand ist ein Pseudo-Element mit Maske (keine Animation, kein backdrop-filter), die Unschärfe hinter den Karten fällt hier weg: der Grund ist ruhig. */
+body #empty{background:radial-gradient(58% 26% at 96% 4%,rgba(98,34,158,.32),rgba(98,34,158,0) 72%),radial-gradient(46% 22% at 0% 0%,rgba(46,26,104,.26),rgba(46,26,104,0) 72%),radial-gradient(70% 30% at 50% 108%,rgba(84,44,170,.20),rgba(84,44,170,0) 70%),linear-gradient(180deg,#0B0921 0%,#0A0720 45%,#08051A 100%)!important}
+#v-home .qt,#v-prog .stc,#v-prog .gcard,#busy .bk-vis,#busy .bksteps{position:relative;border:0!important;border-radius:13px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:linear-gradient(180deg,rgba(64,44,110,.50) 0%,rgba(40,28,76,.34) 16%,rgba(26,18,52,0) 46%),linear-gradient(180deg,#1A1335,#15102B)!important;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 16px rgba(132,78,228,.17),0 10px 22px rgba(2,0,14,.42),inset 0 0 0 2.5px rgba(104,66,170,.30),inset 0 0 11px rgba(126,78,212,.40)!important}
+#v-home .qt::after,#v-prog .stc::after,#v-prog .gcard::after,#busy .bk-vis::after,#busy .bksteps::after,#v-home .hero::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:3;
+  background:radial-gradient(48% 3px at 50% 0,rgba(240,226,254,.72),rgba(240,226,254,0)) no-repeat,linear-gradient(180deg,#9A7BC8 0%,#7354A4 14%,#664A94 52%,#563E80 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#v-home .qt:active,#v-prog .stc:active{filter:brightness(1.12)}
+body #v-home #addbig.qt,body.neon #v-home #addbig.qt{position:relative!important;border:0!important;background:linear-gradient(180deg,rgba(64,44,110,.50) 0%,rgba(40,28,76,.34) 16%,rgba(26,18,52,0) 46%),linear-gradient(180deg,#1A1335,#15102B)!important;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 16px rgba(132,78,228,.17),0 10px 22px rgba(2,0,14,.42),inset 0 0 0 2.5px rgba(104,66,170,.30),inset 0 0 11px rgba(126,78,212,.40)!important}
+/* Startseite: Kacheln mit leuchtendem Symbol */
+#v-home .qt .qi{color:#F2E8FF!important;filter:drop-shadow(0 0 5px rgba(196,140,255,.85)) drop-shadow(0 0 12px rgba(150,90,250,.45))!important}
+#v-home .qt b{color:#E6DFEE!important}
+#v-home .qt small{color:#ABA4C2!important}
+/* Hero: Lichtkante oben hell (#F4E9FD), Rand violett, weicher Schein, Bild bekommt Glut links, Eis rechts und violettes Licht */
+#v-home .hero{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:16px!important;background:linear-gradient(180deg,#1E1646 0%,#17113A 55%,#120E30 100%)!important;
+  box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 22px rgba(146,86,240,.30),0 14px 30px rgba(2,0,14,.5),inset 0 0 0 2.5px rgba(104,66,170,.30),inset 0 0 13px rgba(126,78,212,.42)!important}
+#v-home .hero::after{background:radial-gradient(52% 3px at 50% 0,rgba(250,242,255,1),rgba(250,242,255,0)) no-repeat,linear-gradient(180deg,#B497E2 0%,#7C5EB6 10%,#6A4D9E 50%,#4E3A80 100%)}
+#v-home .hero{background:radial-gradient(40% 34% at 16% 64%,rgba(255,118,40,.30),rgba(255,118,40,0) 72%),radial-gradient(40% 34% at 84% 64%,rgba(52,130,255,.32),rgba(52,130,255,0) 72%),linear-gradient(180deg,#1E1646 0%,#17113A 55%,#120E30 100%)!important}
+#v-home .hero .th::before{background:radial-gradient(40% 50% at 20% 74%,rgba(255,122,40,.58),rgba(255,122,40,0) 72%),radial-gradient(40% 50% at 80% 74%,rgba(52,140,255,.58),rgba(52,140,255,0) 72%),radial-gradient(70% 62% at 50% 0%,rgba(150,88,255,.38),rgba(150,88,255,0) 78%),linear-gradient(180deg,rgba(110,60,210,.18),rgba(110,60,210,.22))!important}
+#v-home .hero .th::after{background:linear-gradient(180deg,rgba(23,17,58,0) 42%,rgba(23,17,58,.7) 80%,#17113A 100%)!important}
+#v-home .hero h3{font:500 22.5px/1.15 var(--ui)!important;color:#ECE6F0!important;text-shadow:0 1px 8px rgba(8,4,24,.6)}
+#v-home .hero .th{background-position:50% 80%!important;-webkit-mask-image:linear-gradient(180deg,#000 62%,rgba(0,0,0,.6) 84%,transparent 100%)!important;mask-image:linear-gradient(180deg,#000 62%,rgba(0,0,0,.6) 84%,transparent 100%)!important}
+#v-home .hero .hsub{color:#B9ACCB!important}
+#v-home .hero .hprog{height:6px!important;background:linear-gradient(90deg,#4F3E78,#3A2D5E)!important;box-shadow:inset 0 1px 1px rgba(0,0,0,.35)!important}
+#v-home .hero .hprog i{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 58%),linear-gradient(90deg,#8E2FEF,#C24CF6 55%,#F0B8F8 92%,#FFF)!important;box-shadow:0 0 10px rgba(204,92,250,.75),0 0 3px rgba(255,210,255,.8)!important}
+#v-home .hero .hprog i::after{width:10px!important;height:10px!important;right:-4px!important;margin-top:-5px!important;box-shadow:0 0 6px #fff,0 0 14px rgba(232,140,250,.95)!important}
+#v-home #welcome{position:relative}
+@media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:140px}}
+#v-home #welcome canvas{border-radius:16px!important;box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 22px rgba(146,86,240,.30),0 14px 30px rgba(2,0,14,.5)!important}
+#v-home #welcome::before,#v-home #welcome::after{content:'';position:absolute;left:0;right:0;top:0;height:var(--wch,190px);border-radius:16px;pointer-events:none;z-index:2}
+#v-home #welcome::before{mix-blend-mode:screen;background:radial-gradient(70% 60% at 50% 0%,rgba(150,88,255,.30),rgba(150,88,255,0) 78%),radial-gradient(36% 40% at 14% 70%,rgba(255,122,40,.20),rgba(255,122,40,0) 72%),radial-gradient(36% 40% at 86% 70%,rgba(52,140,255,.20),rgba(52,140,255,0) 72%)}
+#v-home #welcome::after{padding:1.5px;background:radial-gradient(50% 3px at 50% 0,rgba(248,238,255,.98),rgba(248,238,255,0)) no-repeat,linear-gradient(180deg,#A486D6 0%,#6E50A6 10%,#5A3F8E 50%,#43306E 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* Tagesziel-Balken: Spur mit Glanz, Füllung leuchtend violett nach pink */
+#hhead .hs-bar{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 1px rgba(0,0,0,.3)}
+#hhead .hs-bar i{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 58%),linear-gradient(90deg,#9B45F5,#C65CF8 60%,#F0A8F9)!important;box-shadow:0 0 10px rgba(204,100,250,.7)!important}
+/* Untere Leiste: aktiver Eintrag gefüllt pink-violett mit Schein */
+body #bnav button.on{background:radial-gradient(34% 40% at 50% 30%,rgba(219,86,252,.24),rgba(219,86,252,0) 100%)!important}
+body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-shadow(0 0 10px rgba(205,72,250,.7))!important}
+#bnav button.on svg :is(path,circle,rect){fill:rgba(219,86,252,.42)}
+#bnav button[data-v=lib].on svg path,#bnav button[data-v=prog].on svg path:not(:first-child){fill:none}
+#bnav button.on b{text-shadow:0 0 8px rgba(219,86,252,.6)}
+/* Lieder: Chips wie Referenz, Vorschaubild mit Rand in Liedfarbe, Abspielkreis mit Ring und Schein */
+#v-lib .vhead{border-bottom:1px solid #1A1734;padding-bottom:6px}
+#lchips button{min-height:31px!important;height:31px;background:#141223!important;border:1px solid #2C2846!important;color:#CBCDD5!important;font:500 13px var(--ui)!important;box-shadow:none!important}
+#lchips button.on{background:linear-gradient(180deg,#9A2FEA,#7A18CF)!important;border:1px solid #B47CF2!important;color:#fff!important;font-weight:600!important;box-shadow:0 0 12px rgba(160,80,240,.6),inset 0 1px 0 rgba(255,255,255,.22)!important}
+#v-lib .chips{border-bottom:1px solid #1A1734}
+#v-lib .llist:not(.grid) .srow .sth,#v-home #recent .srow .sth{width:78px!important;height:58px!important;border-radius:10px!important;box-shadow:inset 0 0 0 1.5px rgba(var(--hg,164,120,255),.85),0 0 9px rgba(var(--hg,164,120,255),.5),0 0 20px rgba(var(--hg,164,120,255),.2)!important}
+#v-lib .srow .stx b{font-size:15.5px!important;color:#ECE8F2!important}
+#v-lib .srow .stx small{color:#A6A3BF!important;font-size:13.5px!important}
+.srow .sact .pl{width:42px!important;height:42px!important;border-radius:50%!important;margin-left:2px;color:#F4F1FA!important;background:radial-gradient(circle at 50% 38%,#2E186E,#231255 70%)!important;box-shadow:inset 0 0 0 2px #F1EDF8,0 0 8px 1px rgba(176,110,255,.72),0 0 20px rgba(140,80,240,.4)!important}
+.srow .sact .pl svg{width:40px!important;height:40px!important;color:#F4F1FA!important;filter:none!important}
+.srow .sact .pl svg circle{display:none}
+/* Fortschritt: Kacheln mit Symbol und Leuchtbalken, Überschriften in der UI-Schrift */
+#v-prog .stgrid{gap:13px!important}
+#v-prog .stc{padding:13px 14px 12px!important;min-height:0;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
+#v-prog .stc .sti{grid-row:1/3;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#F2E8FF;background:radial-gradient(circle at 50% 35%,rgba(150,90,250,.34),rgba(90,50,180,.12) 70%);box-shadow:inset 0 0 0 1px rgba(196,150,255,.34)}
+#v-prog .stc .sti svg{width:21px;height:21px;filter:drop-shadow(0 0 4px rgba(196,140,255,.9))}
+#v-prog .stc .sti.gold{color:#FFC25A}#v-prog .stc .sti.gold svg{filter:drop-shadow(0 0 4px rgba(255,170,60,.85))}
+#v-prog .stc b{font:700 21px/1.1 var(--ui)!important;color:#F2EEF6;align-self:end}
+#v-prog .stc span{font-size:12.5px!important;color:#ABA4C2!important;align-self:start}
+#v-prog .stc .stb{grid-column:1/3;height:5px;border-radius:3px;margin-top:10px;background:linear-gradient(90deg,#4F3E78,#2F2650);box-shadow:inset 0 1px 1px rgba(0,0,0,.35);position:relative}
+#v-prog .stc .stb i{display:block;height:100%;min-width:5px;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 58%),linear-gradient(90deg,#8E2FEF,#C24CF6 60%,#F0B8F8);box-shadow:0 0 8px rgba(204,92,250,.7);position:relative}
+#v-prog .stc .stb i::after{content:'';position:absolute;right:-3px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff,0 0 12px rgba(232,140,250,.9)}
+#v-prog .gcard{border-radius:16px!important}
+#v-prog .pg-week h4,#v-prog .pg-goal h4{font:600 17px/1.2 var(--ui)!important;font-style:normal!important;color:#EEE9F3!important;display:flex;align-items:center;gap:9px}
+#v-prog .pg-week h4 svg,#v-prog .pg-goal h4 svg{width:20px;height:20px;color:#F2E8FF;filter:drop-shadow(0 0 4px rgba(196,140,255,.9))}
+#v-prog .wbars .col i{background:linear-gradient(180deg,#3E3166,#2C2350)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+#v-prog .wbars .col.on i,#v-prog .wbars .col i[style*="%"]:not([style*="height:4%"]){background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 30%),linear-gradient(0deg,#8E2FEF,#C24CF6 60%,#F0A8F9)!important;box-shadow:0 0 10px rgba(204,92,250,.6)!important}
+#v-prog .wbars .col.today b{color:#E2A2FF!important;text-shadow:0 0 8px rgba(219,86,252,.6)}
+#v-prog .wgoal button{background:#141223!important;border:1px solid #2E2A4C!important;color:#DAD6E4!important;border-radius:999px!important}
+#v-prog .wgoal button.on{background:linear-gradient(180deg,#9A2FEA,#7A18CF)!important;border:1px solid #B47CF2!important;color:#fff!important;box-shadow:0 0 12px rgba(160,80,240,.6),inset 0 1px 0 rgba(255,255,255,.22)!important}
+/* Video importieren, Vorschau: Titel in der UI-Schrift (Spezifikation 6.2: 20,7 pt Medium, mittig), Vorschau mit Neonrand, Knöpfe als Pillen */
+#isheet .p{background:radial-gradient(70% 34% at 100% 0%,rgba(98,34,158,.26),rgba(98,34,158,0) 72%),linear-gradient(180deg,#151033 0%,#0F0B26 60%,#0B081E 100%)!important;border:0!important;box-shadow:inset 0 1px 0 rgba(214,190,250,.55),inset 0 0 0 1px rgba(110,78,170,.45),0 -18px 50px rgba(0,0,0,.55)!important}
+#isheet h3{font:500 20.7px/1.2 var(--ui)!important;font-style:normal!important;text-align:center;color:#F3EEF8!important;margin:4px 0 6px!important}
+#isheet .iprev{border-radius:14px!important;box-shadow:0 0 0 1.5px #E3B8F5,0 0 14px rgba(238,170,247,.45),0 0 30px rgba(170,90,240,.22)!important}
+#isheet .ilab input{background:#1A1535!important;border:1px solid #534865!important;border-radius:11px!important}
+#isheet .key{border-radius:999px!important;border:0!important;background:linear-gradient(180deg,#9A3CE9 0%,#6A26BE 52%,#7728D2 100%)!important;box-shadow:inset 0 1px 0 #D6AEF4,inset 0 -1px 0 #F3ADFC,inset 0 0 0 1px rgba(198,157,234,.55),0 0 14px rgba(165,68,230,.6),0 8px 20px rgba(30,8,80,.5)!important;font-weight:600!important}
+#isheet .ghost{border-radius:999px!important;background:linear-gradient(180deg,#2A1D4A,#1C1236)!important;border:0!important;color:#D6CBE0!important;box-shadow:inset 0 1px 0 #AF91CB,inset 0 0 0 1px rgba(120,90,170,.7)!important}
+/* Video importieren, läuft: Glasflächen, blauer Pfeil, Leuchtbalken mit Glanz und hellem Kopf, Abbrechen als Pille mit Lichtkante */
+#busy .bk-vis,#busy .bksteps{background:linear-gradient(180deg,rgba(64,44,110,.40) 0%,rgba(40,28,76,.24) 14%,rgba(26,18,52,0) 40%),linear-gradient(180deg,#151030,#110C26)!important;box-shadow:0 0 0 1px rgba(2,0,14,.7),0 10px 22px rgba(2,0,14,.4),inset 0 0 9px rgba(126,78,212,.22)!important}
+#busy .bk-vis::after,#busy .bksteps::after{background:radial-gradient(46% 3px at 50% 0,rgba(236,220,252,.5),rgba(236,220,252,0)) no-repeat,linear-gradient(180deg,#7A5CA6 0%,#57408A 14%,#47336E 52%,#3B2B5E 100%)}
+#busy .bk-vis{grid-template-columns:112px 44px 1fr!important;padding-top:30px!important;padding-bottom:30px!important}
+#busy .bk-v{width:112px!important;height:74px!important;border-radius:12px!important;background:linear-gradient(180deg,#2A1840,#160E28)!important;color:#F6DDFB}
+#busy .bk-v svg{filter:drop-shadow(0 0 6px rgba(246,190,250,.8))}
+#busy .bk-arr{height:3px!important;border-radius:2px;background:linear-gradient(90deg,rgba(54,191,255,0),#5CC8FF)!important;filter:drop-shadow(0 0 4px #36BFFF) drop-shadow(0 0 10px rgba(54,191,255,.6))!important}
+#busy .bk-arr::after{top:-6.5px!important;border-width:8px 0 8px 11px!important;border-style:solid!important;border-color:transparent transparent transparent #8FDCFF!important;right:-4px!important}
+#busy #bkcv{box-shadow:0 0 0 1px #5B3C9E,0 0 12px rgba(120,70,220,.35),inset 0 0 14px rgba(150,80,240,.2)!important}
+#busy .bkprogli #bar{height:12px!important;border-radius:6px!important;background:linear-gradient(90deg,#452F65,#2B224A)!important;box-shadow:inset 0 0 0 1px rgba(120,90,170,.35),inset 0 1px 2px rgba(0,0,0,.35)!important;overflow:visible!important}
+#busy .bkprogli #barfill{border-radius:6px!important;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 55%),linear-gradient(90deg,#7A2FF6,#AB42FB 35%,#E251F7 70%,#FA90EB 92%,#F9CCE1)!important;box-shadow:0 0 10px rgba(226,81,247,.7),0 0 22px rgba(160,70,250,.35)!important}
+#busy .bksteps li:not(.todo){color:#E2DEEA}
+#busy .bksteps li.todo{opacity:1!important;color:#B3ADC2!important}
+#busy .bksteps li.todo i{box-shadow:inset 0 0 0 1.5px #A3A1AF!important}
+#busycancel{border-radius:999px!important;background:linear-gradient(180deg,#342255,#1C1135)!important;border:0!important;color:#DCD0E6!important;box-shadow:inset 0 1px 0 #AF91CB,inset 0 -1px 0 #4C346A,inset 0 0 0 1px rgba(110,80,160,.65),0 0 14px rgba(150,95,255,.22)!important}
+/* Einstellungen: dunkler Grund mit Lichthof oben rechts, Starten-Pille kräftig violett, Regler und Schalter leuchten */
+#sheet .p{background:radial-gradient(60% 26% at 100% 0%,rgba(96,34,156,.34),rgba(96,34,156,0) 72%),radial-gradient(50% 30% at 104% 52%,rgba(40,44,112,.30),rgba(40,44,112,0) 70%),linear-gradient(180deg,#0B0920 0%,#0A071C 50%,#08061A 100%)!important}
+#sheet .shead{background:linear-gradient(180deg,rgba(11,9,32,.97) 70%,rgba(11,9,32,.88))!important;box-shadow:0 -40px 0 #0B0920,0 10px 14px -6px rgba(11,9,32,.85)!important}
+#sheet .mini{background:linear-gradient(180deg,#8A3DD0 0%,#6B25A6 45%,#561A8A 100%)!important;color:#fff!important;border:0!important;box-shadow:inset 0 1px 0 #C48AF0,inset 0 -1px 0 #9850B6,inset 0 0 0 1px rgba(170,110,230,.5),0 0 12px rgba(150,70,230,.55),0 0 24px rgba(120,50,210,.25)!important}
+#sheet input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),linear-gradient(90deg,#843DDB,#B44AF7 var(--fill,50%),#55378D var(--fill,50%),#473070)!important;box-shadow:0 0 10px rgba(170,70,246,.35)!important}
+#sheet input[type=range]::-webkit-slider-thumb{background:radial-gradient(circle at 45% 38%,#C766FB,#B248F9 60%,#9A32E6)!important;box-shadow:0 0 0 3px #EAA8FD,0 0 10px 2px rgba(226,154,254,.9),0 0 22px rgba(190,90,250,.6)!important}
+#sheet .sw.on{background:linear-gradient(180deg,#A852F4,#8C40EE)!important;box-shadow:inset 0 1px 0 rgba(232,190,255,.7),inset 0 0 0 1px rgba(219,160,248,.55),0 0 12px rgba(154,72,241,.6)!important}
+#sheet .sw.on::after{background:#F6EDFF!important;box-shadow:0 1px 4px rgba(40,10,80,.45),0 0 6px rgba(255,255,255,.5)!important}
+#sheet #t3d.sw.on{background:linear-gradient(180deg,#45A6F8,#3192F0)!important;box-shadow:inset 0 1px 0 rgba(200,230,255,.7),inset 0 0 0 1px rgba(150,205,255,.55),0 0 12px rgba(51,151,242,.6)!important}   /* Spezifikation 6.3: Schalter der Effekt-Bühne (Neue Bühne) blau */
+#sheet .sw:not(.on){background:#1E1838!important;box-shadow:inset 0 0 0 1px #3A3260!important}
+#sheet select{background-color:#1A1535!important;border:1px solid #534865!important;color:#E4E0EA!important}
+#splash.sp-out .sp-load,#splash.sp-out .sp-sub,#splash.sp-out .sp-aura{transition:opacity .07s!important}#splash.sp-out .sp-word{transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .1s!important}#splash.sp-out::after{opacity:0;transition:opacity .1s}   /* Runde 52 (Prüfer r58: bei 350 ms schienen Wortmarke, „App wird vorbereitet“, Balken und Checkliste durch Titel und Text der Einführung, seit das Einführungsbild fest im HTML steht): Texte und Lichtfäden des Ladebilds sind nach 0,1 s weg, nur das Zeichen fliegt weiter */
+@keyframes omArc{from{opacity:0}to{opacity:1}}#spmark .om-arc{animation:omArc .4s .05s ease-out both}#splash.sp-warm #spmark .om-arc{animation-duration:.01s!important;animation-delay:0s!important}   /* Runde 54 (Prüfer r59/A6: „fast geschlossene Pastell-Ellipse statt offenem Kometenbogen“; die CSS-Lücke aus Runde 52 ging zwischen Ring, vorderem Bogen und fünf Kometenbögen unter): der Ring ist jetzt ein einziger offener Bogen im Zeichen selbst (Ellipse 34 bis 106 sichtbar, unten unter den Tasten offen), Kopf links unten breit mit weißem Kern, Schweif über den oberen Bogen nach rechts schmaler, zwei feine Nebenspuren; Farben satt Orange, Pink, Violett, Blau statt Pastell */
+#splash.sp-loading #spbg{opacity:.9!important}#splash.sp-loading::after{opacity:.45}#splash.sp-loading{background-color:#080618!important}   /* Runde 52 (Prüfer r58: Ladebild oberes Drittel L 43,6 gegen Zuschnitt Laden 32,8, gesamt 40 gegen 30): Schleier im Ladebild dichter, Grund dunkler; die Lichtstreifen aus Runde 51 trugen allein 7 L zum oberen Drittel bei und laufen jetzt mit 45 % */
+.sp-notes .n3{left:72.5%}.sp-notes .n2{left:calc(86% - 11px)}   /* Runde 53 (Prüfer r58: violette E-Note des Ladebilds lag auf dem rechten Ende des Logo-Rings): Note nach rechts aus dem Ring, blaue C-Note rückt mit */
+#splash.sp-art:not(.sp-loading)::after{filter:saturate(1.6)}   /* Runde 54 (Prüfer: Startbild satt-hell 7,4 gegen 11,8 %): die Lichtebene (Lichtfäden und Lichter an den Tasten) satter statt heller */
+.sp-notes i::before{width:14px!important;filter:blur(.5px)!important}.sp-notes .n4::before,.sp-notes .n5::before{width:9px!important}.sp-notes .n1::before,.sp-notes .n4::before{background:linear-gradient(90deg,rgba(255,110,20,0),rgba(255,110,20,.7) 16%,#FF8A2A 32%,#FFA548 50%,#FF8A2A 68%,rgba(255,110,20,.7) 84%,rgba(255,110,20,0))!important}.sp-notes .n2::before,.sp-notes .n5::before{background:linear-gradient(90deg,rgba(40,120,255,0),rgba(40,120,255,.7) 16%,#3F9BFF 32%,#6AB6FF 50%,#3F9BFF 68%,rgba(40,120,255,.7) 84%,rgba(40,120,255,0))!important}.sp-notes .n3::before{background:linear-gradient(90deg,rgba(130,70,255,0),rgba(130,70,255,.7) 16%,#9254FF 32%,#AC78FF 50%,#9254FF 68%,rgba(130,70,255,.7) 84%,rgba(130,70,255,0))!important}#splash.sp-loading #spbg{opacity:.38!important}#splash.sp-loading::after{opacity:.36}.sp-notes i::before{-webkit-mask-image:linear-gradient(0deg,#000,#000 30%,rgba(0,0,0,.6) 68%,transparent)!important;mask-image:linear-gradient(0deg,#000,#000 30%,rgba(0,0,0,.6) 68%,transparent)!important}#splash .sp-bar i{background:linear-gradient(90deg,#FFB040,#F25AF2 55%,#6A7CFF)!important}   /* Runde 54 (Prüfer r59/A7: Ladebild oberes Drittel L 39,3 gegen 33,2, zu wenig satte Farbe): Lichtspuren über den Noten schmaler mit sattem Kern statt blassem Weißkern, das Startbild dahinter leiser */
+#splash.sp-art:not(.sp-loading) #spbg::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;background:linear-gradient(180deg,rgb(92,88,122),rgb(160,155,188) 15%,rgb(222,218,236) 26%,rgba(255,255,255,0) 36%),linear-gradient(180deg,rgba(255,255,255,0) 66%,rgb(250,150,255) 70%,rgb(236,112,250) 75%,rgb(250,165,255) 81%,rgb(240,170,250) 90%,rgb(215,180,235) 100%)}   /* Runde 55 (Prüfer r60/A7: unteres Drittel L 85 gegen Zuschnitt 72): oberer Rand des Grundbilds dunkler (die satten Schleier der Lichtebene liegen darüber), Glutstreifen und Klaviatur im Startbild dunkler (gemessen war der Glutstreifen über den Tasten L 173 gegen 91 am hellsten): Multiplizieren mit Rosaviolett nimmt vor allem Grün und Weiß weg, die satten Farben behalten ihren Spitzenwert */
+#splash.sp-loading::before{opacity:.45}#splash.sp-loading .sp-notes::before{border-width:3.5px;filter:drop-shadow(0 0 3px #FF8A2A) drop-shadow(0 0 10px rgba(255,110,30,.55))}#splash.sp-loading .sp-notes::after{border-width:3.5px;filter:drop-shadow(0 0 3px #4A95FF) drop-shadow(0 0 10px rgba(70,120,255,.55))}#splash.sp-loading .sp-aura{opacity:0!important}   /* Runde 55 (Prüfer r60: Ladebild Mitte L 42 gegen 36, unten 27,5 gegen 20,5): Randlichter unten leiser, violette Aura aus, Lichtbögen an den Rändern schmaler mit engerem Schein (voll deckend, damit ihre satte Farbe bleibt) */
+#splash.sp-loading #spmark .om-gl{display:none}#splash.sp-loading #spmark .om-n1{stroke-width:1px;opacity:.5}#splash.sp-loading #spmark .om-n2{stroke-width:.9px;opacity:.45}#splash.sp-loading #spmark .om-t{stroke-width:1.6px}#splash.sp-loading #spmark .om-b{stroke-width:3.2px;stroke-dasharray:38 62}#splash.sp-loading #spmark .om-h{stroke-width:5.4px;stroke-dasharray:13 87}#splash.sp-loading #spmark .om-c{stroke-width:1.2px;stroke-dasharray:26 74;opacity:.9}#splash.sp-loading #spmark .om-head{r:11px}#splash.sp-loading #spmark .om-hl{stroke-width:10px;opacity:.28}   /* Runde 56 (Prüfer r61/A4: Ring dünner als im Zuschnitt): im Startbild ist der Bogen kräftiger (Körper 7 statt 3,2, breiter satter Schein, hellerer Kern); das fertige Ladebild (83 %) behält den Bogen aus Runde 55 */
+#splash.sp-art:not(.sp-loading) #spbg::before{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;-webkit-mask-image:linear-gradient(180deg,transparent 68%,#000 75%);mask-image:linear-gradient(180deg,transparent 68%,#000 75%);background:radial-gradient(9% 8% at 31% 86%,rgb(255,140,70),rgba(255,140,70,0)) 0 78.5%/100% 13.5% no-repeat,radial-gradient(9% 8% at 70% 86%,rgb(80,140,255),rgba(80,140,255,0)) 0 78.5%/100% 13.5% no-repeat,linear-gradient(90deg,rgb(255,150,90),rgb(255,165,112) 36%,rgb(238,176,255) 50%,rgb(140,175,255) 64%,rgb(118,162,255)) 0 100%/100% 30% no-repeat}#splash.sp-art:not(.sp-loading)::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(1.5% 5.5% at 31% 86%,rgba(255,222,180,.75),rgba(255,222,180,0)),radial-gradient(1.5% 5.5% at 70% 86%,rgba(190,225,255,.75),rgba(190,225,255,0)),radial-gradient(7.5% 8% at 31% 86%,rgba(255,120,36,.95),rgba(255,110,30,0)),radial-gradient(7.5% 8% at 70% 86%,rgba(40,130,255,.95),rgba(40,130,255,0)),radial-gradient(3% .8% at 31% 96.8%,rgba(255,240,215,.9),rgba(255,240,215,0)),radial-gradient(3% .8% at 70% 96.8%,rgba(215,235,255,.9),rgba(215,235,255,0)),radial-gradient(10% 2% at 31% 96.8%,rgba(255,135,45,.95),rgba(255,120,40,0)),radial-gradient(10% 2% at 70% 96.8%,rgba(50,150,255,.95),rgba(50,150,255,0)),radial-gradient(1.6% 8% at 31% 71%,rgba(255,150,60,.55),rgba(255,150,60,0)),radial-gradient(1.6% 8% at 70% 71%,rgba(70,160,255,.55),rgba(70,160,255,0))}#splash.sp-art:not(.sp-loading).sp-out::before{opacity:0;transition:opacity .1s}   /* Runde 56b (Koordinator: unten satt-hell 13,3 gegen Zuschnitt 19,8 %; dort satte orange und blaue Spiegelungen mit hellem Kern auf den Tasten, Lichtflecken auf dem Boden und Lichtsäulen über den Tasten): gezielte satte Lichter bei 31 und 70 % Breite (Lichtsäule über den Tasten, Spiegelung mit hellem Kern auf den Tasten, Lichtfleck auf dem Boden) als ::before mit screen; dazu färbt #spbg::before das untere Drittel per multiply links orange und rechts blau ein (weiche Maske ab 68 %), so werden weißliche helle Tasten satt, ohne dass das Drittel heller wird; nur im Startbild, das Ladebild nutzt sein eigenes ::before */
+#splash.sp-art:not(.sp-loading) #spbg::after{background:linear-gradient(180deg,rgb(92,88,122),rgb(160,155,188) 15%,rgb(222,218,236) 26%,rgba(255,255,255,0) 36%),linear-gradient(180deg,rgba(255,255,255,0) 66%,rgb(250,150,255) 70%,rgb(236,112,250) 75%,rgb(250,165,255) 81%,rgb(240,170,250) 90%,rgb(215,180,235) 100%),linear-gradient(180deg,rgba(150,146,172,0) 29%,rgb(150,146,172) 37%,rgb(150,146,172) 57%,rgba(150,146,172,0) 64%)}#splash.sp-art:not(.sp-loading) #spmark .om-c{stroke-width:3.2px;stroke-dasharray:42 58}#splash.sp-art:not(.sp-loading) #spmark .om-b{stroke-width:8.2px}#splash.sp-art:not(.sp-loading) #spmark .om-gl[stroke-width='12']{opacity:.55}#splash.sp-art:not(.sp-loading) #spmark .om-gl[stroke-width='20']{opacity:.28}#splash.sp-art:not(.sp-loading):not(.sp-out) .sp-word{filter:drop-shadow(0 0 9px rgba(180,130,255,.6)) drop-shadow(0 0 24px rgba(140,80,255,.2))}   /* Runde 56 Nachmessung (Prüfer 55 Methode: Mitte L 58,9 gegen Zuschnitt 48,8, Ringkern Halbwertsbreite 3,0 gegen 5,2 pt): Grundbild im mittleren Drittel per multiply etwa 40 % dunkler (Schrift, Ring und Lichtfäden liegen darüber und bleiben), Leuchtschein der Schrift im Startbild schwächer (er machte etwa 6 Punkte der Mitte aus), heller Ringkern breiter und länger, Ringkörper 8,2 statt 7 und der satte Ringschein etwas kräftiger (oberes Drittel satt-hell 7,5 gegen 8,3); das Ladebild behält Ring und Schrift */
+#spkb{display:none}#splash.sp-art:not(.sp-loading) #spkb{display:block;position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'%3E%3Cdefs%3E%3ClinearGradient id='w' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1792'%3E%3Cstop offset='0' stop-color='%233a3550'/%3E%3Cstop offset='.4' stop-color='%2336324c'/%3E%3Cstop offset='.75' stop-color='%234a4562'/%3E%3Cstop offset='.92' stop-color='%233a3650'/%3E%3Cstop offset='1' stop-color='%232a2638'/%3E%3C/linearGradient%3E%3CradialGradient id='lo' gradientUnits='userSpaceOnUse' cx='361' cy='1732' r='230'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.80'/%3E%3Cstop offset='.5' stop-color='%23ff7a1e' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='lb' gradientUnits='userSpaceOnUse' cx='729' cy='1732' r='230'%3E%3Cstop offset='0' stop-color='%232f86ff' stop-opacity='0.80'/%3E%3Cstop offset='.5' stop-color='%232f86ff' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='vg' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.06' stop-color='%23000' stop-opacity='0.50'/%3E%3Cstop offset='.3' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='.7' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='.94' stop-color='%23000' stop-opacity='0.50'/%3E%3C/linearGradient%3E%3ClinearGradient id='fh' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.3' stop-color='%23ff7a1e'/%3E%3Cstop offset='.5' stop-color='%23b45cff'/%3E%3Cstop offset='.7' stop-color='%232f86ff'/%3E%3C/linearGradient%3E%3ClinearGradient id='fv' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cmask id='fm' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'%3E%3Crect x='0' y='1522' width='1080' height='102' fill='url(%23fv)'/%3E%3C/mask%3E%3ClinearGradient id='fo' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='fb' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%232f86ff' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='so' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.15'/%3E%3Cstop offset='.3' stop-color='%23ff7a1e' stop-opacity='0.12'/%3E%3Cstop offset='.5' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='sb' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.5' stop-color='%232f86ff' stop-opacity='0'/%3E%3Cstop offset='.7' stop-color='%232f86ff' stop-opacity='0.12'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0.15'/%3E%3C/linearGradient%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231c1926'/%3E%3Cstop offset='1' stop-color='%230a0810'/%3E%3C/linearGradient%3E%3ClinearGradient id='lc' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.25'/%3E%3Cstop offset='.42' stop-color='%23ff7a1e' stop-opacity='0.07'/%3E%3Cstop offset='.58' stop-color='%232f86ff' stop-opacity='0.07'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0.25'/%3E%3C/linearGradient%3E%3ClinearGradient id='bt' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230c0a14'/%3E%3Cstop offset='.7' stop-color='%231e1a2c'/%3E%3Cstop offset='1' stop-color='%233a3452'/%3E%3C/linearGradient%3E%3ClinearGradient id='bf' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234c4668'/%3E%3Cstop offset='1' stop-color='%2315121f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='1510' width='1080' height='312' fill='%230b0913'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23w)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23vg)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23so)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23sb)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23lo)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23lb)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23fh)' mask='url(%23fm)'/%3E%3Crect x='0' y='1792' width='1080' height='26' fill='url(%23l)'/%3E%3Crect x='0' y='1792' width='1080' height='26' fill='url(%23lc)'/%3E%3Crect x='0' y='1792' width='1080' height='2' fill='%23fff' opacity='0.30'/%3E%3Cpolygon points='-70,1522 -66,1522 -177,1818 -183,1818' fill='%23151020'/%3E%3Cpolygon points='-2,1522 2,1522 -97,1818 -103,1818' fill='%23151020'/%3E%3Cpolygon points='65,1522 69,1522 -17,1818 -23,1818' fill='%23151020'/%3E%3Cpolygon points='133,1522 137,1522 63,1818 57,1818' fill='%23151020'/%3E%3Cpolygon points='200,1522 204,1522 143,1818 137,1818' fill='%23151020'/%3E%3Cpolygon points='268,1522 272,1522 223,1818 217,1818' fill='%23151020'/%3E%3Cpolygon points='336,1522 339,1522 303,1818 297,1818' fill='%23151020'/%3E%3Cpolygon points='403,1522 407,1522 383,1818 377,1818' fill='%23151020'/%3E%3Cpolygon points='471,1522 474,1522 463,1818 457,1818' fill='%23151020'/%3E%3Cpolygon points='538,1522 542,1522 543,1818 537,1818' fill='%23151020'/%3E%3Cpolygon points='606,1522 609,1522 623,1818 617,1818' fill='%23151020'/%3E%3Cpolygon points='673,1522 677,1522 703,1818 697,1818' fill='%23151020'/%3E%3Cpolygon points='741,1522 744,1522 783,1818 777,1818' fill='%23151020'/%3E%3Cpolygon points='808,1522 812,1522 863,1818 857,1818' fill='%23151020'/%3E%3Cpolygon points='876,1522 880,1522 943,1818 937,1818' fill='%23151020'/%3E%3Cpolygon points='943,1522 947,1522 1023,1818 1017,1818' fill='%23151020'/%3E%3Cpolygon points='1011,1522 1015,1522 1103,1818 1097,1818' fill='%23151020'/%3E%3Cpolygon points='1078,1522 1082,1522 1183,1818 1177,1818' fill='%23151020'/%3E%3Cpolygon points='1146,1522 1150,1522 1263,1818 1257,1818' fill='%23151020'/%3E%3Cpolygon points='-19,1522 18,1522 -39,1684 -81,1684' fill='%2306040a'/%3E%3Cpolygon points='16,1506 -40,1662 -39,1684 18,1522' fill='%232a2440'/%3E%3Cpolygon points='-76,1662 -40,1662 -39,1684 -81,1684' fill='url(%23bf)'/%3E%3Cpolygon points='-16,1506 16,1506 -40,1662 -76,1662' fill='url(%23bt)'/%3E%3Cpolyline points='16,1506 -40,1662 -76,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='49,1522 86,1522 36,1684 -6,1684' fill='%2306040a'/%3E%3Cpolygon points='83,1506 35,1662 36,1684 86,1522' fill='%232a2440'/%3E%3Cpolygon points='-1,1662 35,1662 36,1684 -6,1684' fill='url(%23bf)'/%3E%3Cpolygon points='51,1506 83,1506 35,1662 -1,1662' fill='url(%23bt)'/%3E%3Cpolyline points='83,1506 35,1662 -1,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='184,1522 221,1522 186,1684 144,1684' fill='%2306040a'/%3E%3Cpolygon points='218,1506 184,1662 186,1684 221,1522' fill='%232a2440'/%3E%3Cpolygon points='149,1662 184,1662 186,1684 144,1684' fill='url(%23bf)'/%3E%3Cpolygon points='186,1506 218,1506 184,1662 149,1662' fill='url(%23bt)'/%3E%3Cpolyline points='218,1506 184,1662 149,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='251,1522 288,1522 261,1684 219,1684' fill='%2306040a'/%3E%3Cpolygon points='286,1506 259,1662 261,1684 288,1522' fill='%232a2440'/%3E%3Cpolygon points='223,1662 259,1662 261,1684 219,1684' fill='url(%23bf)'/%3E%3Cpolygon points='254,1506 286,1506 259,1662 223,1662' fill='url(%23bt)'/%3E%3Cpolyline points='286,1506 259,1662 223,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='386,1522 424,1522 411,1684 369,1684' fill='%2306040a'/%3E%3Cpolygon points='421,1506 408,1662 411,1684 424,1522' fill='%232a2440'/%3E%3Cpolygon points='373,1662 408,1662 411,1684 369,1684' fill='url(%23bf)'/%3E%3Cpolygon points='389,1506 421,1506 408,1662 373,1662' fill='url(%23bt)'/%3E%3Cpolyline points='421,1506 408,1662 373,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='454,1522 491,1522 486,1684 444,1684' fill='%2306040a'/%3E%3Cpolygon points='489,1506 483,1662 486,1684 491,1522' fill='%232a2440'/%3E%3Cpolygon points='448,1662 483,1662 486,1684 444,1684' fill='url(%23bf)'/%3E%3Cpolygon points='456,1506 489,1506 483,1662 448,1662' fill='url(%23bt)'/%3E%3Cpolyline points='489,1506 483,1662 448,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='521,1522 559,1522 561,1684 519,1684' fill='%2306040a'/%3E%3Cpolygon points='524,1506 522,1662 519,1684 521,1522' fill='%232a2440'/%3E%3Cpolygon points='522,1662 558,1662 561,1684 519,1684' fill='url(%23bf)'/%3E%3Cpolygon points='524,1506 556,1506 558,1662 522,1662' fill='url(%23bt)'/%3E%3Cpolyline points='524,1506 522,1662 558,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='656,1522 694,1522 711,1684 669,1684' fill='%2306040a'/%3E%3Cpolygon points='659,1506 672,1662 669,1684 656,1522' fill='%232a2440'/%3E%3Cpolygon points='672,1662 707,1662 711,1684 669,1684' fill='url(%23bf)'/%3E%3Cpolygon points='659,1506 691,1506 707,1662 672,1662' fill='url(%23bt)'/%3E%3Cpolyline points='659,1506 672,1662 707,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='724,1522 761,1522 786,1684 744,1684' fill='%2306040a'/%3E%3Cpolygon points='727,1506 746,1662 744,1684 724,1522' fill='%232a2440'/%3E%3Cpolygon points='746,1662 782,1662 786,1684 744,1684' fill='url(%23bf)'/%3E%3Cpolygon points='727,1506 759,1506 782,1662 746,1662' fill='url(%23bt)'/%3E%3Cpolyline points='727,1506 746,1662 782,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='859,1522 896,1522 936,1684 894,1684' fill='%2306040a'/%3E%3Cpolygon points='862,1506 896,1662 894,1684 859,1522' fill='%232a2440'/%3E%3Cpolygon points='896,1662 931,1662 936,1684 894,1684' fill='url(%23bf)'/%3E%3Cpolygon points='862,1506 894,1506 931,1662 896,1662' fill='url(%23bt)'/%3E%3Cpolyline points='862,1506 896,1662 931,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='927,1522 964,1522 1011,1684 969,1684' fill='%2306040a'/%3E%3Cpolygon points='929,1506 971,1662 969,1684 927,1522' fill='%232a2440'/%3E%3Cpolygon points='971,1662 1006,1662 1011,1684 969,1684' fill='url(%23bf)'/%3E%3Cpolygon points='929,1506 961,1506 1006,1662 971,1662' fill='url(%23bt)'/%3E%3Cpolyline points='929,1506 971,1662 1006,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='994,1522 1031,1522 1086,1684 1044,1684' fill='%2306040a'/%3E%3Cpolygon points='997,1506 1045,1662 1044,1684 994,1522' fill='%232a2440'/%3E%3Cpolygon points='1045,1662 1081,1662 1086,1684 1044,1684' fill='url(%23bf)'/%3E%3Cpolygon points='997,1506 1029,1506 1081,1662 1045,1662' fill='url(%23bt)'/%3E%3Cpolyline points='997,1506 1045,1662 1081,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3C/svg%3E") center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}#splash.sp-out #spkb{opacity:0}#splash.sp-art:not(.sp-loading):not(.sp-out) #spfx{opacity:.8}#splash.sp-loading #spmark .om-bk{display:none}   /* Runde 58 (Prüfer 57/A7: Kennwerte passen, die Form nicht; offener Bogen statt geschlossener Umlaufbahn, Klaviatur flach von vorn statt in Aufsicht): im Startbild liegt über der flachen Klaviatur des Grundbilds eine eigene Klaviatur in Aufsicht schräg von oben (Ein-Punkt-Perspektive, kleine SVG im Maß von start/splash.webp, Erzeuger tests/startbild/tasten.py): weiße Tasten mit Oberfläche und Vorderkante, hinten vom Flammenlicht orange, violett, blau angestrahlt, schwarze Tasten mit Oberseite, Vorderfläche, Seitenfläche zur Mitte und heller Kante; die Lichtebenen sind auf die neue Vorderkante (93,4 %) und den Boden darunter verschoben, der hellweiße Lavendelstreifen über den alten Tasten entfällt, das Funkenband im Startbild 80 % (sonst stieg das untere Drittel um 10 L); der Ring ist hinter dem Logo zur Ellipse geschlossen, hinten dünn und dunkel (Klasse om-bk), vorn wie bisher dick und hell; das Ladebild blendet den hinteren Bogen aus und zeigt die Tastenebene nicht */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
 <body>
-<div id="splash" role="status" aria-label="Klavier Trainer wird gestartet">
+<div id="splash" role="status" aria-label="Klavier Trainer wird gestartet"><div id="spkb" aria-hidden="true"></div>
   <div class="sp-aura"></div>
   <canvas id="spfx" aria-hidden="true"></canvas>
   <div class="sp-center">
-    <svg id="spmark" viewBox="0 0 216 116" aria-hidden="true"><defs><linearGradient id="sp-k0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C25776"/><stop offset=".55" stop-color="#FFE9F8" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-k1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76349E"/><stop offset=".55" stop-color="#FDF3FF" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-k2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#542CC7"/><stop offset=".55" stop-color="#FBF4FD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-k3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3239CA"/><stop offset=".55" stop-color="#FCFAFD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-r" gradientUnits="userSpaceOnUse" x1="20" y1="100" x2="200" y2="10"><stop offset="0" stop-color="#FEE383"/><stop offset=".18" stop-color="#FEBE3D"/><stop offset=".33" stop-color="#FEAB26"/><stop offset=".48" stop-color="#FE9982"/><stop offset=".66" stop-color="#F17DFA"/><stop offset=".84" stop-color="#75EBFD"/><stop offset="1" stop-color="#2CDFFD"/></linearGradient><filter id="sp-g" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sp-f"><path d="M0 70 L120 116 L0 116 Z M0 40 L95 116 L0 116 Z"/></clipPath></defs><g class="om-ring" opacity=".95" filter="url(#sp-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke="url(#sp-r)" stroke-width="3.2" stroke-linecap="round" pathLength="100"/></g><path class="om-key om-k0" d="M73.1 63 Q73.1 60 76.1 59.8 L84.9 57.8 Q87.9 57.5 87.9 61 L87.9 85 L89 85 L89 97 Q89 100 86 100 L75 100 Q72 100 72 97 L72 85 L73.1 85 Z" fill="url(#sp-k0)"/><path class="om-key om-k1" d="M96.1 54 Q96.1 51 99.1 50.8 L107.9 48.8 Q110.9 48.5 110.9 52 L110.9 85 L112 85 L112 97 Q112 100 109 100 L98 100 Q95 100 95 97 L95 85 L96.1 85 Z" fill="url(#sp-k1)"/><path class="om-key om-k2" d="M119.1 45 Q119.1 42 122.1 41.8 L130.9 39.8 Q133.9 39.5 133.9 43 L133.9 85 L135 85 L135 97 Q135 100 132 100 L121 100 Q118 100 118 97 L118 85 L119.1 85 Z" fill="url(#sp-k2)"/><path class="om-key om-k3" d="M142.1 36 Q142.1 33 145.1 32.8 L153.9 30.8 Q156.9 30.5 156.9 34 L156.9 85 L158 85 L158 97 Q158 100 155 100 L144 100 Q141 100 141 97 L141 85 L142.1 85 Z" fill="url(#sp-k3)"/><g class="om-front" filter="url(#sp-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke="url(#sp-r)" stroke-width="3.6" stroke-linecap="round" pathLength="100" stroke-dasharray="30 70" stroke-dashoffset="-13"/></g></svg>
+    <svg id="spmark" viewBox="0 0 216 116" aria-hidden="true"><defs><linearGradient id="sp-k0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C25776"/><stop offset=".55" stop-color="#FFE9F8" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-k1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76349E"/><stop offset=".55" stop-color="#FDF3FF" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-k2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#542CC7"/><stop offset=".55" stop-color="#FBF4FD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-k3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3239CA"/><stop offset=".55" stop-color="#FCFAFD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="sp-r" gradientUnits="userSpaceOnUse" x1="20" y1="100" x2="200" y2="10"><stop offset="0" stop-color="#FFB547"/><stop offset=".18" stop-color="#FF9A2C"/><stop offset=".33" stop-color="#FF7A24"/><stop offset=".48" stop-color="#FF4E8A"/><stop offset=".66" stop-color="#D94CF6"/><stop offset=".84" stop-color="#7A5CFF"/><stop offset="1" stop-color="#3D6BFF"/></linearGradient><filter id="sp-g" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sp-f"><path d="M0 70 L120 116 L0 116 Z M0 40 L95 116 L0 116 Z"/></clipPath><radialGradient id="sp-h"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".18" stop-color="#FFF2DC"/><stop offset=".38" stop-color="#FFB453" stop-opacity=".85"/><stop offset=".66" stop-color="#FF7A26" stop-opacity=".32"/><stop offset="1" stop-color="#FF6A1A" stop-opacity="0"/></radialGradient></defs><g class="om-arc" filter="url(#sp-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="6" stroke-dasharray="53 47" stroke-dashoffset="-94" opacity=".14" class="om-bk"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="1.6" stroke-dasharray="53 47" stroke-dashoffset="-94" opacity=".6" class="om-bk"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="3" stroke-dasharray="12 88" stroke-dashoffset="-92" opacity=".45" class="om-bk"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="3" stroke-dasharray="12 88" stroke-dashoffset="-136" opacity=".45" class="om-bk"/><ellipse cx="108" cy="59" rx="109" ry="43" transform="rotate(-22 108 59)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="1.1" stroke-dasharray="36 64" stroke-dashoffset="-49" opacity=".55" class="om-n1"/><ellipse cx="107" cy="57" rx="100" ry="37" transform="rotate(-28 107 57)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="1" stroke-dasharray="26 74" stroke-dashoffset="-51" opacity=".5" class="om-n2"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="20" stroke-dasharray="33 67" stroke-dashoffset="-47" opacity=".2" class="om-gl"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="12" stroke-dasharray="50 50" stroke-dashoffset="-47" opacity=".4" class="om-gl"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="3.4" stroke-dasharray="59 41" stroke-dashoffset="-47" class="om-t"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="7" stroke-dasharray="47 53" stroke-dashoffset="-47" class="om-b"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="8.6" stroke-dasharray="15 85" stroke-dashoffset="-47" class="om-h"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="url(#sp-r)" stroke-width="12" stroke-dasharray="9 91" stroke-dashoffset="-47" opacity=".3" class="om-hl"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="#FFFBF2" stroke-width="2.4" stroke-dasharray="34 66" stroke-dashoffset="-47" opacity=".95" class="om-c"/><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke-linecap="round" pathLength="100" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="48 52" stroke-dashoffset="-47" opacity=".7" class="om-gl"/><circle class="om-head" cx="24" cy="111" r="12" fill="url(#sp-h)"/></g><path class="om-key om-k0" d="M73.1 63 Q73.1 60 76.1 59.8 L84.9 57.8 Q87.9 57.5 87.9 61 L87.9 85 L89 85 L89 97 Q89 100 86 100 L75 100 Q72 100 72 97 L72 85 L73.1 85 Z" fill="url(#sp-k0)"/><path class="om-key om-k1" d="M96.1 54 Q96.1 51 99.1 50.8 L107.9 48.8 Q110.9 48.5 110.9 52 L110.9 85 L112 85 L112 97 Q112 100 109 100 L98 100 Q95 100 95 97 L95 85 L96.1 85 Z" fill="url(#sp-k1)"/><path class="om-key om-k2" d="M119.1 45 Q119.1 42 122.1 41.8 L130.9 39.8 Q133.9 39.5 133.9 43 L133.9 85 L135 85 L135 97 Q135 100 132 100 L121 100 Q118 100 118 97 L118 85 L119.1 85 Z" fill="url(#sp-k2)"/><path class="om-key om-k3" d="M142.1 36 Q142.1 33 145.1 32.8 L153.9 30.8 Q156.9 30.5 156.9 34 L156.9 85 L158 85 L158 97 Q158 100 155 100 L144 100 Q141 100 141 97 L141 85 L142.1 85 Z" fill="url(#sp-k3)"/></svg>
     <h1 class="sp-word"><span>Klavier</span><span>Trainer</span></h1>
     <p class="sp-sub">Deine Musik. Dein Tempo.</p>
   </div>
-  <div class="sp-notes" aria-hidden="true"><i class="n1">E</i><i class="n2">C</i><i class="n3">E</i></div>
+  <div class="sp-notes" aria-hidden="true"><i class="n1">E</i><i class="n2">C</i><i class="n3">E</i><i class="n4"></i><i class="n5"></i></div>
   <div class="sp-load" id="spload" hidden>
     <canvas id="spcv" aria-hidden="true"></canvas>
     <div class="sp-stat"><span id="spmsg">App wird geladen …</span><b id="sppct"></b></div>
@@ -1559,11 +1846,70 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
     fxCv.width = W * dpr; fxCv.height = H * dpr;
     function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
     for (var i = 0; i < 70; i++) P.push({ x: rnd(), y: 0.55 + rnd() * 0.5, v: 0.03 + rnd() * 0.08, s: 0.6 + rnd() * 1.6, h: rnd(), o: rnd() * 6 });
+    /* 6.5.0 nach Referenzbild: seidige Energiebänder (viele feine, schwache Striche ergeben ein weiches Band), Rauch oben, Flammenzungen auf der Klaviatur */
+    var BANDS = [
+      { c: [[0.16, 0.76], [-0.12, 0.6], [0.02, 0.36], [0.3, 0.33]], w: [6, 46, 40, 8], g: [[0, '255,214,120'], [0.3, '255,128,40'], [0.65, '255,70,120'], [1, '190,90,255']], n: 26, a: 0.05, ph: 0 },
+      { c: [[0.3, 0.76], [0.06, 0.68], [-0.02, 0.5], [0.08, 0.4]], w: [4, 30, 22, 4], g: [[0, '255,190,90'], [0.5, '255,96,40'], [1, '255,60,140']], n: 18, a: 0.045, ph: 1.7 },
+      { c: [[0.84, 0.76], [1.12, 0.6], [0.98, 0.36], [0.7, 0.33]], w: [6, 46, 40, 8], g: [[0, '150,230,255'], [0.3, '50,150,255'], [0.65, '80,90,255'], [1, '170,100,255']], n: 26, a: 0.05, ph: 0.8 },
+      { c: [[0.7, 0.76], [0.94, 0.68], [1.02, 0.5], [0.92, 0.4]], w: [4, 30, 22, 4], g: [[0, '140,220,255'], [0.5, '40,130,255'], [1, '120,90,255']], n: 18, a: 0.045, ph: 2.4 },
+      { c: [[0.02, 0.16], [0.3, 0.05], [0.55, 0.2], [0.98, 0.06]], w: [10, 50, 50, 10], g: [[0, '120,60,230'], [0.5, '90,70,255'], [1, '160,80,255']], n: 20, a: 0.03, ph: 3.1 }
+    ];
+    function bz(a, b, c2, d2, u) { var v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c2 + u * u * u * d2; }
+    function artFx(t, k) {
+      BANDS.forEach(function (B) {
+        var C = B.c.map(function (q) { return [q[0] * W, q[1] * H]; });
+        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); B.g.forEach(function (st) { gr.addColorStop(st[0], 'rgba(' + st[1] + ',1)'); });
+        g.strokeStyle = gr; g.lineWidth = 1.1;
+        for (var j = 0; j < B.n; j += 2) {
+          var f = j / (B.n - 1) - 0.5, ph = B.ph + j * 0.37, o = [0, 1, 2, 3].map(function (q) { return B.w[q] * (f + 0.18 * Math.sin(t * (0.7 + q * 0.21) + ph + q * 1.3)); });
+          /* Normale grob senkrecht zur Sehne */
+          var dx = C[3][0] - C[0][0], dy = C[3][1] - C[0][1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+          g.globalAlpha = B.a * k * (1 - Math.abs(f) * 1.2 + 0.25);
+          g.beginPath(); g.moveTo(C[0][0] + nx * o[0], C[0][1] + ny * o[0]);
+          g.bezierCurveTo(C[1][0] + nx * o[1], C[1][1] + ny * o[1], C[2][0] + nx * o[2], C[2][1] + ny * o[2], C[3][0] + nx * o[3], C[3][1] + ny * o[3]); g.stroke();
+        }
+        /* heller Kern des Bandes */
+        /* kein harter Kern mehr (wirkte wie Draht); nur ein weicher Schein, der Rauch liegt im Hintergrundbild */
+        g.globalAlpha = 0.05 * k; g.lineWidth = 18; g.beginPath(); g.moveTo(C[0][0], C[0][1]); g.bezierCurveTo(C[1][0], C[1][1], C[2][0], C[2][1], C[3][0], C[3][1]); g.stroke();
+      });
+      /* Runde 16 (Prüfer r21: oben rechts hellstes Pixel #363286 statt #3566F9, unten blass #F3B963/#6FE1F5 statt #E3602B/#1279F8):
+         zwei durchgehende, satte Lichtbänder vom unteren Viertel bis an den oberen Rand, schmaler Kern mit weichem Schleier */
+      [{ c: [[0.25, 0.75], [-0.16, 0.6], [0.36, 0.3], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
+       { c: [[0.75, 0.75], [1.16, 0.6], [0.64, 0.3], [0.9, -0.01]], g: [[0, '18,121,248'], [0.45, '40,110,255'], [0.75, '53,102,249'], [1, '120,90,255']], ph: 2.1 }].forEach(function (R) {
+        var sw = Math.sin(t * 0.8 + R.ph) * W * 0.012, C = R.c.map(function (q, i) { return [q[0] * W + (i === 1 || i === 2 ? sw * (i === 1 ? 1 : -0.7) : 0), q[1] * H]; });
+        var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); gr.addColorStop(0, 'rgba(' + R.g[0][1] + ',0)'); R.g.forEach(function (st) { var up = Math.max(0, Math.min(1, (st[0] - 0.35) / 0.4)); gr.addColorStop(0.09 + st[0] * 0.91, 'rgba(' + st[1] + ',' + (1 - 0.82 * up * up * (3 - 2 * up)).toFixed(3) + ')'); });   /* Runde 32 (Prüfer r38: Startbild linker Rand obere Hälfte L 59, Referenz 15; die leiseren Schleier allein änderten nur 1 %): Lichtbänder nach oben gut 80 % leiser, Bildränder oben dunkler */   /* Runde 17 (Prüfer r23: Bänder endeten auf den Tasten): Start über der Klaviatur, unten weich eingeblendet */
+        g.strokeStyle = gr; g.lineCap = 'butt';
+        var lk = d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading') ? 0.45 : 1;   /* im Ladebildschirm leiser, dort steht die Liste im Vordergrund */
+        /* seidig statt Draht: weicher Schleier, darin ein heller Kern und vier feine Begleitfäden, die sich langsam gegeneinander verschieben */
+        var dx = C[3][0] - C[0][0], dy = C[3][1] - C[0][1], Ln = Math.hypot(dx, dy) || 1, nx = -dy / Ln, ny = dx / Ln;
+        [[26, 0.08, 0], [11, 0.16, 0], [3.2, 0.42, 0], [1.4, 0.75, 0], [1, 0.32, -7], [1, 0.26, 6], [0.8, 0.2, -13], [0.8, 0.16, 12]].forEach(function (L, li) {
+          var o = L[2] ? L[2] * (1 + 0.35 * Math.sin(t * 1.1 + R.ph + li)) : 0, oo = [0, o * 1.6, o * 1.2, o * 0.4];
+          g.globalAlpha = L[1] * k * lk; g.lineWidth = L[0]; g.beginPath(); g.moveTo(C[0][0] + nx * oo[0], C[0][1] + ny * oo[0]);
+          g.bezierCurveTo(C[1][0] + nx * oo[1], C[1][1] + ny * oo[1], C[2][0] + nx * oo[2], C[2][1] + ny * oo[2], C[3][0] + nx * oo[3], C[3][1] + ny * oo[3]); g.stroke();
+        });
+      });
+      g.globalAlpha = 1;
+      /* 6.5.0 Runde 3: im Ladebildschirm keine Glut über der Klaviatur (lief als Lichtstreifen durch die Checkliste) */
+      if (d.getElementById('splash') && d.getElementById('splash').classList.contains('sp-loading')) return;
+      /* Glutschein über der Klaviatur und Flammenzungen: links orange, rechts blau */
+      var kt = H * 0.785;
+      [[0.3, '255,120,30', 0.62], [0.7, '40,140,255', 0.55]].forEach(function (Q) {
+        var rg = g.createRadialGradient(Q[0] * W, kt, 0, Q[0] * W, kt, W * 0.42); rg.addColorStop(0, 'rgba(' + Q[1] + ',' + Q[2] * k + ')'); rg.addColorStop(0.45, 'rgba(' + Q[1] + ',' + 0.18 * k + ')'); rg.addColorStop(1, 'rgba(' + Q[1] + ',0)');
+        g.fillStyle = rg; g.fillRect(0, kt - W * 0.42, W, W * 0.42 + 3);   /* Runde 19 (Prüfer r25: Startbild-Klaviatur milchig, schwarze Tasten #58476D statt #120205): Glutschein nur über der Linie, die Tasten bleiben klar */
+      });
+      for (var i = 0; i < 34; i++) {
+        var left = i < 17, u = (i % 17) / 16, x = W * (left ? 0.04 + u * 0.44 : 0.52 + u * 0.44), nz = Math.sin(t * 3.1 + i * 2.3) * 0.5 + Math.sin(t * 5.3 + i * 1.1) * 0.3 + 0.8;
+        var mid = left ? 1 - Math.abs(u - 0.6) * 1.4 : 1 - Math.abs(u - 0.4) * 1.4, h = H * (0.02 + 0.045 * Math.max(0, mid) * nz), w = W * 0.026 * (0.7 + 0.5 * nz), sw = Math.sin(t * 2 + i) * w * 0.8;
+        var fg = g.createLinearGradient(0, kt, 0, kt - h); var cc = left ? ['255,236,170', '255,140,40', '255,70,40'] : ['210,240,255', '70,170,255', '90,80,255'];
+        fg.addColorStop(0, 'rgba(' + cc[0] + ',' + 0.2 * k + ')'); fg.addColorStop(0.35, 'rgba(' + cc[1] + ',' + 0.13 * k + ')');   /* 6.5.0: leiser, die Glut liegt im Hintergrundbild */ fg.addColorStop(1, 'rgba(' + cc[2] + ',0)');
+        g.fillStyle = fg; g.beginPath(); g.moveTo(x - w * 1.2, kt); g.bezierCurveTo(x - w * 1.0 + sw * 0.3, kt - h * 0.5, x - w * 0.45 + sw, kt - h, x + sw, kt - h); g.bezierCurveTo(x + w * 0.45 + sw, kt - h, x + w * 1.0 + sw * 0.3, kt - h * 0.5, x + w * 1.2, kt); g.closePath(); g.fill();   /* Runde 10 (Prüfer r15): runde, weiche Zungen statt harter Dreieckszacken */
+      }
+    }
     function frame(now) {
       if (!fxOn || !fxCv.isConnected) return;
       var t = (now - t1) / 1000, k = Math.min(1, t / 0.6), mk = d.getElementById('spmark').getBoundingClientRect(), cx = mk.left + mk.width / 2, cy = mk.top + mk.height * 0.55;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
-      if (fxArt) { P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k; g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); }); g.globalCompositeOperation = 'source-over'; requestAnimationFrame(frame); return; }
+      if (fxArt) { try { artFx(t, k); } catch (e) {} P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k; g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); }); g.globalCompositeOperation = 'source-over'; requestAnimationFrame(frame); return; }
       /* Nebel: violett oben, Glut unten links, Eisblau unten rechts */
       [[0.5, 0.32, 0.55, '110,50,210', 0.16], [0.05, 0.86, 0.45, '255,100,30', 0.2], [0.95, 0.84, 0.45, '30,130,255', 0.2]].forEach(function (N) {
         var rg = g.createRadialGradient(N[0] * W, N[1] * H, 0, N[0] * W, N[1] * H, N[2] * Math.max(W, H)); rg.addColorStop(0, 'rgba(' + N[3] + ',' + N[4] * k + ')'); rg.addColorStop(1, 'rgba(' + N[3] + ',0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
@@ -1621,7 +1967,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
     requestAnimationFrame(frame);
   }
   if (fxOn) try { spFx(); } catch (e) {}
-  var loader = null, shownAt = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
+  var loader = null, shownAt = 0, disp = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
   function showLoad() {
     if (failed || !sp.parentNode || sp.classList.contains('sp-out')) return;
     d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading'); shownAt = performance.now();
@@ -1631,14 +1977,16 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
   function tickStat() {
     if (failed || !sp.parentNode) return;
     var n = countLoaded(), pc = d.getElementById('sppct'), bar = d.getElementById('spbar');
-    var pace0 = shownAt ? Math.min(1, (performance.now() - shownAt) / PACE) : 0;
-    d.getElementById('spmsg').textContent = (done && pace0 >= 1 ? 'App ist bereit' : 'App wird vorbereitet …') + (navigator.onLine === false ? ' (offline)' : '');
-    var real = n < NEED.length ? n / NEED.length * 0.7 : done ? 1 : /Spielumgebung/.test(msg) ? 0.92 : /Musikbibliothek/.test(msg) ? 0.85 : 0.78;
+    /* Runde 11 (Prüfer r16: 61 % ohne einen Haken): jeder Schritt hat seinen Anteil, ein Haken kommt, sobald die Anzeige sein Ende erreicht; Referenz: bei 78 % drei von vier */
+    var END = [0.5, 0.62, 0.78, 1];
+    var real = n < NEED.length ? n / NEED.length * END[0] : done ? 1 : /Spielumgebung/.test(msg) ? 0.9 : /Musikbibliothek/.test(msg) ? 0.7 : 0.56;
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
+    disp = shown < disp ? shown : Math.min(shown, disp + 0.08); shown = disp;   /* Runde 11: springt der Stand (letzte Datei da), läuft die Anzeige in etwa 0,6 s hoch und hakt jeden Schritt sichtbar ab */
+    d.getElementById('spmsg').textContent = (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (navigator.onLine === false ? ' (offline)' : '');   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
     pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
-    var at = Math.min(n < NEED.length ? 0 : done ? 4 : /Einstellungen/.test(msg) ? 1 : /Musikbibliothek/.test(msg) ? 2 : /Spielumgebung/.test(msg) ? 3 : 1, Math.floor(pace * 4.2));
+    var at = 0; while (at < 4 && shown >= END[at] - 1e-6) at++;
     d.getElementById('spsteps').innerHTML = ST.map(function (x, i) { return '<li class="' + (i < at ? 'ok' : i === at ? 'run' : '') + '"><i></i>' + x + (i === 0 && n < NEED.length ? ' (' + n + ' von ' + NEED.length + ')' : '') + '</li>'; }).join('');
     setTimeout(tickStat, 90);
   }
@@ -1659,9 +2007,12 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
     /* App ist bereit: Enthüllung zu Ende spielen lassen, dann zum Ziel (Kopfzeile der Startseite oder Einführung) */
     done: function (opt) {
       if (done || failed) return; done = true; if (warm) clearTimeout(showT); clearTimeout(guard); 
+      var spn = sp.querySelector('.sp-notes'); if (spn) spn.classList.add('fin');   /* Runde 16 (Prüfer r21: Ladenoten im ersten Übergangsbild über „Willkommen“): Noten verklingen schon, solange die volle Ladeliste stehen bleibt */
+
       window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
       opt = opt || {};
-      var minT = RM ? 0 : warm ? 1100 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
+      var minT = RM ? 0 : warm ? 1100 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));
+      if (shownAt && !RM) wait = Math.max(wait, (1 - disp) / 0.08 * 90 + 450);   /* Ladeliste erst zu Ende abhaken lassen */   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
       var skip = function () { wait = 0; };
       sp.addEventListener('pointerdown', skip, { once: true });
       setTimeout(function () { exit(opt); }, wait);
@@ -1674,6 +2025,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
     if (RM || !tm || !mk.getBoundingClientRect().width) { sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
     var a = mk.getBoundingClientRect(), b = tm.getBoundingClientRect();
     if (opt.before) opt.before();
+    var spn2 = sp.querySelector('.sp-notes'); if (spn2) spn2.style.visibility = 'hidden';
     sp.classList.add('sp-out');
     mk.style.transformOrigin = '0 0'; mk.style.transform = 'translate(' + (b.left - a.left) + 'px,' + (b.top - a.top) + 'px) scale(' + (b.width / a.width) + ')';
     if (tw) { var c = wd.getBoundingClientRect(), e2 = tw.getBoundingClientRect(); wd.style.transformOrigin = '0 0'; wd.style.transform = 'translate(' + (e2.left - c.left) + 'px,' + (e2.top - c.top) + 'px) scale(' + Math.min(1, e2.height / c.height) + ')'; }
@@ -1717,14 +2069,14 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 
   <section id="controls">
     <div id="tlw"><canvas id="tl"></canvas></div>
-    <div class="trow"><span><b id="tcur">0:00.0</b> / <span id="tdur">0:00</span></span><span>Ton <b id="ncur">0</b> von <b id="ntot">0</b></span></div>
+    <div class="trow"><span><b id="tcur">0:00.0</b> / <span id="tdur">0:00</span></span><span class="tmid"><button class="tchip" id="spdc2" title="Tempo wechseln" aria-label="Tempo wechseln">100&#8239;%</button><button class="tchip" id="abc2" title="Stelle wiederholen: Anfang, Ende, aus" aria-label="Stelle wiederholen">A&#8202;B</button></span><span>Ton <b id="ncur">0</b> von <b id="ntot">0</b></span></div>
     <div class="trans">
-      <button class="rb sm" id="stepmode" title="Nach jedem Ton anhalten" aria-label="Nach jedem Ton anhalten" data-cap="Schritt" data-i="step"></button>
+      <button class="rb sm" id="stepmode" title="Nach jedem Ton anhalten" aria-label="Nach jedem Ton anhalten" data-cap="Schritt" data-i="stepc"></button>
       <button class="rb sm" id="repeat" title="Von vorne" aria-label="Von vorne" data-cap="Von vorne" data-i="repeat"></button>
       <button class="rb" id="prev" title="Voriger Ton" aria-label="Voriger Ton" data-cap="Zurück" data-i="prev"></button>
       <button class="rb play" id="play" title="Abspielen" aria-label="Abspielen" data-i="play"></button>
       <button class="rb" id="next" title="Nächster Ton" aria-label="Nächster Ton" data-cap="Weiter" data-i="next"></button>
-      <button class="rb sm" id="micbtn" title="Mithören" aria-label="Mithören" data-cap="Mithören" data-i="mic"></button>
+      <button class="rb sm" id="micbtn" title="Mithören" aria-label="Mithören" data-cap="Mithören" data-i="listen"></button>
       <button class="rb sm" id="fsbtn" title="Vollbild" aria-label="Vollbild" data-cap="Vollbild" data-i="expand"></button>
       <button class="rb sm" id="spdc" title="Tempo">1x</button>
       <button class="rb sm" id="abc" title="Abschnitt wiederholen">A·B</button>
@@ -1743,12 +2095,17 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 
 <div id="empty"><div class="home" id="home">
   <header class="htop">
-    <div class="brand" id="hbrand"><svg class="rmark omark" viewBox="0 0 216 116" aria-hidden="true"><defs><linearGradient id="hd-k0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C25776"/><stop offset=".55" stop-color="#FFE9F8" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-k1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76349E"/><stop offset=".55" stop-color="#FDF3FF" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-k2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#542CC7"/><stop offset=".55" stop-color="#FBF4FD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-k3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3239CA"/><stop offset=".55" stop-color="#FCFAFD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-r" gradientUnits="userSpaceOnUse" x1="20" y1="100" x2="200" y2="10"><stop offset="0" stop-color="#FEE383"/><stop offset=".18" stop-color="#FEBE3D"/><stop offset=".33" stop-color="#FEAB26"/><stop offset=".48" stop-color="#FE9982"/><stop offset=".66" stop-color="#F17DFA"/><stop offset=".84" stop-color="#75EBFD"/><stop offset="1" stop-color="#2CDFFD"/></linearGradient><filter id="hd-g" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="hd-f"><path d="M0 70 L120 116 L0 116 Z M0 40 L95 116 L0 116 Z"/></clipPath></defs><g opacity=".95" filter="url(#hd-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke="url(#hd-r)" stroke-width="3.2" stroke-linecap="round"/></g><path d="M73.1 63 Q73.1 60 76.1 59.8 L84.9 57.8 Q87.9 57.5 87.9 61 L87.9 85 L89 85 L89 97 Q89 100 86 100 L75 100 Q72 100 72 97 L72 85 L73.1 85 Z" fill="url(#hd-k0)"/><path d="M96.1 54 Q96.1 51 99.1 50.8 L107.9 48.8 Q110.9 48.5 110.9 52 L110.9 85 L112 85 L112 97 Q112 100 109 100 L98 100 Q95 100 95 97 L95 85 L96.1 85 Z" fill="url(#hd-k1)"/><path d="M119.1 45 Q119.1 42 122.1 41.8 L130.9 39.8 Q133.9 39.5 133.9 43 L133.9 85 L135 85 L135 97 Q135 100 132 100 L121 100 Q118 100 118 97 L118 85 L119.1 85 Z" fill="url(#hd-k2)"/><path d="M142.1 36 Q142.1 33 145.1 32.8 L153.9 30.8 Q156.9 30.5 156.9 34 L156.9 85 L158 85 L158 97 Q158 100 155 100 L144 100 Q141 100 141 97 L141 85 L142.1 85 Z" fill="url(#hd-k3)"/><g class="om-front" filter="url(#hd-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke="url(#hd-r)" stroke-width="3.6" stroke-linecap="round" pathLength="100" stroke-dasharray="30 70" stroke-dashoffset="-13"/></g></svg><span class="wordmark" id="hword">Klavier Trainer</span></div>
+    <div class="brand" id="hbrand"><svg class="rmark omark" viewBox="0 0 216 116" aria-hidden="true"><defs><linearGradient id="hd-k0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C25776"/><stop offset=".55" stop-color="#FFE9F8" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-k1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76349E"/><stop offset=".55" stop-color="#FDF3FF" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-k2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#542CC7"/><stop offset=".55" stop-color="#FBF4FD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-k3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3239CA"/><stop offset=".55" stop-color="#FCFAFD" stop-opacity=".96"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient><linearGradient id="hd-r" gradientUnits="userSpaceOnUse" x1="20" y1="100" x2="200" y2="10"><stop offset="0" stop-color="#FEE383"/><stop offset=".18" stop-color="#FEBE3D"/><stop offset=".33" stop-color="#FEAB26"/><stop offset=".48" stop-color="#FE9982"/><stop offset=".66" stop-color="#F17DFA"/><stop offset=".84" stop-color="#7C8CFF"/><stop offset="1" stop-color="#3D6BFF"/></linearGradient><filter id="hd-g" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="hd-f"><path d="M0 70 L120 116 L0 116 Z M0 40 L95 116 L0 116 Z"/></clipPath></defs><g opacity=".95" filter="url(#hd-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke="url(#hd-r)" stroke-width="3.2" stroke-linecap="round"/></g><path d="M73.1 63 Q73.1 60 76.1 59.8 L84.9 57.8 Q87.9 57.5 87.9 61 L87.9 85 L89 85 L89 97 Q89 100 86 100 L75 100 Q72 100 72 97 L72 85 L73.1 85 Z" fill="url(#hd-k0)"/><path d="M96.1 54 Q96.1 51 99.1 50.8 L107.9 48.8 Q110.9 48.5 110.9 52 L110.9 85 L112 85 L112 97 Q112 100 109 100 L98 100 Q95 100 95 97 L95 85 L96.1 85 Z" fill="url(#hd-k1)"/><path d="M119.1 45 Q119.1 42 122.1 41.8 L130.9 39.8 Q133.9 39.5 133.9 43 L133.9 85 L135 85 L135 97 Q135 100 132 100 L121 100 Q118 100 118 97 L118 85 L119.1 85 Z" fill="url(#hd-k2)"/><path d="M142.1 36 Q142.1 33 145.1 32.8 L153.9 30.8 Q156.9 30.5 156.9 34 L156.9 85 L158 85 L158 97 Q158 100 155 100 L144 100 Q141 100 141 97 L141 85 L142.1 85 Z" fill="url(#hd-k3)"/><g class="om-front" filter="url(#hd-g)"><ellipse cx="108" cy="58" rx="104" ry="40" transform="rotate(-25 108 58)" fill="none" stroke="url(#hd-r)" stroke-width="3.6" stroke-linecap="round" pathLength="100" stroke-dasharray="30 70" stroke-dashoffset="-13"/></g></svg><span class="wordmark" id="hword">Klavier Trainer</span></div>
     <div class="hacts"><button class="ib" id="hprog" title="Fortschritt" aria-label="Fortschritt" data-i="chart"></button><button class="ib" id="hset" title="Einstellungen" aria-label="Einstellungen" data-i="gear"></button></div>
   </header>
 
   <section class="hview" id="v-home">
-    <p class="greet" id="greet"></p>
+    <div id="hhead">
+      <p class="greet" id="greet"></p>
+      <div class="hs-row" id="hsRow" role="button" tabindex="0"><b>Tagesziel</b><span id="hsB"></span></div>
+      <button class="hs-ring" id="hsRing" aria-label="Sterne gesammelt"><span data-i="star"></span><b id="hsStars">0</b></button>
+      <div class="hs-bar" aria-hidden="true"><i id="hsBar"></i></div>
+    </div>
     <p class="offl" id="offl" hidden><span data-i="cloudoff"></span>Offline. Deine gespeicherten Stücke funktionieren trotzdem, neue Videos brauchen beim ersten Mal Internet.</p>
     <div id="streak" class="gcard pcard" role="button" tabindex="0" aria-label="Fortschritt ansehen"></div>
     <div id="welcome">
@@ -1790,24 +2147,25 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 <nav id="bnav" aria-label="Bereiche">
   <button class="on" data-v="home"><span data-i="home"></span><b>Start</b></button>
   <button data-v="lib"><span data-i="library"></span><b>Lieder</b></button>
-  <button data-v="prac"><span data-i="target"></span><b>Üben</b></button>
-  <button data-v="prog"><span data-i="chart"></span><b>Fortschritt</b></button>
+  <button data-v="prac"><span data-i="skip"></span><b>Üben</b></button>
+  <button data-v="prog"><span data-i="trophy"></span><b>Erfolge</b></button>
+  <button data-v="set"><span data-i="user"></span><b>Profil</b></button>
 </nav>
 
 <div id="onb" hidden role="dialog" aria-label="Einführung">
   <div class="onb-top"><button class="onbprev" id="onbprev" aria-label="Zurück" style="visibility:hidden"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="onbn">1 / 4</span><button class="link" id="onbskip">Überspringen</button></div>
   <div class="onb-track" id="onbtrack">
     <section class="onb-p" data-p="0">
-      <div class="onb-scene"><img class="onb-art" data-art="onb/bild-1.webp" alt="" hidden><video id="onbv" class="onb-fallback" muted playsinline loop preload="none" poster="onb/einfuehrung-1.webp" aria-hidden="true"><source src="onb/einfuehrung-1.mp4" type="video/mp4"></video><canvas class="onb-fx" aria-hidden="true"></canvas></div>
+      <div class="onb-scene has-art"><img class="onb-art" src="onb/bild-1.webp" data-art="onb/bild-1.webp" alt="" fetchpriority="high"><video id="onbv" class="onb-fallback" muted playsinline loop preload="none" poster="onb/einfuehrung-1.webp" aria-hidden="true"><source src="onb/einfuehrung-1.mp4" type="video/mp4"></video><canvas class="onb-fx" aria-hidden="true"></canvas></div>
       <div class="onb-txt"><h2>Deine Musik<br>beginnt hier.</h2><p>Lerne deine Lieblingsstücke Schritt für Schritt, ganz ohne Notenlesen.</p></div>
     </section>
     <section class="onb-p" data-p="2">
       <div class="onb-scene onb-land"><img class="onb-art" data-art="onb/bild-2.webp" alt="" hidden><canvas class="onb-paint" data-kind="see" aria-hidden="true"></canvas><canvas class="onb-fx" aria-hidden="true"></canvas></div>
       <div class="onb-list">
-        <div class="ol"><span data-i="hands"></span><div><b>Beide Hände</b><small>oder getrennt üben</small></div></div>
+        <div class="ol"><span data-i="hands2"></span><div><b>Beide Hände</b><small>oder getrennt üben</small></div></div>
         <div class="ol"><span data-i="gauge"></span><div><b>Tempo anpassen</b><small>(25 % bis 100 %)</small></div></div>
         <div class="ol"><span data-i="loop"></span><div><b>Abschnitte wiederholen</b><small>(A-B Schleife)</small></div></div>
-        <div class="ol"><span data-i="mic"></span><div><b>Mitspielen und Feedback</b><small>über das Mikrofon</small></div></div>
+        <div class="ol"><span data-i="mic"></span><div><b>Mitspielen &amp; Feedback</b><small>über das Mikrofon</small></div></div>
       </div>
     </section>
     <section class="onb-p" data-p="1">
@@ -1881,7 +2239,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
     <div class="set"><label>Kamerabewegung<small>Aus: die Ansicht bleibt beim ganzen Stück stehen</small></label><button class="sw on" id="tCam" aria-label="Kamerabewegung"></button></div>
     <div class="set"><label>Geteilte Klaviatur<small>Weit auseinander liegende Hände bekommen je einen eigenen Ausschnitt</small></label><button class="sw on" id="tSplit" aria-label="Geteilte Klaviatur"></button></div>
     <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
-    <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="photo">Gezeichnete Hand</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+    <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="ref">Wie auf den Bildern</option><option value="photo">Gezeichnete Hand (fein)</option><option value="crystal">Kristall (leuchtend)</option></select></div>
     <div class="set"><label>3D-Toon-Hände<small>Auf der neuen Bühne. Aus: die gezeichneten Hände</small></label><button class="sw" id="t3dh" aria-label="3D-Toon-Hände"></button></div>
     <div class="set"><label>Geisterhand<small>Zeigt kurz vor einem Lagenwechsel, wo die Hand hin muss</small></label><button class="sw on" id="tGhostH" aria-label="Geisterhand"></button></div>
     <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost" aria-label="Andere Hand schwach zeigen"></button></div>
@@ -1897,8 +2255,8 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 
   <h4 id="sg-fx"><span data-i="sparkle"></span>Grafik und Effekte</h4>
   <div class="sgrp">
-    <div class="set"><label>Neue Bühne (Test)<small>Glasnoten, 3D-Hände, Szenen je Thema, Funken und Schleier. Die alte Bühne bleibt Standard, bis die Tests auf dem Handy bestanden sind.</small></label><button class="sw" id="t3d" aria-label="Neue Bühne"></button></div>
-    <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch: wird sparsamer, wenn das Handy nicht mehr hinterherkommt</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
+    <div class="set"><label>Effekt-Bühne<small>Leuchtende Noten, gezeichnete Hände, Bilder je Thema, Funken und Spiegelung. Nur ausschalten, wenn das Handy ruckelt.</small></label><button class="sw" id="t3d" aria-label="Effekt-Bühne"></button></div>
+    <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch passt sich dem Handy an. Hoch zeigt immer alle Effekte, Sparsam schont den Akku.</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
     <div class="set"><label>Effekte<small>Alle Lichteffekte an der Linie, aus für die ruhigste Ansicht</small></label><button class="sw on" id="tFx" aria-label="Effekte"></button></div>
     <div class="set"><label>Leuchten (Bloom)</label><button class="sw on" id="tBloom" aria-label="Leuchten"></button></div>
     <div class="set"><label>Funken und Partikel</label><button class="sw on" id="tPart" aria-label="Partikel"></button></div>

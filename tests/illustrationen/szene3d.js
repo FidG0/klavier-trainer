@@ -9,14 +9,15 @@ import { W, H, DPR, PW, PH } from './gemeinsam.js';
 
 export function renderer3d(canvas, o = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: false });
-  r.setPixelRatio(DPR); r.setSize(W, H, false);
+  const ss = o.ss || 1;   /* Runde 57 (agE): intern ss-fach aufgelöst rendern, der Browser verkleinert beim Foto (schärfere Kanten) */
+  r.setPixelRatio(DPR * ss); r.setSize(W, H, false);
   r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = o.belichtung || 1;
   r.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  const rt = new THREE.WebGLRenderTarget(PW, PH, { type: THREE.HalfFloatType, samples: 4 });
+  const rt = new THREE.WebGLRenderTarget(PW * ss, PH * ss, { type: THREE.HalfFloatType, samples: 4 });
   const comp = new EffectComposer(r, rt);
-  comp.setPixelRatio(1); comp.setSize(PW, PH);
-  return { r, scene, comp };
+  comp.setPixelRatio(1); comp.setSize(PW * ss, PH * ss);
+  return { r, scene, comp, ss };
 }
 
 export function nachbearbeitung(ctx, scene, cam, o) {
@@ -49,7 +50,7 @@ const SCHWARZ_NACH = new Set([0, 1, 3, 4, 5]);   /* nach C, D, F, G, A */
 /* Klaviatur: weiße Taste i liegt bei x = i*teil + versatz; Oberkante y = 0, Vorderkante z = 0 */
 export function klaviatur(von, bis, o = {}) {
   const g = new THREE.Group();
-  const T = TASTE;
+  const T = o.sx ? Object.assign({}, TASTE, { teil: TASTE.teil * o.sx, breite: TASTE.breite * o.sx, sb: TASTE.sb * o.sx, laenge: TASTE.laenge * (o.sl || 1), sl: TASTE.sl * (o.sl || 1) }) : TASTE;   /* Runde 14: feinere Tasten für Einführung 1 */
   const gw = new RoundedBoxGeometry(T.breite, T.hoehe, T.laenge, 3, 0.0016);
   const gs = new RoundedBoxGeometry(T.sb, T.hoehe, T.sl, 3, 0.0018);
   const mw = new THREE.MeshPhysicalMaterial({ color: o.weiss ?? 0xf2ede6, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: o.envW ?? 0.6 });
@@ -73,7 +74,7 @@ export function klaviatur(von, bis, o = {}) {
   hinten.position.set(mitte, (o.hinterH ?? 0.045) / 2 - 0.022, -T.laenge - 0.016); g.add(hinten);
   const boden = new THREE.Mesh(new THREE.BoxGeometry(breite, 0.012, T.laenge + 0.04), gehMat);
   boden.position.set(mitte, -T.hoehe - 0.006, -T.laenge / 2 - 0.01); g.add(boden);
-  return { g, tasten, mw, ms, gehMat, breite, mitte };
+  return { g, tasten, mw, ms, gehMat, breite, mitte, T };
 }
 
 /* eine Taste zum Leuchten bringen (eigener Werkstoff) */

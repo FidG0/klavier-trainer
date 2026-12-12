@@ -19,6 +19,8 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
    Von vorn gesehen wird alles um seine Höhe mal COS nach oben geschoben; die Tastenfläche selbst liegt dort,
    wo sie in der Draufsicht lag. Deshalb stimmen Planer, Noten und Tasten weiter Pixel für Pixel. */
 export const TILT = 38 * Math.PI / 180, SIN = Math.sin(TILT), COS = Math.cos(TILT);
+/* Runde 36 (Prüfer r42, Referenzbilder 3 bis 5: Tastenstirn 13 bis 21 pt hoch, App nur 2,5 pt): Tasten tiefer, die Stirnfläche wird etwa 10 pt hoch */
+export const KZ = 0.95;
 
 const NT = 16;                 /* Punkte rund um einen Finger */
 const NP = 64;                 /* Punkte am Rand der Handfläche */
@@ -444,17 +446,19 @@ class RigHand {
     this.restP = {}; for (const n in this.B) this.restP[n] = this.B[n].position.clone();
     this.root.matrix.identity(); this.root.updateMatrixWorld(true);
     this.rp = {}; for (const n in this.B) this.rp[n] = new Vector3().setFromMatrixPosition(this.B[n].matrixWorld);
-    this.U = { uRimC: { value: new Color(1, 1, 1) }, uRimK: { value: 0.7 }, uKeyC: { value: new Color(1, 1, 1) }, uPr: { value: 0 } };
+    this.U = { uRimC: { value: new Color(1, 1, 1) }, uRimK: { value: 0.7 }, uKeyC: { value: new Color(1, 1, 1) }, uPr: { value: 0 }, uEdgeM: { value: new Color(0.86, 0.6, 0.4) }, uEdgeK: { value: 0.5 },
+      uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 }, uKw: { value: 20 }, uDpr: { value: 2 }, uH: { value: 800 }, uKT: { value: 600 }, uKL: { value: 0 } };   /* Runde 44: Tastenlicht */
     /* Toon-Haut nach Masterprompt: drei Schattierungsstufen, Hautton mit Farbstich der Notenfarbe, weiches Randlicht, dünne Kontur */
-    const gm3 = new DataTexture(new Uint8Array([150, 150, 150, 255, 196, 196, 196, 255, 232, 232, 232, 255, 255, 255, 255, 255]), 4, 1, RGBAFormat); gm3.minFilter = gm3.magFilter = LinearFilter;   /* weiche Stufen wie im Referenzbild */ gm3.needsUpdate = true;
+    const gm3 = new DataTexture(new Uint8Array([128, 128, 128, 255, 182, 182, 182, 255, 228, 228, 228, 255, 255, 255, 255, 255]), 4, 1, RGBAFormat); gm3.minFilter = gm3.magFilter = LinearFilter;   /* weiche Stufen wie im Referenzbild */ gm3.needsUpdate = true;
     const m = new MeshToonMaterial({ color: 0xe8c9a8, gradientMap: gm3, side: FrontSide, transparent: true, depthWrite: true });   /* nur Außenseite: kein dunkles Inneres an der offenen Handgelenkkante */
     const U = this.U;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPy = position.y;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy; uniform vec3 uRimC; uniform float uRimK; uniform float uPr;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(normalize(vNormal).z), 2.0); totalEmissiveRadiance += uRimC * smoothstep(0.35, 0.75, fr) * uRimK * 0.8; }')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= 1.0 - smoothstep(0.042, 0.058, vPy);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy; uniform vec3 uRimC; uniform float uRimK; uniform float uPr; uniform vec3 uEdgeM; uniform float uEdgeK; uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uDpr, uH, uKT, uKL;\nvec3 keyLight() { vec2 fp = vec2(gl_FragCoord.x, uH * uDpr - gl_FragCoord.y) / uDpr; vec3 kl = vec3(0.0); for (int j = 0; j < 16; j++) { if (j >= uActN) break; float dx = (fp.x - uAct[j].x) / max(1.0, uKw * 1.35); kl += uActCol[j] * exp(-dx * dx) * clamp(uAct[j].z, 0.0, 1.3); } return min(kl, vec3(1.3)) * exp(-max(0.0, fp.y - uKT) / max(1.0, uKw * 4.0)) * uKL; }')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n  { float fe = 1.0 - abs(normalize(vNormal).z); diffuseColor.rgb *= mix(vec3(1.0), uEdgeM, smoothstep(0.3, 0.85, fe) * uEdgeK); vec3 kL = keyLight(); float kA = clamp(max(kL.r, max(kL.g, kL.b)), 0.0, 1.0); vec3 kC = kL / max(0.001, max(kL.r, max(kL.g, kL.b))); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(kC, vec3(1.0), 0.18) * 1.05, kA * 0.72); }   /* Runde 44 (Prüfer r50: Hände ohne Tastenlicht, Haut L 173 bis 182 #EAA871 Sättigung 0,50; Referenz Thema 3 L 144 #E0762D 0,75, Vorbildvideo: die Hand über der klingenden Taste leuchtet in deren Farbe): Finger über einer klingenden Taste färben sich in der Notenfarbe, nach unten zur Handfläche auslaufend */   /* Runde 19: Randtönung vor dem Licht, die Lichtkante bleibt obenauf */')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(normalize(vNormal).z), 2.0); totalEmissiveRadiance += uRimC * (smoothstep(0.22, 0.55, fr) * 0.35 + smoothstep(0.42, 0.72, fr) * 1.2) * uRimK; totalEmissiveRadiance += keyLight() * (0.2 + 0.5 * smoothstep(0.3, 0.75, fr)); }   /* Runde 24 (Prüfer r30: Hände ohne sichtbare Lichtkante, nur dunkle Kontur #532E16; Referenz Thema 3 und 5: schmale helle Kante in der Handfarbe): breiter Schein schwächer, schmale Kante deutlich heller */   /* Runde 16 (Prüfer r21: hellste 5 % #F0B381 statt #FDDA87): schmale helle Lichtkante außen dazu */')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  { float L = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)); gl_FragColor.rgb = max(vec3(0.0), vec3(L) + (gl_FragColor.rgb - vec3(L)) * mix(1.75, 1.05, smoothstep(0.5, 0.85, L))); }   /* Runde 19 (Prüfer r24: Hände flach, Vorlage Licht #FCD199 bis Schatten #C67440): Schattenseite warm und satt statt grau */\n  gl_FragColor.a *= 1.0 - smoothstep(0.042, 0.058, vPy);');
     };
     /* Kontur: dieselbe Haut, nach außen geschoben, nur Rückseiten, dunkles Braun mit etwas Notenfarbe */
     const om = new MeshBasicMaterial({ color: 0x3a2622, side: BackSide, transparent: true, depthWrite: false });
@@ -465,7 +469,7 @@ class RigHand {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPy;')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= 1.0 - smoothstep(0.0, 0.03, vPy);');
     };
-    this.U.uOw = { value: 0.0015 };
+    this.U.uOw = { value: 0.0011 };   /* Runde 24 (Prüfer r30): Kontur dünner */
     const ol = new SkinnedMesh(this.mesh.geometry, om); ol.bind(this.mesh.skeleton, this.mesh.bindMatrix); ol.frustumCulled = false; ol.renderOrder = this.mesh.renderOrder - 0.1;
     this.mesh.parent.add(ol); this.ol = ol; this.omat = om;
     this.mesh.material = m; this.mat = m;
@@ -659,26 +663,28 @@ export class Hands3D {
       const t = o.tint || 0, skin = C3([250, 214, 190]), nc = C3(o.col || [255, 255, 255]);
       const cool = Math.max(0, Math.min(1, ((o.col || [0, 0, 0])[2] - (o.col || [0, 0, 0])[0]) / 160)), ncl = nc.clone().lerp(new Color(1, 1, 1), 0.18 * (1 - cool));
       const pinkish = Math.max(0, Math.min(1, ((o.col || [0, 0, 0])[2] - (o.col || [0, 0, 0])[1]) / 90));   /* Pink braucht mehr Anteil, sonst wirkt es lachsfarben */
-      rg.mat.color.copy(C3([238, 186, 152])).lerp(ncl, o.ghost ? 0.5 : 0.27 + 0.22 * cool + 0.14 * pinkish * (1 - cool));
+      rg.mat.color.copy(C3([250, 204, 150])).lerp(ncl, o.ghost ? 0.78 : 0.27 + 0.22 * cool + 0.14 * pinkish * (1 - cool));   /* Runde 44 (Prüfer r50: linke Geisterhand auf Elfenbein #EAD2BD gegen freie Taste #E2CAC5, unsichtbar): Geisterhand satter in ihrer Farbe */
       if (cool > 0.3) { const hsl = {}; rg.mat.color.getHSL(hsl); rg.mat.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.05), hsl.l); }   /* blaue Hände: Farbe statt Grau */   /* kühle Notenfarben brauchen mehr Anteil, sonst wird die Haut grau */   /* Ausgabe der Bühne ist ohne Umrechnung: Farben direkt, sonst wirken sie zu satt */   /* Hautton #E8C9A8 mit Farbstich der Notenfarbe (Masterprompt 9, Referenzbild) */
-      rg.omat.color.copy(C3([92, 36, 18])).lerp(nc, 0.12); rg.omat.opacity = (o.alpha == null ? 1 : o.alpha) * (o.ghost ? 0 : 1); rg.ol.visible = !o.ghost;
-      rg.U.uRimC.value.copy(nc).lerp(new Color(1, 1, 1), 0.35); rg.U.uRimK.value = (o.ghost ? 0.9 : 0.32) * (o.rim == null ? 1 : Math.max(0.4, o.rim));
-      rg.mat.opacity = o.alpha == null ? 1 : o.alpha; rg.mat.depthWrite = !o.ghost; rg.mat.blending = o.ghost ? 2 : 1;
+      rg.omat.color.copy(C3(o.ghost ? [70, 40, 60] : [138, 74, 48])).lerp(nc, o.ghost ? 0.72 : 0.28);   /* Runde 24: Kontur mehr in Handfarbe, wirkt weniger wie ein schwarzer Strich */ rg.omat.opacity = o.ghost ? Math.min(1, (o.ga || 0) * 0.9) : (o.alpha == null ? 1 : o.alpha) * 0.9; rg.ol.visible = true; rg.U.uOw.value = o.ghost ? 0.0015 : 0.0006;   /* Runde 31 (Prüfer r37: Kontur 3 bis 4 px fast schwarz L 53, Hände wirken wie Aufkleber; Geisterhand auf weißen Tasten nur 2 bis 10 L Unterschied, praktisch unsichtbar): Kontur etwa 1 pt in dunklem Hautton, die Geisterhand zeigt einen Umriss in ihrer Handfarbe */
+      rg.U.uRimC.value.copy(nc).lerp(new Color(1, 0.97, 0.82), 0.4); rg.U.uRimK.value = (o.ghost ? 0.9 : 0.72) * (o.rim == null ? 1 : Math.max(0.4, o.rim));
+      rg.U.uEdgeM.value.setRGB(0.86, 0.6, 0.4).lerp(new Color(0.62, 0.68, 0.94), cool); rg.U.uEdgeK.value = o.ghost ? 0 : 0.5;   /* Runde 19: zum Rand hin sattes Orangebraun (kühle Hände: sattes Blau) */
+      rg.mat.opacity = o.alpha == null ? 1 : o.alpha; rg.mat.depthWrite = !o.ghost; rg.mat.blending = 1;   /* Runde 44: Geisterhand normal gedeckt statt nur addiertes Licht, sonst bleibt sie auf hellen Tasten unsichtbar; sie erscheint nur mindestens drei Tasten neben der echten Hand */
       rg.root.visible = true; rg.used = true;
       h.body.visible = false; h.hull.visible = false; h.glow.visible = false; h.shadow.visible = false; if (h.mirrorG) h.mirrorG.visible = false;
     } else { h.body.visible = true; h.hull.visible = true; if (this.rigs[k]) this.rigs[k].root.visible = false; }
     this.used[k] = true;
   }
-  act(A, kw) { for (const k in this.hands) { const u = this.hands[k].U; u.uAct.value = A.uAct.value; u.uActCol.value = A.uActCol.value; u.uActN.value = A.uActN.value; u.uKw.value = kw; } }
+  act(A, kw, P) { for (const k in this.hands) { const u = this.hands[k].U; u.uAct.value = A.uAct.value; u.uActCol.value = A.uActCol.value; u.uActN.value = A.uActN.value; u.uKw.value = kw; }
+    for (const k in this.rigs) { const u = this.rigs[k].U; u.uAct.value = A.uAct.value; u.uActCol.value = A.uActCol.value; u.uActN.value = A.uActN.value; u.uKw.value = kw; u.uDpr.value = this.R.getPixelRatio(); u.uH.value = this.H || 800; if (P) u.uKT.value = P.keyTop; u.uKL.value = P && P.fx ? 1 : 0; } }
   end() { for (const k in this.hands) if (!this.used[k]) { this.hands[k].group.visible = false; this.hands[k].mirrorG.visible = false; if (this.rigs[k]) this.rigs[k].root.visible = false; } }
   visible() { if (this.deck.on) return true; for (const k in this.used) return true; return false; }
-  resize(W, H) { this.cam.left = 0; this.cam.right = W; this.cam.top = 0; this.cam.bottom = -H; this.cam.updateProjectionMatrix(); }
+  resize(W, H) { this.H = H; this.cam.left = 0; this.cam.right = W; this.cam.top = 0; this.cam.bottom = -H; this.cam.updateProjectionMatrix(); }
 }
 
 /* ---------- Klaviatur in 3D: Elfenbein und Klavierlack, Tasten kippen beim Drücken vorn nach unten ---------- */
 const VERT_KEY3 = `
 attribute vec4 aRect; attribute vec4 aK; attribute vec3 aCol;
-uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk, uFront, uH, uW;
+uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk, uFront, uH, uW, uWob;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
   vec3 q = position + 0.5;
@@ -698,49 +704,65 @@ void main(){
   float yfc = 1.0 - 2.0 * uFront / uH;
   gl_Position.y = 2.0 * yfc * gl_Position.w - gl_Position.y;
   vMy = 2.0 * uFront - vMy;
-  gl_Position.x += sin(vMy * 0.35) * 2.0 / uW;
+  gl_Position.x += sin(vMy * 0.35) * 2.0 * uWob / uW;   /* Runde 36 (Prüfer r42: Spiegelungen klingender Tasten als Schlangenlinien auch ohne Wasser; Referenz gerade, weiche Streifen): Wellen nur in Teich und Mondnacht */
 #endif
 }`;
 const FRAG_KEY3 = `
-uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine;
-uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA;
+uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1, uBv;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
 #ifdef MIRROR
   if (vMy < uFront) discard;   /* Spiegelbild nur auf dem Boden, nicht hinter den Tasten */
 #endif
-  float blk = vK.x, pr = clamp(vK.y, 0.0, 1.0), fl = vK.z;
+  float blk = vK.x, pr = clamp(max(vK.y, vK.w), 0.0, 1.0), fl = vK.z;   /* Runde 6: Farbe folgt dem Klingen, auch wenn der Finger schon weiter ist */
   vec3 c;
   float topF = step(0.5, vON.z), frontF = step(0.5, -vON.y), side = 1.0 - topF - frontF;
   float ex = min(vQ.x, 1.0 - vQ.x);                                 /* Abstand zur Seitenkante 0..0,5 */
   if (blk < 0.5) {
-    vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.85, vQ.y));          /* Elfenbein #F4F1EC zu #D9D4CC */
-    top *= 0.94 + 0.06 * smoothstep(0.0, 0.12, ex);                 /* weiche Kanten */
+    vec3 top = mix(uW2, uW0, smoothstep(0.0, 0.5, vQ.y));   /* Runde 13: Spezifikation hell bis zur Mitte (#F3E1D0, #F1E2D2), erst vorn dunkler (#DFD0C3) */          /* Elfenbein #F4F1EC zu #D9D4CC */
+    top *= 0.88 + 0.12 * smoothstep(0.0, 0.1, ex);                  /* weiche Kanten; Runde 33: kräftiger, die Fugen zwischen den Tasten lesen sich wie im Referenzbild Thema 5 */
     top = mix(top, vec3(1.0), 0.35 * (1.0 - smoothstep(0.0, 0.04, vQ.y)) * topF);   /* helle Vorderkante */
-    vec3 front = uW1 * 0.78, sd = uW2 * 0.6;
+    vec3 front = mix(uFr0 * 0.72, uFr1 * 0.92, pow(smoothstep(0.12, 1.0, vQ.z), 1.7)) * (0.7 + 0.3 * smoothstep(0.0, 0.2, vQ.z)), sd = uW2 * 0.6;   /* Runde 36 (Stirn jetzt etwa 10 pt hoch; Referenz Thema 3 bis 5 oben hell, nach unten dunkler, L 60 bis 90, darunter eine dunkle Fuge): Verlauf über die ganze Stirn */   /* Vorderkante: heller Saum, dann warmer Schatten (Referenz #E4D9CE, #99695A) */
     c = top * topF + front * frontF + sd * max(0.0, side);
+    /* Referenz: links leicht warm (#FAD6BA), rechts leicht rosa (#F4D0DF), hinten ein Lichtsaum der Trefferlinie */
+    float sxp = clamp(vX / max(1.0, uW), 0.0, 1.0); vec3 tnt = mix(uLt, uRt, smoothstep(0.38, 0.62, sxp));
+    c = mix(c, mix(tnt, vec3(1.0), 0.3), 0.15 * (topF + frontF));
+    c = mix(c, mix(tnt, vec3(1.0, 0.97, 0.92), 0.55), smoothstep(0.92, 1.0, vQ.y) * 0.8 * topF);
     /* gedrückt: die Taste leuchtet von innen in der Handfarbe, an der Linie am stärksten */
     /* gedrückt: die Taste glüht von innen, hinten an der Linie fast weiß */
-    vec3 glow = mix(vCol, vec3(1.0), 0.22 + 0.3 * fl + 0.35 * smoothstep(0.55, 1.0, vQ.y));
+    float cs = (max(vCol.r, max(vCol.g, vCol.b)) - min(vCol.r, min(vCol.g, vCol.b))) / max(0.01, max(vCol.r, max(vCol.g, vCol.b))), ck = smoothstep(0.55, 0.75, cs);   /* Runde 25 (Prüfer r31: Teich gedrückt Violett pastell #DDA6FF, Referenz Thema 4 #A37BF6 bis #BD92FD; Grün grell #3FFF8E, Referenz #8ADFA8 bis #A2F9B2): kräftige Handfarben (Glut, Mondnacht) werden verstärkt, zarte (Teich) behalten ihre Sättigung und bekommen weniger Weiß */
+    float mxc = max(vCol.r, max(vCol.g, vCol.b)), s0 = cs;
+    vec3 sc = clamp(mxc - (mxc - vCol) * min(mix(1.1, 2.2, ck), 1.0 / max(0.05, s0)), 0.0, 1.0);   /* Runde 29 (Prüfer r35: rechte Glut-Taste #FF15AD Farbton 321 gegen Note 342 und Referenz Thema 3 #F9224B 352): Sättigung farbtontreu statt über die Helligkeit (die drehte Rosa ins Magenta) */
+    sc = mix(sc, sc * vec3(1.0, 1.12, 0.7), smoothstep(0.0, 0.3, vCol.r - vCol.b) * ck) * mix(0.93, 1.0, ck);   /* warme Handfarben glühen wie im Bild etwas wärmer als die Note */   /* Runde 23 (Prüfer r29: gedrückte Taste Sättigung 0,66, Referenz Thema 3 #FF9A24 und #FE2963, 0,86 bis 0,92; Runde 22 hatte nur die flache Klaviatur geändert, gezeichnet wird ab Werk diese schräge) */
+    vec3 glow = mix(sc, vec3(1.0, 0.96, 0.84), (0.02 + 0.12 * fl + 0.5 * smoothstep(0.93, 0.995, vQ.y) + 0.8 * pow(1.0 - vQ.y, 2.3)) * mix(0.35, 1.0, ck));   /* Runde 31 (Prüfer r37: Glut gedrückt oben #FFB552 Sättigung 0,68, Referenz Thema 3 #FD9823 bis #FD8612, 0,86 bis 0,93; vorn passte #FEF2C6): oberes Drittel satter, vorn bleibt hell */   /* Runde 29 (Prüfer r35, selbst gemessen: Glut gedrückt über 36 pt flach #FF9313, vorn nur #FFAE4B; Referenz Thema 3 #FAA332 über #FFC248 bis #FFF2CD): vorn deutlich heller, warmweiß */   /* satt in der Handfarbe, hinten ein schmaler heller Saum an der Linie, vorn heller wie im Referenzbild */   /* Runde 14 (Prüfer r19: oben 255/255/228 bis 20 pt tief): weißer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
-    c = mix(c, glow * (1.0 + 0.25 * streak), pr * 0.95 * (topF + 0.75 * frontF));
+    c = mix(c, glow * (1.0 + 0.1 * streak), pr * 0.95 * (topF + 0.75 * frontF));
   } else {
     c = mix(uB2, uB0, vQ.y) * topF + uB1 * 1.6 * frontF + uB2 * max(0.0, side);
     /* Klavierlack: schmaler Glanzstreifen vorn und eine Spiegelung der Leuchtlinie hinten */
     float gl = exp(-pow((vQ.y - 0.16) / 0.05, 2.0)) * smoothstep(0.08, 0.2, ex);
     c += vec3(0.32) * gl * topF + uLine * 0.25 * smoothstep(0.75, 1.0, vQ.y) * topF;
     c += vec3(0.12) * (1.0 - smoothstep(0.0, 0.06, ex)) * topF;
+    /* Runde 33 (Prüfer r38: Klaviatur flach; Referenz Thema 5: schwarze Tasten mit abgeschrägten, hell glänzenden Kanten und hellerer Stirnfläche):
+       Fase rundum hell in der Farbe der Leuchtlinie, Stirn vorn heller mit Glanzkante oben */
+    float bev = (1.0 - smoothstep(0.02, 0.2, ex)) * smoothstep(0.02, 0.1, vQ.y);
+    c += mix(uBv, uLine * 0.4, 0.45) * bev * topF;   /* Runde 37 (Prüfer r43: Fase in Glut kühl lila #716782, Spezifikation #2E2428): Grundton der Fase je Thema */
+    c += mix(uBv * 1.35, uLine * 0.45, 0.4) * (1.0 - smoothstep(0.0, 0.05, vQ.y)) * topF;
+    c = mix(c, mix(uB0 * 2.4, uLine * 0.3, 0.16) + uBv * 1.5 * smoothstep(0.75, 1.0, vQ.z), frontF);
     c = mix(c, mix(vCol, vCol * 0.55, 1.0 - vQ.y), pr * 0.85 * (topF + frontF));
     c += vCol * pr * 0.25 * topF;
   }
   /* Lichthof dezent auf den Nachbartasten, Spiegelstreifen im Lack nimmt die Notenfarben auf */
-  vec3 halo = vec3(0.0);
+  vec3 halo = vec3(0.0), tw = vec3(0.0);
   for (int j = 0; j < 16; j++) {
     if (j >= uActN) break;
     float dx = (vX - uAct[j].x) / max(1.0, uKw);
     halo += uActCol[j] * exp(-dx * dx * 0.7) * clamp(uAct[j].z, 0.0, 1.2);
+    tw += uActCol[j] * exp(-dx * dx * 0.42) * clamp(uAct[j].z, 0.0, 1.2);
   }
-  c += halo * (blk < 0.5 ? 0.10 : 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0))) * (topF + 0.5 * frontF) * (1.0 - pr);
+  if (blk < 0.5) { float tm = max(tw.r, max(tw.g, tw.b)); vec3 tt = clamp(tw / max(0.01, tm), 0.0, 1.0); tt = clamp(1.0 - (1.0 - tt) * 1.25, 0.0, 1.0); float tk = min(tm, 1.0) * 0.62 * (topF + 0.6 * frontF) * (1.0 - pr) * (0.5 + 0.5 * smoothstep(0.0, 0.95, vQ.y)); c = mix(c, c * tt, tk); c += halo * 0.05 * (topF + 0.5 * frontF) * (1.0 - pr); }   /* Runde 47 (eigener Vergleich mit Referenz Thema 3, 5, 6, 7 an der Trefferlinie: das Licht der gedrückten Taste färbt die Nachbartasten etwa anderthalb Tasten weit in seiner Farbe; satt-helle Pixel 0 bis 60 pt unter der Linie Referenz 20 bis 36 %, App 0 bis 11 %): Elfenbein nimmt den Farbton an, statt nur aufgehellt zu werden (Aufhellen blieb auf Weiß unsichtbar) */
+  else c += halo * 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0)) * (topF + 0.5 * frontF) * (1.0 - pr);
 #ifdef MIRROR
   float fd = clamp(1.0 - (vMy - uFront) / (uKw * 4.5), 0.0, 1.0);
   gl_FragColor = vec4(c * uMirA * fd * fd, 1.0) * 1.0;
@@ -773,9 +795,9 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.22 }, uH: { value: 800 }, uW: { value: 400 },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
-      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] } };
+      uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] }, uBv: { value: [0.14, 0.15, 0.2] } };
     this.u = u;
     const mk = (mirror) => {
       const g = new InstancedBufferGeometry();
@@ -792,6 +814,7 @@ class Deck {
     this.sS = new InstancedBufferAttribute(new Float32Array(16 * 4), 4); this.sC = new InstancedBufferAttribute(new Float32Array(16 * 4), 4);
     sg.setAttribute('aS', this.sS); sg.setAttribute('aC', this.sC); sg.instanceCount = 0;
     const sm = new ShaderMaterial({ vertexShader: VERT_STAR, fragmentShader: FRAG_STAR, uniforms: { uS: { value: SIN } }, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+    sm.premultipliedAlpha = true;   /* Runde 6: der Shader gibt Deckkraft 0 aus; ohne das blieb der Stern unsichtbar */
     this.star = new Mesh(sg, sm); this.star.frustumCulled = false; this.star.renderOrder = 0.5; this.star.visible = false; scene.add(this.star);
     /* Licht auf der gedrückten Taste: glüht über die ganze Länge und strahlt auf die Nachbartasten */
     const kg = new InstancedBufferGeometry();
@@ -805,7 +828,8 @@ void main(){ vec2 q = position.xy * 2.0 - 1.0; vec3 w = vec3(aS.x + q.x * aS.w, 
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`, fragmentShader: `
 varying vec2 vQ; varying vec4 vC;
 void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) * 0.35) * (0.35 + 0.65 * smoothstep(1.0, -0.8, vQ.y)) * smoothstep(1.0, 0.8, abs(vQ.y)) * vC.a;
-  gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), 0.25) * a, 0.0); }`, uniforms: this.ku, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+  float cm = max(vC.r, max(vC.g, vC.b)), cs2 = (cm - min(vC.r, min(vC.g, vC.b))) / max(0.01, cm); vec3 s2 = clamp(mix(vec3(dot(vC.rgb, vec3(0.3, 0.55, 0.15))), vC.rgb, mix(1.0, 1.9, smoothstep(0.55, 0.75, cs2))), 0.0, 1.0); gl_FragColor = vec4(s2 * a, 0.0); }`, uniforms: this.ku,   /* Runde 23: das Licht auf der Taste in satter Farbe, sonst bleicht es sie aus */ transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+    km.premultipliedAlpha = true;   /* Runde 6: ebenso das Leuchten auf der gedrückten Taste */
     this.kglow = new Mesh(kg, km); this.kglow.frustumCulled = false; this.kglow.renderOrder = 0.4; this.kglow.visible = false; scene.add(this.kglow);
   }
   /* die Tasten-Puffer der Bühne mitbenutzen: dieselben Rechtecke, Farben und Druckwerte */
@@ -815,13 +839,19 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
   show(v) { this.w.visible = this.b.visible = this.star.visible = this.kglow.visible = v; this.mw.visible = this.mb.visible = v && this.refl; this.on = v; }
   set(P, nw, nb, act) {
     const u = this.u, kw = P.kw;
-    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * 0.55; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
-    u.uFront.value = P.keyBot + kw * 0.55 * COS; u.uH.value = P.H; u.uW.value = P.W;
+    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
+    u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.3 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;   /* Runde 47 (Prüfer r53: Teich-Boden unruhig, Spaltenstreuung 15,5 gegen Referenz Thema 4 5,0, gewellte Tastenspiegel wie Zickzack-Blitze): Wellen im Teich flacher, Tastenstreifen im Boden halb so stark, Glanzstreifen gerader */
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
-    c(u.uW0.value, [243, 225, 208]); c(u.uW1.value, [230, 216, 202]); c(u.uW2.value, [223, 208, 195]);   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
-    c(u.uB0.value, [30, 28, 38]); c(u.uB1.value, [14, 13, 18]); c(u.uB2.value, [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
+    const cold = P.scene === 'mondnacht' || P.scene === 'kristall', pond = P.scene === 'teich';   /* Runde 15 (Prüfer r20, Referenzbilder 4 bis 7: in den kalten Themen kühles Weiß bzw. Lavendel statt Elfenbein) */
+    if (cold) { c(u.uW0.value, [238, 231, 246]); c(u.uW1.value, [233, 225, 243]); c(u.uW2.value, [208, 198, 224]); c(u.uFr0.value, [104, 92, 134]); c(u.uFr1.value, [222, 216, 236]); }
+    else if (pond) { c(u.uW0.value, [236, 236, 241]); c(u.uW1.value, [231, 231, 237]); c(u.uW2.value, [206, 205, 216]); c(u.uFr0.value, [98, 98, 116]); c(u.uFr1.value, [220, 220, 228]); }
+    else { c(u.uW0.value, [244, 228, 212]); c(u.uW1.value, [241, 226, 210]); c(u.uW2.value, [223, 208, 195]); c(u.uFr0.value, [153, 105, 89]); c(u.uFr1.value, [227, 217, 207]); }   /* Runde 13 (Prüfer r18: Weiß dumpf, gemessen #E4CDB8): Mitte genau #F1E2D2 wie Spezifikation */   /* warmes Elfenbein wie Referenz #F3E1D0 zu #DFD0C3 */
+    if (P.L) c(u.uLt.value, P.L); if (P.R) { const r = P.R; c(u.uRt.value, [r[0] * 0.55 + 230 * 0.45, r[1] * 0.55 + 204 * 0.45, r[2] * 0.55 + 255 * 0.45]); }
+    const glut = P.scene === 'glut';
+    c(u.uB0.value, glut ? [34, 24, 24] : [30, 28, 38]); c(u.uB1.value, glut ? [17, 11, 11] : [14, 13, 18]); c(u.uB2.value, glut ? [10, 6, 6] : [8, 7, 11]); c(u.uLine.value, P.mid || P.ui);
+    c(u.uBv.value, glut ? [40, 24, 20] : [36, 38, 51]);   /* Runde 37: in Glut warmer Lack und braune Fase */
     u.uAct.value = act.uAct.value; u.uActCol.value = act.uActCol.value; u.uActN.value = act.uActN.value;
     [this.w, this.mw].forEach((m) => { m.geometry.instanceCount = nw; }); [this.b, this.mb].forEach((m) => { m.geometry.instanceCount = nb; });
     this.refl = (P.fxl || 0) >= 3 && P.fx && this.reflOn !== false;
@@ -840,7 +870,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     for (let j = 0; j < Math.min(16, P.actN || 0); j++) {
       const a = P.act[j], blk = a[5] ? 1 : 0, k = ng * 4, age = a[4] || 0;
       GS[k] = a[0]; GS[k + 1] = P.keyTop + P.keyH * 0.62; GS[k + 2] = (blk ? this.hb : 0) + 0.8; GS[k + 3] = kw * 1.6;
-      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (0.75 + 0.6 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);
+      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (0.55 + 0.75 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);   /* Runde 14: weniger aufaddiert, sonst wird die Handfarbe weiß */   /* Runde 6: kräftiger wie im Video */
       ng++;
     }
     this.kglow.geometry.instanceCount = ng; this.gS.needsUpdate = true; this.gC.needsUpdate = true;
