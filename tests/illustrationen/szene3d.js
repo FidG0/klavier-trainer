@@ -9,14 +9,15 @@ import { W, H, DPR, PW, PH } from './gemeinsam.js';
 
 export function renderer3d(canvas, o = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: false });
-  r.setPixelRatio(DPR); r.setSize(W, H, false);
+  const ss = o.ss || 1;   /* Runde 57 (agE): intern ss-fach aufgelöst rendern, der Browser verkleinert beim Foto (schärfere Kanten) */
+  r.setPixelRatio(DPR * ss); r.setSize(W, H, false);
   r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = o.belichtung || 1;
   r.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  const rt = new THREE.WebGLRenderTarget(PW, PH, { type: THREE.HalfFloatType, samples: 4 });
+  const rt = new THREE.WebGLRenderTarget(PW * ss, PH * ss, { type: THREE.HalfFloatType, samples: 4 });
   const comp = new EffectComposer(r, rt);
-  comp.setPixelRatio(1); comp.setSize(PW, PH);
-  return { r, scene, comp };
+  comp.setPixelRatio(1); comp.setSize(PW * ss, PH * ss);
+  return { r, scene, comp, ss };
 }
 
 export function nachbearbeitung(ctx, scene, cam, o) {

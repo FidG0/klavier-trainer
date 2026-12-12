@@ -62,7 +62,7 @@ function leuchtWerkstoff(o, arm) {
           c += mix(mitte, hellF, ${WW[1].toFixed(3)}) * smoothstep(HL0, 1.3, licht) * HK0 + mix(mitte, hellF, ${WW[2].toFixed(3)}) * pow(fz, HK2) * HK1;   /* Sättigung halten: weiß nur ganz vorn an den Kuppen und am Umriss */   /* Runde 17: wo das Notenlicht voll auftrifft (Knöchel, Kuppen), glüht die Hand fast weiß wie im Bild (Spitzlicht 0,99) */   /* Runde 14 (Prüfer r19: Hände matt): neonhelle Lichtkante; Runde 15: nur am Umriss (die Kamera sieht flach über die Handrücken, breites Kantenlicht machte die ganze Hand blass) */
           c += mix(mitte, vec3(1.0, 0.97, 0.94), uGP.y) * glanz * uGP.x;   /* Runde 53: fast weiße Glanzlichter an Kuppen und Knöcheln */
           c *= uHell;
-          float a = 1.0;
+          float a = ${UEBER.DS ? 'mix(' + UEBER.DS[0].toFixed(3) + ', 1.0, pow(fr, ' + UEBER.DS[1].toFixed(3) + '))' : '1.0'};   /* Runde 59 (agE): glasig, innen etwas durchscheinend, Rand voll */
           ${arm ? 'c = mix(c, uD * 0.9 + mitte * 0.25 + rand * pow(fr, 2.4) * 1.1, ' + (UEBER.AD ?? 0.55).toFixed(3) + ' * smoothstep(-0.5, 0.1, vArmY)); a = 1.0 - smoothstep(' + (UEBER.AF || [-0.05, 0.5])[0].toFixed(3) + ', ' + (UEBER.AF || [-0.05, 0.5])[1].toFixed(3) + ', vArmY);' : ''}
           gl_FragColor = vec4(c, a);
         }`);
@@ -241,7 +241,7 @@ function note(scene, o, spurTex) {
 export async function haende(ebene) {
   const bg = leinwand(); hintergrundMalen(bg);
   const glc = ebene(1), vg = ebene(2);
-  const ctx3 = renderer3d(glc); const { r, scene } = ctx3;
+  const SS = UEBER.SS || 1; const ctx3 = renderer3d(glc, { ss: SS }); const { r, scene } = ctx3;
   hintergrund(scene, bg);
   umgebung(r, scene, [
     { w: 3, h: 2, p: [-3, 1.5, -1], c: 0xff7a20, k: 2 }, { w: 3, h: 2, p: [3, 1.5, -1], c: 0x2a80ff, k: 2 },
@@ -369,14 +369,14 @@ export async function haende(ebene) {
      FK = [Saum innen, Saum außen, Spalt, Schwelle in m, Radius in px, Ausblendung unten (uv.y)] */
   if (!ROH && UEBER.FK) {
     const FK = UEBER.FK;
-    const dRT = new THREE.WebGLRenderTarget(PW, PH);
+    const dRT = new THREE.WebGLRenderTarget(PW * SS, PH * SS);
     for (const h of [hR, hL]) h.root.traverse((o) => { if (o.isMesh) o.layers.enable(1); });
     const altBg = scene.background, altC = r.getClearColor(new THREE.Color()), altA = r.getClearAlpha();
     scene.background = null; scene.overrideMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     cam.layers.set(1); r.setRenderTarget(dRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(scene, cam);
     r.setRenderTarget(null); cam.layers.set(0); scene.overrideMaterial = null; scene.background = altBg; r.setClearColor(altC, altA);
     const kante = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / PW, 1 / PH) },
+      uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / (PW * SS), 1 / (PH * SS)) },
         near: { value: cam.near }, far: { value: cam.far }, fk: { value: new THREE.Vector4(FK[0], FK[1], FK[2], FK[3]) }, rad: { value: FK[4] }, unten: { value: FK[5] }, weich: { value: FK[6] ?? 1.0 },
         fL: { value: new THREE.Color(UEBER.FKL ?? 0xffd27a) }, fR: { value: new THREE.Color(UEBER.FKR ?? 0x9ff2ff) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -406,22 +406,22 @@ export async function haende(ebene) {
     ctx3.comp.insertPass(kante, 1);
     /* Runde 53 (agE, Rückmeldung: Hände pastellig und milchig): die neutrale Tonabbildung bleicht helle Töne aus.
        Nach ihr werden nur die Hände (weiche Maske aus dem Tiefenbild) satter und kontrastreicher: Kern dunkler, Glanz heller.
-       FS = [Sättigung, Kontrast, Maskenradius in px, Drehpunkt des Kontrasts] */
+       FS = [Sättigung (links), Kontrast, Maskenradius in px, Drehpunkt des Kontrasts, Sättigung rechts, Helligkeit links, Helligkeit rechts] */
     if (UEBER.FS) {
       const FS = UEBER.FS;
       const farbe = new ShaderPass({
-        uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / PW, 1 / PH) }, fs: { value: new THREE.Vector4(FS[0], FS[1], FS[2] ?? 4, FS[3] ?? 0.5) } },
+        uniforms: { tDiffuse: { value: null }, tTiefe: { value: dRT.texture }, px: { value: new THREE.Vector2(1 / (PW * SS), 1 / (PH * SS)) }, fs: { value: new THREE.Vector4(FS[0], FS[1], FS[2] ?? 4, FS[3] ?? 0.5) }, fsR: { value: FS[4] ?? FS[0] }, gew: { value: new THREE.Vector2(FS[5] ?? 1, FS[6] ?? 1) } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `#include <packing>
-          uniform sampler2D tDiffuse, tTiefe; uniform vec2 px; uniform vec4 fs; varying vec2 vUv;
+          uniform sampler2D tDiffuse, tTiefe; uniform vec2 px; uniform vec4 fs; uniform float fsR; uniform vec2 gew; varying vec2 vUv;
           float hand(vec2 uv) { return unpackRGBAToDepth(texture2D(tTiefe, uv)) > 0.9999 ? 0.0 : 1.0; }
           void main() {
             vec4 c = texture2D(tDiffuse, vUv);
             float m = hand(vUv) * 0.2;
             for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; m += hand(vUv + vec2(cos(a), sin(a)) * px * fs.z) * 0.1; }
             vec3 g = clamp(c.rgb, 0.0, 1.0); float l = dot(g, vec3(0.299, 0.587, 0.114));
-            vec3 n = mix(vec3(l), g, fs.x);
-            n = clamp((n - fs.w) * fs.y + fs.w, 0.0, 1.0);
+            vec3 n = mix(vec3(l), g, mix(fs.x, fsR, smoothstep(0.45, 0.55, vUv.x)));   /* Runde 56: Sättigung je Hand (FS[4] rechts) */
+            n = clamp(((n - fs.w) * fs.y + fs.w) * mix(gew.x, gew.y, smoothstep(0.45, 0.55, vUv.x)), 0.0, 1.0);   /* Runde 56: Helligkeit je Hand als Faktor (hält die Sättigung) */
             c.rgb = mix(c.rgb, n, m);
             gl_FragColor = c;
           }` });
