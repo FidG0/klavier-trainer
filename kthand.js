@@ -20,7 +20,7 @@ var SKN = null;   /* Runde 59: Muster der Hautkörnung, einmal erzeugt */
 /* 6.5.1 (Marvins Leistungstest 12.12.: 4,8 Bilder pro Sekunde, Hände 191 ms je Bild; Ursache: 25 Weichzeichner-Durchgänge je Hand über die volle Fläche, jeder etwa 2 ms schon am schnellen Rechner):
    weiche Schatten, Lichtsäume und das Leuchten entstehen auf kleinen Hilfsflächen in halber oder viertel Auflösung und werden hochgezogen (sie sind ohnehin weich, der Unterschied ist nicht sichtbar).
    Scharfe Kanten (Handform, Kontur, schmale Farbkante) bleiben in voller Auflösung. LORES aus: alter Weg zum Vergleich */
-var LORES = true, SCR = {}, SKC = {}, SKK = [];   /* 6.5.2: SKC fertige Hautverläufe je Hand (Farben, Licht, Maßstab) */
+var LORES = true, SCR = {}, SKC = {}, SKK = [], FSC = {}, FSK = [], FSN = 128, FSS = 2, FSH = [0, 0];   /* 6.5.3: FSC fertige Finger-Bausteine (FSK Reihenfolge, FSN höchstens, FSS Übertastung, FSH Treffer/Neu) */   /* 6.5.2: SKC fertige Hautverläufe je Hand (Farben, Licht, Maßstab) */
 /* Fläche anlegen: auf der Seite ein Canvas, im Hand-Rechenstrang (Worker, 6.5.1) eine OffscreenCanvas */
 function mkc(w, h) { if (typeof document !== 'undefined') { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; } return new OffscreenCanvas(w, h); }
 function scr(k, w, h) {
@@ -542,8 +542,8 @@ function drawRef0(c, M, N, pose, O) {
   var glz = M.createRadialGradient(0, 0, 1, 0, 0, 34); var gw = mixc(hi, [255, 255, 250], 0.35), ga = Ls < 0 ? (blg ? 1 : 0.92) : 0.7;   /* Runde 50: rechts 0,85 (vorher 0,75); Runde 51: rechts 0,92, mit farbigem Bodenlicht 1, links 0,7 (Teich rechts sonst über 100), damit das Volumen bei dunkleren Mitteltönen bleibt */ glz.addColorStop(0, rgbi(gw, ga)); glz.addColorStop(0.55, rgbi(gw, ga * 0.4)); glz.addColorStop(1, rgbi(gw, 0));
   M.fillStyle = glz; M.fillRect(-40, -40, 80, 80); M.restore();
   /* Finger: kräftiger getönt, zur Kuppe heller, rund wie ein Zylinder (Lichtseite hell, Gegenseite dunkel) */
-  for (i = 0; i < 5; i++) {
-    var b = bs[i], wm = WM[b.f.n][3], R = fbox(b), pr = pose.pr ? pose.pr[i] || 0 : 0;
+  var fingerDet = function (M, b, i, pr) {
+    var wm = WM[b.f.n][3], R = fbox(b);
     M.save(); fingerPath(M, b); M.clip();
     var p0 = b.at(i === 0 ? -0.2 : 0.02, 0), p1 = b.at(1, 0), gf = M.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
     gf.addColorStop(0, rgbi(P.finger, 0)); gf.addColorStop(0.3, rgbi(P.finger, 0.5)); gf.addColorStop(0.72, rgbi(P.finger, 0.45)); gf.addColorStop(1, rgbi(P.tip, 0.8 + 0.2 * pr));
@@ -611,6 +611,34 @@ function drawRef0(c, M, N, pose, O) {
     M.fillStyle = nz; M.fillRect(nx - nw * 0.3, ny - nw * 0.3, nw * 0.6, nw * 0.6);
     M.restore();
     M.restore();
+  };
+  /* 6.5.3: Zeigefinger bis kleiner Finger als fertiger Baustein. Das Fingerdetail ist im eigenen Fingerrahmen starr (hängt nur an sichtbarer Länge, Druck, Farben, Licht und Maßstab):
+     einmal in Gerätepixeln gerechnet, danach nur noch gedreht aufgelegt. Länge auf 0,02 und Druck auf 0,25 gerastert (Druck ändert nur den Kuppenton, unter 1 Farbstufe), der Rest der Länge wird beim Auflegen gestreckt (unter 1,5 %).
+     Der Daumen bleibt direkt (sein Ballen folgt dem Handgelenk). Nacheinander source-atop aufgelegt ist dasselbe wie einmal das fertige Bündel source-atop */
+  var dq = Math.exp(Math.round(Math.log(dsc) / 0.02) * 0.02);   /* Maßstab in 2-%-Stufen: beim Zoomen der Tastatur ändert er sich jedes Bild */
+  var FK = LORES ? [Math.round(dq * 1e4), Ls, JOINTS ? 1 : 0, P.finger, P.tip, P.shade, P.light, hi, dk].join('|') : '';
+  var fingerSpr = function (M, b, i, pr) {
+    var k = pose.k ? pose.k[i] : 1, kq = Math.max(0.2, Math.round(k * 50) / 50), prq = Math.round(pr * 4) / 4, wmA = WM[b.f.n];
+    var key = FK + '|' + i + '|' + kq + '|' + prq + '|' + wmA.join(',') + '|' + b.La, e = FSC[key];
+    FSH[e ? 0 : 1]++;
+    if (e) { var ix = FSK.indexOf(key); if (ix >= 0 && ix < FSK.length - 1) { FSK.splice(ix, 1); FSK.push(key); } }
+    else {
+      var J0 = JOINTS; JOINTS = false; var fq = flexBones(b.f, i, kq); JOINTS = J0;
+      var bL = { f: b.f, B: [0, 0], u: [1, 0], n: [0, 1], La: b.La, fx: fq, at: function (s, o) { return [this.fx.P(s), o]; } };
+      var hw = Math.max.apply(null, wmA) / 2 + 4, x0 = Math.floor(fq.P(-0.2) - 4), x1 = fq.P(fq.sEnd) + fq.capR + 4, sc = dq * FSS;
+      var sw = Math.ceil((x1 - x0) * sc), sh = Math.ceil(2 * hw * sc), cv = null;
+      if (FSK.length >= FSN) { var old = FSK.shift(), oe = FSC[old]; delete FSC[old]; if (oe.cv.width >= sw && oe.cv.height >= sh) cv = oe.cv; }
+      if (!cv) cv = mkc(Math.ceil(sw / 32) * 32, Math.ceil(sh / 16) * 16);
+      var X = cv.getContext('2d'); X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, cv.width, cv.height);
+      X.setTransform(sc, 0, 0, sc, -x0 * sc, hw * sc); fingerDet(X, bL, i, prq);
+      e = FSC[key] = { cv: cv, x0: x0, y0: -hw, sw: sw, sh: sh, w: sw / sc, h: sh / sc, kq: kq }; FSK.push(key);
+    }
+    M.save(); M.translate(b.B[0], b.B[1]); M.rotate(Math.atan2(b.u[1], b.u[0])); if (k !== e.kq) M.scale(k / e.kq, 1);
+    M.drawImage(e.cv, 0, 0, e.sw, e.sh, e.x0, e.y0, e.w, e.h); M.restore();
+  };
+  for (i = 0; i < 5; i++) {
+    var b = bs[i], pr = pose.pr ? pose.pr[i] || 0 : 0;
+    if (LORES && i > 0 && FSN) fingerSpr(M, b, i, pr); else fingerDet(M, b, i, pr);
   }
   /* Knöchel: angedeutete helle Kuppen (die dunklen Fugen zwischen den Fingern entstehen beim Übereinanderlegen, Schritt 6) */
   for (i = 1; i < 5; i++) {
@@ -856,5 +884,6 @@ function tint(T, src, tl, col) {
   });
   T.globalCompositeOperation = 'destination-in'; T.drawImage(src, 0, 0); T.globalCompositeOperation = 'source-over';
 }
-(typeof window !== 'undefined' ? window : self).KTHand = { tint: tint, B3: B3, draw: draw, drawRef: drawRef, refPalette: refPalette, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; }, lores: function (v) { if (v != null) LORES = !!v; return LORES; } };
+(typeof window !== 'undefined' ? window : self).KTHand = { tint: tint, B3: B3, draw: draw, drawRef: drawRef, refPalette: refPalette, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; }, lores: function (v) { if (v != null) LORES = !!v; return LORES; },
+  fsp: function (n, ss) { if (n != null) FSN = n; if (ss != null) FSS = ss; if (n != null || ss != null) { FSC = {}; FSK = []; } var px = 0; FSK.forEach(function (k) { px += FSC[k].cv.width * FSC[k].cv.height; }); return { n: FSN, ss: FSS, len: FSK.length, hit: FSH[0], neu: FSH[1], mb: +(px * 4 / 1048576).toFixed(1) }; } };
 })();
