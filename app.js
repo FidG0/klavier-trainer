@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.5.5';
+var VERSION = '6.5.6';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2712,6 +2712,12 @@ function perfTestTick(ts) {
       var iv2 = iv.slice(last), at = iv.slice(0, last).reduce(function (s2, x) { return s2 + x; }, 0) / 1000, mi2 = mean(iv2), dr2 = iv2.filter(function (d) { return d > 20; }).length;
       return 'Umstellung während des Tests nach ' + at.toFixed(1) + ' s (' + ({ main: 'Seite', trial: 'Probe', worker: 'nebenher' })[m[last - 1]] + ' auf ' + ({ main: 'Seite', trial: 'Probe', worker: 'nebenher' })[m[last]] + '). Danach: ' + (mi2 ? (1000 / mi2).toFixed(1) : '-') + ' Bilder pro Sekunde, schlechteste 5 %: ' + (iv2.length ? (1000 / pct(iv2, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv2.length ? (100 * dr2 / iv2.length).toFixed(1) : '0') + ' %';
     })(),
+    (function () {   /* Paket A 12.12.: Ladebildschirm und Menüs, gemessen beim normalen Benutzen vor dem Test */
+      var f = function (a) { if (!a || a.length < 10) return null; var m = mean(a), dr = a.filter(function (d) { return d > 20; }).length; return (1000 / m).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * dr / a.length).toFixed(1) + ' %, längste Pause ' + Math.round(pct(a, 1)) + ' ms'; };
+      var si = window.KTStartIv, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '')];
+      ['Startseite', 'Lieder', 'Fortschritt', 'Einstellungen', 'Einführung'].forEach(function (k) { var r = f(UIP.d[k]); if (r) o.push(k + ': ' + r); });
+      return o.join('\n');
+    })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
   $('perftxt').textContent = lines.join('\n'); $('perfres').style.display = 'block';
@@ -2725,6 +2731,19 @@ $('perfcopy').onclick = function () {
   });
 };
 var secSeen = -1;
+var stageCov = false, ONB_EL = null;
+function stageCovered() {
+  var b = document.body; if (b.classList.contains('home-on') || document.getElementById('splash')) return true;
+  if (!ONB_EL) ONB_EL = $('onb'); return !!ONB_EL && !ONB_EL.hidden;
+}
+/* Paket A: Bildabstände in den Menüs messen (Startseite, Lieder, Fortschritt, Einführung), für den Leistungstest auf dem Handy */
+var UIP = { last: 0, k: '', d: {} };
+function uiIv(ts) {
+  var k = document.getElementById('splash') ? '' : (ONB_EL && !ONB_EL.hidden) ? 'Einführung' : $('sheet').style.display === 'block' ? 'Einstellungen' : HV === 'lib' ? 'Lieder' : HV === 'prog' ? 'Fortschritt' : 'Startseite';
+  if (!k || k !== UIP.k) { UIP.k = k; UIP.last = 0; if (!k) return; }
+  if (UIP.last) { var d = ts - UIP.last; if (d > 0 && d < 1000) { var a = UIP.d[k] || (UIP.d[k] = []); a.push(d); if (a.length > 3000) a.splice(0, 1000); } }
+  UIP.last = ts;
+}
 function tick(ts) {
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; nowS = ts / 1000;
   if (S.demo) { demoT = (ts / 1000) % DEMO_LEN; wake = 10; }
@@ -2739,7 +2758,16 @@ function tick(ts) {
   pracTick(); metroTick(); practiceClock(dt);
   if (parts.length) wake = Math.max(wake, 2);
   if (PERF.test) { wake = Math.max(wake, 2); perfTestTick(ts); }
-  if (wake > 0) { wake--; frame(dt); drawTimeline(); perfIv(ts); } else PERF.lastTs = 0;
+  /* Paket A 12.12.: Bühne und Hände nicht zeichnen, solange Startseite, Einführung oder Ladebildschirm sie ganz verdecken.
+     Vorher lief die Demo-Bühne samt Händen hinter jedem Menü weiter (am Rechner 5 Bilder pro Sekunde in allen Menüs). */
+  if (!ONB_EL) ONB_EL = $('onb');
+  var spl = document.getElementById('splash'), hc = (!!spl && !spl.classList.contains('sp-out')) || (!!ONB_EL && !ONB_EL.hidden);
+  var bc = document.body.classList; if (bc.contains('ui-cover') !== hc) bc.toggle('ui-cover', hc);
+  demoVis();   /* Paket A: Startseite unter Ladebildschirm und Einführung nicht mitzeichnen */
+  var cov = !PERF.test && stageCovered();
+  if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
+  if (cov) { uiIv(ts); if (!stageCov) { stageCov = true; PERF.lastTs = 0; } }
+  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; frame(dt); drawTimeline(); perfIv(ts); } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
 }
 window.addEventListener('resize', function () { renderTimelineLayer(); dirty(); });
@@ -3661,9 +3689,22 @@ function showHome() {
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
 /* Erststart: ein kleines Klavier spielt die Demo, damit man sofort sieht, worum es geht */
-var DEMO = { on: false, raf: 0, t0: 0 };
-function startDemo() { if (DEMO.on) return; DEMO.on = true; DEMO.t0 = performance.now(); (function loop() { if (!DEMO.on) return; drawDemo(); DEMO.raf = requestAnimationFrame(loop); })(); }
-function stopDemo() { DEMO.on = false; cancelAnimationFrame(DEMO.raf); }
+var DEMO = { on: false, raf: 0, t0: 0, h: null, vis: 0, run: true };
+function startDemo() {
+  if (DEMO.on) return; DEMO.on = true; DEMO.t0 = performance.now();
+  /* Paket A 12.12.: nebenher auf eigenem Rechenstrang zeichnen (ktfx.js), sonst wie bisher auf der Seite */
+  if (window.KTFX && KTFX.worker()) {
+    var N = makeDemo.cache || (makeDemo.cache = makeDemo().map(function (n, i) { n.h = n.p >= 60 ? 'R' : 'L'; return n; }));
+    var pick = function (c) { return { rgb: c.rgb, light: c.light, mid: c.mid }; }, st = { C: { L: pick(COLS.L), R: pick(COLS.R) } };
+    if (!DEMO.h) { st.N = N.map(function (n) { return { s: n.s, e: n.e, p: n.p, h: n.h }; }); st.wl = wl; st.isBlack = isBlack; st.LEN = DEMO_LEN; DEMO.h = KTFX.make($('democv'), 'demo', st, { dpr: 3 }); }
+    else DEMO.h.set(st);
+    DEMO.vis = 0; DEMO.run = true; DEMO.h.start(); return;
+  }
+  (function loop() { if (!DEMO.on) return; drawDemo(); DEMO.raf = requestAnimationFrame(loop); })();
+}
+function stopDemo() { DEMO.on = false; cancelAnimationFrame(DEMO.raf); if (DEMO.h) DEMO.h.stop(); }
+/* nebenher: nur zeichnen, solange das Demo-Klavier zu sehen ist (wie drawDemo, das bei unsichtbarer Fläche nichts tat) */
+function demoVis() { if (!DEMO.on || !DEMO.h || ++DEMO.vis % 15) return; var c = $('democv'), sh = !!c && c.offsetParent !== null && !document.body.classList.contains('ui-cover'); if (sh !== DEMO.run) { DEMO.run = sh; if (sh) { DEMO.h.resize(); DEMO.h.start(); } else DEMO.h.stop(); } }
 function drawDemo() {
   var c = $('democv'); if (!c || c.offsetParent === null) return;
   var d = sizeCanvas(c), W = d.w, H = d.h, g = c.getContext('2d'); g.setTransform(d.dpr, 0, 0, d.dpr, 0, 0);
