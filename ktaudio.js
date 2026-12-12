@@ -68,14 +68,19 @@
     return { ot: ot, fi: fi, ch: ch };
   }
 
-  function parseMoov(ab) {
-    var d = new DataView(ab), moov = { a: 8, b: ab.byteLength }, trs = kids(d, moov.a, moov.b).filter(function (k) { return k.t === 'trak'; }), hasVideo = false, au = null;
+  function parseMoov(ab, hlen) {
+    var d = new DataView(ab), moov = { a: hlen || 8, b: ab.byteLength }, trs = kids(d, moov.a, moov.b).filter(function (k) { return k.t === 'trak'; }), hasVideo = false, au = null, au0 = null;
     trs.forEach(function (tr) {
       var hd = path(d, tr, ['mdia', 'hdlr']); if (!hd) return;
       var ht = typ(d, hd.a + 8);
       if (ht === 'vide') hasVideo = true;
-      if (ht === 'soun' && !au) au = tr;
+      if (ht !== 'soun') return;
+      if (!au0) au0 = tr;
+      /* mehrere Tonspuren (z. B. Raumklang dazu): die erste AAC-Spur nehmen */
+      var sd = path(d, tr, ['mdia', 'minf', 'stbl', 'stsd']), en = sd && kids(d, sd.a + 8, sd.b)[0];
+      if (!au && en && en.t === 'mp4a') au = tr;
     });
+    au = au || au0;
     if (!au) throw err('keinTon', 'keine Tonspur');
     var mdhd = path(d, au, ['mdia', 'mdhd']), v = d.getUint8(mdhd.a), ts, dur;
     if (v === 1) { ts = u32(d, mdhd.a + 20); dur = big(d, mdhd.a + 24); } else { ts = u32(d, mdhd.a + 12); dur = u32(d, mdhd.a + 16); }
@@ -92,8 +97,13 @@
     }
     /* Probengrößen */
     var stsz = kid(d, stbl, 'stsz'), sizes, cnt;
-    if (stsz) { var fix = u32(d, stsz.a + 4); cnt = u32(d, stsz.a + 8); sizes = new Uint32Array(cnt); for (var i = 0; i < cnt; i++) sizes[i] = fix || u32(d, stsz.a + 12 + 4 * i); }
+    if (stsz) { var fix = u32(d, stsz.a + 4); cnt = u32(d, stsz.a + 8); if (!fix && stsz.a + 12 + 4 * cnt > stsz.b) throw err('kaputt', 'stsz abgeschnitten'); sizes = new Uint32Array(cnt); for (var i = 0; i < cnt; i++) sizes[i] = fix || u32(d, stsz.a + 12 + 4 * i); }
+    else if (kid(d, stbl, 'stz2')) throw err('andersTon', 'stz2');
     else throw err('kaputt', 'stsz fehlt');
+    /* Länge aus der Zeittabelle (zuverlässiger als die Kopfangabe) */
+    var stts = kid(d, stbl, 'stts'), sdur = 0;
+    if (stts) { var tn = u32(d, stts.a + 4); for (i = 0; i < tn && stts.a + 16 + 8 * i <= stts.b; i++) sdur += u32(d, stts.a + 8 + 8 * i) * u32(d, stts.a + 12 + 8 * i); }
+    if (sdur > 0) dur = sdur;
     var stco = kid(d, stbl, 'stco'), co64 = kid(d, stbl, 'co64'), nc, offs;
     if (stco) { nc = u32(d, stco.a + 4); offs = new Float64Array(nc); for (i = 0; i < nc; i++) offs[i] = u32(d, stco.a + 8 + 4 * i); }
     else if (co64) { nc = u32(d, co64.a + 4); offs = new Float64Array(nc); for (i = 0; i < nc; i++) offs[i] = big(d, co64.a + 8 + 8 * i); }
@@ -101,17 +111,17 @@
     var stsc = kid(d, stbl, 'stsc'), ne = u32(d, stsc.a + 4), sc = [];
     for (i = 0; i < ne; i++) sc.push([u32(d, stsc.a + 8 + 12 * i), u32(d, stsc.a + 12 + 12 * i)]);
     /* Bearbeitungsliste: Vorlauf des Encoders (wird beim Abspielen übersprungen) und leere Stücke am Anfang */
-    var elst = path(d, au, ['edts', 'elst']), skip = 0, delay = 0, mvhd = path(d, moov, ['mvhd']), mts = mvhd ? (d.getUint8(mvhd.a) === 1 ? u32(d, mvhd.a + 20) : u32(d, mvhd.a + 12)) : ts;
+    var elst = path(d, au, ['edts', 'elst']), skip = 0, delay = 0, seg = 0, mvhd = path(d, moov, ['mvhd']), mts = mvhd ? (d.getUint8(mvhd.a) === 1 ? u32(d, mvhd.a + 20) : u32(d, mvhd.a + 12)) : ts;
     if (elst) {
       var ev = d.getUint8(elst.a), en = u32(d, elst.a + 4), o2 = elst.a + 8;
       for (i = 0; i < en; i++) {
         var sd = ev === 1 ? big(d, o2) : u32(d, o2), mt = ev === 1 ? d.getInt32(o2 + 8) * 4294967296 + d.getUint32(o2 + 12) : d.getInt32(o2 + 4);
         o2 += ev === 1 ? 20 : 12;
         if (mt === -1) { delay += sd / mts; continue; }
-        skip = mt / ts; break;
+        skip = mt / ts; seg = sd / mts; break;
       }
     }
-    return { codec: codec, asc: asc, ts: ts, dur: dur / ts, sizes: sizes, offs: offs, sc: sc, skip: skip, delay: delay, hasVideo: hasVideo };
+    return { codec: codec, asc: asc, ts: ts, dur: dur / ts, sizes: sizes, offs: offs, sc: sc, skip: skip, delay: delay, seg: seg, hasVideo: hasVideo };
   }
 
   /* Tonstücke (Chunks) mit ihren Proben auflisten */
@@ -129,11 +139,13 @@
   }
 
   var FREQ = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
-  function readMP4(file, top, onP, isAlive) {
+  function readMP4(file, top, onP, isAlive, onDec) {
     var mv = top.moov;
     if (mv.size > LIM.maxMoov) return Promise.reject(err('kaputt', 'Inhaltsverzeichnis zu groß'));
+    if (mv.at + mv.size > file.size) return Promise.reject(err('kaputt', 'Inhaltsverzeichnis abgeschnitten'));
     return readBytes(file, mv.at, mv.at + mv.size).then(function (ab) {
-      var m = parseMoov(ab);
+      var m;
+      try { m = parseMoov(ab, mv.h); } catch (e) { if (e && e.code) throw e; throw err('kaputt', 'Inhaltsverzeichnis fehlerhaft: ' + ((e && e.message) || e)); }
       if (m.dur > LIM.maxSec) throw err('zuLang', 'zu lang', { sec: m.dur });
       if (m.codec !== 'mp4a' || !m.asc || m.asc.ot < 1 || m.asc.ot > 4 || m.asc.ch < 1 || m.asc.ch > 7) throw err('andersTon', 'Tonformat ' + m.codec + (m.asc ? ' ot' + m.asc.ot + ' ch' + m.asc.ch : ''));
       if (!m.sizes.length) throw err('andersTon', 'Tonspur ohne Probentabelle (gestückeltes MP4)');
@@ -173,13 +185,15 @@
           if (onP) onP(done / (total - 7 * m.sizes.length || 1));
         }).catch(function (e) { if (!failed) failed = e; }).then(one);
       }
-      var w = total;
       function next() { var P = []; for (var q = 0; q < 6; q++) P.push(one()); return Promise.all(P).then(function () { if (failed) throw failed; }); }
       return next().then(function () {
-        return decodeAt(out.buffer.slice(0, w)).then(function (b) {
+        if (isAlive && !isAlive()) throw err('abbruch', 'abgebrochen');
+        if (onDec) onDec();
+        return decodeAt(out.buffer).then(function (b) {
           /* Vorlauf abschneiden, leere Stücke am Anfang als Stille davor */
           var mono = mix(b), cut = Math.max(0, Math.round(m.skip * SR)), pre = Math.max(0, Math.round(m.delay * SR));
-          var want = Math.max(1, Math.round(m.dur * SR)), len = Math.min(mono.length - cut, want);
+          /* Länge: Abschnitt aus der Bearbeitungsliste (in der Galerie gekürzt), sonst ganze Spur */
+          var want = Math.max(1, Math.round((m.seg > 0 ? Math.min(m.seg, m.dur - m.skip) : m.dur - m.skip) * SR)), len = Math.min(mono.length - cut, want);
           var pcm = new Float32Array(pre + Math.max(0, len)); pcm.set(mono.subarray(cut, cut + Math.max(0, len)), pre);
           return { pcm: pcm, how: 'mp4', skip: m.skip, delay: m.delay, video: m.hasVideo };
         });
@@ -201,9 +215,26 @@
     for (var i = 0; i < m.length; i++) m[i] = 0.5 * (L[i] + R[i]);
     return m;
   }
-  function readOther(file, isAlive) {
+  /* Länge vorab über ein Medienelement (nur im Vordergrund), damit sehr lange Dateien gar nicht erst entschlüsselt werden */
+  function probeDur(file) {
+    if (typeof document === 'undefined' || !G.URL || !URL.createObjectURL) return Promise.resolve(0);
+    return new Promise(function (res) {
+      var el = document.createElement('video'), u = URL.createObjectURL(file), done = false;
+      function fin(x) { if (done) return; done = true; clearTimeout(t); el.removeAttribute('src'); try { el.load(); } catch (e) {} URL.revokeObjectURL(u); res(x); }
+      var t = setTimeout(function () { fin(0); }, 6000);
+      el.preload = 'metadata'; el.muted = true;
+      el.onloadedmetadata = function () { fin(isFinite(el.duration) ? el.duration : 0); };
+      el.onerror = function () { fin(0); };
+      el.src = u;
+    });
+  }
+  function readOther(file, isAlive, onDec) {
     if (file.size > LIM.maxOtherBytes) return Promise.reject(err('zuGrossAnders', 'zu groß für den einfachen Weg', { bytes: file.size }));
-    return readBytes(file, 0, file.size).then(function (ab) {
+    return probeDur(file).then(function (pd) {
+      if (pd > LIM.maxSec) throw err('zuLang', 'zu lang', { sec: pd });
+      return readBytes(file, 0, file.size);
+    }).then(function (ab) {
+      if (onDec) onDec();
       if (isAlive && !isAlive()) throw err('abbruch', 'abgebrochen');
       return decodeAt(ab);
     }).then(function (b) {
@@ -217,15 +248,17 @@
     opt = opt || {};
     if (!file || !file.size) return Promise.reject(err('leer', 'leere Datei'));
     return readBytes(file, 0, Math.min(file.size, 64)).then(function (ab) {
-      var d = new DataView(ab), isMp4 = ab.byteLength >= 12 && typ(d, 4) === 'ftyp';
+      var d = new DataView(ab), t4 = ab.byteLength >= 12 ? typ(d, 4) : '';
+      /* MP4/MOV erkennen, auch ältere QuickTime-Dateien ohne ftyp am Anfang */
+      var isMp4 = /^(ftyp|moov|mdat|wide|free|skip|pnot)$/.test(t4);
       var head = new Uint8Array(ab), kind = sniff(head);
       if (kind === 'bild' || kind === 'text' || kind === 'pdf' || kind === 'zip') throw err('keinVideo', kind);
-      if (!isMp4) return readOther(file, opt.alive);
+      if (!isMp4) return readOther(file, opt.alive, opt.decoding);
       return findTop(file).then(function (top) {
         if (!top.moov) throw err('kaputt', 'Inhaltsverzeichnis fehlt (Datei unvollständig?)');
-        return readMP4(file, top, opt.progress, opt.alive).catch(function (e) {
+        return readMP4(file, top, opt.progress, opt.alive, opt.decoding).catch(function (e) {
           /* ungewöhnlicher Ton im MP4 (z. B. Opus, AC-3): einfacher Weg, solange die Datei klein genug ist */
-          if (e && e.code === 'andersTon') return readOther(file, opt.alive);
+          if (e && e.code === 'andersTon') return readOther(file, opt.alive, opt.decoding);
           throw e;
         });
       });
@@ -234,7 +267,7 @@
       if (r.dur < 1) throw err('zuKurz', 'unter 1 s Ton');
       return r;
     }).catch(function (e) {
-      if (e && e.code) throw e;
+      if (e && typeof e.code === 'string') throw e;
       var s = String((e && e.message) || e);
       if (/allocation|out of memory|Array buffer|RangeError/i.test(s) || (e && e.name === 'RangeError')) throw err('speicher', s);
       if (e && (e.name === 'NotReadableError' || e.name === 'NotFoundError')) throw err('lesen', s);

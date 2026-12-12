@@ -233,7 +233,7 @@ function openFileGo(f) {
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
   S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
-  S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0];
+  S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); libAdd(f); S.nameOverride = null;
   $('empty').style.display = 'none'; homeOn(false); stopDemo(); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
@@ -250,7 +250,7 @@ function openFileGo(f) {
 /* 12.12. (Paket F): nur noch gemeinfreie Beispiel-Stücke mit selbst erzeugten Noten (tests/beispiel-lieder). Ältere Speicher ohne Marke werden nicht mehr zugeordnet. */
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
-  if (S.demo) return;
+  if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   try {
     localStorage.setItem(S.key, JSON.stringify({
       v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
@@ -259,7 +259,7 @@ function saveSong() {
 }
 /* 12.12. (Import härten): Speicher voll wurde still verschluckt, das Stück fehlte nach dem Neustart ohne Hinweis */
 var STF = 0;
-function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota|storage/i.test(String(e.message || e.name || ''))); }
+function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || e.name || ''))); }
 function storeFull(e) {
   if (e && !isQuota(e)) return;
   if (Date.now() - STF < 20000) return; STF = Date.now();
@@ -340,10 +340,13 @@ function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, f
 function analyze() {
   var f = S.file; if (!f) return;
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
-  bkReset(); busy(true, 'Video wird analysiert', 'Datei wird gelesen …', 0.02);
-  var t0 = Date.now(), pcm = null;
+  bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02); BK.later = null;
+  /* Merkzeichen: stürzt die Seite beim Import ab, startet die App danach nicht denselben Import automatisch neu */
+  try { localStorage.setItem('kt:importing', JSON.stringify({ id: S.songId, neu: !!S.isNew })); } catch (e) {}
+  awakeSync();
+  var pcm = null;
   if (!window.KTAudio) { busyFail(impErr('altBrowser', 'ktaudio.js fehlt')); return; }
-  KTAudio.read(f, { alive: isAlive, progress: function (p) { if (isAlive()) busy(true, null, 'Datei wird gelesen … ' + Math.round(p * 100) + ' %', 0.02 + 0.05 * p); } }).then(function (r) {
+  KTAudio.read(f, { alive: isAlive, progress: function (p) { if (isAlive()) busy(true, null, 'Datei wird gelesen … ' + Math.round(p * 100) + ' %', 0.02 + 0.05 * p); }, decoding: function () { if (isAlive()) busy(true, null, 'Ton wird entschlüsselt …', 0.07); } }).then(function (r) {
     alive();
     busy(true, null, 'Ton wird entschlüsselt …', 0.08);
     pcm = r.pcm; var buf = KTAudio.asBuffer(r);
@@ -360,13 +363,13 @@ function analyze() {
     alive();
     if (!buf) return null;
     /* Ton liegt schon in 22050 Hz mono vor (ktaudio.js), keine zweite Umrechnung nötig */
-    busy(true, 'Video wird analysiert', 'Ton wird vorbereitet …', 0.14);
-    var bk = '', tP = 0, p0 = 0, prog = function (p) {
+    busy(true, isVideoFile(S.file) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Ton wird vorbereitet …', 0.14);
+    var tP = 0, p0 = 0, prog = function (p) {
       if (!isAlive()) return;
       if (!tP) { tP = Date.now(); p0 = p; }
       var left = p - p0 > 0.04 ? Math.round((Date.now() - tP) / 1000 * (1 - p) / (p - p0)) : null;
-      busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : '') + (bk ? '\n' + bk : ''), 0.2 + 0.72 * p);
-    }, onBk = function (id) { S.backend = id; bk = 'Rechenweg: ' + (BACKEND_TXT[id] || id); if (isAlive()) busy(true, null, 'KI-Modell wird gestartet …\n' + bk); };
+      busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : ''), 0.2 + 0.72 * p);
+    }, onBk = function (id) { S.backend = id; if (isAlive()) busy(true, null, 'KI-Modell wird gestartet …'); };
     busy(true, null, 'KI-Modell wird geladen …', 0.18);
     return bpRun(pcm, null, prog, onBk).catch(function (e) {
       if (!e || !e.noWorker) throw e;
@@ -402,7 +405,7 @@ function analyze() {
     alive();
     buildFromRaw();
     if (!S.notes.length) { busyFail(impErr('keineToene', 'keine Töne über der Schwelle')); }
-    else busyDone(S.notes.length + ' Töne erkannt' + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
+    else busyDone(S.notes.length + (S.notes.length === 1 ? ' Ton erkannt' : ' Töne erkannt') + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
   }).catch(function (err) {
     pcm = null;
     if (err && err.cancel) return;
@@ -538,7 +541,7 @@ function dedupe(notes, win) {
   return out;
 }
 function buildFromRaw() {
-  if (!S.raw) return;
+  if (!S.raw || S.demo) return;
   var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.6 - 0.3 * sv, dmin = 0.16 - 0.08 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
@@ -3057,9 +3060,9 @@ $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSet
 $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
 $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
-  if (S.raw) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
+  if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
 };
-$('reanalyze').onclick = function () { $('sheet').style.display = 'none'; if (S.file) { S.noPreset = true; if (window.BP && window.BP.resetBackend) window.BP.resetBackend(); analyze(); } else toast('Erst ein Video wählen'); };
+$('reanalyze').onclick = function () { $('sheet').style.display = 'none'; if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); };
 $('setbtn').onclick = function () { applySettingsUI(); $('sheet').style.display = 'block'; };
 $('sheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
 $('file').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
@@ -3420,6 +3423,8 @@ var AWK = AWK || { on: null, t: 0 };
 function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) return; AWK.on = on; ktAwake(on); }
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
+  /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
+  if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); return true; }
   if (vis1('resc')) { hideRes(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
@@ -3524,7 +3529,7 @@ function libDB() {
 function libList() { try { return JSON.parse(localStorage.getItem('kt:lib') || '[]'); } catch (e) { return []; } }
 function libSave(L) {
   /* höchstens 30 Stücke; was hinten herausfällt, wird ganz entfernt (vorher blieben Videos unsichtbar im Speicher liegen) */
-  if (L.length > 30) L.slice(30).forEach(function (x) { libPurge(x.id); });
+  if (L.length > 30) { var fv = favList(); L.slice(30).forEach(function (x) { if (fv.indexOf(x.id) < 0) libPurge(x.id); }); }
   try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) { storeFull(e); }
 }
 /* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
@@ -3544,7 +3549,7 @@ function libAdd(file) {
     if (isQuota(e)) toast('Speicher voll: Das Video wird nicht in der App gespeichert. Die Noten bleiben.', 'Lieder', function () { showHome(); homeView('lib'); });
   });
   /* sehr große Videos bleiben nur so lange, wie die App offen ist (sonst läuft das Handy voll) */
-  else setTimeout(function () { toast('Großes Video: Gespeichert werden nur die Noten. Zum Üben wählst du es beim nächsten Mal nochmal aus.'); }, 400);
+  else BK.later = 'Großes Video: Gespeichert werden nur die Noten. Zum Üben wählst du es beim nächsten Mal nochmal aus.';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 }
 function libTouch() {
@@ -3998,13 +4003,15 @@ function busy(on, head, txt, p) {
   el.style.display = on ? 'flex' : 'none';
   if (on && !was) { if (!BK.ld && window.KTLoad) BK.ld = window.KTLoad($('bkcv')); if (BK.ld) { BK.ld.start(); BK.ld.resize(); } }
   if (!on && BK.ld) BK.ld.stop();
+  if (!on && was) setTimeout(awakeSync, 0);
   if (head) $('busyh').textContent = head;
   if (txt != null) $('busytxt').textContent = bkStep(txt);
   if (p != null) { $('barfill').style.width = Math.round(p * 100) + '%'; $('bkpct').textContent = Math.round(p * 100) + ' %'; }
   if (on) { $('busyerr').style.display = 'none'; $('busybtns').style.display = 'none'; $('bar').parentNode.style.display = 'flex'; $('busycancel').style.display = ''; }
 }
 function busyDone(msg) {
-  bkHome();
+  impMarkOff(); bkHome();
+  if (BK.later) { var lt = BK.later; BK.later = null; setTimeout(function () { toast(lt); }, 1300); }
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s) { return '<li class="ok"><i></i>' + s + '</li>'; }).join(''));
   $('busyh').textContent = 'Fertig'; $('busytxt').textContent = msg || ''; $('barfill').style.width = '100%'; $('bkpct').textContent = '100 %'; $('busycancel').style.display = 'none';
   setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
@@ -4012,7 +4019,8 @@ function busyDone(msg) {
 /* 12.12. (Import härten): Fehler in Klartext. Vorher stand „schick mir den Text unten“, englische Technik und die Version da.
    Jetzt: was passiert ist und was man tun kann; die Technik nur aufklappbar. Der Eintrag eines gescheiterten neuen Stücks verschwindet wieder. */
 function impErrText(e) {
-  var c = e && e.code, m = String((e && e.message) || e || ''), min = Math.round(KTAudio_LIM('maxSec') / 60);
+  var c = e && typeof e.code === 'string' ? e.code : '', m = String((e && e.message) || e || ''), min = Math.round(KTAudio_LIM('maxSec') / 60), vid = isVideoFile(S.file);
+  if (!c && e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) c = 'lesen';
   if (!c) {
     if (/allocation|out of memory|Array buffer|RangeError/i.test(m)) c = 'speicher';
     else if (/Konnte .* nicht laden|Laden im Hintergrund|Failed to fetch|NetworkError/i.test(m)) c = 'laden';
@@ -4020,8 +4028,8 @@ function impErrText(e) {
     else if (/Ton dieses Videos|decodeAudioData|Unable to decode|EncodingError/i.test(m)) c = 'tonUnlesbar';
   }
   var T = {
-    zuLang: ['Das Stück ist zu lang', 'Die App schafft Stücke bis ' + min + ' Minuten' + (e && e.sec ? ', dieses hat ' + Math.round(e.sec / 60) + ' Minuten' : '') + '. Kürze das Video in deiner Galerie und lade es dann neu.'],
-    zuGrossAnders: ['Die Datei ist zu groß', 'Bei diesem Dateiformat schafft die App höchstens ' + Math.round(KTAudio_LIM('maxOtherBytes') / 1e6) + ' MB. Videos im MP4-Format, wie sie das Handy aufnimmt, gehen in jeder Größe.'],
+    zuLang: ['Das Stück ist zu lang', 'Die App schafft Stücke bis ' + min + ' Minuten' + (e && e.sec ? ', dieses hat ' + (e.sec / 60).toFixed(1).replace('.', ',') + ' Minuten' : '') + '. ' + (vid ? 'Kürze das Video in deiner Galerie und lade es dann neu.' : 'Kürze die Aufnahme und lade sie dann neu.')],
+    zuGrossAnders: ['Die Datei ist zu groß', 'Diese Datei ist so gespeichert, dass die App sie nur bis ' + Math.round(KTAudio_LIM('maxOtherBytes') / 1e6) + ' MB lesen kann. Videos direkt aus der Handykamera gehen in jeder Größe.'],
     speicher: ['Zu wenig Arbeitsspeicher', 'Dem Handy ist beim Lesen der Speicher ausgegangen. Schließe andere Apps und versuche es nochmal. Hilft das nicht, kürze das Video.'],
     keinTon: ['Das Video hat keinen Ton', 'Die App erkennt die Noten am Klang. Wähle ein Video, in dem man das Klavier hört.'],
     zuKurz: ['Zu wenig Ton', 'Die Aufnahme ist kürzer als eine Sekunde. Wähle ein längeres Video.'],
@@ -4029,8 +4037,8 @@ function impErrText(e) {
     keinVideo: ['Das ist kein Video', 'Diese Datei ist ein Bild, Text oder Dokument. Wähle ein Video oder eine Tonaufnahme, zum Beispiel aus deiner Galerie.'],
     kaputt: ['Die Datei ist beschädigt', 'Das Video ist unvollständig oder kaputt. Lade es nochmal herunter oder nimm eine andere Datei.'],
     leer: ['Die Datei ist leer', 'Wähle eine andere Datei.'],
-    tonUnlesbar: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind MP4-Videos, wie sie das Handy aufnimmt.'],
-    andersTon: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind MP4-Videos, wie sie das Handy aufnimmt.'],
+    tonUnlesbar: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Vielleicht ist sie beschädigt. Am sichersten sind Videos direkt aus der Handykamera.'],
+    andersTon: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind Videos direkt aus der Handykamera.'],
     lesen: ['Datei nicht lesbar', 'Die Datei konnte nicht gelesen werden. Liegt sie nur in einer Cloud, lade sie erst aufs Handy und wähle sie dann nochmal.'],
     laden: ['Einmal Internet nötig', 'Für die erste Analyse lädt die App einmal die Tonerkennung. Verbinde dich mit dem Internet und versuche es nochmal. Danach geht es auch offline.'],
     ki: ['Tonerkennung gestört', 'Die Tonerkennung ist auf diesem Gerät gerade ausgestiegen. Schließe die App ganz, öffne sie neu und versuche es nochmal.'],
@@ -4047,24 +4055,29 @@ function busyFail(e) {
   $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
   /* nochmal versuchen nur, wenn es etwas bringen kann */
   $('busyretry').style.display = /^(zuLang|zuGrossAnders|keinTon|zuKurz|keinVideo|kaputt|leer|tonUnlesbar|andersTon)$/.test(x.code) ? 'none' : '';
-  bkHome(); $('busy').classList.add('bkfail');
-  BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : '') + '"><i></i>' + s + '</li>'; }).join(''));
-  /* neues Stück ohne gespeicherte Noten: nicht als kaputten Eintrag in der Bibliothek lassen */
-  var hasNotes = false; try { hasNotes = !!localStorage.getItem(S.key); } catch (er) {}
-  if (S.songId && !hasNotes) { libRemove(S.songId); BK.failId = S.songId; } else BK.failId = null;
+  bkHome(); $('busy').classList.add('bkfail'); if (BK.ld) BK.ld.stop();
+  BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'fail') + '"><i></i>' + s + '</li>'; }).join(''));
+  impMarkOff(); BK.later = null; S.raw = null;
+  /* neues Stück ohne gespeicherte Noten: nicht als kaputten Eintrag in der Bibliothek lassen. Stücke, die schon in der Bibliothek waren, bleiben. */
+  if (S.songId && S.isNew && !songHasNotes()) { libRemove(S.songId); BK.failId = S.songId; } else BK.failId = null;
+  setTimeout(awakeSync, 0);
 }
+function songHasNotes() { try { var d = JSON.parse(localStorage.getItem(S.key) || 'null'); return !!(d && d.n && d.n.length); } catch (e) { return false; } }
+function impMarkOff() { try { localStorage.removeItem('kt:importing'); } catch (e) {} }
 function busyLeave() {
   /* nach einem Fehler nicht in einer leeren Spielansicht landen */
-  busy(false); bpStop();
+  busy(false); bpStop(); S.raw = null;
   if (BK.failId || !S.notes.length) { S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true); showHome(); }
 }
-$('busyretry').onclick = function () { if (BK.failId && S.file) libAdd(S.file); analyze(); };
+$('busyretry').onclick = function () { if (BK.failId && S.file) { libAdd(S.file); S.isNew = true; } analyze(); };
 $('busyclose').onclick = busyLeave;
 $('busyother').onclick = function () { busyLeave(); setTimeout(function () { $('file2').click(); }, 50); };
 $('busycancel').onclick = function () {
   BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
-  busy(false); var id = S.songId, hasNotes = false; try { hasNotes = !!localStorage.getItem(S.key); } catch (e) {}
-  if (!hasNotes) libRemove(id); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
+  busy(false); impMarkOff(); BK.later = null; S.raw = null; S.scan = null; S.preset = null;
+  /* Stück hatte schon Noten (z. B. „Neu analysieren“): im Stück bleiben, alte Noten wieder laden */
+  if (songHasNotes() && loadSong()) { finishNotes(false); toast('Neu analysieren abgebrochen, die bisherigen Noten bleiben'); return; }
+  if (S.isNew) libRemove(S.songId); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
   showHome(); toast('Import abgebrochen');
 };
 /* ============ RESONANCE: weitere Einstellungen ============ */
@@ -4100,7 +4113,7 @@ try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', 
 applyRM(); applyNameStyle(); syncExtraUI();
 
 /* ============ RESONANCE: Startzustände ============ */
-var RESTORE = null;
+var RESTORE = null, IMPCRASH = false;
 function saveLast() {
   try {
     localStorage.setItem('kt:lastActive', String(Date.now()));
@@ -4110,11 +4123,14 @@ function saveLast() {
 }
 /* 12.12. (Import härten, Akku): Beim Verlassen der App liefen Video, Ton und Mikrofon weiter und der Bildschirm blieb an.
    Jetzt: anhalten, Mikrofon aus, Bildschirm darf wieder ausgehen. Zurück in der App tippt man selbst wieder auf Abspielen. */
-function bgPause() { try { if (!v.paused) v.pause(); if (M.on) micStop(); } catch (e) {} awakeSet(false); }
+function bgPause() { try { if (!v.paused) v.pause(); if (M.on) micStop(); if (P.active) pracStop(); } catch (e) {} awakeSet(false); }
 /* Bildschirm nur wach halten, solange gespielt wird oder das Mikrofon hört; nach 2 Minuten Pause darf er ausgehen */
 function awakeSync() {
   AWK = AWK || { on: null, t: 0 }; clearTimeout(AWK.t);
-  if (document.hidden || $('empty').style.display !== 'none') { awakeSet(false); return; }
+  if (document.hidden) { awakeSet(false); return; }
+  /* während eines Imports immer wach (sonst geht der Bildschirm bei langen Stücken aus und Android hält die Analyse an) */
+  if ($('busy').style.display === 'flex' && !$('busy').classList.contains('bkfail')) { awakeSet(true); return; }
+  if ($('empty').style.display !== 'none') { awakeSet(false); return; }
   if (!v.paused || M.on) { awakeSet(true); return; }
   AWK.t = setTimeout(function () { if (v.paused && !M.on) awakeSet(false); }, 120000);
 }
@@ -4162,6 +4178,15 @@ netCheck();
     hasData = libList().length > 0 || !!localStorage.getItem(SKEY) || !!localStorage.getItem('kt:days');
     onbSeen = !!localStorage.getItem('kt:onb') || hasData; if (onbSeen) localStorage.setItem('kt:onb', '1');
     lv = JSON.parse(localStorage.getItem('kt:lastView') || 'null');
+    /* 12.12.: Import wurde unterbrochen (Seite abgestürzt oder App beendet): nicht automatisch wieder öffnen, sonst droht eine Absturzschleife */
+    var imp = JSON.parse(localStorage.getItem('kt:importing') || 'null');
+    if (imp && imp.id) {
+      localStorage.removeItem('kt:importing');
+      var hasN = false; try { var dd = JSON.parse(localStorage.getItem('kt:song:v7:' + imp.id) || 'null'); hasN = !!(dd && dd.n && dd.n.length); } catch (e2) {}
+      if (lv && lv.id === imp.id) lv = null;
+      if (imp.neu && !hasN) { libSave(libList().filter(function (x) { return x.id !== imp.id; })); libPurge(imp.id); }
+      IMPCRASH = true;
+    }
   } catch (e) {}
   var warm = !!(window.KTSplash && KTSplash.warm);
   homeOn(true); homeView('home');
@@ -4169,7 +4194,8 @@ netCheck();
   var after = function () {
     if (hm) hm.style.visibility = '';
     if (!onbSeen) { if ($('onb').hidden) onbOpen(); return; }
-    if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
+    if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.'); }, 600);
+    else if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
     if (warm && lv && lv.id && Date.now() - lv.at < 30 * 60e3 && libList().some(function (x) { return x.id === lv.id; })) { RESTORE = { id: lv.id, t: lv.t || 0 }; libOpen(lv.id); }
   };
   if (window.KTSplash) KTSplash.done({
@@ -4197,10 +4223,8 @@ netCheck();
 window.ktBg = bgPause;
 /* Prüfhilfe für die Testskripte (wie window.__kt) */
 window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.on; }, libRemove: libRemove, saveSong: saveSong, showHome: showHome, play: play, analyze: analyze };
-if (/[?&]neustart=1/.test(location.search)) {
-  try { history.replaceState(null, '', location.pathname); } catch (e) {}
-  setTimeout(function () { toast('Die App wurde neu gestartet, weil dem Handy der Speicher ausging. Nimm am besten ein kürzeres Video.'); }, 2500);
-}
+/* Neustart nach Absturz der Seite: Adresse aufräumen; die Meldung kommt nur, wenn wirklich ein Import lief (Merkzeichen kt:importing) */
+if (/[?&]neustart=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
 window.__kt = { hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };

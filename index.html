@@ -1756,6 +1756,9 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 .seg button::after{content:'';position:absolute;inset:-4px -2px}
 #spdc2::after,#abc2::after{content:'';position:absolute;inset:-14px -3px}
 #secbar i::before{content:"";position:absolute;left:-1px;right:-1px;top:-9px;bottom:-8px}
+/* 12.12.: gescheiterter Schritt mit Fehlerzeichen statt leerem Kreis */
+.bksteps li.fail{color:#FFC2CB}.bksteps li.fail i{box-shadow:inset 0 0 0 2px rgba(255,96,120,.75);background:rgba(255,96,120,.12)}.bksteps li.fail i::after{content:'!';font-weight:800;font-size:13px;color:#FF8FA0}
+#busy.bkfail .box{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
