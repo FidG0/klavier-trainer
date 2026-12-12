@@ -6,7 +6,9 @@ var CORE = ['./', 'index.html', 'app.js', 'ktscene.js', 'ktfx.js', 'ktfxw.js', '
 var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm', '.mp3'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(V).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
+  /* 6.5.8: am Zwischenspeicher des Browsers vorbei laden (cache: 'reload'). Sonst kann der neue Offline-Speicher noch Dateien
+     der alten Version enthalten (GitHub Pages erlaubt 10 Minuten Zwischenspeicher), und offline liefe dann eine Mischung. */
+  e.waitUntil(caches.open(V).then(function (c) { return c.addAll(CORE.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {

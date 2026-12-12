@@ -679,6 +679,7 @@ input[type=range]{accent-color:var(--pri)}
 .greet{margin:6px 0 12px;font:600 21px/1.25 var(--sans);color:var(--tx);letter-spacing:-.1px}
 .offl{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:var(--r-b);background:rgba(255,211,106,.08);border:1px solid rgba(255,211,106,.22);color:#F4E2B4;font-size:13px}
 .offl svg{width:18px;height:18px;flex:0 0 auto;margin-top:1px}
+.offl[hidden]{display:none!important}   /* 6.5.8: display:flex oben hat das hidden-Attribut überstimmt, die Offline-Meldung stand deshalb immer da */
 #streak.pcard{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;padding:14px 16px;margin:0 0 14px;cursor:pointer;background:var(--glass)}
 .pcard .gring{width:58px;height:58px;grid-row:1/3}
 .gring .gb{fill:none;stroke:rgba(206,184,255,.14);stroke-width:5}
@@ -1819,7 +1820,7 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
     var real = n < NEED.length ? n / NEED.length * END[0] : done ? 1 : /Spielumgebung/.test(msg) ? 0.9 : /Musikbibliothek/.test(msg) ? 0.7 : 0.56;
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
     disp = shown < disp ? shown : Math.min(shown, disp + 0.08); shown = disp;   /* Runde 11: springt der Stand (letzte Datei da), läuft die Anzeige in etwa 0,6 s hoch und hakt jeden Schritt sichtbar ab */
-    d.getElementById('spmsg').textContent = (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (navigator.onLine === false ? ' (offline)' : '');   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
+    d.getElementById('spmsg').textContent = (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (window.ktNetOff === true ? ' (offline)' : '');   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
     pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
@@ -1830,7 +1831,10 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
   function fail(text) {
     if (done || failed) return; failed = true; clearTimeout(showT); if (loader) loader.stop();
     d.getElementById('spload').hidden = true; d.getElementById('sperr').hidden = false;
-    d.getElementById('sperrmsg').textContent = (navigator.onLine === false ? 'Du bist offline und ein Teil der App fehlt noch im Speicher. ' : '') + 'Deine Stücke und Einstellungen sind sicher gespeichert. ' + (text ? '(' + text + ')' : '');
+    var em = d.getElementById('sperrmsg'), base = 'Deine Stücke und Einstellungen sind sicher gespeichert. ' + (text ? '(' + text + ')' : '');
+    em.textContent = base;
+    /* 6.5.8: „offline“ nur nach echtem Abruftest, navigator.onLine meldet in der Android-WebView mit VPN fälschlich offline */
+    try { fetch('manifest.webmanifest?net=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).catch(function () { em.textContent = 'Du bist offline und ein Teil der App fehlt noch im Speicher. ' + base; }); } catch (e) {}
     d.getElementById('spretry').onclick = function () { location.reload(); };
     d.getElementById('spcopy').onclick = function () { try { navigator.clipboard.writeText('Klavier Trainer Startfehler: ' + text + '\n' + navigator.userAgent); this.textContent = 'Kopiert'; } catch (e) {} };
   }
