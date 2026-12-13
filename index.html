@@ -1968,7 +1968,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     /* App ist bereit: Enthüllung zu Ende spielen lassen, dann zum Ziel (Kopfzeile der Startseite oder Einführung) */
     done: function (opt) {
       if (done || failed) return; done = true; if (warm) clearTimeout(showT); clearTimeout(guard); 
-      var spn = sp.querySelector('.sp-notes'); if (spn) spn.classList.add('fin');   /* Runde 16 (Prüfer r21: Ladenoten im ersten Übergangsbild über „Willkommen“): Noten verklingen schon, solange die volle Ladeliste stehen bleibt */
+      var spn = sp.querySelector('.sp-notes');   /* 13.12.: „fin“ kam hier sofort, weil die App meist schon beim Laden fertig ist: die Ladenoten waren dann nie zu sehen. Jetzt erst kurz vor dem Übergang (unten). */   /* Runde 16 (Prüfer r21: Ladenoten im ersten Übergangsbild über „Willkommen“): Noten verklingen schon, solange die volle Ladeliste stehen bleibt */
 
       window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
       opt = opt || {};
@@ -1976,6 +1976,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
       if (shownAt && !RM) wait = Math.max(wait, (1 - disp) / 0.08 * 90 + 450);   /* Ladeliste erst zu Ende abhaken lassen */   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
       var skip = function () { wait = 0; };
       sp.addEventListener('pointerdown', skip, { once: true });
+      setTimeout(function () { if (spn) spn.classList.add('fin'); }, Math.max(0, wait - 320));
       setTimeout(function () { exit(opt); }, wait);
     }
   };
