@@ -42,9 +42,9 @@ class Abo {
 
     private final BillingClient client;
     private final Melder melder;
-    private ProductDetails details;
-    private boolean bereit = false, aktiv = false, verbinde = false;
-    private String fehler = null;
+    /* volatile: die Web-App liest den Stand über die Brücke aus einem eigenen Strang, geschrieben wird auf dem Hauptstrang */
+    private volatile ProductDetails details;
+    private volatile boolean bereit = false, aktiv = false, verbinde = false;
 
     Abo(Context ctx, Melder melder) {
         this.melder = melder;
@@ -64,7 +64,7 @@ class Abo {
             public void onBillingSetupFinished(BillingResult r) {
                 verbinde = false;
                 if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) laden();
-                else { fehler = r.getResponseCode() == BillingClient.BillingResponseCode.BILLING_UNAVAILABLE ? "Google Play ist auf diesem Gerät nicht verfügbar" : null; melden(); }
+                else melden(r.getResponseCode() == BillingClient.BillingResponseCode.BILLING_UNAVAILABLE ? "Google Play ist auf diesem Gerät nicht verfügbar" : null);
             }
 
             @Override
@@ -92,20 +92,19 @@ class Abo {
     void pruefen() {
         if (!client.isReady()) { start(); return; }
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(), (r, list) -> {
-            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { melden(); return; }
+            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { melden(null); return; }
             boolean a = false;
             if (list != null) for (Purchase p : list) a |= verarbeiten(p);
-            aktiv = a; bereit = true; melden();
+            aktiv = a; bereit = true; melden(null);
         });
     }
 
     void kaufen(Activity act, String plan) {
         if (!client.isReady() || details == null) {
-            fehler = "Google Play antwortet gerade nicht. Versuch es gleich nochmal.";
-            melden(); fehler = null; start(); return;
+            melden("Google Play antwortet gerade nicht. Versuch es gleich nochmal."); start(); return;
         }
         String token = angebot(plan);
-        if (token == null) { fehler = "Dieses Abo gibt es gerade nicht."; melden(); fehler = null; return; }
+        if (token == null) { melden("Dieses Abo gibt es gerade nicht."); return; }
         BillingFlowParams f = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(Collections.singletonList(BillingFlowParams.ProductDetailsParams.newBuilder()
                         .setProductDetails(details).setOfferToken(token).build()))
@@ -113,14 +112,18 @@ class Abo {
         client.launchBillingFlow(act, f);
     }
 
-    /* Angebot zum Basis-Abo: wenn der Nutzer den Gratis-Test noch bekommen darf, liefert Google das Angebot mit, sonst nur das Basis-Abo */
+    /* Angebot zum Basis-Abo: nur das Gratis-Test-Angebot "probe7" (Google liefert es nur, solange der Nutzer es noch bekommen darf), sonst das Basis-Abo.
+       Andere Angebote (später z. B. Rückgewinnung) werden hier bewusst nicht gewählt. */
+    static final String PROBE = "probe7";
+
     private String angebot(String plan) {
         List<ProductDetails.SubscriptionOfferDetails> o = details.getSubscriptionOfferDetails();
         if (o == null) return null;
         String basis = null, mitTest = null;
         for (ProductDetails.SubscriptionOfferDetails d : o) {
             if (!plan.equals(d.getBasePlanId())) continue;
-            if (d.getOfferId() == null) basis = d.getOfferToken(); else if (mitTest == null) mitTest = d.getOfferToken();
+            if (d.getOfferId() == null) basis = d.getOfferToken();
+            else if (PROBE.equals(d.getOfferId())) mitTest = d.getOfferToken();
         }
         return mitTest != null ? mitTest : basis;
     }
@@ -130,12 +133,11 @@ class Abo {
         if (c == BillingClient.BillingResponseCode.OK && list != null) {
             boolean a = aktiv;
             for (Purchase p : list) a |= verarbeiten(p);
-            aktiv = a; bereit = true; melden();
-        } else if (c == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            pruefen();
+            aktiv = a; bereit = true; melden(null);
+        } else if (c == BillingClient.BillingResponseCode.OK || c == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+            pruefen();   /* OK ohne Liste oder schon gekauft: Stand bei Google nachfragen */
         } else if (c != BillingClient.BillingResponseCode.USER_CANCELED) {
-            fehler = "Der Kauf hat nicht geklappt. Es wurde nichts abgebucht.";
-            melden(); fehler = null;
+            melden("Der Kauf hat nicht geklappt. Es wurde nichts abgebucht.");
         }
     }
 
@@ -150,7 +152,9 @@ class Abo {
     }
 
     /* Stand für die Web-App als JSON: bereit, aktiv, Preise aus Google Play (in der Landeswährung des Nutzers), Testtage, Fehlertext */
-    String status() {
+    String status() { return status(null); }
+
+    private String status(String fehler) {
         JSONObject j = new JSONObject();
         try {
             j.put("bereit", bereit);
@@ -164,7 +168,7 @@ class Abo {
                     if (d.getOfferId() == null) {
                         if ("monat".equals(d.getBasePlanId())) j.put("preisMonat", letzte.getFormattedPrice());
                         if ("jahr".equals(d.getBasePlanId())) j.put("preisJahr", letzte.getFormattedPrice());
-                    } else if ("jahr".equals(d.getBasePlanId()) && ph.get(0).getPriceAmountMicros() == 0) {
+                    } else if ("jahr".equals(d.getBasePlanId()) && PROBE.equals(d.getOfferId()) && ph.get(0).getPriceAmountMicros() == 0) {
                         probe = 7;
                     }
                 }
@@ -175,5 +179,6 @@ class Abo {
         return j.toString();
     }
 
-    private void melden() { if (melder != null) melder.neu(status()); }
+    /* Fehlertext geht nur mit dieser einen Meldung mit, er bleibt nicht am Stand hängen */
+    private void melden(String fehler) { if (melder != null) melder.neu(status(fehler)); }
 }

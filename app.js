@@ -14,8 +14,22 @@ var HL = { pr: null, y: 0, force: null };
 function hlBand() {
   var F = HL.force, want = 0, h = cv.parentNode.clientHeight || 0;
   if (F) { want = F.band ? 0.4 : 0; HL.pr = F.pr; }
-  else { HL.pr = null; if (S.set.stage3d && !ST3.fail && window.KTStage3D && ST3.ok && !document.body.classList.contains('recfull')) want = 0.4; }
+  else {
+    HL.pr = null;
+    /* nicht beim Üben einer Hand mit „Andere Hand schwach zeigen“: diese Noten zeichnet die 2D-Ebene bis ganz oben (Prüfer 13.12.) */
+    if (S.set.stage3d && !ST3.fail && window.KTStage3D && ST3.ok && !document.body.classList.contains('recfull') && !(S.set.ghost && S.focus !== 'B')) {
+      /* Hochformat 40 %, sonst 25 % (Querformat: Fingerspitzen reichten bis 32 %). Dazu Abstand nach der letzten Lage der Tasten (gemessen: Hände reichen höchstens 1,3 Tastenbreiten über die Tasten),
+         in 5-%-Stufen, damit die Ebene beim Zoomen nicht ständig neu angelegt wird. */
+      var base = h > (cv.parentNode.clientWidth || 1) * 1.15 ? 0.4 : 0.25;
+      want = ST3.kt && ST3.kw ? Math.max(0, Math.min(base, Math.floor((ST3.kt - 2 * ST3.kw - 12) / h * 20) / 20)) : base;
+    }
+  }
   var y = want && h > 0 ? Math.round(h * want) : 0;
+  if (y) {   /* Ebene auf ganzen Geräte-Pixeln beginnen lassen, sonst wird die Hand beim Zusammensetzen minimal weich (Querformat-Vergleich 13.12.) */
+    var dp = Math.min(window.devicePixelRatio || 1, HL.pr || 3), bst = y, bd = 1;
+    for (var yy = y; yy >= Math.max(0, y - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; bst = yy; } if (fr < 0.02) break; }
+    y = bst;
+  }
   if (y !== HL.y || (y && HL.h !== h)) { HL.y = y; HL.h = h; cv.style.top = y ? y + 'px' : ''; cv.style.height = y ? (h - y) + 'px' : ''; }
   if (!y && FUGE.el && FUGE.k) { FUGE.el.style.display = 'none'; FUGE.k = ''; }
 }
@@ -1201,6 +1215,7 @@ function frame(dt) {
   var G3 = S.set.stage3d && !document.body.classList.contains('recfull') && st3Ready();
   ST3.on = !!G3; ST3.cx = CX; ST3.kt = keyTop; ST3.kw = kw;
   if (G3) { KTStage3D.begin(); st3Level(dt); } else st3Hide();
+  if (!G3 && HL.y && !HL.force) { HL.y = 0; cv.style.top = ''; cv.style.height = ''; dirty(); }   /* Bühne fiel eben aus: ab dem nächsten Bild volle Höhe */
 
   /* Hintergrund */
   if (!G3) {

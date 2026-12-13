@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() { goBack(); }   /* nur noch Android 8 bis 12 */
 
     private void goBack() {
-        if (web == null || offlineShown) { moveTaskToBack(true); return; }
+        if (web == null || offlineShown) { finish(); return; }   /* Offline-Seite: App schließen, beim nächsten Öffnen lädt sie neu */
         web.evaluateJavascript("(function(){try{return window.ktBack&&window.ktBack()?1:0}catch(e){return 0}})()", value -> {
             if (!"1".equals(value)) moveTaskToBack(true);
         });
