@@ -1643,7 +1643,7 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 610 - HA[1]
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 /* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
 var FADE = [-0.1, 0.75];
-var HSTY = { s: 1.28, y0: 1.15, deep: 1, a0: -0.22, rest: [-0.48, -0.15, 0, 0.08, 0.04], yL: 0 };   /* 6.5.0 Runde 5: Hände tiefer, Finger auf den Tasten wie im Video, linke Hand nicht mehr weiter vorn (Prüfer: Fingerkuppe auf der Hinterkante), Daumen etwas näher */   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */   /* Runde 46 (Prüfer r52: Gelenk bis Mittelfingerspitze 82 pt = 5,3 Weißtasten, Spezifikation 8.1 nach Bild 6,3, Prompt 7 bis 8): Hand gut 10 % größer, etwa 5,9 Weißtasten; ganz auf 6,3 nicht, weil Runde 3 bei 1,29 "zu groß" hieß */
+var HSTY = { s: 1.28, y0: 1.15, deep: 1, a0: -0.22, rest: [-0.36, -0.06, 0, 0.02, -0.02], yL: 0 };   /* Paket C 13.12.: Ruhehaltung enger (vorher [-0.48, -0.15, 0, 0.08, 0.04]); blind mit Für Elise und Präludium 58/58 gegen 53/52 („kompakter, Daumen im Soll“), alle gedrückten Finger weiter auf ihrer Taste */   /* 6.5.0 Runde 5: Hände tiefer, Finger auf den Tasten wie im Video, linke Hand nicht mehr weiter vorn (Prüfer: Fingerkuppe auf der Hinterkante), Daumen etwas näher */   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */   /* Runde 46 (Prüfer r52: Gelenk bis Mittelfingerspitze 82 pt = 5,3 Weißtasten, Spezifikation 8.1 nach Bild 6,3, Prompt 7 bis 8): Hand gut 10 % größer, etwa 5,9 Weißtasten; ganz auf 6,3 nicht, weil Runde 3 bei 1,29 "zu groß" hieß */
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -2360,7 +2360,23 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var kf = fgS[ki]; if (kf.pr < 0.05) continue;
     var km = HAND.mcp[ki]; tint.push([((km[0] + Math.sin(kf.th) * kf.ln) * kw - ox) * kxs, (-(km[1] + Math.cos(kf.th) * kf.ln) * kw - oy) * kxs, kw * 2.2 * kxs, kf.pr]);
   }
-  var im = handImage(h, hk, sc, pose, RO, tint, col, fgS);
+  /* Paket C (12.12.): Hand auf der Grafikkarte (kthandgl.js): aus ihren Teilen im Grafikchip zusammengesetzt, mit echtem Licht, in einem Durchgang.
+     Ohne WebGL2 oder mit ?gl=0 bleibt die gezeichnete Hand (Seite oder Rechenstrang) wie bisher */
+  var useGL = S.set.handGL !== false && !/[?&]gl=0/.test(location.search) && window.KTHandGL && KTHandGL.ok();
+  var im, glq = null;
+  if (useGL) {
+    var org = [HA[0] + HBOX.x0, HA[1] + HBOX.y0], tintP = tint.map(function (q) { return [q[0] / sc + org[0], q[1] / sc + org[1], q[2] / sc, q[3]]; });
+    glq = { pose: pose, O: Object.assign({}, RO, { wt: Math.max(RO.wt || 0, 0.36), wty: 290 }), W0: h.cA.width, H0: h.cA.height, sc: sc, org: org, tint: tintP, ppt: 1 / U, wt0: RO.wt || 0 };
+    var pkg = hk + '|' + h.palK + '|' + S.set.skin; if (h.glPalK !== pkg) { h.glPalK = pkg; h.glPal = KTHand.palRef(RO.pal, col, true, SKINS[S.set.skin] || SKINS.warm); } glq.pal = h.glPal;
+    glq.geo = KTHand.geomRef(pose, glq.O);
+    im = { a: h.cA, b: h.cB, t: null, sc: sc, fg: fgS, gl: true };
+    var gA = hands.L && hands.L.ghost, gB = hands.R && hands.R.ghost;
+    if (S.set.ghostH !== false && ((gA && gA.a > 0.02) || (gB && gB.a > 0.02))) {   /* die Geisterhand braucht die Handform als Maske */
+      glq.mask = true; var rm = KTHandGL.render(glq); glq.mask = false;
+      var xb = h.xB; xb.setTransform(1, 0, 0, 1, 0, 0); xb.globalCompositeOperation = 'source-over'; xb.clearRect(0, 0, h.cB.width, h.cB.height);
+      if (rm) xb.drawImage(rm.cv, rm.sx, rm.sy, rm.sw, rm.sh, rm.bx, rm.by, rm.sw, rm.sh);
+    }
+  } else im = handImage(h, hk, sc, pose, RO, tint, col, fgS);
   if (pT0) pT1 = performance.now();
   var cw = im.a.width / im.sc * U, ch = im.a.height / im.sc * U, gs = sc / im.sc, hb = im.b, hfg = im.fg;
   h.imB = hb; h.imSc = im.sc;
@@ -2415,7 +2431,11 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     cx.fillStyle = rg2; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
     cx.globalCompositeOperation = 'source-over';
   }
-  cx.drawImage(im.a, ox, oy, cw, ch);
+  if (im.gl) {
+    var gt0 = PERF.test ? performance.now() : 0, rg = KTHandGL.render(glq), gk = U / sc;
+    if (rg) cx.drawImage(rg.cv, rg.sx, rg.sy, rg.sw, rg.sh, ox + rg.bx * gk, oy + rg.by * gk, rg.sw * gk, rg.sh * gk);
+    if (gt0) PERF.test.gl = (PERF.test.gl || 0) + performance.now() - gt0;
+  } else cx.drawImage(im.a, ox, oy, cw, ch);
   /* Runde 45 (Prüfer r51: Tastenlicht auf den Händen nicht nachweisbar, Daumen über klingender blauer Taste #DCB19B wie vorher; es war nur in der 3D-Hand eingebaut, Standard ist diese gezeichnete Hand; Referenz Thema 4 und 6, Vorbildvideo): Finger auf einer klingenden Taste nehmen deren Farbe an, zur Handfläche auslaufend */
   /* 6.5.1: die Lichtflecken entstehen zusammen mit dem Handbild (KTHand.tint), hier werden sie nur noch eingesetzt */
   if (im.t) {
