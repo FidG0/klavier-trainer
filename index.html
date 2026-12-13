@@ -2223,6 +2223,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   <div class="sgrp">
     <div class="set col"><label for="sWidth">Tastatur<small>Zoomt automatisch auf die gerade gebrauchten Tasten</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
     <div class="set"><label>Kamerabewegung<small>Aus: die Ansicht bleibt beim ganzen Stück stehen</small></label><button class="sw on" id="tCam" aria-label="Kamerabewegung"></button></div>
+    <div class="set"><label>Kamera-Zoom bei schnellen Stellen<small>Bei schnellen, engen Stellen fährt die Kamera näher an die Tasten, wie in Klavier-Videos</small></label><button class="sw on" id="tCZoom" aria-label="Kamera-Zoom bei schnellen Stellen"></button></div>
     <div class="set"><label>Geteilte Klaviatur<small>Weit auseinander liegende Hände bekommen je einen eigenen Ausschnitt</small></label><button class="sw on" id="tSplit" aria-label="Geteilte Klaviatur"></button></div>
     <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
     <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="ref">Wie auf den Bildern</option><option value="photo">Gezeichnete Hand (fein)</option><option value="crystal">Kristall (leuchtend)</option></select></div>
@@ -2231,6 +2232,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost" aria-label="Andere Hand schwach zeigen"></button></div>
     <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames" aria-label="Notennamen"></button></div>
     <div class="set col"><label for="sNameStyle">Schreibweise der Notennamen</label><select id="sNameStyle"><option value="de">Deutsch (C D E F G A H)</option><option value="en">Englisch (C D E F G A B)</option></select></div>
+    <div class="set"><label>Oktavzahlen auf den C-Tasten<small>C3, C4, C5 klein auf jeder C-Taste, damit man die Lage sofort findet</small></label><button class="sw on" id="tOctN" aria-label="Oktavzahlen auf den C-Tasten"></button></div>
     <div class="set col"><label for="sTheme">Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
     <div class="thprev" id="thprev" aria-hidden="true"></div>
     <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
@@ -2249,6 +2251,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div class="set"><label>Lichtschleier</label><button class="sw on" id="tVeil" aria-label="Lichtschleier"></button></div>
     <div class="set"><label>Spiegelungen</label><button class="sw on" id="tRefl" aria-label="Spiegelungen"></button></div>
     <div class="set"><label>Hintergrundbewegung</label><button class="sw on" id="tBgMove" aria-label="Hintergrundbewegung"></button></div>
+    <div class="set"><label>Sternenhimmel<small>Funkelnde Sterne und schwebende Lichtteilchen im Hintergrund, passend zum Thema</small></label><button class="sw on" id="tStars" aria-label="Sternenhimmel"></button></div>
     <div class="set col"><label for="sRM">Reduzierte Bewegung<small>Weniger Bewegung in der Oberfläche und auf der Bühne</small></label><select id="sRM"><option value="auto">Wie im System eingestellt</option><option value="on">An</option><option value="off">Aus</option></select></div>
     <div class="set col dev"><label for="sLook">Aussehen der einfachen Ansicht</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
   </div>

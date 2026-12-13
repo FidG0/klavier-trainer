@@ -1076,7 +1076,7 @@ function autoView(t) {
   if (Math.abs(t - AV.t) > 1.5) { AV.s = null; AV.a = {}; AV.b = {}; AV.split = false; AV.off = null; }
   AV.t = t;
   if (hi < 0) {
-    if (AV.split) return { split: true, a: { s: AV.a.s, w: AV.a.w }, b: { s: AV.b.s, w: AV.b.w } };
+    if (AV.split) { AV.zb = 0; return { split: true, a: { s: AV.a.s, w: AV.a.w }, b: { s: AV.b.s, w: AV.b.w } }; }
     if (AV.s != null) return { s: AV.s, w: AV.w };
     lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW);
   }
@@ -1103,7 +1103,7 @@ function autoView(t) {
     /* am Rand der Tastatur: dort nicht weiter verbreitern (dann ist die Hälfte eben etwas schmaler) */
     if (oa.s < 0) { oa.w += oa.s; oa.s = 0; } if (ob.s + ob.w > TW) ob.w = TW - ob.s;
     if (oa.s + oa.w > ob.s - 1) { var cut = (oa.s + oa.w - ob.s + 1) / 2; oa.w -= cut; ob.s += cut; ob.w -= cut; }
-    if (oa.w >= 6 && ob.w >= 6) return { split: true, a: oa, b: ob };
+    if (oa.w >= 6 && ob.w >= 6) { AV.zb = 0; AV.zw = null; return { split: true, a: oa, b: ob }; }
     AV.split = false; AV.s = null;
   }
   /* Schlussakkord: die Kamera geht langsam heraus, bis das ganze Stück auf die Bühne passt */
@@ -1111,10 +1111,35 @@ function autoView(t) {
   var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink };
   fitSeg(st, lo, hi, minW, maxW, t);
   AV.s = st.s; AV.w = st.w; AV.shrink = st.shrink;
-  return { s: AV.s, w: AV.w };
+  return czoom(t, lo, hi, fixW, one);
+}
+/* 13.12. (Marvin: „exakt auf das Niveau der Referenzen und der Videos“; Piano-Tutorial-Video zoomt bei schnellen Stellen näher an die Tasten):
+   Kamera-Zoom als Linse über der ruhigen Grundkamera. Nur im Hochformat auf der neuen Bühne (fixW) und ungeteilt. Liegen die nächsten Töne eng beieinander
+   und kommen schnell (ab etwa 3 Anschlägen je Sekunde, voll ab 5,5), fährt die Kamera bis auf 70 % der Breite heran (27 auf 19 Tasten), sonst wieder heraus.
+   Heran langsam (etwa 1,2 s), heraus schneller (etwa 0,45 s), damit kein Ton am Rand abgeschnitten wird. Die Tastenhöhe bleibt dabei stehen (kwK in frame),
+   so bleibt die Trefferlinie ruhig und die Hand-Ebene muss nicht neu angelegt werden. Schalter „Kamera-Zoom bei schnellen Stellen“, aus = wie vorher. */
+var CZ = { min: 0.7, r0: 3, r1: 5.5, tin: 1.2, tout: 0.45 };
+function czoom(t, lo, hi, fixW, one) {
+  var base = { s: AV.s, w: AV.w };
+  if (!fixW || S.set.czoom === false || !(AV.w > 0)) { AV.zb = 0; AV.zw = null; return base; }
+  var Nn = S.vnotes, cnt = 0;
+  for (var q = lowerBound(Nn, t - 0.25); q < Nn.length && Nn[q].s <= t + 1.75; q++) { if (one && Nn[q].h && Nn[q].h !== S.focus) continue; cnt++; }
+  var rate = cnt / 2, z = clamp((rate - CZ.r0) / (CZ.r1 - CZ.r0), 0, 1); z = z * z * (3 - 2 * z);
+  var need = hi - lo + 3.2, wT = Math.min(AV.w, Math.max(need, AV.w - (AV.w - Math.round(fixW * CZ.min)) * z));
+  if (AV.zwT == null || Math.abs(wT - AV.zwT) >= 1.5 || wT > AV.zwT) AV.zwT = wT;   /* kleine Schwankungen nicht nachfahren, Herausfahren sofort */
+  var dtz = clamp(t - (AV.zt == null ? t : AV.zt), 0, 0.1); AV.zt = t;
+  if (AV.zw == null) AV.zw = AV.w;
+  var tc = AV.zwT < AV.zw ? CZ.tin : CZ.tout; AV.zw += (AV.zwT - AV.zw) * (1 - Math.exp(-dtz / tc));
+  AV.zw = Math.max(AV.zw, Math.min(AV.w, need - 1.2));   /* nie so eng, dass ein kommender Ton draußen liegt */
+  AV.zb = AV.w;
+  if (AV.zw >= AV.w - 0.02) return base;
+  var w = AV.zw, c = (lo + hi) / 2, s = clamp(c - w / 2, base.s, base.s + base.w - w);
+  if (lo < s + 0.6) s = lo - 0.6; if (hi > s + w - 0.6) s = hi + 0.6 - w;
+  return { s: clamp(s, 0, TW - w), w: w };
 }
 function viewTarget(t) {
   var m = S.set.width;
+  if (m !== 'auto' || S.set.cam === false) AV.zb = 0;
   if (m === 'all') return { s: 0, w: TW };
   if (m === 'auto' && S.set.cam === false) m = 'piece';
   if (m === 'piece' || (m === 'auto' && !S.vnotes.length)) {
@@ -1230,9 +1255,10 @@ function frame(dt) {
     if (u0 >= vis.b.s - 0.3 && u0 < vis.b.s + vis.b.w + 1.2) return vis.a.w * kw + GAP + (u0 + du - vis.b.s) * kw;
     return -1e5;
   }
+  var kwK = AV.zb > 0 && !vis.split ? Math.min(kw, (W - GAP) / Math.max(nW, AV.zb)) : kw;   /* 13.12. Kamera-Zoom: Tastenhöhe nach der Grundkamera, die Trefferlinie bleibt ruhig */
   var handsOn = S.set.hands;
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail;
-  var keyH = clamp(kw * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  var keyH = clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
@@ -1499,6 +1525,19 @@ function frame(dt) {
       var kx3 = X(m); if (kx3 + kw < 0 || kx3 > W) continue;
       var pr3 = pa[m] || 0; KTStage3D.key(kx3 + 0.7, keyTop + pr3 * 2.4, kw - 1.4, keyH - pr3 * 2.4, false, pr3, COLS[padHand[m] || 'R'].rgb, clamp(1 - (nowS - (flashT[m] || -9)) / 0.3, 0, 1), glowA[m] || 0);
     }
+    /* 13.12. (Marvin: Niveau der Videos; Piano-Tutorial zeigt C3, C4, C5 klein unten auf den C-Tasten, auch unter den Händen):
+       Oktavzahl auf jeder C-Taste der neuen Bühne. Die gezeichneten Hände liegen in der Ebene darüber und sind durchscheinend, die Zahl schimmert durch.
+       Nicht bei 3D-Händen in der Bühne (dort lägen die Zahlen über den Fingern). Schalter „Oktavzahlen auf den C-Tasten“. */
+    if (S.set.octn !== false && kw >= 9 && !(handsOn && S.set.handStyle !== 'ref' && S.set.hand3d !== false)) {
+      var ofs = clamp(kw * 0.54, 6.5, 13), oyb = keyBot - Math.max(3, kw * 0.3);
+      for (m = FIRST; m <= LAST; m += 1) {
+        if (m % 12 !== 0) continue;
+        var ox = X(m); if (ox + kw < 0 || ox > W) continue;
+        var oc3 = Math.floor(m / 12) - 1; if (oc3 < 0 || oc3 > 8) continue;
+        var opr = Math.max(pa[m] || 0, glowA[m] || 0), ocl = opr > 0.3 ? [255, 255, 255] : [44, 40, 58];
+        KTStage3D.label(12 + oc3, ox + kw / 2, oyb + (pa[m] || 0) * 2.4, ofs, ocl, 0.95, opr > 0.3 ? mixc(COLS[padHand[m] || 'R'].rgb, [30, 10, 20], 0.7) : [255, 252, 246]);   /* auf leuchtender Taste weiß mit dunkler Kontur, sonst dunkelgrau */
+      }
+    }
     for (m = FIRST; m <= LAST; m++) {
       if (!isBlack[m]) continue;
       var bx3 = X(m), bw3 = Wd(m); if (bx3 + bw3 < 0 || bx3 > W) continue;
@@ -1601,6 +1640,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
+    P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
       P3.bgTop = mixc(THM.bg, BLACK, 0.45); P3.bgBot = mixc(THM.bg, THM.ui, 0.1); P3.ui = THM.ui; P3.mid = mixc(THM.ui, THM.sp || WHITE, 0.4);
@@ -1631,6 +1671,18 @@ function frame(dt) {
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
   var _p1 = performance.now();
   if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  /* 13.12. Oktavzahlen auch durch die Hände lesbar (Blindprüfer: C4 und C5 unter den durchscheinenden Händen nur zu etwa 20 % zu sehen; im Piano-Tutorial deutlich):
+     dieselbe Zahl noch einmal schwach über der Hand-Ebene. Wo keine Hand liegt, deckt sie sich mit der Zahl auf der Taste. */
+  if (G3 && handsOn && S.set.octn !== false && kw >= 9 && S.set.handStyle === 'ref') {
+    var ofs2 = clamp(kw * 0.54, 6.5, 13), oyb2 = keyBot - Math.max(3, kw * 0.3);
+    cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = '600 ' + ofs2.toFixed(2) + 'px Outfit, Schibsted, system-ui'; cx.globalAlpha = 0.42;
+    for (var om = 24; om <= 108; om += 12) {
+      var ox2 = X(om); if (ox2 + kw < 0 || ox2 > W) continue;
+      var lit2 = Math.max(pa[om] || 0, glowA[om] || 0) > 0.3;
+      cx.fillStyle = lit2 ? '#FFFFFF' : 'rgb(44,40,58)'; cx.fillText('C' + (Math.floor(om / 12) - 1), ox2 + kw / 2, oyb2 + (pa[om] || 0) * 2.4);
+    }
+    cx.restore();
+  }
   if (G3) KTStage3D.end(ST3.P);   /* erst jetzt: die 3D-Hände sind gesetzt */
   else if (S.set.fing) {
     Object.keys(active).forEach(function (p) {
@@ -4429,6 +4481,13 @@ function syncExtraUI() {
 [['tCam', 'cam'], ['tSplit', 'split'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb'], ['tHThru', 'hthru']].forEach(function (p) {
   $(p[0]).onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncExtraUI(); if (p[1] === 'cam' || p[1] === 'split') { AV.s = null; AV.split = false; } dirty(); };
 });
+/* 13.12. Bühne auf Video-Niveau: Schalter für Kamera-Zoom, Oktavzahlen und Sternenhimmel (Standard an, aus = wie 6.6.3) */
+function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars']].forEach(function (p) { var el = $(p[0]); if (el) el.classList.toggle('on', S.set[p[1]] !== false); }); }
+[['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars']].forEach(function (p) {
+  var el = $(p[0]); if (!el) return;
+  el.onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncStageUI(); if (p[1] === 'czoom') { AV.zw = null; AV.zwT = null; } dirty(); };
+});
+syncStageUI();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
 $('sNameStyle').onchange = function () { S.set.nameStyle = this.value; saveSettings(); applyNameStyle(); renderTimelineLayer(); dirty(); };
 $('sMode').onchange = function () { PS.mode = this.value; savePS(); };

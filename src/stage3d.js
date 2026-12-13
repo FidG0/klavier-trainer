@@ -19,6 +19,8 @@ const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
 const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
 const SCENES = { klassik: 0, mondnacht: 1, glut: 2, teich: 3, kristall: 4 };
+/* 13.12. Sternenhimmel je Thema: Sterne, Lichtteilchen, Nebelband, Sternfarbe. Glut hat Feuerhimmel: kaum Sterne, die Teilchen steigen als Glut */
+const STARS = { klassik: [1.0, 0.9, 1.0, [0.72, 0.8, 1.0]], mondnacht: [0.55, 0.8, 0.0, [0.8, 0.86, 1.0]], glut: [0.12, 0.9, 0.0, [1.0, 0.8, 0.6]], teich: [0.35, 0.7, 0.0, [0.8, 1.0, 0.9]], kristall: [0.7, 0.85, 0.0, [0.86, 0.76, 1.0]] };
 /* Runde 59 (Koordinator nach Prüfer 58: Glut im Lauf diesig, zwischen den Noten L 55 gegen Referenz Thema 3 35, Band 0 bis 40 pt satt-hell 18,2 gegen 11,5 %, 10 pt über der Linie 76 gegen 41; Standbilder passen; eigene Ebenenprüfung mit angehaltener Bildschleife im laufenden Spiel, 6 Zeitpunkte: ohne Leuchten (Bloom) Band L 73 auf 54, zwischen den Noten 47 auf 39, 10 pt 53 auf 34; ohne Funken 73 auf 59, aber ohne Leuchten und Funken nur 52, also kommt der Dunst fast ganz aus dem Leuchten der Funken und Noten; Flammen, Rauch, Staub, Säulen, Stern, Bogen und Tasten ändern zwischen den Noten höchstens 2): in Glut tragen die breiten Leuchtstufen (ab etwa einer Notenbreite seitlich) deutlich weniger, die engen bleiben, so klebt der Schein an Note und Funke */
 const BF_STD = [1.0, 0.85, 0.5, 0.18, 0.06], BF_GLUT = [1.0, 0.75, 0.2, 0.04, 0.0];
 
@@ -926,7 +928,7 @@ const FRAG_SHADE = `varying vec2 vP; varying vec2 vS; void main(){ float a = 0.2
 
 /* ---------- Trefferlinie: flackert leicht, wird bei jedem Ton hell, eine Lichtwelle läuft nach beiden Seiten ---------- */
 const FRAG_LINE = `
-uniform float uTime, uFz, uGlowH, uFx, uSweep, uScene; uniform vec3 uUi, uMid, uLc, uRc;
+uniform float uNoFl; uniform float uTime, uFz, uGlowH, uFx, uSweep, uScene; uniform vec3 uUi, uMid, uLc, uRc;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN;
 varying vec2 vP; varying vec2 vS;
 ${NOISE}
@@ -943,7 +945,7 @@ void main(){
     fl = 0.6 * fl + 0.4 * mix(hash1(i2 + 17.0), hash1(i2 + 18.0), f2);
   }
   /* Runde 6 (Referenzbilder 2, 4, 5, 7): Flammen nur bei Glut und Klassik; Teich mit Wellenringen, Kristall und Mondnacht mit Funkeln */
-  bool flames = uScene < 0.5 || (uScene > 1.5 && uScene < 2.5);
+  bool flames = (uScene < 0.5 && uNoFl < 0.5) || (uScene > 1.5 && uScene < 2.5);   /* 13.12.: Standard-Thema mit Sternenhimmel ohne Flammenband (beide Blindprüfer: Band über die ganze Breite wirkt verschmiert, Piano-Tutorial zeigt eine klare Linie mit Funkenstaub) */
   bool glut = uScene > 1.5 && uScene < 2.5;
   float boost = 0.0, bn = 0.0, bn2 = 0.0, wave = 0.0, rings = 0.0, blk = 0.0, bw = 0.0, bh = 0.0, rw = 0.0; vec3 bc = vec3(0.0), wc = vec3(0.0), rc = vec3(0.0), bwc = vec3(0.0), bhc = vec3(0.0), rwc = vec3(0.0);
   float ylc = vS.y - uFz * 0.5;
@@ -1106,6 +1108,44 @@ void main(){
 /* ---------- Runde 46: Funkenstaub über jedem klingenden Ton ---------- */
 /* Prüfer r51 und eigene Zählung r52: Flecken je Treffer (6 bis 60 pt über der Linie, ±40 pt) Glut 15, Mondnacht 17, Teich 15, Kristall 23; Referenz Thema 3 40 bis 62, Thema 7 65 bis 92, Thema 4 35 bis 47.
    Mehr Teilchen gehen nicht (Vorrat 300, Masterprompt 10.2), darum rechnet der Grafikchip den feinen Staub selbst: ein Raster aus winzigen Lichtpunkten, die langsam steigen, funkeln und nach oben und außen ausdünnen. */
+/* ---------- 13.12. Sternenhimmel und schwebende Lichtteilchen (Marvin: Niveau der Videos; Piano-Tutorial: Sternenhimmel mit funkelnden Punkten,
+   Vorbildvideo Perfect Pair und Referenz Thema 1: Lichtteilchen über der Linie). Nur Licht dazu (addiert), über dem Hintergrund und unter den Noten.
+   Feine Sterne in 11-pt-Zellen, wenige helle Funkelsterne mit Kreuzstrahl in 58-pt-Zellen, zur Trefferlinie hin aus; dazu langsam steigende
+   Lichtteilchen in der unteren Bühnenhälfte, links in der Farbe der linken Hand, rechts der rechten. Stärke je Thema (uK, uMote), Klassik mit zartem Nebelband. ---------- */
+const FRAG_STARS = NOISE + `
+uniform float uTime, uK, uMote, uNeb, uKT, uW; uniform vec3 uTint, uL, uR;
+varying vec2 vP; varying vec2 vS; varying vec2 vScr;
+void main(){
+  vec2 p = vScr; float yN = p.y / max(1.0, uKT);
+  vec3 c = vec3(0.0);
+  if (uK > 0.0) {
+    { vec2 g = p / 11.0, ci = floor(g), cf = fract(g); float h = hash(ci + 3.7);
+      if (h < 0.42) { vec2 o = 0.2 + 0.6 * vec2(hash(ci + 1.3), hash(ci + 7.9)); float r = length((cf - o) * 11.0), b = pow(hash(ci + 5.1), 2.2);
+        float tw = 0.62 + 0.38 * sin(uTime * (1.1 + 2.3 * hash(ci + 2.2)) + 30.0 * h);
+        c += mix(uTint, vec3(1.0), 0.55) * exp(-r * r / 0.42) * (0.10 + 0.6 * b) * tw; } }
+    { vec2 g = p / 58.0, ci = floor(g), cf = fract(g); float h = hash(ci + 11.3);
+      if (h < 0.3) { vec2 o = 0.15 + 0.7 * vec2(hash(ci + 4.4), hash(ci + 9.1)); vec2 d = (cf - o) * 58.0; float r = length(d);
+        float tw = pow(0.5 + 0.5 * sin(uTime * (0.7 + 1.6 * hash(ci + 6.6)) + 50.0 * h), 3.0), ln = 3.0 + 6.0 * tw;
+        float core = exp(-r * r / 1.1), crs = 0.5 * (exp(-abs(d.y) * 1.7 - abs(d.x) / ln) + exp(-abs(d.x) * 1.7 - abs(d.y) / ln)), halo = 0.16 * exp(-r / 4.0);
+        c += mix(uTint, vec3(1.0), 0.72) * (core * 0.95 + (crs * 0.6 + halo) * (0.3 + 0.7 * tw)) * (0.45 + 0.55 * hash(ci + 2.9)); } }
+    if (uNeb > 0.0) { float n = fbm(vec2(p.x * 0.006 + p.y * 0.0025, p.y * 0.009) + uTime * 0.004), band = exp(-pow((p.y / max(1.0, uKT) - 0.18 - 0.35 * p.x / max(1.0, uW)) / 0.22, 2.0));
+      c += mix(uTint, uR, 0.35) * smoothstep(0.42, 0.78, n) * band * 0.07 * uNeb; }
+    c *= uK * smoothstep(0.98, 0.78, yN) * smoothstep(0.0, 0.05, yN);
+  }
+  if (uMote > 0.0) {
+    float env = smoothstep(0.38, 0.8, yN) * smoothstep(1.0, 0.9, yN);
+    vec3 hc = mix(uL, uR, smoothstep(0.36, 0.64, p.x / max(1.0, uW)));
+    for (int L = 0; L < 2; L++) {
+      float fL = float(L), cs = 24.0 + 10.0 * fL;
+      vec2 g = vec2(p.x + 4.0 * sin(p.y * 0.035 + uTime * 0.7 + fL * 2.0), p.y + uTime * (13.0 + 7.0 * fL) + fL * 31.0), ci = floor(g / cs), cf = g - ci * cs;
+      float h = hash(ci + vec2(fL * 5.3, 1.9));
+      if (h < 0.2) { vec2 o = (0.25 + 0.5 * vec2(hash(ci + 3.3), hash(ci + 8.1))) * cs; float r = length(cf - o), r0 = mix(0.7, 1.5, hash(ci + 6.2));
+        float tw = 0.55 + 0.45 * sin(uTime * (2.0 + 4.0 * hash(ci + 4.7)) + 20.0 * h);
+        c += mix(hc, vec3(1.0), 0.35) * (exp(-r * r / (r0 * r0)) * 0.85 + exp(-r / (r0 * 2.6)) * 0.12) * tw * env * uMote; }
+    }
+  }
+  gl_FragColor = vec4(c, 0.0);
+}`;
 const VERT_DUST = addv(VERT_RECT, 'attribute vec4 aCol; attribute vec4 aInfo; varying vec4 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_DUST = `
 uniform float uTime, uStyle;
@@ -1306,6 +1346,7 @@ function init(canvas) {
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
 
+  layer('stars', 1, [['aRect', 4]], VERT_RECT, FRAG_STARS, { uPad: { value: 0 }, uTime: { value: 0 }, uK: { value: 0 }, uMote: { value: 0 }, uNeb: { value: 0 }, uKT: { value: 1 }, uW: { value: 1 }, uTint: v3(), uL: v3(), uR: v3() }, 0.2, null, { blending: AdditiveBlending });   /* 13.12. Sternenhimmel */
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
   layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
   layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 } }, 2);
@@ -1327,7 +1368,7 @@ function init(canvas) {
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
   layer('shade', 1, [['aRect', 4]], VERT_RECT, FRAG_SHADE, { uPad: { value: 0 } }, 5);
   layer('keyB', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 6);
-  const ul = Object.assign({ uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uScene: { value: 0 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3(), uLc: v3(), uRc: v3() }, act);
+  const ul = Object.assign({ uNoFl: { value: 0 }, uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uScene: { value: 0 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3(), uLc: v3(), uRc: v3() }, act);
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
   layer('beam', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_BEAM, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.3, null, { blending: AdditiveBlending });
   layer('tail', CAP.note, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_TAIL, { uPad: { value: 0 } }, 1.9, null, { blending: AdditiveBlending });
@@ -1613,6 +1654,12 @@ function end(P) {
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
+  { const su = M.stars.u, sc = P.scene, on = P.stars !== false && lv >= 2 && !PROBE.noStars;   /* 13.12.: Sternenhimmel je Thema, nur ab mittlerer Effektstufe */
+    const SK = STARS[sc] || STARS.klassik;
+    su.uK.value = on ? SK[0] : 0; su.uMote.value = on && FL.part ? SK[1] : 0; su.uNeb.value = on && lv >= 3 ? SK[2] : 0; su.uTime.value = u.uTime.value; su.uKT.value = P.keyTop; su.uW.value = W;
+    su.uTint.value[0] = SK[3][0]; su.uTint.value[1] = SK[3][1]; su.uTint.value[2] = SK[3][2]; c3(su.uL.value, P.L || P.ui); c3(su.uR.value, P.R || P.ui);
+    M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
+    setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
   M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
@@ -1687,7 +1734,7 @@ function end(P) {
   hands.end(P);
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2 && FL.bloom) {
-    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow, M.kglow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
+    const hide = [M.bg, M.stars, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow, M.kglow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     if (P.scene === 'glut' && !M.bf.skG) hide.push(M.spark);   /* Runde 59 (eigene Ebenenprüfung, siehe BF_GLUT oben: der Dunst zwischen den Glut-Noten kommt vor allem aus dem Leuchten der Funken, ohne Funken im Leuchten-Durchgang zwischen den Noten etwa 8 L weniger): in Glut zeichnen die Funken nicht mehr in den Leuchten-Durchgang, sie selbst bleiben unverändert (Zahl, Form, Farbe, Flug) */
     hide.forEach((L) => { L.mesh.visible = false; });
     { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = P.scene === 'glut' ? 0.85 : 1.15; }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
