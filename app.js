@@ -2832,6 +2832,9 @@ var GP_SEG = [
   ['Leere Seite, Video angehalten', function (G) { gpVid(G, true); G.fl.skip = true; }, function (G) { G.fl.skip = false; gpVid(G, false); }],
   ['Video angehalten, alles gezeichnet', function (G) { gpVid(G, true); }, function (G) { gpVid(G, false); }],
   ['ohne Hände (nicht gerechnet)', function (G) { G.fl.noH = true; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }, function (G) { G.fl.noH = false; }],
+  /* 13.12. Leistung 6.6.3: was die Hände-3-Teile im Grafikchip kosten (Shader-Stufen, gleiche Hand ohne diese Teile) */
+  ['Hände-Shader ohne Sehnen und Außensaum (Stufe 1)', function () { if (window.KTHandGL && KTHandGL.lv) KTHandGL.lv(1); }, function () { if (window.KTHandGL && KTHandGL.lv) KTHandGL.lv(0); }],
+  ['Hände-Shader wie 6.6.2 (Stufe 2)', function () { if (window.KTHandGL && KTHandGL.lv) KTHandGL.lv(2); }, function () { if (window.KTHandGL && KTHandGL.lv) KTHandGL.lv(0); }],
   ['fest 60 Bilder/s (jeden zweiten Takt auslassen, wenn der Bildschirm schneller taktet)', function (G) { G.fl.c60 = true; G.ld = 0; }, function (G) { G.fl.c60 = false; }],
   /* Paket B Teil 3 (Marvins Test ohne Energiesparen: Startseite 120 Bilder/s, Spiel 31 bis 40, Rechenzeit 5 ms): das Zusammensetzen der Seite.
      Im Spiel liegen 9 Glasknöpfe mit Unschärfe und eine weiche Maske über der ganzen Bühne; jede braucht pro Bild einen eigenen Zwischenschritt im Grafikchip. */
@@ -2903,6 +2906,12 @@ function perfTestTick(ts) {
     'Zeichenprobe: ' + T0.probe.toFixed(2) + ' ms (über 4 ms: die Hände zeichnet der Prozessor, darunter der Grafikchip)',
     'Hände: ' + ({ main: 'die Seite zeichnet selbst', trial: 'Rechenstrang wird ausprobiert', worker: 'Rechenstrang nebenher' })[HW.mode] + ', Seite je Hand ' + HW.em.toFixed(1) + ' ms' + (HW.why ? ' (' + HW.why + ')' : ''),
     'Handzeichnung: ' + (LR.pick === null ? 'Wahl läuft noch (' + (KTHand.lores() ? 'klein' : 'fein') + ')' : (LR.pick ? 'klein gerechnet' : 'fein gerechnet') + ', ' + LR.why) + (LR.slow ? ', Hände abwechselnd' : '') + (function () { var f = KTHand.fsp ? KTHand.fsp() : null; return f && f.hit + f.neu > 0 ? ', Finger-Bausteine ' + Math.round(100 * f.hit / (f.hit + f.neu)) + ' % wiederverwendet (' + f.len + ' gespeichert, ' + f.mb + ' MB)' : ''; })(),
+    (function () {   /* 13.12. Leistung 6.6.3: ob die Grafikchip-Hand läuft, auf welcher Stufe, und warum nicht */
+      if (!window.KTHandGL || !KTHandGL.diag) return 'Grafikchip-Hand: nicht geladen';
+      var d = KTHandGL.diag(), nf = Math.max(1, T0.fr.length);
+      return 'Grafikchip-Hand: ' + (d.ok ? 'an, Stufe ' + d.lv + ['', ' (ohne Sehnen und Außensaum)', ' (wie 6.6.2)'][d.lv] : 'aus (' + d.why.slice(0, 160) + ')') + ', im Test ' + ((T0.gl || 0) / nf).toFixed(2) + ' ms je Bild'
+        + ', übersetzt in ' + d.cms.toFixed(0) + ' ms, Kontext verloren ' + d.lost + ' mal, Aufbau ' + d.tries + ' mal' + (d.errs.length ? ', Meldungen: ' + d.errs.join(' | ') : '') + '; Chip ' + (d.ren || '-') + ', ' + d.mfu + ' Uniform-Zeilen';
+    })(),
     'Hände auf der Seite je Bild: Handbilder ' + (T0.pt[0] / Math.max(1, T0.fr.length)).toFixed(2) + ' ms, Geisterhand ' + (T0.pt[1] / Math.max(1, T0.fr.length)).toFixed(2) + ' ms, Einsetzen ' + (T0.pt[2] / Math.max(1, T0.fr.length)).toFixed(2) + ' ms',
     (function () {   /* 6.5.4: hat die App während des Tests umgeschaltet, zählen die Werte danach getrennt */
       var m = T0.ivm, last = 0; for (var q = 1; q < m.length; q++) if (m[q] !== m[q - 1]) last = q;
