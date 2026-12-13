@@ -1579,7 +1579,7 @@ function frame(dt) {
         cx.fillStyle = 'rgba(8,10,14,.86)';
         if (isBlack[m]) { cx.font = '800 ' + clamp(kw * 0.3, 8, 12) + 'px Schibsted, system-ui'; cx.fillText(NAMES[m % 12], lx + Wd(m) / 2, keyTop + bkH - 7); }
         else { cx.font = '800 ' + clamp(kw * 0.42, 10, 18) + 'px Schibsted, system-ui'; cx.fillText(NAMES[m % 12], lx + kw / 2, keyBot - 9); }
-      } else if (!isBlack[m] && m % 12 === 0 && !(G3 && handsOn)) {   /* auf der neuen Bühne lägen die Namen über den 3D-Händen */
+      } else if (!isBlack[m] && m % 12 === 0 && !(G3 && handsOn) && !(G3 && S.set.octn !== false && kw >= 9)) {   /* 13.12.: ohne Hände nicht doppelt neben den neuen Oktavzahlen */   /* auf der neuen Bühne lägen die Namen über den 3D-Händen */
         cx.fillStyle = 'rgba(30,30,40,.4)'; cx.font = '700 ' + clamp(kw * 0.3, 8, 12) + 'px Schibsted, system-ui'; cx.fillText('C' + (Math.floor(m / 12) - 1), lx + kw / 2, keyBot - 8);
       }
     }
@@ -1637,6 +1637,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
+    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false;   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -4517,8 +4518,8 @@ function syncExtraUI() {
   $(p[0]).onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncExtraUI(); if (p[1] === 'cam' || p[1] === 'split') { AV.s = null; AV.split = false; } dirty(); };
 });
 /* 13.12. Bühne auf Video-Niveau: Schalter für Kamera-Zoom, Oktavzahlen und Sternenhimmel (Standard an, aus = wie 6.6.3) */
-function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars']].forEach(function (p) { var el = $(p[0]); if (el) el.classList.toggle('on', S.set[p[1]] !== false); }); }
-[['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars']].forEach(function (p) {
+function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars'], ['tVCol', 'vcol'], ['tVStar', 'vstar'], ['tVWet', 'vwet']].forEach(function (p) { var el = $(p[0]); if (el) el.classList.toggle('on', S.set[p[1]] !== false); }); }
+[['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars'], ['tVCol', 'vcol'], ['tVStar', 'vstar'], ['tVWet', 'vwet']].forEach(function (p) {
   var el = $(p[0]); if (!el) return;
   el.onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncStageUI(); if (p[1] === 'czoom') { AV.zw = null; AV.zwT = null; } dirty(); };
 });
