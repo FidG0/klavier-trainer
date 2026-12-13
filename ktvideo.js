@@ -52,14 +52,26 @@
       cands.push({ y: yy, c: runs });
     }
     cands.sort(function (a, b) { return b.c.length - a.c.length; });
-    var bc = cands[0].c, bkY = cands[0].y;
-    if (bc.length < 7) return { ok: false, why: 'zu wenige schwarze Tasten' };
-    var gaps = []; for (i = 1; i < bc.length; i++) gaps.push(bc[i] - bc[i - 1]);
-    var gm = med(gaps), groups = [[bc[0]]];
-    for (i = 1; i < bc.length; i++) { if (gaps[i - 1] > gm * 1.33) groups.push([bc[i]]); else groups[groups.length - 1].push(bc[i]); }
     /* Gruppen 2 (Cis Dis) und 3 (Fis Gis Ais) abwechselnd */
-    var inner = groups.slice(1, -1), ok23 = inner.every(function (g) { return g.length === 2 || g.length === 3; });
-    if (!ok23 || inner.length < 2) return { ok: false, why: 'Tastenmuster unklar' };
+    function grp(bc) {
+      if (bc.length < 7) return null;
+      var gaps = []; for (var i = 1; i < bc.length; i++) gaps.push(bc[i] - bc[i - 1]);
+      var gm = med(gaps), groups = [[bc[0]]];
+      for (i = 1; i < bc.length; i++) { if (gaps[i - 1] > gm * 1.33) groups.push([bc[i]]); else groups[groups.length - 1].push(bc[i]); }
+      var inner = groups.slice(1, -1);
+      if (inner.length < 2 || !inner.every(function (g, k) { return (g.length === 2 || g.length === 3) && (k === 0 || g.length !== inner[k - 1].length); })) return null;
+      return groups;
+    }
+    /* 13.12. (eigene Testvideos „gefilmtes Klavier“): Liegt eine Hand in den meisten Kalibrierbildern still auf den Tasten, wird eine
+       verdeckte weiße Taste zur dunklen Lücke, die wie eine schwarze Taste aussieht, und das Muster 2-3-2-3 bricht. Dann andere Zeilen
+       und Muster ohne je eine Lücke probieren. */
+    var bc = null, bkY = 0, groups = null;
+    for (var ci = 0; ci < Math.min(6, cands.length) && !groups; ci++) { groups = grp(cands[ci].c); if (groups) { bc = cands[ci].c; bkY = cands[ci].y; } }
+    for (ci = 0; ci < Math.min(6, cands.length) && !groups; ci++) {
+      var cc = cands[ci].c;
+      for (var drop = 0; drop < cc.length && !groups; drop++) { var c2 = cc.slice(0, drop).concat(cc.slice(drop + 1)); groups = grp(c2); if (groups) { bc = c2; bkY = cands[ci].y; } }
+    }
+    if (!groups) return { ok: false, why: cands[0].c.length < 7 ? 'zu wenige schwarze Tasten' : 'Tastenmuster unklar' };
     var refIdx = -1; for (i = 1; i < groups.length - 1; i++) if (groups[i].length === 2) { refIdx = i; break; }
     if (refIdx < 0) return { ok: false, why: 'kein Cis-Dis-Paar' };
     /* jedem erkannten schwarzen Ton eine relative Note geben (Cis der Referenzgruppe = 0) */
@@ -101,14 +113,42 @@
     var vals = [];
     for (f = 0; f < F; f++) for (y = y0; y < y1; y += 3) for (x = 0; x < W; x += 3) vals.push(L[f][y * W + x]);
     var bg = pct(vals, 0.5), hiv = pct(vals, 0.985), th2 = Math.max(bg + 40, Math.min(150, bg + (hiv - bg) * 0.45));
+    /* 13.12. (Old Doll): Sind die Blöcke kräftig farbig, zählen fast farblose helle Pixel (weißer Rauch, Funken, Schrift) nicht als Block.
+       Old Doll: Blöcke Sättigung um 0,7, der Rauch-Effekt um die Blöcke 0,1 bis 0,4; der Rauch verlängerte Blöcke und machte Scheintöne. */
+    var sv2 = [];
+    for (f = 0; f < F; f++) { var fd = frames[f].data; for (y = y0; y < y1; y += 3) for (x = 0; x < W; x += 3) { var jq = (y * W + x) * 4, a1 = fd[jq], a2 = fd[jq + 1], a3 = fd[jq + 2], mxq = Math.max(a1, a2, a3); if (mxq > th2) sv2.push((mxq - Math.min(a1, a2, a3)) / mxq); } }
+    var blkSat = sv2.length > 200 ? med(sv2) : 0, satMin = blkSat > 0.45 ? blkSat * 0.5 : 0;
+    /* Breite eines einzelnen Blocks über einer weißen Taste. Daraus folgt, wie viele nebeneinander liegende Blöcke ein heller Streifen enthält.
+       13.12. (Old Doll): Dort sind die Blöcke breiter als die Taste (1,15 Tastenbreiten). Mit fest 0,86 wurde ein Block mit etwas Glühen
+       (16 statt 14 Pixel) in zwei Töne geteilt: 70 Scheintöne auf der Nachbartaste. */
+    var wh = new Float32Array(Math.ceil(ww * 1.6) + 2);
+    for (f = 0; f < F; f++) {
+      var fd2 = frames[f].data;
+      for (y = y0; y < y1; y += 4) {
+        var st3 = -1;
+        for (x = 0; x <= W; x++) {
+          var on3 = false;
+          if (x < W) { var jr = (y * W + x) * 4, b1 = fd2[jr], b2 = fd2[jr + 1], b3 = fd2[jr + 2], mx3 = Math.max(b1, b2, b3); on3 = mx3 > th2 && (!satMin || mx3 - Math.min(b1, b2, b3) > satMin * mx3); }
+          if (on3 && st3 < 0) st3 = x; else if (!on3 && st3 >= 0) { var w3 = x - st3; if (w3 >= ww * 0.72 && w3 <= ww * 1.5) wh[w3]++; st3 = -1; }
+        }
+      }
+    }
+    var wbBest = 0, wbN = 0, wbTot = 0;
+    for (var wq = 1; wq < wh.length - 1; wq++) { var sm3 = wh[wq - 1] + wh[wq] + wh[wq + 1]; wbTot += wh[wq]; if (sm3 > wbN) { wbN = sm3; wbBest = wq; } }
+    var blkW1 = wbTot > 60 ? Math.max(ww * 0.8, Math.min(ww * 1.4, wbBest)) : ww * 0.86;
     /* Hintergrund der Tastatur (ohne Hände) für die Handerkennung */
-    var hy0 = Math.round(kt + keyH * 0.45), hy1 = Math.min(H - 1, Math.round(kb + keyH * 0.7));
+    /* 13.12. (Old Doll): Bereich von der oberen Tastenhälfte bis unter die Tastatur. Bei gefilmten Klavieren liegen die Finger
+       auf den Tasten und Hand und Arm darunter. */
+    var hy0 = Math.round(kt + keyH * 0.25), hy1 = Math.min(H - 1, Math.round(kb + keyH * 0.6));
     var bgK = new Uint8Array((hy1 - hy0 + 1) * W);
     for (y = hy0; y <= hy1; y++) for (x = 0; x < W; x++) bgK[(y - hy0) * W + x] = M[y * W + x];
     var refRow = new Float32Array(W); for (x = 0; x < W; x++) refRow[x] = M[bkY * W + x];
-    var refV = []; for (y = Math.max(0, kt - 12); y <= Math.min(H - 1, kt + 12); y++) { var sv = 0; for (x = 0; x < W; x += 4) sv += M[y * W + x]; refV.push(sv / Math.ceil(W / 4)); }
+    /* 13.12. (Old Doll): Zeilenprofil als Median statt Mittelwert. Bei großen Akkorden leuchten viele Tasten und Blöcke glühen über der
+       Tastatur; der Mittelwert verschob sich dann so, dass die Prüfung „Tastatur an derselben Stelle“ scheiterte und gut ein Viertel
+       aller Bilder verworfen wurde, ausgerechnet die mit den meisten Tönen. */
+    var refV = []; for (y = Math.max(0, kt - 12); y <= Math.min(H - 1, kt + 12); y++) { var rr = []; for (x = 0; x < W; x += 4) rr.push(M[y * W + x]); refV.push(med(rr)); }
     var whiteS = []; groups.forEach(function (g) { for (var q = 1; q < g.length; q++) whiteS.push((g[q] + g[q - 1]) / 2); });
-    return { ok: true, refRow: refRow, refV: refV, bkY: bkY, blackS: bc, whiteS: whiteS, W: W, H: H, kt: kt, kb: kb, keyH: keyH, ww: ww, x0: x0, base: base, keys: keys, y0: y0, y1: y1, th: th2, bg: bg, full: full, nBlack: bc.length, hy0: hy0, hy1: hy1, bgK: bgK, offPc: offPc };
+    return { ok: true, refRow: refRow, refV: refV, bkY: bkY, blackS: bc, whiteS: whiteS, W: W, H: H, kt: kt, kb: kb, keyH: keyH, ww: ww, x0: x0, base: base, keys: keys, y0: y0, y1: y1, th: th2, bg: bg, full: full, nBlack: bc.length, hy0: hy0, hy1: hy1, bgK: bgK, offPc: offPc, blkSat: blkSat, satMin: satMin, blkW1: blkW1 };
   }
 
   /* ---------- Blöcke über viele Bilder verfolgen ---------- */
@@ -120,30 +160,40 @@
   }
   /* Ist die Tastatur zu sehen? (Titelbilder, Abblenden überspringen) */
   Extractor.prototype.kbVisible = function (fr) {
-    var c = this.c, d = fr.data, W = c.W, row = c.bkY * W * 4, wsum = 0, bsum = 0;
+    var c = this.c, d = fr.data, W = c.W, row = c.bkY * W * 4;
     function lv(j) { return Math.max(d[j], d[j + 1], d[j + 2]); }
-    c.whiteS.forEach(function (x) { wsum += lv(row + Math.round(x) * 4); }); c.blackS.forEach(function (x) { bsum += lv(row + Math.round(x) * 4); });
-    var wm = wsum / c.whiteS.length, bm = bsum / c.blackS.length;
+    /* farbiges Tastenlicht (gedrückte Tasten leuchten in Blockfarbe) zählt bei den Vergleichen nicht mit */
+    function lit(j) { var mx = Math.max(d[j], d[j + 1], d[j + 2]), mn = Math.min(d[j], d[j + 1], d[j + 2]); return mx > 60 && mx - mn > 0.35 * mx; }
+    var wv = [], bv = [];
+    c.whiteS.forEach(function (x) { var j = row + Math.round(x) * 4; if (!lit(j)) wv.push(lv(j)); }); c.blackS.forEach(function (x) { var j = row + Math.round(x) * 4; if (!lit(j)) bv.push(lv(j)); });
+    if (wv.length < c.whiteS.length * 0.4 || bv.length < c.blackS.length * 0.4) return false;
+    var wm = med(wv), bm = med(bv);
     if (!(wm > 80 && wm - bm > 50)) return false;
     /* waagerecht: Tastenmuster muss genau an der kalibrierten Stelle liegen (keine Kamerafahrt) */
-    var cur = new Float32Array(W); for (var x = 0; x < W; x++) cur[x] = lv(row + x * 4);
+    var cur = new Float32Array(W), use = new Uint8Array(W); for (var x = 0; x < W; x++) { cur[x] = lv(row + x * 4); use[x] = lit(row + x * 4) ? 0 : 1; }
     var best = -2, bs = 0;
     for (var sh = -4; sh <= 4; sh++) {
       var sxy = 0, sxx = 0, syy = 0, mx = 0, my = 0, n = 0;
-      for (x = 8; x < W - 8; x += 2) { mx += cur[x + sh]; my += c.refRow[x]; n++; }
+      for (x = 8; x < W - 8; x += 2) if (use[x + sh]) { mx += cur[x + sh]; my += c.refRow[x]; n++; }
+      if (n < 20) continue;
       mx /= n; my /= n;
-      for (x = 8; x < W - 8; x += 2) { var a = cur[x + sh] - mx, b = c.refRow[x] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+      for (x = 8; x < W - 8; x += 2) if (use[x + sh]) { var a = cur[x + sh] - mx, b = c.refRow[x] - my; sxy += a * b; sxx += a * a; syy += b * b; }
       var cc = sxy / Math.sqrt(sxx * syy + 1e-9); if (cc > bs) { bs = cc; best = sh; }
     }
     this.lastWhy = [wm, bm, bs, best];
     if (bs < 0.6 || Math.abs(best) > 1) return false;
-    /* senkrecht: Oberkante der Tastatur an derselben Höhe */
+    /* senkrecht: Oberkante der Tastatur an derselben Höhe (Median je Zeile, siehe refV) */
     var rv = c.refV, n2 = rv.length, y0 = Math.max(0, c.kt - 12), vb = -9, vs = -1;
-    var prof = []; for (var y = y0 - 4; y < y0 + n2 + 4; y++) { var sv = 0; if (y >= 0 && y < c.H) for (x = 0; x < W; x += 4) sv += lv((y * W + x) * 4); prof.push(sv / Math.ceil(W / 4)); }
+    var prof = []; for (var y = y0 - 4; y < y0 + n2 + 4; y++) { var rr = []; if (y >= 0 && y < c.H) for (x = 0; x < W; x += 4) rr.push(lv((y * W + x) * 4)); prof.push(rr.length ? med(rr) : 0); }
+    /* Vergleich als Korrelation: die Helligkeit der ganzen Tastatur schwankt bei gefilmten Klavieren mit dem Licht (Old Doll: 44 bis 95),
+       die Form der Kante bleibt */
     for (sh = -4; sh <= 4; sh++) {
-      var e = 0; for (var q = 0; q < n2; q++) { var dv = prof[q + 4 + sh] - rv[q]; e += dv * dv; }
-      var sc = -e; if (vb === -9 || sc > vs) { vs = sc; vb = sh; }
+      var ma = 0, mb = 0, q; for (q = 0; q < n2; q++) { ma += prof[q + 4 + sh]; mb += rv[q]; } ma /= n2; mb /= n2;
+      var sab = 0, saa = 0, sbb = 0; for (q = 0; q < n2; q++) { var da = prof[q + 4 + sh] - ma, db = rv[q] - mb; sab += da * db; saa += da * da; sbb += db * db; }
+      var sc = sab / Math.sqrt(saa * sbb + 1e-9); if (vb === -9 || sc > vs) { vs = sc; vb = sh; }
     }
+    this.lastWhy.push(+vs.toFixed(2));
+    if (vs < 0.8) return false;
     this.lastWhy.push(vb);
     return Math.abs(vb) <= 1;
   };
@@ -155,17 +205,17 @@
        (Test Hochformat: die ersten Töne jedes Videos fehlten). Danach wieder nur bis 66 %, dort stören Funken und Glühen an der Linie nicht. */
     var rows = (t - this.tFirst < 2 ? Math.round(c.kt * 0.86) : c.y1) - c.y0;
     var lit = new Uint8Array(nk * rows), cxs = new Float32Array(nk * rows), hueR = new Float32Array(nk), hueG = new Float32Array(nk), hueB = new Float32Array(nk), hueN = new Float32Array(nk);
-    var minW = ww * 0.42, blkW = ww * 0.86;
+    var minW = ww * 0.42, blkW1 = c.blkW1 || ww * 0.86, satMin = c.satMin || 0;
     for (var r = 0; r < rows; r++) {
       var y = c.y0 + r, base = y * W * 4, st = -1;
       for (var x = 0; x <= W; x++) {
         var on = false;
-        if (x < W) { var j = base + x * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], v = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B); on = v > th; }
+        if (x < W) { var j = base + x * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], v = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B); on = v > th && (!satMin || v - (R < Gg ? (R < B ? R : B) : (Gg < B ? Gg : B)) > satMin * v); }
         if (on && st < 0) st = x;
         else if (!on && st >= 0) {
           var w = x - st;
           if (w >= minW) {
-            var nb = Math.max(1, Math.round(w / blkW));
+            var nb = Math.max(1, Math.round((w - blkW1) / ww) + 1);
             for (var q = 0; q < nb; q++) {
               var cx = st + (q + 0.5) * w / nb, ki = -1, bd = 1e9;
               /* nächste Taste nach Mitte des Blocks */
@@ -252,14 +302,28 @@
     this.frames++;
     this.addHands(t, fr);
   };
-  /* Hände: Hautfarbe, die vom leeren Tastatur-Hintergrund abweicht */
+  /* Hände: was vom leeren Tastatur-Hintergrund abweicht und kein farbiges Tastenlicht ist.
+     13.12. (Old Doll, gefilmtes Klavier unter lila Licht): Vorher zählte nur Hautfarbe bei gutem Licht (Rot klar über Blau, hell genug).
+     Unter farbigem Licht sind Hände dunkelbraun (etwa 55, 25, 20) oder lila überstrahlt (140, 120, 135), das fiel komplett durch:
+     die App sah nie eine Hand und riet die Hände. Jetzt zwei Fälle:
+     - über hellen Tasten: deutlich dunkler als die leere Taste und kein kräftiges Blau oder Grün (gedrückte Tasten leuchten in Blockfarbe)
+     - über dunklem Grund (schwarze Tasten, unter der Tastatur): heller als der Grund, rötlich oder grau, und nicht so hell und satt wie
+       eine leuchtende Taste */
+  function handPix(R, Gg, B, bgv) {
+    var mx = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B), mn = R < Gg ? (R < B ? R : B) : (Gg < B ? Gg : B), dd = mx - mn, sat = mx ? dd / mx : 0, h = 0;
+    if (dd > 0) { if (mx === R) h = ((Gg - B) / dd) % 6; else if (mx === Gg) h = (B - R) / dd + 2; else h = (R - Gg) / dd + 4; h = (h * 60 + 360) % 360; }
+    var skin = h >= 300 || h <= 55 || sat < 0.25;
+    if (!skin) return false;
+    if (bgv > 100) return mx < bgv * 0.7;
+    if (mx <= bgv + 28) return false;
+    return sat > 0.55 ? mx < 110 : (mx < 200 || sat < 0.3);
+  }
   Extractor.prototype.addHands = function (t, fr) {
     var c = this.c, W = c.W, d = fr.data, y0 = c.hy0, y1 = c.hy1, colc = new Float32Array(W), nr = y1 - y0 + 1;
     for (var y = y0; y <= y1; y += 2) {
       for (var x = 0; x < W; x++) {
-        var j = (y * W + x) * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], mx = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B);
-        var bgv = c.bgK[(y - y0) * W + x];
-        if (Math.abs(mx - bgv) > 38 && R > 55 && R >= Gg && Gg >= B * 0.85 && R - B > 22 && R - B < 150) colc[x]++;
+        var j = (y * W + x) * 4;
+        if (handPix(d[j], d[j + 1], d[j + 2], c.bgK[(y - y0) * W + x])) colc[x]++;
       }
     }
     var thr = Math.max(2, nr / 2 * 0.12), blobs = [], st = -1, gap = 0, mass = 0;
@@ -477,6 +541,37 @@
       }
     }
     this.handMode = 'none';
+  };
+  /* 13.12.: Hände aus dem Video für Töne aus der Tonerkennung (gefilmtes Klavier ohne fallende Blöcke, z. B. Tutorial-Aufnahmen von oben).
+     Die Tastatur ist vermessen, die Hände werden in jedem Bild gesucht; nur die Oktave der Tastatur ist bei einem Ausschnitt unsicher.
+     Darum die Verschiebung wählen, bei der die meisten Töne unter einer gefundenen Hand liegen. Gibt null zurück, wenn das Video keine
+     zwei Hände zeigt oder die Lage nicht eindeutig ist; dann bleibt es bei der Zuordnung nach Logik. */
+  Extractor.prototype.handsForNotes = function (notes) {
+    var c = this.c, H = this.hands, ww = c.ww, ks = this.keysFinal || c.keys, X = {};
+    if (!H || H.length < 20 || !notes || notes.length < 10) return null;
+    ks.forEach(function (k) { X[k.m] = k.x; });
+    var ti, best = null, second = null, offs = [-36, -24, -12, 0, 12, 24, 36];
+    var srt = notes.slice().sort(function (a, b) { return a.s - b.s; });
+    function covered(n, o) {
+      var x = X[n.p + o]; if (x == null) return -1;
+      while (ti + 1 < H.length && H[ti + 1].t <= n.s) ti++;
+      var hb = H[ti].b; if (Math.abs(H[ti].t - n.s) > 0.4) return -1;
+      for (var q = 0; q < hb.length; q++) if (x >= hb[q][0] - ww * 0.6 && x <= hb[q][1] + ww * 0.6) return 1;
+      return 0;
+    }
+    offs.forEach(function (o) {
+      var hit = 0, vis = 0; ti = 0;
+      srt.forEach(function (n) { var r = covered(n, o); if (r >= 0) { vis++; hit += r; } });
+      var sc = { o: o, hit: hit, vis: vis, f: vis ? hit / vis : 0 };
+      if (vis < notes.length * 0.5) return;
+      if (!best || sc.hit > best.hit) { second = best; best = sc; } else if (!second || sc.hit > second.hit) second = sc;
+    });
+    if (!best || best.f < 0.5 || (second && second.hit > best.hit * 0.85)) return { mode: 'none', why: 'Lage unklar', best: best, second: second };
+    var tmp = srt.map(function (n) { return { s: n.s, e: n.e, p: n.p, x: X[n.p + best.o], ref: n }; }).filter(function (q) { return q.x != null; });
+    this.assignHands(tmp);
+    if (this.handMode !== 'video') return { mode: this.handMode, o: best.o };
+    var cnt = 0; tmp.forEach(function (q) { if (q.h) { q.ref.h = q.h; cnt++; } });
+    return { mode: 'video', o: best.o, f: best.f, n: cnt };
   };
   function hueOf(c) {
     var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
