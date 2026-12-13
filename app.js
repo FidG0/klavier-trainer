@@ -3581,7 +3581,7 @@ function toggleFav(id) {
   try { localStorage.setItem('kt:fav', JSON.stringify(L.slice(0, 100))); } catch (e) {}
   updTop();
 }
-function homeOn(on) { document.body.classList.toggle('home-on', !!on); }
+function homeOn(on) { document.body.classList.toggle('home-on', !!on); if (on) bspClose(); }
 function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); ktAwake(true); applyTheme(true); dirty(); return; } libOpen(id); }
 function renderLib() {
   var L = libSorted(), box = $('lib');
@@ -3589,7 +3589,7 @@ function renderLib() {
   $('welcome').style.display = L.length ? 'none' : '';
   $('offl').hidden = window.ktNetOff !== true;   /* 6.5.8: nur nach echtem Erreichbarkeitstest (netCheck), nicht nach navigator.onLine */
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
-  if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; startDemo(); renderLibView(); return; }
+  if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; renderLibView(); return; }   /* 12.12.: statt Demo-Klavier die Beispielkarte (Für Elise) */
   stopDemo(); box.style.display = 'block';
   var it = L[0], th = heroOf(it.id) || thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   var sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt');
@@ -3602,6 +3602,80 @@ function renderLib() {
   bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeView('lib'); };
   renderLibView();
 }
+
+/* ---------- Beispiel für neue Nutzer (12.12., Verkaufsreife Punkt 6, Marvin hat Variante A gewählt) ----------
+   Große Startkarte öffnet Für Elise ohne eigenes Video (gemeinfrei, Ton selbst erzeugt, Tonliste aus songs.js).
+   Beim ersten Mal drei kurze Hinweise (Play, Tempo, Hände) und am Ende eine Karte, die zum eigenen Video führt. Jeder Hinweis nur einmal. */
+var BSP_FILE = 'Beispiel - Für Elise (Beethoven).m4a', BSP = { busy: false, step: 0, last: null, poll: 0 };
+var BSP_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bspsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0C4"/><stop offset=".55" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9F45"/></linearGradient></defs><path fill="url(#bspsg)" stroke="#FFF6DA" stroke-width=".6" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
+function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; } catch (e) { return true; } }
+function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
+function bspOn() { return !!S.songId && S.songId.indexOf(BSP_FILE + ':') === 0 && !P.active && !S.demo; }
+function openBeispiel() {
+  if (BSP.busy) return; BSP.busy = true; var card = $('bsp'); card.classList.add('ld');
+  fetch('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+    var f = new File([b], BSP_FILE, { type: 'audio/mp4' });
+    S.nameOverride = 'Für Elise'; BSP.step = 0; openFileGo(f); bspWatch();
+  }).catch(function () { toast('Für das Beispiel braucht die App einmal kurz Internet.'); }).then(function () { BSP.busy = false; card.classList.remove('ld'); });
+}
+$('bsp').onclick = openBeispiel;
+/* warten, bis die Spielansicht mit Noten steht, dann Hinweis 1 */
+function bspWatch() {
+  clearInterval(BSP.poll); var n = 0;
+  BSP.poll = setInterval(function () {
+    if (++n > 240 || !bspOn() || bspSeen('tipps')) { clearInterval(BSP.poll); return; }
+    if (S.notes.length && v.readyState >= 1 && $('busy').style.display !== 'flex' && !document.body.classList.contains('home-on')) {
+      clearInterval(BSP.poll); setTimeout(function () { if (bspOn() && v.paused) bspTip1(); }, 450);
+    }
+  }, 250);
+}
+function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) BSP.last = null; }
+function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
+function bspTip(n, sel, above, h, p, btn, go) {
+  bspClose();
+  var el = document.querySelector(sel); if (!el || !el.offsetParent) { go(); return; }
+  BSP.last = arguments;
+  var r = el.getBoundingClientRect(), P0 = 6, dots = '';
+  for (var i = 1; i <= 3; i++) dots += '<i class="' + (i <= n ? 'on' : '') + '"></i>';
+  var w = document.createElement('div'); w.id = 'bsptip'; w.className = 'bsp-tip';
+  w.innerHTML = '<div class="bsp-spot" style="left:' + (r.left - P0) + 'px;top:' + (r.top - P0) + 'px;width:' + (r.width + 2 * P0) + 'px;height:' + (r.height + 2 * P0) + 'px"></div>' +
+    '<div class="bsp-bub" role="dialog" aria-live="polite"><div class="n">' + dots + '&nbsp;' + n + ' von 3</div><h4>' + h + '</h4><p>' + p + '</p><div class="r"><button class="sk" type="button">Überspringen</button><button class="go" type="button">' + btn + '</button></div><i class="bsp-ar ' + (above ? 'dn' : 'up') + '"></i></div>';
+  document.body.appendChild(w);
+  var b = w.querySelector('.bsp-bub'), bh = b.offsetHeight, ar = w.querySelector('.bsp-ar');
+  b.style.top = (above ? r.top - P0 - 14 - bh : r.bottom + P0 + 14) + 'px';
+  ar.style.left = Math.max(14, Math.min(b.offsetWidth - 30, r.left + r.width / 2 - 16 - 8)) + 'px';
+  var next = function (e) { if (e) e.stopPropagation(); bspClose(); go(); };
+  w.querySelector('.go').onclick = next; w.onclick = next;
+  w.querySelector('.sk').onclick = function (e) { e.stopPropagation(); bspSkip(); };
+  b.onclick = function (e) { e.stopPropagation(); };
+  try { w.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
+}
+window.addEventListener('resize', function () { if (BSP.last) bspTip.apply(null, BSP.last); });
+function bspTip1() {
+  bspTip(1, '#play', true, 'Drück auf Play.', 'Jede Note fällt genau auf ihre Taste. Wenn sie die leuchtende Linie berührt, spielst du sie.', 'Los', function () { BSP.step = 1; play(); });
+}
+v.addEventListener('timeupdate', function () {
+  if (BSP.step !== 1 || v.paused || v.currentTime < 6 || !bspOn() || bspSeen('tipps')) return;
+  BSP.step = 2; v.pause();
+  setTimeout(function () {
+    bspTip(2, '#spdc2', true, 'Zu schnell?', 'Tippe hier und üb mit halbem Tempo. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
+      bspTip(3, '#focus button[data-f="B"]', false, 'Eine Hand nach der anderen.', 'Übe erst Rechts, dann Links. Wenn beide sitzen, nimm Beide.', 'Verstanden', function () { bspMark('tipps'); BSP.step = 9; if (bspOn()) play(); });
+    });
+  }, 250);
+});
+/* am Ende des ersten Durchgangs: Sterne und der Weg zum eigenen Video */
+v.addEventListener('ended', function () {
+  if (!bspOn() || bspSeen('ende')) return;
+  bspMark('ende'); bspClose();
+  var fw = '', a = 11, R = function () { a = (a * 16807) % 2147483647; return a / 2147483647; }, C = ['#FFD36A', '#C49AFF', '#36BFFF', '#FF943C', '#FFFFFF'];
+  for (var i = 0; i < 26; i++) fw += '<i style="--x:' + (R() * 100).toFixed(1) + '%;--y:' + (10 + R() * 40).toFixed(1) + '%;--c:' + C[i % 5] + ';--d:' + (R() * 3).toFixed(2) + 's"></i>';
+  var d = document.createElement('div'); d.id = 'bspend'; d.className = 'bsp-end'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Geschafft');
+  d.innerHTML = '<div class="fw" aria-hidden="true">' + fw + '</div><div class="bsp-card"><div class="bsp-stars">' + BSP_STAR + BSP_STAR + BSP_STAR + '</div><h3>Dein erstes Stück!</h3><p>Für Elise geschafft. Jetzt dein Lieblingslied: Nimm ein Video mit fallenden Noten, die App macht daraus deine Stunde.</p>' +
+    '<button class="key" id="bspown" type="button"><span style="font-size:20px;line-height:1">+</span>Eigenes Video wählen</button><button class="gh" id="bspslow" type="button">Nochmal mit halbem Tempo</button></div>';
+  document.body.appendChild(d);
+  $('bspown').onclick = function () { d.remove(); $('file').click(); };
+  $('bspslow').onclick = function () { d.remove(); var sb = document.querySelector('#speeds button[data-s="0.5"]'); if (sb) sb.click(); seekDisp(0); updateUI(); play(); };
+});
 /* ---------- Bibliothek ---------- */
 var LV = { f: 'all', q: '', sort: 'recent', grid: false };
 try { var _lv = JSON.parse(localStorage.getItem('kt:lv') || 'null'); if (_lv) { LV.sort = _lv.sort || 'recent'; LV.grid = !!_lv.grid; } } catch (e) {}
