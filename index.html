@@ -856,6 +856,27 @@ body:not(.home-on) #bnav{display:none}
 .ilab input:focus{border-color:var(--pri)}
 .imeta{margin:0;color:var(--tx2);font-size:13px;font-variant-numeric:tabular-nums}
 .ihint{margin:0;color:var(--tx3);font-size:12.5px}
+/* 13.12. Abo (vorbereitet, Schalter aus bis Marvins Okay) */
+#asheet .p{gap:12px}
+.akick{margin:6px 0 0;font:700 11.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#C9B2FF}
+.asub{margin:-2px 0 2px;color:var(--tx2);font-size:14px;line-height:1.45}
+.aben{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.aben li{display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:center}
+.aben li>span{grid-row:span 2;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:rgba(160,110,255,.14);border:1px solid rgba(190,150,255,.28);color:#D8C6FF;box-shadow:0 0 18px rgba(150,90,255,.18) inset}
+.aben li>span svg{width:19px;height:19px}
+.aben b{font:600 15px/1.2 var(--sans)}
+.aben small{color:var(--tx3);font-size:12.5px;line-height:1.3}
+.aplans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.aplan{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:96px;padding:16px 14px 12px;border-radius:18px;border:1.5px solid var(--stroke);background:rgba(255,255,255,.035);color:var(--tx);text-align:left;font:inherit;cursor:pointer;transition:border-color .2s,background .2s,box-shadow .2s}
+.aplan b{font:600 13px/1 var(--sans);color:var(--tx2);letter-spacing:.02em}
+.aplan .apr{font:600 24px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.aplan small{color:var(--tx3);font-size:12px;line-height:1.3}
+.aplan.on{border-color:rgba(196,160,255,.85);background:linear-gradient(180deg,rgba(150,95,255,.20),rgba(150,95,255,.06));box-shadow:0 0 0 1px rgba(196,160,255,.25) inset,0 0 26px rgba(150,90,255,.28)}
+.aplan.on b{color:#E4D6FF}
+.atag{position:absolute;top:-10px;right:12px;font:700 10.5px/1 var(--sans);font-style:normal;letter-spacing:.04em;padding:5px 9px;border-radius:99px;color:#1A1030;background:linear-gradient(180deg,#F3E9FF,#C9AEFF);box-shadow:0 0 14px rgba(170,120,255,.55)}
+.afine{margin:0;color:var(--tx3);font-size:11.5px;line-height:1.45;text-align:center}
+.arow{display:flex;gap:8px}.arow .ghost{flex:1;min-height:48px}
+@media (max-height:640px){.aben small{display:none}.aplan{min-height:84px}}
 #cdlg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(5,4,10,.66);padding:24px}
 #cdlg[hidden]{display:none}
 .cbox{width:min(380px,100%);padding:22px;border-radius:var(--r-d);background:linear-gradient(180deg,#1D172C,#141121);border:1px solid var(--stroke2);box-shadow:var(--sh-2)}
@@ -1831,6 +1852,15 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
 #busy.bkfail .box{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 /* Fehler: Überschrift nie abgeschnitten (oben ausrichten, wenn es nicht passt), erledigte Schritte einklappen */
 #busy.bkfail{align-items:flex-start!important}#busy.bkfail>.box{margin:auto 0}#busy.bkfail .bksteps li.ok{display:none}
+/* 13.12. (Verkaufsreife 12): Querformat auf dem Handy, Einführung Seite 4: Abzeichen kleiner, die drei Stufen nebeneinander, alles ohne Scrollen sichtbar */
+@media (orientation:landscape) and (max-height:520px){
+  #onb .onb-badge{margin-top:calc(34px + env(safe-area-inset-top));width:72px;height:72px}.onb-badge .rmark{width:48px;height:48px}
+  #onb .onb-p[data-p="3"] h2{font-size:30px;margin:6px 0 4px}.onb-txt4 p{font-size:14px}
+  #onb .lvl{flex-direction:row;margin-top:10px;max-width:760px}#onb .lvl button{flex:1;min-height:56px;padding:8px 12px;gap:8px}.lvl b{font-size:15px}.lvl small{font-size:12px}.lvl button>span svg{width:20px;height:20px}
+  .onb-go{min-height:48px;font-size:16px}.onb-bot{gap:4px;padding-top:6px}
+}
+/* 13.12. (Verkaufsreife 13): Zeile „Tagesziel“ war nur 17 Pixel hoch antippbar */
+.hs-row{position:relative}.hs-row::after{content:'';position:absolute;left:0;right:0;top:-14px;bottom:-14px}
 </style>
 </head>
 <body>
@@ -2045,7 +2075,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
         <span class="bsp-hb" aria-hidden="true"><b>Für Elise</b><small>Beethoven · 39 Sekunden · <em>Leicht</em></small><span class="bsp-play"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg></span></span>
       </button>
       <h2>Dein Lieblingsvideo wird zur Klavierstunde.</h2>
-      <p>Tippe auf Play und spiel sofort mit. Danach machst du aus jedem Video mit fallenden Noten deine eigene Stunde.</p>
+      <p>Tippe auf Abspielen und spiel sofort mit. Danach machst du aus jedem Video mit fallenden Noten deine eigene Stunde.</p>
     </div>
     <div id="lib"></div>
     <div class="qgrid">
@@ -2137,6 +2167,25 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   <button class="ghost" id="ino">Abbrechen</button>
 </div></div>
 
+<div id="asheet" class="bsheet" hidden><div class="p" role="dialog" aria-labelledby="atitle">
+  <div class="grab"></div>
+  <p class="akick">Klavier Trainer Premium</p>
+  <h3 id="atitle">Spiel jedes Lied, das du willst</h3>
+  <p class="asub" id="asub">Deine 2 Gratis-Videos sind belegt. Mit Premium importierst du so viele eigene Videos, wie du willst.</p>
+  <ul class="aben">
+    <li><span data-i="video"></span><b>Unbegrenzt eigene Videos</b><small>Jedes Tutorial wird zur Übungsstunde</small></li>
+    <li><span data-i="music"></span><b>Hände, Lernweg, Aufnahmen</b><small>Alles, was die App kann, ohne Grenze</small></li>
+    <li><span data-i="cloudoff"></span><b>Alles bleibt auf deinem Handy</b><small>Kein Konto, nichts wird hochgeladen</small></li>
+  </ul>
+  <div class="aplans" role="radiogroup" aria-label="Abo wählen">
+    <button class="aplan on" id="apjahr" role="radio" aria-checked="true"><i class="atag">Spart 48 %</i><b>Jährlich</b><span class="apr" id="aprj">49,99 €</span><small id="aprjm">4,17 € im Monat, 7 Tage gratis</small></button>
+    <button class="aplan" id="apmonat" role="radio" aria-checked="false"><b>Monatlich</b><span class="apr" id="aprm">7,99 €</span><small>monatlich kündbar</small></button>
+  </div>
+  <button class="key" id="ago"><span data-i="sparkle"></span><span id="agot">7 Tage gratis testen</span></button>
+  <p class="afine" id="afine">Verlängert sich automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play, auch während der Testtage.</p>
+  <div class="arow"><button class="ghost" id="ano">Später</button><button class="ghost" id="arest">Kauf wiederherstellen</button></div>
+</div></div>
+
 <div id="busy" role="dialog" aria-live="polite" aria-labelledby="busyh"><div class="box">
   <div id="scanv"></div>
   <p class="bk-kick">Video importieren</p>
@@ -2218,6 +2267,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
     <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
     <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
+    <div class="set" id="rowabo" style="display:none"><label>Abo<small id="abost">Gratis: 2 eigene Videos</small></label><button class="mini" id="abobtn">Verwalten</button></div>
     <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
     <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
     <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>

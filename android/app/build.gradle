@@ -6,14 +6,14 @@ if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
 
 android {
     namespace 'de.fidg0.klaviertrainer'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'de.fidg0.klaviertrainer'
         minSdk 26
-        targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        targetSdk 36 /* 13.12.: Google Play verlangt seit 31.08.2026 API 36 für neue Apps und Updates */
+        versionCode 2   /* je Upload in Google Play um 1 hochzählen */
+        versionName '1.2'
     }
 
     signingConfigs {
@@ -32,8 +32,15 @@ android {
         }
     }
 
+    buildFeatures { buildConfig true }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    /* Google Play Billing für das Abo (13.12., vorbereitet; aktiv erst, wenn die Web-App ABO.an setzt). Ab Version 8 Pflicht seit 31.08.2026. */
+    implementation 'com.android.billingclient:billing:9.2.1'
 }

@@ -1,13 +1,15 @@
 (function () {
 'use strict';
-var VERSION = '6.6.1';
+var VERSION = '6.6.2';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
-/* Paket B Teil 3: Hand-Ebene für die Grafikprobe, pr = Pixel je Punkt (null = wie das Gerät), y = Ebene beginnt erst so weit unten (CSS-Pixel). Normal null und 0. */
-var HL = { pr: null, y: 0 };
+/* Paket B Teil 3: Hand-Ebene für die Grafikprobe, pr = Pixel je Punkt (null = wie das Gerät), y = Ebene beginnt erst so weit unten (CSS-Pixel). Normal null und 0.
+   6.6.2 (Marvins Leistungstest 6.6.1: große Hand-Ebene 54 Bilder/s, nur unten bei den Händen 119): auf der neuen Bühne deckt die Ebene nur noch den Streifen ab knapp über den Tasten (auto).
+   Darüber zeichnet die 2D-Ebene dort nichts (Noten, Funken, Leuchten macht der Grafikchip); nur die Trennfuge der geteilten Tastatur reicht nach oben, die übernimmt dort ein schmales Element (HL.gap). */
+var HL = { pr: null, y: 0, force: false, auto: !/[?&]hl=0/.test(location.search), gap: null, gk: '' };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -226,6 +228,7 @@ function makeDemo() {
 var objUrl = null;
 function openFile(f, direct) {
   if (!f) return;
+  if (!songCached(f) && aboSperre(f, direct)) return;   /* 13.12.: Abo-Grenze, solange ABO.an aus ist, ohne Wirkung */
   if (!direct && !songCached(f)) { showImport(f); return; }
   openFileGo(f);
 }
@@ -880,7 +883,7 @@ function sizeCanvas(c, cap) {
   var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, cap || 3);
   var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  return { w: r.width, h: r.height, dpr: dpr };
+  return { w: r.width, h: r.height, dpr: dpr, b: r.bottom };
 }
 var tlLab = [];   /* Runde 16: Abschnittsnummern, damit der Abspielkopf sie nicht verdeckt */
 function renderTimelineLayer() {
@@ -1139,10 +1142,47 @@ function emit(x, y, kw, hk, p, ns) {
   if (parts.length < 280) parts.push({ ring: true, x: x, y: y, vx: 0, vy: 0, life: 0.55, max: 0.55, r: kw * 0.5, c: COLS[hk].light });
 }
 
+/* 6.6.2: Hand-Ebene nur ab knapp über den Tasten. Die Oberkante liegt auf einem ganzen Gerätepixel (sonst würde die Ebene beim Einsetzen um Bruchteile verschoben und weich),
+   in Stufen von 16 Punkten und erst bei 32 Punkten Unterschied kleiner, damit die Ebene beim Zoomen nicht jedes Bild neu angelegt wird. Gibt true zurück, wenn sie neu angelegt wurde. */
+function hlFit(G3, keyTop, kw) {
+  var want = 0;
+  /* nicht beim Üben einer Hand mit „Andere Hand schwach zeigen“: diese schwachen Noten zeichnet die 2D-Ebene bis ganz oben (Hinweis Thread Verkaufsreife 13.12.) */
+  if (G3 && HL.auto && !(S.set.ghost && S.focus !== 'B')) want = Math.max(0, Math.floor((keyTop - Math.max(36, kw * 1.8)) / 16) * 16);
+  /* Oberkante auf ganzem Punkt UND fast ganzem Gerätepixel (bis 8 Punkte höher suchen): sonst rundet das Layout auf 1/64 Punkt und die Handkanten werden beim Zusammensetzen minimal weich */
+  var dp = Math.min(window.devicePixelRatio || 1, HL.pr || 3), top = want, bd = 1;
+  if (want) for (var yy = want; yy >= Math.max(0, want - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; top = yy; } if (fr < 0.02) break; }
+  var cur = Math.round(HL.y);
+  if (!HL.force && (top === cur || (top > cur && top - cur < 32 && cur > 0))) return false;
+  HL.force = false;
+  HL.y = top;
+  cv.style.top = top ? top + 'px' : ''; cv.style.height = top ? 'calc(100% - ' + top.toFixed(4) + 'px)' : '';
+  if (!top) hlGap(0);
+  return true;
+}
+/* volle Bühnenhöhe, wenn die Ebene erst weiter unten beginnt: genau wie vorher die Höhe der ganzen Ebene (Oberkante der Bühne bis Unterkante der Ebene), sonst verschöbe sich die Bühne um Bruchteile */
+function hlH(d) { var p = cv.parentNode, pr = p.getBoundingClientRect(); return p.clientTop || p.clientLeft ? d.b - pr.top - p.clientTop : pr.height; }
+/* Trennfuge über der Hand-Ebene: eine schmale eigene Zeichenfläche mit denselben Zeichenbefehlen wie in der 2D-Ebene (dunkle Fuge, Lichtlinie in der Themenfarbe), also pixelgleich.
+   Neu gezeichnet wird sie nur, wenn sich Lage, Breite oder Farbe ändern (beim Auf- und Zugehen der Teilung), sonst steht sie still und kostet nichts */
+function hlGap(ga, gx, GAP, keyTop, H, uiC) {
+  var el = HL.gap;
+  if (!(ga > 0.003) || !HL.y) { if (el && el.style.display !== 'none') el.style.display = 'none'; HL.gk = ''; return; }
+  if (!el) { el = HL.gap = document.createElement('canvas'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:none'; cv.parentNode.insertBefore(el, cv); }
+  var dp = Math.min(window.devicePixelRatio || 1, HL.pr || 3), L = Math.floor((gx - 2) * dp), R = Math.ceil((gx + GAP + 2) * dp), B = Math.round(HL.y * dp);
+  var k = [gx.toFixed(3), GAP.toFixed(3), ga.toFixed(3), keyTop.toFixed(2), H.toFixed(2), B, dp, uiC.join()].join('|');
+  if (k === HL.gk) return; HL.gk = k;
+  if (el.width !== R - L || el.height !== B) { el.width = R - L; el.height = B; }
+  el.style.left = (L / dp).toFixed(4) + 'px'; el.style.width = ((R - L) / dp).toFixed(4) + 'px'; el.style.height = (B / dp).toFixed(4) + 'px'; el.style.display = 'block';
+  var g = el.getContext('2d'), gm = gx + GAP / 2;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height);
+  g.setTransform(dp, 0, 0, dp, -L, 0); g.globalAlpha = ga;
+  g.fillStyle = 'rgba(8,7,14,.92)'; g.fillRect(gx, 0, GAP, H);
+  var sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, rgba(uiC, 0)); sg.addColorStop(0.25, rgba(uiC, 0.55)); sg.addColorStop(keyTop / H, rgba(uiC, 0.9)); sg.addColorStop(1, rgba(uiC, 0.2));
+  g.fillStyle = sg; g.fillRect(gm - 0.6, 0, 1.2, H);
+}
 function frame(dt) {
   var _p0 = performance.now();
   themeStep();
-  var d = sizeCanvas(cv, HL.pr), W = d.w, H = d.h + HL.y, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
+  var d = sizeCanvas(cv, HL.pr), W = d.w, H = HL.y ? hlH(d) : d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
@@ -1176,6 +1216,7 @@ function frame(dt) {
   var G3 = S.set.stage3d && !document.body.classList.contains('recfull') && st3Ready();
   ST3.on = !!G3; ST3.cx = CX; ST3.kt = keyTop; ST3.kw = kw;
   if (G3) { KTStage3D.begin(); st3Level(dt); } else st3Hide();
+  if (hlFit(G3, keyTop, kw)) { d = sizeCanvas(cv, HL.pr); dpr = d.dpr; if (HL.y) HL.y = H - d.h; cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); }   /* die tatsächliche Oberkante nach dem Layout (auf 1/64 Punkt gerundet), damit nichts um Bruchteile verrutscht */
 
   /* Hintergrund */
   if (!G3) {
@@ -1558,7 +1599,8 @@ function frame(dt) {
     var skip = Math.round(vis.b.s - (vis.a.s + vis.a.w));
     if (skip >= 2 && keyTop > 60) { cx.font = '600 10px Outfit, sans-serif'; var tx0 = skip + ' Tasten', tw0 = cx.measureText(tx0).width + 12; cx.fillStyle = 'rgba(20,17,33,.85)'; rrect(cx, gm - tw0 / 2, keyTop - 26, tw0, 16, 8); cx.fill(); cx.strokeStyle = rgba(uiC, 0.6); cx.lineWidth = 1; cx.stroke(); cx.fillStyle = 'rgba(245,240,232,.9)'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tx0, gm, keyTop - 18); }
     cx.restore();
-  }
+    hlGap(ga, gx, GAP, keyTop, H, uiC);
+  } else hlGap(0);
   drawFeedback(X, Wd, keyTop, keyH);
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
@@ -1594,7 +1636,8 @@ function heroSnap(G3, keyTop, keyBot, t) {
     var o = document.createElement('canvas'); o.width = 720; o.height = Math.round(720 * (y1 - y0) / wC);
     var g = o.getContext('2d'), sa = a.width / wC, sb = cv.width / Math.max(1, cv.clientWidth);
     g.drawImage(a, 0, y0 * sa, wC * sa, (y1 - y0) * sa, 0, 0, o.width, o.height);
-    g.drawImage(cv, 0, y0 * sb, wC * sb, (y1 - y0) * sb, 0, 0, o.width, o.height);
+    var yc0 = Math.max(y0, HL.y);   /* 6.6.2: die Hand-Ebene beginnt erst bei HL.y */
+    if (y1 > yc0) g.drawImage(cv, 0, (yc0 - HL.y) * sb, wC * sb, (y1 - yc0) * sb, 0, (yc0 - y0) / (y1 - y0) * o.height, o.width, (y1 - yc0) / (y1 - y0) * o.height);
     /* 6.5.2: das Bild wird im Hintergrund verpackt (vorher stand das Spiel dafür einmal je Lied und Thema kurz still, am Rechner etwa 240 ms) */
     var sid = S.songId, tk = THM.key, keep = function (u) { try { localStorage.setItem('kt:hero:' + sid, u); localStorage.setItem('kt:heroT:' + sid, tk); } catch (e) {} };
     if (o.toBlob && typeof FileReader !== 'undefined') o.toBlob(function (bl) { if (!bl) return; var fr = new FileReader(); fr.onload = function () { keep(fr.result); }; fr.readAsDataURL(bl); }, 'image/jpeg', 0.8);
@@ -2425,7 +2468,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var cf = hfg[ci]; if (cf.pr < 0.05) continue;
     var cm = HAND.mcp[ci], ex = (cm[0] + Math.sin(cf.th) * cf.ln) * kw, ey = -(cm[1] + Math.cos(cf.th) * cf.ln) * kw, r = kw * 1.1;
     var csg = cx.createRadialGradient(ex, ey + kw * 0.12, 0, ex, ey + kw * 0.12, kw * 0.42); csg.addColorStop(0, 'rgba(12,8,30,' + (0.3 * cf.pr) + ')'); csg.addColorStop(1, 'rgba(12,8,30,0)');
-    cx.fillStyle = csg; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
+    if (!(im.gl && KTHandGL.sty && KTHandGL.sty()[15])) { cx.fillStyle = csg; cx.fillRect(ex - r, ey - r, r * 2, r * 2); }   /* 13.12. Hände 2: die Grafikkarten-Hand verkürzt den gedrückten Finger und setzt ihr Kontaktlicht selbst, der dunkle Hof läge sonst als Fleck über der Kuppe */
     cx.globalCompositeOperation = 'lighter';
     var rg2 = cx.createRadialGradient(ex, ey, 0, ex, ey, r); rg2.addColorStop(0, rgba(col, 0.5 * cf.pr)); rg2.addColorStop(1, rgba(col, 0));
     cx.fillStyle = rg2; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
@@ -2772,20 +2815,19 @@ var GP_SEG = [
   ['Bühnenrand ohne weiche Maske', function () { gpCls('kt-nomask', true); }, function () { gpCls('kt-nomask', false); }],
   ['Glas und Maske beide aus', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); }, function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); }],
   ['Bühne mit 1,5 Pixeln je Punkt (statt 2)', function () { KTStage3D.probe({ pr: 0.75 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
-  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, false); }, function () { gpHL(null, false); }],
-  ['Hand-Ebene nur unten bei den Händen', function () { gpHL(null, true); }, function () { gpHL(null, false); }],
+  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, true); }, function () { gpHL(null, true); }],
+  ['Hand-Ebene groß über die ganze Bühne (wie bis 6.6.1)', function () { gpHL(null, false); }, function () { gpHL(null, true); }],
   ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
   ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2 und nur unten)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
-    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, false); }],
+    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, true); }],
   ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }],
   ['Normal (nochmal am Ende, zeigt ob das Handy warm wird)', function () {}, function () {}]
 ];
 function gpCls(c, on) { document.documentElement.classList.toggle(c, on); }
-/* Hand-Ebene umstellen: weniger Pixel je Punkt und/oder nur der untere Teil der Bühne, wo die Hände sind (ab 40 % der Höhe) */
+/* Hand-Ebene umstellen: weniger Pixel je Punkt und/oder nur der Streifen bei den Händen (seit 6.6.2 Standard, false = große Ebene) */
 function gpHL(pr, band) {
-  var h = cv.parentNode.clientHeight || 0;
-  HL.pr = pr; HL.y = band ? Math.round(h * 0.4) : 0;
-  cv.style.top = HL.y ? HL.y + 'px' : ''; cv.style.height = HL.y ? (h - HL.y) + 'px' : '';
+  HL.pr = pr; HL.auto = band !== false && !/[?&]hl=0/.test(location.search);   /* 6.6.2: band = Hand-Ebene nur bei den Händen (Standard), false = große Ebene wie bis 6.6.1 */
+  HL.force = true;   /* beim nächsten Bild neu anlegen */
   dirty();
 }
 /* Video für einen Abschnitt anhalten, die Zeit läuft dann von der App weiter (wie in der Demo); danach an derselben Stelle weiter */
@@ -3503,6 +3545,9 @@ window.ktBack = function () {
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
   if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
+  if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
+  if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
+  if (!$('cdlg').hidden) { $('cno').click(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
   if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
@@ -4118,6 +4163,86 @@ function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeA
 $('igo').onclick = function () { var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };
 $('ino').onclick = function () { closeImport(); IMP.f = null; };
 $('isheet').onclick = function (e) { if (e.target === this) { closeImport(); IMP.f = null; } };
+
+/* ============ Abo (13.12., vorbereitet) ============
+   SCHALTER AUS, bis Marvin Ja sagt (Preis, Bezahlweg, Gratis-Grenze). Solange ABO.an false ist, ändert sich für niemanden etwas.
+   Empfehlung aus „KT Abo-Start und Rechtliches 12-12“: Google Play Billing, 7,99 € im Monat oder 49,99 € im Jahr (7 Tage gratis), 2 eigene Videos gratis,
+   eingebaute Beispiele immer frei. Die Android-Hülle (ab 1.2) bringt die Brücke KTNative.abo*; im Browser gibt es noch keinen Kauf.
+   Vorschau ohne Kauf: Adresse mit ?abo=vorschau öffnen. */
+var ABO = { an: false, frei: 2, produkt: 'kt_premium', preis: { monat: '7,99 €', jahr: '49,99 €', jahrMonat: '4,17 €' }, st: null, plan: 'jahr', f: null, fd: false,
+  vorschau: /[?&]abo=vorschau\b/.test(location.search) };
+function aboNative() { return !!(window.KTNative && KTNative.aboStatus); }
+function aboLies() {
+  if (aboNative()) { try { var j = JSON.parse(KTNative.aboStatus() || '{}'); if (j && j.bereit) { ABO.st = j; try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!j.aktiv, t: Date.now() })); } catch (e) {} } } catch (e) {} }
+  return ABO.st;
+}
+/* Premium aktiv? Ohne Verbindung zu Google gilt der letzte bekannte Stand bis zu 7 Tage (offline üben soll nicht plötzlich gesperrt sein) */
+function aboAktiv() {
+  var st = aboLies(); if (st && st.bereit) return !!st.aktiv;
+  try { var c = JSON.parse(localStorage.getItem('kt:abo') || 'null'); if (c && c.a && Date.now() - c.t < 7 * 864e5) return true; } catch (e) {}
+  return false;
+}
+function aboEigene() { return libList().filter(function (x) { return !/^Beispiel - /.test(x.id || ''); }).length; }
+function aboSperre(f, direct) {
+  if (!ABO.an && !ABO.vorschau) return false;
+  if (/^Beispiel - /.test(f.name || '')) return false;   /* eingebaute gemeinfreie Stücke sind immer frei */
+  var id = f.name + ':' + f.size; if (libList().some(function (x) { return x.id === id; })) return false;   /* schon in der Bibliothek */
+  if (aboAktiv() || aboEigene() < ABO.frei) return false;
+  aboZeige(f, direct); return true;
+}
+window.ktAbo = function (j) {   /* ruft die Android-Hülle, wenn sich der Abo-Stand ändert */
+  try { ABO.st = typeof j === 'string' ? JSON.parse(j) : j; } catch (e) { return; }
+  if (ABO.st && ABO.st.bereit) try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!ABO.st.aktiv, t: Date.now() })); } catch (e) {}
+  aboUI();
+  if (ABO.st && ABO.st.fehler) toast(ABO.st.fehler);
+  if (ABO.st && ABO.st.aktiv && !$('asheet').hidden) {
+    var f = ABO.f, d = ABO.fd; aboZu(); toast('Premium ist aktiv. Viel Spaß beim Üben!');
+    if (f) openFile(f, d);
+  }
+};
+function aboPreise() {
+  var st = ABO.st, pj = (st && st.preisJahr) || ABO.preis.jahr, pm = (st && st.preisMonat) || ABO.preis.monat;
+  $('aprj').textContent = pj; $('aprm').textContent = pm;
+  $('aprjm').textContent = ((st && st.preisJahr) ? '' : ABO.preis.jahrMonat + ' im Monat, ') + ((st && st.probeTage === 0) ? 'jährlich kündbar' : '7 Tage gratis');
+}
+function aboPlan(p) {
+  ABO.plan = p;
+  [['apjahr', 'jahr'], ['apmonat', 'monat']].forEach(function (a) { var b = $(a[0]), on = a[1] === p; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  var probe = p === 'jahr' && !(ABO.st && ABO.st.probeTage === 0);
+  $('agot').textContent = !aboNative() ? 'In der Android-App holen' : probe ? '7 Tage gratis testen' : 'Abo starten';
+}
+function aboZeige(f, direct) {
+  ABO.f = f || null; ABO.fd = !!direct; aboLies(); aboPreise(); aboPlan(ABO.plan);
+  $('asub').textContent = f ? 'Deine ' + ABO.frei + ' Gratis-Videos sind belegt. Mit Premium importierst du so viele eigene Videos, wie du willst.' : 'Mit Premium importierst du so viele eigene Videos, wie du willst.';
+  $('arest').style.display = aboNative() ? '' : 'none';
+  $('asheet').hidden = false; setTimeout(function () { try { $('ago').focus({ focusVisible: false }); } catch (e) {} }, 50);
+}
+function aboZu() { $('asheet').hidden = true; ABO.f = null; }
+$('apjahr').onclick = function () { aboPlan('jahr'); };
+$('apmonat').onclick = function () { aboPlan('monat'); };
+$('ago').onclick = function () {
+  if (ABO.vorschau && !ABO.an) { toast('Vorschau: hier öffnet sich später der Kauf in Google Play'); return; }
+  if (!aboNative()) { toast('Das Abo gibt es in der Android-App aus Google Play'); return; }
+  try { KTNative.aboKaufen(ABO.plan); } catch (e) { toast('Google Play antwortet gerade nicht. Versuch es gleich nochmal.'); }
+};
+$('arest').onclick = function () { if (aboNative() && KTNative.aboPruefen) { try { KTNative.aboPruefen(); toast('Käufe werden geprüft …'); } catch (e) {} } };
+$('ano').onclick = aboZu;
+$('asheet').onclick = function (e) { if (e.target === this) aboZu(); };
+/* Einstellungen: Stand und „Verwalten oder kündigen“ (öffnet Googles Abo-Verwaltung, dort ist der Kündigungsknopf) */
+function aboUI() {
+  var row = $('rowabo'); if (!row) return;
+  if (!ABO.an && !ABO.vorschau) { row.style.display = 'none'; return; }
+  row.style.display = ''; var akt = aboAktiv();
+  $('abost').textContent = akt ? 'Premium aktiv. Kündigen geht jederzeit in Google Play.' : 'Gratis: ' + ABO.frei + ' eigene Videos, Beispiele immer frei';
+  $('abobtn').textContent = akt ? 'Verwalten oder kündigen' : 'Premium ansehen';
+}
+$('abobtn').onclick = function () {
+  if (!aboAktiv()) { aboZeige(null); return; }
+  if (aboNative() && KTNative.aboVerwalten) { try { KTNative.aboVerwalten(); return; } catch (e) {} }
+  window.open('https://play.google.com/store/account/subscriptions?package=de.fidg0.klaviertrainer', '_blank');
+};
+if (ABO.an && aboNative() && KTNative.aboStart) try { KTNative.aboStart(); } catch (e) {}
+aboUI();
 
 /* ============ Import: echte Schritte, Fortschritt, Abbrechen ============ */
 var BK = { steps: [], ld: null, gen: 0, dead: false };
