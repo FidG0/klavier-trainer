@@ -17,3 +17,17 @@ Ton-Erkennung messen (Basic Pitch, ktnotes.js, Handzuordnung in app.js), 13.12.2
 3. Auswerten (Nachbearbeitung und Hände direkt aus app.js und ktnotes.js dieses Ordners):
    node tests/erkennung/ton_messen.js /tmp/kt-raw /tmp/kt-erk-set [App-Ordner] [--detail]
    Spalte App-F1 = was die App beim Import wirklich angezeigt hat (Gegenprobe).
+
+Gefilmtes Klavier und Tutorial-Aufnahmen (13.12.2026, nach Marvins Video Old Doll)
+1. Testvideos:  python3 tests/erkennung/video_rendern.py /tmp/kt-erk-set gefilmt,tutorial
+   gefilmt  = Falling Notes über einem gefilmten Klavier: eine Farbe, Blöcke breiter als die Taste, weißer Rauch, Licht schwankt, echte Hände
+   tutorial = gefilmtes Klavier ohne Blöcke, 5 Oktaven Ausschnitt, nur Hände (Töne kämen aus der Tonerkennung)
+2. Töne und Hände:  sh tests/erkennung/video_alle.sh /tmp/kt-erk-set browser   (Spalte handApp = Hände so, wie die App sie am Ende zeigt,
+   mit assignHands/splitHands/fixHands aus app.js; anderer App-Ordner per KT_APP=<ordner>)
+3. Tutorial-Hände:  node tests/erkennung/video_haende.js <id>__video-tutorial.mp4 <id>.json
+   logik = Hände nur nach Logik, mitVideo = Hände aus dem Video als Hinweis plus Logik (Töne = richtige Töne, damit nur die Hände zählen)
+Ergebnis 13.12. (eigene Videos, Mittel über 5 Stücke):
+   gefilmt   Töne 66,3 -> 97,3 %, Hände am Ende 74,4 -> 96,1 % (vorher fiel ein Video schon bei der Kalibrierung durch)
+   klassisch, hoch, einfarbig unverändert (99,4 / 99,4 / 99,2 % Töne)
+   tutorial  Hände 95,5 -> 96,9 % (eng 81 -> 89 %), ein Video mit dauernd still liegenden Händen kalibriert nicht
+Fremde Videos (z. B. Old Doll) nie ins Repo; nur lokal messen.
