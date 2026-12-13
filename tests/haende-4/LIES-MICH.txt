@@ -1,0 +1,6 @@
+Hände 4 (13.12.2026): natürlichere Nägel und kräftigere Lichtkante, kthandgl.js CU[15] und CU[16].
+Alte Einstellung: KTHandGL.cu([22,1.35,0,0,0.9,0.001,1.2,1.2,1,1,1,0,24,1,0]) ist pixelgleich zum Stand davor.
+Blind Runde 11 (2 frische Prüfer, Präludium C-Dur, Glut und Kristall, Sek. 30 und 60):
+  neu [..,1.6,2] 74,5 und 77; mittel [..,1,1] 71,5 und 74; vorher 66 und 65.
+Prüfskript: ../haende-3/varianten.js (Varianten im selben Bild).
+Verworfen davor: Finger mit eigenen Gliedern (blind 2 Runden verloren, kürzere Finger und Flecken).

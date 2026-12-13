@@ -15,7 +15,7 @@ var FS = [
 'uniform int uCnt[5];',
 'uniform vec2 uPalm[' + MAXP + ']; uniform int uPalmN;',
 'uniform vec2 uWeb[' + MAXW + ']; uniform int uWebN;',
-'uniform vec2 uCuff[' + MAXC + ']; uniform int uCuffN; uniform vec4 uCuffI; uniform vec4 uCuR; uniform vec2 uSq; uniform vec4 uCu2; uniform vec3 uWr; uniform vec4 uCu3;',   /* Bündchen: Mitte x, Oberkante y, Länge, an */
+'uniform vec2 uCuff[' + MAXC + ']; uniform int uCuffN; uniform vec4 uCuffI; uniform vec4 uCuR; uniform vec2 uSq; uniform vec4 uCu2; uniform vec3 uWr; uniform vec4 uCu3; uniform vec4 uCu4;',   /* Bündchen: Mitte x, Oberkante y, Länge, an */
 'uniform vec2 uU[5]; uniform vec4 uTilt[5]; uniform vec4 uCut[5]; uniform vec4 uFI[5]; uniform vec2 uK[5]; uniform vec4 uTint[5];',
 'uniform vec3 cKn, cBase, cWr, cWr2, cLight, cShade, cFing, cTip, cLine, cDk, cDkc, cHi, cEsc, cRim, cArm, cCol;',
 'uniform float uLs, uOw, uGlow, uGa, uRim, uSc, uMask, uRimOn, uAA, uWy, uWarm;',
@@ -157,7 +157,11 @@ var FS = [
 '#endif',
 '    float nl=min(La*0.2,tw*0.88)*(uSty4.x>.5?0.78:1.)*(fi>0?1.-0.35*min(1.,K3.x):1.), nw=tw*(uSty4.x>.5?0.5:0.6), sT=1.-tw*0.47*0.3/La, nc=(sT-nl/La*0.5)*La;',
 '    vec2 nq=vec2((sl-nc)/(nl*0.5),(vl-uLs*tw*0.03)/(nw*0.5)); float ne=length(nq);',
-'    if(ne<1.15){ float nin=smoothstep(1.,0.88,ne); vec3 nc0=mix(sc3(cLight),vec3(0.96,0.84,0.8),0.5); col=mix(col,mix(nc0,vec3(1.,0.93,0.9),clamp(nq.x*0.5+0.5,0.,1.)),(0.3+0.35*bend)*(1.-0.45*uSty3.z)*nin);',
+'    if(ne<1.15&&uCu4.x>0.){ float k=uCu4.x; float nin=smoothstep(1.,0.62,ne); float ax=clamp(nq.x*0.5+0.5,0.,1.); vec3 pk=mix(col,vec3(0.97,0.78,0.74),0.55); vec3 fe=mix(col,vec3(1.,0.95,0.9),0.75); vec3 nf=mix(pk,fe,smoothstep(0.55,0.95,ax));',
+'      col=mix(col,nf,(0.22+0.3*bend)*k*nin);',
+'      col=mix(col,sc3(cDk)*0.7,0.16*k*smoothstep(0.75,1.,ne)*smoothstep(1.12,0.98,ne)*smoothstep(0.35,-0.2,nq.x));',
+'      float g=exp(-pow((nq.x-0.15)*1.6,2.)*3.-pow(nq.y-uLs*0.35,2.)*18.); col=mix(col,vec3(1.,0.98,0.95),0.32*k*g); }',
+'    else if(ne<1.15){ float nin=smoothstep(1.,0.88,ne); vec3 nc0=mix(sc3(cLight),vec3(0.96,0.84,0.8),0.5); col=mix(col,mix(nc0,vec3(1.,0.93,0.9),clamp(nq.x*0.5+0.5,0.,1.)),(0.3+0.35*bend)*(1.-0.45*uSty3.z)*nin);',
 '      col=mix(col,sc3(cDk)*0.6,(0.18+0.3*bend)*smoothstep(0.85,1.,ne)*smoothstep(1.15,1.,ne));',
 '      float g=exp(-dot(nq-vec2(0.2,uLs*0.3),nq-vec2(0.2,uLs*0.3))*14.); col=mix(col,vec3(1.,0.98,0.95),0.3*g); }',
 '  }',
@@ -178,11 +182,11 @@ var FS = [
 '  vec3 rimC = uRimOn>.5?sc3(cRim):sc3(cLight);',
 '  float rimS=((uSty.y>.5&&uRimOn>.5)?smoothstep(0.35,0.9,side):smoothstep(0.,0.7,side))*(1.-K2.w*smoothstep(0.,0.4,crease)); float rimB2=(uSty.y>.5&&uRimOn>.5)?exp(-e/(uRim*0.32)):rimB;',
 '  if(uSty2.z>.5&&uRimOn>.5) rimC=mix(rimC,sc3(cLight),uSty4.y>.5?0.:uSty4.x>.5?0.2:(uSty3.z>.5?0.35:(uSty2.w>.5?0.75:0.45)));',
-'  col=mix(col,mix(rimC,sc3(cHi),0.3),(uRimOn>.5?(uSty4.x>.5?0.8:(uSty2.z>.5?(uSty2.w>.5?0.4:0.55):0.85)):0.35)*rimB2*rimS);',
+'  col=mix(col,mix(rimC,sc3(cHi),0.3+0.15*uCu4.y),min(1.,(uRimOn>.5?(uSty4.x>.5?0.8:(uSty2.z>.5?(uSty2.w>.5?0.4:0.55):0.85)):0.35)*(1.+0.6*uCu4.y))*rimB2*rimS);',
 '  col=mix(col,sc3(cDkc)*0.85,0.5*exp(-e/(uRim*0.75))*smoothstep(0.,0.8,-side));',
 '  float lsd=(uSty.y>.5&&uRimOn>.5)?smoothstep(0.3,0.85,side):smoothstep(0.05,0.5,side);',
 '  vec3 escC=(uSty2.w>.5&&uRimOn>.5&&uSty4.y<.5)?mix(sc3(cEsc),sc3(cLight),0.6):sc3(cEsc);',
-'  col=mix(col,escC,(uSty2.z>.5&&uRimOn>.5?0.45:0.8)*smoothstep(uPt*2.8,uPt*1.6,e)*lsd);',
+'  col=mix(col,escC,min(1.,(uSty2.z>.5&&uRimOn>.5?0.45:0.8)*(1.+0.5*uCu4.y))*smoothstep(uPt*2.8*(1.+0.3*uCu4.y),uPt*1.6,e)*lsd);',
 '  col=mix(col,mix(sc3(cEsc),sc3(cCol),uRimOn>.5?0.15:0.4),0.7*smoothstep(uPt*1.3,uPt*0.5,e)*lsd);',   /* Prüfrunde 7: Saum als Verlauf, außen satter (Spielhand 10x #E98B39 > #FEBF68 > #FED393) */
 '  col=mix(col,mix(sc3(cEsc),sc3(cCol),0.35),(uSty2.w>.5||(uSty.y>.5&&uRimOn>.5)?0.:0.5)*smoothstep(uPt*1.9,uPt*1.,e)*smoothstep(0.05,0.5,-side));',   /* Prüfrunde 5: schmaler, satterer Saum auch auf der Schattenseite (Spielhand 10x) */   /* Lichtsaum 2 pt (Spezifikation 8.1, Prüfrunde 2) */
 /* Fugen zwischen anliegenden Fingern */
@@ -251,8 +255,8 @@ var G = null;
    18 Fixes Runde 4 (Daumen-Anschlag, weiche Falten, ruhige Nägel), 19 Fingertönung. Mit KTHandGL.sty([...]) ohne Neuladen umschaltbar (Vergleichsbilder). */
 /* Bündchen-Stil (13.12., Hände 3): 0 Oberkante höher (Bildpunkte im Handbild), 1 Breite je Gelenkbreite, 2 Wulst, 3 farbige Seitenkante,
    5 Drehpunkt der Stauchung über der Knöchellinie, 6 Leuchtsaum in Notenfarbe, 7 Sehnen und Knöchelbuckel, 8 Bündchen mit Volumen, 9 ruhige Tönung und kein Saum in der Schwimmhaut, 10 Leuchtsaum nur zur Lichtseite und nicht in den Fingerlücken,
-   11 Beugung über Kontur und Licht (blind zweimal verloren, aus), 12 größter Winkel des freien Daumens in Grad (0 = aus), 13 Anteil der Drehung, 14 ruhigere Gelenke und kürzere Sehnen (blind verloren, aus) */
-var CU = [22, 1.35, 0, 0, 0.9, 0.001, 1.2, 1.2, 1, 1, 1, 0, 24, 1, 0];   /* 13.12. Hände 3, Marvins Wahl „die empfohlene Hand“ (blind Runde 4 und 5 vorn). Alte Hand: [0, 1.4, 0, 0, 1, 0, 0, 0, 0, 0, 0] */
+   11 Beugung über Kontur und Licht (blind zweimal verloren, aus), 12 größter Winkel des freien Daumens in Grad (0 = aus), 13 Anteil der Drehung, 14 ruhigere Gelenke und kürzere Sehnen (blind verloren, aus), 15 natürlichere Nägel (weicher Rand, Nagelhaut, helle freie Kante), 16 kräftigere Lichtkante */
+var CU = [22, 1.35, 0, 0, 0.9, 0.001, 1.2, 1.2, 1, 1, 1, 0, 24, 1, 0, 1.6, 2];   /* 13.12. Hände 3, Marvins Wahl „die empfohlene Hand“ (blind Runde 4 und 5 vorn). 15/16 Nägel und Lichtkante: blind Runde 11 bei beiden Prüfern vorn (74,5/77 gegen 65/66). Alte Hand: [0, 1.4, 0, 0, 1, 0, 0, 0, 0, 0, 0] */
 var STY = [1, 1, 1, 0, 0.05, 1, 0.35, 0.9, 1, 0.3, 0, 1, 1, 1.12, 0.8, 1, 1.2, 1, 1, 0.3, 1, 1];   /* 13.12. Hände 3: 16 Knöchel und Sehnen 0.5 > 1.2 */
 function sh(gl, t, s) { var x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error((t === gl.VERTEX_SHADER ? 'VS: ' : 'FS: ') + (gl.getShaderInfoLog(x) || 'ohne Meldung')); return x; }
 /* 13.12. Leistung 6.6.3: Marvins Handytest zeigte, dass die Grafikchip-Hand auf dem Handy ausstieg und die alte Prozessor-Hand (Rechenstrang) übernahm
@@ -384,7 +388,7 @@ function render(q) {
   var WW = g.W; WW.fill(0); var nw = Math.min(MAXW, geo.web.length); for (i = 0; i < nw; i++) { WW[i * 2] = geo.web[i][0]; WW[i * 2 + 1] = geo.web[i][1]; }
   gl.uniform2fv(U.uWeb, WW); gl.uniform1i(U.uWebN, nw);
   var CC = g.C; CC.fill(0); var nc = cuff ? Math.min(MAXC, cuff.length) : 3; if (cuff) for (i = 0; i < nc; i++) { CC[i * 2] = cuff[i][0]; CC[i * 2 + 1] = cuff[i][1]; }
-  gl.uniform2fv(U.uCuff, CC); gl.uniform1i(U.uCuffN, nc); gl.uniform4f(U.uCuffI, ci[0], ci[1], ci[2], ci[3]); if (U.uCuR) gl.uniform4f(U.uCuR, CU[2], 0, CU[3], CU[10] || 0); if (U.uCu3) gl.uniform4f(U.uCu3, CU[11] || 0, CU[14] || 0, 0, 0); if (U.uCu2) gl.uniform4f(U.uCu2, CU[6] || 0, CU[7] || 0, CU[8] || 0, CU[9] || 0); if (U.uWr) { var gw = geo.wrist; if (gw) gl.uniform3f(U.uWr, (gw.a[0] + gw.b[0]) * 0.5, gw.y, gw.b[0] - gw.a[0]); else gl.uniform3f(U.uWr, 262, 470, 120); }
+  gl.uniform2fv(U.uCuff, CC); gl.uniform1i(U.uCuffN, nc); gl.uniform4f(U.uCuffI, ci[0], ci[1], ci[2], ci[3]); if (U.uCuR) gl.uniform4f(U.uCuR, CU[2], 0, CU[3], CU[10] || 0); if (U.uCu3) gl.uniform4f(U.uCu3, CU[11] || 0, CU[14] || 0, 0, 0); if (U.uCu4) gl.uniform4f(U.uCu4, CU[15] || 0, CU[16] || 0, 0, 0); if (U.uCu2) gl.uniform4f(U.uCu2, CU[6] || 0, CU[7] || 0, CU[8] || 0, CU[9] || 0); if (U.uWr) { var gw = geo.wrist; if (gw) gl.uniform3f(U.uWr, (gw.a[0] + gw.b[0]) * 0.5, gw.y, gw.b[0] - gw.a[0]); else gl.uniform3f(U.uWr, 262, 470, 120); }
   var TT = new Float32Array(20); (q.tint || []).slice(0, 5).forEach(function (t, k) { var tx = t[0], ty = t[1], b = TB[k];
     if (STY[11] && b >= 0) { var nb = cnt[b], o1 = (b * MAXN + nb - 1) * 4, o0 = (b * MAXN + nb - 2) * 4, ax = N[o1] - N[o0], ay = N[o1 + 1] - N[o0 + 1], al = Math.hypot(ax, ay) || 1; var tk = STY[15] ? -0.2 : 0.7; tx = N[o1] - ax / al * N[o1 + 2] * tk; ty = N[o1 + 1] - ay / al * N[o1 + 2] * tk; }   /* 13.12.: Tastenlicht an der gezeichneten Kuppe, nicht mitten im Finger */
     TT[k * 4] = tx; TT[k * 4 + 1] = ty; TT[k * 4 + 2] = t[2] * (b >= 0 ? (STY[14] || 1) : 1); TT[k * 4 + 3] = t[3]; });
