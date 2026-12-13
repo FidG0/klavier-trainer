@@ -228,6 +228,7 @@ function makeDemo() {
 var objUrl = null;
 function openFile(f, direct) {
   if (!f) return;
+  if (!songCached(f) && aboSperre(f, direct)) return;   /* 13.12.: Abo-Grenze, solange ABO.an aus ist, ohne Wirkung */
   if (!direct && !songCached(f)) { showImport(f); return; }
   openFileGo(f);
 }
@@ -3544,6 +3545,9 @@ window.ktBack = function () {
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
   if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
+  if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
+  if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
+  if (!$('cdlg').hidden) { $('cno').click(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
   if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
@@ -4159,6 +4163,86 @@ function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeA
 $('igo').onclick = function () { var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };
 $('ino').onclick = function () { closeImport(); IMP.f = null; };
 $('isheet').onclick = function (e) { if (e.target === this) { closeImport(); IMP.f = null; } };
+
+/* ============ Abo (13.12., vorbereitet) ============
+   SCHALTER AUS, bis Marvin Ja sagt (Preis, Bezahlweg, Gratis-Grenze). Solange ABO.an false ist, ändert sich für niemanden etwas.
+   Empfehlung aus „KT Abo-Start und Rechtliches 12-12“: Google Play Billing, 7,99 € im Monat oder 49,99 € im Jahr (7 Tage gratis), 2 eigene Videos gratis,
+   eingebaute Beispiele immer frei. Die Android-Hülle (ab 1.2) bringt die Brücke KTNative.abo*; im Browser gibt es noch keinen Kauf.
+   Vorschau ohne Kauf: Adresse mit ?abo=vorschau öffnen. */
+var ABO = { an: false, frei: 2, produkt: 'kt_premium', preis: { monat: '7,99 €', jahr: '49,99 €', jahrMonat: '4,17 €' }, st: null, plan: 'jahr', f: null, fd: false,
+  vorschau: /[?&]abo=vorschau\b/.test(location.search) };
+function aboNative() { return !!(window.KTNative && KTNative.aboStatus); }
+function aboLies() {
+  if (aboNative()) { try { var j = JSON.parse(KTNative.aboStatus() || '{}'); if (j && j.bereit) { ABO.st = j; try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!j.aktiv, t: Date.now() })); } catch (e) {} } } catch (e) {} }
+  return ABO.st;
+}
+/* Premium aktiv? Ohne Verbindung zu Google gilt der letzte bekannte Stand bis zu 7 Tage (offline üben soll nicht plötzlich gesperrt sein) */
+function aboAktiv() {
+  var st = aboLies(); if (st && st.bereit) return !!st.aktiv;
+  try { var c = JSON.parse(localStorage.getItem('kt:abo') || 'null'); if (c && c.a && Date.now() - c.t < 7 * 864e5) return true; } catch (e) {}
+  return false;
+}
+function aboEigene() { return libList().filter(function (x) { return !/^Beispiel - /.test(x.id || ''); }).length; }
+function aboSperre(f, direct) {
+  if (!ABO.an && !ABO.vorschau) return false;
+  if (/^Beispiel - /.test(f.name || '')) return false;   /* eingebaute gemeinfreie Stücke sind immer frei */
+  var id = f.name + ':' + f.size; if (libList().some(function (x) { return x.id === id; })) return false;   /* schon in der Bibliothek */
+  if (aboAktiv() || aboEigene() < ABO.frei) return false;
+  aboZeige(f, direct); return true;
+}
+window.ktAbo = function (j) {   /* ruft die Android-Hülle, wenn sich der Abo-Stand ändert */
+  try { ABO.st = typeof j === 'string' ? JSON.parse(j) : j; } catch (e) { return; }
+  if (ABO.st && ABO.st.bereit) try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!ABO.st.aktiv, t: Date.now() })); } catch (e) {}
+  aboUI();
+  if (ABO.st && ABO.st.fehler) toast(ABO.st.fehler);
+  if (ABO.st && ABO.st.aktiv && !$('asheet').hidden) {
+    var f = ABO.f, d = ABO.fd; aboZu(); toast('Premium ist aktiv. Viel Spaß beim Üben!');
+    if (f) openFile(f, d);
+  }
+};
+function aboPreise() {
+  var st = ABO.st, pj = (st && st.preisJahr) || ABO.preis.jahr, pm = (st && st.preisMonat) || ABO.preis.monat;
+  $('aprj').textContent = pj; $('aprm').textContent = pm;
+  $('aprjm').textContent = ((st && st.preisJahr) ? '' : ABO.preis.jahrMonat + ' im Monat, ') + ((st && st.probeTage === 0) ? 'jährlich kündbar' : '7 Tage gratis');
+}
+function aboPlan(p) {
+  ABO.plan = p;
+  [['apjahr', 'jahr'], ['apmonat', 'monat']].forEach(function (a) { var b = $(a[0]), on = a[1] === p; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  var probe = p === 'jahr' && !(ABO.st && ABO.st.probeTage === 0);
+  $('agot').textContent = !aboNative() ? 'In der Android-App holen' : probe ? '7 Tage gratis testen' : 'Abo starten';
+}
+function aboZeige(f, direct) {
+  ABO.f = f || null; ABO.fd = !!direct; aboLies(); aboPreise(); aboPlan(ABO.plan);
+  $('asub').textContent = f ? 'Deine ' + ABO.frei + ' Gratis-Videos sind belegt. Mit Premium importierst du so viele eigene Videos, wie du willst.' : 'Mit Premium importierst du so viele eigene Videos, wie du willst.';
+  $('arest').style.display = aboNative() ? '' : 'none';
+  $('asheet').hidden = false; setTimeout(function () { try { $('ago').focus({ focusVisible: false }); } catch (e) {} }, 50);
+}
+function aboZu() { $('asheet').hidden = true; ABO.f = null; }
+$('apjahr').onclick = function () { aboPlan('jahr'); };
+$('apmonat').onclick = function () { aboPlan('monat'); };
+$('ago').onclick = function () {
+  if (ABO.vorschau && !ABO.an) { toast('Vorschau: hier öffnet sich später der Kauf in Google Play'); return; }
+  if (!aboNative()) { toast('Das Abo gibt es in der Android-App aus Google Play'); return; }
+  try { KTNative.aboKaufen(ABO.plan); } catch (e) { toast('Google Play antwortet gerade nicht. Versuch es gleich nochmal.'); }
+};
+$('arest').onclick = function () { if (aboNative() && KTNative.aboPruefen) { try { KTNative.aboPruefen(); toast('Käufe werden geprüft …'); } catch (e) {} } };
+$('ano').onclick = aboZu;
+$('asheet').onclick = function (e) { if (e.target === this) aboZu(); };
+/* Einstellungen: Stand und „Verwalten oder kündigen“ (öffnet Googles Abo-Verwaltung, dort ist der Kündigungsknopf) */
+function aboUI() {
+  var row = $('rowabo'); if (!row) return;
+  if (!ABO.an && !ABO.vorschau) { row.style.display = 'none'; return; }
+  row.style.display = ''; var akt = aboAktiv();
+  $('abost').textContent = akt ? 'Premium aktiv. Kündigen geht jederzeit in Google Play.' : 'Gratis: ' + ABO.frei + ' eigene Videos, Beispiele immer frei';
+  $('abobtn').textContent = akt ? 'Verwalten oder kündigen' : 'Premium ansehen';
+}
+$('abobtn').onclick = function () {
+  if (!aboAktiv()) { aboZeige(null); return; }
+  if (aboNative() && KTNative.aboVerwalten) { try { KTNative.aboVerwalten(); return; } catch (e) {} }
+  window.open('https://play.google.com/store/account/subscriptions?package=de.fidg0.klaviertrainer', '_blank');
+};
+if (ABO.an && aboNative() && KTNative.aboStart) try { KTNative.aboStart(); } catch (e) {}
+aboUI();
 
 /* ============ Import: echte Schritte, Fortschritt, Abbrechen ============ */
 var BK = { steps: [], ld: null, gen: 0, dead: false };
