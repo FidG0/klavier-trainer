@@ -2467,7 +2467,7 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var cf = hfg[ci]; if (cf.pr < 0.05) continue;
     var cm = HAND.mcp[ci], ex = (cm[0] + Math.sin(cf.th) * cf.ln) * kw, ey = -(cm[1] + Math.cos(cf.th) * cf.ln) * kw, r = kw * 1.1;
     var csg = cx.createRadialGradient(ex, ey + kw * 0.12, 0, ex, ey + kw * 0.12, kw * 0.42); csg.addColorStop(0, 'rgba(12,8,30,' + (0.3 * cf.pr) + ')'); csg.addColorStop(1, 'rgba(12,8,30,0)');
-    cx.fillStyle = csg; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
+    if (!(im.gl && KTHandGL.sty && KTHandGL.sty()[15])) { cx.fillStyle = csg; cx.fillRect(ex - r, ey - r, r * 2, r * 2); }   /* 13.12. Hände 2: die Grafikkarten-Hand verkürzt den gedrückten Finger und setzt ihr Kontaktlicht selbst, der dunkle Hof läge sonst als Fleck über der Kuppe */
     cx.globalCompositeOperation = 'lighter';
     var rg2 = cx.createRadialGradient(ex, ey, 0, ex, ey, r); rg2.addColorStop(0, rgba(col, 0.5 * cf.pr)); rg2.addColorStop(1, rgba(col, 0));
     cx.fillStyle = rg2; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
