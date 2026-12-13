@@ -124,8 +124,8 @@ var FS = [
 '        float hl=smoothstep(1.4,0.3,abs(sl-(jl+off+bow*0.25)-2.2))*smoothstep(fr*0.8,fr*0.4,abs(vl)); col=mix(col,sc3(cHi),0.12*hl*str); } }',
 '    { float sT0=1.-tw*0.47*0.3/La; vec2 tq2=vec2((sl-(sT0*La-tw*0.55))/(tw*0.7),(vl+uLs*tw*0.1)/(tw*0.45)); col=mix(col,mix(sc3(cLight),vec3(1.,0.86,0.56),0.5),0.8*exp(-dot(tq2,tq2)*1.2)); }',   /* Kuppenlicht (Prüfrunde 3) */
 '    if(fi>0){ float jl=cu.y*La; float cw=smoothstep(fr*0.95,fr*0.3,abs(vl));',
-'      float cap=exp(-pow((sl-(jl-tw*0.25))/(tw*0.38),2.)); col=mix(col,mix(alb,sc3(cLight),0.55)*1.03,0.38*cap*cw);',   /* Prüfrunde 5: angedeutete Beugung im Mittelgelenk: heller Knöchelbuckel, dahinter ein weiches Schattenband */
-'      float bnd=exp(-pow((sl-(jl+tw*0.42))/(tw*0.42),2.)); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.2),0.28*bnd*(0.6+0.4*cw)); }',
+'      float cap=exp(-pow((sl-(jl-tw*0.25))/(tw*0.38),2.)); col=mix(col,mix(alb,sc3(cLight),0.7)*1.06,0.55*cap*cw);',   /* Prüfrunde 5: angedeutete Beugung im Mittelgelenk: heller Knöchelbuckel, dahinter ein weiches Schattenband; 13.12.: kräftiger (Beugung über Licht statt Länge) */
+'      float bnd=exp(-pow((sl-(jl+tw*0.42))/(tw*0.42),2.)); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.35),0.45*bnd*(0.6+0.4*cw)); }',
 '    float nl=min(La*0.2,tw*0.88), nw=tw*0.6, sT=1.-tw*0.47*0.3/La, nc=(sT-nl/La*0.5)*La;',
 '    vec2 nq=vec2((sl-nc)/(nl*0.5),(vl-uLs*tw*0.03)/(nw*0.5)); float ne=length(nq);',
 '    if(ne<1.15){ float nin=smoothstep(1.,0.88,ne); vec3 nc0=mix(sc3(cLight),vec3(0.96,0.84,0.8),0.5); col=mix(col,mix(nc0,vec3(1.,0.93,0.9),clamp(nq.x*0.5+0.5,0.,1.)),0.3*nin);',
