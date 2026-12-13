@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.4';
+var VERSION = '6.6.5';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -241,7 +241,7 @@ function openFileGo(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
-  S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
@@ -250,19 +250,37 @@ function openFileGo(f) {
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) {
     finishNotes(false);
-    if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); toast('Weiter, wo du warst'); }
-    else toast('Gespeicherte Noten geladen');
+    if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); toast('Weiter, wo du warst'); setTimeout(function () { if (S.file === f) erkHinweis(); }, 3800); }
+    else if (!erkHinweis()) toast('Gespeicherte Noten geladen');
   }
   else { finishNotes(false); analyze(); }
   dirty();
 }
+/* 13.12. (Old Doll): Stand der Erkennung, mit dem ein Stück erkannt wurde, je Weg (v = aus den Video-Blöcken, t = Tonerkennung).
+   Ton 2 und Video 2: Erkennung beim Import (PR 26). Video 3: Hände im Video unter farbigem Licht, Rauch, breite Blöcke, Akkordbilder.
+   Ältere Stücke (ohne Marke oder mit kleinerer Zahl) bekommen beim Öffnen einmal den Hinweis „Neu analysieren“: Marvin hatte Old Doll mit der
+   alten Erkennung importiert, und die Bibliothek hätte die alten Töne und Hände für immer behalten. */
+var ERK_VER = { v: 3, t: 2 };
+function erkAlt() {
+  if (S.demo || S.presetRev || !S.notes.length) return false;
+  var m = /^([vt])(\d+)$/.exec(S.erk || '');
+  return !m || +m[2] < ERK_VER[m[1]];
+}
+function erkHinweis() {
+  if (!erkAlt() || !S.file) return false;
+  var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t;
+  try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
+  toast('Die Erkennung ist besser geworden. Dieses Stück neu erkennen?', 'Neu analysieren', reanalyzeNow);
+  return true;
+}
+function reanalyzeNow() { if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
 /* Stand der eingebauten Tonlisten (songs.js). Wird eine Liste korrigiert, steigt die Zahl: gespeicherte alte Fassungen werden dann ersetzt. */
 /* 12.12. (Paket F): nur noch gemeinfreie Beispiel-Stücke mit selbst erzeugten Noten (tests/beispiel-lieder). Ältere Speicher ohne Marke werden nicht mehr zugeordnet. */
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
   });
   try { localStorage.setItem(S.key, js); }
   catch (e) {
@@ -292,7 +310,7 @@ function loadSong() {
     /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
-    S.presetRev = d.pr || null;
+    S.presetRev = d.pr || null; S.erk = d.ev || null;
     S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; });
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
@@ -362,6 +380,7 @@ function impErr(code, msg) { var e = new Error(msg || code); e.code = code; retu
 function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, frame: 0.3 - 0.2 * sv, minLen: 5, melodia: sv >= 0.75 }; }
 function analyze() {
   var f = S.file; if (!f) return;
+  S.vidHands = null; S.vidHandsOk = false;
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
   bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02);
   /* Merkzeichen: stürzt die Seite beim Import ab, startet die App danach nicht denselben Import automatisch neu */
@@ -379,6 +398,9 @@ function analyze() {
       /* Falling-Notes-Video? Dann Noten direkt aus den Bildern lesen */
       return scanVideo(buf).then(function (r) {
         if (r && r.notes.length >= 30) { S.scan = r; return null; }
+        /* 13.12.: kein Falling-Notes-Video, aber Tastatur erkannt (gefilmtes Klavier, Tutorial): Töne kommen aus der Tonerkennung,
+           die Hände aus dem Video (buildFromRaw) */
+        S.vidHands = r && r.ex || null;
         return buf;
       });
     });
@@ -410,12 +432,12 @@ function analyze() {
     alive(); pcm = null;
     if (!res && S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
-      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; });
+      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v;
       finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : ''));
       return 'done';
     }
     if (!res && S.preset) {
-      var p = S.preset; S.preset = null; S.raw = null; S.backend = p.src === 'eigen' ? 'liste' : 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
+      var p = S.preset; S.preset = null; S.raw = null; S.erk = null; S.backend = p.src === 'eigen' ? 'liste' : 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
       S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
       finishNotes(true); saveSong(); busyDone();
       toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
@@ -428,7 +450,7 @@ function analyze() {
     alive();
     buildFromRaw();
     if (!S.notes.length) { busyFail(impErr('keineToene', 'keine Töne über der Schwelle')); }
-    else busyDone(S.notes.length + (S.notes.length === 1 ? ' Ton erkannt' : ' Töne erkannt') + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
+    else busyDone(S.notes.length + (S.notes.length === 1 ? ' Ton erkannt' : ' Töne erkannt') + (S.vidHandsOk ? ', Hände aus dem Video' : '') + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
   }).catch(function (err) {
     pcm = null;
     if (err && err.cancel) return;
@@ -494,7 +516,8 @@ function scanVideo(buf) {
           if (done) return; done = true;
           var r = ex.finish();
           cleanup();
-          if (!r.notes.length) { resolve(null); return; }
+          r.ex = ex;
+          if (!r.notes.length) { resolve(r); return; }
           busy(true, null, 'Abgleich mit der Tonspur …', 0.94);
           setTimeout(function () {
             try {
@@ -569,6 +592,8 @@ function buildFromRaw() {
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
   S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
+  S.erk = 't' + ERK_VER.t;
+  if (S.vidHands) { try { var hm = S.vidHands.handsForNotes(S.notes); S.vidHandsOk = !!(hm && hm.mode === 'video'); } catch (e) { S.vidHandsOk = false; } }
   finishNotes(true); saveSong();
 }
 
@@ -1582,7 +1607,7 @@ function frame(dt) {
         cx.fillStyle = 'rgba(8,10,14,.86)';
         if (isBlack[m]) { cx.font = '800 ' + clamp(kw * 0.3, 8, 12) + 'px Schibsted, system-ui'; cx.fillText(NAMES[m % 12], lx + Wd(m) / 2, keyTop + bkH - 7); }
         else { cx.font = '800 ' + clamp(kw * 0.42, 10, 18) + 'px Schibsted, system-ui'; cx.fillText(NAMES[m % 12], lx + kw / 2, keyBot - 9); }
-      } else if (!isBlack[m] && m % 12 === 0 && !(G3 && handsOn)) {   /* auf der neuen Bühne lägen die Namen über den 3D-Händen */
+      } else if (!isBlack[m] && m % 12 === 0 && !(G3 && handsOn) && !(G3 && S.set.octn !== false && kw >= 9)) {   /* 13.12.: ohne Hände nicht doppelt neben den neuen Oktavzahlen */   /* auf der neuen Bühne lägen die Namen über den 3D-Händen */
         cx.fillStyle = 'rgba(30,30,40,.4)'; cx.font = '700 ' + clamp(kw * 0.3, 8, 12) + 'px Schibsted, system-ui'; cx.fillText('C' + (Math.floor(m / 12) - 1), lx + kw / 2, keyBot - 8);
       }
     }
@@ -1640,6 +1665,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
+    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false;   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -3220,7 +3246,7 @@ $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
   if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
 };
-$('reanalyze').onclick = function () { $('sheet').style.display = 'none'; if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); };
+$('reanalyze').onclick = function () { $('sheet').style.display = 'none'; reanalyzeNow(); };
 $('setbtn').onclick = function () { applySettingsUI(); $('sheet').style.display = 'block'; };
 $('sheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
 $('file').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
@@ -4482,8 +4508,8 @@ function syncExtraUI() {
   $(p[0]).onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncExtraUI(); if (p[1] === 'cam' || p[1] === 'split') { AV.s = null; AV.split = false; } dirty(); };
 });
 /* 13.12. Bühne auf Video-Niveau: Schalter für Kamera-Zoom, Oktavzahlen und Sternenhimmel (Standard an, aus = wie 6.6.3) */
-function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars']].forEach(function (p) { var el = $(p[0]); if (el) el.classList.toggle('on', S.set[p[1]] !== false); }); }
-[['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars']].forEach(function (p) {
+function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars'], ['tVCol', 'vcol'], ['tVStar', 'vstar'], ['tVWet', 'vwet']].forEach(function (p) { var el = $(p[0]); if (el) el.classList.toggle('on', S.set[p[1]] !== false); }); }
+[['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'stars'], ['tVCol', 'vcol'], ['tVStar', 'vstar'], ['tVWet', 'vwet']].forEach(function (p) {
   var el = $(p[0]); if (!el) return;
   el.onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncStageUI(); if (p[1] === 'czoom') { AV.zw = null; AV.zwT = null; } dirty(); };
 });

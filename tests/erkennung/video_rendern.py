@@ -7,6 +7,11 @@ Stile (decken typische Lernvideos ab):
   klassisch  1280x720, volle 88 Tasten, dunkler Hintergrund, links grün, rechts blau, helle Kante
   hoch       720x1280 Hochformat, nur 4 Oktaven Ausschnitt, Leuchten und Verlauf, links orange, rechts pink
   einfarbig  1280x720, beide Hände gleiche Farbe, runde Ecken, Glühen und Funken an der Trefferlinie, crf 28
+  tutorial   854x480 gefilmtes Klavier ohne fallende Blöcke (Aufnahme von vorn oben), Ausschnitt 5 Oktaven, nur Hände; die Töne kommen
+             hier aus der Tonerkennung, gemessen wird die Handzuordnung aus dem Video (video_haende.js)
+  gefilmt    854x480 wie ein gefilmtes Klavier mit Falling Notes darüber (13.12., nach Marvins Video Old Doll): eine Farbe (lila),
+             Blöcke breiter als die Taste, weißer Rauch um die Blöcke über der Tastatur, Tastenlicht und Gesamthelligkeit schwanken,
+             echte Hände (dunkel, unter lila Licht lila überstrahlt) mit Fingern auf den Tasten und Armen darunter, crf 30
 
 Aufruf (im App-Ordner):  python3 tests/erkennung/video_rendern.py <testsatz-ordner> [stil,stil] [stück,stück]
 Ausgabe: <testsatz-ordner>/<stück>__video-<stil>.mp4
@@ -43,13 +48,19 @@ STILE = {
                  farbe={'L': (255, 140, 50), 'R': (245, 80, 170)}, kante=False, glow=True, rund=6, funken=True, crf=23, fps=30),
     'einfarbig': dict(W=1280, H=720, lo=21, hi=108, keyH=0.16, v=0.38, bg=(8, 8, 12),
                       farbe={'L': (90, 210, 230), 'R': (90, 210, 230)}, kante=False, glow=True, rund=8, funken=True, crf=28, fps=30),
+    'gefilmt': dict(W=854, H=480, lo=21, hi=108, keyH=0.17, v=0.165, bg=(2, 1, 3), kb_unten=0.29,
+                    farbe={'L': (125, 60, 215), 'R': (125, 60, 215)}, kante=False, glow=True, rund=4, funken=False, crf=30, fps=30,
+                    breit=1.15, rauch=True, haende=True, licht=True),
+    'tutorial': dict(W=854, H=480, lo=36, hi=96, keyH=0.2, v=0.165, bg=(10, 9, 8), kb_unten=0.3,
+                     farbe={'L': (125, 60, 215), 'R': (125, 60, 215)}, kante=False, glow=False, rund=0, funken=False, crf=30, fps=30,
+                     haende=True, licht=True, bloecke=False),
 }
 
 
 def zeichne_stueck(noten, stil, ton, ziel):
     S = STILE[stil]
     W, H, fps = S['W'], S['H'], S['fps']
-    kh = int(H * S['keyH']); kt = H - kh; v = S['v'] * H
+    kh = int(H * S['keyH']); kt = H - kh - int(H * S.get('kb_unten', 0)); v = S['v'] * H
     lo, hi = S['lo'], S['hi']
     # Hochformat-Ausschnitt: Töne außerhalb gehören nicht ins Bild; die Stücke liegen dafür passend (siehe Messung)
     K, ww = tastatur(lo, hi, W)
@@ -64,6 +75,8 @@ def zeichne_stueck(noten, stil, ton, ziel):
             bg[:kt, int(x - w / 2)] = np.clip(bg[:kt, int(x - w / 2)].astype(np.int16) + 14, 0, 255)
 
     def tasten(gedrueckt):
+        if S.get('licht'):
+            return tasten_gefilmt(gedrueckt)
         img = np.zeros((kh, W, 3), np.uint8); img[:] = (235, 235, 232)
         for m, (x, w, b) in K.items():
             if not b:
@@ -81,6 +94,64 @@ def zeichne_stueck(noten, stil, ton, ziel):
         img[:3] = (40, 40, 40)
         return img
 
+    # gefilmtes Klavier: Licht der Szene schwankt mit der Zahl klingender Töne, Tasten leicht schattiert
+    verlauf = np.linspace(1.0, 0.82, kh)[:, None, None]
+
+    def tasten_gefilmt(gedrueckt):
+        hell = 0.85 if S.get('bloecke') is False else min(1.0, 0.5 + 0.1 * len(gedrueckt))
+        img = np.zeros((kh, W, 3), np.float32); img[:] = np.array((205, 203, 200)) * hell
+        for m, (x, w, b) in K.items():
+            if not b:
+                a, e = int(round(x - w / 2)), int(round(x + w / 2))
+                if m in gedrueckt:
+                    img[:, a:e] = np.array(gedrueckt[m]) * 0.45 + np.array((200, 185, 240)) * 0.55
+                img[:, a] = img[:, a] * 0.45
+        bh = int(kh * 0.6)
+        for m, (x, w, b) in K.items():
+            if b:
+                a, e = int(round(x - w / 2)), int(round(x + w / 2))
+                img[:bh, a:e] = np.array(gedrueckt[m]) * 0.9 if m in gedrueckt else (16, 15, 17)
+        img[:2] = (30, 28, 32)
+        return np.clip(img * verlauf, 0, 255).astype(np.uint8)
+
+    hpos = {}
+    for hk in ('L', 'R'):
+        eig = [n for n in noten if n[3] == hk and n[2] in K]
+        hpos[hk] = K[eig[0][2]][0] if eig else (W * 0.35 if hk == 'L' else W * 0.65)
+
+    def haende(img, t, gedrueckt):
+        for hk in ('L', 'R'):
+            eig = [n for n in noten if n[3] == hk and n[2] in K and n[0] - 0.25 <= t <= n[1]]
+            if not eig:
+                kommt = [n for n in noten if n[3] == hk and n[2] in K and t < n[0] < t + 1.2]
+                eig = kommt[:1]
+            if eig:
+                ziel = sum(K[n[2]][0] for n in eig) / len(eig)
+                hpos[hk] += (ziel - hpos[hk]) * 0.35
+            px = hpos[hk]
+            leucht = any(abs(K[m][0] - px) < 2.5 * ww for m in gedrueckt)
+            haut = np.array((150, 118, 148) if leucht else (64, 33, 25), np.float32)
+            dunkel = np.array((48, 25, 18), np.float32)
+            # Arm nach unten, Handfläche, Finger auf den Tasten (gedrückte Finger genau über der Taste)
+            yy, xx = np.mgrid[kt + int(kh * 0.55):H, max(0, int(px - 3 * ww)):min(W, int(px + 3 * ww))]
+            ax = px + (yy - kt) * (0.18 if hk == 'L' else -0.18)
+            arm = (np.abs(xx - ax) < 1.25 * ww) & (yy > kt + kh * 1.2)
+            palm = ((xx - px) / (2.1 * ww)) ** 2 + ((yy - (kt + kh * 1.05)) / (0.5 * kh)) ** 2 < 1
+            m = arm | palm
+            reg = img[yy[:, 0][0]:yy[:, 0][-1] + 1, xx[0][0]:xx[0][-1] + 1]
+            reg[m] = (dunkel if not leucht else haut * 0.75).astype(np.uint8)
+            finger = [px + (i - 2) * 0.85 * ww for i in range(5)]
+            for n in eig:
+                if n[0] <= t <= n[1]:
+                    i = min(range(5), key=lambda q: abs(finger[q] - K[n[2]][0]))
+                    finger[i] = K[n[2]][0]
+            for fx in finger:
+                a, e = int(fx - 0.28 * ww), int(fx + 0.28 * ww)
+                if e <= 0 or a >= W:
+                    continue
+                img[kt + int(kh * 0.32):kt + int(kh * 0.95), max(0, a):min(W, e)] = haut.astype(np.uint8)
+
+    rauch = []
     rng = np.random.default_rng(7)
     funken = []
     cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', str(fps), '-i', '-',
@@ -94,10 +165,12 @@ def zeichne_stueck(noten, stil, ton, ziel):
         gedrueckt = {}
         # Blöcke: erst Leuchten, dann Körper; weiße zuerst, schwarze darüber
         aktiv = [n for n in sicht if n[0] - t < kt / v + 0.05 and n[1] > t]
+        if S.get('bloecke') is False:
+            aktiv = [n for n in aktiv if n[0] <= t]
         aktiv.sort(key=lambda n: K[n[2]][2])
         for s, e, p, h, _st in aktiv:
             x, w, b = K[p]
-            bw = w * (0.86 if not b else 0.92)
+            bw = w * (S.get('breit', 0.86) if not b else (0.92 if not S.get('breit') else 1.3))
             yb = kt - (s - t) * v; yt = kt - (e - t) * v
             a, c = int(round(x - bw / 2)), int(round(x + bw / 2))
             y0, y1 = int(max(0, yt)), int(min(kt, yb))
@@ -106,6 +179,8 @@ def zeichne_stueck(noten, stil, ton, ziel):
                 col = (col * 0.72).astype(np.int16)
             if s <= t < e:
                 gedrueckt[p] = tuple(int(q) for q in col)
+            if S.get('bloecke') is False:
+                continue
             if y1 - y0 < 1:
                 continue
             if S['glow']:
@@ -132,9 +207,23 @@ def zeichne_stueck(noten, stil, ton, ziel):
                     m2 = aus[::1 if sy.start == 0 else -1, ::1 if sx.start == 0 else -1]
                     blk[sy, sx][m2] = ecke[sy, sx][m2]
             img[y0:y1, a:c] = np.clip(blk, 0, 255).astype(np.uint8)
+            if S.get('rauch') and yb > kt * 0.55 and rng.random() < 0.7:
+                for _ in range(2):
+                    rauch.append([x + rng.uniform(-w * 0.9, w * 0.9), rng.uniform(max(kt * 0.55, yt), yb + 4), rng.uniform(-8, 8), rng.uniform(-14, 4), 0.7])
             if S['funken'] and s <= t < e and rng.random() < 0.6:
                 for _ in range(3):
                     funken.append([x + rng.uniform(-w / 2, w / 2), kt - 2, rng.uniform(-40, 40), rng.uniform(-260, -120), 0.5, col])
+        # weißer Rauch (fast farblos, bleibt fast stehen)
+        if S.get('rauch'):
+            neu = []
+            for rk in rauch:
+                rk[0] += rk[2] / fps; rk[1] += rk[3] / fps; rk[4] -= 1 / fps
+                if rk[4] > 0 and 1 <= rk[1] < kt - 3 and 1 <= rk[0] < W - 4:
+                    yy, xx = int(rk[1]), int(rk[0])
+                    hv = int(120 + 130 * rk[4])
+                    img[yy:yy + 3, xx:xx + 2] = np.maximum(img[yy:yy + 3, xx:xx + 2], np.array((hv, hv - 8, hv + 6)).clip(0, 255).astype(np.uint8))
+                    neu.append(rk)
+            rauch = neu
         # Trefferlinie mit Glühen
         if S['glow']:
             img[kt - 4:kt] = np.clip(img[kt - 4:kt].astype(np.int16) + 60, 0, 255)
@@ -147,7 +236,11 @@ def zeichne_stueck(noten, stil, ton, ziel):
                 img[yy:yy + 2, xx:xx + 2] = np.clip(fk[5] + 100, 0, 255)
                 neu.append(fk)
         funken = neu
-        img[kt:] = tasten(gedrueckt)
+        if S.get('bloecke') is False:
+            gedrueckt = {}   # Tutorial: echte Tasten leuchten nicht
+        img[kt:kt + kh] = tasten(gedrueckt)
+        if S.get('haende'):
+            haende(img, t, gedrueckt)
         pr.stdin.write(img.tobytes())
     pr.stdin.close(); pr.wait()
 
