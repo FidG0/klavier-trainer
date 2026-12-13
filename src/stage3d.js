@@ -615,7 +615,7 @@ const FRAG_GRID = `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.965
 /* ---------- Noten wie Glas: Lichtkern, farbiges Glas, Kante, bewegte Innenstruktur je Thema, Schein ---------- */
 const VERT_NOTE = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_NOTE = `
-uniform float uTime, uFx, uBloom, uStyle, uFogY;
+uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying vec4 vInfo;   /* vInfo: schwarz, klingt, nah, Länge in s */
 ${NOISE}
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -655,8 +655,9 @@ void main(){
   /* kräftiger Schein um jede Note, nah an der Linie und beim Klingen stärker */
   /* Runde 6: der Schein ist erst jetzt wirklich sichtbar (vorher unsichtbar gemischt), darum knapp und scharf wie eine Neonkante im Video */
   float a = ((uStyle > 2.5 && uStyle < 3.5) ? (0.18 + 0.05 * near) * (1.0 - 0.45 * on) : 0.22 + 0.1 * near + 0.25 * on) * (exp(-d / 2.5) * 0.9 + exp(-d / 7.0) * 0.28) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.55, d);   /* Runde 44 (Prüfer r49: Teich-Hof rechts zu breit; Ebenen abgeschaltet: ohne Noten am meisten weniger): im Teich glüht die klingende Note kaum über ihren Rand */
-  a *= 1.0 - 0.65 * smoothstep(0.0, 3.0, abs(c.y) - hs.y);
-  if (uStyle < 2.5 || uStyle > 3.5) a += on * (uStyle > 1.5 ? 0.34 : (uStyle > 0.5 ? 0.17 : 0.44)) * exp(-d / (uStyle > 0.5 && uStyle < 1.5 ? 6.0 : 8.0)) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.55, d) * (1.0 - 0.65 * smoothstep(0.0, 3.0, abs(c.y) - hs.y));   /* Runde 47 (Prüfer r53: weicher Hof um klingende Noten fehlt, Vorschlag 10 bis 15 pt; satt-helle Pixel 0 bis 40 pt über der Linie Referenz Thema 5 bis 7 21 bis 42 %, App 8 bis 14 %): klingende Noten strahlen einen satten Hof von etwa 8 pt Abfall aus, Teich bleibt knapp */
+  float endS = mix(smoothstep(0.0, 3.0, abs(c.y) - hs.y), smoothstep(-7.0, 9.0, abs(c.y) - hs.y), uSoft);   /* Effekte 13.12. (Prüfer vorher: hinter langen Noten ein Glühkasten mit harter waagerechter Oberkante): der seitliche Schein läuft an den Notenenden weich und rund aus, die dunkle Fuge zwischen Legato-Noten bleibt */
+  a *= 1.0 - 0.65 * endS;
+  if (uStyle < 2.5 || uStyle > 3.5) a += on * (uStyle > 1.5 ? 0.34 : (uStyle > 0.5 ? 0.17 : 0.44)) * exp(-d / (uStyle > 0.5 && uStyle < 1.5 ? 6.0 : 8.0)) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.55, d) * (1.0 - 0.65 * endS);   /* Runde 47 (Prüfer r53: weicher Hof um klingende Noten fehlt, Vorschlag 10 bis 15 pt; satt-helle Pixel 0 bis 40 pt über der Linie Referenz Thema 5 bis 7 21 bis 42 %, App 8 bis 14 %): klingende Noten strahlen einen satten Hof von etwa 8 pt Abfall aus, Teich bleibt knapp */
   a *= mix(0.3, 1.0, ft);   /* Runde 18: oben kaum Schein, unten voll */   /* Runde 17: über und unter den Enden kaum Schein, dort bleibt eine dunkle Fuge */
   if (uBloom > 0.5) discard;   /* der Bloom legt sein eigenes Leuchten drauf */
   vec3 gcol = mix(col, vec3(1.0), 0.08);
@@ -867,7 +868,7 @@ void main(){
 /* ---------- Tasten: Elfenbein und Klavierlack, gedrückt sinkt die Taste ein ---------- */
 const VERT_KEY = addv(VERT_RECT, 'attribute vec4 aK; attribute vec3 aCol; varying vec4 vK; varying vec3 vCol;', 'vK = aK; vCol = aCol;');
 const FRAG_KEY = `
-uniform vec3 uW0, uW1, uW2, uW3, uB0, uB1, uB2; uniform float uTime, uBloom;
+uniform vec3 uW0, uW1, uW2, uW3, uB0, uB1, uB2; uniform float uTime, uBloom, uLum;
 varying vec2 vP; varying vec2 vS; varying vec4 vK; varying vec3 vCol;   /* vK: schwarz, gedrückt, Blitz */
 ${NOISE}
 float sdBot(vec2 p, vec2 s, float r){
@@ -896,6 +897,12 @@ void main(){
     /* Runde 6 (Video-Messlatte): gedrückt leuchtet die ganze Taste satt in der Notenfarbe, oben fast weiß glühend */
     vec3 sc = clamp(mix(vec3(dot(vCol, vec3(0.3, 0.55, 0.15))), vCol, 2.3), 0.0, 1.0);   /* Runde 23 (Prüfer r29: oben Sättigung 0,66, Referenz 0,86 bis 0,92; unten dunkler statt heller) */   /* Runde 22 (Prüfer r28: gedrückte Taste #FFC082, Sättigung 50 %, Referenz Thema 3 #FE9B20 und #F92A5A, 87 %): satter, oben in voller Notenfarbe, nach unten heller wie im Bild */   /* Runde 12 (Prüfer r17, Video: gedrückte Taste satt in Notenfarbe, Sättigung 0,57 statt 0,4) */
     vec3 pc = mix(mix(sc * 0.96, vec3(1.0), 0.4 * fl), mix(sc, vec3(1.0, 0.95, 0.88), 0.34), smoothstep(0.3, 1.0, v));
+    /* Effekte 13.12. (Referenz Thema 3, 5, 7: die gedrückte Taste leuchtet selbst, in der Mitte fast weiß, zu den Rändern satt in Notenfarbe, oben am hellsten, dazu feines Glitzern; vorher eine flache Farbfläche): Lichtkern quer über die Taste */
+    float hx = exp(-pow((u - 0.5) / 0.3, 2.0)), hv = mix(1.0, 0.55, smoothstep(0.0, 1.0, v));
+    vec3 lc = mix(sc * mix(1.05, 0.82, v), mix(sc, vec3(1.0, 0.97, 0.92), 0.82), hx * hv * 0.85);
+    float gl = pow(noise(vec2(u * 7.0 + vS.x, v * 16.0 - uTime * 1.3)), 7.0) * 2.2 * (1.0 - v * 0.6);
+    lc += mix(sc, vec3(1.0), 0.6) * gl * 0.5;
+    pc = mix(pc, lc, uLum);
     c = mix(c, pc, pr * 0.98);
     /* Licht strömt von der Linie in die Taste */
     c += sc * pr * 0.14 * exp(-vP.y / max(8.0, vS.y * 0.3)) + vec3(1.0) * fl * 0.3 * exp(-vP.y / 10.0);
@@ -906,7 +913,9 @@ void main(){
     c += vec3(0.13) * st;
     c += vec3(0.06) * (1.0 - smoothstep(0.0, 5.0, vP.y));
     c = mix(c, c * 1.8 + vec3(0.04), smoothstep(vS.y - 5.0, vS.y - 1.0, vP.y) * 0.6);
-    c = mix(c, mix(mix(vCol, vec3(1.0), 0.15), vCol * 0.62, v), pr * mix(0.97, 0.88, v));
+    vec3 bp = mix(mix(vCol, vec3(1.0), 0.15), vCol * 0.62, v);
+    bp = mix(bp, mix(mix(vCol, vec3(1.0), 0.15 + 0.5 * exp(-pow((u - 0.5) / 0.28, 2.0)) * (1.0 - 0.6 * v)), vCol * 0.75, v * 0.8), uLum);   /* Effekte 13.12.: auch die schwarze Taste glüht in der Mitte */
+    c = mix(c, bp, pr * mix(0.97, 0.88, v));
     c += vCol * pr * 0.35 * exp(-vP.y / 12.0) + vec3(1.0) * fl * 0.25 * exp(-vP.y / 8.0);
   }
   gl_FragColor = vec4(c * aa, aa);
@@ -1180,6 +1189,29 @@ void main(){
   float a = (core * 0.42 * cw * pow(1.0 - h, 2.2) + soft * 0.22) * pow(1.0 - h, 1.8) * vCol.a * fl;
   gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), core * 0.25) * a, 0.0);
 }`;
+/* ---------- Effekte 13.12.: Tastenlicht. Die klingende Taste wirft weiches Licht auf die Nachbartasten (Masterprompt 10.1 „dezenter Lichthof auf benachbarten Tasten“)
+   und als nasse, senkrecht verschmierte Lichtbahn in den Boden unter der Klaviatur (Referenz Thema 3, 5, 7; offener Punkt „nasse Spiegelung“) ---------- */
+const FRAG_KGLOW = `
+uniform float uKH, uGain, uTime, uTilt;
+varying vec2 vP; varying vec2 vS; varying vec4 vCol;   /* Farbe, Stärke */
+${NOISE}
+void main(){
+  float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5), y = vP.y;   /* x: -1..1 über 3,4 Tastenbreiten, y: Punkte ab Tastenoberkante */
+  float kw = vS.x / 3.4, ax = abs(x) * 1.7;   /* ax in Tastenbreiten */
+  float a = 0.0; vec3 col = vCol.rgb;
+  if (y < uKH) {
+    if (uTilt > 0.5) discard;   /* schräge Klaviatur: den Hof auf den Tasten zeichnet die Klaviatur selbst */
+    float side = exp(-pow(max(0.0, ax - 0.42) / 0.75, 2.0)) * smoothstep(0.38, 0.62, ax);   /* nur neben der eigenen Taste */
+    a = side * mix(0.42, 0.12, y / uKH) * uGain;
+  } else {
+    float d = y - uKH, cx = ax / 0.55;
+    float st = 0.65 + 0.35 * noise(vec2(vP.x * 0.35 + vS.x, d * 0.09 - uTime * 0.25));
+    a = (exp(-cx * cx * 2.2) * 0.55 + exp(-cx * cx * 12.0) * 0.5) * exp(-d / (kw * 3.2)) * smoothstep(0.0, 3.0, d) * st * uGain;
+    col = mix(col, vec3(1.0), 0.25 * exp(-cx * cx * 12.0));
+  }
+  a *= vCol.a;
+  gl_FragColor = vec4(col * a, 0.0);
+}`;
 /* ---------- Lichtstern an der Linie: 8 Strahlen und ein waagerechter Lichtstreif ---------- */
 const VERT_FLARE = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
 const FRAG_FLARE = `
@@ -1276,7 +1308,7 @@ function init(canvas) {
 
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
   layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
-  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 } }, 2);
+  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 } }, 2);
   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenkörper verwirft alles außerhalb der Note (d > 0), rechnete aber auf einem Rechteck mit 30 px Rand für den Schein;
      bei einer 13,5 x 60 pt großen Note gut elfmal so viele Bildpunkte wie nötig, im Bild und im Leuchten-Durchgang. Er bekommt darum 1 px Rand, der Schein behält seine 30 px.
      Alle übrigen Werte teilen sich beide Programme weiter (gleiche Objekte), nur uPad ist getrennt */
@@ -1291,7 +1323,7 @@ function init(canvas) {
   layer('arc', CAP.arc, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_ARC, { uPad: { value: 0 } }, 2.5, null, { blending: AdditiveBlending });
   layer('badge', CAP.label, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_BADGE, { uPad: { value: 0 } }, 2.9, labelScene);
   layer('label', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4], ['aOut', 3]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3, labelScene);
-  const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uBloom: { value: 0 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
+  const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uBloom: { value: 0 }, uLum: { value: 1 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
   layer('shade', 1, [['aRect', 4]], VERT_RECT, FRAG_SHADE, { uPad: { value: 0 } }, 5);
   layer('keyB', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 6);
@@ -1299,6 +1331,7 @@ function init(canvas) {
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
   layer('beam', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_BEAM, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.3, null, { blending: AdditiveBlending });
   layer('tail', CAP.note, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_TAIL, { uPad: { value: 0 } }, 1.9, null, { blending: AdditiveBlending });
+  layer('kglow', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_KGLOW, { uPad: { value: 0 }, uKH: { value: 60 }, uGain: { value: 1 }, uTime: { value: 0 }, uTilt: { value: 0 } }, 6.5, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('dust', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_DUST, { uPad: { value: 0 }, uTime: { value: 0 }, uStyle: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* Runde 46: Funkenstaub */
   layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, { uBl: { value: 0 } }, 9, null, { blending: AdditiveBlending });
@@ -1403,6 +1436,8 @@ const SP = { n: CAP.spark, x: new Float32Array(CAP.spark), y: new Float32Array(C
   r: new Float32Array(CAP.spark), gg: new Float32Array(CAP.spark), b: new Float32Array(CAP.spark), next: 0, live: 0,
   dr: new Float32Array(CAP.spark), ht: new Float32Array(CAP.spark), oy: new Float32Array(CAP.spark), dl: new Float32Array(CAP.spark), ri: new Float32Array(CAP.spark) };   /* Runde 53: ri = Nummer des Wellenrings (0 außen) */   /* Runde 51: dl = Startverzögerung der Wellenringe */   /* Runde 50 (Prüfer r56: Funken zu matt): Bremsung, Hitze des weißen Kopfes, Starthöhe */
 const FL = { part: true, veil: true, refl: true, bgm: true, bloom: true, rm: false };
+/* Effekte und Ton 13.12. (Blindprüfer vorher: gedrückte Tasten flach wie Farbe, kein Licht auf Nachbartasten und im Boden, harte Kante im Notenschein): Stärken der neuen Teile, 0 = wie 6.6.2. Zum Vergleichen KTStage3D.fxv({ key: 0..1, halo: 0..1, soft: 0..1 }) */
+const FXV = { key: 1, halo: 1, soft: 1 };
 SP.hz = new Float32Array(CAP.spark);   /* Runde 59b (eigene Messung: mit 70 Zusatzfunken je Sekunde wurde die Linienzone 0 bis 14 pt heller, satt-hell 13,6 auf 15,7 %, L 79 auf 82): hz > 0 = Höhe in pt, über die der Funke aus dem Kontaktpunkt quadratisch aufblendet (sonst 7 pt linear ab 0,12) */
 SP.sk = new Float32Array(CAP.spark);   /* Runde 55 (Prüfer 55 A5: Glut-Funken überwiegend runde Punkte statt Striche wie in Referenz Thema 3): sk 1 = Funkenstrich in Flugrichtung */
 function spawn(x, y, vx, vy, life, sz, kind, rgb, grav, drag, heat) {
@@ -1579,7 +1614,7 @@ function end(P) {
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  const nu = M.note.u; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0;
+  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
@@ -1622,6 +1657,13 @@ function end(P) {
     }
     M.beam.u.uTime.value = P.time; M.flare.u.uTime.value = P.time;
     upd(M.beam, nb, ['aRect', 'aCol']); upd(M.flare, nb, ['aRect', 'aCol']);
+    { const KG = M.kglow.A, kb = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot, kh = kb - P.keyTop, rd = FL.refl && lv >= 2 ? P.kw * 9 : 0;   /* Effekte 13.12.: Tastenlicht je klingendem Ton */
+      for (let j = 0; j < nb; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 3.4;
+        KG.aRect.array[k] = a[0] - w / 2; KG.aRect.array[k + 1] = P.keyTop; KG.aRect.array[k + 2] = w; KG.aRect.array[k + 3] = kh + rd;
+        KG.aCol.array[k] = rgb[0] / 255; KG.aCol.array[k + 1] = rgb[1] / 255; KG.aCol.array[k + 2] = rgb[2] / 255; KG.aCol.array[k + 3] = (0.7 + 0.3 * Math.exp(-age / 0.25)) * (lv >= 3 ? 1 : 0.7); }
+      M.kglow.u.uKH.value = kh; M.kglow.u.uGain.value = FXV.halo * (P.scene === 'teich' ? 0.7 : 1); M.kglow.u.uTime.value = P.time;
+      M.kglow.u.uTilt.value = P.tilt ? 1 : 0; if (hands && hands.deck && hands.deck.u.uLum) hands.deck.u.uLum.value = FXV.key;
+      upd(M.kglow, !P.fx || FXV.halo <= 0 ? 0 : nb, ['aRect', 'aCol']); }
     M.dust.u.uTime.value = P.time; M.dust.u.uStyle.value = SCENES[P.scene] || 0;
     upd(M.dust, P.fx && lv >= 2 && FL.part && !FL.rm ? nb : 0, ['aRect', 'aCol', 'aInfo']);   /* Runde 46: Staub nur mit Effekten und Teilchen, nicht bei weniger Bewegung */
   }
@@ -1645,7 +1687,7 @@ function end(P) {
   hands.end(P);
   M.handPass.enabled = hands.visible();
   if (P.fx && lv >= 2 && FL.bloom) {
-    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
+    const hide = [M.bg, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow, M.kglow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     if (P.scene === 'glut' && !M.bf.skG) hide.push(M.spark);   /* Runde 59 (eigene Ebenenprüfung, siehe BF_GLUT oben: der Dunst zwischen den Glut-Noten kommt vor allem aus dem Leuchten der Funken, ohne Funken im Leuchten-Durchgang zwischen den Noten etwa 8 L weniger): in Glut zeichnen die Funken nicht mehr in den Leuchten-Durchgang, sie selbst bleiben unverändert (Zahl, Form, Farbe, Flug) */
     hide.forEach((L) => { L.mesh.visible = false; });
     { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = P.scene === 'glut' ? 0.85 : 1.15; }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
@@ -1686,4 +1728,4 @@ function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
