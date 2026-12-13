@@ -28,13 +28,14 @@ self.addEventListener('fetch', function (e) {
   if (heavy) {
     e.respondWith(caches.open(HV).then(function (c) {
       return c.match(r).then(function (m) {
-        var f = fetch(r).then(function (res) { if (res.ok) e.waitUntil(c.put(r, res.clone())); return res; }).catch(function () { return m; });
+        var f = fetch(r).then(function (res) { if (res.ok) c.put(r, res.clone()); return res; }).catch(function () { return m; });
+        if (m) e.waitUntil(f.catch(function () {}));
         return m || f;
       });
     }));
   } else {
     /* 13.12. (Prüfer): bei schlechtem Netz (Funkloch, WLAN ohne Internet) wartete jede Anfrage bis zum Netz-Abbruch, oft 20 s und mehr,
-       und der Bildschirm blieb leer. Jetzt: nach 4 s aus dem Offline-Speicher, und für 30 s danach gleich von dort, damit die Seite
+       und der Bildschirm blieb leer. Jetzt: die Seite selbst nach 4 s aus dem Offline-Speicher, und für 30 s danach alle Dateien gleich von dort, damit die Seite
        nicht aus zwei Versionen gemischt wird. Das Netz-Ergebnis landet trotzdem im Speicher. */
     var net = fetch(r, { cache: 'no-cache' }).then(function (res) {
       if (res.ok) { var cp = res.clone(); e.waitUntil(caches.open(V).then(function (c) { return c.put(r, cp); })); }
@@ -47,7 +48,7 @@ self.addEventListener('fetch', function (e) {
       return;
     }
     var done = false; net.then(function () { done = true; }, function () { done = true; });
-    var late = new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { if (done) return null; return fromCache().then(function (m) { if (m) SLOW = Date.now() + 30000; return m; }); });
+    var late = r.mode !== 'navigate' ? new Promise(function () {}) : new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { if (done) return null; return fromCache().then(function (m) { if (m) SLOW = Date.now() + 30000; return m; }); });
     e.respondWith(Promise.race([net.catch(function () { return null; }), late]).then(function (x) { return x || net; }).catch(function () {
       return caches.match(r).then(function (m) { return m || caches.match('index.html'); });
     }));

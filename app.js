@@ -3119,7 +3119,7 @@ function micStart(cb) {
   if (!window.KTListen || !window.KTSession) { toast('Mithören nicht geladen'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Dieses Gerät erlaubt hier kein Mikrofon'); return; }
   /* 13.12. (Prüfer): doppeltes Tippen öffnete zwei Mikrofone, das erste blieb für immer an */
-  if (M.on || M.pend) return; M.pend = true;
+  if (M.on) return; if (M.pend && Date.now() - M.pend < 15000) { toast('Mikrofon wird noch freigegeben …'); return; } M.pend = Date.now();
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function (stream) {
     M.pend = false;
     /* App ist inzwischen im Hintergrund: Mikrofon sofort wieder zu, nicht heimlich mithören */
@@ -3336,7 +3336,7 @@ function clickAt(when, acc) {
 /* 13.12. (Prüfer): schon geplante Klicks und den Start nach dem Einzählen wirklich abbrechen.
    Vorher startete das Video bis zu 6 s nach Stopp, Zurück oder Hintergrund trotzdem, mit Ton. */
 var CNT = { id: 0, t: [] };
-function clicksStop() { MET.q.forEach(function (s) { try { s.stop(); } catch (e) {} }); MET.q = []; }
+function clicksStop() { MET.q.forEach(function (s) { try { s.stop(); } catch (e) {} }); MET.q = []; MET.last = T() - 0.001; }
 function countInStop() { CNT.id++; CNT.t.forEach(clearTimeout); CNT.t = []; if (MET.cnt) clicksStop(); MET.cnt = false; var el = $('cnt'); if (el) el.style.display = 'none'; }
 function countIn(cb) {
   countInStop();
@@ -3377,6 +3377,7 @@ function drawFeedback(X, Wd, keyTop, keyH) {
 
 /* ---- Übung starten / beenden ---- */
 function pracStart(sec, hand, mode, spot) {
+  P.fin = false;
   if (S.demo || !S.notes.length) { toast('Erst ein Video wählen'); return; }
   if (!SEC.length) buildSections();
   hideRes(); $('psheet').style.display = 'none';
@@ -3504,7 +3505,7 @@ v.addEventListener('ended', function () {
   if (P.active && P.mode === 'play') { P.open.forEach(function (o) { P.bad[o.j] = true; }); P.open = []; pracFinish(); }
 });
 function pracFinish() {
-  if (!P.active) return;
+  if (!P.active || P.fin) return; P.fin = true;   /* 13.12.: Videoende und letzte Bildprüfung riefen es sonst zweimal */
   v.pause(); P.flowTo = null; M.E = []; $('micbar').style.display = 'none';
   var n = P.ev.length, good = 0;
   for (var j = 0; j < n; j++) { var k = P.mode === 'play' ? j : P.ev[j].k; if (P.hit[k]) good++; }
@@ -3583,9 +3584,9 @@ window.ktBack = function () {
   if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
   /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
-  if (!$('onb').hidden) { if (ONB.i > 0) onbGo(ONB.i - 1); else onbClose(); return true; }
+  if (!$('onb').hidden) { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } return true; }
   if ($('bspend')) { $('bspend').remove(); return true; }
-  if ($('bsptip')) { bspSkip(); return true; }
+  if ($('bsptip')) { bspMark('tipps'); BSP.step = 9; bspClose(); return true; }   /* Zurück schließt nur, spielt nicht ab */
   if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
   if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
   if (!$('cdlg').hidden) { $('cno').click(); return true; }
