@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.0';
+var VERSION = '6.6.1';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -4370,8 +4370,9 @@ netCheck();
   });
   else after();
 })();
-/* 12.12. (Verkaufsreife Punkt 9): Mikrofon-Test, Leistungsanzeige und Leistungstest sind Werkzeuge zum Fehlersuchen und
-   stehen nicht mehr offen in den Einstellungen. Freischalten: 7 Mal schnell auf die Versionszeile tippen (nochmal 7 Mal blendet sie aus). */
+/* 12.12. (Verkaufsreife Punkt 9): Mikrofon-Test und einfache Ansicht sind Werkzeuge zum Fehlersuchen und stehen nicht offen in den Einstellungen.
+   Freischalten: 7 Mal schnell auf die Versionszeile tippen (nochmal 7 Mal blendet sie aus).
+   13.12. (6.6.1, Marvin): Leistungstest und Leistungsanzeige stehen wieder offen in den Einstellungen, Marvin misst damit am Handy. */
 (function () {
   var n = 0, t = 0, row = $('ver') && $('ver').parentNode, sh = $('sheet');
   try { if (localStorage.getItem('kt:dev') === '1') sh.classList.add('devon'); } catch (e) {}
