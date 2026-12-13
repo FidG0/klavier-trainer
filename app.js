@@ -341,7 +341,10 @@ function bpRun(pcm, th, onP, onBk) {
   });
 }
 function impErr(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
-function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, frame: 0.4 - 0.2 * sv, minLen: 5 }; }
+/* 13.12.2026 (Erkennung beim Import, gemessen an 16 selbst erzeugten Aufnahmen mit bekannten Tönen): Rahmen-Schwelle 0,3 statt 0,4 minus ...,
+   Mindest-Stärke 0,3 statt 0,45, Mindest-Dauer 60 statt 120 ms, Zusammenlegen gleicher Töne nur unter 60 statt 120 ms. Vorher fielen leise
+   Töne, Akkordtöne und schnelle Läufe weg (Trefferquote 64 %). Töne ohne eigenen Anschlag nur noch ab Empfindlichkeit 75. */
+function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, frame: 0.3 - 0.2 * sv, minLen: 5, melodia: sv >= 0.75 }; }
 function analyze() {
   var f = S.file; if (!f) return;
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
@@ -548,9 +551,9 @@ function dedupe(notes, win) {
 function buildFromRaw() {
   if (!S.raw || S.demo) return;
   var sv = S.set.sens / 100, th = sensTh();
-  var amin = 0.6 - 0.3 * sv, dmin = 0.16 - 0.08 * sv;
+  var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.12).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
+  S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
   finishNotes(true); saveSong();
 }
 
@@ -596,7 +599,12 @@ function finishNotes(fresh) {
   var needH = S.notes.some(function (n) { return !n.h; }), needF = S.notes.some(function (n) { return n.f == null; });
   S.notes.forEach(function (n) { if (n.h0 === undefined) n.h0 = n.h || ''; });   /* Hinweis aus dem Video merken */
   if (needH) { var keepH = S.notes.map(function (n) { return n.h; }); assignHands(); S.notes.forEach(function (n, i) { if (keepH[i]) n.h = keepH[i]; }); }
+  /* 13.12.2026: Ohne Hinweis aus dem Video kannte splitHands die Zuteilung von assignHands nicht und warf sie weg. Auf richtigen Tönen
+     gemessen: Präludium 87 auf 47 % richtige Hand, enges Stück 83 auf 62 %. Jetzt dient die Zuteilung von assignHands als schwacher Hinweis. */
+  var noHint = !S.notes.some(function (n) { return n.h0; });
+  if (noHint) S.notes.forEach(function (n) { n.hv = n.h; });
   if (!S.demo && splitHands()) needF = true;
+  if (noHint) S.notes.forEach(function (n) { delete n.hv; });
   var fx = fixHands(); if (fx) needF = true;
   /* mit dem Originalvideo geprüft (echte Hände des Pianisten): diese Zuteilung steht fest */
   S.notes.forEach(function (n) { if (n.hx && n.h0 && n.h !== n.h0) { n.h = n.h0; needF = true; } });
@@ -1893,7 +1901,7 @@ function splitHands() {
     var n = e.n.length; e.opt = [];
     for (var k = 0; k <= n; k++) {
       var L = e.n.slice(0, k), R = e.n.slice(k), c = 0;
-      L.forEach(function (x) { if (x.h0 && x.h0 !== 'L') c += 0.8; }); R.forEach(function (x) { if (x.h0 && x.h0 !== 'R') c += 0.8; });
+      L.forEach(function (x) { var hh = x.h0 || x.hv; if (hh && hh !== 'L') c += 0.8; }); R.forEach(function (x) { var hh = x.h0 || x.hv; if (hh && hh !== 'R') c += 0.8; });
       if (L.length && L[L.length - 1].p - L[0].p > 12) c += 20; if (R.length && R[R.length - 1].p - R[0].p > 12) c += 20;
       e.opt.push({ k: k, L: L, R: R, c: c, cl: cen(L), cr: cen(R), loR: R.length ? R[0].p : null, hiL: L.length ? L[L.length - 1].p : null });
     }
