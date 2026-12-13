@@ -1145,13 +1145,16 @@ function emit(x, y, kw, hk, p, ns) {
    in Stufen von 16 Punkten und erst bei 32 Punkten Unterschied kleiner, damit die Ebene beim Zoomen nicht jedes Bild neu angelegt wird. Gibt true zurück, wenn sie neu angelegt wurde. */
 function hlFit(G3, keyTop, kw) {
   var want = 0;
-  if (G3 && HL.auto) want = Math.max(0, Math.floor((keyTop - Math.max(36, kw * 1.8)) / 16) * 16);
+  /* nicht beim Üben einer Hand mit „Andere Hand schwach zeigen“: diese schwachen Noten zeichnet die 2D-Ebene bis ganz oben (Hinweis Thread Verkaufsreife 13.12.) */
+  if (G3 && HL.auto && !(S.set.ghost && S.focus !== 'B')) want = Math.max(0, Math.floor((keyTop - Math.max(36, kw * 1.8)) / 16) * 16);
+  /* Oberkante auf ganzem Punkt UND fast ganzem Gerätepixel (bis 8 Punkte höher suchen): sonst rundet das Layout auf 1/64 Punkt und die Handkanten werden beim Zusammensetzen minimal weich */
+  var dp = Math.min(window.devicePixelRatio || 1, HL.pr || 3), top = want, bd = 1;
+  if (want) for (var yy = want; yy >= Math.max(0, want - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; top = yy; } if (fr < 0.02) break; }
   var cur = Math.round(HL.y);
-  if (!HL.force && (want === cur || (want > cur && want - cur < 32 && cur > 0))) return false;
+  if (!HL.force && (top === cur || (top > cur && top - cur < 32 && cur > 0))) return false;
   HL.force = false;
-  var dp = Math.min(window.devicePixelRatio || 1, HL.pr || 3), dev = Math.round(want * dp), top = dev / dp;
   HL.y = top;
-  cv.style.top = top ? top.toFixed(4) + 'px' : ''; cv.style.height = top ? 'calc(100% - ' + top.toFixed(4) + 'px)' : '';
+  cv.style.top = top ? top + 'px' : ''; cv.style.height = top ? 'calc(100% - ' + top.toFixed(4) + 'px)' : '';
   if (!top) hlGap(0);
   return true;
 }
