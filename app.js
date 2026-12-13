@@ -2404,6 +2404,8 @@ function handImage(h, hk, sc, pose, RO, tint, col, fgS) {
   }
   return h.sImg;
 }
+/* 13.12. (Marvin, Karte nach der TikTok-Auswertung: Variante B): Hände zu 80 % deckend, die leuchtende Taste ist unter dem Finger zu sehen wie im Klavier-Tutorial von PianosTutorials. Schalter „Hände durchscheinend“, Standard an */
+function HTHRU() { return S.set.hthru === false ? 1 : 0.8; }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr);
@@ -2498,9 +2500,9 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
   }
   if (im.gl) {
     var gt0 = PERF.test ? performance.now() : 0, rg = KTHandGL.render(glq), gk = U / sc;
-    if (rg) cx.drawImage(rg.cv, rg.sx, rg.sy, rg.sw, rg.sh, ox + rg.bx * gk, oy + rg.by * gk, rg.sw * gk, rg.sh * gk);
+    if (rg) { cx.globalAlpha = alpha * HTHRU(); cx.drawImage(rg.cv, rg.sx, rg.sy, rg.sw, rg.sh, ox + rg.bx * gk, oy + rg.by * gk, rg.sw * gk, rg.sh * gk); cx.globalAlpha = alpha; }
     if (gt0) PERF.test.gl = (PERF.test.gl || 0) + performance.now() - gt0;
-  } else cx.drawImage(im.a, ox, oy, cw, ch);
+  } else { cx.globalAlpha = alpha * HTHRU(); cx.drawImage(im.a, ox, oy, cw, ch); cx.globalAlpha = alpha; }
   /* Runde 45 (Prüfer r51: Tastenlicht auf den Händen nicht nachweisbar, Daumen über klingender blauer Taste #DCB19B wie vorher; es war nur in der 3D-Hand eingebaut, Standard ist diese gezeichnete Hand; Referenz Thema 4 und 6, Vorbildvideo): Finger auf einer klingenden Taste nehmen deren Farbe an, zur Handfläche auslaufend */
   /* 6.5.1: die Lichtflecken entstehen zusammen mit dem Handbild (KTHand.tint), hier werden sie nur noch eingesetzt */
   if (im.t) {
@@ -4455,11 +4457,11 @@ function thPrev() {
 }
 function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; }
 function syncExtraUI() {
-  [['tCam', 'cam'], ['tSplit', 'split'], ['tGhostH', 'ghostH'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb']].forEach(function (p) { $(p[0]).classList.toggle('on', S.set[p[1]] !== false); });
+  [['tCam', 'cam'], ['tSplit', 'split'], ['tGhostH', 'ghostH'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb'], ['tHThru', 'hthru']].forEach(function (p) { $(p[0]).classList.toggle('on', S.set[p[1]] !== false); });
   $('sRM').value = S.set.rm || 'auto'; $('sNameStyle').value = S.set.nameStyle === 'en' ? 'en' : 'de'; $('sMode').value = PS.mode || 'wait';
   $('tMetro2').classList.toggle('on', !!PS.metro); $('tCount2').classList.toggle('on', !!PS.count); thPrev();
 }
-[['tCam', 'cam'], ['tSplit', 'split'], ['tGhostH', 'ghostH'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb']].forEach(function (p) {
+[['tCam', 'cam'], ['tSplit', 'split'], ['tGhostH', 'ghostH'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb'], ['tHThru', 'hthru']].forEach(function (p) {
   $(p[0]).onclick = function () { S.set[p[1]] = S.set[p[1]] === false; saveSettings(); syncExtraUI(); if (p[1] === 'cam' || p[1] === 'split') { AV.s = null; AV.split = false; } dirty(); };
 });
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
