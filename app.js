@@ -3836,6 +3836,7 @@ function renderLib() {
    Beim ersten Mal drei kurze Hinweise (Play, Tempo, Hände) und am Ende eine Karte, die zum eigenen Video führt. Jeder Hinweis nur einmal. */
 var BSP_FILE = 'Beispiel - Für Elise (Beethoven).m4a', BSP = { busy: false, step: 0, last: null, poll: 0 };
 var BSP_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bspsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0C4"/><stop offset=".55" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9F45"/></linearGradient></defs><path fill="url(#bspsg)" stroke="#FFF6DA" stroke-width=".6" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
+var BSP_STAR_O = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="rgba(255,210,122,.10)" stroke="#FFD27A" stroke-width="1.2" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
 function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; } catch (e) { return true; } }
 function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
 function bspOn() { return !!S.songId && S.songId.indexOf(BSP_FILE + ':') === 0 && !P.active && !S.demo; }
@@ -3898,11 +3899,13 @@ v.addEventListener('ended', function () {
   var fw = '', a = 11, R = function () { a = (a * 16807) % 2147483647; return a / 2147483647; }, C = ['#FFD36A', '#C49AFF', '#36BFFF', '#FF943C', '#FFFFFF'];
   for (var i = 0; i < 26; i++) fw += '<i style="--x:' + (R() * 100).toFixed(1) + '%;--y:' + (10 + R() * 40).toFixed(1) + '%;--c:' + C[i % 5] + ';--d:' + (R() * 3).toFixed(2) + 's"></i>';
   var d = document.createElement('div'); d.id = 'bspend'; d.className = 'bsp-end'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Geschafft');
-  d.innerHTML = '<div class="fw" aria-hidden="true">' + fw + '</div><div class="bsp-card"><div class="bsp-stars">' + BSP_STAR + BSP_STAR + BSP_STAR + '</div><h3>Dein erstes Stück!</h3><p>Für Elise geschafft. Jetzt dein Lieblingslied: Nimm ein Video mit fallenden Noten, die App macht daraus deine Stunde.</p>' +
-    '<button class="key" id="bspown" type="button"><span style="font-size:20px;line-height:1">+</span>Eigenes Video wählen</button><button class="gh" id="bspslow" type="button">Nochmal mit halbem Tempo</button></div>';
+  /* 13.12. Marvin wählt Karte A: nach dem Zuhören selbst spielen. Leere Sterne (verdient erst beim Spielen), Hauptknopf startet Teil 1
+     rechte Hand im Modus Warten mit Mikrofon. Vorher: drei volle Sterne und „geschafft“ nur fürs Zuschauen, Hauptknopf Dateiauswahl. */
+  d.innerHTML = '<div class="fw" aria-hidden="true">' + fw + '</div><div class="bsp-card"><div class="bsp-stars">' + BSP_STAR_O + BSP_STAR_O + BSP_STAR_O + '</div><h3>Jetzt bist du dran!</h3><p>Du hast Für Elise gehört. Jetzt spielst du die rechte Hand, und die App wartet auf jeden richtigen Ton. Jeder Teil bringt bis zu 3 Sterne.</p>' +
+    '<button class="key" id="bspself" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="margin-right:8px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Selbst spielen: rechte Hand</button><button class="gh" id="bspown" type="button">Eigenes Video wählen</button></div>';
   document.body.appendChild(d);
   $('bspown').onclick = function () { d.remove(); $('file').click(); };
-  $('bspslow').onclick = function () { d.remove(); var sb = document.querySelector('#speeds button[data-s="0.5"]'); if (sb) sb.click(); seekDisp(0); updateUI(); play(); };
+  $('bspself').onclick = function () { d.remove(); if (!v.paused) v.pause(); pracStart(0, 'R', 'wait'); };
 });
 /* ---------- Bibliothek ---------- */
 var LV = { f: 'all', q: '', sort: 'recent', grid: false };
