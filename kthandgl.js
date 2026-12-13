@@ -15,7 +15,7 @@ var FS = [
 'uniform int uCnt[5];',
 'uniform vec2 uPalm[' + MAXP + ']; uniform int uPalmN;',
 'uniform vec2 uWeb[' + MAXW + ']; uniform int uWebN;',
-'uniform vec2 uCuff[' + MAXC + ']; uniform int uCuffN; uniform vec4 uCuffI; uniform vec4 uCuR; uniform vec2 uSq; uniform vec4 uCu2; uniform vec3 uWr;',   /* Bündchen: Mitte x, Oberkante y, Länge, an */
+'uniform vec2 uCuff[' + MAXC + ']; uniform int uCuffN; uniform vec4 uCuffI; uniform vec4 uCuR; uniform vec2 uSq; uniform vec4 uCu2; uniform vec3 uWr; uniform vec4 uCu3;',   /* Bündchen: Mitte x, Oberkante y, Länge, an */
 'uniform vec2 uU[5]; uniform vec4 uTilt[5]; uniform vec4 uCut[5]; uniform vec4 uFI[5]; uniform vec2 uK[5]; uniform vec4 uTint[5];',
 'uniform vec3 cKn, cBase, cWr, cWr2, cLight, cShade, cFing, cTip, cLine, cDk, cDkc, cHi, cEsc, cRim, cArm, cCol;',
 'uniform float uLs, uOw, uGlow, uGa, uRim, uSc, uMask, uRimOn, uAA, uWy, uWarm;',
@@ -111,7 +111,7 @@ var FS = [
 '  vec3 stc= vs<0.34?mix(mix(sc3(cShade),sc3(cDkc),0.25),mix(sc3(cShade),alb,0.5),vs/0.34):(vs<0.67?mix(mix(sc3(cShade),alb,0.5),alb,(vs-0.34)/0.33):mix(alb,mix(alb,sc3(cLight),0.6),(vs-0.67)/0.33));',
 '  col=mix(col,stc*(0.96+0.08*w),0.6);',
 '  for(int i=1;i<5;i++){ vec2 q=(p-uK[i]-uU[i]*2.)/(uFI[i].w*0.42); float kq=exp(-dot(q,q)*2.); col=mix(col,mix(alb,sc3(cLight),0.5)*1.04,0.28*(1.+uSty3.x)*kq*pal*smoothstep(0.3,0.7,w)); vec2 q2=(p-uK[i]-uU[i]*2.-vec2(-uLs*2.,-2.))/(uPt*1.3); col=mix(col,sc3(cHi),0.3*exp(-dot(q2,q2))*pal); }',
-'  if(uCu2.y>0.){ for(int i=1;i<5;i++){ vec2 K=uK[i]+uU[i]*2.; vec2 W=uWr.xy+vec2((float(i)-2.5)*uWr.z*0.16,0.); vec2 ab=K-W; float t=clamp(dot(p-W,ab)/max(dot(ab,ab),1.),0.,1.); vec2 nr=normalize(vec2(-ab.y,ab.x)); float sd=dot(p-W-ab*t,nr); float tw=uPt*(1.2+0.5*t); float fo=smoothstep(0.12,0.55,t)*(1.-smoothstep(0.86,1.,t))*pal;',
+'  if(uCu2.y>0.){ for(int i=1;i<5;i++){ vec2 K=uK[i]+uU[i]*2.; vec2 W=uWr.xy+vec2((float(i)-2.5)*uWr.z*0.16,0.); vec2 ab=K-W; float t=clamp(dot(p-W,ab)/max(dot(ab,ab),1.),0.,1.); vec2 nr=normalize(vec2(-ab.y,ab.x)); float sd=dot(p-W-ab*t,nr); float tw=uPt*(1.2+0.5*t); float fo=mix(smoothstep(0.12,0.55,t),smoothstep(0.38,0.72,t),uCu3.y)*(1.-smoothstep(0.86,1.,t))*pal;',
 '      float rl=exp(-pow((sd+uLs*tw*0.45)/tw,2.)); float rs=exp(-pow((sd-uLs*tw*0.9)/tw,2.)); col=mix(col,mix(alb,sc3(cLight),0.6)*1.05,0.34*uCu2.y*rl*fo); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.3),0.22*uCu2.y*rs*fo);',
 '      vec2 q3=(p-K-vec2(-uLs*1.5,-1.))/(uFI[i].w*0.22); col=mix(col,mix(sc3(cLight),sc3(cHi),0.6),0.4*uCu2.y*exp(-dot(q3,q3)*1.5)*pal); vec2 q4=(p-K-vec2(uLs*uFI[i].w*0.25,uFI[i].w*0.18))/(uFI[i].w*0.28); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.3),0.2*uCu2.y*exp(-dot(q4,q4)*1.5)*pal); } }',   /* Hände 3: Sehnenfächer und Knöchelbuckel (Themenbilder 3 und 5) */
 '  vec3 R=reflect(-L,n); float spec=pow(max(0.,R.z),40.)*0.06;',
@@ -130,7 +130,7 @@ var FS = [
 '    { float sT0=1.-tw*0.47*0.3/La; vec2 tq2=vec2((sl-(sT0*La-tw*0.55))/(tw*0.7),(vl+uLs*tw*0.1)/(tw*0.45)); col=mix(col,mix(sc3(cLight),vec3(1.,0.86,0.56),0.5),0.8*exp(-dot(tq2,tq2)*1.2)); }',   /* Kuppenlicht (Prüfrunde 3) */
 '    if(fi>0){ float jl=cu.y*La; float cw=smoothstep(fr*0.95,fr*0.3,abs(vl));',
 '      float cap=exp(-pow((sl-(jl-tw*0.25))/(tw*0.38),2.)); col=mix(col,mix(alb,sc3(cLight),0.7)*1.06,0.55*cap*cw);',   /* Prüfrunde 5: angedeutete Beugung im Mittelgelenk: heller Knöchelbuckel, dahinter ein weiches Schattenband; 13.12.: kräftiger (Beugung über Licht statt Länge) */
-'      float bnd=exp(-pow((sl-(jl+tw*0.42))/(tw*0.42),2.)); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.35),0.45*bnd*(0.6+0.4*cw)); }',
+'      float bnd=exp(-pow((sl-(jl+tw*0.42))/(tw*0.42),2.)); col=mix(col,mix(sc3(cShade),sc3(cDkc),0.35),0.45*bnd*(0.6+0.4*cw)*(1.-0.8*min(1.,max(uCu3.x,uCu3.y)))); }',
 '    float bend=0.;',
 '    { float pf=uPr[fi]*uSty.x; bend=clamp(max(uSty.w*(fi>0?1.:0.4), pf*0.9),0.,1.);',
 '      float jd=cu.z*La, jp=cu.y*La; float cwd=smoothstep(fr*1.0,fr*0.2,abs(vl)); float sdv=clamp(-vl*uLs/max(fr,1.),-1.,1.);',
@@ -144,7 +144,14 @@ var FS = [
 '      }',
 '      float tipE=smoothstep(sEnd*La-tw*0.9,sEnd*La-tw*0.1,sl)*cwd; col=mix(col,mix(sc3(cLight),mix(sc3(cCol),vec3(1.),0.55),0.5),0.45*pf*tipE);',   /* gedrückte Kuppe hell in Notenfarbe */
 '    }',
-'    float nl=min(La*0.2,tw*0.88)*(uSty4.x>.5?0.78:1.), nw=tw*(uSty4.x>.5?0.5:0.6), sT=1.-tw*0.47*0.3/La, nc=(sT-nl/La*0.5)*La;',
+'    if(uCu3.x>0.&&fi>0){ float b=uCu3.x*(1.-smoothstep(0.,0.3,uPr[fi]*uSty.x)); float jp=cu.y*La, jd=cu.z*La; float cwd=smoothstep(fr*1.05,fr*0.15,abs(vl)); float sdv=clamp(-vl*uLs/max(fr,1.),-1.,1.);',
+'      float up=smoothstep(jp-tw*1.6,jp-tw*0.2,sl)*(1.-smoothstep(jp-tw*0.2,jp+tw*0.2,sl)); col=mix(col,mix(col,sc3(cLight),0.5)*1.03,0.35*b*up*cwd);',   /* Grundglied steigt zum Mittelgelenk */
+'      vec2 kq=vec2((sl-(jp-tw*0.05))/(tw*0.32),(vl+uLs*fr*0.18)/(fr*0.55)); col=mix(col,mix(sc3(cLight),sc3(cHi),0.5),0.45*b*exp(-dot(kq,kq)*1.4));',   /* Knöchelkuppe */
+'      float mid=smoothstep(jp+tw*0.05,jp+tw*0.9,sl); float dk=mix(0.26,0.1,clamp(sdv*0.5+0.5,0.,1.)); { float kd=dk*b*mid*(1.-0.4*smoothstep(jd,sEnd*La,sl)); col*=1.-kd*0.85; col=mix(col,col*col*1.15,min(1.,kd*0.7)); }',   /* Mittel- und Endglied fallen ab: nur dunkler, kein Farbton */
+'      { float bw=0.25*fr*(vl*vl)/(fr*fr+1e-3); float wl=exp(-pow((sl-(jp+tw*0.16)+bw)/(px*2.2+tw*0.06),2.))*smoothstep(fr*0.7,fr*0.2,abs(vl)); col*=1.-0.1*b*wl; }',   /* eine weiche Falte auf dem Knöchel (Prüfer: dünne Linien wirkten gepunktet) */
+'      float dlq=exp(-pow((sl-jd)/(px*2.+tw*0.07),2.))*smoothstep(fr*0.6,fr*0.1,abs(vl)); col*=1.-0.1*b*dlq;',
+'      float tipE=smoothstep(sEnd*La-tw*0.8,sEnd*La-tw*0.15,sl); col=mix(col,mix(col,sc3(cLight),0.6),0.25*b*tipE*smoothstep(0.,0.8,sdv)); }',   /* Hände 3: Beugung über Form und Licht (Themenbilder 3 und 5) */
+'    float nl=min(La*0.2,tw*0.88)*(uSty4.x>.5?0.78:1.)*(fi>0?1.-0.35*min(1.,uCu3.x):1.), nw=tw*(uSty4.x>.5?0.5:0.6), sT=1.-tw*0.47*0.3/La, nc=(sT-nl/La*0.5)*La;',
 '    vec2 nq=vec2((sl-nc)/(nl*0.5),(vl-uLs*tw*0.03)/(nw*0.5)); float ne=length(nq);',
 '    if(ne<1.15){ float nin=smoothstep(1.,0.88,ne); vec3 nc0=mix(sc3(cLight),vec3(0.96,0.84,0.8),0.5); col=mix(col,mix(nc0,vec3(1.,0.93,0.9),clamp(nq.x*0.5+0.5,0.,1.)),(0.3+0.35*bend)*(1.-0.45*uSty3.z)*nin);',
 '      col=mix(col,sc3(cDk)*0.6,(0.18+0.3*bend)*smoothstep(0.85,1.,ne)*smoothstep(1.15,1.,ne));',
@@ -229,8 +236,9 @@ var G = null;
    13 Fingerbreite, 14 Größe des Tastenlichts, 15 Fixes Runde 3 (kein dunkler Hof, kalte Tönung als Licht), 16 Knöchel und Sehnen, 17 gemalter Querverlauf,
    18 Fixes Runde 4 (Daumen-Anschlag, weiche Falten, ruhige Nägel), 19 Fingertönung. Mit KTHandGL.sty([...]) ohne Neuladen umschaltbar (Vergleichsbilder). */
 /* Bündchen-Stil (13.12., Hände 3): 0 Oberkante höher (Bildpunkte im Handbild), 1 Breite je Gelenkbreite, 2 Wulst, 3 farbige Seitenkante,
-   5 Drehpunkt der Stauchung über der Knöchellinie, 6 Leuchtsaum in Notenfarbe, 7 Sehnen und Knöchelbuckel, 8 Bündchen mit Volumen, 9 ruhige Tönung und kein Saum in der Schwimmhaut, 10 Leuchtsaum nur zur Lichtseite und nicht in den Fingerlücken */
-var CU = [22, 1.35, 0, 0, 0.9, 0.001, 1.2, 1.2, 1, 1, 1];   /* 13.12. Hände 3, Marvins Wahl „die empfohlene Hand“ (blind Runde 4 und 5 vorn). Alte Hand: [0, 1.4, 0, 0, 1, 0, 0, 0, 0, 0, 0] */
+   5 Drehpunkt der Stauchung über der Knöchellinie, 6 Leuchtsaum in Notenfarbe, 7 Sehnen und Knöchelbuckel, 8 Bündchen mit Volumen, 9 ruhige Tönung und kein Saum in der Schwimmhaut, 10 Leuchtsaum nur zur Lichtseite und nicht in den Fingerlücken,
+   11 Beugung über Kontur und Licht (blind zweimal verloren, aus), 12 größter Winkel des freien Daumens in Grad (0 = aus), 13 Anteil der Drehung, 14 ruhigere Gelenke und kürzere Sehnen (blind verloren, aus) */
+var CU = [22, 1.35, 0, 0, 0.9, 0.001, 1.2, 1.2, 1, 1, 1, 0, 24, 1, 0];   /* 13.12. Hände 3, Marvins Wahl „die empfohlene Hand“ (blind Runde 4 und 5 vorn). Alte Hand: [0, 1.4, 0, 0, 1, 0, 0, 0, 0, 0, 0] */
 var STY = [1, 1, 1, 0, 0.05, 1, 0.35, 0.9, 1, 0.3, 0, 1, 1, 1.12, 0.8, 1, 1.2, 1, 1, 0.3, 1, 1];   /* 13.12. Hände 3: 16 Knöchel und Sehnen 0.5 > 1.2 */
 function sh(gl, t, s) { var x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
 function init() {
@@ -264,10 +272,26 @@ function bbox(geo, cuff, m, tr, W0, H0) {
 }
 /* Hand rendern. q: { pose, O (wie drawRef), W0, H0 (Größe des Handbilds), sc, org: Fotopunkt bei Bildpunkt 0,0, tint: [[x,y,r,pr] in Fotopunkten], mask }
    Ergebnis: { cv, sx, sy, sw, sh } (Ausschnitt der Grafikfläche) und bx, by (Lage im Handbild) */
+/* 13.12. Hände 3: freier Daumen höchstens CU[12] Grad von der Handachse (Prüfer: 70 statt 40 bis 50 Grad), Schwimmhaut dreht anteilig mit */
+function thumbIn(geo, q) {
+  var c = geo.ch[0], n = c.n, L = n.length; if (L < 2 || !geo.wrist) return geo;
+  if ((q.tint || []).some(function (t) { return t[3] > 0.3 && n.some(function (e) { return Math.hypot(e[0] - t[0], e[1] - t[1]) < t[2] * 2; }); })) return geo;
+  var near = function (sv) { var bi = 0; n.forEach(function (e, i) { if (Math.abs(e[3] - sv) < Math.abs(n[bi][3] - sv)) bi = i; }); return n[bi]; };
+  var W = [(geo.wrist.a[0] + geo.wrist.b[0]) / 2, geo.wrist.y], M = geo.ch[2].K, ax = [M[0] - W[0], M[1] - W[1]], B = near(0), Pm = near(0.35), T = n[L - 1], d = [T[0] - Pm[0], T[1] - Pm[1]];
+  var ang = Math.atan2(ax[0] * d[1] - ax[1] * d[0], ax[0] * d[0] + ax[1] * d[1]), mx = CU[12] * Math.PI / 180; if (Math.abs(ang) <= mx) return geo;
+  var del = -(ang - Math.sign(ang) * mx) * (CU[13] || 1), rot = function (p, a) { var cs = Math.cos(a), sn = Math.sin(a), x = p[0] - B[0], y = p[1] - B[1]; return [B[0] + x * cs - y * sn, B[1] + x * sn + y * cs]; };
+  var g2 = Object.assign({}, geo), c2 = Object.assign({}, c), sm = function (s) { var t = Math.min(1, Math.max(0, (s - B[3]) / 0.3)); return t * t * (3 - 2 * t); };
+  c2.n = n.map(function (e) { var r = rot(e, del * sm(e[3])); return [r[0], r[1], e[2], e[3]]; });
+  if (c.K) c2.K = rot(c.K, del); if (c.u) { var cs = Math.cos(del), sn = Math.sin(del); c2.u = [c.u[0] * cs - c.u[1] * sn, c.u[0] * sn + c.u[1] * cs]; }
+  g2.ch = geo.ch.slice(); g2.ch[0] = c2;
+  var dch = function (p, ch) { var m = 1e9; ch.n.forEach(function (e) { m = Math.min(m, Math.hypot(e[0] - p[0], e[1] - p[1])); }); return m; };
+  if (geo.web) g2.web = geo.web.map(function (w) { var dT = dch(w, c), dI = dch(w, geo.ch[1]), k = dI / ((dT + dI) || 1); return rot(w, del * k * k); });
+  return g2;
+}
 function render(q) {
   var g = init(); if (!g || !g.ok) return null;
   var t0 = performance.now(), gl = g.gl, U = g.U, O = q.O, KT = window.KTHand;
-  var geo = q.geo || KT.geomRef(q.pose, O), pr = q.pal || KT.palRef(O.pal, O.col, true), P = pr.P;
+  var geo = q.geo || KT.geomRef(q.pose, O); if (CU[12]) geo = thumbIn(geo, q); var pr = q.pal || KT.palRef(O.pal, O.col, true), P = pr.P;
   var sc = q.sc, org = q.org, tr = function (x, y) { return [(x - org[0]) * sc, (y - org[1]) * sc]; };
   /* Bündchen wie drawRef0 (Runde 40): breiter als das Gelenk, schräg nach außen unten */
   var cuff = null, ci = [0, 0, 1, 0];
@@ -295,11 +319,11 @@ function render(q) {
   geo.ch.forEach(function (c, i) {
     var n = Math.min(MAXN, c.n.length); cnt[i] = n;
     /* Prüfrunde 3: Gelenke leicht verdickt, dazwischen etwas schlanker, damit die Finger nicht wie Lineale wirken */
-    var jc1 = c.cut[1] || 0.5, jc2 = c.cut.length > 3 ? c.cut[2] : 2, gj = function (s) { if (i === 0) return 1; var a = (s - jc1) / 0.07, b = (s - jc2) / 0.06; return 0.975 + 0.06 * Math.exp(-a * a) + 0.045 * Math.exp(-b * b); };
+    var jc1 = c.cut[1] || 0.5, jc2 = c.cut.length > 3 ? c.cut[2] : 2, gj = function (s) { if (i === 0) return 1; var a = (s - jc1) / 0.07, b = (s - jc2) / 0.06; var bb3 = CU[11] || 0, md = s > jc1 && s < jc2 ? Math.sin(Math.PI * (s - jc1) / ((jc2 - jc1) || 1)) : 0; return 0.975 + (0.06 + 0.14 * bb3) * Math.exp(-a * a) + (0.045 + 0.05 * bb3) * Math.exp(-b * b) - 0.07 * bb3 * md - (s > jc2 ? 0.04 * bb3 : 0); };
     /* Prüfrunde 4: kleiner Finger 52 bis 62 % statt 78 % des Mittelfingers und zu breit; Ring- und Zeigefinger 89 statt 96/100 %. Nur sichtbar verlängert, die Richtung bleibt (Kuppe bleibt über ihrer Taste) */
     var lm = [STY[8] || 1, 1.04, 1, 1.05, 1.2][i] * (q.lm || 1) * (1 - (STY[0] ? STY[4] * PR[i] : 0)), wq = i === 4 ? 0.88 : 1, n0 = c.n[0], n1 = c.n[1], fr0 = (0 - n1[3]) / ((n1[3] - n0[3]) || 1), Kc = [n1[0] + (n1[0] - n0[0]) * fr0, n1[1] + (n1[1] - n0[1]) * fr0];   /* Fingeransatz (Stelle 0) */
     /* 13.12. Hände 2: Beugung von oben als Verkürzung hinter dem Mittelgelenk (STY[5] < 1), gedrückte Finger stärker; die Glieder vor dem Mittelgelenk bleiben */
-    var kz = i > 0 ? Math.max(0.4, (STY[5] || 1) - (STY[0] ? (STY[6] || 0) * PR[i] : 0)) : (STY[18] ? 1 - (STY[6] || 0) * 0.5 * PR[0] : 1), pip = null;
+    var kz = i > 0 ? Math.max(0.4, Math.min(1 - 0.1 * (CU[11] || 0), STY[5] || 1) - (STY[0] ? (STY[6] || 0) * PR[i] : 0)) : (STY[18] ? 1 - (STY[6] || 0) * 0.5 * PR[0] : 1), pip = null;
     for (var j = 0; j < n; j++) { var o = (i * MAXN + j) * 4, sj = c.n[j][3], ml = sj > 0 ? lm : 1, xx = Kc[0] + (c.n[j][0] - Kc[0]) * ml, yy = Kc[1] + (c.n[j][1] - Kc[1]) * ml;
       if (kz < 1 && sj > jc1) { if (!pip) { var jp0 = j > 0 ? j - 1 : 0, a0 = c.n[jp0], s0 = a0[3], f0 = (jc1 - s0) / ((sj - s0) || 1); pip = [Kc[0] + (a0[0] + (c.n[j][0] - a0[0]) * f0 - Kc[0]) * lm, Kc[1] + (a0[1] + (c.n[j][1] - a0[1]) * f0 - Kc[1]) * lm]; } xx = pip[0] + (xx - pip[0]) * kz; yy = pip[1] + (yy - pip[1]) * kz; }
       N[o] = xx; N[o + 1] = yy; N[o + 2] = c.n[j][2] * gj(sj) * wq * (i > 0 ? (STY[13] || 1) : 1); N[o + 3] = sj; }
@@ -322,7 +346,7 @@ function render(q) {
   var WW = g.W; WW.fill(0); var nw = Math.min(MAXW, geo.web.length); for (i = 0; i < nw; i++) { WW[i * 2] = geo.web[i][0]; WW[i * 2 + 1] = geo.web[i][1]; }
   gl.uniform2fv(U.uWeb, WW); gl.uniform1i(U.uWebN, nw);
   var CC = g.C; CC.fill(0); var nc = cuff ? Math.min(MAXC, cuff.length) : 3; if (cuff) for (i = 0; i < nc; i++) { CC[i * 2] = cuff[i][0]; CC[i * 2 + 1] = cuff[i][1]; }
-  gl.uniform2fv(U.uCuff, CC); gl.uniform1i(U.uCuffN, nc); gl.uniform4f(U.uCuffI, ci[0], ci[1], ci[2], ci[3]); if (U.uCuR) gl.uniform4f(U.uCuR, CU[2], 0, CU[3], CU[10] || 0); if (U.uCu2) gl.uniform4f(U.uCu2, CU[6] || 0, CU[7] || 0, CU[8] || 0, CU[9] || 0); if (U.uWr) { var gw = geo.wrist; if (gw) gl.uniform3f(U.uWr, (gw.a[0] + gw.b[0]) * 0.5, gw.y, gw.b[0] - gw.a[0]); else gl.uniform3f(U.uWr, 262, 470, 120); }
+  gl.uniform2fv(U.uCuff, CC); gl.uniform1i(U.uCuffN, nc); gl.uniform4f(U.uCuffI, ci[0], ci[1], ci[2], ci[3]); if (U.uCuR) gl.uniform4f(U.uCuR, CU[2], 0, CU[3], CU[10] || 0); if (U.uCu3) gl.uniform4f(U.uCu3, CU[11] || 0, CU[14] || 0, 0, 0); if (U.uCu2) gl.uniform4f(U.uCu2, CU[6] || 0, CU[7] || 0, CU[8] || 0, CU[9] || 0); if (U.uWr) { var gw = geo.wrist; if (gw) gl.uniform3f(U.uWr, (gw.a[0] + gw.b[0]) * 0.5, gw.y, gw.b[0] - gw.a[0]); else gl.uniform3f(U.uWr, 262, 470, 120); }
   var TT = new Float32Array(20); (q.tint || []).slice(0, 5).forEach(function (t, k) { var tx = t[0], ty = t[1], b = TB[k];
     if (STY[11] && b >= 0) { var nb = cnt[b], o1 = (b * MAXN + nb - 1) * 4, o0 = (b * MAXN + nb - 2) * 4, ax = N[o1] - N[o0], ay = N[o1 + 1] - N[o0 + 1], al = Math.hypot(ax, ay) || 1; var tk = STY[15] ? -0.2 : 0.7; tx = N[o1] - ax / al * N[o1 + 2] * tk; ty = N[o1 + 1] - ay / al * N[o1 + 2] * tk; }   /* 13.12.: Tastenlicht an der gezeichneten Kuppe, nicht mitten im Finger */
     TT[k * 4] = tx; TT[k * 4 + 1] = ty; TT[k * 4 + 2] = t[2] * (b >= 0 ? (STY[14] || 1) : 1); TT[k * 4 + 3] = t[3]; });
