@@ -709,7 +709,7 @@ void main(){
 }`;
 const FRAG_KEY3 = `
 uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1, uBv;
-uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW; uniform vec3 uLt, uRt;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW, uLum; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
 #ifdef MIRROR
@@ -737,6 +737,7 @@ void main(){
     sc = mix(sc, sc * vec3(1.0, 1.12, 0.7), smoothstep(0.0, 0.3, vCol.r - vCol.b) * ck) * mix(0.93, 1.0, ck);   /* warme Handfarben glühen wie im Bild etwas wärmer als die Note */   /* Runde 23 (Prüfer r29: gedrückte Taste Sättigung 0,66, Referenz Thema 3 #FF9A24 und #FE2963, 0,86 bis 0,92; Runde 22 hatte nur die flache Klaviatur geändert, gezeichnet wird ab Werk diese schräge) */
     vec3 glow = mix(sc, vec3(1.0, 0.96, 0.84), (0.02 + 0.12 * fl + 0.5 * smoothstep(0.93, 0.995, vQ.y) + 0.8 * pow(1.0 - vQ.y, 2.3)) * mix(0.35, 1.0, ck));   /* Runde 31 (Prüfer r37: Glut gedrückt oben #FFB552 Sättigung 0,68, Referenz Thema 3 #FD9823 bis #FD8612, 0,86 bis 0,93; vorn passte #FEF2C6): oberes Drittel satter, vorn bleibt hell */   /* Runde 29 (Prüfer r35, selbst gemessen: Glut gedrückt über 36 pt flach #FF9313, vorn nur #FFAE4B; Referenz Thema 3 #FAA332 über #FFC248 bis #FFF2CD): vorn deutlich heller, warmweiß */   /* satt in der Handfarbe, hinten ein schmaler heller Saum an der Linie, vorn heller wie im Referenzbild */   /* Runde 14 (Prüfer r19: oben 255/255/228 bis 20 pt tief): weißer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
+    { float cr = exp(-pow((vQ.x - 0.5) / 0.24, 2.0)), ed = smoothstep(0.18, 0.02, ex); glow = mix(glow, mix(glow * (1.0 + 0.3 * cr), mix(glow, vec3(1.0, 0.95, 0.82), 0.6), 0.38 * cr) * mix(1.0, 0.82, ed), uLum); glow = mix(glow, mix(sc * 1.08, vec3(1.0, 0.93, 0.8), 0.3 * cr), 0.6 * uLum * frontF); }   /* Prüfer nachher: Vorderkante der gedrückten Taste ein blasser Cremeklotz, dort glüht sie jetzt in Notenfarbe weiter */   /* Effekte 13.12. (Blindprüfer: gedrückte Taste flach wie Farbe; Referenz Thema 3, 5, 7: sie leuchtet selbst, in der Mitte fast weiß, an den Rändern satt): Lichtkern längs durch die Taste */
     c = mix(c, glow * (1.0 + 0.1 * streak), pr * 0.95 * (topF + 0.75 * frontF));
   } else {
     c = mix(uB2, uB0, vQ.y) * topF + uB1 * 1.6 * frontF + uB2 * max(0.0, side);
@@ -750,7 +751,7 @@ void main(){
     c += mix(uBv, uLine * 0.4, 0.45) * bev * topF;   /* Runde 37 (Prüfer r43: Fase in Glut kühl lila #716782, Spezifikation #2E2428): Grundton der Fase je Thema */
     c += mix(uBv * 1.35, uLine * 0.45, 0.4) * (1.0 - smoothstep(0.0, 0.05, vQ.y)) * topF;
     c = mix(c, mix(uB0 * 2.4, uLine * 0.3, 0.16) + uBv * 1.5 * smoothstep(0.75, 1.0, vQ.z), frontF);
-    c = mix(c, mix(vCol, vCol * 0.55, 1.0 - vQ.y), pr * 0.85 * (topF + frontF));
+    c = mix(c, mix(mix(vCol, vec3(1.0), 0.45 * uLum * exp(-pow((vQ.x - 0.5) / 0.26, 2.0))), vCol * 0.55, (1.0 - vQ.y) * (1.0 - 0.4 * uLum)), pr * 0.85 * (topF + frontF));   /* Effekte 13.12.: auch die schwarze Taste glüht in der Mitte */
     c += vCol * pr * 0.25 * topF;
   }
   /* Lichthof dezent auf den Nachbartasten, Spiegelstreifen im Lack nimmt die Notenfarben auf */
@@ -761,6 +762,7 @@ void main(){
     halo += uActCol[j] * exp(-dx * dx * 0.7) * clamp(uAct[j].z, 0.0, 1.2);
     tw += uActCol[j] * exp(-dx * dx * 0.42) * clamp(uAct[j].z, 0.0, 1.2);
   }
+  halo *= 1.0 + 3.5 * uLum;   /* Effekte 13.12. (Masterprompt 10.1: Lichthof auf benachbarten Tasten, vorher kaum zu sehen) */
   if (blk < 0.5) { float tm = max(tw.r, max(tw.g, tw.b)); vec3 tt = clamp(tw / max(0.01, tm), 0.0, 1.0); tt = clamp(1.0 - (1.0 - tt) * 1.25, 0.0, 1.0); float tk = min(tm, 1.0) * 0.62 * (topF + 0.6 * frontF) * (1.0 - pr) * (0.5 + 0.5 * smoothstep(0.0, 0.95, vQ.y)); c = mix(c, c * tt, tk); c += halo * 0.05 * (topF + 0.5 * frontF) * (1.0 - pr); }   /* Runde 47 (eigener Vergleich mit Referenz Thema 3, 5, 6, 7 an der Trefferlinie: das Licht der gedrückten Taste färbt die Nachbartasten etwa anderthalb Tasten weit in seiner Farbe; satt-helle Pixel 0 bis 60 pt unter der Linie Referenz 20 bis 36 %, App 0 bis 11 %): Elfenbein nimmt den Farbton an, statt nur aufgehellt zu werden (Aufhellen blieb auf Weiß unsichtbar) */
   else c += halo * 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0)) * (topF + 0.5 * frontF) * (1.0 - pr);
 #ifdef MIRROR
@@ -795,7 +797,7 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
       uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] }, uBv: { value: [0.14, 0.15, 0.2] } };
     this.u = u;
