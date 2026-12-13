@@ -3124,10 +3124,12 @@ function recStop() {
   };
   function dl() { var u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(u); el.remove(); }, 4000); toast('Gespeichert: ' + name); }
 }
-function micStart(cb) {
+/* 13.12.: onFail(Text) wird bei jedem Scheitern gerufen (auch ohne Mikrofon auf dem Gerät), damit eine Übung nie halb gestartet hängen bleibt */
+function micStart(cb, onFail) {
+  var fail = function (t) { if (onFail) onFail(t); else toast(t); };
   if (S.demo || !S.vevents.length) { toast('Erst ein Video wählen'); return; }
-  if (!window.KTListen || !window.KTSession) { toast('Mithören nicht geladen'); return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Dieses Gerät erlaubt hier kein Mikrofon'); return; }
+  if (!window.KTListen || !window.KTSession) { fail('Mithören nicht geladen.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('Dieses Gerät erlaubt hier kein Mikrofon.'); return; }
   /* 13.12. (Prüfer): doppeltes Tippen öffnete zwei Mikrofone, das erste blieb für immer an */
   if (M.on) return; if (M.pend && Date.now() - M.pend < 15000) { toast('Mikrofon wird noch freigegeben …'); return; } M.pend = Date.now();
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function (stream) {
@@ -3156,7 +3158,7 @@ function micStart(cb) {
     M.pend = false;
     if (P.active && P.byMic) { P.byMic = false; pracStop(); }   /* sonst blieb die Übung „an“, obwohl nichts lief */
     var m = (err && err.name) || ''; 
-    toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar');
+    fail(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar.');
   });
 }
 function micStop() {
@@ -3424,7 +3426,17 @@ function pracStart(sec, hand, mode, spot) {
       if (PS.count) countIn(go2); else go2();
     }
   };
-  if (!M.on) { P.byMic = true; micStart(begin); } else begin();
+  /* 13.12. (Koordinator nach 6.6.3): ohne Mikrofon blieb die Zeit z. B. am Ende von Für Elise stehen, weil erst begin() springt.
+     Jetzt sofort an den Anfang des Teils, und scheitert das Mikrofon, läuft der Teil zum Mitlesen (Ansehen) mit Hinweis statt Hänger. */
+  if (!M.on) {
+    P.byMic = true; v.pause(); seekDisp(Math.max(0, A - 0.05)); updateUI();
+    var keepMode = mode;
+    micStart(begin, function (why) {
+      if (P.active) { P.byMic = false; pracStop(); }
+      pracStart(sec, hand, 'watch', spot); PS.mode = keepMode; savePS();
+      toast(why + ' ' + secName(sec) + ' läuft jetzt zum Mitlesen.');
+    });
+  } else begin();
 }
 function pracStop() {
   if (!P.active) return;
