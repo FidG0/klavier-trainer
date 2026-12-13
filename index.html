@@ -1503,6 +1503,7 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 /* Import passt immer auf den Bildschirm: Live-Video der Auswertung aus, Inhalt scrollbar */
 #scanv{display:none!important}
 #busy{overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+@media (orientation:landscape) and (max-height:540px){#busy.bkfail .bk-vis{display:none!important}#busy.bkfail .box{padding-top:calc(10px + env(safe-area-inset-top))!important}}   /* 13.12. (Prüfer): im Querformat lagen Fehlertext und Knöpfe unter dem Rand */
 #busy .box{min-height:100%;box-sizing:border-box;max-height:none!important}
 /* 6.5.0 Spielansicht nach Referenzbild: Glas-Quadrate 37 pt, gedämpfte Teil-Segmente, Handwahl weinrot, Zeitleiste ohne Kasten, Transport 37/48 */
 body.neon .top{gap:8px!important;min-height:45px!important}
@@ -1743,6 +1744,7 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
 /* Einstellungen: dunkler Grund mit Lichthof oben rechts, Starten-Pille kräftig violett, Regler und Schalter leuchten */
 #sheet .p{background:radial-gradient(60% 26% at 100% 0%,rgba(96,34,156,.34),rgba(96,34,156,0) 72%),radial-gradient(50% 30% at 104% 52%,rgba(40,44,112,.30),rgba(40,44,112,0) 70%),linear-gradient(180deg,#0B0920 0%,#0A071C 50%,#08061A 100%)!important}
 #sheet .shead{background:linear-gradient(180deg,rgba(11,9,32,.97) 70%,rgba(11,9,32,.88))!important;box-shadow:0 -40px 0 #0B0920,0 10px 14px -6px rgba(11,9,32,.85)!important}
+#sheet .shead{background:#0B0920!important;box-shadow:0 -40px 0 #0B0920,0 12px 12px -4px #0B0920!important}   /* 13.12. (Prüfer): beim Scrollen schien die nächste Überschrift halb durch den Kopf */
 #sheet .mini{background:linear-gradient(180deg,#8A3DD0 0%,#6B25A6 45%,#561A8A 100%)!important;color:#fff!important;border:0!important;box-shadow:inset 0 1px 0 #C48AF0,inset 0 -1px 0 #9850B6,inset 0 0 0 1px rgba(170,110,230,.5),0 0 12px rgba(150,70,230,.55),0 0 24px rgba(120,50,210,.25)!important}
 #sheet input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),linear-gradient(90deg,#843DDB,#B44AF7 var(--fill,50%),#55378D var(--fill,50%),#473070)!important;box-shadow:0 0 10px rgba(170,70,246,.35)!important}
 #sheet input[type=range]::-webkit-slider-thumb{background:radial-gradient(circle at 45% 38%,#C766FB,#B248F9 60%,#9A32E6)!important;box-shadow:0 0 0 3px #EAA8FD,0 0 10px 2px rgba(226,154,254,.9),0 0 22px rgba(190,90,250,.6)!important}
@@ -2075,7 +2077,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
         <span class="bsp-hb" aria-hidden="true"><b>Für Elise</b><small>Beethoven · 39 Sekunden · <em>Leicht</em></small><span class="bsp-play"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg></span></span>
       </button>
       <h2>Dein Lieblingsvideo wird zur Klavierstunde.</h2>
-      <p>Tippe auf Abspielen und spiel sofort mit. Danach machst du aus jedem Video mit fallenden Noten deine eigene Stunde.</p>
+      <p>Tippe auf die Karte und probier es aus. Danach machst du aus jedem Video mit fallenden Noten deine eigene Stunde.</p>
     </div>
     <div id="lib"></div>
     <div class="qgrid">
@@ -2135,7 +2137,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <section class="onb-p" data-p="1">
       <div class="onb-scene onb-map"><img src="onb/einfuehrung-2.webp" alt="" loading="lazy" decoding="async"><svg class="onb-ann" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" id="onbann"></svg>
         <span class="tag t1">Note</span><span class="tag t2">Taste</span><span class="tag t3">Finger</span><canvas class="onb-fx" aria-hidden="true"></canvas></div>
-      <div class="onb-txt"><h2>Sieh, was du<br>spielen musst.</h2><p>Jede Note fällt genau auf ihre Taste. Berührt sie die leuchtende Linie, drückt der passende Finger.</p></div>
+      <div class="onb-txt"><h2>Sieh, was du<br>spielen musst.</h2><p>Jede Note fällt genau auf ihre Taste. Berührt sie die leuchtende Linie, drückst du die Taste mit dem gezeigten Finger.</p></div>
     </section>
     <section class="onb-p" data-p="3">
       <div class="onb-scene onb-land onb-top4"><img class="onb-art" data-art="onb/bild-4.webp" alt="" hidden><canvas class="onb-paint" data-kind="mond" aria-hidden="true"></canvas><canvas class="onb-fx" aria-hidden="true"></canvas></div>
@@ -2151,7 +2153,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   <div class="onb-bot">
     <div class="dots" id="onbdots"><i class="on"></i><i></i><i></i><i></i></div>
     <div class="onb-btns"><button class="ghost" id="onbback">Überspringen</button><button class="key" id="onbnext">Weiter <span aria-hidden="true">→</span></button></div>
-    <label class="key onb-go" id="onbgo" hidden>Jetzt starten <span aria-hidden="true">→</span><input id="file4" type="file" accept="video/*,audio/*" hidden></label>
+    <button class="key onb-go" id="onbgo" type="button" hidden>Jetzt starten <span aria-hidden="true">→</span></button>
     <button class="link" id="onblater" hidden>Erst umschauen</button>
   </div>
 </div>
@@ -2162,7 +2164,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   <div class="iprev"><video id="iv" muted playsinline preload="metadata"></video><span class="idur" id="idur"></span></div>
   <label class="ilab">Name<input id="iname" type="text" maxlength="80" autocomplete="off"></label>
   <p class="imeta" id="imeta"></p>
-  <p class="ihint">Am besten klappen Videos mit fallenden Noten. Bei anderen Videos hört die KI nur auf den Ton, dann sind Finger und Hände geschätzt.</p>
+  <p class="ihint">Am besten klappen Videos mit fallenden Noten. Andere Videos gehen auch: Dann hört die App nur zu, Hände und Finger sind geschätzt.</p>
   <button class="key" id="igo"><span data-i="sparkle"></span>Analyse starten</button>
   <button class="ghost" id="ino">Abbrechen</button>
 </div></div>

@@ -195,8 +195,11 @@ if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
 if (!S.set.hs650) { S.set.handStyle = 'ref'; S.set.hs650 = true; }   /* 6.5.0: Hände wie auf den Referenzbildern sind Standard; die feine gezeichnete Hand und die 3D-Hand bleiben wählbar */   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(S.set)); } catch (e) {} }
+var TXT = { tc: '', nc: '' };   /* zuletzt geschriebene Zeit- und Tonanzeige (13.12.) */
 function fmt(t, d) {
   if (t == null || isNaN(t)) return '-';
+  /* 13.12.: erst runden, sonst wurde 9,97 s zu „0:010“ (Lernweg im Üben-Blatt) */
+  var q = Math.pow(10, d == null ? 1 : d); t = Math.round(t * q) / q;
   var m = Math.floor(t / 60), s = t - m * 60;
   return m + ':' + (s < 10 ? '0' : '') + s.toFixed(d == null ? 1 : d);
 }
@@ -233,6 +236,7 @@ function openFile(f, direct) {
   openFileGo(f);
 }
 function openFileGo(f) {
+  closeSongLayers();
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
@@ -256,11 +260,21 @@ function openFileGo(f) {
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
-  try {
-    localStorage.setItem(S.key, JSON.stringify({
-      v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
-    }));
-  } catch (e) { storeFull(e); }
+  var js = JSON.stringify({
+    v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
+  });
+  try { localStorage.setItem(S.key, js); }
+  catch (e) {
+    /* 13.12. (Prüfer): Bühnenfotos (je bis 150 KB) füllten den Speicher, dann fehlten nach dem Neustart die Noten neuer Stücke.
+       Noten gehen vor: erst die Bühnenfotos anderer Stücke wegwerfen (werden bei Bedarf neu gemacht), dann nochmal. */
+    if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); return; } catch (e2) { e = e2; } }
+    storeFull(e);
+  }
+}
+function heroPurge(keepId) {
+  var n = 0;
+  try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && /^kt:hero(T)?:/.test(k) && k.slice(k.indexOf(':', 3) + 1) !== keepId) { localStorage.removeItem(k); n++; } } } catch (e) {}
+  return n > 0;
 }
 /* 12.12. (Import härten): Speicher voll wurde still verschluckt, das Stück fehlte nach dem Neustart ohne Hinweis */
 var STF = 0;
@@ -863,7 +877,7 @@ function updateUI() {
   updateSub();
   $('ntot').textContent = S.vevents.length;
   $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
-  $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime);
+  $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime); TXT.tc = TXT.nc = '';
   $('tdur').textContent = fmt(v.duration || 0, 0);
   setPlayIcon(S.demo ? true : v.paused);
   $('stepmode').classList.toggle('on', S.stepOn);
@@ -2951,7 +2965,8 @@ function tick(ts) {
     var tt = T();
     if (S.stepOn && S.stopAt != null && tt >= S.stopAt - 0.012) { v.pause(); seekDisp(S.stopAt + 0.015); S.stopAt = null; updateUI(); }
     else if (S.loopOn && S.A != null && S.B != null && S.B > S.A && v.currentTime >= S.B) { v.currentTime = S.A; armStop(); }
-    $('tcur').textContent = fmt(v.currentTime); $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
+    var tc1 = fmt(v.currentTime), nc1 = String(Math.max(0, evIdx(T()) + 1));   /* 13.12.: nur bei Änderung schreiben, sonst jedes Bild neues Layout */
+    if (tc1 !== TXT.tc) { TXT.tc = tc1; $('tcur').textContent = tc1; } if (nc1 !== TXT.nc) { TXT.nc = nc1; $('ncur').textContent = nc1; }
     if (SEC.length && !P.active) { var si = curSecIdx(); if (si >= 0 && si !== secSeen) { secSeen = si; updateSub(); } }   /* Runde 13 (Prüfer r18): "Teil x von y" und die Teilleiste laufen beim Spielen mit, nicht nur beim Anhalten */
     wake = 120;
   }
@@ -3103,7 +3118,12 @@ function micStart(cb) {
   if (S.demo || !S.vevents.length) { toast('Erst ein Video wählen'); return; }
   if (!window.KTListen || !window.KTSession) { toast('Mithören nicht geladen'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Dieses Gerät erlaubt hier kein Mikrofon'); return; }
+  /* 13.12. (Prüfer): doppeltes Tippen öffnete zwei Mikrofone, das erste blieb für immer an */
+  if (M.on || M.pend) return; M.pend = true;
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function (stream) {
+    M.pend = false;
+    /* App ist inzwischen im Hintergrund: Mikrofon sofort wieder zu, nicht heimlich mithören */
+    if (document.hidden) { stream.getTracks().forEach(function (t) { t.stop(); }); if (P.active && P.byMic) pracStop(); return; }
     var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), proc = M.ctx.createScriptProcessor(4096, 1, 1), g = M.ctx.createGain(); g.gain.value = 0;
     M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
@@ -3123,6 +3143,8 @@ function micStart(cb) {
     $('micbtn').classList.add('on'); $('chip').style.display = 'none'; updateUI();
     if (cb) cb(); else { micResync(); toast('Mithören an. Spiel die gezeigten Töne'); }
   }).catch(function (err) {
+    M.pend = false;
+    if (P.active && P.byMic) { P.byMic = false; pracStop(); }   /* sonst blieb die Übung „an“, obwohl nichts lief */
     var m = (err && err.name) || ''; 
     toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar');
   });
@@ -3292,7 +3314,7 @@ function beatGrid() {
   }
   S._beat = res; return res;
 }
-var MET = { ctx: null, last: -1, buf: null, cnt: false };
+var MET = { ctx: null, last: -1, buf: null, cnt: false, q: [] };
 function metCtx() {
   if (!MET.ctx) { var AC = window.AudioContext || window.webkitAudioContext; MET.ctx = new AC(); }
   if (MET.ctx.state === 'suspended') MET.ctx.resume();
@@ -3308,13 +3330,21 @@ function clickAt(when, acc) {
   var c = metCtx(), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = MET.buf; f.type = 'bandpass'; f.frequency.value = acc ? 3400 : 2400; f.Q.value = 0.9; g.gain.value = acc ? 1.0 : 0.6;
   s.connect(f); f.connect(g); g.connect(c.destination); s.start(Math.max(c.currentTime, when));
+  MET.q.push(s); if (MET.q.length > 24) MET.q.shift();
+  return s;
 }
+/* 13.12. (Prüfer): schon geplante Klicks und den Start nach dem Einzählen wirklich abbrechen.
+   Vorher startete das Video bis zu 6 s nach Stopp, Zurück oder Hintergrund trotzdem, mit Ton. */
+var CNT = { id: 0, t: [] };
+function clicksStop() { MET.q.forEach(function (s) { try { s.stop(); } catch (e) {} }); MET.q = []; }
+function countInStop() { CNT.id++; CNT.t.forEach(clearTimeout); CNT.t = []; if (MET.cnt) clicksStop(); MET.cnt = false; var el = $('cnt'); if (el) el.style.display = 'none'; }
 function countIn(cb) {
-  var g = beatGrid(), sp = S.speed || 1, pr = clamp(g.p / sp, 0.35, 1.4), c = metCtx(), t0 = c.currentTime + 0.15, el = $('cnt');
+  countInStop();
+  var g = beatGrid(), sp = S.speed || 1, pr = clamp(g.p / sp, 0.35, 1.4), c = metCtx(), t0 = c.currentTime + 0.15, el = $('cnt'), my = CNT.id;
   for (var i = 0; i < 4; i++) clickAt(t0 + i * pr, i === 0);
   MET.cnt = true;
-  for (i = 0; i < 4; i++) (function (i) { setTimeout(function () { el.textContent = String(4 - i); el.style.display = 'flex'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }, (0.15 + i * pr) * 1000); })(i);
-  setTimeout(function () { el.style.display = 'none'; MET.cnt = false; cb(); }, (0.15 + 4 * pr) * 1000);
+  for (i = 0; i < 4; i++) (function (i) { CNT.t.push(setTimeout(function () { if (my !== CNT.id) return; el.textContent = String(4 - i); el.style.display = 'flex'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }, (0.15 + i * pr) * 1000)); })(i);
+  CNT.t.push(setTimeout(function () { if (my !== CNT.id) return; CNT.t = []; el.style.display = 'none'; MET.cnt = false; if (document.hidden || !P.active) return; cb(); }, (0.15 + 4 * pr) * 1000));
 }
 function metroTick() {
   var on = (PS.metro && !v.paused) || false;
@@ -3387,6 +3417,7 @@ function pracStart(sec, hand, mode, spot) {
 }
 function pracStop() {
   if (!P.active) return;
+  countInStop();
   P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null;
   v.muted = false; S.loopOn = false; hideRes(); $('pracbtn').classList.remove('on');
   if (P.byMic && M.on) micStop(); P.byMic = false;
@@ -3466,6 +3497,12 @@ function pracTick() {
     v.pause(); P.open.forEach(function (o) { P.bad[o.j] = true; }); P.open = []; pracFinish();
   }
 }
+/* 13.12. (Prüfer): beim „Ganzen Stück“ ist B die Videolänge. Die erreicht currentTime erst, wenn das Video endet und damit schon pausiert:
+   Schleife und Ergebnis kamen dann nie. Darum hier am Ende nachholen. */
+v.addEventListener('ended', function () {
+  if (S.loopOn && S.A != null && !(P.active && P.mode === 'play')) { seekDisp(S.A); var p0 = v.play(); if (p0 && p0.catch) p0.catch(function () {}); return; }
+  if (P.active && P.mode === 'play') { P.open.forEach(function (o) { P.bad[o.j] = true; }); P.open = []; pracFinish(); }
+});
 function pracFinish() {
   if (!P.active) return;
   v.pause(); P.flowTo = null; M.E = []; $('micbar').style.display = 'none';
@@ -3545,6 +3582,10 @@ window.ktBack = function () {
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
   if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
+  /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
+  if (!$('onb').hidden) { if (ONB.i > 0) onbGo(ONB.i - 1); else onbClose(); return true; }
+  if ($('bspend')) { $('bspend').remove(); return true; }
+  if ($('bsptip')) { bspSkip(); return true; }
   if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
   if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
   if (!$('cdlg').hidden) { $('cno').click(); return true; }
@@ -3674,12 +3715,18 @@ function libAdd(file) {
   else BK.later = 'Großes Video: Gespeichert werden nur die Noten. Zum Üben wählst du es beim nächsten Mal nochmal aus.';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 }
+var PRESET_DIFF = { 'fuer-elise': 1, 'praeludium-c': 2 };
 function libTouch() {
   var L = libList(), it = L.filter(function (x) { return x.id === S.songId; })[0]; if (!it) return;
   var p = getProg(), got = 0; Object.keys(p.st).forEach(function (k) { if (k !== 'allB') got += p.st[k]; });
   /* Sterne: je Teil und Hand bis zu 3 (vorher wurde nur 3 je Teil gerechnet, dann stand z. B. 18 von 39 statt von 117) */
   var secs = SEC.map(function (s, i) { return STEPS.every(function (hd) { return starsOf(i, hd) >= 2; }) ? 2 : STEPS.some(function (hd) { return starsOf(i, hd) > 0; }) ? 1 : 0; });
-  var dur = S.notes.length ? S.notes[S.notes.length - 1].e - S.notes[0].s : 0, nps = dur > 0 ? S.notes.length / dur : 0; it.diff = nps < 2.2 ? 1 : nps < 4.5 ? 2 : 3;
+  /* 13.12.: Schwierigkeit nach der belebteren Hand und nach Anschlägen (Akkord = 1), vorher zählten alle Töne beider Hände:
+     Für Elise hieß in der Liste „Schwer“, auf der Startkarte „Leicht“. Geprüfte Beispiele haben einen festen Wert. */
+  var dur = S.notes.length ? S.notes[S.notes.length - 1].e - S.notes[0].s : 0, hits = { L: [], R: [] };
+  S.notes.forEach(function (n) { var a = hits[n.h === 'L' ? 'L' : 'R'], t = a[a.length - 1]; if (t == null || n.s - t > 0.04) a.push(n.s); });
+  var nps = dur > 0 ? Math.max(hits.L.length, hits.R.length) / dur : 0, pid = String(S.presetRev || '').split(':')[0];
+  it.diff = PRESET_DIFF[pid] || (nps < 2 ? 1 : nps < 4 ? 2 : 3);
   it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0; libSave(L);
 }
 function libOpen(id) {
@@ -3732,7 +3779,7 @@ function songPct(x) { return x.tot ? Math.round((x.got || 0) / x.tot * 100) : 0;
 function songMeta(x) {
   var p = [];
   if (x.secs && x.secs.length) p.push(x.secs.length + ' Teile');
-  if (x.diff) p.push(['', 'Einfach', 'Mittel', 'Schwer'][x.diff]);
+  if (x.diff) p.push(['', 'Leicht', 'Mittel', 'Schwer'][x.diff]);
   if (!x.tot) p.push('Neu');   /* Fortschritt zeigt der Balken darunter (Referenz: kurze Zeile) */
   if (!x.saved) p.push('Video fehlt');
   return p.join(' · ');
@@ -3838,7 +3885,7 @@ v.addEventListener('timeupdate', function () {
   if (BSP.step !== 1 || v.paused || v.currentTime < 6 || !bspOn() || bspSeen('tipps')) return;
   BSP.step = 2; v.pause();
   setTimeout(function () {
-    bspTip(2, '#spdc2', true, 'Zu schnell?', 'Tippe hier und üb mit halbem Tempo. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
+    bspTip(2, '#spdc2', true, 'Zu schnell?', 'Tippe hier, dann wird es langsamer. Gerade läuft es mit ' + Math.round((S.speed || 1) * 100) + ' %. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
       bspTip(3, '#focus button[data-f="B"]', false, 'Eine Hand nach der anderen.', 'Übe erst Rechts, dann Links. Wenn beide sitzen, nimm Beide.', 'Verstanden', function () { bspMark('tipps'); BSP.step = 9; if (bspOn()) play(); });
     });
   }, 250);
@@ -3942,7 +3989,7 @@ function homeView(v) {
   $('empty').scrollTop = 0;
 }
 function pracFromHome() {
-  var L = libSorted(); if (!L.length) { toast('Importiere zuerst ein Video'); return; }
+  var L = libSorted(); if (!L.length) { openBeispiel(); return; }   /* 13.12.: leere Bibliothek, dann üben mit Für Elise statt Sackgasse */
   var id = L[0].id;
   if (!S.demo && S.songId === id && S.notes.length) { goSong(id); openPractice(); return; }
   goSong(id); var n = 0;
@@ -3955,7 +4002,7 @@ $('streak').onclick = function () { homeView('prog'); };
 $('hsRing').onclick = $('hsRow').onclick = function () { homeView('prog'); };
 $('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeView('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
-function thumbOf(id) { try { return localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) { return ''; } }
+function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
 /* Vorschaubild: ein Bild aus dem Video, an einer Stelle mit vielen Noten, mit eigenem Video-Element (stört die Wiedergabe nicht) */
 function captureThumb(url, id) {
   if (!url || !id || thumbOf(id)) return;
@@ -3988,7 +4035,15 @@ function updateSub() {
   if (i < 0 && SEC.length) { var t = T(); i = SEC.length - 1; for (var k = 0; k < SEC.length; k++) if (t < SEC[k].e) { i = k; break; } }   /* Runde 10 (Prüfer r14): vor dem ersten Teil und in Lücken zählt der nächste Teil, nie "5 Teile" */
   el.textContent = SEC.length ? 'Teil ' + (i + 1) + ' von ' + SEC.length : '';
 }
+/* 13.12. (Prüfer): offene Blätter und Beispiel-Karten gehören zum alten Stück. Vorher blieb das Üben-Blatt des alten Stücks
+   über der Startseite und dem neuen Import liegen, und die Abschlusskarte von Für Elise ließ sich mit Zurück nicht schließen. */
+function closeSongLayers() {
+  ['psheet', 'sheet', 'wsheet'].forEach(function (i) { var e = $(i); if (e) e.style.display = 'none'; });
+  var be = $('bspend'); if (be) be.remove(); if (typeof bspClose === 'function') bspClose();
+  countInStop();
+}
 function showHome() {
+  closeSongLayers();
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
   $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false);
@@ -4123,10 +4178,12 @@ function onbUI() {
 })();
 $('onbnext').onclick = function () { onbGo(ONB.i + 1); };
 if ($('onbprev')) $('onbprev').onclick = function () { if (ONB.i > 0) onbGo(ONB.i - 1); };
-$('onbback').onclick = onbClose;   /* wie auf den Bildern: links Überspringen, rechts Weiter */
+$('onbback').onclick = function () { onbLevelDefault(); onbClose(); };   /* wie auf den Bildern: links Überspringen, rechts Weiter */
 function onbLevelDefault() { var st = null; try { st = localStorage.getItem('kt:level'); } catch (e) {} if (!st) { var b0 = document.querySelector('#onblvl button.on') || document.querySelector('#onblvl button[data-l="1"]'); if (b0) b0.click(); } }
-$('onbskip').onclick = onbClose; $('onblater').onclick = function () { onbLevelDefault(); onbClose(); };
-$('file4').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (!f) return; onbLevelDefault(); onbClose(); openFile(f); };
+$('onbskip').onclick = function () { onbLevelDefault(); onbClose(); };   /* 13.12.: vorher spielte, wer übersprang, mit 100 % statt der markierten Stufe */ $('onblater').onclick = function () { onbLevelDefault(); onbClose(); };
+/* 13.12.: „Jetzt starten“ öffnete die Dateiauswahl. Ein neuer Nutzer hat meist noch kein Video mit fallenden Noten und blieb hängen.
+   Jetzt startet es direkt das Beispiel Für Elise mit den drei Hinweisen (Wunsch aus dem Beispielkarten-Paket 12.12.). Eigene Videos gehen danach über „Neues Video“. */
+$('onbgo').onclick = function () { onbLevelDefault(); onbClose(); openBeispiel(); };
 $('onbagain').onclick = function () { $('sheet').style.display = 'none'; onbOpen(); };
 /* Erfahrung wirkt wirklich: Starttempo und Übungsart */
 var LEVELS = { 1: { speed: 0.5, mode: 'wait', names: true }, 2: { speed: 0.75, mode: 'wait' }, 3: { speed: 1, mode: 'play' } };
@@ -4152,11 +4209,12 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 var IMP = { f: null, url: null };
 function songCached(f) { try { return !!localStorage.getItem('kt:song:v7:' + f.name + ':' + f.size); } catch (e) { return false; } }
 function showImport(f) {
+  if (!f.size) { toast('Diese Datei ist leer. Wähle eine andere.'); return; }   /* 13.12. */
   IMP.f = f; if (IMP.url) URL.revokeObjectURL(IMP.url); IMP.url = URL.createObjectURL(f);
   var iv = $('iv'); iv.src = IMP.url; $('idur').textContent = '';
   iv.onloadedmetadata = function () { $('idur').textContent = isFinite(iv.duration) ? fmt(iv.duration, 0) : ''; try { iv.currentTime = Math.min(iv.duration * 0.33, Math.max(0, iv.duration - 0.5)); } catch (e) {} };
   $('iname').value = prettyName(f.name);
-  $('imeta').textContent = (f.size / 1048576).toFixed(f.size > 1e8 ? 0 : 1).replace('.', ',') + ' MB' + (isVideoFile(f) ? ', Video' : ', Tonaufnahme');
+  $('imeta').textContent = (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(f.size > 1e8 ? 0 : 1).replace('.', ',') + ' MB') + (isVideoFile(f) ? ', Video' : ', Tonaufnahme');   /* 13.12.: kleine Dateien zeigten „0,0 MB“ */
   $('isheet').hidden = false; setTimeout(function () { try { $('igo').focus({ focusVisible: false }); } catch (e) { $('igo').focus(); } }, 50);   /* Runde 6 (Prüfer): kein Fokusrahmen als doppelter Rand */
 }
 function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeAttribute('src'); try { iv.load(); } catch (e) {} if (IMP.url) { URL.revokeObjectURL(IMP.url); IMP.url = null; } }
@@ -4246,8 +4304,8 @@ aboUI();
 
 /* ============ Import: echte Schritte, Fortschritt, Abbrechen ============ */
 var BK = { steps: [], ld: null, gen: 0, dead: false };
-var STEPMAP = [[/^Datei wird gelesen/, 'Datei wird gelesen'], [/^Ton wird entschlüsselt/, 'Ton wird entschlüsselt'], [/^Tastatur wird gesucht/, 'Tastatur im Video wird gesucht'], [/^Fallende Noten werden gelesen/, 'Fallende Noten werden gelesen'],
-  [/^Lücken werden nachgelesen/, 'Lücken werden nachgelesen'], [/^Abgleich mit der Tonspur/, 'Abgleich mit der Tonspur'], [/^Ton wird vorbereitet/, 'Ton wird für die KI vorbereitet'], [/^KI-Modell wird (geladen|gestartet)/, 'KI-Modell wird geladen'],
+var STEPMAP = [[/^Datei wird gelesen/, 'Datei wird gelesen'], [/^Ton wird entschlüsselt/, 'Ton wird gelesen'], [/^Tastatur wird gesucht/, 'Tastatur im Video wird gesucht'], [/^Fallende Noten werden gelesen/, 'Fallende Noten werden gelesen'],
+  [/^Lücken werden nachgelesen/, 'Lücken werden nachgelesen'], [/^Abgleich mit der Tonspur/, 'Abgleich mit der Tonspur'], [/^Ton wird vorbereitet/, 'Ton wird vorbereitet'], [/^KI-Modell wird (geladen|gestartet)/, 'Tonerkennung wird geladen'],
   [/^Töne werden erkannt/, 'Töne werden erkannt'], [/^Hände und Finger/, 'Hände und Finger werden zugeordnet']];
 function bkHome() { var bx = document.querySelector('#busy .box'), pg = BK.pg || document.querySelector('#busy .bk-prog'), bt = BK.bt || document.getElementById('busytxt'), er = document.getElementById('busyerr'); if (bx && pg && er) { bx.insertBefore(pg, er); bx.insertBefore(bt, er); } if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl); }
 function bkReset() { bkHome(); $('busy').classList.remove('bkfail'); BK.steps = []; $('bksteps').innerHTML = ''; $('bkpct').textContent = ''; }
@@ -4258,8 +4316,8 @@ function bkStep(txt) {
     if (BK.steps[BK.steps.length - 1] !== lab) {
       BK.steps.push(lab);
       /* noch kommende Schritte des gewählten Wegs leer anzeigen, wie in der Referenz */
-      var PV = ['Datei wird gelesen', 'Ton wird entschlüsselt', 'Tastatur im Video wird gesucht', 'Fallende Noten werden gelesen', 'Abgleich mit der Tonspur', 'Hände und Finger werden zugeordnet'],
-        PA = ['Datei wird gelesen', 'Ton wird entschlüsselt', 'Ton wird für die KI vorbereitet', 'KI-Modell wird geladen', 'Töne werden erkannt', 'Hände und Finger werden zugeordnet'];
+      var PV = ['Datei wird gelesen', 'Ton wird gelesen', 'Tastatur im Video wird gesucht', 'Fallende Noten werden gelesen', 'Abgleich mit der Tonspur', 'Hände und Finger werden zugeordnet'],
+        PA = ['Datei wird gelesen', 'Ton wird gelesen', 'Ton wird vorbereitet', 'Tonerkennung wird geladen', 'Töne werden erkannt', 'Hände und Finger werden zugeordnet'];
       var plan = BK.steps.some(function (x) { return PA.indexOf(x) > 1; }) ? PA : PV, at = plan.indexOf(lab), rest = at >= 0 ? plan.slice(at + 1) : [];
       if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl);
       $('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'run') + '"><i></i>' + s + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + x + '</li>'; }).join('');
@@ -4336,7 +4394,9 @@ function busyFail(e) {
   $('busyretry').textContent = BK.sens ? 'Empfindlicher suchen' : 'Nochmal versuchen';
   bkHome(); $('busy').classList.add('bkfail'); if (BK.ld) BK.ld.stop();
   if (x.code === 'keineToene' && BK.steps[BK.steps.length - 1] === 'Hände und Finger werden zugeordnet') BK.steps.pop();   /* gescheitert ist die Erkennung, nicht die Hände */
-  BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'fail') + '"><i></i>' + s + '</li>'; }).join(''));
+  /* 13.12.: der gescheiterte Schritt steht in der Vergangenheit da, vorher las sich „Ton wird gelesen“ in Rot wie „läuft noch“ */
+  var FAILT = { 'Datei wird gelesen': 'Datei ließ sich nicht lesen', 'Ton wird gelesen': 'Ton ließ sich nicht lesen', 'Tastatur im Video wird gesucht': 'Keine Tastatur im Video gefunden', 'Fallende Noten werden gelesen': 'Fallende Noten nicht lesbar', 'Lücken werden nachgelesen': 'Lücken nicht lesbar', 'Abgleich mit der Tonspur': 'Abgleich mit der Tonspur ging nicht', 'Ton wird vorbereitet': 'Ton ließ sich nicht vorbereiten', 'Tonerkennung wird geladen': 'Tonerkennung ließ sich nicht laden', 'Töne werden erkannt': 'Keine Töne erkannt', 'Hände und Finger werden zugeordnet': 'Hände ließen sich nicht zuordnen' };
+  BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { var last = k === BK.steps.length - 1; return '<li class="' + (last ? 'fail' : 'ok') + '"><i></i>' + (last && FAILT[s] ? FAILT[s] : s) + '</li>'; }).join(''));
   impMarkOff(); BK.later = null; if (!BK.sens) S.raw = null;
   /* neues Stück ohne gespeicherte Noten: nicht als kaputten Eintrag in der Bibliothek lassen. Stücke, die schon in der Bibliothek waren, bleiben. */
   if (S.songId && S.isNew && !songHasNotes()) { var fid = S.songId; libRemove(fid); BK.failId = fid; setTimeout(function () { if (!libList().some(function (q) { return q.id === fid; })) libPurge(fid); }, 3000); } else BK.failId = null;   /* zweites Aufräumen: das Vorschaubild kann noch nachkommen */
@@ -4412,7 +4472,10 @@ function saveLast() {
 }
 /* 12.12. (Import härten, Akku): Beim Verlassen der App liefen Video, Ton und Mikrofon weiter und der Bildschirm blieb an.
    Jetzt: anhalten, Mikrofon aus, Bildschirm darf wieder ausgehen. Zurück in der App tippt man selbst wieder auf Abspielen. */
-function bgPause() { try { if (!v.paused) v.pause(); if (M.on) micStop(); if (P.active) pracStop(); } catch (e) {} awakeSet(false); }
+function bgPause() { try { countInStop(); if (!v.paused) v.pause(); if (M.on) micStop(); if (P.active) pracStop(); if (MET.ctx && MET.ctx.state === 'running') MET.ctx.suspend(); } catch (e) {} awakeSet(false); }
+/* 13.12.: beim Anhalten und Springen keine schon geplanten Metronom-Klicks mehr nachklingen lassen (Einzählen ausgenommen, das läuft bei angehaltenem Video) */
+v.addEventListener('pause', function () { if (!MET.cnt) clicksStop(); });
+v.addEventListener('seeking', function () { if (!MET.cnt) clicksStop(); });
 /* Bildschirm nur wach halten, solange gespielt wird oder das Mikrofon hört; nach 2 Minuten Pause darf er ausgehen */
 function awakeSync() {
   AWK = AWK || { on: null, t: 0 }; clearTimeout(AWK.t);

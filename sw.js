@@ -5,6 +5,7 @@ var V = 'kt-v193';
 var CORE = ['index.html', 'app.js', 'ktscene.js', 'ktfx.js', 'ktfxw.js', 'ktlisten.js', 'ktvideo.js', 'ktpiano.js', 'ktexport.js', 'ktaudio.js', 'ktnotes.js', 'ktbpw.js', 'kthand.js', 'kthandw.js', 'kthandgl.js', 'ktthemes.js', 'ktstage3d.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-maskable-192.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon-32.png', 'hand.webp', 'hand3d.glb', 'onb/bild-1.webp', 'onb/bild-2.webp', 'onb/bild-4.webp', 'onb/einfuehrung-2.webp', 'start/splash.webp', 'start/lichtfaeden.svg', 'f-outfit-400.woff2', 'f-outfit-600.woff2', 'f-outfit-800.woff2', 'f-corm-600.woff2', 'f-corm-600i.woff2', 'f-play-600i.woff2', 'f-play-600.woff2', 'f-play-700i.woff2', 'f-play-vi.woff2', 'bg/glut.webp', 'bg/mondnacht.webp', 'bg/teich.webp', 'bg/kristall.webp', 'beispiel/fuer-elise.webp'];
 /* 13.12. (Verkaufsreife 17): './' (dieselbe Seite wie index.html, 277 KB doppelt), hand.png (Ersatz, falls webp fehlt) und die großen
    Store-Symbole nicht mehr vorladen: jedes Update lädt so gut 0,8 MB weniger. Offline greift für './' weiter der Rückfall auf index.html. */
+var SLOW = 0;   /* bis wann wegen langsamen Netzes zuerst der Offline-Speicher gilt */
 var HEAVY = ['bp.bundle.js', 'model-data.js', '.wasm', '.mp3', 'beispiel/fuer-elise.m4a'], HV = 'kt-heavy-1';   /* große KI-Dateien in eigenem Speicher: überleben Updates */
 
 self.addEventListener('install', function (e) {
@@ -27,17 +28,29 @@ self.addEventListener('fetch', function (e) {
   if (heavy) {
     e.respondWith(caches.open(HV).then(function (c) {
       return c.match(r).then(function (m) {
-        var f = fetch(r).then(function (res) { if (res.ok) c.put(r, res.clone()); return res; }).catch(function () { return m; });
+        var f = fetch(r).then(function (res) { if (res.ok) e.waitUntil(c.put(r, res.clone())); return res; }).catch(function () { return m; });
         return m || f;
       });
     }));
   } else {
-    e.respondWith(fetch(r, { cache: 'no-cache' }).then(function (res) {
-      var cp = res.clone();
-      if (res.ok) caches.open(V).then(function (c) { c.put(r, cp); });
+    /* 13.12. (Prüfer): bei schlechtem Netz (Funkloch, WLAN ohne Internet) wartete jede Anfrage bis zum Netz-Abbruch, oft 20 s und mehr,
+       und der Bildschirm blieb leer. Jetzt: nach 4 s aus dem Offline-Speicher, und für 30 s danach gleich von dort, damit die Seite
+       nicht aus zwei Versionen gemischt wird. Das Netz-Ergebnis landet trotzdem im Speicher. */
+    var net = fetch(r, { cache: 'no-cache' }).then(function (res) {
+      if (res.ok) { var cp = res.clone(); e.waitUntil(caches.open(V).then(function (c) { return c.put(r, cp); })); }
       return res;
-    }).catch(function () {
+    });
+    var fromCache = function () { return caches.match(r).then(function (m) { return m || (r.mode === 'navigate' ? caches.match('index.html') : null); }); };
+    if (Date.now() < SLOW) {
+      e.respondWith(fromCache().then(function (m) { return m || net; }).catch(function () { return net; }));
+      e.waitUntil(net.catch(function () {}));
+      return;
+    }
+    var done = false; net.then(function () { done = true; }, function () { done = true; });
+    var late = new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { if (done) return null; return fromCache().then(function (m) { if (m) SLOW = Date.now() + 30000; return m; }); });
+    e.respondWith(Promise.race([net.catch(function () { return null; }), late]).then(function (x) { return x || net; }).catch(function () {
       return caches.match(r).then(function (m) { return m || caches.match('index.html'); });
     }));
+    e.waitUntil(net.catch(function () {}));
   }
 });
