@@ -1,5 +1,7 @@
 Tests für den Klavier Trainer
 
+Treffsicherheit der Erkennung beim Import (Ton und Falling-Notes-Video): tests/erkennung/LIES-MICH.txt
+
 Testmaterial (seit 12.12.2026, Paket F): nur noch freie, selbst erzeugte Beispiel-Tondateien.
 Erzeugen mit:  python3 tests/beispiel-lieder/erzeugen.py /tmp/kt-beispiel
 Das legt "Beispiel - Fuer Elise (Beethoven).m4a" und "Beispiel - Praeludium C-Dur (Bach).m4a" an
