@@ -1,0 +1,11 @@
+Video-Erkennung messen (ktvideo.js, Falling-Notes-Videos), 13.12.2026
+
+1. Testsatz (Wahrheit und Ton) erzeugen:  python3 tests/erkennung/testset.py /tmp/kt-erk-set
+   (liegt im Zweig der Ton-Erkennung; braucht nur <id>.json und <id>__sauber.m4a)
+2. Eigene Testvideos zeichnen (3 Stile):  python3 tests/erkennung/video_rendern.py /tmp/kt-erk-set
+3. Alle messen:                           sh tests/erkennung/video_alle.sh /tmp/kt-erk-set browser > nachher.txt
+   Modus browser = etwa 12 Bilder je Videosekunde wie requestVideoFrameCallback beim schnellen Abspielen,
+   langsam = etwa 8, alle = jedes Bild. Alte Fassung zum Vergleich: dritter Parameter = Pfad zu einer alten ktvideo.js.
+4. Tabelle:                               python3 tests/erkennung/video_tabelle.py vorher.txt nachher.txt
+Einzeln mit Fehlerliste:                  KT_DETAIL=1 node tests/erkennung/video_messen.js <video> <wahrheit.json> browser
+Gemessen wird im Container mit Node, nicht im Browser. Bildauswahl und Tonspur sind nachgebildet, Lücken-Nachlesen nicht.
