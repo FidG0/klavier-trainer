@@ -312,9 +312,12 @@
   function handPix(R, Gg, B, bgv) {
     var mx = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B), mn = R < Gg ? (R < B ? R : B) : (Gg < B ? Gg : B), dd = mx - mn, sat = mx ? dd / mx : 0, h = 0;
     if (dd > 0) { if (mx === R) h = ((Gg - B) / dd) % 6; else if (mx === Gg) h = (B - R) / dd + 2; else h = (R - Gg) / dd + 4; h = (h * 60 + 360) % 360; }
+    /* alte Regel (Haut bei gutem Licht) gilt weiter */
+    if (Math.abs(mx - bgv) > 38 && R > 55 && R >= Gg && Gg >= B * 0.85 && R - B > 22 && R - B < 150) return true;
     var skin = h >= 300 || h <= 55 || sat < 0.25;
     if (!skin) return false;
-    if (bgv > 100) return mx < bgv * 0.7;
+    /* über hellen Tasten: kräftig satte Farben nur, wenn sie dunkel sind (rot leuchtende Taste ist keine Hand) */
+    if (bgv > 100) return mx < bgv * 0.7 && (sat < 0.6 || mx < 110);
     if (mx <= bgv + 28) return false;
     return sat > 0.55 ? mx < 110 : (mx < 200 || sat < 0.3);
   }
@@ -481,6 +484,8 @@
   };
   /* Hände zuordnen: echte Hände im Video, sonst Blockfarben, sonst später per Logik */
   Extractor.prototype.assignHands = function (notes) {
+    /* Lücken werden am Ende nachgelesen: deren Bilder kommen zeitlich ungeordnet dazu */
+    this.hands.sort(function (p, q) { return p.t - q.t; });
     var c = this.c, H = this.hands, ww = c.ww;
     var with2 = H.filter(function (h) { return h.b.length >= 2 || (h.b.length === 1 && h.b[0][1] - h.b[0][0] > ww * 2); }).length;
     var mode = 'none';
@@ -547,6 +552,7 @@
      Darum die Verschiebung wählen, bei der die meisten Töne unter einer gefundenen Hand liegen. Gibt null zurück, wenn das Video keine
      zwei Hände zeigt oder die Lage nicht eindeutig ist; dann bleibt es bei der Zuordnung nach Logik. */
   Extractor.prototype.handsForNotes = function (notes) {
+    this.hands.sort(function (p, q) { return p.t - q.t; });
     var c = this.c, H = this.hands, ww = c.ww, ks = this.keysFinal || c.keys, X = {};
     if (!H || H.length < 20 || !notes || notes.length < 10) return null;
     ks.forEach(function (k) { X[k.m] = k.x; });
