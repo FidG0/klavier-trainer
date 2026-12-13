@@ -7,7 +7,31 @@ if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
 /* Paket B Teil 3: Hand-Ebene für die Grafikprobe, pr = Pixel je Punkt (null = wie das Gerät), y = Ebene beginnt erst so weit unten (CSS-Pixel). Normal null und 0. */
-var HL = { pr: null, y: 0 };
+var HL = { pr: null, y: 0, force: null };
+/* 13.12. (Handytest 6.6.1): die Hand-Ebene beginnt auf der neuen Bühne immer erst bei 40 % der Höhe. Darüber zeichnet sie nichts
+   (Hände, Funken und Hinweise liegen ab der Trefferlinie, gemessen höchstens ab 50 %), aber die ganze Fläche musste die Seite jedes Bild
+   neu zusammensetzen. Auf dem S24: Grafikprobe 54 bis 64 Bilder/s normal, 118,7 nur unten. Volle Pixeldichte bleibt, die Hände bleiben scharf. */
+function hlBand() {
+  var F = HL.force, want = 0, h = cv.parentNode.clientHeight || 0;
+  if (F) { want = F.band ? 0.4 : 0; HL.pr = F.pr; }
+  else { HL.pr = null; if (S.set.stage3d && !ST3.fail && window.KTStage3D && ST3.ok && !document.body.classList.contains('recfull')) want = 0.4; }
+  var y = want && h > 0 ? Math.round(h * want) : 0;
+  if (y !== HL.y || (y && HL.h !== h)) { HL.y = y; HL.h = h; cv.style.top = y ? y + 'px' : ''; cv.style.height = y ? (h - y) + 'px' : ''; }
+  if (!y && FUGE.el && FUGE.k) { FUGE.el.style.display = 'none'; FUGE.k = ''; }
+}
+/* Trennfuge der geteilten Tastatur oberhalb der Hand-Ebene: ein schmales Element statt Pixel, die Seite schiebt es nur */
+var FUGE = { el: null, k: '' };
+function fugeTop(gx, GAP, ga, uiC, H, keyTop) {
+  if (!HL.y) return;
+  if (!FUGE.el) { FUGE.el = document.createElement('div'); FUGE.el.id = 'fuge'; FUGE.el.setAttribute('aria-hidden', 'true'); FUGE.el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:none;background:rgba(8,7,14,.92)'; FUGE.ln = document.createElement('i'); FUGE.ln.style.cssText = 'position:absolute;left:0;top:0;width:1.2px;height:100%'; FUGE.el.appendChild(FUGE.ln); cv.parentNode.insertBefore(FUGE.el, cv); }
+  var f = HL.y / H, k0 = Math.max(0.26, keyTop / H), ae = f <= 0.25 ? 0.55 * f / 0.25 : 0.55 + 0.35 * Math.min(1, (f - 0.25) / (k0 - 0.25));
+  var c = uiC.join(','), key = Math.round(gx * 2) + '|' + Math.round(GAP * 4) + '|' + Math.round(ga * 50) + '|' + c + '|' + HL.y + '|' + Math.round(ae * 50);
+  if (key === FUGE.k) return; FUGE.k = key;
+  var mid = (GAP / 2 - 0.6).toFixed(1), stp = (0.25 * H / HL.y * 100).toFixed(1);
+  FUGE.el.style.display = 'block'; FUGE.el.style.transform = 'translateX(' + gx.toFixed(1) + 'px)'; FUGE.el.style.width = GAP.toFixed(1) + 'px'; FUGE.el.style.height = HL.y + 'px'; FUGE.el.style.opacity = ga.toFixed(2);
+  FUGE.ln.style.transform = 'translateX(' + mid + 'px)';   /* Verschiebung statt Hintergrundlage: die Seite rundet sonst auf ganze Pixel */
+  FUGE.ln.style.background = 'linear-gradient(to bottom,rgba(' + c + ',0) 0%,rgba(' + c + ',.55) ' + stp + '%,rgba(' + c + ',' + ae.toFixed(2) + ') 100%)';
+}
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -226,6 +250,7 @@ function makeDemo() {
 var objUrl = null;
 function openFile(f, direct) {
   if (!f) return;
+  if (!songCached(f) && aboSperre(f, direct)) return;   /* 13.12.: Abo-Grenze, solange ABO.an aus ist, ohne Wirkung */
   if (!direct && !songCached(f)) { showImport(f); return; }
   openFileGo(f);
 }
@@ -1141,7 +1166,7 @@ function emit(x, y, kw, hk, p, ns) {
 
 function frame(dt) {
   var _p0 = performance.now();
-  themeStep();
+  themeStep(); hlBand();
   var d = sizeCanvas(cv, HL.pr), W = d.w, H = d.h + HL.y, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
@@ -1551,7 +1576,7 @@ function frame(dt) {
   if (GAP > 0.5) {
     /* RESONANCE: schmale Fuge mit leisem Lichtschein in der Themenfarbe statt breitem dunklem Balken */
     var gx = vis.a.w * kw, gm = gx + GAP / 2, ga = clamp(GAP / 6, 0, 1), uiC = THM.ui || [164, 120, 255]; cx.save(); cx.globalAlpha = ga;
-    cx.fillStyle = 'rgba(8,7,14,.92)'; cx.fillRect(gx, 0, GAP, H);
+    cx.fillStyle = 'rgba(8,7,14,.92)'; cx.fillRect(gx, 0, GAP, H); fugeTop(gx, GAP, ga, uiC, H, keyTop);
     var sg = cx.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, rgba(uiC, 0)); sg.addColorStop(0.25, rgba(uiC, 0.55)); sg.addColorStop(keyTop / H, rgba(uiC, 0.9)); sg.addColorStop(1, rgba(uiC, 0.2));
     cx.fillStyle = sg; cx.fillRect(gm - 0.6, 0, 1.2, H);
     cx.globalCompositeOperation = 'lighter'; var gl2 = cx.createRadialGradient(gm, keyTop, 0, gm, keyTop, kw * 1.4); gl2.addColorStop(0, rgba(uiC, 0.35)); gl2.addColorStop(1, rgba(uiC, 0)); cx.fillStyle = gl2; cx.fillRect(gm - kw * 1.4, keyTop - kw * 1.4, kw * 2.8, kw * 2.8); cx.globalCompositeOperation = 'source-over';
@@ -1559,6 +1584,7 @@ function frame(dt) {
     if (skip >= 2 && keyTop > 60) { cx.font = '600 10px Outfit, sans-serif'; var tx0 = skip + ' Tasten', tw0 = cx.measureText(tx0).width + 12; cx.fillStyle = 'rgba(20,17,33,.85)'; rrect(cx, gm - tw0 / 2, keyTop - 26, tw0, 16, 8); cx.fill(); cx.strokeStyle = rgba(uiC, 0.6); cx.lineWidth = 1; cx.stroke(); cx.fillStyle = 'rgba(245,240,232,.9)'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tx0, gm, keyTop - 18); }
     cx.restore();
   }
+  if (GAP <= 0.5 && FUGE.k) { FUGE.el.style.display = 'none'; FUGE.k = ''; }
   drawFeedback(X, Wd, keyTop, keyH);
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
@@ -1594,7 +1620,8 @@ function heroSnap(G3, keyTop, keyBot, t) {
     var o = document.createElement('canvas'); o.width = 720; o.height = Math.round(720 * (y1 - y0) / wC);
     var g = o.getContext('2d'), sa = a.width / wC, sb = cv.width / Math.max(1, cv.clientWidth);
     g.drawImage(a, 0, y0 * sa, wC * sa, (y1 - y0) * sa, 0, 0, o.width, o.height);
-    g.drawImage(cv, 0, y0 * sb, wC * sb, (y1 - y0) * sb, 0, 0, o.width, o.height);
+    var yb = Math.max(y0, HL.y);   /* die Hand-Ebene beginnt erst bei HL.y */
+    if (y1 > yb) g.drawImage(cv, 0, (yb - HL.y) * sb, wC * sb, (y1 - yb) * sb, 0, (yb - y0) / (y1 - y0) * o.height, o.width, (y1 - yb) / (y1 - y0) * o.height);
     /* 6.5.2: das Bild wird im Hintergrund verpackt (vorher stand das Spiel dafür einmal je Lied und Thema kurz still, am Rechner etwa 240 ms) */
     var sid = S.songId, tk = THM.key, keep = function (u) { try { localStorage.setItem('kt:hero:' + sid, u); localStorage.setItem('kt:heroT:' + sid, tk); } catch (e) {} };
     if (o.toBlob && typeof FileReader !== 'undefined') o.toBlob(function (bl) { if (!bl) return; var fr = new FileReader(); fr.onload = function () { keep(fr.result); }; fr.readAsDataURL(bl); }, 'image/jpeg', 0.8);
@@ -2772,21 +2799,19 @@ var GP_SEG = [
   ['Bühnenrand ohne weiche Maske', function () { gpCls('kt-nomask', true); }, function () { gpCls('kt-nomask', false); }],
   ['Glas und Maske beide aus', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); }, function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); }],
   ['Bühne mit 1,5 Pixeln je Punkt (statt 2)', function () { KTStage3D.probe({ pr: 0.75 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
-  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, false); }, function () { gpHL(null, false); }],
-  ['Hand-Ebene nur unten bei den Händen', function () { gpHL(null, true); }, function () { gpHL(null, false); }],
+  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, true); }, function () { gpHL(null, null); }],
+  ['Hand-Ebene über die ganze Höhe (wie bis 6.6.1)', function () { gpHL(null, false); }, function () { gpHL(null, null); }],
   ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
-  ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2 und nur unten)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
-    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, false); }],
+  ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
+    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, null); }],
   ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }],
   ['Normal (nochmal am Ende, zeigt ob das Handy warm wird)', function () {}, function () {}]
 ];
 function gpCls(c, on) { document.documentElement.classList.toggle(c, on); }
 /* Hand-Ebene umstellen: weniger Pixel je Punkt und/oder nur der untere Teil der Bühne, wo die Hände sind (ab 40 % der Höhe) */
 function gpHL(pr, band) {
-  var h = cv.parentNode.clientHeight || 0;
-  HL.pr = pr; HL.y = band ? Math.round(h * 0.4) : 0;
-  cv.style.top = HL.y ? HL.y + 'px' : ''; cv.style.height = HL.y ? (h - HL.y) + 'px' : '';
-  dirty();
+  HL.force = band === null ? null : { pr: pr, band: band };   /* null: wieder wie normal (seit 13.12. nur unten) */
+  hlBand(); dirty();
 }
 /* Video für einen Abschnitt anhalten, die Zeit läuft dann von der App weiter (wie in der Demo); danach an derselben Stelle weiter */
 function gpVid(G, on) {
@@ -3503,6 +3528,9 @@ window.ktBack = function () {
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
   if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
+  if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
+  if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
+  if (!$('cdlg').hidden) { $('cno').click(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
   if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
@@ -4118,6 +4146,86 @@ function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeA
 $('igo').onclick = function () { var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };
 $('ino').onclick = function () { closeImport(); IMP.f = null; };
 $('isheet').onclick = function (e) { if (e.target === this) { closeImport(); IMP.f = null; } };
+
+/* ============ Abo (13.12., vorbereitet) ============
+   SCHALTER AUS, bis Marvin Ja sagt (Preis, Bezahlweg, Gratis-Grenze). Solange ABO.an false ist, ändert sich für niemanden etwas.
+   Empfehlung aus „KT Abo-Start und Rechtliches 12-12“: Google Play Billing, 7,99 € im Monat oder 49,99 € im Jahr (7 Tage gratis), 2 eigene Videos gratis,
+   eingebaute Beispiele immer frei. Die Android-Hülle (ab 1.2) bringt die Brücke KTNative.abo*; im Browser gibt es noch keinen Kauf.
+   Vorschau ohne Kauf: Adresse mit ?abo=vorschau öffnen. */
+var ABO = { an: false, frei: 2, produkt: 'kt_premium', preis: { monat: '7,99 €', jahr: '49,99 €', jahrMonat: '4,17 €' }, st: null, plan: 'jahr', f: null, fd: false,
+  vorschau: /[?&]abo=vorschau\b/.test(location.search) };
+function aboNative() { return !!(window.KTNative && KTNative.aboStatus); }
+function aboLies() {
+  if (aboNative()) { try { var j = JSON.parse(KTNative.aboStatus() || '{}'); if (j && j.bereit) { ABO.st = j; try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!j.aktiv, t: Date.now() })); } catch (e) {} } } catch (e) {} }
+  return ABO.st;
+}
+/* Premium aktiv? Ohne Verbindung zu Google gilt der letzte bekannte Stand bis zu 7 Tage (offline üben soll nicht plötzlich gesperrt sein) */
+function aboAktiv() {
+  var st = aboLies(); if (st && st.bereit) return !!st.aktiv;
+  try { var c = JSON.parse(localStorage.getItem('kt:abo') || 'null'); if (c && c.a && Date.now() - c.t < 7 * 864e5) return true; } catch (e) {}
+  return false;
+}
+function aboEigene() { return libList().filter(function (x) { return !/^Beispiel - /.test(x.id || ''); }).length; }
+function aboSperre(f, direct) {
+  if (!ABO.an && !ABO.vorschau) return false;
+  if (/^Beispiel - /.test(f.name || '')) return false;   /* eingebaute gemeinfreie Stücke sind immer frei */
+  var id = f.name + ':' + f.size; if (libList().some(function (x) { return x.id === id; })) return false;   /* schon in der Bibliothek */
+  if (aboAktiv() || aboEigene() < ABO.frei) return false;
+  aboZeige(f, direct); return true;
+}
+window.ktAbo = function (j) {   /* ruft die Android-Hülle, wenn sich der Abo-Stand ändert */
+  try { ABO.st = typeof j === 'string' ? JSON.parse(j) : j; } catch (e) { return; }
+  if (ABO.st && ABO.st.bereit) try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!ABO.st.aktiv, t: Date.now() })); } catch (e) {}
+  aboUI();
+  if (ABO.st && ABO.st.fehler) toast(ABO.st.fehler);
+  if (ABO.st && ABO.st.aktiv && !$('asheet').hidden) {
+    var f = ABO.f, d = ABO.fd; aboZu(); toast('Premium ist aktiv. Viel Spaß beim Üben!');
+    if (f) openFile(f, d);
+  }
+};
+function aboPreise() {
+  var st = ABO.st, pj = (st && st.preisJahr) || ABO.preis.jahr, pm = (st && st.preisMonat) || ABO.preis.monat;
+  $('aprj').textContent = pj; $('aprm').textContent = pm;
+  $('aprjm').textContent = ((st && st.preisJahr) ? '' : ABO.preis.jahrMonat + ' im Monat, ') + ((st && st.probeTage === 0) ? 'jährlich kündbar' : '7 Tage gratis');
+}
+function aboPlan(p) {
+  ABO.plan = p;
+  [['apjahr', 'jahr'], ['apmonat', 'monat']].forEach(function (a) { var b = $(a[0]), on = a[1] === p; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  var probe = p === 'jahr' && !(ABO.st && ABO.st.probeTage === 0);
+  $('agot').textContent = !aboNative() ? 'In der Android-App holen' : probe ? '7 Tage gratis testen' : 'Abo starten';
+}
+function aboZeige(f, direct) {
+  ABO.f = f || null; ABO.fd = !!direct; aboLies(); aboPreise(); aboPlan(ABO.plan);
+  $('asub').textContent = f ? 'Deine ' + ABO.frei + ' Gratis-Videos sind belegt. Mit Premium importierst du so viele eigene Videos, wie du willst.' : 'Mit Premium importierst du so viele eigene Videos, wie du willst.';
+  $('arest').style.display = aboNative() ? '' : 'none';
+  $('asheet').hidden = false; setTimeout(function () { try { $('ago').focus({ focusVisible: false }); } catch (e) {} }, 50);
+}
+function aboZu() { $('asheet').hidden = true; ABO.f = null; }
+$('apjahr').onclick = function () { aboPlan('jahr'); };
+$('apmonat').onclick = function () { aboPlan('monat'); };
+$('ago').onclick = function () {
+  if (ABO.vorschau && !ABO.an) { toast('Vorschau: hier öffnet sich später der Kauf in Google Play'); return; }
+  if (!aboNative()) { toast('Das Abo gibt es in der Android-App aus Google Play'); return; }
+  try { KTNative.aboKaufen(ABO.plan); } catch (e) { toast('Google Play antwortet gerade nicht. Versuch es gleich nochmal.'); }
+};
+$('arest').onclick = function () { if (aboNative() && KTNative.aboPruefen) { try { KTNative.aboPruefen(); toast('Käufe werden geprüft …'); } catch (e) {} } };
+$('ano').onclick = aboZu;
+$('asheet').onclick = function (e) { if (e.target === this) aboZu(); };
+/* Einstellungen: Stand und „Verwalten oder kündigen“ (öffnet Googles Abo-Verwaltung, dort ist der Kündigungsknopf) */
+function aboUI() {
+  var row = $('rowabo'); if (!row) return;
+  if (!ABO.an && !ABO.vorschau) { row.style.display = 'none'; return; }
+  row.style.display = ''; var akt = aboAktiv();
+  $('abost').textContent = akt ? 'Premium aktiv. Kündigen geht jederzeit in Google Play.' : 'Gratis: ' + ABO.frei + ' eigene Videos, Beispiele immer frei';
+  $('abobtn').textContent = akt ? 'Verwalten oder kündigen' : 'Premium ansehen';
+}
+$('abobtn').onclick = function () {
+  if (!aboAktiv()) { aboZeige(null); return; }
+  if (aboNative() && KTNative.aboVerwalten) { try { KTNative.aboVerwalten(); return; } catch (e) {} }
+  window.open('https://play.google.com/store/account/subscriptions?package=de.fidg0.klaviertrainer', '_blank');
+};
+if (ABO.an && aboNative() && KTNative.aboStart) try { KTNative.aboStart(); } catch (e) {}
+aboUI();
 
 /* ============ Import: echte Schritte, Fortschritt, Abbrechen ============ */
 var BK = { steps: [], ld: null, gen: 0, dead: false };
