@@ -1,11 +1,13 @@
 (function () {
 'use strict';
-var VERSION = '6.5.9';
+var VERSION = '6.6.0';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
+/* Paket B Teil 3: Hand-Ebene für die Grafikprobe, pr = Pixel je Punkt (null = wie das Gerät), y = Ebene beginnt erst so weit unten (CSS-Pixel). Normal null und 0. */
+var HL = { pr: null, y: 0 };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -233,9 +235,9 @@ function openFileGo(f) {
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
   S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
-  S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0];
-  $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); libAdd(f); S.nameOverride = null;
-  $('empty').style.display = 'none'; homeOn(false); stopDemo(); ktAwake(true);
+  S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
+  $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
+  $('empty').style.display = 'none'; homeOn(false); stopDemo(); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) {
@@ -250,12 +252,20 @@ function openFileGo(f) {
 /* 12.12. (Paket F): nur noch gemeinfreie Beispiel-Stücke mit selbst erzeugten Noten (tests/beispiel-lieder). Ältere Speicher ohne Marke werden nicht mehr zugeordnet. */
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
-  if (S.demo) return;
+  if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   try {
     localStorage.setItem(S.key, JSON.stringify({
       v: 2, pr: S.presetRev || null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
     }));
-  } catch (e) {}
+  } catch (e) { storeFull(e); }
+}
+/* 12.12. (Import härten): Speicher voll wurde still verschluckt, das Stück fehlte nach dem Neustart ohne Hinweis */
+var STF = 0;
+function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || e.name || ''))); }
+function storeFull(e) {
+  if (e && !isQuota(e)) return;
+  if (Date.now() - STF < 20000) return; STF = Date.now();
+  toast('Speicher voll: Neues wird nicht gespeichert. Lösche alte Stücke.', 'Lieder', function () { showHome(); homeView('lib'); });
 }
 function loadSong() {
   try {
@@ -304,17 +314,44 @@ function findPreset(dur) {
     return null;
   });
 }
+/* 12.12. (Import härten): Tonerkennung im Hintergrund-Rechenstrang. Vorher stand die App bei einem 8-Minuten-Stück gut 3 Minuten still
+   (KI im Vordergrund gut 70 s, Herausziehen der Noten über 100 s), „Abbrechen“ reagierte nicht. Jetzt: KI in ktbpw.js, Noten mit ktnotes.js
+   (gleiches Ergebnis, Sekundenbruchteile), Abbrechen beendet den Strang sofort. Ohne Hintergrund-Strang (sehr alte Geräte) alter Weg. */
+var BPW = { w: null };
+function bpStop() { if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
+function bpRun(pcm, th, onP, onBk) {
+  return new Promise(function (res, rej) {
+    var w; try { w = new Worker('ktbpw.js'); } catch (e) { rej({ noWorker: true, e: e }); return; }
+    bpStop(); BPW.w = w; var started = false, si = 0;
+    try { si = parseInt(localStorage.getItem('kt:backend'), 10) || 0; } catch (e) {}
+    w.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.t === 'loaded') started = true;
+      else if (m.t === 'bk') onBk(m.id);
+      else if (m.t === 'p') onP(m.p);
+      else if (m.t === 'ls') { try { if (m.v == null) localStorage.removeItem(m.k); else localStorage.setItem(m.k, m.v); } catch (e) {} }
+      else if (m.t === 'done') { bpStop(); res({ raw: { F: m.F, O: m.O, n: m.n, backend: m.backend }, notes: m.notes, backend: m.backend }); }
+      else if (m.t === 'err') { bpStop(); rej(started && !/Tonerkennung nicht m/.test(m.msg) ? impErr(m.mem ? 'speicher' : 'ki', m.msg) : { noWorker: true, e: m.msg }); }
+    };
+    w.onerror = function (e) { e.preventDefault && e.preventDefault(); bpStop(); rej(started ? impErr('ki', (e && e.message) || 'Worker') : { noWorker: true, e: e && e.message }); };
+    w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th });
+  });
+}
+function impErr(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
+function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, frame: 0.4 - 0.2 * sv, minLen: 5 }; }
 function analyze() {
   var f = S.file; if (!f) return;
-  BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; };
-  bkReset(); busy(true, 'Video wird analysiert', 'Datei wird gelesen …', 0.02);
-  var t0 = Date.now();
-  f.arrayBuffer().then(function (ab) {
+  BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
+  bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02);
+  /* Merkzeichen: stürzt die Seite beim Import ab, startet die App danach nicht denselben Import automatisch neu */
+  try { localStorage.setItem('kt:importing', JSON.stringify({ id: S.songId, neu: !!S.isNew })); } catch (e) {}
+  awakeSync();
+  var pcm = null;
+  if (!window.KTAudio) { busyFail(impErr('altBrowser', 'ktaudio.js fehlt')); return; }
+  KTAudio.read(f, { alive: isAlive, progress: function (p) { if (isAlive()) busy(true, null, 'Datei wird gelesen … ' + Math.round(p * 100) + ' %', 0.02 + 0.05 * p); }, decoding: function () { if (isAlive()) busy(true, null, 'Ton wird entschlüsselt …', 0.07); } }).then(function (r) {
     alive();
     busy(true, null, 'Ton wird entschlüsselt …', 0.08);
-    return decode(ab);
-  }).then(function (buf) {
-    alive();
+    pcm = r.pcm; var buf = KTAudio.asBuffer(r);
     return findPreset(buf.duration).then(function (p) {
       if (p) { S.preset = p; return null; }
       if (!isVideoFile(S.file)) return buf;
@@ -327,26 +364,29 @@ function analyze() {
   }).then(function (buf) {
     alive();
     if (!buf) return null;
-    busy(true, null, 'Ton wird vorbereitet …', 0.14);
-    var len = Math.max(1, Math.ceil(buf.duration * 22050));
-    var oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, len, 22050);
-    var src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
-    return new Promise(function (res, rej) {
-      var p = oc.startRendering(); if (p && p.then) p.then(res, rej); else oc.oncomplete = function (e) { res(e.renderedBuffer); };
-    });
-  }).then(function (out) {
-    alive();
-    if (!out) return null;
+    /* Ton liegt schon in 22050 Hz mono vor (ktaudio.js), keine zweite Umrechnung nötig */
+    busy(true, isVideoFile(S.file) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Ton wird vorbereitet …', 0.14);
+    var tP = 0, p0 = 0, prog = function (p) {
+      if (!isAlive()) return;
+      if (!tP) { tP = Date.now(); p0 = p; }
+      var left = p - p0 > 0.04 ? Math.round((Date.now() - tP) / 1000 * (1 - p) / (p - p0)) : null;
+      busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : ''), 0.2 + 0.72 * p);
+    }, onBk = function (id) { S.backend = id; if (isAlive()) busy(true, null, 'KI-Modell wird gestartet …'); };
     busy(true, null, 'KI-Modell wird geladen …', 0.18);
-    return ensureEngine().then(function () {
-      var bk = '';
-      return window.BP.transcribe(out.getChannelData(0), {}, function (p) {
-        var left = p > 0.06 ? Math.round((Date.now() - t0) / 1000 * (1 - p) / p) : null;
-        busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : '') + (bk ? '\n' + bk : ''), 0.2 + 0.72 * p);
-      }, function (id) { S.backend = id; bk = 'Rechenweg: ' + (BACKEND_TXT[id] || id); busy(true, null, 'KI-Modell wird gestartet …\n' + bk); });
+    return bpRun(pcm, null, prog, onBk).catch(function (e) {
+      if (!e || !e.noWorker) throw e;
+      alive();
+      /* kein Hintergrund-Strang möglich: alter Weg im Vordergrund (friert bei langen Stücken, geht aber) */
+      if (window.console) console.warn('Hintergrund-Strang nicht nutzbar, Vordergrund:', e.e);
+      return ensureEngine().catch(function (x) { throw impErr('laden', x && x.message); }).then(function () {
+        alive();
+        return window.BP.transcribe(pcm, {}, prog, onBk).then(function (res) {
+          return { raw: { F: packRows(res.frames), O: packRows(res.onsets), n: res.frames.length, backend: res.backend }, backend: res.backend };
+        });
+      });
     });
   }).then(function (res) {
-    alive();
+    alive(); pcm = null;
     if (!res && S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
       S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; });
@@ -359,20 +399,23 @@ function analyze() {
       finishNotes(true); saveSong(); busyDone();
       toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
     }
-    S.raw = res; S.backend = res.backend;
+    S.raw = res.raw; S.backend = res.backend;
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
     return new Promise(function (r) { setTimeout(r, 30); });
   }).then(function (r) {
     if (r === 'done') return;
     alive();
     buildFromRaw();
-    if (!S.notes.length) { busy(false); toast('Keine Töne gefunden. Erhöhe die Empfindlichkeit in den Einstellungen.'); }
-    else busyDone(S.notes.length + ' Töne erkannt' + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
+    if (!S.notes.length) { busyFail(impErr('keineToene', 'keine Töne über der Schwelle')); }
+    else busyDone(S.notes.length + (S.notes.length === 1 ? ' Ton erkannt' : ' Töne erkannt') + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
   }).catch(function (err) {
+    pcm = null;
     if (err && err.cancel) return;
-    busyFail((err && err.message ? err.message : String(err)) + '\n(Version ' + VERSION + ')');
+    if (!isAlive()) return;
+    busyFail(err);
   });
 }
+function packRows(rows) { var K = 88, a = new Float32Array(rows.length * K); for (var i = 0; i < rows.length; i++) a.set(rows[i], i * K); return a; }
 
 /* ============ Noten direkt aus dem Video lesen (Falling-Notes-Stil) ============ */
 function prettyName(n) {
@@ -500,11 +543,11 @@ function dedupe(notes, win) {
   return out;
 }
 function buildFromRaw() {
-  if (!S.raw) return;
-  var sv = S.set.sens / 100;
-  var th = { onset: 0.7 - 0.4 * sv, frame: 0.4 - 0.2 * sv, minLen: 5 };
+  if (!S.raw || S.demo) return;
+  var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.6 - 0.3 * sv, dmin = 0.16 - 0.08 * sv;
-  S.notes = dedupe(window.BP.extract(S.raw, th), 0.12).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
+  /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
+  S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.12).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
   finishNotes(true); saveSong();
 }
 
@@ -833,8 +876,8 @@ function updateUI() {
 
 /* ============ Zeitleiste ============ */
 var tlLayer = document.createElement('canvas'), tlDims = { w: 0, h: 0 };
-function sizeCanvas(c) {
-  var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+function sizeCanvas(c, cap) {
+  var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, cap || 3);
   var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return { w: r.width, h: r.height, dpr: dpr };
@@ -983,7 +1026,7 @@ function autoView(t) {
   var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
-  var Hc = cv.clientHeight || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
+  var Hc = (cv.clientHeight + HL.y) || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
   /* 6.5.0: im Hochformat wie auf den Referenzbildern fest etwa 27 weiße Tasten; die Kamera fährt nur noch mit (kein Zoomen, die Trefferlinie bleibt ruhig) */
   var fixW = ST3.on && Hc > Wc * 1.15 && S.set.zoom !== true ? clamp(Math.round(Wc / 14.2), 20, 30) : 0;
   if (fixW) { minW = maxW = Math.min(TW, fixW); }
@@ -1012,7 +1055,7 @@ function autoView(t) {
     lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW);
   }
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
-  var portrait = (cv.clientHeight || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30));
+  var portrait = ((cv.clientHeight + HL.y) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30));
   /* zum Teilen braucht es klar getrennte Hände; geteilt bleibt es, solange sie halbwegs getrennt sind */
   var both = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0, gapLR = r.R[0] - r.L[1];
   /* Trennlinie nur, wenn zwischen den Händen wirklich Platz verschwendet würde: mehr als 0,7 Oktaven (4,9 weiße Tasten) frei.
@@ -1099,8 +1142,8 @@ function emit(x, y, kw, hk, p, ns) {
 function frame(dt) {
   var _p0 = performance.now();
   themeStep();
-  var d = sizeCanvas(cv), W = d.w, H = d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  var d = sizeCanvas(cv, HL.pr), W = d.w, H = d.h + HL.y, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
+  cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
@@ -1520,7 +1563,7 @@ function frame(dt) {
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
   var _p1 = performance.now();
-  if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
   if (G3) KTStage3D.end(ST3.P);   /* erst jetzt: die 3D-Hände sind gesetzt */
   else if (S.set.fing) {
     Object.keys(active).forEach(function (p) {
@@ -1600,7 +1643,7 @@ var HBOX = { x0: -150 - HA[0], y0: -45 - HA[1], x1: 500 - HA[0], y1: 610 - HA[1]
    Größe und Tiefe: Stil A (Marvins Wahl), passt auch zu den Messwerten seiner echten Hand. */
 /* Hände liegen auf der Tastatur und laufen an der Tastenkante weich aus (in Tastenbreiten: Beginn, Ende unterhalb der Kante) */
 var FADE = [-0.1, 0.75];
-var HSTY = { s: 1.28, y0: 1.15, deep: 1, a0: -0.22, rest: [-0.48, -0.15, 0, 0.08, 0.04], yL: 0 };   /* 6.5.0 Runde 5: Hände tiefer, Finger auf den Tasten wie im Video, linke Hand nicht mehr weiter vorn (Prüfer: Fingerkuppe auf der Hinterkante), Daumen etwas näher */   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */   /* Runde 46 (Prüfer r52: Gelenk bis Mittelfingerspitze 82 pt = 5,3 Weißtasten, Spezifikation 8.1 nach Bild 6,3, Prompt 7 bis 8): Hand gut 10 % größer, etwa 5,9 Weißtasten; ganz auf 6,3 nicht, weil Runde 3 bei 1,29 "zu groß" hieß */
+var HSTY = { s: 1.28, y0: 1.15, deep: 1, a0: -0.22, rest: [-0.36, -0.06, 0, 0.02, -0.02], yL: 0 };   /* Paket C 13.12.: Ruhehaltung enger (vorher [-0.48, -0.15, 0, 0.08, 0.04]); blind mit Für Elise und Präludium 58/58 gegen 53/52 („kompakter, Daumen im Soll“), alle gedrückten Finger weiter auf ihrer Taste */   /* 6.5.0 Runde 5: Hände tiefer, Finger auf den Tasten wie im Video, linke Hand nicht mehr weiter vorn (Prüfer: Fingerkuppe auf der Hinterkante), Daumen etwas näher */   /* 6.5.0 Runde 3: gut 10 % kleiner, Finger in Ruhe enger (Prüfer: Hand zu groß, zu gespreizt) */   /* 6.5.0: Größe, Lage und Daumen wie auf den Referenzbildern (Handlänge 6,3 W, Knöchel vor den schwarzen Tasten, Daumen gut 40 Grad ab) */   /* RESONANCE: ruhende Finger enger beieinander (geschlossenere Hand) */   /* Runde 46 (Prüfer r52: Gelenk bis Mittelfingerspitze 82 pt = 5,3 Weißtasten, Spezifikation 8.1 nach Bild 6,3, Prompt 7 bis 8): Hand gut 10 % größer, etwa 5,9 Weißtasten; ganz auf 6,3 nicht, weil Runde 3 bei 1,29 "zu groß" hieß */
 /* Sattelgelenk des Daumens (im Foto): dort dreht sich der ganze Daumen samt Mittelhandknochen und Daumenballen */
 var TCMC = [150, 425];   /* am Handrand über dem Handgelenk, wie bei einer echten Hand von oben */
 function buildHand(st) {
@@ -2317,7 +2360,23 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     var kf = fgS[ki]; if (kf.pr < 0.05) continue;
     var km = HAND.mcp[ki]; tint.push([((km[0] + Math.sin(kf.th) * kf.ln) * kw - ox) * kxs, (-(km[1] + Math.cos(kf.th) * kf.ln) * kw - oy) * kxs, kw * 2.2 * kxs, kf.pr]);
   }
-  var im = handImage(h, hk, sc, pose, RO, tint, col, fgS);
+  /* Paket C (12.12.): Hand auf der Grafikkarte (kthandgl.js): aus ihren Teilen im Grafikchip zusammengesetzt, mit echtem Licht, in einem Durchgang.
+     Ohne WebGL2 oder mit ?gl=0 bleibt die gezeichnete Hand (Seite oder Rechenstrang) wie bisher */
+  var useGL = S.set.handGL !== false && !/[?&]gl=0/.test(location.search) && window.KTHandGL && KTHandGL.ok();
+  var im, glq = null;
+  if (useGL) {
+    var org = [HA[0] + HBOX.x0, HA[1] + HBOX.y0], tintP = tint.map(function (q) { return [q[0] / sc + org[0], q[1] / sc + org[1], q[2] / sc, q[3]]; });
+    glq = { pose: pose, O: Object.assign({}, RO, { wt: Math.max(RO.wt || 0, 0.36), wty: 290 }), W0: h.cA.width, H0: h.cA.height, sc: sc, org: org, tint: tintP, ppt: 1 / U, wt0: RO.wt || 0 };
+    var pkg = hk + '|' + h.palK + '|' + S.set.skin; if (h.glPalK !== pkg) { h.glPalK = pkg; h.glPal = KTHand.palRef(RO.pal, col, true, SKINS[S.set.skin] || SKINS.warm); } glq.pal = h.glPal;
+    glq.geo = KTHand.geomRef(pose, glq.O);
+    im = { a: h.cA, b: h.cB, t: null, sc: sc, fg: fgS, gl: true };
+    var gA = hands.L && hands.L.ghost, gB = hands.R && hands.R.ghost;
+    if (S.set.ghostH !== false && ((gA && gA.a > 0.02) || (gB && gB.a > 0.02))) {   /* die Geisterhand braucht die Handform als Maske */
+      glq.mask = true; var rm = KTHandGL.render(glq); glq.mask = false;
+      var xb = h.xB; xb.setTransform(1, 0, 0, 1, 0, 0); xb.globalCompositeOperation = 'source-over'; xb.clearRect(0, 0, h.cB.width, h.cB.height);
+      if (rm) xb.drawImage(rm.cv, rm.sx, rm.sy, rm.sw, rm.sh, rm.bx, rm.by, rm.sw, rm.sh);
+    }
+  } else im = handImage(h, hk, sc, pose, RO, tint, col, fgS);
   if (pT0) pT1 = performance.now();
   var cw = im.a.width / im.sc * U, ch = im.a.height / im.sc * U, gs = sc / im.sc, hb = im.b, hfg = im.fg;
   h.imB = hb; h.imSc = im.sc;
@@ -2372,7 +2431,11 @@ function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose
     cx.fillStyle = rg2; cx.fillRect(ex - r, ey - r, r * 2, r * 2);
     cx.globalCompositeOperation = 'source-over';
   }
-  cx.drawImage(im.a, ox, oy, cw, ch);
+  if (im.gl) {
+    var gt0 = PERF.test ? performance.now() : 0, rg = KTHandGL.render(glq), gk = U / sc;
+    if (rg) cx.drawImage(rg.cv, rg.sx, rg.sy, rg.sw, rg.sh, ox + rg.bx * gk, oy + rg.by * gk, rg.sw * gk, rg.sh * gk);
+    if (gt0) PERF.test.gl = (PERF.test.gl || 0) + performance.now() - gt0;
+  } else cx.drawImage(im.a, ox, oy, cw, ch);
   /* Runde 45 (Prüfer r51: Tastenlicht auf den Händen nicht nachweisbar, Daumen über klingender blauer Taste #DCB19B wie vorher; es war nur in der 3D-Hand eingebaut, Standard ist diese gezeichnete Hand; Referenz Thema 4 und 6, Vorbildvideo): Finger auf einer klingenden Taste nehmen deren Farbe an, zur Handfläche auslaufend */
   /* 6.5.1: die Lichtflecken entstehen zusammen mit dem Handbild (KTHand.tint), hier werden sie nur noch eingesetzt */
   if (im.t) {
@@ -2620,7 +2683,7 @@ function st3Ready() {
       ST3.loading = true;
       var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
       sc.onload = function () { dirty(); };
-      sc.onerror = function () { ST3.fail = true; toast('Neue Bühne konnte nicht geladen werden'); };
+      sc.onerror = function () { ST3.fail = true; toast('Die Effekt-Bühne konnte nicht geladen werden, die einfache Ansicht übernimmt'); };
       document.head.appendChild(sc);
     }
     return false;
@@ -2629,9 +2692,9 @@ function st3Ready() {
     ST3.cv = document.createElement('canvas'); ST3.cv.id = 'stage3d';
     ST3.cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     cv.parentNode.insertBefore(ST3.cv, cv);
-    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = true; ST3.cv.style.display = 'none'; toast('Neue Bühne gestoppt, die alte Bühne übernimmt'); dirty(); });
+    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = true; ST3.cv.style.display = 'none'; toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); dirty(); });
     ST3.ok = KTStage3D.init(ST3.cv);
-    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die neue Bühne nicht zeichnen, die alte Bühne bleibt'); return false; }
+    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
   }
   if (KTStage3D.lost()) { ST3.fail = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
   ST3.cv.style.display = 'block';
@@ -2686,33 +2749,72 @@ function perfTestStart() {
   var started = false;
   if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
   PERF.test = { t0: performance.now(), iv: [], ivm: [], fr: [], st: [], hd: [], hw: [], pt: [0, 0, 0], tl: [], pa: [], started: started, probe: perfProbe(), gt: window.KTStage3D && KTStage3D.gpu ? KTStage3D.gpu(true) : false };
-  PERF.lastTs = 0; toast('Leistungstest läuft, etwa eine Minute. Bitte nichts antippen. In der zweiten Hälfte wechselt das Bild kurz, das gehört zum Test.');
+  try { navigator.getBattery && navigator.getBattery().then(function (b) { if (PERF.test) PERF.test.bat = Math.round(b.level * 100) + ' %' + (b.charging ? ', lädt' : ''); }); } catch (e) {}
+  try {   /* Paket B Teil 2: lange Bilder (über 50 ms) samt verursachendem Skript, auch rückwirkend seit dem Start der App */
+    var LF = PERF.test.loaf = [], lfAdd = PERF.test.lfAdd = function (es) { es.forEach(function (e) { if (LF.length < 600) LF.push({ t: e.startTime, d: e.duration, s: (e.scripts || []).map(function (x) { return [(x.sourceURL || '').split('/').pop().split('?')[0] + (x.sourceFunctionName ? ' ' + x.sourceFunctionName : '') + (x.invoker ? ' (' + String(x.invoker).slice(0, 40) + ')' : ''), x.duration]; }) }); }); }, po = new PerformanceObserver(function (l) { lfAdd(l.getEntries()); });
+    po.observe({ type: 'long-animation-frame', buffered: true }); PERF.test.po = po;
+  } catch (e) { PERF.test.loaf = null; }
+  PERF.lastTs = 0; toast('Leistungstest läuft, knapp zwei Minuten. Bitte nichts antippen. In der zweiten Hälfte wechselt und steht das Bild kurz, das gehört zum Test.');
 }
 /* Paket B 12.12.: Grafikprobe nach den 30 Sekunden. Je 4 Sekunden wird ein Teil abgeschaltet, damit man auf dem Handy sieht, was die Zeit kostet:
    Grafikchip (Leuchten, Auflösung, Hintergrund, ganze Bühne) oder das Zusammensetzen der Seite (Hand-Ebene, Glasknöpfe). Danach ist alles wie vorher. */
 var GP_SEG = [
   ['Normal', function () {}, function () {}],
-  ['ohne Leuchten', function () { GP_SEG.b = S.set.bloom; S.set.bloom = false; }, function () { S.set.bloom = GP_SEG.b; }],
-  ['Bühne mit halber Pixelzahl', function () { KTStage3D.probe({ pr: 0.7071 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
+  /* Paket B Teil 2 (Marvins Test 6.5.9: auch ohne Bühne nur 36 bis 46 Bilder/s): Grundlinie, was das Handy ohne jede Zeichenarbeit schafft */
+  ['Leere Seite (nichts gezeichnet, Video läuft)', function (G) { G.fl.skip = true; }, function (G) { G.fl.skip = false; }],
+  ['Leere Seite, Video angehalten', function (G) { gpVid(G, true); G.fl.skip = true; }, function (G) { G.fl.skip = false; gpVid(G, false); }],
+  ['Video angehalten, alles gezeichnet', function (G) { gpVid(G, true); }, function (G) { gpVid(G, false); }],
+  ['ohne Hände (nicht gerechnet)', function (G) { G.fl.noH = true; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }, function (G) { G.fl.noH = false; }],
+  ['fest 60 Bilder/s (jeden zweiten Takt auslassen, wenn der Bildschirm schneller taktet)', function (G) { G.fl.c60 = true; G.ld = 0; }, function (G) { G.fl.c60 = false; }],
+  /* Paket B Teil 3 (Marvins Test ohne Energiesparen: Startseite 120 Bilder/s, Spiel 31 bis 40, Rechenzeit 5 ms): das Zusammensetzen der Seite.
+     Im Spiel liegen 9 Glasknöpfe mit Unschärfe und eine weiche Maske über der ganzen Bühne; jede braucht pro Bild einen eigenen Zwischenschritt im Grafikchip. */
+  ['Glasknöpfe ohne Unschärfe', function () { gpCls('kt-noglass', true); }, function () { gpCls('kt-noglass', false); }],
+  ['Bühnenrand ohne weiche Maske', function () { gpCls('kt-nomask', true); }, function () { gpCls('kt-nomask', false); }],
+  ['Glas und Maske beide aus', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); }, function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); }],
+  ['Bühne mit 1,5 Pixeln je Punkt (statt 2)', function () { KTStage3D.probe({ pr: 0.75 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
+  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, false); }, function () { gpHL(null, false); }],
+  ['Hand-Ebene nur unten bei den Händen', function () { gpHL(null, true); }, function () { gpHL(null, false); }],
   ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
-  ['ohne Hand-Ebene (nur ausgeblendet)', function () { cv.style.visibility = 'hidden'; }, function () { cv.style.visibility = ''; }],
-  ['ohne Glasknöpfe', function () { document.documentElement.classList.add('kt-noglass'); }, function () { document.documentElement.classList.remove('kt-noglass'); }],
-  ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }]
+  ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2 und nur unten)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
+    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, false); }],
+  ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }],
+  ['Normal (nochmal am Ende, zeigt ob das Handy warm wird)', function () {}, function () {}]
 ];
+function gpCls(c, on) { document.documentElement.classList.toggle(c, on); }
+/* Hand-Ebene umstellen: weniger Pixel je Punkt und/oder nur der untere Teil der Bühne, wo die Hände sind (ab 40 % der Höhe) */
+function gpHL(pr, band) {
+  var h = cv.parentNode.clientHeight || 0;
+  HL.pr = pr; HL.y = band ? Math.round(h * 0.4) : 0;
+  cv.style.top = HL.y ? HL.y + 'px' : ''; cv.style.height = HL.y ? (h - HL.y) + 'px' : '';
+  dirty();
+}
+/* Video für einen Abschnitt anhalten, die Zeit läuft dann von der App weiter (wie in der Demo); danach an derselben Stelle weiter */
+function gpVid(G, on) {
+  if (on) { G.vt0 = T(); G.vts = performance.now(); G.fl.vid = true; if (!v.paused) { v.pause(); G.vp = true; } return; }
+  G.fl.vid = false; TOV = null;
+  if (G.vp) { G.vp = false; try { v.currentTime = Math.max(0, G.vt0 + (performance.now() - G.vts) / 1000 - S.set.sync / 1000); } catch (e) {} v.play().catch(function () {}); }
+}
+/* Bildabstände in Klassen: Bildschirmtakt 120 Hz (8,3 ms), 60 Hz (16,7), ein Takt zu spät bei 120 Hz (25), ein Bild ausgelassen bei 60 Hz (33), mehr */
+function ivHist(iv) {
+  if (!iv.length) return '-';
+  var B = [0, 0, 0, 0, 0, 0], L = [12, 18.5, 21, 29, 38];
+  iv.forEach(function (d) { var k = 0; while (k < L.length && d >= L[k]) k++; B[k]++; });
+  return ['8', '17', '20', '25', '33', 'länger'].map(function (n, i) { return n + ':' + Math.round(100 * B[i] / iv.length); }).join(' ') + ' %';
+}
 function gpStep(ts, T0) {
   var G = T0.gp;
   if (!G) {
     if (!window.KTStage3D || !KTStage3D.probe || !ST3.on) return false;   /* ohne neue Bühne keine Grafikprobe */
-    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], g0: KTStage3D.gpuRead() };
-    GP_SEG[0][1](); return true;
+    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], fl: {}, g0: KTStage3D.gpuRead() };
+    GP_SEG[0][1](G); return true;
   }
   if (ts - G.t < 4000) return true;
   var gr = KTStage3D.gpuRead();
   G.res.push({ n: GP_SEG[G.i][0], iv: G.cur, f: G.curF, gb: gr.b, gm: gr.m });
-  GP_SEG[G.i][2]();
+  GP_SEG[G.i][2](G);
   G.i++; G.cur = []; G.curF = []; G.t = ts;
   if (G.i >= GP_SEG.length) return false;
-  GP_SEG[G.i][1](); dirty(); return true;
+  GP_SEG[G.i][1](G); dirty(); return true;
 }
 function perfTestTick(ts) {
   var T0 = PERF.test;
@@ -2720,10 +2822,11 @@ function perfTestTick(ts) {
   if (!T0.g30) T0.g30 = window.KTStage3D && KTStage3D.gpuRead ? KTStage3D.gpuRead() : { b: [], m: [] };
   if (gpStep(ts, T0)) return;
   if (window.KTStage3D && KTStage3D.gpu) KTStage3D.gpu(false);
+  try { if (T0.po) { T0.lfAdd(T0.po.takeRecords()); T0.po.disconnect(); } } catch (e) {}
   PERF.test = null; if (T0.started) v.pause();
   var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
   var lines = [
-    'Klavier Trainer ' + VERSION + ', Leistungstest 30 s',
+    'Klavier Trainer ' + VERSION + (/fidg0\.github\.io$/i.test(location.hostname) ? '' : ' (Testfassung, ' + location.hostname + ')') + ', Leistungstest 30 s',
     'Gerät: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160),
     'Bildschirm: ' + innerWidth + ' x ' + innerHeight + ' bei Pixeldichte ' + (devicePixelRatio || 1).toFixed(2),
     'Thema: ' + THM.key + ', Effekte ' + (S.set.fx ? 'an' : 'aus') + ', Hände ' + (S.set.hands ? 'an' : 'aus') + ', ' + (S.demo ? 'Demo' : S.notes.length + ' Töne'),
@@ -2743,9 +2846,18 @@ function perfTestTick(ts) {
     })(),
     (function () {   /* Paket A 12.12.: Ladebildschirm und Menüs, gemessen beim normalen Benutzen vor dem Test */
       var f = function (a) { if (!a || a.length < 10) return null; var m = mean(a), dr = a.filter(function (d) { return d > 20; }).length; return (1000 / m).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * dr / a.length).toFixed(1) + ' %, längste Pause ' + Math.round(pct(a, 1)) + ' ms'; };
-      var si = window.KTStartIv, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '')];
+      var si = window.KTStartIv, ws = si && si.wst, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '') + (ws && ws.n > 10 ? ' (dort selbst ' + (1000 * ws.n / ws.s).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * ws.j / ws.n).toFixed(1) + ' %, längste Pause ' + Math.round(ws.mx) + ' ms)' : '') + (si && si.end ? ', Dauer ' + (si.end / 1000).toFixed(1) + ' s' : '')];   /* Paket B Teil 2: dazu die Bildrate der Lichteffekte auf ihrem eigenen Rechenstrang und wie lange der Ladebildschirm stand */
       ['Startseite', 'Lieder', 'Fortschritt', 'Einstellungen', 'Einführung'].forEach(function (k) { var r = f(UIP.d[k]); if (r) o.push(k + ': ' + r); });
       return o.join('\n');
+    })(),
+    'Abstände im Test (ms:Anteil): ' + ivHist(iv),
+    'Video: ' + (v.videoWidth ? v.videoWidth + ' x ' + v.videoHeight : 'keins') + (function () { try { var q = v.getVideoPlaybackQuality(); return q ? ', ' + q.totalVideoFrames + ' Bilder dekodiert, ' + q.droppedVideoFrames + ' verworfen' : ''; } catch (e) { return ''; } })() + '; Prozessorkerne ' + (navigator.hardwareConcurrency || '?') + (navigator.deviceMemory ? ', Speicher ' + navigator.deviceMemory + ' GB' : '') + (T0.bat ? '; Akku ' + T0.bat : '') + ' (Energiesparmodus kann die Seite nicht auslesen)',
+    (function () {   /* lange Bilder der Seite (über 50 ms) mit dem Skript, das sie verursacht hat */
+      var L = T0.loaf; if (!L) return 'Lange Bilder: vom Gerät nicht gemeldet';
+      var f = function (a) { if (!a.length) return 'keine'; var by = {}; a.forEach(function (e) { (e.s.length ? e.s : [['(Seite: Stil, Layout, Malen)', e.d]]).forEach(function (x) { by[x[0]] = (by[x[0]] || 0) + x[1]; }); });
+        return a.length + ', längstes ' + Math.round(Math.max.apply(null, a.map(function (e) { return e.d; }))) + ' ms; meiste Zeit: ' + Object.keys(by).sort(function (x, y) { return by[y] - by[x]; }).slice(0, 3).map(function (k) { return k + ' ' + Math.round(by[k]) + ' ms'; }).join(', '); };
+      var sp = window.KTStartIv && KTStartIv.end ? KTStartIv.end : 0;
+      return 'Lange Bilder über 50 ms im Ladebildschirm: ' + f(L.filter(function (e) { return sp && e.t < sp; })) + '\nLange Bilder über 50 ms im Test: ' + f(L.filter(function (e) { return e.t >= T0.t0; }));
     })(),
     'Zeitleiste je Bild: ' + mean(T0.tl).toFixed(2) + ' ms, Seitenaufbau nach dem Zeichnen (Stil, Malen, Übergabe): Mittel ' + mean(T0.pa).toFixed(2) + ' ms, 95 % unter ' + pct(T0.pa, 0.95).toFixed(2) + ' ms',
     (function () {   /* Paket B: Grafikchip-Zeit je Bild, gemessen vom Grafikchip selbst */
@@ -2756,10 +2868,13 @@ function perfTestTick(ts) {
     })(),
     (function () {
       var G = T0.gp; if (!G || !G.res.length) return 'Grafikprobe: nicht gelaufen (nur mit der neuen Bühne)';
-      return 'Grafikprobe (je 4 s, ein Teil aus):\n' + G.res.map(function (r) {
+      return 'Grafikprobe (je 4 s, ein Teil anders):\n' + G.res.map(function (r) {
         var iv = r.iv, m = mean(iv), dr = iv.filter(function (d) { return d > 20; }).length;
-        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '');
-      }).join('\n');
+        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '') + '\n      Abstände (ms:Anteil) ' + ivHist(iv);
+      }).join('\n') + (function () {   /* Takt des Bildschirms aus der leeren Seite: kürzeste übliche Abstände */
+        var e = G.res[1] && G.res[1].iv.length > 20 ? G.res[1].iv : null; if (!e) return '';
+        var q = pct(e, 0.1); return '\nBildschirmtakt gemessen (leere Seite, kurze Abstände): ' + q.toFixed(1) + ' ms, also etwa ' + Math.round(1000 / q) + ' Hz';
+      })();
     })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
@@ -2769,7 +2884,7 @@ $('perftest').onclick = perfTestStart;
 $('perfclose').onclick = function () { $('perfres').style.display = 'none'; };
 $('perfcopy').onclick = function () {
   var t = $('perftxt').textContent;
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Kopiert. Schick es Claude.'); }).catch(function () {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Ergebnis kopiert'); }).catch(function () {
     var r = document.createRange(); r.selectNodeContents($('perftxt')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Text markiert: lange drücken und kopieren');
   });
 };
@@ -2810,7 +2925,10 @@ function tick(ts) {
   var cov = !PERF.test && stageCovered();
   if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
   if (cov) { uiIv(ts); if (!stageCov) { stageCov = true; PERF.lastTs = 0; } }
-  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; frame(dt); if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } else PERF.lastTs = 0; }
+  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; var GF = PERF.test && PERF.test.gp ? PERF.test.gp.fl : null;
+    if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */
+    else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
+    frame(dt); if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
@@ -2959,12 +3077,12 @@ function micStart(cb) {
     };
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
     if (M.ctx.state === 'suspended') M.ctx.resume();
-    M.on = true; M.ok = 0; M.bad = 0; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60);
+    M.on = true; M.ok = 0; M.bad = 0; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60); setTimeout(awakeSync, 0);
     $('micbtn').classList.add('on'); $('chip').style.display = 'none'; updateUI();
     if (cb) cb(); else { micResync(); toast('Mithören an. Spiel die gezeigten Töne'); }
   }).catch(function (err) {
     var m = (err && err.name) || ''; 
-    toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. In der Claude-Vorschau kann es gesperrt sein, in der installierten App geht es.' : 'Mikrofon nicht verfügbar');
+    toast(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar');
   });
 }
 function micStop() {
@@ -2973,7 +3091,7 @@ function micStop() {
   M.on = false; clearInterval(M.timer);
   try { if (M.proc) M.proc.disconnect(); if (M.stream) M.stream.getTracks().forEach(function (t) { t.stop(); }); if (M.ctx) M.ctx.close(); } catch (e) {}
   M.proc = null; M.stream = null; M.ctx = null; M.an = null;
-  $('micbar').style.display = 'none'; $('micbtn').classList.remove('on'); applyFocusUI(); updateUI();
+  $('micbar').style.display = 'none'; $('micbtn').classList.remove('on'); applyFocusUI(); updateUI(); setTimeout(awakeSync, 0);
 }
 $('micbtn').onclick = function () { if (P.active) { pracStop(); if (M.on) micStop(); return; } if (M.on) micStop(); else micStart(); };
 
@@ -3019,9 +3137,9 @@ $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSet
 $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
 $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
-  if (S.raw) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal "Starten" bei Neu analysieren tippen');
+  if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
 };
-$('reanalyze').onclick = function () { $('sheet').style.display = 'none'; if (S.file) { S.noPreset = true; if (window.BP && window.BP.resetBackend) window.BP.resetBackend(); analyze(); } else toast('Erst ein Video wählen'); };
+$('reanalyze').onclick = function () { $('sheet').style.display = 'none'; if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); };
 $('setbtn').onclick = function () { applySettingsUI(); $('sheet').style.display = 'block'; };
 $('sheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
 $('file').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
@@ -3378,8 +3496,12 @@ try { if (/Android/i.test(navigator.userAgent) && !window.KTNative) $('rowapk').
 try { if (/Windows NT/i.test(navigator.userAgent) && !window.KTDesktop) $('rowwin').style.display = ''; } catch (e) {}
 try { if ($('winlink')) $('winlink').onclick = function () { toast('Download startet. Windows warnt beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.'); }; } catch (e) {}
 function ktAwake(on) { try { if (window.KTNative && KTNative.keepAwake) KTNative.keepAwake(!!on); } catch (e) {} }
+var AWK = AWK || { on: null, t: 0 };
+function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) return; AWK.on = on; ktAwake(on); }
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
+  /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
+  if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
@@ -3482,15 +3604,29 @@ function libDB() {
   });
 }
 function libList() { try { return JSON.parse(localStorage.getItem('kt:lib') || '[]'); } catch (e) { return []; } }
-function libSave(L) { try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) {} }
+function libSave(L) {
+  /* höchstens 30 Stücke; was hinten herausfällt, wird ganz entfernt (vorher blieben Videos unsichtbar im Speicher liegen) */
+  if (L.length > 30) { var fv = favList(); L.slice(30).forEach(function (x) { if (fv.indexOf(x.id) < 0) libPurge(x.id); }); }
+  try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) { storeFull(e); }
+}
+/* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
+function libPurge(id) {
+  if (!id) return;
+  try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kt:') === 0 && k !== 'kt:lib' && k.slice(-id.length - 1) === ':' + id) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+  libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
+}
 function libAdd(file) {
   var id = S.songId, L0 = libList(), L = L0.filter(function (x) { return x.id !== id; });
   var _old = L0.filter(function (x) { return x.id === id; })[0];
   L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
   libSave(L);
   if (file.size < 600e6) libDB().then(function (db) {
-    return new Promise(function (res, rej) { var tx = db.transaction('v', 'readwrite'); tx.objectStore('v').put(file, id); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; });
-  }).then(function () { var L2 = libList(), it = L2.filter(function (x) { return x.id === id; })[0]; if (it) { it.saved = true; libSave(L2); } }).catch(function () {});
+    return new Promise(function (res, rej) { var tx = db.transaction('v', 'readwrite'); tx.objectStore('v').put(file, id); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error); }; });
+  }).then(function () { var L2 = libList(), it = L2.filter(function (x) { return x.id === id; })[0]; if (it) { it.saved = true; libSave(L2); } }).catch(function (e) {
+    if (isQuota(e)) toast('Speicher voll: Das Video wird nicht in der App gespeichert. Die Noten bleiben.', 'Lieder', function () { showHome(); homeView('lib'); });
+  });
+  /* sehr große Videos bleiben nur so lange, wie die App offen ist (sonst läuft das Handy voll) */
+  else BK.later = 'Großes Video: Gespeichert werden nur die Noten. Zum Üben wählst du es beim nächsten Mal nochmal aus.';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 }
 function libTouch() {
@@ -3509,8 +3645,7 @@ function libOpen(id) {
 }
 function libRemove(id) {
   libSave(libList().filter(function (x) { return x.id !== id; }));
-  try { localStorage.removeItem('kt:hero:' + id); localStorage.removeItem('kt:heroT:' + id); } catch (e) {}   /* Runde 5: Bühnenfoto gehört zum Stück */
-  libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
+  libPurge(id);   /* 12.12.: Noten, Fortschritt, Bilder und Video mit entfernen (vorher blieben Noten und Bilder liegen) */
   renderLib();
 }
 var REM = true;
@@ -3581,15 +3716,15 @@ function toggleFav(id) {
   try { localStorage.setItem('kt:fav', JSON.stringify(L.slice(0, 100))); } catch (e) {}
   updTop();
 }
-function homeOn(on) { document.body.classList.toggle('home-on', !!on); }
-function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); ktAwake(true); applyTheme(true); dirty(); return; } libOpen(id); }
+function homeOn(on) { document.body.classList.toggle('home-on', !!on); if (on) bspClose(); }
+function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync(); applyTheme(true); dirty(); return; } libOpen(id); }
 function renderLib() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length); renderHHead();
   $('welcome').style.display = L.length ? 'none' : '';
   $('offl').hidden = window.ktNetOff !== true;   /* 6.5.8: nur nach echtem Erreichbarkeitstest (netCheck), nicht nach navigator.onLine */
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
-  if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; startDemo(); renderLibView(); return; }
+  if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; renderLibView(); return; }   /* 12.12.: statt Demo-Klavier die Beispielkarte (Für Elise) */
   stopDemo(); box.style.display = 'block';
   var it = L[0], th = heroOf(it.id) || thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   var sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt');
@@ -3602,6 +3737,80 @@ function renderLib() {
   bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeView('lib'); };
   renderLibView();
 }
+
+/* ---------- Beispiel für neue Nutzer (12.12., Verkaufsreife Punkt 6, Marvin hat Variante A gewählt) ----------
+   Große Startkarte öffnet Für Elise ohne eigenes Video (gemeinfrei, Ton selbst erzeugt, Tonliste aus songs.js).
+   Beim ersten Mal drei kurze Hinweise (Play, Tempo, Hände) und am Ende eine Karte, die zum eigenen Video führt. Jeder Hinweis nur einmal. */
+var BSP_FILE = 'Beispiel - Für Elise (Beethoven).m4a', BSP = { busy: false, step: 0, last: null, poll: 0 };
+var BSP_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bspsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0C4"/><stop offset=".55" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9F45"/></linearGradient></defs><path fill="url(#bspsg)" stroke="#FFF6DA" stroke-width=".6" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
+function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; } catch (e) { return true; } }
+function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
+function bspOn() { return !!S.songId && S.songId.indexOf(BSP_FILE + ':') === 0 && !P.active && !S.demo; }
+function openBeispiel() {
+  if (BSP.busy) return; BSP.busy = true; var card = $('bsp'); card.classList.add('ld');
+  fetch('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+    var f = new File([b], BSP_FILE, { type: 'audio/mp4' });
+    S.nameOverride = 'Für Elise'; BSP.step = 0; openFileGo(f); bspWatch();
+  }).catch(function () { toast('Für das Beispiel braucht die App einmal kurz Internet.'); }).then(function () { BSP.busy = false; card.classList.remove('ld'); });
+}
+$('bsp').onclick = openBeispiel;
+/* warten, bis die Spielansicht mit Noten steht, dann Hinweis 1 */
+function bspWatch() {
+  clearInterval(BSP.poll); var n = 0;
+  BSP.poll = setInterval(function () {
+    if (++n > 240 || !bspOn() || bspSeen('tipps')) { clearInterval(BSP.poll); return; }
+    if (S.notes.length && v.readyState >= 1 && $('busy').style.display !== 'flex' && !document.body.classList.contains('home-on')) {
+      clearInterval(BSP.poll); setTimeout(function () { if (bspOn() && v.paused) bspTip1(); }, 450);
+    }
+  }, 250);
+}
+function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) BSP.last = null; }
+function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
+function bspTip(n, sel, above, h, p, btn, go) {
+  bspClose();
+  var el = document.querySelector(sel); if (!el || !el.offsetParent) { go(); return; }
+  BSP.last = arguments;
+  var r = el.getBoundingClientRect(), P0 = 6, dots = '';
+  for (var i = 1; i <= 3; i++) dots += '<i class="' + (i <= n ? 'on' : '') + '"></i>';
+  var w = document.createElement('div'); w.id = 'bsptip'; w.className = 'bsp-tip';
+  w.innerHTML = '<div class="bsp-spot" style="left:' + (r.left - P0) + 'px;top:' + (r.top - P0) + 'px;width:' + (r.width + 2 * P0) + 'px;height:' + (r.height + 2 * P0) + 'px"></div>' +
+    '<div class="bsp-bub" role="dialog" aria-live="polite"><div class="n">' + dots + '&nbsp;' + n + ' von 3</div><h4>' + h + '</h4><p>' + p + '</p><div class="r"><button class="sk" type="button">Überspringen</button><button class="go" type="button">' + btn + '</button></div><i class="bsp-ar ' + (above ? 'dn' : 'up') + '"></i></div>';
+  document.body.appendChild(w);
+  var b = w.querySelector('.bsp-bub'), bh = b.offsetHeight, ar = w.querySelector('.bsp-ar');
+  b.style.top = (above ? r.top - P0 - 14 - bh : r.bottom + P0 + 14) + 'px';
+  ar.style.left = Math.max(14, Math.min(b.offsetWidth - 30, r.left + r.width / 2 - 16 - 8)) + 'px';
+  var next = function (e) { if (e) e.stopPropagation(); bspClose(); go(); };
+  w.querySelector('.go').onclick = next; w.onclick = next;
+  w.querySelector('.sk').onclick = function (e) { e.stopPropagation(); bspSkip(); };
+  b.onclick = function (e) { e.stopPropagation(); };
+  try { w.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
+}
+window.addEventListener('resize', function () { if (BSP.last) bspTip.apply(null, BSP.last); });
+function bspTip1() {
+  bspTip(1, '#play', true, 'Drück auf Play.', 'Jede Note fällt genau auf ihre Taste. Wenn sie die leuchtende Linie berührt, spielst du sie.', 'Los', function () { BSP.step = 1; play(); });
+}
+v.addEventListener('timeupdate', function () {
+  if (BSP.step !== 1 || v.paused || v.currentTime < 6 || !bspOn() || bspSeen('tipps')) return;
+  BSP.step = 2; v.pause();
+  setTimeout(function () {
+    bspTip(2, '#spdc2', true, 'Zu schnell?', 'Tippe hier und üb mit halbem Tempo. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
+      bspTip(3, '#focus button[data-f="B"]', false, 'Eine Hand nach der anderen.', 'Übe erst Rechts, dann Links. Wenn beide sitzen, nimm Beide.', 'Verstanden', function () { bspMark('tipps'); BSP.step = 9; if (bspOn()) play(); });
+    });
+  }, 250);
+});
+/* am Ende des ersten Durchgangs: Sterne und der Weg zum eigenen Video */
+v.addEventListener('ended', function () {
+  if (!bspOn() || bspSeen('ende')) return;
+  bspMark('ende'); bspClose();
+  var fw = '', a = 11, R = function () { a = (a * 16807) % 2147483647; return a / 2147483647; }, C = ['#FFD36A', '#C49AFF', '#36BFFF', '#FF943C', '#FFFFFF'];
+  for (var i = 0; i < 26; i++) fw += '<i style="--x:' + (R() * 100).toFixed(1) + '%;--y:' + (10 + R() * 40).toFixed(1) + '%;--c:' + C[i % 5] + ';--d:' + (R() * 3).toFixed(2) + 's"></i>';
+  var d = document.createElement('div'); d.id = 'bspend'; d.className = 'bsp-end'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Geschafft');
+  d.innerHTML = '<div class="fw" aria-hidden="true">' + fw + '</div><div class="bsp-card"><div class="bsp-stars">' + BSP_STAR + BSP_STAR + BSP_STAR + '</div><h3>Dein erstes Stück!</h3><p>Für Elise geschafft. Jetzt dein Lieblingslied: Nimm ein Video mit fallenden Noten, die App macht daraus deine Stunde.</p>' +
+    '<button class="key" id="bspown" type="button"><span style="font-size:20px;line-height:1">+</span>Eigenes Video wählen</button><button class="gh" id="bspslow" type="button">Nochmal mit halbem Tempo</button></div>';
+  document.body.appendChild(d);
+  $('bspown').onclick = function () { d.remove(); $('file').click(); };
+  $('bspslow').onclick = function () { d.remove(); var sb = document.querySelector('#speeds button[data-s="0.5"]'); if (sb) sb.click(); seekDisp(0); updateUI(); play(); };
+});
 /* ---------- Bibliothek ---------- */
 var LV = { f: 'all', q: '', sort: 'recent', grid: false };
 try { var _lv = JSON.parse(localStorage.getItem('kt:lv') || 'null'); if (_lv) { LV.sort = _lv.sort || 'recent'; LV.grid = !!_lv.grid; } } catch (e) {}
@@ -3737,7 +3946,7 @@ function updateSub() {
 function showHome() {
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
-  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; renderLib(); if (HV !== 'home') homeView(HV); ktAwake(false);
+  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false);
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
 /* Erststart: ein kleines Klavier spielt die Demo, damit man sofort sieht, worum es geht */
@@ -3886,11 +4095,11 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
 });
 /* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
 (function () {
-  var A = { note: [41.8, 48.1], key: [53.5, 70.4], finger: [26.2, 76.7] }   /* Runde 44 (Prüfer r50: Einführung 3 weich, Laplace 1544 gegen 2537, und der Punkt „Finger“ saß an der Kleinfingerwurzel statt auf der Kuppe): Bild neu aus der heutigen Spielansicht in 1080 px (Kristall, Akkord D A D, kleiner Finger und Daumen auf den gedrückten Tasten), Punkte neu: Note auf dem fallenden A, Taste auf dem gedrückten D unter dem Daumen, Finger auf der Kuppe des kleinen Fingers; Schild „Taste“ rechts vom Daumen, damit die Linie die Hand nicht kreuzt */, T = { t1: [46, 29], t2: [58, 91], t3: [4, 91] }   /* Runde 35 (Prüfer r41: „Finger“ deckte etwa 57 × 25 pt Tasten): Schild unter die Klaviatur links, auf Höhe von „Taste“ */;   /* Runde 28 (Prüfer r34, Zoom selbst geprüft): der Punkt aus Runde 27 lag auf dem Ringfinger, die Kuppe des kleinen Fingers liegt bei 24,0/77,0; zurück auf den alten Anker. Prüfer r33 hatte sich vermessen */   /* Runde 20 (Prüfer r26: „Taste“ lag 20 pt auf der rechten Hand): Plättchen zwischen die Handgelenke, die Linie läuft von oben in seine Mitte */   /* Runde 19: Bild neu (Kristall mit großen Flächen); Prüfer r25: Finger zeigte auf den Mittelfinger, gedrückt sind kleiner Finger (D links) und Daumen (D rechts): Anker jetzt auf der Kuppe des kleinen Fingers */   /* Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen */   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+  var A = { note: [37.6, 26], key: [37.6, 40.6], finger: [37.4, 52.6] }   /* Paket D 12.12. (Prüfer: Einführung 3 bricht den Stil): Bild neu mit Blender-Händen, Kapselnoten und dunkler Klaviatur, das orange G trifft die Linie, der linke Zeigefinger drückt die leuchtende Taste G. Runde 3: Ansicht von oben behalten (Prüfer 68/76 gegen 60/67 für die Ansicht wie Seite 1); Punkt „Taste“ direkt unter der Linie, weit weg von der Mittelfingerkuppe; Punkt „Finger“ knapp über der Kuppe, damit man den Druck sieht. Schilder rechts neben ihrem Ziel, kurze Linien */, T = { t1: [45, 21], t2: [45, 36], t3: [45, 51] };   /* Runde 28 (Prüfer r34, Zoom selbst geprüft): der Punkt aus Runde 27 lag auf dem Ringfinger, die Kuppe des kleinen Fingers liegt bei 24,0/77,0; zurück auf den alten Anker. Prüfer r33 hatte sich vermessen */   /* Runde 20 (Prüfer r26: „Taste“ lag 20 pt auf der rechten Hand): Plättchen zwischen die Handgelenke, die Linie läuft von oben in seine Mitte */   /* Runde 19: Bild neu (Kristall mit großen Flächen); Prüfer r25: Finger zeigte auf den Mittelfinger, gedrückt sind kleiner Finger (D links) und Daumen (D rechts): Anker jetzt auf der Kuppe des kleinen Fingers */   /* Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen */   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
   var svgA = $('onbann'); if (!svgA) return;
   var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
-  var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.4" fill="#fff" stroke="none"/>'; };
-  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 2.5]) + ln(A.key, [T.t2[0] + 6.5, T.t2[1]]) + ln(A.finger, [T.t3[0] + 7.5, T.t3[1]]) + mk(A.note) + mk(A.key) + mk(A.finger);
+  var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1" fill="#fff" stroke="none"/>'; };   /* Paket D: kleinere Punkte (Prüfer: Punkt verdeckte die Fingerkuppe) */
+  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 3]) + ln(A.key, [T.t2[0], T.t2[1] + 3]) + ln(A.finger, [T.t3[0], T.t3[1] + 3]) + mk(A.note) + mk(A.key) + mk(A.finger);
   Object.keys(T).forEach(function (k) { var el = document.querySelector('.onb-map .' + k); if (el) { el.style.left = T[k][0] + '%'; el.style.top = T[k][1] + '%'; } });
 })();
 
@@ -3945,29 +4154,94 @@ function busy(on, head, txt, p) {
   el.style.display = on ? 'flex' : 'none';
   if (on && !was) { if (!BK.ld && window.KTLoad) BK.ld = window.KTLoad($('bkcv')); if (BK.ld) { BK.ld.start(); BK.ld.resize(); } }
   if (!on && BK.ld) BK.ld.stop();
+  if (!on && was) setTimeout(awakeSync, 0);
   if (head) $('busyh').textContent = head;
   if (txt != null) $('busytxt').textContent = bkStep(txt);
   if (p != null) { $('barfill').style.width = Math.round(p * 100) + '%'; $('bkpct').textContent = Math.round(p * 100) + ' %'; }
   if (on) { $('busyerr').style.display = 'none'; $('busybtns').style.display = 'none'; $('bar').parentNode.style.display = 'flex'; $('busycancel').style.display = ''; }
 }
 function busyDone(msg) {
-  bkHome();
+  impMarkOff(); bkHome();
+  if (BK.later) { var lt = BK.later; BK.later = null; setTimeout(function () { toast(lt); }, 1300); }
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s) { return '<li class="ok"><i></i>' + s + '</li>'; }).join(''));
   $('busyh').textContent = 'Fertig'; $('busytxt').textContent = msg || ''; $('barfill').style.width = '100%'; $('bkpct').textContent = '100 %'; $('busycancel').style.display = 'none';
   setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
 }
-function busyFail(msg) {
-  busy(true, 'Das hat nicht geklappt', 'Du kannst es nochmal versuchen. Falls es wieder scheitert, schick mir den Text unten.', 0);
-  $('bar').parentNode.style.display = 'none'; $('busycancel').style.display = 'none'; $('busyerr').textContent = msg; $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
-  bkHome(); $('busy').classList.add('bkfail');
-  BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : '') + '"><i></i>' + s + '</li>'; }).join(''));
+/* 12.12. (Import härten): Fehler in Klartext. Vorher stand „schick mir den Text unten“, englische Technik und die Version da.
+   Jetzt: was passiert ist und was man tun kann; die Technik nur aufklappbar. Der Eintrag eines gescheiterten neuen Stücks verschwindet wieder. */
+function impErrText(e) {
+  var c = e && typeof e.code === 'string' ? e.code : '', m = String((e && e.message) || e || ''), min = Math.round(KTAudio_LIM('maxSec') / 60), vid = isVideoFile(S.file);
+  if (!c && e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) c = 'lesen';
+  if (!c) {
+    if (/allocation|out of memory|Array buffer|RangeError/i.test(m)) c = 'speicher';
+    else if (/Konnte .* nicht laden|Laden im Hintergrund|Failed to fetch|NetworkError/i.test(m)) c = 'laden';
+    else if (/Tonerkennung nicht m/i.test(m)) c = 'ki';
+    else if (/Ton dieses Videos|decodeAudioData|Unable to decode|EncodingError/i.test(m)) c = 'tonUnlesbar';
+  }
+  var T = {
+    zuLang: ['Das Stück ist zu lang', 'Die App schafft Stücke bis ' + min + ' Minuten' + (e && e.sec ? ', dieses hat ' + (e.sec / 60).toFixed(1).replace('.', ',') + ' Minuten' : '') + '. ' + (vid ? 'Kürze das Video in deiner Galerie und lade es dann neu.' : 'Kürze die Aufnahme und lade sie dann neu.')],
+    zuGrossAnders: ['Die Datei ist zu groß', 'Diese Datei ist so gespeichert, dass die App sie nur bis ' + Math.round(KTAudio_LIM('maxOtherBytes') / 1e6) + ' MB lesen kann. Videos direkt aus der Handykamera gehen in jeder Größe.'],
+    speicher: ['Zu wenig Arbeitsspeicher', 'Dem Handy ist beim Lesen der Speicher ausgegangen. Schließe andere Apps und versuche es nochmal. Hilft das nicht, kürze das Video.'],
+    keinTon: ['Das Video hat keinen Ton', 'Die App erkennt die Noten am Klang. Wähle ein Video, in dem man das Klavier hört.'],
+    zuKurz: ['Zu wenig Ton', 'Die Aufnahme ist kürzer als eine Sekunde. Wähle eine längere.'],
+    keineToene: ['Keine Töne gefunden', 'In ' + (vid ? 'diesem Video' : 'dieser Aufnahme') + ' hat die App kein Klavier gehört.' + (S.raw && S.set.sens < 100 ? ' Ist es sehr leise, tippe auf „Empfindlicher suchen“.' : ' Nimm eine Aufnahme, in der man das Klavier deutlich hört.')],
+    keinVideo: ['Das ist kein Video', 'Diese Datei ist ein Bild, Text oder Dokument. Wähle ein Video oder eine Tonaufnahme, zum Beispiel aus deiner Galerie.'],
+    kaputt: ['Die Datei ist beschädigt', 'Das Video ist unvollständig oder kaputt. Lade es nochmal herunter oder nimm eine andere Datei.'],
+    leer: ['Die Datei ist leer', 'Wähle eine andere Datei.'],
+    tonUnlesbar: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Vielleicht ist sie beschädigt. Am sichersten sind Videos direkt aus der Handykamera.'],
+    andersTon: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind Videos direkt aus der Handykamera.'],
+    lesen: ['Datei nicht lesbar', 'Die Datei konnte nicht gelesen werden. Liegt sie nur in einer Cloud, lade sie erst aufs Handy und wähle sie dann nochmal.'],
+    laden: ['Einmal Internet nötig', 'Für die erste Analyse lädt die App einmal die Tonerkennung. Verbinde dich mit dem Internet und versuche es nochmal. Danach geht es auch offline.'],
+    ki: ['Tonerkennung gestört', 'Die Tonerkennung ist auf diesem Gerät gerade ausgestiegen. Schließe die App ganz, öffne sie neu und versuche es nochmal.'],
+    altBrowser: ['Gerät zu alt', 'Dieses Gerät kann Ton nicht so lesen, wie die App es braucht. Aktualisiere Android System WebView oder Chrome im Play Store.']
+  };
+  return { code: c || 'unbekannt', t: T[c] || ['Das hat nicht geklappt', 'Etwas ist beim Lesen schiefgegangen. Versuche es nochmal. Klappt es wieder nicht, nimm eine andere Datei.'], tech: m };
 }
-$('busyretry').onclick = function () { analyze(); };
-$('busyclose').onclick = function () { busy(false); };
+function KTAudio_LIM(k) { return window.KTAudio ? KTAudio.LIM[k] : { maxSec: 900, maxOtherBytes: 250e6 }[k]; }
+function busyFail(e) {
+  var x = impErrText(e);
+  busy(true, x.t[0], x.t[1], 0);
+  $('bar').parentNode.style.display = 'none'; $('busycancel').style.display = 'none';
+  $('busyerr').innerHTML = '<details><summary>Technische Details</summary><p>' + esc(x.code + ': ' + x.tech) + ' · Version ' + esc(VERSION) + '</p></details>';
+  $('busyerr').style.display = 'block'; $('busybtns').style.display = 'grid';
+  /* nochmal versuchen nur, wenn es etwas bringen kann */
+  $('busyretry').style.display = /^(zuLang|zuGrossAnders|keinTon|zuKurz|keinVideo|kaputt|leer|tonUnlesbar|andersTon)$/.test(x.code) ? 'none' : '';
+  /* keine Töne: Rohdaten behalten und direkt empfindlicher suchen lassen (ohne die KI nochmal laufen zu lassen) */
+  BK.sens = x.code === 'keineToene' && !!S.raw && S.set.sens < 100;
+  $('busyretry').textContent = BK.sens ? 'Empfindlicher suchen' : 'Nochmal versuchen';
+  bkHome(); $('busy').classList.add('bkfail'); if (BK.ld) BK.ld.stop();
+  if (x.code === 'keineToene' && BK.steps[BK.steps.length - 1] === 'Hände und Finger werden zugeordnet') BK.steps.pop();   /* gescheitert ist die Erkennung, nicht die Hände */
+  BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'fail') + '"><i></i>' + s + '</li>'; }).join(''));
+  impMarkOff(); BK.later = null; if (!BK.sens) S.raw = null;
+  /* neues Stück ohne gespeicherte Noten: nicht als kaputten Eintrag in der Bibliothek lassen. Stücke, die schon in der Bibliothek waren, bleiben. */
+  if (S.songId && S.isNew && !songHasNotes()) { var fid = S.songId; libRemove(fid); BK.failId = fid; setTimeout(function () { if (!libList().some(function (q) { return q.id === fid; })) libPurge(fid); }, 3000); } else BK.failId = null;   /* zweites Aufräumen: das Vorschaubild kann noch nachkommen */
+  setTimeout(awakeSync, 0);
+}
+function songHasNotes() { try { var d = JSON.parse(localStorage.getItem(S.key) || 'null'); return !!(d && d.n && d.n.length); } catch (e) { return false; } }
+function impMarkOff() { try { localStorage.removeItem('kt:importing'); } catch (e) {} }
+function busyLeave() {
+  /* nach einem Fehler nicht in einer leeren Spielansicht landen */
+  busy(false); bpStop(); S.raw = null;
+  if (BK.failId || !S.notes.length) { S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true); showHome(); }
+}
+$('busyretry').onclick = function () {
+  if (BK.sens && S.raw) {
+    S.set.sens = Math.min(100, S.set.sens + 25); saveSettings(); try { $('sens').value = S.set.sens; } catch (e) {}
+    buildFromRaw();
+    if (!S.notes.length) { busyFail(impErr('keineToene', 'auch mit Empfindlichkeit ' + S.set.sens + ' nichts')); return; }
+    if (BK.failId && S.file) { libAdd(S.file); S.isNew = false; saveSong(); BK.failId = null; }
+    BK.sens = false; bkReset(); busy(false); toast(S.notes.length + (S.notes.length === 1 ? ' Ton' : ' Töne') + ' mit höherer Empfindlichkeit gefunden'); return;
+  }
+  if (BK.failId && S.file) { libAdd(S.file); S.isNew = true; } analyze();
+};
+$('busyclose').onclick = busyLeave;
+$('busyother').onclick = function () { busyLeave(); setTimeout(function () { $('file2').click(); }, 50); };
 $('busycancel').onclick = function () {
-  BK.gen++; BK.dead = true; if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
-  busy(false); var id = S.songId;
-  libRemove(id); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
+  BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
+  busy(false); impMarkOff(); BK.later = null; S.raw = null; S.scan = null; S.preset = null;
+  /* Stück hatte schon Noten (z. B. „Neu analysieren“): im Stück bleiben, alte Noten wieder laden */
+  if (songHasNotes() && loadSong()) { finishNotes(false); toast('Neu analysieren abgebrochen, die bisherigen Noten bleiben'); return; }
+  if (S.isNew) libRemove(S.songId); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
   showHome(); toast('Import abgebrochen');
 };
 /* ============ RESONANCE: weitere Einstellungen ============ */
@@ -4003,7 +4277,7 @@ try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', 
 applyRM(); applyNameStyle(); syncExtraUI();
 
 /* ============ RESONANCE: Startzustände ============ */
-var RESTORE = null;
+var RESTORE = null, IMPCRASH = false;
 function saveLast() {
   try {
     localStorage.setItem('kt:lastActive', String(Date.now()));
@@ -4011,7 +4285,21 @@ function saveLast() {
     localStorage.setItem('kt:lastView', JSON.stringify(home || S.demo || !S.songId ? { home: 1, at: Date.now() } : { id: S.songId, t: +T().toFixed(2), at: Date.now() }));
   } catch (e) {}
 }
-document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); } else { try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
+/* 12.12. (Import härten, Akku): Beim Verlassen der App liefen Video, Ton und Mikrofon weiter und der Bildschirm blieb an.
+   Jetzt: anhalten, Mikrofon aus, Bildschirm darf wieder ausgehen. Zurück in der App tippt man selbst wieder auf Abspielen. */
+function bgPause() { try { if (!v.paused) v.pause(); if (M.on) micStop(); if (P.active) pracStop(); } catch (e) {} awakeSet(false); }
+/* Bildschirm nur wach halten, solange gespielt wird oder das Mikrofon hört; nach 2 Minuten Pause darf er ausgehen */
+function awakeSync() {
+  AWK = AWK || { on: null, t: 0 }; clearTimeout(AWK.t);
+  if (document.hidden) { awakeSet(false); return; }
+  /* während eines Imports immer wach (sonst geht der Bildschirm bei langen Stücken aus und Android hält die Analyse an) */
+  if ($('busy').style.display === 'flex' && !$('busy').classList.contains('bkfail')) { awakeSet(true); return; }
+  if ($('empty').style.display !== 'none') { awakeSet(false); return; }
+  if (!v.paused || M.on) { awakeSet(true); return; }
+  AWK.t = setTimeout(function () { if (v.paused && !M.on) awakeSet(false); }, 120000);
+}
+['play', 'playing', 'pause', 'ended'].forEach(function (ev) { v.addEventListener(ev, awakeSync); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); bgPause(); } else { awakeSync(); try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
 window.addEventListener('pagehide', saveLast);
 setInterval(function () { if (!document.hidden) saveLast(); }, 20000);
 /* 6.5.8 (Marvin 12.12., Handy im WLAN mit VPN: „wieso bin ich angeblich offline“): Hauptursache war die Gestaltung (.offl[hidden] fehlte, Meldung stand immer da). Dazu: navigator.onLine und die online/offline-Ereignisse
@@ -4054,6 +4342,16 @@ netCheck();
     hasData = libList().length > 0 || !!localStorage.getItem(SKEY) || !!localStorage.getItem('kt:days');
     onbSeen = !!localStorage.getItem('kt:onb') || hasData; if (onbSeen) localStorage.setItem('kt:onb', '1');
     lv = JSON.parse(localStorage.getItem('kt:lastView') || 'null');
+    /* 12.12.: Import wurde unterbrochen (Seite abgestürzt oder App beendet): nicht automatisch wieder öffnen, sonst droht eine Absturzschleife */
+    if (/[?&]neustart=1/.test(location.search)) lv = null;   /* nach Absturz der Seite nichts automatisch wieder öffnen */
+    var imp = JSON.parse(localStorage.getItem('kt:importing') || 'null');
+    if (imp && imp.id) {
+      localStorage.removeItem('kt:importing');
+      var hasN = false; try { var dd = JSON.parse(localStorage.getItem('kt:song:v7:' + imp.id) || 'null'); hasN = !!(dd && dd.n && dd.n.length); } catch (e2) {}
+      if (lv && lv.id === imp.id) lv = null;
+      if (imp.neu && !hasN) { libSave(libList().filter(function (x) { return x.id !== imp.id; })); libPurge(imp.id); }
+      IMPCRASH = true;
+    }
   } catch (e) {}
   var warm = !!(window.KTSplash && KTSplash.warm);
   homeOn(true); homeView('home');
@@ -4061,7 +4359,8 @@ netCheck();
   var after = function () {
     if (hm) hm.style.visibility = '';
     if (!onbSeen) { if ($('onb').hidden) onbOpen(); return; }
-    if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
+    if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.', 'OK'); }, 600);
+    else if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
     if (warm && lv && lv.id && Date.now() - lv.at < 30 * 60e3 && libList().some(function (x) { return x.id === lv.id; })) { RESTORE = { id: lv.id, t: lv.t || 0 }; libOpen(lv.id); }
   };
   if (window.KTSplash) KTSplash.done({
@@ -4071,9 +4370,29 @@ netCheck();
   });
   else after();
 })();
+/* 12.12. (Verkaufsreife Punkt 9): Mikrofon-Test, Leistungsanzeige und Leistungstest sind Werkzeuge zum Fehlersuchen und
+   stehen nicht mehr offen in den Einstellungen. Freischalten: 7 Mal schnell auf die Versionszeile tippen (nochmal 7 Mal blendet sie aus). */
+(function () {
+  var n = 0, t = 0, row = $('ver') && $('ver').parentNode, sh = $('sheet');
+  try { if (localStorage.getItem('kt:dev') === '1') sh.classList.add('devon'); } catch (e) {}
+  if (!row) return;
+  row.addEventListener('click', function () {
+    var now = Date.now(); n = now - t < 900 ? n + 1 : 1; t = now;
+    if (n < 7) return; n = 0;
+    var on = !sh.classList.contains('devon'); sh.classList.toggle('devon', on);
+    try { if (on) localStorage.setItem('kt:dev', '1'); else localStorage.removeItem('kt:dev'); } catch (e) {}
+    toast(on ? 'Entwicklerbereich eingeblendet' : 'Entwicklerbereich ausgeblendet');
+  });
+})();
+/* 12.12. (Import härten): Android-Hülle ruft ktBg beim Verlassen der App und lädt nach einem Speicher-Absturz mit ?neustart=1 neu */
+window.ktBg = bgPause;
+/* Prüfhilfe für die Testskripte (wie window.__kt) */
+window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.on; }, libRemove: libRemove, saveSong: saveSong, showHome: showHome, play: play, analyze: analyze };
+/* Neustart nach Absturz der Seite: Adresse aufräumen; die Meldung kommt nur, wenn wirklich ein Import lief (Merkzeichen kt:importing) */
+if (/[?&]neustart=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();
 
 /* Regler zeigen ihren Füllstand (für die leuchtende Spur in den Einstellungen) */
