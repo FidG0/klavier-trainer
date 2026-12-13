@@ -6,6 +6,8 @@ var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
+/* Paket B Teil 3: Hand-Ebene für die Grafikprobe, pr = Pixel je Punkt (null = wie das Gerät), y = Ebene beginnt erst so weit unten (CSS-Pixel). Normal null und 0. */
+var HL = { pr: null, y: 0 };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -833,8 +835,8 @@ function updateUI() {
 
 /* ============ Zeitleiste ============ */
 var tlLayer = document.createElement('canvas'), tlDims = { w: 0, h: 0 };
-function sizeCanvas(c) {
-  var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+function sizeCanvas(c, cap) {
+  var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, cap || 3);
   var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return { w: r.width, h: r.height, dpr: dpr };
@@ -983,7 +985,7 @@ function autoView(t) {
   var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
-  var Hc = cv.clientHeight || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
+  var Hc = (cv.clientHeight + HL.y) || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
   /* 6.5.0: im Hochformat wie auf den Referenzbildern fest etwa 27 weiße Tasten; die Kamera fährt nur noch mit (kein Zoomen, die Trefferlinie bleibt ruhig) */
   var fixW = ST3.on && Hc > Wc * 1.15 && S.set.zoom !== true ? clamp(Math.round(Wc / 14.2), 20, 30) : 0;
   if (fixW) { minW = maxW = Math.min(TW, fixW); }
@@ -1012,7 +1014,7 @@ function autoView(t) {
     lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW);
   }
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
-  var portrait = (cv.clientHeight || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30));
+  var portrait = ((cv.clientHeight + HL.y) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30));
   /* zum Teilen braucht es klar getrennte Hände; geteilt bleibt es, solange sie halbwegs getrennt sind */
   var both = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0, gapLR = r.R[0] - r.L[1];
   /* Trennlinie nur, wenn zwischen den Händen wirklich Platz verschwendet würde: mehr als 0,7 Oktaven (4,9 weiße Tasten) frei.
@@ -1099,8 +1101,8 @@ function emit(x, y, kw, hk, p, ns) {
 function frame(dt) {
   var _p0 = performance.now();
   themeStep();
-  var d = sizeCanvas(cv), W = d.w, H = d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  var d = sizeCanvas(cv, HL.pr), W = d.w, H = d.h + HL.y, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
+  cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
@@ -1520,7 +1522,7 @@ function frame(dt) {
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
   var _p1 = performance.now();
-  if (handsOn) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
   if (G3) KTStage3D.end(ST3.P);   /* erst jetzt: die 3D-Hände sind gesetzt */
   else if (S.set.fing) {
     Object.keys(active).forEach(function (p) {
@@ -2686,33 +2688,72 @@ function perfTestStart() {
   var started = false;
   if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
   PERF.test = { t0: performance.now(), iv: [], ivm: [], fr: [], st: [], hd: [], hw: [], pt: [0, 0, 0], tl: [], pa: [], started: started, probe: perfProbe(), gt: window.KTStage3D && KTStage3D.gpu ? KTStage3D.gpu(true) : false };
-  PERF.lastTs = 0; toast('Leistungstest läuft, etwa eine Minute. Bitte nichts antippen. In der zweiten Hälfte wechselt das Bild kurz, das gehört zum Test.');
+  try { navigator.getBattery && navigator.getBattery().then(function (b) { if (PERF.test) PERF.test.bat = Math.round(b.level * 100) + ' %' + (b.charging ? ', lädt' : ''); }); } catch (e) {}
+  try {   /* Paket B Teil 2: lange Bilder (über 50 ms) samt verursachendem Skript, auch rückwirkend seit dem Start der App */
+    var LF = PERF.test.loaf = [], lfAdd = PERF.test.lfAdd = function (es) { es.forEach(function (e) { if (LF.length < 600) LF.push({ t: e.startTime, d: e.duration, s: (e.scripts || []).map(function (x) { return [(x.sourceURL || '').split('/').pop().split('?')[0] + (x.sourceFunctionName ? ' ' + x.sourceFunctionName : '') + (x.invoker ? ' (' + String(x.invoker).slice(0, 40) + ')' : ''), x.duration]; }) }); }); }, po = new PerformanceObserver(function (l) { lfAdd(l.getEntries()); });
+    po.observe({ type: 'long-animation-frame', buffered: true }); PERF.test.po = po;
+  } catch (e) { PERF.test.loaf = null; }
+  PERF.lastTs = 0; toast('Leistungstest läuft, knapp zwei Minuten. Bitte nichts antippen. In der zweiten Hälfte wechselt und steht das Bild kurz, das gehört zum Test.');
 }
 /* Paket B 12.12.: Grafikprobe nach den 30 Sekunden. Je 4 Sekunden wird ein Teil abgeschaltet, damit man auf dem Handy sieht, was die Zeit kostet:
    Grafikchip (Leuchten, Auflösung, Hintergrund, ganze Bühne) oder das Zusammensetzen der Seite (Hand-Ebene, Glasknöpfe). Danach ist alles wie vorher. */
 var GP_SEG = [
   ['Normal', function () {}, function () {}],
-  ['ohne Leuchten', function () { GP_SEG.b = S.set.bloom; S.set.bloom = false; }, function () { S.set.bloom = GP_SEG.b; }],
-  ['Bühne mit halber Pixelzahl', function () { KTStage3D.probe({ pr: 0.7071 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
+  /* Paket B Teil 2 (Marvins Test 6.5.9: auch ohne Bühne nur 36 bis 46 Bilder/s): Grundlinie, was das Handy ohne jede Zeichenarbeit schafft */
+  ['Leere Seite (nichts gezeichnet, Video läuft)', function (G) { G.fl.skip = true; }, function (G) { G.fl.skip = false; }],
+  ['Leere Seite, Video angehalten', function (G) { gpVid(G, true); G.fl.skip = true; }, function (G) { G.fl.skip = false; gpVid(G, false); }],
+  ['Video angehalten, alles gezeichnet', function (G) { gpVid(G, true); }, function (G) { gpVid(G, false); }],
+  ['ohne Hände (nicht gerechnet)', function (G) { G.fl.noH = true; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }, function (G) { G.fl.noH = false; }],
+  ['fest 60 Bilder/s (jeden zweiten Takt auslassen, wenn der Bildschirm schneller taktet)', function (G) { G.fl.c60 = true; G.ld = 0; }, function (G) { G.fl.c60 = false; }],
+  /* Paket B Teil 3 (Marvins Test ohne Energiesparen: Startseite 120 Bilder/s, Spiel 31 bis 40, Rechenzeit 5 ms): das Zusammensetzen der Seite.
+     Im Spiel liegen 9 Glasknöpfe mit Unschärfe und eine weiche Maske über der ganzen Bühne; jede braucht pro Bild einen eigenen Zwischenschritt im Grafikchip. */
+  ['Glasknöpfe ohne Unschärfe', function () { gpCls('kt-noglass', true); }, function () { gpCls('kt-noglass', false); }],
+  ['Bühnenrand ohne weiche Maske', function () { gpCls('kt-nomask', true); }, function () { gpCls('kt-nomask', false); }],
+  ['Glas und Maske beide aus', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); }, function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); }],
+  ['Bühne mit 1,5 Pixeln je Punkt (statt 2)', function () { KTStage3D.probe({ pr: 0.75 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
+  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, false); }, function () { gpHL(null, false); }],
+  ['Hand-Ebene nur unten bei den Händen', function () { gpHL(null, true); }, function () { gpHL(null, false); }],
   ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
-  ['ohne Hand-Ebene (nur ausgeblendet)', function () { cv.style.visibility = 'hidden'; }, function () { cv.style.visibility = ''; }],
-  ['ohne Glasknöpfe', function () { document.documentElement.classList.add('kt-noglass'); }, function () { document.documentElement.classList.remove('kt-noglass'); }],
-  ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }]
+  ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2 und nur unten)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
+    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, false); }],
+  ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }],
+  ['Normal (nochmal am Ende, zeigt ob das Handy warm wird)', function () {}, function () {}]
 ];
+function gpCls(c, on) { document.documentElement.classList.toggle(c, on); }
+/* Hand-Ebene umstellen: weniger Pixel je Punkt und/oder nur der untere Teil der Bühne, wo die Hände sind (ab 40 % der Höhe) */
+function gpHL(pr, band) {
+  var h = cv.parentNode.clientHeight || 0;
+  HL.pr = pr; HL.y = band ? Math.round(h * 0.4) : 0;
+  cv.style.top = HL.y ? HL.y + 'px' : ''; cv.style.height = HL.y ? (h - HL.y) + 'px' : '';
+  dirty();
+}
+/* Video für einen Abschnitt anhalten, die Zeit läuft dann von der App weiter (wie in der Demo); danach an derselben Stelle weiter */
+function gpVid(G, on) {
+  if (on) { G.vt0 = T(); G.vts = performance.now(); G.fl.vid = true; if (!v.paused) { v.pause(); G.vp = true; } return; }
+  G.fl.vid = false; TOV = null;
+  if (G.vp) { G.vp = false; try { v.currentTime = Math.max(0, G.vt0 + (performance.now() - G.vts) / 1000 - S.set.sync / 1000); } catch (e) {} v.play().catch(function () {}); }
+}
+/* Bildabstände in Klassen: Bildschirmtakt 120 Hz (8,3 ms), 60 Hz (16,7), ein Takt zu spät bei 120 Hz (25), ein Bild ausgelassen bei 60 Hz (33), mehr */
+function ivHist(iv) {
+  if (!iv.length) return '-';
+  var B = [0, 0, 0, 0, 0, 0], L = [12, 18.5, 21, 29, 38];
+  iv.forEach(function (d) { var k = 0; while (k < L.length && d >= L[k]) k++; B[k]++; });
+  return ['8', '17', '20', '25', '33', 'länger'].map(function (n, i) { return n + ':' + Math.round(100 * B[i] / iv.length); }).join(' ') + ' %';
+}
 function gpStep(ts, T0) {
   var G = T0.gp;
   if (!G) {
     if (!window.KTStage3D || !KTStage3D.probe || !ST3.on) return false;   /* ohne neue Bühne keine Grafikprobe */
-    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], g0: KTStage3D.gpuRead() };
-    GP_SEG[0][1](); return true;
+    G = T0.gp = { i: 0, t: ts, cur: [], curF: [], res: [], fl: {}, g0: KTStage3D.gpuRead() };
+    GP_SEG[0][1](G); return true;
   }
   if (ts - G.t < 4000) return true;
   var gr = KTStage3D.gpuRead();
   G.res.push({ n: GP_SEG[G.i][0], iv: G.cur, f: G.curF, gb: gr.b, gm: gr.m });
-  GP_SEG[G.i][2]();
+  GP_SEG[G.i][2](G);
   G.i++; G.cur = []; G.curF = []; G.t = ts;
   if (G.i >= GP_SEG.length) return false;
-  GP_SEG[G.i][1](); dirty(); return true;
+  GP_SEG[G.i][1](G); dirty(); return true;
 }
 function perfTestTick(ts) {
   var T0 = PERF.test;
@@ -2720,10 +2761,11 @@ function perfTestTick(ts) {
   if (!T0.g30) T0.g30 = window.KTStage3D && KTStage3D.gpuRead ? KTStage3D.gpuRead() : { b: [], m: [] };
   if (gpStep(ts, T0)) return;
   if (window.KTStage3D && KTStage3D.gpu) KTStage3D.gpu(false);
+  try { if (T0.po) { T0.lfAdd(T0.po.takeRecords()); T0.po.disconnect(); } } catch (e) {}
   PERF.test = null; if (T0.started) v.pause();
   var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
   var lines = [
-    'Klavier Trainer ' + VERSION + ', Leistungstest 30 s',
+    'Klavier Trainer ' + VERSION + (/fidg0\.github\.io$/i.test(location.hostname) ? '' : ' (Testfassung, ' + location.hostname + ')') + ', Leistungstest 30 s',
     'Gerät: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160),
     'Bildschirm: ' + innerWidth + ' x ' + innerHeight + ' bei Pixeldichte ' + (devicePixelRatio || 1).toFixed(2),
     'Thema: ' + THM.key + ', Effekte ' + (S.set.fx ? 'an' : 'aus') + ', Hände ' + (S.set.hands ? 'an' : 'aus') + ', ' + (S.demo ? 'Demo' : S.notes.length + ' Töne'),
@@ -2743,9 +2785,18 @@ function perfTestTick(ts) {
     })(),
     (function () {   /* Paket A 12.12.: Ladebildschirm und Menüs, gemessen beim normalen Benutzen vor dem Test */
       var f = function (a) { if (!a || a.length < 10) return null; var m = mean(a), dr = a.filter(function (d) { return d > 20; }).length; return (1000 / m).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * dr / a.length).toFixed(1) + ' %, längste Pause ' + Math.round(pct(a, 1)) + ' ms'; };
-      var si = window.KTStartIv, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '')];
+      var si = window.KTStartIv, ws = si && si.wst, o = ['Ladebildschirm: ' + ((si && f(si.iv.slice(1))) || 'nicht gemessen') + (si && si.fx ? ', Lichteffekte ' + si.fx : '') + (ws && ws.n > 10 ? ' (dort selbst ' + (1000 * ws.n / ws.s).toFixed(1) + ' Bilder/s, Ruckler ' + (100 * ws.j / ws.n).toFixed(1) + ' %, längste Pause ' + Math.round(ws.mx) + ' ms)' : '') + (si && si.end ? ', Dauer ' + (si.end / 1000).toFixed(1) + ' s' : '')];   /* Paket B Teil 2: dazu die Bildrate der Lichteffekte auf ihrem eigenen Rechenstrang und wie lange der Ladebildschirm stand */
       ['Startseite', 'Lieder', 'Fortschritt', 'Einstellungen', 'Einführung'].forEach(function (k) { var r = f(UIP.d[k]); if (r) o.push(k + ': ' + r); });
       return o.join('\n');
+    })(),
+    'Abstände im Test (ms:Anteil): ' + ivHist(iv),
+    'Video: ' + (v.videoWidth ? v.videoWidth + ' x ' + v.videoHeight : 'keins') + (function () { try { var q = v.getVideoPlaybackQuality(); return q ? ', ' + q.totalVideoFrames + ' Bilder dekodiert, ' + q.droppedVideoFrames + ' verworfen' : ''; } catch (e) { return ''; } })() + '; Prozessorkerne ' + (navigator.hardwareConcurrency || '?') + (navigator.deviceMemory ? ', Speicher ' + navigator.deviceMemory + ' GB' : '') + (T0.bat ? '; Akku ' + T0.bat : '') + ' (Energiesparmodus kann die Seite nicht auslesen)',
+    (function () {   /* lange Bilder der Seite (über 50 ms) mit dem Skript, das sie verursacht hat */
+      var L = T0.loaf; if (!L) return 'Lange Bilder: vom Gerät nicht gemeldet';
+      var f = function (a) { if (!a.length) return 'keine'; var by = {}; a.forEach(function (e) { (e.s.length ? e.s : [['(Seite: Stil, Layout, Malen)', e.d]]).forEach(function (x) { by[x[0]] = (by[x[0]] || 0) + x[1]; }); });
+        return a.length + ', längstes ' + Math.round(Math.max.apply(null, a.map(function (e) { return e.d; }))) + ' ms; meiste Zeit: ' + Object.keys(by).sort(function (x, y) { return by[y] - by[x]; }).slice(0, 3).map(function (k) { return k + ' ' + Math.round(by[k]) + ' ms'; }).join(', '); };
+      var sp = window.KTStartIv && KTStartIv.end ? KTStartIv.end : 0;
+      return 'Lange Bilder über 50 ms im Ladebildschirm: ' + f(L.filter(function (e) { return sp && e.t < sp; })) + '\nLange Bilder über 50 ms im Test: ' + f(L.filter(function (e) { return e.t >= T0.t0; }));
     })(),
     'Zeitleiste je Bild: ' + mean(T0.tl).toFixed(2) + ' ms, Seitenaufbau nach dem Zeichnen (Stil, Malen, Übergabe): Mittel ' + mean(T0.pa).toFixed(2) + ' ms, 95 % unter ' + pct(T0.pa, 0.95).toFixed(2) + ' ms',
     (function () {   /* Paket B: Grafikchip-Zeit je Bild, gemessen vom Grafikchip selbst */
@@ -2756,10 +2807,13 @@ function perfTestTick(ts) {
     })(),
     (function () {
       var G = T0.gp; if (!G || !G.res.length) return 'Grafikprobe: nicht gelaufen (nur mit der neuen Bühne)';
-      return 'Grafikprobe (je 4 s, ein Teil aus):\n' + G.res.map(function (r) {
+      return 'Grafikprobe (je 4 s, ein Teil anders):\n' + G.res.map(function (r) {
         var iv = r.iv, m = mean(iv), dr = iv.filter(function (d) { return d > 20; }).length;
-        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '');
-      }).join('\n');
+        return '  ' + r.n + ': ' + (m ? (1000 / m).toFixed(1) : '-') + ' Bilder/s, schlechteste 5 % ' + (iv.length ? (1000 / pct(iv, 0.95)).toFixed(1) : '-') + ', Ruckler ' + (iv.length ? (100 * dr / iv.length).toFixed(1) : '0') + ' %, Rechenzeit ' + mean(r.f).toFixed(1) + ' ms' + (r.gm.length ? ', Grafikchip ' + (mean(r.gb) + mean(r.gm)).toFixed(1) + ' ms' : '') + '\n      Abstände (ms:Anteil) ' + ivHist(iv);
+      }).join('\n') + (function () {   /* Takt des Bildschirms aus der leeren Seite: kürzeste übliche Abstände */
+        var e = G.res[1] && G.res[1].iv.length > 20 ? G.res[1].iv : null; if (!e) return '';
+        var q = pct(e, 0.1); return '\nBildschirmtakt gemessen (leere Seite, kurze Abstände): ' + q.toFixed(1) + ' ms, also etwa ' + Math.round(1000 / q) + ' Hz';
+      })();
     })(),
     'Handbilder nebenher: ' + (T0.hw.length ? (T0.hw.length / 30).toFixed(1) + ' je Sekunde, je Handbild ' + mean(T0.hw).toFixed(1) + ' ms, 95 % unter ' + pct(T0.hw, 0.95).toFixed(1) + ' ms' : 'keine')
   ];
@@ -2810,7 +2864,10 @@ function tick(ts) {
   var cov = !PERF.test && stageCovered();
   if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
   if (cov) { uiIv(ts); if (!stageCov) { stageCov = true; PERF.lastTs = 0; } }
-  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; frame(dt); if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } else PERF.lastTs = 0; }
+  else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; var GF = PERF.test && PERF.test.gp ? PERF.test.gp.fl : null;
+    if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */
+    else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
+    frame(dt); if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
@@ -4147,7 +4204,7 @@ netCheck();
 })();
 window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty };
-window.__kt = { hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
+window.__kt = { gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; } };
 })();
 
 /* Regler zeigen ihren Füllstand (für die leuchtende Spur in den Einstellungen) */

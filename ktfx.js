@@ -247,7 +247,7 @@
       if (!off && G.OffscreenCanvas && G.Worker && HTMLCanvasElement.prototype.transferControlToOffscreen) {
         W0 = new Worker('ktfxw.js');
         W0.onerror = function () { KTFX.err = 'Rechenstrang Fehler'; };
-        W0.onmessage = function (e) { if (e.data && e.data.err) KTFX.err = e.data.err; };
+        W0.onmessage = function (e) { if (e.data && e.data.err) KTFX.err = e.data.err; if (e.data && e.data.st) KTFX.st = e.data.st; };   /* Paket B Teil 2: Bildabstände des Rechenstrangs */
       }
     } catch (e) { W0 = false; }
     return W0;

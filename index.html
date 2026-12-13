@@ -1813,6 +1813,7 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 .bsp-card .gh{display:block;margin:12px auto 0;font:500 14.5px var(--sans);color:#C4BEC8;background:none;border:0;padding:6px 10px}
 @media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
 @media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
+html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!important}   /* Paket B Teil 3: nur für die Grafikprobe im Leistungstest */
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 </head>
@@ -1933,7 +1934,7 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
   function exit(opt) {
     if (loader) loader.stop();
     var mk = d.getElementById('spmark'), wd = sp.querySelector('.sp-word'), tm = opt.markTo && opt.markTo(), tw = opt.wordTo && opt.wordTo();
-    function finish() { if (!sp.parentNode) return; if (FX) FX.stop(); sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
+    function finish() { if (!sp.parentNode) return; if (FX) FX.stop(); SIV.end = performance.now(); SIV.wst = window.KTFX && KTFX.st ? JSON.parse(JSON.stringify(KTFX.st)) : null; sp.parentNode.removeChild(sp); window.removeEventListener('pointerdown', finish, true); if (opt.after) opt.after(); }
     if (RM || !tm || !mk.getBoundingClientRect().width) { d.body.classList.remove('ui-cover'); sp.style.transition = 'opacity .2s'; sp.style.opacity = '0'; sp.style.pointerEvents = 'none'; if (opt.before) opt.before(); setTimeout(finish, RM ? 0 : 220); return; }
     d.body.classList.remove('ui-cover');
     var a = mk.getBoundingClientRect(), b = tm.getBoundingClientRect();
