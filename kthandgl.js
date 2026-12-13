@@ -162,11 +162,11 @@ var FS = [
 '  float rimB=exp(-e/(uRim*0.5));',
 '  vec3 rimC = uRimOn>.5?sc3(cRim):sc3(cLight);',
 '  float rimS=(uSty.y>.5&&uRimOn>.5)?smoothstep(0.35,0.9,side):smoothstep(0.,0.7,side); float rimB2=(uSty.y>.5&&uRimOn>.5)?exp(-e/(uRim*0.32)):rimB;',
-'  if(uSty2.z>.5&&uRimOn>.5) rimC=mix(rimC,sc3(cLight),uSty4.x>.5?0.2:(uSty3.z>.5?0.35:(uSty2.w>.5?0.75:0.45)));',
+'  if(uSty2.z>.5&&uRimOn>.5) rimC=mix(rimC,sc3(cLight),uSty4.y>.5?0.:uSty4.x>.5?0.2:(uSty3.z>.5?0.35:(uSty2.w>.5?0.75:0.45)));',
 '  col=mix(col,mix(rimC,sc3(cHi),0.3),(uRimOn>.5?(uSty4.x>.5?0.8:(uSty2.z>.5?(uSty2.w>.5?0.4:0.55):0.85)):0.35)*rimB2*rimS);',
 '  col=mix(col,sc3(cDkc)*0.85,0.5*exp(-e/(uRim*0.75))*smoothstep(0.,0.8,-side));',
 '  float lsd=(uSty.y>.5&&uRimOn>.5)?smoothstep(0.3,0.85,side):smoothstep(0.05,0.5,side);',
-'  vec3 escC=(uSty2.w>.5&&uRimOn>.5)?mix(sc3(cEsc),sc3(cLight),0.6):sc3(cEsc);',
+'  vec3 escC=(uSty2.w>.5&&uRimOn>.5&&uSty4.y<.5)?mix(sc3(cEsc),sc3(cLight),0.6):sc3(cEsc);',
 '  col=mix(col,escC,(uSty2.z>.5&&uRimOn>.5?0.45:0.8)*smoothstep(uPt*2.8,uPt*1.6,e)*lsd);',
 '  col=mix(col,mix(sc3(cEsc),sc3(cCol),uRimOn>.5?0.15:0.4),0.7*smoothstep(uPt*1.3,uPt*0.5,e)*lsd);',   /* Prüfrunde 7: Saum als Verlauf, außen satter (Spielhand 10x #E98B39 > #FEBF68 > #FED393) */
 '  col=mix(col,mix(sc3(cEsc),sc3(cCol),0.35),(uSty2.w>.5||(uSty.y>.5&&uRimOn>.5)?0.:0.5)*smoothstep(uPt*1.9,uPt*1.,e)*smoothstep(0.05,0.5,-side));',   /* Prüfrunde 5: schmaler, satterer Saum auch auf der Schattenseite (Spielhand 10x) */   /* Lichtsaum 2 pt (Spezifikation 8.1, Prüfrunde 2) */
@@ -219,7 +219,7 @@ var G = null;
    6 Zusatzverkürzung gedrückt, 7 Konturbreite, 8 Daumenlänge, 9 Außenschein bei kalter Kante, 10 Hautkörnung, 11 Tastenlicht an der Kuppe, 12 ruhigere kalte Kante,
    13 Fingerbreite, 14 Größe des Tastenlichts, 15 Fixes Runde 3 (kein dunkler Hof, kalte Tönung als Licht), 16 Knöchel und Sehnen, 17 gemalter Querverlauf,
    18 Fixes Runde 4 (Daumen-Anschlag, weiche Falten, ruhige Nägel), 19 Fingertönung. Mit KTHandGL.sty([...]) ohne Neuladen umschaltbar (Vergleichsbilder). */
-var STY = [1, 1, 1, 0, 0.05, 1, 0.35, 0.9, 1, 0.3, 0, 1, 1, 1.12, 0.8, 1, 1, 1, 1, 0.3, 1];
+var STY = [1, 1, 1, 0, 0.05, 1, 0.35, 0.9, 1, 0.3, 0, 1, 1, 1.12, 0.8, 1, 0.5, 1, 1, 0.3, 1, 1];
 function sh(gl, t, s) { var x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
 function init() {
   if (G) return G.ok ? G : null;
@@ -313,7 +313,8 @@ function render(q) {
   var TT = new Float32Array(20); (q.tint || []).slice(0, 5).forEach(function (t, k) { var tx = t[0], ty = t[1], b = TB[k];
     if (STY[11] && b >= 0) { var nb = cnt[b], o1 = (b * MAXN + nb - 1) * 4, o0 = (b * MAXN + nb - 2) * 4, ax = N[o1] - N[o0], ay = N[o1 + 1] - N[o0 + 1], al = Math.hypot(ax, ay) || 1; var tk = STY[15] ? -0.2 : 0.7; tx = N[o1] - ax / al * N[o1 + 2] * tk; ty = N[o1 + 1] - ay / al * N[o1 + 2] * tk; }   /* 13.12.: Tastenlicht an der gezeichneten Kuppe, nicht mitten im Finger */
     TT[k * 4] = tx; TT[k * 4 + 1] = ty; TT[k * 4 + 2] = t[2] * (b >= 0 ? (STY[14] || 1) : 1); TT[k * 4 + 3] = t[3]; });
-  gl.uniform4fv(U.uTint, TT); gl.uniform1fv(U.uPr, PR); gl.uniform4f(U.uSty, STY[0], STY[1], STY[2], STY[3]); gl.uniform4f(U.uSty2, STY[9], STY[10], STY[12] || 0, STY[15] || 0); gl.uniform4f(U.uSty3, STY[16] || 0, STY[17] || 0, STY[18] || 0, STY[19] || 0); gl.uniform4f(U.uSty4, STY[20] || 0, 0, 0, 0);
+  gl.uniform4fv(U.uTint, TT); gl.uniform1fv(U.uPr, PR); var kl = STY[21] && P.rim;   /* Kristall-Kante (kalte Handfarbe) genau wie live: Prüfer wollten sie in jeder Abschlussrunde zurück */
+  gl.uniform4f(U.uSty, STY[0], kl ? 0 : STY[1], STY[2], STY[3]); gl.uniform4f(U.uSty2, kl ? 1 : STY[9], STY[10], kl ? 0 : (STY[12] || 0), STY[15] || 0); gl.uniform4f(U.uSty3, STY[16] || 0, STY[17] || 0, STY[18] || 0, STY[19] || 0); gl.uniform4f(U.uSty4, STY[20] || 0, kl ? 1 : 0, 0, 0);
   c3(gl, U, 'cKn', P.knuckle); c3(gl, U, 'cBase', P.base); c3(gl, U, 'cWr', P.wrist); c3(gl, U, 'cWr2', P.wrist2); c3(gl, U, 'cLight', P.light); c3(gl, U, 'cShade', P.shade);
   c3(gl, U, 'cFing', P.finger); c3(gl, U, 'cTip', P.tip); c3(gl, U, 'cLine', P.line); c3(gl, U, 'cDk', pr.dk); c3(gl, U, 'cDkc', pr.dkc); c3(gl, U, 'cHi', pr.hi); c3(gl, U, 'cEsc', pr.esc);
   c3(gl, U, 'cRim', P.rim || P.light); c3(gl, U, 'cArm', P.armFill); c3(gl, U, 'cCol', O.col);
