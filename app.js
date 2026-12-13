@@ -7,45 +7,7 @@ if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …
 var RMON = false;
 var $ = function (id) { return document.getElementById(id); };
 /* Paket B Teil 3: Hand-Ebene für die Grafikprobe, pr = Pixel je Punkt (null = wie das Gerät), y = Ebene beginnt erst so weit unten (CSS-Pixel). Normal null und 0. */
-var HL = { pr: null, y: 0, force: null };
-/* 13.12. (Handytest 6.6.1): die Hand-Ebene beginnt auf der neuen Bühne immer erst bei 40 % der Höhe. Darüber zeichnet sie nichts
-   (Hände, Funken und Hinweise liegen ab der Trefferlinie, gemessen höchstens ab 50 %), aber die ganze Fläche musste die Seite jedes Bild
-   neu zusammensetzen. Auf dem S24: Grafikprobe 54 bis 64 Bilder/s normal, 118,7 nur unten. Volle Pixeldichte bleibt, die Hände bleiben scharf. */
-function hlBand() {
-  var F = HL.force, want = 0, h = cv.parentNode.clientHeight || 0;
-  if (F) { want = F.band ? 0.4 : 0; HL.pr = F.pr; }
-  else {
-    HL.pr = null;
-    /* nicht beim Üben einer Hand mit „Andere Hand schwach zeigen“: diese Noten zeichnet die 2D-Ebene bis ganz oben (Prüfer 13.12.) */
-    if (S.set.stage3d && !ST3.fail && window.KTStage3D && ST3.ok && !document.body.classList.contains('recfull') && !(S.set.ghost && S.focus !== 'B')) {
-      /* Hochformat 40 %, sonst 25 % (Querformat: Fingerspitzen reichten bis 32 %). Dazu Abstand nach der letzten Lage der Tasten (gemessen: Hände reichen höchstens 1,3 Tastenbreiten über die Tasten),
-         in 5-%-Stufen, damit die Ebene beim Zoomen nicht ständig neu angelegt wird. */
-      var base = h > (cv.parentNode.clientWidth || 1) * 1.15 ? 0.4 : 0.25;
-      want = ST3.kt && ST3.kw ? Math.max(0, Math.min(base, Math.floor((ST3.kt - 2 * ST3.kw - 12) / h * 20) / 20)) : base;
-    }
-  }
-  var y = want && h > 0 ? Math.round(h * want) : 0;
-  if (y) {   /* Ebene auf ganzen Geräte-Pixeln beginnen lassen, sonst wird die Hand beim Zusammensetzen minimal weich (Querformat-Vergleich 13.12.) */
-    var dp = Math.min(window.devicePixelRatio || 1, HL.pr || 3), bst = y, bd = 1;
-    for (var yy = y; yy >= Math.max(0, y - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; bst = yy; } if (fr < 0.02) break; }
-    y = bst;
-  }
-  if (y !== HL.y || (y && HL.h !== h)) { HL.y = y; HL.h = h; cv.style.top = y ? y + 'px' : ''; cv.style.height = y ? (h - y) + 'px' : ''; }
-  if (!y && FUGE.el && FUGE.k) { FUGE.el.style.display = 'none'; FUGE.k = ''; }
-}
-/* Trennfuge der geteilten Tastatur oberhalb der Hand-Ebene: ein schmales Element statt Pixel, die Seite schiebt es nur */
-var FUGE = { el: null, k: '' };
-function fugeTop(gx, GAP, ga, uiC, H, keyTop) {
-  if (!HL.y) return;
-  if (!FUGE.el) { FUGE.el = document.createElement('div'); FUGE.el.id = 'fuge'; FUGE.el.setAttribute('aria-hidden', 'true'); FUGE.el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:none;background:rgba(8,7,14,.92)'; FUGE.ln = document.createElement('i'); FUGE.ln.style.cssText = 'position:absolute;left:0;top:0;width:1.2px;height:100%'; FUGE.el.appendChild(FUGE.ln); cv.parentNode.insertBefore(FUGE.el, cv); }
-  var f = HL.y / H, k0 = Math.max(0.26, keyTop / H), ae = f <= 0.25 ? 0.55 * f / 0.25 : 0.55 + 0.35 * Math.min(1, (f - 0.25) / (k0 - 0.25));
-  var c = uiC.join(','), key = Math.round(gx * 2) + '|' + Math.round(GAP * 4) + '|' + Math.round(ga * 50) + '|' + c + '|' + HL.y + '|' + Math.round(ae * 50);
-  if (key === FUGE.k) return; FUGE.k = key;
-  var mid = (GAP / 2 - 0.6).toFixed(1), stp = (0.25 * H / HL.y * 100).toFixed(1);
-  FUGE.el.style.display = 'block'; FUGE.el.style.transform = 'translateX(' + gx.toFixed(1) + 'px)'; FUGE.el.style.width = GAP.toFixed(1) + 'px'; FUGE.el.style.height = HL.y + 'px'; FUGE.el.style.opacity = ga.toFixed(2);
-  FUGE.ln.style.transform = 'translateX(' + mid + 'px)';   /* Verschiebung statt Hintergrundlage: die Seite rundet sonst auf ganze Pixel */
-  FUGE.ln.style.background = 'linear-gradient(to bottom,rgba(' + c + ',0) 0%,rgba(' + c + ',.55) ' + stp + '%,rgba(' + c + ',' + ae.toFixed(2) + ') 100%)';
-}
+var HL = { pr: null, y: 0 };
 var v = $('v'), cv = $('stage'), cx = cv.getContext('2d'), tl = $('tl'), tcx = tl.getContext('2d');
 var hl = document.createElement('canvas'), hcx = hl.getContext('2d');
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -1180,7 +1142,7 @@ function emit(x, y, kw, hk, p, ns) {
 
 function frame(dt) {
   var _p0 = performance.now();
-  themeStep(); hlBand();
+  themeStep();
   var d = sizeCanvas(cv, HL.pr), W = d.w, H = d.h + HL.y, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
@@ -1215,7 +1177,6 @@ function frame(dt) {
   var G3 = S.set.stage3d && !document.body.classList.contains('recfull') && st3Ready();
   ST3.on = !!G3; ST3.cx = CX; ST3.kt = keyTop; ST3.kw = kw;
   if (G3) { KTStage3D.begin(); st3Level(dt); } else st3Hide();
-  if (!G3 && HL.y && !HL.force) { HL.y = 0; cv.style.top = ''; cv.style.height = ''; dirty(); }   /* Bühne fiel eben aus: ab dem nächsten Bild volle Höhe */
 
   /* Hintergrund */
   if (!G3) {
@@ -1591,7 +1552,7 @@ function frame(dt) {
   if (GAP > 0.5) {
     /* RESONANCE: schmale Fuge mit leisem Lichtschein in der Themenfarbe statt breitem dunklem Balken */
     var gx = vis.a.w * kw, gm = gx + GAP / 2, ga = clamp(GAP / 6, 0, 1), uiC = THM.ui || [164, 120, 255]; cx.save(); cx.globalAlpha = ga;
-    cx.fillStyle = 'rgba(8,7,14,.92)'; cx.fillRect(gx, 0, GAP, H); fugeTop(gx, GAP, ga, uiC, H, keyTop);
+    cx.fillStyle = 'rgba(8,7,14,.92)'; cx.fillRect(gx, 0, GAP, H);
     var sg = cx.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, rgba(uiC, 0)); sg.addColorStop(0.25, rgba(uiC, 0.55)); sg.addColorStop(keyTop / H, rgba(uiC, 0.9)); sg.addColorStop(1, rgba(uiC, 0.2));
     cx.fillStyle = sg; cx.fillRect(gm - 0.6, 0, 1.2, H);
     cx.globalCompositeOperation = 'lighter'; var gl2 = cx.createRadialGradient(gm, keyTop, 0, gm, keyTop, kw * 1.4); gl2.addColorStop(0, rgba(uiC, 0.35)); gl2.addColorStop(1, rgba(uiC, 0)); cx.fillStyle = gl2; cx.fillRect(gm - kw * 1.4, keyTop - kw * 1.4, kw * 2.8, kw * 2.8); cx.globalCompositeOperation = 'source-over';
@@ -1599,7 +1560,6 @@ function frame(dt) {
     if (skip >= 2 && keyTop > 60) { cx.font = '600 10px Outfit, sans-serif'; var tx0 = skip + ' Tasten', tw0 = cx.measureText(tx0).width + 12; cx.fillStyle = 'rgba(20,17,33,.85)'; rrect(cx, gm - tw0 / 2, keyTop - 26, tw0, 16, 8); cx.fill(); cx.strokeStyle = rgba(uiC, 0.6); cx.lineWidth = 1; cx.stroke(); cx.fillStyle = 'rgba(245,240,232,.9)'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tx0, gm, keyTop - 18); }
     cx.restore();
   }
-  if (GAP <= 0.5 && FUGE.k) { FUGE.el.style.display = 'none'; FUGE.k = ''; }
   drawFeedback(X, Wd, keyTop, keyH);
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
@@ -1635,8 +1595,7 @@ function heroSnap(G3, keyTop, keyBot, t) {
     var o = document.createElement('canvas'); o.width = 720; o.height = Math.round(720 * (y1 - y0) / wC);
     var g = o.getContext('2d'), sa = a.width / wC, sb = cv.width / Math.max(1, cv.clientWidth);
     g.drawImage(a, 0, y0 * sa, wC * sa, (y1 - y0) * sa, 0, 0, o.width, o.height);
-    var yb = Math.max(y0, HL.y);   /* die Hand-Ebene beginnt erst bei HL.y */
-    if (y1 > yb) g.drawImage(cv, 0, (yb - HL.y) * sb, wC * sb, (y1 - yb) * sb, 0, (yb - y0) / (y1 - y0) * o.height, o.width, (y1 - yb) / (y1 - y0) * o.height);
+    g.drawImage(cv, 0, y0 * sb, wC * sb, (y1 - y0) * sb, 0, 0, o.width, o.height);
     /* 6.5.2: das Bild wird im Hintergrund verpackt (vorher stand das Spiel dafür einmal je Lied und Thema kurz still, am Rechner etwa 240 ms) */
     var sid = S.songId, tk = THM.key, keep = function (u) { try { localStorage.setItem('kt:hero:' + sid, u); localStorage.setItem('kt:heroT:' + sid, tk); } catch (e) {} };
     if (o.toBlob && typeof FileReader !== 'undefined') o.toBlob(function (bl) { if (!bl) return; var fr = new FileReader(); fr.onload = function () { keep(fr.result); }; fr.readAsDataURL(bl); }, 'image/jpeg', 0.8);
@@ -2814,19 +2773,21 @@ var GP_SEG = [
   ['Bühnenrand ohne weiche Maske', function () { gpCls('kt-nomask', true); }, function () { gpCls('kt-nomask', false); }],
   ['Glas und Maske beide aus', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); }, function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); }],
   ['Bühne mit 1,5 Pixeln je Punkt (statt 2)', function () { KTStage3D.probe({ pr: 0.75 }); }, function () { KTStage3D.probe({ pr: 1 }); }],
-  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, true); }, function () { gpHL(null, null); }],
-  ['Hand-Ebene über die ganze Höhe (wie bis 6.6.1)', function () { gpHL(null, false); }, function () { gpHL(null, null); }],
+  ['Hand-Ebene mit 2 Pixeln je Punkt (statt ' + Math.min(window.devicePixelRatio || 1, 3).toFixed(1).replace('.', ',') + ')', function () { gpHL(2, false); }, function () { gpHL(null, false); }],
+  ['Hand-Ebene nur unten bei den Händen', function () { gpHL(null, true); }, function () { gpHL(null, false); }],
   ['ohne Bühnenbild-Hintergrund', function () { KTStage3D.probe({ bg: false }); }, function () { KTStage3D.probe({ bg: true }); }],
-  ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
-    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, null); }],
+  ['alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2 und nur unten)', function () { gpCls('kt-noglass', true); gpCls('kt-nomask', true); KTStage3D.probe({ pr: 0.75 }); gpHL(2, true); },
+    function () { gpCls('kt-noglass', false); gpCls('kt-nomask', false); KTStage3D.probe({ pr: 1 }); gpHL(null, false); }],
   ['Bühne zeichnet gar nicht', function () { KTStage3D.probe({ skip: true }); }, function () { KTStage3D.probe({ skip: false }); }],
   ['Normal (nochmal am Ende, zeigt ob das Handy warm wird)', function () {}, function () {}]
 ];
 function gpCls(c, on) { document.documentElement.classList.toggle(c, on); }
 /* Hand-Ebene umstellen: weniger Pixel je Punkt und/oder nur der untere Teil der Bühne, wo die Hände sind (ab 40 % der Höhe) */
 function gpHL(pr, band) {
-  HL.force = band === null ? null : { pr: pr, band: band };   /* null: wieder wie normal (seit 13.12. nur unten) */
-  hlBand(); dirty();
+  var h = cv.parentNode.clientHeight || 0;
+  HL.pr = pr; HL.y = band ? Math.round(h * 0.4) : 0;
+  cv.style.top = HL.y ? HL.y + 'px' : ''; cv.style.height = HL.y ? (h - HL.y) + 'px' : '';
+  dirty();
 }
 /* Video für einen Abschnitt anhalten, die Zeit läuft dann von der App weiter (wie in der Demo); danach an derselben Stelle weiter */
 function gpVid(G, on) {
