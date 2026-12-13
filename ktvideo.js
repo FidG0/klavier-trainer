@@ -150,7 +150,10 @@
   Extractor.prototype.add = function (t, fr) {
     if (!this.kbVisible(fr)) { this.skipped = (this.skipped || 0) + 1; (this.skipT = this.skipT || []).push(t); return; }
     if (this.tFirst == null) this.tFirst = t; this.tLast = t;
-    var c = this.c, W = c.W, d = fr.data, ks = c.keys, nk = ks.length, rows = c.y1 - c.y0, th = c.th, ww = c.ww;
+    var c = this.c, W = c.W, d = fr.data, ks = c.keys, nk = ks.length, th = c.th, ww = c.ww;
+    /* 13.12.: In den ersten 2 s tiefer lesen. Ein Ton, der beim Videostart schon unter dem Lesebereich hängt, wurde sonst nie gesehen
+       (Test Hochformat: die ersten Töne jedes Videos fehlten). Danach wieder nur bis 66 %, dort stören Funken und Glühen an der Linie nicht. */
+    var rows = (t - this.tFirst < 2 ? Math.round(c.kt * 0.86) : c.y1) - c.y0;
     var lit = new Uint8Array(nk * rows), cxs = new Float32Array(nk * rows), hueR = new Float32Array(nk), hueG = new Float32Array(nk), hueB = new Float32Array(nk), hueN = new Float32Array(nk);
     var minW = ww * 0.42, blkW = ww * 0.86;
     for (var r = 0; r < rows; r++) {
@@ -449,16 +452,21 @@
       this.handMode = 'video';
       return;
     }
-    /* Farben: zwei deutlich verschiedene Farbtöne → zwei Hände */
-    var hs = notes.filter(function (n) { return n.rgb; }).map(function (n) { return hueOf(n.rgb); });
+    /* Farben: zwei deutlich verschiedene Farbtöne → zwei Hände.
+       13.12.: Abstand der beiden Farbgruppen wurde verkehrt herum gespeichert (180 minus Abstand). Dadurch galt ein einfarbiges Video
+       als zweifarbig und die Hände wurden zufällig nach Farbrauschen geteilt (Test einfarbig: 50 bis 74 % richtig). Jetzt zählt der echte
+       Abstand, die Gruppen müssen in sich eng sein, und eine Hand darf auch nur wenige Töne haben (Läufe rechts, wenige Bässe links). */
+    var hs = notes.filter(function (n) { return n.rgb; }).map(function (n) { return hueOf(n.rgb); }).filter(function (h) { return h >= 0; });
     if (hs.length > 20) {
-      var bestSplit = null;
+      var bestSplit = null, minG = Math.max(5, hs.length * 0.05);
       for (var a = 0; a < 360; a += 10) {
         var g1 = [], g2 = [];
         hs.forEach(function (h) { var dd = ((h - a) % 360 + 360) % 360; (dd < 180 ? g1 : g2).push(h); });
-        if (g1.length < hs.length * 0.15 || g2.length < hs.length * 0.15) continue;
-        var m1 = circMean(g1), m2 = circMean(g2), sep = Math.abs(((m1 - m2 + 540) % 360) - 180);
-        if (!bestSplit || sep > bestSplit.sep) bestSplit = { a: a, m1: m1, m2: m2, sep: 180 - sep };
+        if (g1.length < minG || g2.length < minG) continue;
+        var m1 = circMean(g1), m2 = circMean(g2), sep = hueDist(m1, m2);
+        var spread = med(hs.map(function (h) { return Math.min(hueDist(h, m1), hueDist(h, m2)); }));
+        if (spread > sep * 0.25) continue;
+        if (!bestSplit || sep > bestSplit.sep) bestSplit = { a: a, m1: m1, m2: m2, sep: sep };
       }
       if (bestSplit && bestSplit.sep > 35) {
         var p1 = [], p2 = [];
@@ -511,21 +519,64 @@
       }
     }
   }
+  /* 13.12.: Anschläge je Tonhöhe. Für jedes Zeitfenster (512 Proben, 23 ms) und jede der 88 Tasten: wie stark steigt die Energie im Band
+     dieser Taste gegenüber dem Fenster davor. Damit prüft der Abgleich nicht nur „hier ist ein Anschlag“, sondern „hier beginnt
+     genau dieser Ton“. Bei gleichmäßigem Rhythmus (Läufe, Begleitmuster) passt sonst auch ein um einen Ton verschobener Versatz. */
+  function pitchFlux(x, sr) {
+    var N = 2048, hop = 512, nf = Math.max(0, Math.floor((x.length - N) / hop)), win = new Float32Array(N), i, f, k;
+    for (i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    /* Band je Taste: Bins zwischen den Halbtonmitten, unter etwa 60 Hz zu grob, dort Band der Oktave darüber mitnehmen */
+    var lo = new Int16Array(88), hi = new Int16Array(88);
+    for (k = 0; k < 88; k++) { var fm = 440 * Math.pow(2, (k + 21 - 69) / 12); lo[k] = Math.max(1, Math.floor(fm * Math.pow(2, -0.5 / 12) * N / sr)); hi[k] = Math.max(lo[k], Math.min(N / 2 - 1, Math.ceil(fm * Math.pow(2, 0.5 / 12) * N / sr))); }
+    var re = new Float32Array(N), im = new Float32Array(N), prev = new Float32Array(88), cur = new Float32Array(88), out = new Float32Array(nf * 88);
+    for (f = 0; f < nf; f++) {
+      for (i = 0; i < N; i++) { re[i] = x[f * hop + i] * win[i]; im[i] = 0; }
+      fft(re, im);
+      for (k = 0; k < 88; k++) { var m = 0; for (i = lo[k]; i <= hi[k]; i++) { var v = re[i] * re[i] + im[i] * im[i]; if (v > m) m = v; } cur[k] = Math.log(1 + 100 * Math.sqrt(m)); }
+      for (k = 0; k < 88; k++) { var dd = cur[k] - prev[k]; out[f * 88 + k] = dd > 0 ? dd : 0; prev[k] = cur[k]; }
+    }
+    return { F: out, n: nf, fr: sr / hop, t0: N / 2 / sr };
+  }
   /* Zeitversatz der Notenanfänge gegen die Anschläge in der Tonspur: global und abschnittsweise */
   function alignAudio(notes, x, sr) {
     var O = onsetEnv(x, sr), env = O.env, fr = O.fr, ons = [], last = -1;
     notes.forEach(function (n) { if (n.s - last > 0.03) { ons.push(n.s); last = n.s; } });
     if (ons.length < 10) return { d: 0, conf: 0, curve: null };
-    function score(list, d) { var s = 0; for (var i = 0; i < list.length; i++) { var fi = Math.round((list[i] + d - O.t0) * fr); if (fi < 1 || fi >= env.length - 1) continue; s += Math.max(env[fi - 1], env[fi], env[fi + 1]); } return s; }
-    function bestD(list, lo, hi) { var b = null, all = []; for (var d = lo; d <= hi + 1e-9; d += 0.005) { var s = score(list, d); all.push(s); if (!b || s > b.s) b = { d: d, s: s }; } b.conf = b.s / Math.max(1e-9, med(all)); return b; }
+    var PF = pitchFlux(x, sr), srt = notes.slice().sort(function (a, b) { return a.s - b.s; });
+    /* Tonhöhen-Treffer: Energieanstieg im Band des Tons (und eine Oktave darüber und darunter, falls die Oktave noch nicht stimmt) */
+    function pscore(t0, t1, d) {
+      var s = 0, F = PF.F, nf = PF.n;
+      for (var i = 0; i < srt.length; i++) {
+        var n = srt[i]; if (n.s < t0) continue; if (n.s >= t1) break;
+        var fi = Math.round((n.s + d - PF.t0) * PF.fr), k = n.p - 21, m = 0;
+        if (fi < 1 || fi >= nf - 1) continue;
+        for (var q = fi - 1; q <= fi + 1; q++) for (var o = -12; o <= 12; o += 12) { var kk = k + o; if (kk >= 0 && kk < 88) { var v = F[q * 88 + kk]; if (v > m) m = v; } }
+        s += m;
+      }
+      return s;
+    }
+    function escore(list, d) { var s = 0; for (var i = 0; i < list.length; i++) { var fi = Math.round((list[i] + d - O.t0) * fr); if (fi < 1 || fi >= env.length - 1) continue; s += Math.max(env[fi - 1], env[fi], env[fi + 1]); } return s; }
+    /* beides zusammen: Anschlag überhaupt (Hüllkurve) mal Anschlag genau dieses Tons */
+    function bestD(list, lo, hi) {
+      var t0 = list[0] - 1e-6, t1 = list[list.length - 1] + 1e-6, D = [], E = [], P = [];
+      for (var d = lo; d <= hi + 1e-9; d += 0.005) { D.push(d); E.push(escore(list, d)); P.push(pscore(t0, t1, d)); }
+      var mE = Math.max(1e-9, med(E)), mP = Math.max(1e-9, med(P)), b = null, all = [];
+      for (var i = 0; i < D.length; i++) { var sc = (E[i] / mE) * (P[i] / mP); all.push(sc); if (!b || sc > b.s) b = { d: D[i], s: sc }; }
+      b.conf = b.s / Math.max(1e-9, med(all)); b.all = all; b.D = D; return b;
+    }
     var g = bestD(ons, -0.6, 0.6);
-    /* Abschnitte von 8 s: kleine Korrekturen um den globalen Wert (z. B. Kamerafahrt am Anfang) */
+    /* Bild und Ton kommen aus derselben Datei und laufen fast immer gleich: nahe null gewinnt bei Gleichstand */
+    var i0 = -1; g.D.forEach(function (d, i) { if (Math.abs(d) <= 0.04 + 1e-9 && (i0 < 0 || g.all[i] > g.all[i0])) i0 = i; });
+    if (i0 >= 0 && g.all[i0] >= 0.85 * g.s) g = { d: g.D[i0], s: g.all[i0], conf: g.all[i0] / Math.max(1e-9, med(g.all)) };
+    /* Abschnitte von 8 s: kleine Korrekturen um den globalen Wert (z. B. Kamerafahrt am Anfang).
+       Nur übernehmen, wenn der Abschnitt mit dem eigenen Wert klar besser passt als mit dem globalen (sonst rutschen
+       schnelle gleichmäßige Läufe um einen ganzen Ton nach vorn). */
     var T = ons[ons.length - 1], pts = [];
     for (var w0 = 0; w0 < T; w0 += 2) {
       var sub = ons.filter(function (t) { return t >= w0 && t < w0 + 8; });
       if (sub.length < 8) continue;
-      var b = bestD(sub, g.d - 0.2, g.d + 0.2);
-      if (b.conf > 1.6) pts.push({ t: w0 + 4, d: b.d });
+      var b = bestD(sub, g.d - 0.2, g.d + 0.2), sg = bestD(sub, g.d - 0.012, g.d + 0.012);
+      if (b.conf > 1.6) pts.push({ t: w0 + 4, d: b.s > 1.25 * sg.s ? b.d : sg.d });
     }
     /* glätten (Median über 3) */
     var sm = pts.map(function (p, i) { var a = pts.slice(Math.max(0, i - 1), i + 2).map(function (q) { return q.d; }); return { t: p.t, d: med(a) }; });
@@ -556,29 +607,56 @@
     });
     al.snapped = snapped;
   }
-  /* Tonhöhen-Check: passt die Oktave / der Halbton zur Tonspur? */
-  function pitchCheck(notes, x, sr) {
-    var N = 8192, re = new Float32Array(N), im = new Float32Array(N), win = new Float32Array(N), shifts = [-12, -1, 0, 1, 12], score = {};
-    for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
-    shifts.forEach(function (s) { score[s] = 0; });
-    var used = 0, step = Math.max(1, Math.floor(notes.length / 160));
-    for (var q = 0; q < notes.length; q += step) {
-      var n = notes[q], st = Math.round((n.s + 0.03) * sr);
-      if (st + N >= x.length || st < 0) continue;
-      for (i = 0; i < N; i++) { re[i] = x[st + i] * win[i]; im[i] = 0; }
-      fft(re, im);
-      var mag = function (f) { var b = f * N / sr, b0 = Math.floor(b * 0.985), b1 = Math.ceil(b * 1.015), m = 0; for (var k = Math.max(1, b0); k <= Math.min(N / 2 - 1, b1); k++) { var v = re[k] * re[k] + im[k] * im[k]; if (v > m) m = v; } return Math.sqrt(m); };
+  /* Tonhöhen-Check: passt die Oktave / der Halbton zur Tonspur?
+     13.12.: neu. Vorher wurde jeder Ton mit der Summe seiner Obertöne gegen die Summe der „halben“ Obertöne verglichen; in Akkorden
+     liegt dort die Quinte eines Nachbartons, der Check schob richtige Noten eine Oktave nach unten (Test: Akkorde, weite Sprünge),
+     und eine falsch erkannte Oktave (Ausschnitt-Tastatur im Hochformat) blieb oft falsch.
+     Jetzt je Ton und Verschiebung: Ist der Grundton da (a) und die Oktave darunter leer (b)? Richtig ist nur die Verschiebung, bei der
+     beides stimmt: eine Oktave zu tief hat keinen Grundton, eine Oktave zu hoch hat Energie darunter. Töne, deren Grundton oder
+     Unteroktave ein anderer gleichzeitig klingender Ton füllt, zählen nicht.
+     opt.full: die ganze 88er-Tastatur ist im Bild, dann steht die Oktave fest und es wird nichts verschoben. */
+  function pitchCheck(notes, x, sr, opt) {
+    opt = opt || {};
+    var shifts = [-24, -12, -1, 0, 1, 12, 24], score = {}, cnt = {};
+    shifts.forEach(function (s) { score[s] = 0; cnt[s] = 0; });
+    if (opt.full) return { shift: 0, score: score, used: 0, full: true };
+    var N = 8192, re = new Float32Array(N), im = new Float32Array(N), win = new Float32Array(N), nb = N / 2, i, used = 0;
+    for (i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    var srt = notes.slice().sort(function (a, b) { return a.s - b.s; });
+    var step = Math.max(1, Math.floor(srt.length / 200)), mag = new Float32Array(nb);
+    function E(f) {
+      var b = f * N / sr, w = Math.max(1.2, b * 0.012), b0 = Math.max(1, Math.floor(b - w)), b1 = Math.min(nb - 1, Math.ceil(b + w)), m = 0;
+      if (b1 < b0) return 1e-9;
+      for (var k = b0; k <= b1; k++) if (mag[k] > m) m = mag[k];
+      return m;
+    }
+    var lastSt = -1;
+    for (var q = 0; q < srt.length; q += step) {
+      var n = srt[q], t = n.s + 0.03, st = Math.round(t * sr);
+      if (st < 0 || st + N >= x.length) continue;
+      /* andere Töne, die gerade klingen und Grundton oder Unteroktave füllen könnten */
+      var bad = srt.some(function (m) { if (m === n || m.s > t + 0.1 || m.e < t) return false; var d = n.p - m.p; return d === 12 || d === 24 || d === 31 || d === 36 || d === 19 || d === 0; });
+      if (bad) continue;
+      if (st !== lastSt) {
+        for (i = 0; i < N; i++) { re[i] = x[st + i] * win[i]; im[i] = 0; }
+        fft(re, im);
+        for (i = 0; i < nb; i++) mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+        lastSt = st;
+      }
       shifts.forEach(function (s) {
-        var f0 = 440 * Math.pow(2, (n.p + s - 69) / 12), h = 0, sub = 0;
-        for (var k = 1; k <= 4; k++) { h += mag(f0 * k) / k; sub += mag(f0 * (k - 0.5)) / k; }
-        score[s] += Math.log(1e-6 + h) - 0.6 * Math.log(1e-6 + sub);
+        var f0 = 440 * Math.pow(2, (n.p + s - 69) / 12);
+        if (f0 < 30 || f0 > 4500) return;
+        var a = Math.log(1e-9 + E(f0)), b = Math.log(1e-9 + E(f0 / 2));
+        score[s] += Math.max(-4, Math.min(4, a - b)); cnt[s]++;
       });
       used++;
     }
-    var best = 0; shifts.forEach(function (s) { if (score[s] > score[best] + used * 0.15) best = s; });
+    shifts.forEach(function (s) { score[s] = cnt[s] ? score[s] / cnt[s] : -9; });
+    var best = 0;
+    if (used >= 8) shifts.forEach(function (s) { var need = Math.abs(s) === 1 ? 1.0 : 0.6; if (score[s] > score[best] + need && cnt[s] >= used * 0.6) best = s; });
     return { shift: best, score: score, used: used };
   }
 
-  var API = { calibrate: calibrate, Extractor: Extractor, alignAudio: alignAudio, applyAlign: applyAlign, pitchCheck: pitchCheck, onsetEnv: onsetEnv, isB: isB };
+  var API = { pitchFlux: pitchFlux, calibrate: calibrate, Extractor: Extractor, alignAudio: alignAudio, applyAlign: applyAlign, pitchCheck: pitchCheck, onsetEnv: onsetEnv, isB: isB };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.KTVideo = API;
 })(typeof window !== 'undefined' ? window : this);

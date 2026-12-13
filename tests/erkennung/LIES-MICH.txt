@@ -1,0 +1,19 @@
+Video-Erkennung messen (ktvideo.js, Falling-Notes-Videos), 13.12.2026
+
+1. Testsatz (Wahrheit und Ton) erzeugen:  python3 tests/erkennung/testset.py /tmp/kt-erk-set
+   (liegt im Zweig der Ton-Erkennung; braucht nur <id>.json und <id>__sauber.m4a)
+2. Eigene Testvideos zeichnen (3 Stile):  python3 tests/erkennung/video_rendern.py /tmp/kt-erk-set
+3. Alle messen:                           sh tests/erkennung/video_alle.sh /tmp/kt-erk-set browser > nachher.txt
+   Modus browser = etwa 12 Bilder je Videosekunde wie requestVideoFrameCallback beim schnellen Abspielen,
+   langsam = etwa 8, alle = jedes Bild. Alte Fassung zum Vergleich: dritter Parameter = Pfad zu einer alten ktvideo.js.
+4. Tabelle:                               python3 tests/erkennung/video_tabelle.py vorher.txt nachher.txt
+Einzeln mit Fehlerliste:                  KT_DETAIL=1 node tests/erkennung/video_messen.js <video> <wahrheit.json> browser
+Gemessen wird im Container mit Node, nicht im Browser. Bildauswahl und Tonspur sind nachgebildet, Lücken-Nachlesen nicht.
+
+Ton-Erkennung messen (Basic Pitch, ktnotes.js, Handzuordnung in app.js), 13.12.2026
+1. Testsatz:  python3 tests/erkennung/testset.py /tmp/kt-erk-set   (8 Stücke, je sauber .m4a und Handy-Aufnahme .mp4)
+2. App-Ordner servieren (python3 -m http.server 8771), dann KI-Rohdaten holen:
+   node tests/erkennung/ton_roh.js 8771 /tmp/kt-raw /tmp/kt-erk-set/*__sauber.m4a /tmp/kt-erk-set/*__handy.mp4
+3. Auswerten (Nachbearbeitung und Hände direkt aus app.js und ktnotes.js dieses Ordners):
+   node tests/erkennung/ton_messen.js /tmp/kt-raw /tmp/kt-erk-set [App-Ordner] [--detail]
+   Spalte App-F1 = was die App beim Import wirklich angezeigt hat (Gegenprobe).

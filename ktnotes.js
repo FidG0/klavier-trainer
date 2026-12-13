@@ -8,7 +8,39 @@
   var FFT_HOP = 256, SR = 22050, WIN = Math.floor(SR / FFT_HOP) * 2, OVL = SR * 2 - FFT_HOP, ADJ = FFT_HOP / SR * (WIN - OVL / FFT_HOP) + 0.0018;
   function sec(fr) { return fr * FFT_HOP / SR - ADJ * Math.floor(fr / WIN); }
 
-  function extractFrames(F, O, nF, onsetT, frameT, minLen, energyTol) {
+  /* 13.12.2026 (Erkennung beim Import): zwei Arten falscher Anschläge, gemessen an selbst erzeugten Aufnahmen mit bekannten Tönen.
+     1) Zacke im Anstieg: Die Anschlagkurve steigt mit einer kleinen Delle an, die erste Spitze kam 40 bis 90 ms zu früh und ergab
+        einen zweiten, falschen Ton. Eine Spitze zählt nicht, wenn bis 8 Rahmen später eine höhere kommt und die Kurve dazwischen nicht
+        unter 75 % der kleineren Spitze fällt (gleiches nach vorne).
+     2) Gehaltener Ton bekommt einen Schein-Anschlag, wenn andere Töne einsetzen (Präludium: der gehaltene Basston wurde bei jedem
+        Ton der Brechung neu angeschlagen). Das passiert, wenn gleichzeitig eine andere Taste klar stärker anschlägt. Dann gilt: Klingt die
+        Taste schon (Rahmen davor über 0,35), muss die Spitze klar über der Schwelle (+0,15) liegen oder der Rahmenwert sichtbar steigen.
+        Echte schnelle Tonwiederholungen (ohne stärkeren Anschlag daneben) bleiben so erhalten. */
+  function otherOnset(M, n, i, k, lim) {
+    for (var j = Math.max(0, i - 1); j <= Math.min(n - 1, i + 1); j++) for (var q = 0; q < K; q++) if (q !== k && M[j * K + q] >= lim) return true;
+    return false;
+  }
+  var IV = [12, -12, 19, -19, 24, -24];
+  function realPeak(M, F, n, i, k, v, onsetT) {
+    var j, lo;
+    for (j = i + 1, lo = v; j < n && j <= i + 8; j++) { var u = M[j * K + k]; if (u < lo) lo = u; if (lo < 0.75 * v) break; if (u > v) return false; }
+    for (j = i - 1, lo = v; j >= 0 && j >= i - 8; j--) { var w = M[j * K + k]; if (w < lo) lo = w; if (lo < 0.75 * v) break; if (w >= v) return false; }
+    if (i >= 3) {
+      var pre = Math.min(F[(i - 3) * K + k], F[(i - 2) * K + k], F[(i - 1) * K + k]);
+      /* 3) gehaltener Ton wird neu „angeschlagen“, wenn seine Oktave (oder Duodezime, Doppeloktave) angeschlagen wird: gleiche Obertöne */
+      if (pre >= 0.35 && v < 0.8) for (var a = 0; a < IV.length; a++) {
+        var q = k + IV[a]; if (q < 0 || q >= K) continue;
+        for (j = Math.max(0, i - 1); j <= Math.min(n - 1, i + 1); j++) if (M[j * K + q] >= v) return false;
+      }
+      if (pre >= 0.35 && v < onsetT + 0.15 && otherOnset(M, n, i, k, v + 0.1)) {
+        var post = 0; for (j = i; j <= i + 3 && j < n; j++) if (F[j * K + k] > post) post = F[j * K + k];
+        if (post - F[(i - 1) * K + k] < 0.1) return false;
+      }
+    }
+    return true;
+  }
+
+  function extractFrames(F, O, nF, onsetT, frameT, minLen, energyTol, clean, melodia) {
     var n = nF, N = n * K, i, j, k;
     /* abgeleitete Anschläge (inferOnsets, Abstand 1 und 2 Rahmen, Minimum, nicht negativ, erste 2 Zeilen 0) */
     var D = new Float64Array(N), maxO = 0, maxD = 0;
@@ -26,6 +58,7 @@
       var v = M[i * K + k], pk = true;
       if (i > 0 && !(v > M[(i - 1) * K + k])) pk = false;
       if (pk && i < n - 1 && !(v > M[(i + 1) * K + k])) pk = false;
+      if (pk && v > onsetT && clean) pk = realPeak(M, F, n, i, k, v, onsetT);
       if (pk && v > onsetT) ps.push(i * K + k);
     }
     M = null;
@@ -45,7 +78,9 @@
     /* Melodia-Trick: stärkste übrige Stelle zuerst. Werte sinken nur (werden 0), deshalb reicht eine einmal sortierte Liste.
        Gleichstand wie im Original: Feld (0,0) zuerst, sonst frühere Zeile, in der Zeile die höhere Taste. */
     var cand = [];
-    for (i = 0; i < N; i++) if (g[i] > frameT) cand.push(i);
+    /* 13.12.2026: Dieser zweite Durchgang macht Töne aus Rahmen ohne Anschlag. Bei den Testaufnahmen waren das fast nur Schein-Töne
+       (Treffsicherheit 86,8 % mit, 88,8 % ohne). Er läuft nur noch, wenn ausdrücklich empfindlich gesucht wird (melodia). */
+    if (melodia) for (i = 0; i < N; i++) if (g[i] > frameT) cand.push(i);
     var val = new Float32Array(g);
     cand.sort(function (a, b) {
       var d = val[b] - val[a]; if (d) return d;
@@ -71,7 +106,7 @@
 
   /* wie BP.extract(raw, th): Töne {s, e, p, a} sortiert nach Zeit und Tonhöhe */
   function extract(raw, th) {
-    var fr = extractFrames(raw.F, raw.O, raw.n, th.onset, th.frame, th.minLen, 11);
+    var fr = extractFrames(raw.F, raw.O, raw.n, th.onset, th.frame, th.minLen, 11, th.clean !== false, th.melodia !== false);
     var r = fr.map(function (x) { var s = sec(x[0]); return { s: s, e: s + (sec(x[0] + x[1]) - s), p: x[2], a: x[3] }; });
     r.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
     return r;
