@@ -483,7 +483,7 @@ function scanVideo(buf) {
               var x = buf.getChannelData(0), sr = buf.sampleRate;
               if (buf.numberOfChannels > 1) { var x2 = buf.getChannelData(1), m = new Float32Array(x.length); for (var q = 0; q < x.length; q++) m[q] = 0.5 * (x[q] + x2[q]); x = m; }
               var al = window.KTVideo.alignAudio(r.notes, x, sr); window.KTVideo.applyAlign(r.notes, al);
-              var pc = window.KTVideo.pitchCheck(r.notes, x, sr);
+              var pc = window.KTVideo.pitchCheck(r.notes, x, sr, { full: r.cal && r.cal.full });
               if (pc.shift) r.notes.forEach(function (n) { n.p += pc.shift; });
               r.notes = r.notes.filter(function (n) { return n.p >= 21 && n.p <= 108 && n.e > n.s; });
               r.align = al; r.shift = pc.shift;
