@@ -107,10 +107,14 @@
       for (var i = 0; i < 5; i++) {
         var F = o.f[i] || {}, p = M.pts[String(i + 1)];
         var m = rp(p.mcp), t = rp(p.tip); m[0] += dX; t[0] += dX;
-        var r = (F.r || 1) * (1 - 0.09 * (F.pr || 0)), tx = an[0] + (F.dx == null ? p.tip[0] - an[0] : F.dx), th = 0;
+        /* steil von hinten (M.steep): Finger nicht strecken, sonst lösen sich die gebeugten Kuppen von der Hand; beim Drücken nur leicht kürzer */
+        var r = M.steep ? 1 - 0.04 * (F.pr || 0) : (F.r || 1) * (1 - 0.09 * (F.pr || 0)), tx = an[0] + (F.dx == null ? p.tip[0] - an[0] : F.dx), th = 0;
         var vx0 = t[0] - m[0], vy0 = t[1] - m[1];
-        if (i === 0 && F.dx != null && Math.abs(vx0) > 1) r = Math.max(0.7, Math.min(1.3, (tx - m[0]) / vx0));
-        var vx = vx0 * r, vy = vy0 * r, L = Math.sqrt(vx * vx + vy * vy) || 1, phi = Math.atan2(vx, -vy), lim = i === 0 ? 0.3 : 0.6;
+        /* Daumen quer (alte Stellung): erst Länge anpassen. Daumen steil (lockere Stellung set4): wie ein Finger drehen, Länge nur leicht */
+        var thq = i === 0 && Math.abs(vx0) > Math.abs(vy0);
+        if (thq && F.dx != null && Math.abs(vx0) > 1) r = Math.max(0.7, Math.min(1.3, (tx - m[0]) / vx0));
+        else if (i === 0) r = Math.max(0.9, Math.min(1.08, r));
+        var vx = vx0 * r, vy = vy0 * r, L = Math.sqrt(vx * vx + vy * vy) || 1, phi = Math.atan2(vx, -vy), lim = thq ? 0.3 : i === 0 ? 0.2 : (o.flim || 0.6);
         th = Math.asin(Math.max(-1, Math.min(1, (tx - m[0]) / L))) - phi; if (!isFinite(th)) th = 0; th = Math.max(-lim, Math.min(lim, th));
         if (F.dx == null) th = 0;
         var c = Math.cos(th), sn = Math.sin(th), tip = [m[0] + vx * c - vy * sn, m[1] + vx * sn + vy * c];
@@ -127,7 +131,7 @@
     /* Unterarm im dunklen Ärmel bis zum unteren Rand (Referenz Thema 3, 5, 7), mit Lichtkante in der Handfarbe; liegt unter der Hand */
     if (o.arm > 0) {
       var cw0 = C.palm, wx = wr[0], wy = wr[1], ww = cw0.w * 0.26, len = o.arm, sp = 0.32;
-      cx.save(); cx.translate(dX, 0); cx.translate(wx, wy); cx.rotate(rot * 0.5);
+      cx.save(); cx.translate(dX, 0); cx.translate(wx, wy); cx.rotate(rot * 0.5 - (o.arma || 0));   /* arma: Unterarm schräg nach außen wie auf den Referenzen */
       var cs0 = o.col.join(','), ga = cx.createLinearGradient(-ww * (1 + sp), 0, ww * (1 + sp), 0);
       ga.addColorStop(0, 'rgba(' + cs0 + ',0)'); ga.addColorStop(0.06, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(0.14, 'rgb(26,20,34)');
       ga.addColorStop(0.5, 'rgb(14,11,20)'); ga.addColorStop(0.86, 'rgb(26,20,34)'); ga.addColorStop(0.94, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(1, 'rgba(' + cs0 + ',0)');

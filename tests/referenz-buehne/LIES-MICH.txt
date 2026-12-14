@@ -23,3 +23,13 @@ Nach Blindprüfung Runde 1 (14.12. abends): ruhende Hand deckend (erst ganze Han
 Hände kleiner und höher (RSTP hs 1.3, ty 0.2), Ärmel läuft kurz hinter dem Handgelenk aus, dazu ein gezeichneter dunkler Unterarm mit Lichtkante bis zum unteren Rand (RSTP.arm).
 Blindprüfung Runde 2 (je 1 frischer Prüfer, Standbilder Für Elise Glut): bisher 32, A 50, B 47 von 100; Kontakt bisher 20, neu 60. Offen laut Prüfer: Finger krallig, Daumen weit ab, freie Finger enger.
 Einstieg für andere Bildschirme ins Einstellungsblatt: window.ktSheet.open('stueck').
+
+14.12. ~23:15 UTC, Runde 3 (Marvin: "wenn dann die gezeichnete, aber sieht nicht im Ansatz aus wie die Referenz")
+- Blender set6 (Downloads/KT-Referenz/ref2_teile_set6.blend, r2/set6): Blick von hinten oben elev 55, pitch 22, Finger dick (1.25) und eng,
+  stark gebeugt, Daumen lang nach vorn (Beugung 0.2). Export mit export_set() im Textblock kt_r2. toon_clean.png = Umriss ohne Fremdlinie.
+- KI kt7/B_P2_s88 (Prompt "semi realistic anime illustration ... back of a relaxed right hand on piano keys ..."), Tiefe 0.85, Rauschen 0.66.
+- teile.py: STEEP (elev < 60) -> Daumen bleibt Teil der Handfläche, Auflagepunkt = Oberkante der gebeugten Finger, json 'steep'.
+  Handfläche geöffnet (keine Konturspitzen), Haut kräftiger. Kontur neben Fingern gehört dem Finger.
+- ktrefh.js: bei steep keine Fingerstreckung, Unterarm schräg (arma), flim. app.js RSTP hs 0.95, ty 0.05, tint 0.3, rim 0.5, tilt -0.15, arma 0.45, op 1 (deckend).
+- Kontakt (stat.js 20 s): Für Elise 84 %, Präludium 99 %.
+- Blind (1 Prüfer, gegen Thema 3 und 5): B neu 35, live 25. Stil, Licht, Ärmel vorn; Finger knubbelig und krallig, Hände zu groß/abgeschnitten.

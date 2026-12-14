@@ -24,7 +24,8 @@ PPM_FULL = 1024 / 0.22        # Bildpunkte je Meter im Blender-Bild (Ortho 0.22 
 BG = np.array([0, 0, 0], float)
 
 meta = json.load(open(os.path.join(SET, 'meta.json')))
-alpha = np.array(Image.open(os.path.join(SET, 'toon.png')).convert('RGBA'))[..., 3].astype(np.float32) / 255
+_tn = os.path.join(SET, 'toon_clean.png')   # ab set5: Umriss ohne dünne Fremdlinien (Öffnen 7 px, auf dem PC erzeugt)
+alpha = np.array(Image.open(_tn if os.path.exists(_tn) else os.path.join(SET, 'toon.png')).convert('RGBA'))[..., 3].astype(np.float32) / 255
 idc = np.array(Image.open(os.path.join(SET, 'id.png')).convert('RGB')).astype(np.float32) / 255
 H, W = alpha.shape
 ki = np.array(Image.open(KI).convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32)
@@ -49,8 +50,10 @@ outl = np.clip(alpha - ida, 0, 1) > 0.05
 palm_id = ida * np.clip(1 - sum(wts.values()), 0, 1)
 dk = {k: dil(v, 8) for k, v in wts.items()}; dp = dil(palm_id, 8)
 den = sum(dk.values()) + dp + 1e-6
+fsum = sum(dk.values())
 for k in wts:
-    wts[k] = np.where(outl, dk[k] / den, wts[k])
+    # Kontur neben einem Finger gehört dem Finger (sonst bleibt beim Drehen ein dunkler Haken an der Handfläche, 14.12. set4)
+    wts[k] = np.where(outl, np.where(fsum > 0.25, dk[k] / (fsum + 1e-6), dk[k] / den), wts[k])
 # Nur was nahe an der Knochenlinie des Fingers liegt, gehört zum Finger (Reste zwischen den Fingern bleiben an der Handfläche)
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 def segd(a, b):
@@ -60,7 +63,13 @@ def segd(a, b):
 for k in wts:
     p = meta['pts'][str(k)]
     dd = np.minimum(np.minimum(segd(p['mcp'], p['pip']), segd(p['pip'], p['dip'])), segd(p['dip'], p['tip']))
-    wts[k] = wts[k] * np.clip((48 - dd) / 8, 0, 1)
+    lim = 85 if k == 1 else 48      # Daumen ist dicker, sein Innenrand (Schwimmhaut) soll mit ihm drehen
+    wts[k] = wts[k] * np.clip((lim - dd) / 8, 0, 1)
+STEEP = meta.get('pose', {}).get('elev', 65) < 60   # ab set5: Blick von hinten, Daumen liegt lang nach vorn
+if STEEP:
+    # Daumen bleibt Teil der Handfläche: als eigenes Teil gedreht wirkte er wie ein flaches Paddel und riss Löcher in die Hand
+    _t = meta['pts']['1']['tip']
+    wts[1] = np.where((np.abs(XX - _t[0]) < 2) & (np.abs(YY - _t[1]) < 2), 0.02, 0).astype(np.float32)
 wsum = np.clip(sum(wts.values()), 0, 1)
 
 def blur(a, r):
@@ -85,6 +94,10 @@ if bad.any():
             acc[..., ch] = blur(col[..., ch] / 255 * g, r) * 255
         fill = acc / np.maximum(b, 1e-3)[..., None]
         col[bad] = fill[bad]
+
+# Hautton wie auf den Referenzbildern (mittleres Pfirsich mit kräftigeren Schatten statt blass), nur ab set5
+if VAR == 'B' and meta.get('pose', {}).get('elev', 65) < 60:
+    col = 255 * (np.clip(col / 255, 0, 1) ** 1.18) * np.array([0.98, 0.93, 0.88], np.float32)
 
 # Variante B: Fingergelenke sichtbar machen (weiche Falte quer zum Finger an Mittel- und Endgelenk)
 if VAR == 'B':
@@ -124,6 +137,9 @@ glow = blur(np.clip(alpha_f * 1.0, 0, 1), 18)
 # Ebenen: Handfläche bleibt unter dem Finger, bis der Finger deckt; Finger mit doppelter Weiche zur Handfläche hin
 layers = {}
 palm_a = alpha_f * (1 - np.clip(2 * wsum - 1, 0, 1))
+# dünne Konturreste zwischen den Fingern (Spitzen an der Oberkante der Handfläche) wegöffnen
+_op = erode(palm_a, 3); _op = np.array(Image.fromarray((_op * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))).astype(np.float32) / 255
+palm_a = np.minimum(palm_a, _op)
 layers['palm'] = palm_a
 for k in range(1, 6):
     layers['f%d' % k] = alpha_f * np.clip(wts[k] * 2, 0, 1)
@@ -176,9 +192,17 @@ pts = {}
 for k in range(1, 6):
     p = meta['pts'][str(k)]
     pts[str(k)] = {j: [to_sc(p[j][0]), to_sc(p[j][1])] for j in ('mcp', 'pip', 'dip', 'tip')}
+    # Stark gebeugte Finger von hinten (ab set5): die Kuppe liegt verdeckt unter dem Mittelgelenk. Auflagepunkt auf der Taste ist
+    # dann die Oberkante des Fingers im Bild, nicht der Knochenendpunkt (der läge mitten im Finger)
+    if k > 1 and p['tip'][1] > p['dip'][1]:
+        m_ = layers['f%d' % k] > 0.5
+        ys_, xs_ = np.nonzero(m_)
+        if len(ys_):
+            top = ys_.min(); sel = ys_ < top + 12
+            pts[str(k)]['tip'] = [to_sc(float(xs_[sel].mean())), to_sc(float(top + 6))]
 out = {
     'v': 1, 'var': VAR, 'sc': SC, 'ppm': PPM_FULL * SC, 'key_m': 0.0235,
-    'cells': cells, 'pts': pts, 'wrist': [to_sc(meta['pts']['wrist'][0]), to_sc(meta['pts']['wrist'][1])],
+    'cells': cells, 'pts': pts, 'steep': bool(STEEP), 'wrist': [to_sc(meta['pts']['wrist'][0]), to_sc(meta['pts']['wrist'][1])],
     'glow': {'ox': to_sc(gx0), 'oy': to_sc(gy0), 'w': gw * 2, 'h': gh * 2},
     'quelle': 'MakeHuman-Hand (CC0), Blender 5.2 Szene KT_REF2 pose_c1, Haut mit lokaler Bild-KI (SDXL + Tiefen-ControlNet)'
 }
