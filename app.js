@@ -4408,7 +4408,7 @@ function onbAnn() {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   ['t1', 't2', 't3'].forEach(function (k) {
     var el = sc.querySelector('.tag.' + k); if (!el) return;
-    var a = P(ONBA[k]), tw = el.offsetWidth, th = el.offsetHeight, x = a[0] + gap, y = a[1] - th / 2;
+    var a = P(ONBA[k]), tw = el.offsetWidth, th = el.offsetHeight, x = a[0] + gap, y = a[1] - th / 2 - (W < 360 ? { t1: 6, t2: 8, t3: th * 0.62 }[k] : 0);   /* 14.12. (blinde Prüfer 320 x 568: „Finger“ lag auf dem Mittelfinger): auf schmalen Handys Schilder etwas höher, Linie schräg zum Punkt */
     if (k === 't3' && x + tw > rh - 4) x = Math.max(a[0] + 8, rh - 4 - tw);   /* nicht auf die rechte Hand */
     if (x + tw > W - 4) x = W - 4 - tw;
     if (y < lastB + 4) y = lastB + 4;   /* Schilder überlappen sich nie */

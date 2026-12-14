@@ -1847,6 +1847,23 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
   #onb .onb-p[data-p="3"] .lvl button{min-height:clamp(48px,calc(9.7vh - 5px),60px)!important;padding-top:6px!important;padding-bottom:6px!important}
   #onb .lvl b{font-size:17px!important}#onb .lvl small{font-size:13.5px!important}
 }
+/* 14.12. (Marvin 14.12. 23:33 UTC „mindestens so gut wie die Referenz“; zwei blinde Prüfer bei 320 x 568: Überschrift und Fließtext Seite 1 zu klein,
+   Seite 2 Symbole klein und Seebild kaum sichtbar, Seite 4 Überschrift klebt am Lorbeerkranz). Nur kleine Handys bis 700 px Höhe, 384 x 782 bleibt unverändert. */
+@media (orientation:portrait) and (max-height:700px){
+  #onb .onb-p[data-p="0"] .onb-txt h2{font-size:clamp(33px,11vw,40px)!important}   /* vorher 31 px, Referenz rund ein Zehntel der Breite */
+  #onb .onb-p[data-p="0"] .onb-txt p{font-size:clamp(16px,5vw,17.5px)!important}   /* vorher 15 px, knapp lesbar (Seite 3 bleibt, sonst vier Zeilen und Überschrift auf den Händen) */
+  /* Seite 2: Karten durchscheinend, damit See und Kirschblüten dahinter sichtbar bleiben; Symbole größer und heller wie in der Referenz */
+  #onb .onb-list .ol{background:linear-gradient(180deg,rgba(44,32,76,.5),rgba(18,14,32,.56))!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+  #onb .onb-list .ol>span{width:66px!important;height:58px!important}
+  #onb .onb-list .ol>span svg{width:60px!important;height:54px!important}
+  #onb .onb-list .ol>span[data-i="hands2"] svg{width:70px!important;height:44px!important}
+  #onb .onb-list .ol>span[data-i="gauge"] svg{width:62px!important;height:58px!important}
+  /* Seite 4: Kranz etwas kleiner, Überschrift mit Abstand darunter, Untertitel größer */
+  #onb .onb-p[data-p="3"] .onb-badge{width:clamp(54px,10vh,66px)!important;height:clamp(54px,10vh,66px)!important}
+  #onb .onb-badge .laurel{width:156%!important;height:156%!important;transform:translate(-50%,-49%)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{margin-top:clamp(18px,calc(4.4vh - 5px),24px)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:clamp(15px,4.7vw,16.5px)!important}
+}
 /* 14.12.: Querformat auf dem Handy (vorher bei 782x384: Text über dem Bild, Karten unter der Kopfzeile, Stufen hinter „Jetzt starten“).
    Seite 1 und 3: Bild links, Text rechts. Seite 2: Karten zwei mal zwei. Seite 4: Stufen nebeneinander (Regel 13.12. unten bleibt), alles kompakter. */
 @media (orientation:landscape) and (max-height:520px){
