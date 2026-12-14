@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.7';
+var VERSION = '6.6.8';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -197,6 +197,10 @@ if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
 if (!S.set.hs650) { S.set.handStyle = 'ref'; S.set.hs650 = true; }   /* 6.5.0: Hände wie auf den Referenzbildern sind Standard; die feine gezeichnete Hand und die 3D-Hand bleiben wählbar */   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
 if (!S.set.rs14) { S.set.rstage = true; S.set.hspr = true; S.set.rs14 = true; }   /* 14.12. (Marvin, Karte: „Ja, direkt an“): große Klaviatur und echte Hände für alle an, beide Schalter bleiben in den Einstellungen */
+/* 14.12. Startseite Variante A (weniger doppelte Wege, große Fläche „Neues Video“): erst hinter Schalter, Standard aus, bis Marvin Okay sagt. Zum Ansehen: ?startseite=a (an) oder ?startseite=0 (aus), gilt nur für diesen Aufruf. */
+if (!S.set.hA14) { S.set.homeA = true; S.set.hA14 = true; }   /* Marvin 14.12. 22:59 UTC: ‚A in noch schöner und ausgefüllter‘. A ist jetzt für alle Standard (einmalig umgestellt), ?startseite=0 zeigt für einen Aufruf die alte Startseite */
+var _hA = S.set.homeA === true; try { var _hq = /[?&]startseite=(a|0)\b/.exec(location.search); if (_hq) _hA = _hq[1] === 'a'; }   /* nur für diesen Aufruf, nicht speichern: gespeicherte Einstellungen zählen sonst als „schon benutzt“ und die Einführung fiele weg */ catch (e) {}
+document.documentElement.classList.toggle('kt-homeA', _hA);   /* 14.12.: Aufruf-Wert nur in _hA, sonst hätte ein späteres saveSettings ?startseite=0 dauerhaft gespeichert */
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(S.set)); } catch (e) {} }
 var TXT = { tc: '', nc: '' };   /* zuletzt geschriebene Zeit- und Tonanzeige (13.12.) */
 function fmt(t, d) {
@@ -450,7 +454,8 @@ function analyze() {
       S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
       diagEnd('liste', 'aus der Liste');
       finishNotes(true); saveSong(); busyDone();
-      toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
+      /* 14.12. (Startseite): wer während des Ladens schon zurück zur Startseite ist, bekommt den Hinweis nicht mehr als Blase über die Karten */
+      if (!document.body.classList.contains('home-on')) toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
     }
     S.raw = res.raw; S.backend = res.backend;
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
@@ -3860,7 +3865,12 @@ function libTouch() {
   S.notes.forEach(function (n) { var a = hits[n.h === 'L' ? 'L' : 'R'], t = a[a.length - 1]; if (t == null || n.s - t > 0.04) a.push(n.s); });
   var nps = dur > 0 ? Math.max(hits.L.length, hits.R.length) / dur : 0, pid = String(S.presetRev || '').split(':')[0];
   it.diff = PRESET_DIFF[pid] || (nps < 2 ? 1 : nps < 4 ? 2 : 3);
-  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0; libSave(L);
+  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0;
+  /* 14.12. Startseite „Weiterüben“ (Masterprompt): Stelle, Länge und Teilgrenzen merken. Vorher zeigte die Karte nur den ersten offenen
+     Lernschritt („Teil 1 von 4“), auch wenn man bis Teil 3 gespielt hatte, und Play fing vorn an. Nur echte Werte aus der Wiedergabe. */
+  var vd = v.duration && isFinite(v.duration) ? v.duration : (S.notes.length ? S.notes[S.notes.length - 1].e : 0), tp = T();
+  if (vd > 0 && isFinite(tp)) { it.pos = Math.max(0, Math.min(vd, +tp.toFixed(1))); it.dur = +vd.toFixed(1); it.secT = SEC.map(function (s) { return +s.s.toFixed(1); }); }
+  libSave(L);
 }
 function libOpen(id) {
   var it = libList().filter(function (x) { return x.id === id; })[0];
@@ -3941,24 +3951,69 @@ function toggleFav(id) {
   try { localStorage.setItem('kt:fav', JSON.stringify(L.slice(0, 100))); } catch (e) {}
   updTop();
 }
-function homeOn(on) { document.body.classList.toggle('home-on', !!on); if (on) bspClose(); }
+function homeOn(on) {
+  var was = document.body.classList.contains('home-on');
+  document.body.classList.toggle('home-on', !!on); if (on) bspClose();
+  /* 14.12. (Befund Startseite): Hinweise aus der Spielansicht wie „200 Töne aus der geprüften Notenliste“ blieben nach Zurück noch
+     3,6 s als Blase über den Karten der Startseite stehen. Beim Wechsel zur Startseite gehen reine Hinweise zu, Meldungen mit Knopf bleiben. */
+  if (on && !was) { var tt = $('toast'); if (tt && tt.style.display !== 'none' && !tt.querySelector('button')) { clearTimeout(toastT); tt.style.display = 'none'; } }
+}
+/* 14.12. Startseite „Weiterüben“: Stand des zuletzt geübten Stücks aus den gespeicherten Werten (libTouch, sonst letzte Ansicht).
+   Ohne gespielte Stelle bleibt es bei Lernstand und Sternen, es wird nichts geschätzt. */
+function fmtMS(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+function resumeOf(it) {
+  var t = it.pos, at = it.t || 0;
+  try { var lv = JSON.parse(localStorage.getItem('kt:lastView') || 'null'); if (lv && lv.id === it.id && lv.t > 0 && (lv.at || 0) > at) t = lv.t; } catch (e) {}
+  var dur = it.dur || 0, secT = it.secT || [], n = secT.length || (it.secs || []).length;
+  if (!(t > 0.5) || !dur) return null;
+  if (t >= dur - 1.5) return { t: 0, part: 0, n: n, frac: 1, done: true };
+  var p = 0; for (var i = 0; i < secT.length; i++) if (t >= secT[i] - 0.05) p = i;
+  return { t: Math.max(0, t - 1), part: p, n: n, frac: Math.min(1, t / dur), done: false };
+}
+function shortName(nm) { var m = /^[^:]{2,40}:\s*(.+?)(?:\s*\([^)]*\))?$/.exec(nm || ''); return m ? m[1] : nm; }
 function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync(); applyTheme(true); dirty(); return; } libOpen(id); }
+/* 14.12. Startseite A (Marvin 22:59 UTC: „A in noch schöner und ausgefüllter“): unter „Neues Video“ war ein Drittel leer.
+   „Letzte 7 Tage“: Minuten je Tag aus kt:days als leuchtende Säulen, nur echte Werte, kein zweites Tagesziel (das steht oben).
+   Gleitende 7 Tage statt Kalenderwoche, sonst stünde montags nur ein Tag da. Kein Knopf: Fortschritt hat die untere Leiste.
+   „So holst du dir ein Video“ nur, solange es kein eigenes Video gibt (leer oder nur das Beispiel Für Elise). */
+function renderHWeek(L) {
+  var w = $('hweek'), tp = $('htip');
+  if (tp) tp.hidden = L.some(function (x) { return String(x.id).indexOf('Beispiel - Für Elise') !== 0; });
+  if (!w) return;
+  if (!L.length) { w.hidden = true; w.innerHTML = ''; return; }
+  var d = getDays(), now = new Date(), M = [], sum = 0, n = 0, mx = 1, lb = ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
+  var C = ['255,138,60', '255,120,110', '236,110,220', '190,110,255', '150,120,255', '100,150,255', '70,175,255'];
+  for (var i = 6; i >= 0; i--) { var day = new Date(now); day.setDate(now.getDate() - i); var m = Math.round((d[dayKey(day)] || 0) / 60); M.push({ m: m, l: lb[day.getDay()], td: i === 0 }); sum += m; if (m >= 1) n++; if (m > mx) mx = m; }
+  w.innerHTML = '<div class="hw-t"><span>Letzte 7 Tage</span><b>' + sum + '<small>min</small></b><em>an ' + n + ' von 7 Tagen geübt</em></div><div class="hw-d">' +
+    M.map(function (x, k) { return '<span' + (x.td ? ' class="td"' : '') + '><i' + (x.m >= 1 ? ' style="--c:' + C[k] + ';height:' + Math.max(10, Math.round(x.m / mx * 52)) + 'px"' : ' class="z"') + '></i>' + x.l + '</span>'; }).join('') + '</div>';
+  w.setAttribute('aria-label', 'Letzte 7 Tage: ' + sum + ' Minuten, an ' + n + ' von 7 Tagen geübt');
+  w.hidden = false;
+}
 function renderLib() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length); renderHHead();
   $('welcome').style.display = L.length ? 'none' : '';
   $('offl').hidden = window.ktNetOff !== true;   /* 6.5.8: nur nach echtem Erreichbarkeitstest (netCheck), nicht nach navigator.onLine */
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
+  renderHWeek(L);
   if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; renderLibView(); return; }   /* 12.12.: statt Demo-Klavier die Beispielkarte (Für Elise) */
   stopDemo(); box.style.display = 'block';
-  var it = L[0], th = heroOf(it.id) || thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
-  var sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt');
-  box.innerHTML = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '" style="--hg:' + songGlow(it.id) + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ' weiter üben"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></div>' +
-    '<span class="hpill">' + (open ? 'Gerade geöffnet' : 'Weiter üben') + '</span><div class="hb"><h3>' + esc(it.name) + '</h3><p class="hsub">' + sub + '</p>' +
-    '<button class="hplay" aria-label="' + (open ? 'Zurück zum Stück' : 'Weiter üben') + '">' + ICO.play + '</button><div class="hprog"><i style="width:' + songPct(it) + '%"></i></div></div></div>';
-  box.querySelector('.hero').onclick = function () { goSong(it.id); };
+  var it = L[0], open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
+  /* 14.12. (Masterprompt Startseite): Für Elise zeigt immer das eigene Kartenbild aus der aktuellen App (große Klaviatur, echte Hände),
+     andere Stücke ihr Bühnenbild. Vorher kam bei Für Elise ein kleines Bühnenbild im Thema Glut mit abgeschnittenen Händen. */
+  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (heroOf(it.id) || thumbOf(it.id));
+  /* 14.12.: Stand = wo man zuletzt war (Teil und Minute), Balken = Stelle im Stück, Play springt dorthin. Ohne gespielte Stelle wie bisher. */
+  var rs = resumeOf(it), stars = it.got ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '', sub, pct;
+  if (rs && rs.done) { sub = 'Einmal ganz gespielt' + stars; pct = 100; }
+  else if (rs) { sub = (rs.n ? 'Teil ' + (rs.part + 1) + ' von ' + rs.n + ' · ' : '') + 'bei ' + fmtMS(rs.t + 1) + ' von ' + fmtMS(it.dur); pct = Math.max(2, Math.round(rs.frac * 100)); }
+  else { sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt'); pct = songPct(it); }
+  var lab = open ? 'Zurück zum Stück' : rs && !rs.done ? 'Weiterüben bei ' + fmtMS(rs.t + 1) : 'Weiter üben';
+  box.innerHTML = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '" style="--hg:' + songGlow(it.id) + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ': ' + esc(lab) + '"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></div>' +
+    '<span class="hpill">' + (open ? 'Gerade geöffnet' : 'Weiter üben') + '</span><div class="hb"><h3>' + esc(shortName(it.name)) + '</h3><p class="hsub">' + esc(sub) + '</p>' +
+    '<button class="hplay" aria-label="' + esc(lab) + '">' + ICO.play + '</button><div class="hprog"><i style="width:' + pct + '%"></i></div></div></div>';
+  box.querySelector('.hero').onclick = function () { if (rs && !open) RESTORE = { id: it.id, t: rs.t }; goSong(it.id); };
   var rest = L.slice(1, 4);
-  $('recent').innerHTML = rest.length ? '<div class="shead"><h4>Deine Stücke</h4>' + (L.length > 4 ? '<button id="recall">Alle ' + L.length + ' anzeigen</button>' : '') + '</div>' + rest.map(function (x) { return songRow(x, false); }).join('') : '';
+  $('recent').innerHTML = rest.length ? '<div class="shead"><h4>Deine Stücke</h4>' + (L.length > 4 ? '<button id="recall">Alle ' + L.length + ' anzeigen</button>' : '') + '</div><div class="rrow">' + rest.map(function (x) { return songRow(x, false); }).join('') + '</div>' : '';   /* 14.12.: Hülle .rrow, damit Variante A die Stücke als Kacheln nebeneinander zeigt; ohne A bleibt es eine Liste */
   bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeView('lib'); };
   renderLibView();
 }
@@ -4306,6 +4361,7 @@ function onbUI() {
   $('onb').classList.toggle('last', last); if ($('onbprev')) $('onbprev').style.visibility = i > 0 ? 'visible' : 'hidden';
   Array.prototype.forEach.call($('onbdots').children, function (d, k) { d.classList.toggle('on', k === i); });
   document.querySelector('.onb-btns').hidden = last; $('onbgo').hidden = !last; $('onblater').hidden = !last; $('onbskip').style.visibility = last ? 'hidden' : 'visible';
+  onbAnn();
   var v1 = $('onbv'); try { if (i === 0 && !document.body.classList.contains('rm')) { var p = v1.play(); if (p && p.catch) p.catch(function () {}); } else v1.pause(); } catch (e) {}
 }
 (function () {
@@ -4331,14 +4387,43 @@ Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), functi
     S.set.speed0 = c.speed; if (c.names) S.set.names = true; PS.mode = c.mode; savePS(); saveSettings(); applySettingsUI();
   };
 });
-/* Hilfslinien auf Seite 2 (Note, Taste, Finger): Lage im gerenderten Bild onb/einfuehrung-2.webp, in Prozent */
+/* Hilfslinien auf Seite 3 (Note, Taste, Finger) im Bild onb/einfuehrung-2.webp.
+   Bisher galten Prozentwerte des Kastens: Note 37,6/26, Taste 37,6/40,6, Finger 37,4/52,6, Schilder bei x 45 und y 21/36/51.
+   14.12. (Masterprompt Einführung: „Hinweise zeigen direkt auf Note, Taste und Finger, am Bildinhalt verankert“): Die Prozentwerte galten für den Kasten der Szene,
+   nicht für das Bild. Wo der Kasten nicht quadratisch ist (Querformat, max-height), lag „Note“ bis 68 px neben der Note. Jetzt stehen die Ziele in Bildpixeln
+   (1080 x 1080), werden über object-fit und object-position auf den sichtbaren Ausschnitt umgerechnet und bei jeder Größenänderung neu gesetzt.
+   Jedes Schild steht auf Höhe seines Ziels rechts daneben, die Linie läuft waagrecht vom Punkt zum Schild. „Finger“ endet vor der rechten Hand (Bild x 650). */
+/* Verlauf der alten Anker: Paket D 12.12. (Prüfer: Einführung 3 bricht den Stil): Bild neu mit Blender-Händen, Kapselnoten und dunkler Klaviatur, das orange G trifft die Linie, der linke Zeigefinger drückt die leuchtende Taste G. Runde 3: Ansicht von oben behalten (Prüfer 68/76 gegen 60/67 für die Ansicht wie Seite 1); Punkt „Taste“ direkt unter der Linie, weit weg von der Mittelfingerkuppe; Punkt „Finger“ knapp über der Kuppe, damit man den Druck sieht. Schilder rechts neben ihrem Ziel, kurze Linien | Runde 28 (Prüfer r34, Zoom selbst geprüft): der Punkt aus Runde 27 lag auf dem Ringfinger, die Kuppe des kleinen Fingers liegt bei 24,0/77,0; zurück auf den alten Anker. Prüfer r33 hatte sich vermessen | Runde 20 (Prüfer r26: „Taste“ lag 20 pt auf der rechten Hand): Plättchen zwischen die Handgelenke, die Linie läuft von oben in seine Mitte | Runde 19: Bild neu (Kristall mit großen Flächen); Prüfer r25: Finger zeigte auf den Mittelfinger, gedrückt sind kleiner Finger (D links) und Daumen (D rechts): Anker jetzt auf der Kuppe des kleinen Fingers | Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen | Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand | Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand | Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) | Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
+var ONBA = { t1: [406, 281], t2: [406, 442], t3: [417, 565] }, ONBA_RH = 650;   /* Mitte des orangen G, leuchtende Taste G unter der Linie, Kuppe des linken Zeigefingers (Zoom 14.12.) */
+function onbAnn() {
+  var sc = document.querySelector('#onb .onb-map'), svg = $('onbann'), img = sc && sc.querySelector('img');
+  if (!sc || !svg || !img || $('onb').hidden) return;
+  var W = sc.clientWidth, H = sc.clientHeight; if (!W || !H) return;
+  var nw = img.naturalWidth || 1080, nh = img.naturalHeight || 1080, cs = getComputedStyle(img), bw = img.offsetWidth, bh = img.offsetHeight;
+  var fit = cs.objectFit, kx = bw / nw, ky = bh / nh;
+  if (fit === 'contain' || fit === 'scale-down') kx = ky = Math.min(kx, ky); else if (fit === 'cover') kx = ky = Math.max(kx, ky); else if (fit === 'none') kx = ky = 1;
+  var op = (cs.objectPosition || '50% 50%').split(' '), pos = function (v, free) { return /%$/.test(v) ? free * parseFloat(v) / 100 : (parseFloat(v) || 0); };
+  var ox = img.offsetLeft + pos(op[0], bw - nw * kx), oy = img.offsetTop + pos(op[1] || '50%', bh - nh * ky);
+  var P = function (a) { return [ox + a[0] * kx, oy + a[1] * ky]; }, rh = P([ONBA_RH, 0])[0], gap = Math.max(12, Math.min(22, W * 0.055)), out = '', lastB = -1e9;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  ['t1', 't2', 't3'].forEach(function (k) {
+    var el = sc.querySelector('.tag.' + k); if (!el) return;
+    var a = P(ONBA[k]), tw = el.offsetWidth, th = el.offsetHeight, x = a[0] + gap, y = a[1] - th / 2 - (W < 360 ? { t1: 6, t2: 8, t3: th * 0.62 }[k] : 0);   /* 14.12. (blinde Prüfer 320 x 568: „Finger“ lag auf dem Mittelfinger): auf schmalen Handys Schilder etwas höher, Linie schräg zum Punkt */
+    if (k === 't3' && x + tw > rh - 4) x = Math.max(a[0] + 8, rh - 4 - tw);   /* nicht auf die rechte Hand */
+    if (x + tw > W - 4) x = W - 4 - tw;
+    if (y < lastB + 4) y = lastB + 4;   /* Schilder überlappen sich nie */
+    lastB = y + th;
+    el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+    var ty = Math.min(Math.max(a[1], y + 6), y + th - 6);
+    out += '<line x1="' + (a[0] + 3).toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + ty.toFixed(1) + '" stroke="rgba(255,255,255,.9)" stroke-width="1.2"/>' +
+      '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="2.6" fill="#fff" stroke="rgba(20,10,40,.55)" stroke-width="1"/>';   /* Paket D: kleine Punkte, damit die Fingerkuppe sichtbar bleibt */
+  });
+  svg.innerHTML = out;
+}
 (function () {
-  var A = { note: [37.6, 26], key: [37.6, 40.6], finger: [37.4, 52.6] }   /* Paket D 12.12. (Prüfer: Einführung 3 bricht den Stil): Bild neu mit Blender-Händen, Kapselnoten und dunkler Klaviatur, das orange G trifft die Linie, der linke Zeigefinger drückt die leuchtende Taste G. Runde 3: Ansicht von oben behalten (Prüfer 68/76 gegen 60/67 für die Ansicht wie Seite 1); Punkt „Taste“ direkt unter der Linie, weit weg von der Mittelfingerkuppe; Punkt „Finger“ knapp über der Kuppe, damit man den Druck sieht. Schilder rechts neben ihrem Ziel, kurze Linien */, T = { t1: [45, 21], t2: [45, 36], t3: [45, 51] };   /* Runde 28 (Prüfer r34, Zoom selbst geprüft): der Punkt aus Runde 27 lag auf dem Ringfinger, die Kuppe des kleinen Fingers liegt bei 24,0/77,0; zurück auf den alten Anker. Prüfer r33 hatte sich vermessen */   /* Runde 20 (Prüfer r26: „Taste“ lag 20 pt auf der rechten Hand): Plättchen zwischen die Handgelenke, die Linie läuft von oben in seine Mitte */   /* Runde 19: Bild neu (Kristall mit großen Flächen); Prüfer r25: Finger zeigte auf den Mittelfinger, gedrückt sind kleiner Finger (D links) und Daumen (D rechts): Anker jetzt auf der Kuppe des kleinen Fingers */   /* Runde 18 (Prüfer r24: Linie „Finger“ lief durch das Plättchen D): Beschriftung tiefer, die Linie läuft unter dem Plättchen */   /* Runde 16 (Prüfer r21: Plättchen im alten Bild blass, rechte Hand grau): Bild neu aus der Bühne dieser Runde, Taste ist jetzt die leuchtende Taste neben der linken Hand */   /* Runde 8 (Prüfer r12): "Taste" nicht mehr über der rechten Hand */   /* Runde 7: neues Bild aus der heutigen Bühne (Prüfer r11: alte Fäustlingshände, Taste leuchtete ohne Finger) */   /* Runde 6: "Taste" höher, unter dem Fußverlauf wirkte es grau (Prüfer r9). Runde 5: Linien kreuzen sich nicht mehr, Finger zeigt auf die Kuppe (Prüfer r8) */
-  var svgA = $('onbann'); if (!svgA) return;
-  var c = 'rgba(255,255,255,.9)', ln = function (a, b) { return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="1" vector-effect="non-scaling-stroke"/>'; };
-  var mk = function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1" fill="#fff" stroke="none"/>'; };   /* Paket D: kleinere Punkte (Prüfer: Punkt verdeckte die Fingerkuppe) */
-  svgA.innerHTML = ln(A.note, [T.t1[0], T.t1[1] + 3]) + ln(A.key, [T.t2[0], T.t2[1] + 3]) + ln(A.finger, [T.t3[0], T.t3[1] + 3]) + mk(A.note) + mk(A.key) + mk(A.finger);
-  Object.keys(T).forEach(function (k) { var el = document.querySelector('.onb-map .' + k); if (el) { el.style.left = T[k][0] + '%'; el.style.top = T[k][1] + '%'; } });
+  var img = document.querySelector('#onb .onb-map img'); if (img) img.addEventListener('load', onbAnn);
+  var tm = 0; window.addEventListener('resize', function () { clearTimeout(tm); tm = setTimeout(function () { if ($('onb').hidden) return; var tr = $('onbtrack'); tr.scrollTo({ left: ONB.i * tr.clientWidth, behavior: 'auto' }); onbAnn(); }, 60); });   /* 14.12.: Drehen oder Fenstergröße: Seite bleibt, Hinweise neu verankern */
+  if (window.ResizeObserver) { var sc = document.querySelector('#onb .onb-map'); if (sc) new ResizeObserver(function () { onbAnn(); }).observe(sc); }
 })();
 
 /* ============ Import: Vorschau vor der Analyse ============ */

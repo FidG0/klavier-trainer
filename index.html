@@ -1766,6 +1766,55 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
 #splash.sp-art:not(.sp-loading) #spbg::before{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;-webkit-mask-image:linear-gradient(180deg,transparent 68%,#000 75%);mask-image:linear-gradient(180deg,transparent 68%,#000 75%);background:radial-gradient(9% 8% at 31% 86%,rgb(255,140,70),rgba(255,140,70,0)) 0 78.5%/100% 13.5% no-repeat,radial-gradient(9% 8% at 70% 86%,rgb(80,140,255),rgba(80,140,255,0)) 0 78.5%/100% 13.5% no-repeat,linear-gradient(90deg,rgb(255,150,90),rgb(255,165,112) 36%,rgb(238,176,255) 50%,rgb(140,175,255) 64%,rgb(118,162,255)) 0 100%/100% 30% no-repeat}#splash.sp-art:not(.sp-loading)::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(1.5% 5.5% at 31% 86%,rgba(255,222,180,.75),rgba(255,222,180,0)),radial-gradient(1.5% 5.5% at 70% 86%,rgba(190,225,255,.75),rgba(190,225,255,0)),radial-gradient(7.5% 8% at 31% 86%,rgba(255,120,36,.95),rgba(255,110,30,0)),radial-gradient(7.5% 8% at 70% 86%,rgba(40,130,255,.95),rgba(40,130,255,0)),radial-gradient(3% .8% at 31% 96.8%,rgba(255,240,215,.9),rgba(255,240,215,0)),radial-gradient(3% .8% at 70% 96.8%,rgba(215,235,255,.9),rgba(215,235,255,0)),radial-gradient(10% 2% at 31% 96.8%,rgba(255,135,45,.95),rgba(255,120,40,0)),radial-gradient(10% 2% at 70% 96.8%,rgba(50,150,255,.95),rgba(50,150,255,0)),radial-gradient(1.6% 8% at 31% 71%,rgba(255,150,60,.55),rgba(255,150,60,0)),radial-gradient(1.6% 8% at 70% 71%,rgba(70,160,255,.55),rgba(70,160,255,0))}#splash.sp-art:not(.sp-loading).sp-out::before{opacity:0;transition:opacity .1s}   /* Runde 56b (Koordinator: unten satt-hell 13,3 gegen Zuschnitt 19,8 %; dort satte orange und blaue Spiegelungen mit hellem Kern auf den Tasten, Lichtflecken auf dem Boden und Lichtsäulen über den Tasten): gezielte satte Lichter bei 31 und 70 % Breite (Lichtsäule über den Tasten, Spiegelung mit hellem Kern auf den Tasten, Lichtfleck auf dem Boden) als ::before mit screen; dazu färbt #spbg::before das untere Drittel per multiply links orange und rechts blau ein (weiche Maske ab 68 %), so werden weißliche helle Tasten satt, ohne dass das Drittel heller wird; nur im Startbild, das Ladebild nutzt sein eigenes ::before */
 #splash.sp-art:not(.sp-loading) #spbg::after{background:linear-gradient(180deg,rgb(92,88,122),rgb(160,155,188) 15%,rgb(222,218,236) 26%,rgba(255,255,255,0) 36%),linear-gradient(180deg,rgba(255,255,255,0) 66%,rgb(250,150,255) 70%,rgb(236,112,250) 75%,rgb(250,165,255) 81%,rgb(240,170,250) 90%,rgb(215,180,235) 100%),linear-gradient(180deg,rgba(150,146,172,0) 29%,rgb(150,146,172) 37%,rgb(150,146,172) 57%,rgba(150,146,172,0) 64%)}#splash.sp-art:not(.sp-loading) #spmark .om-c{stroke-width:3.2px;stroke-dasharray:42 58}#splash.sp-art:not(.sp-loading) #spmark .om-b{stroke-width:8.2px}#splash.sp-art:not(.sp-loading) #spmark .om-gl[stroke-width='12']{opacity:.55}#splash.sp-art:not(.sp-loading) #spmark .om-gl[stroke-width='20']{opacity:.28}#splash.sp-art:not(.sp-loading):not(.sp-out) .sp-word{filter:drop-shadow(0 0 9px rgba(180,130,255,.6)) drop-shadow(0 0 24px rgba(140,80,255,.2))}   /* Runde 56 Nachmessung (Prüfer 55 Methode: Mitte L 58,9 gegen Zuschnitt 48,8, Ringkern Halbwertsbreite 3,0 gegen 5,2 pt): Grundbild im mittleren Drittel per multiply etwa 40 % dunkler (Schrift, Ring und Lichtfäden liegen darüber und bleiben), Leuchtschein der Schrift im Startbild schwächer (er machte etwa 6 Punkte der Mitte aus), heller Ringkern breiter und länger, Ringkörper 8,2 statt 7 und der satte Ringschein etwas kräftiger (oberes Drittel satt-hell 7,5 gegen 8,3); das Ladebild behält Ring und Schrift */
 #spkb{display:none}#splash.sp-art:not(.sp-loading) #spkb{display:block;position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920' viewBox='0 0 1080 1920'%3E%3Cdefs%3E%3ClinearGradient id='w' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1792'%3E%3Cstop offset='0' stop-color='%233a3550'/%3E%3Cstop offset='.4' stop-color='%2336324c'/%3E%3Cstop offset='.75' stop-color='%234a4562'/%3E%3Cstop offset='.92' stop-color='%233a3650'/%3E%3Cstop offset='1' stop-color='%232a2638'/%3E%3C/linearGradient%3E%3CradialGradient id='lo' gradientUnits='userSpaceOnUse' cx='361' cy='1732' r='230'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.80'/%3E%3Cstop offset='.5' stop-color='%23ff7a1e' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='lb' gradientUnits='userSpaceOnUse' cx='729' cy='1732' r='230'%3E%3Cstop offset='0' stop-color='%232f86ff' stop-opacity='0.80'/%3E%3Cstop offset='.5' stop-color='%232f86ff' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='vg' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.06' stop-color='%23000' stop-opacity='0.50'/%3E%3Cstop offset='.3' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='.7' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='.94' stop-color='%23000' stop-opacity='0.50'/%3E%3C/linearGradient%3E%3ClinearGradient id='fh' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.3' stop-color='%23ff7a1e'/%3E%3Cstop offset='.5' stop-color='%23b45cff'/%3E%3Cstop offset='.7' stop-color='%232f86ff'/%3E%3C/linearGradient%3E%3ClinearGradient id='fv' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cmask id='fm' maskUnits='userSpaceOnUse' x='0' y='0' width='1080' height='1920'%3E%3Crect x='0' y='1522' width='1080' height='102' fill='url(%23fv)'/%3E%3C/mask%3E%3ClinearGradient id='fo' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='fb' gradientUnits='userSpaceOnUse' x1='0' y1='1522' x2='0' y2='1622'%3E%3Cstop offset='0' stop-color='%232f86ff' stop-opacity='1.00'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='so' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.15'/%3E%3Cstop offset='.3' stop-color='%23ff7a1e' stop-opacity='0.12'/%3E%3Cstop offset='.5' stop-color='%23ff7a1e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='sb' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='.5' stop-color='%232f86ff' stop-opacity='0'/%3E%3Cstop offset='.7' stop-color='%232f86ff' stop-opacity='0.12'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0.15'/%3E%3C/linearGradient%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231c1926'/%3E%3Cstop offset='1' stop-color='%230a0810'/%3E%3C/linearGradient%3E%3ClinearGradient id='lc' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='1080' y2='0'%3E%3Cstop offset='0' stop-color='%23ff7a1e' stop-opacity='0.25'/%3E%3Cstop offset='.42' stop-color='%23ff7a1e' stop-opacity='0.07'/%3E%3Cstop offset='.58' stop-color='%232f86ff' stop-opacity='0.07'/%3E%3Cstop offset='1' stop-color='%232f86ff' stop-opacity='0.25'/%3E%3C/linearGradient%3E%3ClinearGradient id='bt' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230c0a14'/%3E%3Cstop offset='.7' stop-color='%231e1a2c'/%3E%3Cstop offset='1' stop-color='%233a3452'/%3E%3C/linearGradient%3E%3ClinearGradient id='bf' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234c4668'/%3E%3Cstop offset='1' stop-color='%2315121f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='1510' width='1080' height='312' fill='%230b0913'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23w)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23vg)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23so)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23sb)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23lo)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23lb)'/%3E%3Cpolygon points='-68,1522 1148,1522 1260,1792 -180,1792' fill='url(%23fh)' mask='url(%23fm)'/%3E%3Crect x='0' y='1792' width='1080' height='26' fill='url(%23l)'/%3E%3Crect x='0' y='1792' width='1080' height='26' fill='url(%23lc)'/%3E%3Crect x='0' y='1792' width='1080' height='2' fill='%23fff' opacity='0.30'/%3E%3Cpolygon points='-70,1522 -66,1522 -177,1818 -183,1818' fill='%23151020'/%3E%3Cpolygon points='-2,1522 2,1522 -97,1818 -103,1818' fill='%23151020'/%3E%3Cpolygon points='65,1522 69,1522 -17,1818 -23,1818' fill='%23151020'/%3E%3Cpolygon points='133,1522 137,1522 63,1818 57,1818' fill='%23151020'/%3E%3Cpolygon points='200,1522 204,1522 143,1818 137,1818' fill='%23151020'/%3E%3Cpolygon points='268,1522 272,1522 223,1818 217,1818' fill='%23151020'/%3E%3Cpolygon points='336,1522 339,1522 303,1818 297,1818' fill='%23151020'/%3E%3Cpolygon points='403,1522 407,1522 383,1818 377,1818' fill='%23151020'/%3E%3Cpolygon points='471,1522 474,1522 463,1818 457,1818' fill='%23151020'/%3E%3Cpolygon points='538,1522 542,1522 543,1818 537,1818' fill='%23151020'/%3E%3Cpolygon points='606,1522 609,1522 623,1818 617,1818' fill='%23151020'/%3E%3Cpolygon points='673,1522 677,1522 703,1818 697,1818' fill='%23151020'/%3E%3Cpolygon points='741,1522 744,1522 783,1818 777,1818' fill='%23151020'/%3E%3Cpolygon points='808,1522 812,1522 863,1818 857,1818' fill='%23151020'/%3E%3Cpolygon points='876,1522 880,1522 943,1818 937,1818' fill='%23151020'/%3E%3Cpolygon points='943,1522 947,1522 1023,1818 1017,1818' fill='%23151020'/%3E%3Cpolygon points='1011,1522 1015,1522 1103,1818 1097,1818' fill='%23151020'/%3E%3Cpolygon points='1078,1522 1082,1522 1183,1818 1177,1818' fill='%23151020'/%3E%3Cpolygon points='1146,1522 1150,1522 1263,1818 1257,1818' fill='%23151020'/%3E%3Cpolygon points='-19,1522 18,1522 -39,1684 -81,1684' fill='%2306040a'/%3E%3Cpolygon points='16,1506 -40,1662 -39,1684 18,1522' fill='%232a2440'/%3E%3Cpolygon points='-76,1662 -40,1662 -39,1684 -81,1684' fill='url(%23bf)'/%3E%3Cpolygon points='-16,1506 16,1506 -40,1662 -76,1662' fill='url(%23bt)'/%3E%3Cpolyline points='16,1506 -40,1662 -76,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='49,1522 86,1522 36,1684 -6,1684' fill='%2306040a'/%3E%3Cpolygon points='83,1506 35,1662 36,1684 86,1522' fill='%232a2440'/%3E%3Cpolygon points='-1,1662 35,1662 36,1684 -6,1684' fill='url(%23bf)'/%3E%3Cpolygon points='51,1506 83,1506 35,1662 -1,1662' fill='url(%23bt)'/%3E%3Cpolyline points='83,1506 35,1662 -1,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='184,1522 221,1522 186,1684 144,1684' fill='%2306040a'/%3E%3Cpolygon points='218,1506 184,1662 186,1684 221,1522' fill='%232a2440'/%3E%3Cpolygon points='149,1662 184,1662 186,1684 144,1684' fill='url(%23bf)'/%3E%3Cpolygon points='186,1506 218,1506 184,1662 149,1662' fill='url(%23bt)'/%3E%3Cpolyline points='218,1506 184,1662 149,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='251,1522 288,1522 261,1684 219,1684' fill='%2306040a'/%3E%3Cpolygon points='286,1506 259,1662 261,1684 288,1522' fill='%232a2440'/%3E%3Cpolygon points='223,1662 259,1662 261,1684 219,1684' fill='url(%23bf)'/%3E%3Cpolygon points='254,1506 286,1506 259,1662 223,1662' fill='url(%23bt)'/%3E%3Cpolyline points='286,1506 259,1662 223,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='386,1522 424,1522 411,1684 369,1684' fill='%2306040a'/%3E%3Cpolygon points='421,1506 408,1662 411,1684 424,1522' fill='%232a2440'/%3E%3Cpolygon points='373,1662 408,1662 411,1684 369,1684' fill='url(%23bf)'/%3E%3Cpolygon points='389,1506 421,1506 408,1662 373,1662' fill='url(%23bt)'/%3E%3Cpolyline points='421,1506 408,1662 373,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='454,1522 491,1522 486,1684 444,1684' fill='%2306040a'/%3E%3Cpolygon points='489,1506 483,1662 486,1684 491,1522' fill='%232a2440'/%3E%3Cpolygon points='448,1662 483,1662 486,1684 444,1684' fill='url(%23bf)'/%3E%3Cpolygon points='456,1506 489,1506 483,1662 448,1662' fill='url(%23bt)'/%3E%3Cpolyline points='489,1506 483,1662 448,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='521,1522 559,1522 561,1684 519,1684' fill='%2306040a'/%3E%3Cpolygon points='524,1506 522,1662 519,1684 521,1522' fill='%232a2440'/%3E%3Cpolygon points='522,1662 558,1662 561,1684 519,1684' fill='url(%23bf)'/%3E%3Cpolygon points='524,1506 556,1506 558,1662 522,1662' fill='url(%23bt)'/%3E%3Cpolyline points='524,1506 522,1662 558,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='656,1522 694,1522 711,1684 669,1684' fill='%2306040a'/%3E%3Cpolygon points='659,1506 672,1662 669,1684 656,1522' fill='%232a2440'/%3E%3Cpolygon points='672,1662 707,1662 711,1684 669,1684' fill='url(%23bf)'/%3E%3Cpolygon points='659,1506 691,1506 707,1662 672,1662' fill='url(%23bt)'/%3E%3Cpolyline points='659,1506 672,1662 707,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='724,1522 761,1522 786,1684 744,1684' fill='%2306040a'/%3E%3Cpolygon points='727,1506 746,1662 744,1684 724,1522' fill='%232a2440'/%3E%3Cpolygon points='746,1662 782,1662 786,1684 744,1684' fill='url(%23bf)'/%3E%3Cpolygon points='727,1506 759,1506 782,1662 746,1662' fill='url(%23bt)'/%3E%3Cpolyline points='727,1506 746,1662 782,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='859,1522 896,1522 936,1684 894,1684' fill='%2306040a'/%3E%3Cpolygon points='862,1506 896,1662 894,1684 859,1522' fill='%232a2440'/%3E%3Cpolygon points='896,1662 931,1662 936,1684 894,1684' fill='url(%23bf)'/%3E%3Cpolygon points='862,1506 894,1506 931,1662 896,1662' fill='url(%23bt)'/%3E%3Cpolyline points='862,1506 896,1662 931,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='927,1522 964,1522 1011,1684 969,1684' fill='%2306040a'/%3E%3Cpolygon points='929,1506 971,1662 969,1684 927,1522' fill='%232a2440'/%3E%3Cpolygon points='971,1662 1006,1662 1011,1684 969,1684' fill='url(%23bf)'/%3E%3Cpolygon points='929,1506 961,1506 1006,1662 971,1662' fill='url(%23bt)'/%3E%3Cpolyline points='929,1506 971,1662 1006,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3Cpolygon points='994,1522 1031,1522 1086,1684 1044,1684' fill='%2306040a'/%3E%3Cpolygon points='997,1506 1045,1662 1044,1684 994,1522' fill='%232a2440'/%3E%3Cpolygon points='1045,1662 1081,1662 1086,1684 1044,1684' fill='url(%23bf)'/%3E%3Cpolygon points='997,1506 1029,1506 1081,1662 1045,1662' fill='url(%23bt)'/%3E%3Cpolyline points='997,1506 1045,1662 1081,1662' fill='none' stroke='%239a90c4' stroke-width='1.6' opacity='.7'/%3E%3C/svg%3E") center bottom/cover no-repeat;transition:opacity .3s;animation:spBgIn .5s ease-out both}#splash.sp-out #spkb{opacity:0}#splash.sp-art:not(.sp-loading):not(.sp-out) #spfx{opacity:.8}#splash.sp-loading #spmark .om-bk{display:none}   /* Runde 58 (Prüfer 57/A7: Kennwerte passen, die Form nicht; offener Bogen statt geschlossener Umlaufbahn, Klaviatur flach von vorn statt in Aufsicht): im Startbild liegt über der flachen Klaviatur des Grundbilds eine eigene Klaviatur in Aufsicht schräg von oben (Ein-Punkt-Perspektive, kleine SVG im Maß von start/splash.webp, Erzeuger tests/startbild/tasten.py): weiße Tasten mit Oberfläche und Vorderkante, hinten vom Flammenlicht orange, violett, blau angestrahlt, schwarze Tasten mit Oberseite, Vorderfläche, Seitenfläche zur Mitte und heller Kante; die Lichtebenen sind auf die neue Vorderkante (93,4 %) und den Boden darunter verschoben, der hellweiße Lavendelstreifen über den alten Tasten entfällt, das Funkenband im Startbild 80 % (sonst stieg das untere Drittel um 10 L); der Ring ist hinter dem Logo zur Ellipse geschlossen, hinten dünn und dunkel (Klasse om-bk), vorn wie bisher dick und hell; das Ladebild blendet den hinteren Bogen aus und zeigt die Tastenebene nicht */
+/* 14.12. Ladebild Mischform (Marvin über Koordinator 14.12. 23:00 UTC): alter Aufbau mit Logo, großer Wortmarke, Notenbuchstaben und mittiger Prozentzahl, dazu unten eine
+   leuchtende, gebogene Klaviatur (ktfx 'splash', Lage aus .sp-kz und dem Ende der Ladeschritte), an der links oranges und rechts blaues Licht mit dem echten Fortschritt
+   entsteht und auf die Noten mit ihrem Tonnamen fallen, wie im Startbild. Grund: Blindprüfung 14.12. (4 Prüfer): auf 384 x 782 gewann das alte Bild (Logo, Buchstaben,
+   mittige Prozentzahl), aber unten blieb ein Fünftel leer; das Licht der neuen Klaviatur wurde gelobt. Ersetzt die Klaviatur oben (erster Entwurf 14.12.) hinter demselben
+   Schalter, Standard aus: Klasse html.kt-lad14 (Einstellung lad14 oder ?laden=neu). Nur hochkant, im Querformat bleibt das alte Bild. */
+html.kt-lad14 .sp-kz{position:absolute;left:0;right:0;top:0;bottom:env(safe-area-inset-bottom);pointer-events:none;display:none}
+@media (orientation:portrait){
+  html.kt-lad14 #splash.sp-loading:not(.sp-fail) .sp-kz{display:block}
+  html.kt-lad14 #splash.sp-loading:not(.sp-fail) #spfx{-webkit-mask-image:none;mask-image:none;mix-blend-mode:normal}html.kt-lad14 #splash.sp-loading:not(.sp-out):not(.sp-fail) #spfx{opacity:1}html.kt-lad14 #splash.sp-loading.sp-out #spfx{opacity:0!important;transition:opacity .22s!important}   /* die Lichtbänder blendet ktfx selbst wie bisher ab 50 % Höhe aus, die Klaviatur bleibt voll; im Fehlerzustand (ohne Klaviatur) wieder wie das alte Bild */
+  html.kt-lad14 #splash.sp-loading .sp-center{transform:translateY(calc(-12.2vh - 18px)) scale(.92)!important}
+  html.kt-lad14 #splash.sp-loading .sp-load{top:calc(52vh - 46px)!important}
+  html.kt-lad14 #splash.sp-loading .sp-steps li{min-height:33px!important;padding:3px 2px!important;font-size:15px!important}
+  html.kt-lad14 #splash.sp-loading .sp-steps li i{width:24px!important;height:24px!important}
+  html.kt-lad14 #splash.sp-loading .sp-notes::before,html.kt-lad14 #splash.sp-loading .sp-notes::after{opacity:.42;border-width:2.5px}   /* Prüfer: seitliche Bögen zu laut */
+  html.kt-lad14 .sp-notes i{animation-name:spNote3!important}   /* Prüfer: blasse „E“-Kachel wirkte wie ein Fehler; Ein- und Ausblenden jetzt sehr kurz, halb durchsichtige Kacheln fast nie zu sehen */
+  html.kt-lad14 #splash .sp-bar:not(.ind) i::before{content:"";position:absolute;right:-24px;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(187,239,255,.8) 14%,rgba(110,150,255,.38) 38%,rgba(79,114,253,0) 68%)}   /* Prüfer: Leistenspitze leuchtet nicht wie in der Referenz (der Stern ist zugeschnitten, sein Schein fiel weg) */
+}
+/* 14.12. Ladebild Mischform, Runde 3 (Marvin 14.12. 23:33 UTC „mindestens so gut wie die Referenz“; zwei blinde Prüfer: Logo klein und blass, Halo nur angedeutet,
+   Prozentzahl ohne Glühen, Schrittkreise wirken leer). Alles ruhende CSS-Verläufe und Schatten, keine Filter pro Bild; Logik der Schritte unverändert. */
+@media (orientation:portrait){
+  html.kt-lad14 #splash.sp-loading:not(.sp-fail) .sp-center{transform:translateY(calc(-12.2vh - 26px)) scale(1)!important}
+  html.kt-lad14 #splash.sp-loading:not(.sp-fail):not(.sp-out) .sp-center::before{content:"";position:absolute;left:50%;top:-18%;width:min(118vw,470px);height:min(88vw,350px);margin-left:calc(min(118vw,470px) / -2);z-index:-1;pointer-events:none;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(206,160,255,.34),rgba(164,110,255,.2) 38%,rgba(120,70,240,.08) 66%,rgba(90,50,200,0)),radial-gradient(42% 30% at 50% 24%,rgba(255,215,250,.22),rgba(255,215,250,0))}   /* großer Lichtring hinter Logo und Wortmarke wie in der Referenz */
+  html.kt-lad14 #splash.sp-loading:not(.sp-out) .sp-word{filter:drop-shadow(0 0 10px rgba(205,160,255,.75)) drop-shadow(0 0 28px rgba(150,90,255,.45))!important}
+  html.kt-lad14 #splash.sp-loading .sp-stat b{text-shadow:0 0 10px rgba(225,200,255,.8),0 0 24px rgba(164,120,255,.55)}
+  html.kt-lad14 #splash .sp-bar:not(.ind) i::before{right:-34px;width:68px;height:68px;margin-top:-34px}
+  html.kt-lad14 #splash.sp-loading .sp-steps li i{box-shadow:inset 0 0 0 1.6px rgba(214,196,255,.62),0 0 8px rgba(164,120,255,.28)!important;background:radial-gradient(circle,rgba(164,120,255,.2),rgba(164,120,255,.05) 70%)!important}   /* offene Schritte: hellerer, feiner Ring statt dunklem Loch */
+  html.kt-lad14 #splash.sp-loading .sp-steps li.run i{box-shadow:inset 0 0 0 1.6px rgba(214,196,255,.4),0 0 12px rgba(190,150,255,.55)!important;border:2.5px solid transparent!important;border-top-color:#F3E9FF!important;border-right-color:rgba(206,170,255,.75)!important;box-sizing:border-box}   /* laufender Schritt: heller Bogen dreht sich sichtbar */
+  html.kt-lad14 #splash.sp-loading .sp-steps li.ok i{background:radial-gradient(circle at 50% 35%,#C9A6FF,#8B52F6 62%,#6A2FD8)!important;box-shadow:inset 0 0 0 1.5px rgba(236,220,255,.85),0 0 10px rgba(170,120,255,.85),0 0 22px rgba(140,80,255,.45)!important}   /* erledigt: gefüllte, leuchtende Haken-Plakette */
+  html.kt-lad14 #splash.sp-loading .sp-steps li.ok i::after{width:9px;height:4.5px;border-width:2.4px}
+}
+@media (orientation:portrait) and (min-height:740px){html.kt-lad14 #splash.sp-loading:not(.sp-fail) .sp-center{transform:translateY(calc(-12.2vh - 30px)) scale(1.05)!important}}   /* hohe Handys: Logo und Wortmarke größer wie in der Referenz */
+@media (orientation:portrait) and (max-height:680px){html.kt-lad14 #splash.sp-loading:not(.sp-fail) .sp-center{transform:translateY(calc(-12.2vh - 28px)) scale(.9)!important}}
+@media (orientation:portrait) and (max-height:600px){html.kt-lad14 #splash.sp-loading:not(.sp-fail) .sp-center{transform:translateY(calc(-12.2vh - 30px)) scale(.88)!important}}
+@media (orientation:portrait) and (max-width:340px){html.kt-lad14 #splash.sp-loading .sp-notes .n3{display:none}html.kt-lad14 #splash.sp-loading .sp-notes .n1{left:calc(13% - 11px)}html.kt-lad14 #splash.sp-loading .sp-notes .n2{left:calc(86% - 11px)}}   /* 320: Kacheln drängten an Logo und Titel */
+@keyframes spNote3{0%{transform:translateY(calc(var(--fall,40px) * -.45));opacity:0}1%{opacity:1}98.5%{opacity:1}100%{transform:translateY(calc(var(--fall,40px) * .55));opacity:0}}
+/* 14.12. Mischform auf kleinen Handys (320 x 568, 360 x 640): alles etwas höher und die Schritte kompakter, damit unten Platz für die Klaviatur bleibt */
+@media (orientation:portrait) and (max-height:680px){
+  html.kt-lad14 #splash.sp-loading .sp-center{transform:translateY(calc(-12.2vh - 26px)) scale(.88)!important}
+  html.kt-lad14 #splash.sp-loading .sp-load{top:calc(52vh - 48px)!important;gap:8px!important}
+  html.kt-lad14 #splash.sp-loading .sp-stat{gap:1px!important}html.kt-lad14 #splash.sp-loading .sp-stat span{font-size:16px!important}html.kt-lad14 #splash.sp-loading .sp-stat b{font-size:21px!important}
+  html.kt-lad14 #splash.sp-loading .sp-steps li{min-height:27px!important;padding:2px 2px!important;font-size:14px!important}
+  html.kt-lad14 #splash.sp-loading .sp-steps li i{width:20px!important;height:20px!important}
+}
+@media (orientation:portrait) and (max-width:340px){html.kt-lad14 #splash.sp-loading .sp-steps li{font-size:13px!important}}
+@media (orientation:portrait) and (max-height:600px){html.kt-lad14 #splash.sp-loading .sp-steps li{min-height:25px!important}html.kt-lad14 #splash.sp-loading .sp-center{transform:translateY(calc(-12.2vh - 28px)) scale(.86)!important}}   /* 320 x 568: etwas mehr Fallweg für die Noten */
+/* 14.12. kleine Handys ohne neue Ladeklaviatur (Befund 320 x 568: letzter Ladeschritt unten abgeschnitten): Schritte kompakter, Wortmarke etwas kleiner. Fehlerbehebung, kein neues Aussehen. */
+@media (orientation:portrait) and (max-height:680px){html:not(.kt-lad14) #splash.sp-loading .sp-steps li{min-height:30px!important;padding:3px 2px!important;font-size:14px!important}html:not(.kt-lad14) #splash.sp-loading .sp-steps li i{width:20px!important;height:20px!important}html:not(.kt-lad14) #splash.sp-loading .sp-load{gap:8px!important}}
+@media (orientation:portrait) and (max-width:340px){html:not(.kt-lad14) #splash.sp-loading .sp-steps li{font-size:13px!important}}
 /* Paket A 12.12.: verdeckte Spielansicht nicht mitzeichnen (Unschärfe-Knöpfe, Maske, Ebenen hinter Startseite, Einführung und Ladebildschirm) */
 body.stage-off #app{visibility:hidden}
 body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
@@ -1776,6 +1825,96 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 .onb-p[data-p="1"] .onb-txt p{margin-top:12px!important;font-size:18.5px!important;max-width:31ch!important}   /* Paket D 12.12. (Prüfer: Abstand Überschrift zu Fließtext auf Seite 3 nur 18 pt, Fließtext zu groß und zu nah an den Punkten) */
 .onb-scene.onb-map>canvas.onb-fx{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent)}   /* Paket D (Prüfer: Lichtpunkt an der Unterkante der Szene hart halbiert) */
 .onb-map .tag{background:rgba(28,14,58,.78)!important;border:1px solid rgba(186,146,255,.6)!important;box-shadow:0 0 12px rgba(140,80,255,.35),inset 0 1px 0 rgba(255,255,255,.12)!important}   /* Paket D (Prüfer: Schilder waren graue Standard-Pillen) */
+/* 14.12. (Masterprompt Einführung: alle vier Seiten auf kleinen Displays, Knöpfe erreichbar). Gemessen vorher bei 320x568: Karte 1 auf Seite 2 bei y -13 unter der Kopfzeile,
+   auf Seite 4 „Fortgeschritten“ 62 px hinter „Jetzt starten“, Überschrift auf Seite 1 und 3 über den Händen. Ab 741 px Höhe (S24 Ultra 384x782) ändert sich nichts. */
+#onb .onb-map .tag{white-space:nowrap;line-height:1.2}   /* Lage setzt onbAnn() in Pixeln am Bildinhalt */
+#onb #onblater{min-height:44px;margin:-2px auto -4px!important;padding:0 18px}   /* 14.12.: „Erst umschauen“ war nur 36 px hoch antippbar, Lage bleibt gleich */
+@media (orientation:portrait) and (max-width:380px){
+  #onb .onb-p[data-p="2"] .onb-list{padding:0 18px!important}   /* schmale Handys: Karten breiter, Text bricht nicht mehr in 3 bis 4 Zeilen */
+  #onb .onb-list .ol{gap:10px!important;padding-left:12px!important;padding-right:12px!important}
+  #onb .onb-list .ol>span{width:62px!important}
+  #onb .onb-list .ol>span svg{width:52px!important;height:46px!important}
+  #onb .onb-list .ol>span[data-i="hands2"] svg{width:64px!important;height:37px!important}
+  #onb .onb-list .ol>span[data-i="gauge"] svg{width:56px!important;height:52px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+  #onb .onb-bot{padding-top:10px!important;gap:12px!important;padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+  #onb .onb-bot:has(#onbgo:not([hidden])){gap:6px!important;padding-top:4px!important}
+  #onb .onb-btns .key,#onb .onb-btns .ghost{min-height:46px!important}
+  #onb .onb-go{min-height:52px!important;font-size:21px!important}
+  /* Seite 1: Bild nicht vergrößern, Text kleiner und tiefer, damit die Überschrift unter den Händen steht */
+  #onb .onb-p[data-p="0"] .onb-scene.has-art>img{transform:none!important}
+  #onb .onb-p[data-p="0"] .onb-txt{margin-bottom:4px!important}
+  #onb .onb-p[data-p="0"] .onb-txt h2{font-size:clamp(30px,9.6vw,36px)!important;margin-bottom:8px!important}
+  #onb .onb-p[data-p="0"] .onb-txt p{transform:none}
+  #onb .onb-p[data-p="0"] .onb-txt p,#onb .onb-p[data-p="1"] .onb-txt p{font-size:clamp(15px,4.7vw,17px)!important;line-height:1.36}
+  /* Seite 3 */
+  #onb .onb-p[data-p="1"] .onb-txt h2{font-size:clamp(28px,9vw,34px)!important}
+  #onb .onb-p[data-p="1"] .onb-txt p{margin-top:6px!important}
+  /* Seite 2: Liste beginnt unter der Kopfzeile und endet vor den Knöpfen */
+  #onb .onb-p[data-p="2"]{justify-content:safe center!important;padding-top:calc(74px + env(safe-area-inset-top))!important;padding-bottom:6px!important}
+  #onb .onb-p[data-p="2"] .onb-list{margin:0 auto!important;gap:10px!important}
+  #onb .onb-list .ol{min-height:0!important;padding-top:9px!important;padding-bottom:9px!important}
+  #onb .onb-list .ol>span{height:52px!important}
+  /* Seite 4: alle drei Stufen sichtbar und mindestens 44 px hoch */
+  #onb .onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(76px,13.4vh,96px) + env(safe-area-inset-top))!important;width:clamp(58px,11vh,72px)!important;height:clamp(58px,11vh,72px)!important;margin-bottom:2px!important}
+  #onb .onb-badge svg.tick{width:clamp(32px,6vh,40px)!important;height:clamp(32px,6vh,40px)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:clamp(24px,8vw,29px)!important;margin:clamp(10px,calc(4.4vh - 13px),18px) 0 4px!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:clamp(14px,4.4vw,16px)!important;line-height:1.35}
+  #onb .onb-p[data-p="3"] .lvl{margin-top:clamp(8px,2.2vh,16px)!important;gap:clamp(8px,1.6vh,10px)!important}
+  #onb .onb-p[data-p="3"] .lvl button{min-height:clamp(48px,calc(9.7vh - 5px),60px)!important;padding-top:6px!important;padding-bottom:6px!important}
+  #onb .lvl b{font-size:17px!important}#onb .lvl small{font-size:13.5px!important}
+}
+/* 14.12. (Marvin 14.12. 23:33 UTC „mindestens so gut wie die Referenz“; zwei blinde Prüfer bei 320 x 568: Überschrift und Fließtext Seite 1 zu klein,
+   Seite 2 Symbole klein und Seebild kaum sichtbar, Seite 4 Überschrift klebt am Lorbeerkranz). Nur kleine Handys bis 700 px Höhe, 384 x 782 bleibt unverändert. */
+@media (orientation:portrait) and (max-height:700px){
+  #onb .onb-p[data-p="0"] .onb-txt h2{font-size:clamp(33px,11vw,40px)!important}   /* vorher 31 px, Referenz rund ein Zehntel der Breite */
+  #onb .onb-p[data-p="0"] .onb-txt p{font-size:clamp(16px,5vw,17.5px)!important}   /* vorher 15 px, knapp lesbar (Seite 3 bleibt, sonst vier Zeilen und Überschrift auf den Händen) */
+  /* Seite 2: Symbole größer und heller wie in der Referenz (durchscheinende Karten verworfen: blinde Prüfer sahen über den Kirschblüten einen verwaschenen Fleck) */
+  #onb .onb-list .ol>span{width:66px!important;height:58px!important}
+  #onb .onb-list .ol>span svg{width:60px!important;height:54px!important}
+  #onb .onb-list .ol>span[data-i="hands2"] svg{width:70px!important;height:44px!important}
+  #onb .onb-list .ol>span[data-i="gauge"] svg{width:62px!important;height:58px!important}
+  /* Seite 4: Kranz etwas kleiner, Überschrift mit Abstand darunter, Untertitel größer */
+  #onb .onb-p[data-p="3"] .onb-badge{width:clamp(54px,10vh,66px)!important;height:clamp(54px,10vh,66px)!important}
+  #onb .onb-badge .laurel{width:156%!important;height:156%!important;transform:translate(-50%,-49%)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{margin-top:clamp(18px,calc(4.4vh - 5px),24px)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:clamp(15px,4.7vw,16.5px)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{text-shadow:0 2px 14px rgba(8,4,22,.95),0 0 26px rgba(8,4,22,.8)}   /* Prüfer: Überschrift vor Mond und Bergen zu kontrastarm */
+  #onb .onb-p[data-p="3"] .onb-txt4 p{text-shadow:0 1px 8px rgba(8,4,22,.95);color:rgba(236,230,255,.86)}
+}
+/* 14.12.: Querformat auf dem Handy (vorher bei 782x384: Text über dem Bild, Karten unter der Kopfzeile, Stufen hinter „Jetzt starten“).
+   Seite 1 und 3: Bild links, Text rechts. Seite 2: Karten zwei mal zwei. Seite 4: Stufen nebeneinander (Regel 13.12. unten bleibt), alles kompakter. */
+@media (orientation:landscape) and (max-height:520px){
+  #onb .onb-bot{padding-top:6px!important;gap:6px!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
+  #onb .onb-bot::before{display:none}
+  #onb .onb-btns .key,#onb .onb-btns .ghost{min-height:44px!important}
+  #onb .onb-go{min-height:48px!important;font-size:19px!important}
+  #onb .onb-p[data-p="0"],#onb .onb-p[data-p="1"]{justify-content:center!important;padding:calc(56px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 4px 50%!important}
+  #onb .onb-p[data-p="0"] .onb-scene,#onb .onb-p[data-p="1"] .onb-scene{top:0!important;left:0!important;right:auto!important;width:50%!important;height:100%!important;aspect-ratio:auto!important;max-height:none!important}
+  #onb .onb-p[data-p="0"] .onb-scene.has-art>img{transform:none!important;object-position:50% 42%!important}
+  #onb .onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(90deg,#000 76%,transparent),linear-gradient(180deg,#000 72%,transparent)!important;mask-image:linear-gradient(90deg,#000 76%,transparent),linear-gradient(180deg,#000 72%,transparent)!important;-webkit-mask-composite:source-in;mask-composite:intersect}
+  #onb .onb-p[data-p="1"] .onb-scene{top:calc(44px + env(safe-area-inset-top))!important;height:calc(100% - 44px - env(safe-area-inset-top))!important}
+  #onb .onb-scene.onb-map>img{object-fit:cover!important;object-position:50% 25%!important}
+  #onb .onb-scene.onb-map>img,#onb .onb-scene.onb-map>svg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 80%,transparent),linear-gradient(180deg,transparent,#000 10%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 80%,transparent),linear-gradient(180deg,transparent,#000 10%,#000 86%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+  #onb .onb-p[data-p="0"] .onb-txt,#onb .onb-p[data-p="1"] .onb-txt{margin:0!important;padding:0 8px!important}
+  #onb .onb-p[data-p="0"] .onb-txt h2{font-size:32px!important;margin:0 0 8px!important}
+  #onb .onb-p[data-p="1"] .onb-txt h2{font-size:30px!important;margin:0 0 6px!important}
+  #onb .onb-p[data-p="0"] .onb-txt p,#onb .onb-p[data-p="1"] .onb-txt p{transform:none;font-size:15.5px!important;line-height:1.38;margin-top:0!important}
+  #onb .onb-p[data-p="2"]{justify-content:center!important;padding:calc(62px + env(safe-area-inset-top)) 16px 4px!important}
+  #onb .onb-p[data-p="2"] .onb-list{display:grid!important;grid-template-columns:1fr 1fr;gap:10px!important;margin:0 auto!important;padding:0!important;max-width:720px}
+  #onb .onb-list .ol{min-height:0!important;padding:8px 12px!important}
+  #onb .onb-list .ol>span{width:58px!important;height:48px!important}
+  #onb .onb-list .ol>span svg{width:48px!important;height:42px!important}
+  #onb .onb-list .ol>span[data-i="hands2"] svg{width:58px!important;height:34px!important}
+  #onb .onb-p[data-p="3"] .onb-badge{margin:calc(76px + env(safe-area-inset-top)) auto 0!important;width:42px!important;height:42px!important}
+  #onb .onb-badge svg.tick{width:24px!important;height:24px!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:24px!important;margin:8px 0 2px!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:14px!important;max-width:none!important}
+  #onb .onb-p[data-p="3"] .lvl{flex-direction:row!important;max-width:760px!important;margin-top:8px!important;gap:8px!important}
+  #onb .onb-p[data-p="3"] .lvl button{flex:1;min-height:52px!important;padding:6px 8px!important;gap:6px}
+  #onb .lvl b{font-size:15px!important}#onb .lvl small{font-size:12px!important}
+}
 /* Paket B 12.12.: nur für die Grafikprobe im Leistungstest (4 s), sonst nie aktiv */
 html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 
@@ -1875,6 +2014,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <h1 class="sp-word"><span>Klavier</span><span>Trainer</span></h1>
     <p class="sp-sub">Deine Musik. Dein Tempo.</p>
   </div>
+  <div class="sp-kz" id="spkz" aria-hidden="true"></div>
   <div class="sp-notes" aria-hidden="true"><i class="n1">E</i><i class="n2">C</i><i class="n3">E</i><i class="n4"></i><i class="n5"></i></div>
   <div class="sp-load" id="spload" hidden>
     <canvas id="spcv" aria-hidden="true"></canvas>
@@ -1918,7 +2058,13 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   function KTLoad(cv) { return window.KTFX ? KTFX.make(cv, 'load') : { start: function () {}, stop: function () {}, resize: function () {} }; }
   window.KTLoad = KTLoad;
   /* Lichtbogen um das Zeichen (amber, violett, azur), Funken und leuchtende Klaviatur unten: wie auf den Referenzbildern */
-  var fxOn = !RM, fxKb = true, fxArt = false, fxCv = d.getElementById('spfx'), FX = null;
+  /* 14.12. Ladebild Mischform (alter Aufbau mit Logo, unten leuchtende Klaviatur): Standard an seit 14.12. ~23:35 UTC. Grund: Masterprompt verlangt Licht an der Klaviatur,
+     Marvin (über Koordinator 23:00 UTC) wollte beides verbunden, blind gewinnt die Mischform 2 von 2 (384: 72/74 gegen 60/63, 320: 67/69 gegen 61/62).
+     Rückfall: Einstellung lad14 = false, zum Ansehen ?laden=alt / ?laden=neu für diesen Aufruf. */
+  var LAD14 = true;
+  try { var _ls = JSON.parse(localStorage.getItem('kt:settings:v3') || '{}'); LAD14 = _ls.lad14 !== false; var _lq = /[?&]laden=(neu|alt)\b/.exec(location.search); if (_lq) LAD14 = _lq[1] === 'neu'; } catch (e) {}
+  if (LAD14) d.documentElement.classList.add('kt-lad14');
+  var fxOn = !RM || LAD14, fxKb = true, fxArt = false, fxCv = d.getElementById('spfx'), FX = null;   /* 14.12.: auch bei reduzierter Bewegung, ktfx zeichnet dann ein ruhendes Bild (Ladeklaviatur ohne Bewegung) */
   /* gerenderter Hintergrund (start/splash.webp): ersetzt die gemalten Flammen, Bogen und Klaviatur; Funken laufen weiter */
   (function () { var im = new Image(); im.onload = function () { fxArt = true; if (FX) FX.set({ art: true }); var bg = d.createElement('div'); bg.id = 'spbg'; sp.insertBefore(bg, sp.firstChild); sp.classList.add('sp-art'); }; im.src = 'start/splash.webp'; })();
   function spFx() {   /* Paket A 12.12.: Zeichenprogramm in ktfx.js, läuft nebenher auf eigenem Rechenstrang (sonst auf der Seite) */
@@ -1931,8 +2077,20 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     if (failed || !sp.parentNode || sp.classList.contains('sp-out')) return;
     d.getElementById('spload').hidden = false; fxKb = false; sp.classList.add('sp-loading'); if (FX) FX.set({ loading: true }); shownAt = performance.now();
     loader = KTLoad(d.getElementById('spcv')); loader.start();
+    kbZone();
     tickStat();
   }
+  /* 14.12. Mischform (Marvin über Koordinator 14.12. 23:00 UTC): die Ladeklaviatur zeichnet ktfx 'splash' unten, vom Ende der Ladeschritte bis zum unteren Rand (.sp-kz);
+     die Seite meldet nur Lage und Fortschritt, und nur wenn sich die Lage ändert (sonst baut ktfx die Klaviatur neu). Zu wenig Platz: keine Klaviatur, altes Bild. */
+  var kbP = -1, kbK = '';
+  function kbZone() {
+    if (!FX || !LAD14) return;
+    var r = d.getElementById('spkz').getBoundingClientRect(), s = d.getElementById('spsteps').getBoundingClientRect(), top = Math.round(s.bottom + 6), h = Math.min(240, Math.round(r.bottom - top));
+    if (!s.height && r.width) return;   /* Schritte noch nicht da: Lage später */
+    var z = r.width > 40 && h >= 84 ? { left: Math.round(r.left), top: Math.round(r.bottom) - h, width: Math.round(r.width), height: h } : { left: 0, top: 0, width: 0, height: 0 }, key = z.left + ',' + z.top + ',' + z.width + ',' + z.height;
+    if (key !== kbK) { kbK = key; FX.set({ kz: z }); }
+  }
+  window.addEventListener('resize', function () { if (!FX || !sp.parentNode) return; FX.resize(); if (sp.classList.contains('sp-loading')) kbZone(); });
   function tickStat() {
     if (failed || !sp.parentNode) return;
     var n = countLoaded(), pc = d.getElementById('sppct'), bar = d.getElementById('spbar');
@@ -1942,6 +2100,8 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
     disp = shown < disp ? shown : Math.min(shown, disp + 0.08); shown = disp;   /* Runde 11: springt der Stand (letzte Datei da), läuft die Anzeige in etwa 0,6 s hoch und hakt jeden Schritt sichtbar ab */
     d.getElementById('spmsg').textContent = (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (window.ktNetOff === true ? ' (offline)' : '');   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
+    if (FX && Math.abs(shown - kbP) > 0.004) { kbP = shown; FX.set({ p: shown }); }   /* 14.12.: Licht an den Tasten wächst mit der echten Anzeige */
+    if (LAD14 && performance.now() - shownAt < 900) setTimeout(kbZone, 0);   /* 14.12. Mischform: Lage der Klaviatur folgt dem Ende der Ladeschritte, solange der Ladeblock einläuft */
     pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
@@ -1952,6 +2112,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   function fail(text) {
     if (done || failed) return; failed = true; clearTimeout(showT); if (loader) loader.stop();
     d.getElementById('spload').hidden = true; d.getElementById('sperr').hidden = false;
+    sp.classList.add('sp-fail'); if (FX) { FX.set({ fin: true }); kbZone(); }   /* 14.12.: im Fehlerzustand fallen keine Noten mehr; auf kleinen Handys weicht die Klaviatur der Meldung */
     var em = d.getElementById('sperrmsg'), base = 'Deine Stücke und Einstellungen sind sicher gespeichert. ' + (text ? '(' + text + ')' : '');
     em.textContent = base;
     /* 6.5.8: „offline“ nur nach echtem Abruftest, navigator.onLine meldet in der Android-WebView mit VPN fälschlich offline */
@@ -1977,7 +2138,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
       if (shownAt && !RM) wait = Math.max(wait, (1 - disp) / 0.08 * 90 + 450);   /* Ladeliste erst zu Ende abhaken lassen */   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
       var skip = function () { wait = 0; };
       sp.addEventListener('pointerdown', skip, { once: true });
-      setTimeout(function () { if (spn) spn.classList.add('fin'); }, Math.max(0, wait - 320));
+      setTimeout(function () { if (spn) spn.classList.add('fin'); if (FX) FX.set({ fin: true }); }, Math.max(0, wait - 320));   /* 14.12.: keine neuen Ladenoten mehr kurz vor dem Übergang */
       setTimeout(function () { exit(opt); }, wait);
     }
   };
@@ -2063,6 +2224,135 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div class="hacts"><button class="ib" id="hprog" title="Fortschritt" aria-label="Fortschritt" data-i="chart"></button><button class="ib" id="hset" title="Einstellungen" aria-label="Einstellungen" data-i="gear"></button></div>
   </header>
 
+  <style id="home1412">
+  /* 14.12. Startseite (Masterprompt: Karte mit aktueller App-Aufnahme, Weiterüben an der eigenen Stelle, Tagesziel einmal, doppelte Wege weniger,
+     „Neues Video“ leicht zu finden). Variante A umgesetzt, B und C nur als Bild. Neues Sichtbares, das Marvin nicht verlangt hat: Umbau nur mit Schalter S.set.homeA (Klasse html.kt-homeA, Standard aus, Test per ?startseite=a) bis zu seinem Okay (Koordinator 14.12. 22:42 UTC). Ohne Schalter bleibt die Startseite wie 6.6.7, nur Kartenbild und Weiterüben-Stelle sind neu (ausdrücklich verlangt). Vorher: Kacheln Lieder, Fortschritt, Üben doppelten die untere
+     Leiste, Fortschritt stand zusätzlich oben rechts, das Tagesziel stand oben als Zeile und unten noch einmal als Ring in der Wochenkarte. */
+  html.kt-homeA body #home .htop #hprog{display:none!important}
+  html.kt-homeA body #v-home>#streak,html.kt-homeA body #v-home>.hint{display:none!important}
+  html.kt-homeA body #v-home .qgrid{grid-template-columns:1fr!important;gap:0!important;margin:2px 0 18px!important}
+  html.kt-homeA body #v-home .qgrid>#qlib,html.kt-homeA body #v-home .qgrid>#qprog,html.kt-homeA body #v-home .qgrid>#qprac{display:none!important}
+  html.kt-homeA body #v-home #addbig.qt{display:grid!important;grid-template-columns:54px minmax(0,1fr) 22px!important;grid-template-rows:auto auto!important;column-gap:14px!important;row-gap:3px!important;align-items:center!important;justify-items:start!important;text-align:left!important;min-height:86px!important;padding:14px 16px 14px 15px!important;border-radius:16px!important;
+    background:radial-gradient(70% 120% at 0% 50%,rgba(168,84,255,.34),rgba(168,84,255,0) 62%),radial-gradient(60% 90% at 100% 0%,rgba(80,140,255,.16),rgba(80,140,255,0) 70%),linear-gradient(180deg,#241A4E,#18123C 60%,#140F33)!important}
+  html.kt-homeA body #v-home #addbig .qi{grid-column:1!important;grid-row:1/3!important;width:54px!important;height:54px!important;margin:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;color:#fff!important;filter:none!important;
+    background:radial-gradient(circle at 50% 32%,#C58BFF,#8E3FF0 58%,#6420CC)!important;box-shadow:inset 0 0 0 2px rgba(246,232,255,.85),inset 0 -6px 12px rgba(60,10,140,.45),0 0 14px rgba(178,96,255,.8),0 0 30px rgba(140,70,250,.42)!important}
+  html.kt-homeA body #v-home #addbig .qi svg{width:26px!important;height:26px!important;filter:drop-shadow(0 0 4px rgba(255,255,255,.6))}
+  html.kt-homeA body #v-home #addbig b{grid-column:2;grid-row:1;align-self:end;font:600 19px/1.1 var(--ui)!important;color:#F4EEFA!important}
+  html.kt-homeA body #v-home #addbig small{grid-column:2;grid-row:2;align-self:start;font:400 13px/1.25 var(--ui)!important;color:#B9AECB!important}
+  html.kt-homeA body #v-home #addbig .qgo{grid-column:3;grid-row:1/3;display:grid;place-items:center;color:#D9C6F5;opacity:.9}
+  /* Karte: Bild oben groß und klar wie im Referenzbild (Hände leuchten über dem Titel), Titel darunter auf ruhigem Grund. Höhe wächst mit dem Bildschirm. */
+  html.kt-homeA body #v-home .hero,html.kt-homeA body #v-home .bsp{height:clamp(196px,34vh,300px)!important;min-height:0!important}
+  html.kt-homeA body #v-home .hero .th,html.kt-homeA body #v-home .bsp-th{inset:0 0 24% 0!important;background-size:cover!important;background-position:50% 50%!important;-webkit-mask-image:linear-gradient(180deg,#000 84%,rgba(0,0,0,.6) 94%,transparent 100%)!important;mask-image:linear-gradient(180deg,#000 84%,rgba(0,0,0,.6) 94%,transparent 100%)!important}
+  html.kt-homeA body #v-home .hero .th::before{opacity:0}
+  html.kt-homeA body #v-home>#lib,html.kt-homeA body #v-home>#welcome{flex-shrink:0}
+  html.kt-homeA body #v-home #welcome::before{opacity:.35}
+  html.kt-homeA body #v-home .hero .th::after,html.kt-homeA body #v-home .bsp-th::after{background:linear-gradient(180deg,rgba(23,17,58,0) 72%,rgba(23,17,58,.3) 90%,rgba(23,17,58,.6) 100%)!important}
+  html.kt-homeA body #v-home .hero .hsub{font-variant-numeric:tabular-nums}
+    html:not(.kt-homeA) #addbig .qgo,html:not(.kt-homeA) #addbig .qs1,html.kt-homeA #addbig .qs0{display:none!important}
+  /* 14.12. Marvin 22:59 UTC: „A in noch schöner und ausgefüllter“. Blinde Prüfer: unter „Neues Video“ ein Drittel leer, wirkt unfertig.
+     Gefüllt nur mit echten Daten und ohne zweiten Weg zu Lieder, Üben, Fortschritt: „Deine Stücke“ als Kacheln mit eigenem Vorschaubild,
+     „Letzte 7 Tage“ als leuchtende Säulen (Minuten aus kt:days, kein zweites Tagesziel), für neue Nutzer „So holst du dir ein Video“.
+     Dazu Licht und Funken hinter der Karte und ein Rand, der wie in der Referenz glüht. */
+  html:not(.kt-homeA) #hweek,html:not(.kt-homeA) #htip{display:none!important}
+  @media (max-width:340px){html.kt-homeA body #v-home #addbig small{font-size:12px!important;white-space:nowrap}html.kt-homeA body #v-home #addbig.qt{min-height:72px!important}}   /* 320 px: Untertitel einzeilig, „Neues Video“ ohne Scrollen ganz sichtbar */
+  #hweek[hidden],#htip[hidden]{display:none!important}
+  html.kt-homeA body #v-home{position:relative;isolation:isolate}
+  html.kt-homeA body #v-home>#hweek{order:7}
+  html.kt-homeA body #v-home>#htip{order:8}
+  html.kt-homeA body #v-home #welcome h2,html.kt-homeA body #v-home #welcome>p{display:none!important}
+  html.kt-homeA body #v-home #welcome{margin:2px 0 14px!important}
+  html.kt-homeA body #v-home .qgrid{margin:0 0 16px!important}
+  html.kt-homeA body #v-home #addbig.qt{min-height:80px!important;padding:12px 16px 12px 14px!important}
+  /* Licht hinter der Karte und Funken wie im Referenzbild (nur Hintergrund, nimmt keine Berührung an) */
+  html.kt-homeA body #v-home>#lib,html.kt-homeA body #v-home>#welcome{position:relative}
+  html.kt-homeA body #v-home>#lib::before,html.kt-homeA body #v-home>#welcome::before{content:''!important;display:block!important;position:absolute!important;left:-40px!important;right:-40px!important;top:-46px!important;bottom:-56px!important;z-index:-1!important;pointer-events:none;opacity:1!important;
+    background:radial-gradient(42% 46% at 50% 52%,rgba(150,80,255,.30),rgba(150,80,255,0) 72%),radial-gradient(30% 34% at 14% 72%,rgba(255,120,50,.16),rgba(255,120,50,0) 70%),radial-gradient(30% 34% at 86% 70%,rgba(60,140,255,.18),rgba(60,140,255,0) 70%)!important;filter:none!important;transform:none!important;width:auto!important;height:auto!important}
+  html.kt-homeA body #v-home #welcome::after{display:none!important}   /* alter Rahmen war nur 236 px hoch und schnitt bei der höheren Karte quer durch den Titel */
+  html.kt-homeA body #v-home::before,html.kt-homeA body #v-home::after{content:'';position:absolute;left:-16px;right:-16px;top:0;bottom:0;z-index:-2;pointer-events:none;
+    background:radial-gradient(1.6px 1.6px at 6% 74%,#fff,transparent),radial-gradient(8px 8px at 6% 74%,rgba(255,160,220,.6),transparent),radial-gradient(1.2px 1.2px at 99% 10%,#fff,transparent),radial-gradient(2.0px 2.0px at 4% 74%,#fff,transparent),radial-gradient(6px 6px at 4% 74%,rgba(255,220,160,.6),transparent),radial-gradient(1.2px 1.2px at 82% 0%,#fff,transparent),radial-gradient(2.0px 2.0px at 6% 66%,#fff,transparent),radial-gradient(1.4px 1.4px at 98% 90%,#fff,transparent),radial-gradient(10px 10px at 98% 90%,rgba(200,150,255,.6),transparent),radial-gradient(2.0px 2.0px at 100% 89%,#fff,transparent),radial-gradient(1.6px 1.6px at 97% 19%,#fff,transparent),radial-gradient(8px 8px at 97% 19%,rgba(255,220,160,.6),transparent),radial-gradient(1.4px 1.4px at 44% 2%,#fff,transparent),radial-gradient(10px 10px at 44% 2%,rgba(255,160,220,.6),transparent),radial-gradient(1.2px 1.2px at 50% 2%,#fff,transparent),radial-gradient(10px 10px at 50% 2%,rgba(255,160,220,.6),transparent),radial-gradient(1.6px 1.6px at 94% 53%,#fff,transparent),radial-gradient(10px 10px at 94% 53%,rgba(255,220,160,.6),transparent),radial-gradient(1.6px 1.6px at 1% 81%,#fff,transparent),radial-gradient(6px 6px at 1% 81%,rgba(255,160,220,.6),transparent),radial-gradient(2.0px 2.0px at 5% 94%,#fff,transparent),radial-gradient(1.4px 1.4px at 2% 2%,#fff,transparent),radial-gradient(10px 10px at 2% 2%,rgba(200,150,255,.6),transparent),radial-gradient(1.6px 1.6px at 95% 82%,#fff,transparent),radial-gradient(8px 8px at 95% 82%,rgba(255,220,160,.6),transparent),radial-gradient(1.4px 1.4px at 98% 37%,#fff,transparent),radial-gradient(10px 10px at 98% 37%,rgba(200,150,255,.6),transparent),radial-gradient(1.4px 1.4px at 93% 84%,#fff,transparent),radial-gradient(1.2px 1.2px at 99% 40%,#fff,transparent),radial-gradient(10px 10px at 99% 40%,rgba(255,220,160,.6),transparent)}
+  html.kt-homeA body #v-home::after{opacity:0;background:radial-gradient(1.2px 1.2px at 86% 0%,#fff,transparent),radial-gradient(6px 6px at 86% 0%,rgba(140,190,255,.6),transparent),radial-gradient(1.4px 1.4px at 1% 4%,#fff,transparent),radial-gradient(1.6px 1.6px at 99% 83%,#fff,transparent),radial-gradient(8px 8px at 99% 83%,rgba(255,220,160,.6),transparent),radial-gradient(2.0px 2.0px at 0% 4%,#fff,transparent),radial-gradient(1.4px 1.4px at 44% 3%,#fff,transparent),radial-gradient(6px 6px at 44% 3%,rgba(200,150,255,.6),transparent),radial-gradient(1.6px 1.6px at 2% 14%,#fff,transparent),radial-gradient(2.0px 2.0px at 94% 86%,#fff,transparent),radial-gradient(1.6px 1.6px at 71% 2%,#fff,transparent),radial-gradient(8px 8px at 71% 2%,rgba(200,150,255,.6),transparent),radial-gradient(1.4px 1.4px at 42% 2%,#fff,transparent),radial-gradient(8px 8px at 42% 2%,rgba(255,220,160,.6),transparent),radial-gradient(2.0px 2.0px at 99% 64%,#fff,transparent),radial-gradient(2.0px 2.0px at 97% 88%,#fff,transparent),radial-gradient(6px 6px at 97% 88%,rgba(140,190,255,.6),transparent),radial-gradient(1.6px 1.6px at 77% 3%,#fff,transparent),radial-gradient(2.0px 2.0px at 95% 77%,#fff,transparent),radial-gradient(6px 6px at 95% 77%,rgba(255,160,220,.6),transparent),radial-gradient(1.2px 1.2px at 100% 60%,#fff,transparent);
+    animation:hFunk 4.8s ease-in-out infinite}
+  @keyframes hFunk{0%,100%{opacity:0}45%,60%{opacity:1}}
+  /* Karte: Rand glüht violett, links ein Hauch Glut, rechts Eis (wie die Hände im Bild) */
+  html.kt-homeA body #v-home .hero,html.kt-homeA body #v-home .bsp{box-shadow:0 0 0 1px rgba(2,0,14,.8),0 0 14px rgba(178,110,255,.55),0 0 38px rgba(130,70,250,.30),0 16px 34px rgba(2,0,14,.55),inset 0 0 14px rgba(126,78,212,.40)!important}
+  html.kt-homeA body #v-home .hero::after,html.kt-homeA body #v-home .bsp::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:4;
+    background:radial-gradient(50% 3px at 50% 0,#FBF4FF,rgba(250,242,255,0)) no-repeat,linear-gradient(180deg,rgba(255,255,255,0) 30%,rgba(255,255,255,0)),linear-gradient(90deg,#E59A6E 0%,#C59BF0 22%,#B08DEB 50%,#9AA0F5 78%,#6FA8FF 100%)!important;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  /* Deine Stücke: zwei Kacheln nebeneinander (wie die Kacheln der Referenz, aber mit eigenen Stücken), ab drei waagrecht wischen */
+  html.kt-homeA body #v-home #recent{order:6;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0 0 16px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html.kt-homeA body #v-home #recent::after{display:none!important}
+  html.kt-homeA body #v-home #recent .shead{padding:0 2px!important;margin:0 0 9px!important;align-items:center}
+  html.kt-homeA body #v-home #recent .shead h4{font:600 16px/1.2 var(--ui)!important;font-style:normal!important;color:#E9E2F2!important;letter-spacing:.1px}
+  html.kt-homeA body #v-home #recall{display:none!important}
+  html.kt-homeA body #v-home #recent .rrow{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:calc(50% - 6px)!important;gap:12px!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;padding:4px!important;margin:-4px!important}
+  html.kt-homeA body #v-home #recent .rrow::-webkit-scrollbar{display:none!important}
+  html.kt-homeA body #v-home #recent .rrow:has(>.srow:nth-child(3)){grid-auto-columns:calc(46% - 6px)!important}
+  html.kt-homeA body #v-home #recent .rrow:has(>.srow:only-child){grid-auto-columns:100%!important}
+  html.kt-homeA body #v-home #recent .rrow .srow{border:0!important;display:block!important;position:relative!important;height:86px!important;margin:0!important;padding:0!important;border-radius:16px!important;overflow:hidden!important;scroll-snap-align:start!important;background:#150F36!important;
+    box-shadow:0 0 0 1px rgba(2,0,14,.8),0 0 0 2px rgba(var(--hg,164,120,255),.34),0 0 16px rgba(var(--hg,164,120,255),.26),0 10px 22px rgba(2,0,14,.45)!important}
+  html.kt-homeA body #v-home #recent .rrow .srow::after{content:''!important;position:absolute!important;inset:0!important;border-radius:inherit!important;pointer-events:none!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 12px rgba(var(--hg,164,120,255),.28)!important}
+  html.kt-homeA body #v-home #recent .rrow .sth{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;border-radius:0!important;background-color:#120D2E!important;background-size:cover!important;background-position:50% 30%!important;box-shadow:none!important}
+  html.kt-homeA body #v-home #recent .rrow .sth::after{content:''!important;position:absolute!important;inset:0!important;background:linear-gradient(180deg,rgba(17,12,44,0) 18%,rgba(17,12,44,.55) 55%,rgba(17,12,44,.94) 100%)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx{position:absolute!important;left:11px!important;right:46px!important;bottom:10px!important}
+  html.kt-homeA body #v-home #recent .rrow .stx b{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font:600 14px/1.2 var(--ui)!important;font-style:normal!important;color:#F2ECF8!important;text-shadow:0 1px 6px rgba(6,3,20,.8)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx small{font:400 11.5px/1.25 var(--ui)!important;color:#BDB2CF!important;margin-top:1px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  html.kt-homeA body #v-home #recent .rrow .sbar{height:4px!important;margin-top:6px!important;background:rgba(206,184,255,.18)!important}
+  html.kt-homeA body #v-home #recent .rrow .sbar i{background:linear-gradient(90deg,#8E2FEF,#C24CF6 60%,#F0B8F8)!important;box-shadow:0 0 8px rgba(204,92,250,.7)!important}
+  html.kt-homeA body #v-home #recent .rrow .sact{display:contents!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .fav{position:absolute!important;top:2px!important;right:2px!important;width:36px!important;height:36px!important;color:rgba(255,255,255,.85)!important;filter:drop-shadow(0 1px 4px rgba(0,0,0,.7))!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .fav svg{width:18px!important;height:18px!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .fav.on{color:#FF6B9A!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .pl{position:absolute!important;right:8px!important;bottom:8px!important;width:34px!important;height:34px!important;border-radius:50%!important;color:#fff!important;background:radial-gradient(circle at 50% 38%,#2B1A66,#211454 70%)!important;box-shadow:inset 0 0 0 1.8px #EBDDFF,0 0 8px rgba(170,110,255,.65),0 0 16px rgba(140,80,240,.35)!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .pl svg{width:30px!important;height:30px!important}
+  /* Letzte 7 Tage: Säulen wie leuchtende fallende Noten, Höhe = Minuten an dem Tag (echte Werte aus kt:days) */
+  html.kt-homeA body #v-home #hweek{display:grid;grid-template-columns:auto 1fr;align-items:end;column-gap:18px;padding:14px 16px 12px;margin:0 0 16px;border-radius:16px;position:relative;
+    background:radial-gradient(60% 120% at 100% 100%,rgba(80,140,255,.12),rgba(80,140,255,0) 70%),radial-gradient(50% 120% at 0% 0%,rgba(168,84,255,.18),rgba(168,84,255,0) 70%),linear-gradient(180deg,#1C1442,#151035 60%,#120D2E);
+    box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 16px rgba(132,78,228,.20),0 10px 22px rgba(2,0,14,.42),inset 0 0 0 1.5px rgba(124,86,190,.45),inset 0 1px 0 rgba(255,255,255,.12)}
+  html.kt-homeA body #v-home #hweek .hw-t{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;min-width:96px}
+  html.kt-homeA body #v-home #hweek .hw-t span{font:600 11px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#A99DC4}
+  html.kt-homeA body #v-home #hweek .hw-t b{font:700 26px/1 var(--ui);color:#F6F0FC;margin-top:8px;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(200,140,255,.45)}
+  html.kt-homeA body #v-home #hweek .hw-t b small{font:500 14px var(--ui);color:#CFC4E2;margin-left:3px}
+  html.kt-homeA body #v-home #hweek .hw-t em{font:400 12.5px/1.25 var(--ui);font-style:normal;color:#B9AECB;margin-top:4px}
+  html.kt-homeA body #v-home #hweek .hw-d{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;height:74px;align-items:end}
+  html.kt-homeA body #v-home #hweek .hw-d>span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;font:600 10.5px/1 var(--ui);color:#8F86A8}
+  html.kt-homeA body #v-home #hweek .hw-d i{display:block;width:12px;border-radius:6px;min-height:6px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgb(var(--c)) 26%,rgba(var(--c),.75));box-shadow:0 0 8px rgba(var(--c),.8),0 0 18px rgba(var(--c),.4)}
+  html.kt-homeA body #v-home #hweek .hw-d i.z{width:6px;height:6px!important;background:rgba(206,184,255,.18);box-shadow:none}
+  html.kt-homeA body #v-home #hweek .hw-d .td{color:#F1E6FF}
+  html.kt-homeA body #v-home #hweek .hw-d .td::after{content:'';width:4px;height:4px;border-radius:50%;background:#E8B8FF;box-shadow:0 0 6px #D88CFF;margin-top:-1px}
+  /* So holst du dir ein Video: schlicht, drei Schritte mit leuchtendem Symbol (nur solange es kein eigenes Video gibt) */
+  html.kt-homeA body #v-home #htip{margin:0 0 16px;padding:12px 12px 13px;border-radius:16px;background:linear-gradient(180deg,rgba(40,26,86,.55),rgba(22,15,52,.55));box-shadow:inset 0 0 0 1px rgba(124,86,190,.38),inset 0 1px 0 rgba(255,255,255,.08)}
+  html.kt-homeA body #v-home #htip .ht-h{margin:0 2px 9px;font:600 14.5px/1.2 var(--ui);color:#E9E2F2}
+  html.kt-homeA body #v-home #htip ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;counter-reset:ht}
+  html.kt-homeA body #v-home #htip li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:400 11.5px/1.28 var(--ui);color:#C2B8D6;position:relative}
+  html.kt-homeA body #v-home #htip li>span{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#F2E8FF;background:radial-gradient(circle at 50% 30%,rgba(190,130,255,.35),rgba(120,60,230,.12));box-shadow:inset 0 0 0 1px rgba(196,150,255,.45),0 0 12px rgba(150,90,250,.3)}
+  html.kt-homeA body #v-home #htip li>span svg{width:22px;height:22px;filter:drop-shadow(0 0 5px rgba(196,140,255,.85))}
+  html.kt-homeA body #v-home #htip li+li::before{content:'';position:absolute;left:-12px;top:16px;width:8px;height:8px;border-top:1.6px solid rgba(196,150,255,.6);border-right:1.6px solid rgba(196,150,255,.6);transform:rotate(45deg)}
+  /* 14.12. Marvin 23:33 UTC: „mindestens so gut wie die Referenz“. Blinde Prüfer (62/66): unter „Neues Video“ lugte bei 384x782 die Kante
+     der Wochenkarte hinter der Leiste hervor, „Deine Stücke“ klein und unruhig (weißer Text direkt auf bunten Noten), Titel abgeschnitten.
+     Jetzt: Kacheln höher mit dunklem Grund unter dem Text, Titel zweizeilig, Glühen in der Farbe des Stücks; die Reihe endet über der Leiste,
+     darunter beginnt die Wochenkarte erst hinter der Leiste (scrollbar). Karte: Lichtsaum unten und glühender Play-Knopf wie in der Referenz.
+     Name und Level/XP der Referenz fehlen bewusst: die App kennt keinen Namen und keine XP (nur Sterne, die oben im Ring stehen). */
+  html.kt-homeA body #v-home #recent .rrow .srow{height:106px!important;
+    box-shadow:0 0 0 1px rgba(2,0,14,.8),0 0 0 1.5px rgba(var(--hg,164,120,255),.55),0 0 18px rgba(var(--hg,164,120,255),.38),0 0 34px rgba(var(--hg,164,120,255),.16),0 10px 22px rgba(2,0,14,.45)!important}
+  html.kt-homeA body #v-home #recent .rrow .srow::after{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 16px rgba(var(--hg,164,120,255),.34),inset 0 -2px 0 rgba(var(--hg,164,120,255),.55)!important}
+  html.kt-homeA body #v-home #recent .rrow .sth{filter:saturate(.85) brightness(.78)}
+  html.kt-homeA body #v-home #recent .rrow .sth::after{background:linear-gradient(180deg,rgba(14,9,38,.15) 0%,rgba(14,9,38,.62) 38%,rgba(14,9,38,.93) 66%,#0E0926 100%)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx{left:12px!important;right:48px!important;bottom:11px!important}
+  html.kt-homeA body #v-home #recent .rrow .stx b{white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;font:650 14.5px/1.18 var(--ui)!important;text-shadow:0 1px 8px rgba(6,3,20,.95),0 0 2px rgba(6,3,20,.9)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx small{color:#C9BEDB!important;margin-top:3px!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .pl{width:36px!important;height:36px!important;bottom:10px!important;box-shadow:inset 0 0 0 2px #EBDDFF,0 0 10px rgba(var(--hg,170,110,255),.8),0 0 22px rgba(var(--hg,140,80,240),.45)!important}
+  html.kt-homeA body #v-home #recent{margin-bottom:30px!important}
+  html.kt-homeA body #v-home #hweek{margin-bottom:44px}   /* auch mit nur einem Stück: nächste Karte beginnt erst hinter der Leiste statt halb hervorzulugen */
+  /* Große Karte: Lichtsaum unten (violett, mitte hell) und Play-Knopf mit Hof wie in der Referenz */
+  html.kt-homeA body #v-home .hero::before{content:'';display:block!important;position:absolute;top:auto;left:12%;right:12%;bottom:-1px;height:2px;border-radius:2px;z-index:5;pointer-events:none;
+    background:linear-gradient(90deg,rgba(200,140,255,0),#E7CCFF 50%,rgba(200,140,255,0));box-shadow:0 0 10px 2px rgba(190,110,255,.75),0 0 26px 6px rgba(150,80,250,.35)}
+  html.kt-homeA body #v-home .hero .hplay{box-shadow:inset 0 0 0 2.5px #F1E6FF,inset 0 0 14px rgba(176,120,255,.6),0 0 10px 2px rgba(190,120,255,.85),0 0 26px 4px rgba(150,80,250,.5),0 0 46px rgba(130,70,240,.28)!important}
+  /* Titel auf kleinen Bildschirmen: dort liegt er über den Händen im Bild, deshalb ein dunkler Grund unter dem Textblock */
+  html.kt-homeA body #v-home .hero .hb::before{content:'';position:absolute;left:0;right:0;bottom:0;top:-34px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(18,12,46,0),rgba(18,12,46,.55) 40%,rgba(18,12,46,.85))}
+  html.kt-homeA body #v-home .hero .hb{z-index:3}
+  html.kt-homeA body #v-home .hero .hb h3{text-shadow:0 1px 10px rgba(6,3,20,.9),0 0 2px rgba(6,3,20,.8)!important}
+  @media (max-height:700px){html.kt-homeA body #v-home .hero .hb::before{top:-46px;background:linear-gradient(180deg,rgba(16,10,42,0),rgba(16,10,42,.72) 38%,rgba(16,10,42,.92))}}   /* kleine Höhe: Karte flacher, Titel liegt ganz auf den Händen */
+  </style>
   <section class="hview" id="v-home">
     <div id="hhead">
       <p class="greet" id="greet"></p>
@@ -2084,11 +2374,13 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div id="lib"></div>
     <div class="qgrid">
       <button class="qt" id="qlib"><span class="qi" data-i="library"></span><b>Lieder</b><small>Bibliothek</small></button>
-      <label class="qt qadd" id="addbig"><span class="qi" data-i="plus"></span><b>Neues Video</b><small>Importieren</small><input id="file2" type="file" accept="video/*,audio/*" hidden></label>
+      <label class="qt qadd" id="addbig"><span class="qi" data-i="plus"></span><b>Neues Video</b><small class="qs0">Importieren</small><small class="qs1">Am besten mit fallenden Noten</small><span class="qgo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span><input id="file2" type="file" accept="video/*,audio/*" hidden></label>
       <button class="qt" id="qprog"><span class="qi" data-i="chart"></span><b>Fortschritt</b><small>Deine Woche</small></button>
       <button class="qt" id="qprac"><span class="qi" data-i="target"></span><b>Üben</b><small>Lernweg</small></button>
     </div>
     <div id="recent"></div>
+    <div id="hweek" role="img" hidden></div>
+    <div id="htip" hidden><p class="ht-h">So holst du dir ein Video</p><ol><li><span data-i="video"></span>Klavier-Video aus der Galerie wählen</li><li><span data-i="sparkle"></span>Die App liest Noten und Hände</li><li><span data-i="hands2"></span>Teil für Teil üben, im eigenen Tempo</li></ol></div>
     <p class="hint">Am besten klappen Videos mit fallenden Noten.</p>
   </section>
 
