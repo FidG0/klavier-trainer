@@ -5,7 +5,7 @@
    Gebaut mit: npx esbuild src/stage3d.js --bundle --minify --format=iife --outfile=ktstage3d.js */
 import {
   WebGLRenderer, Scene, OrthographicCamera, InstancedBufferGeometry, InstancedBufferAttribute,
-  BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, Texture, LinearFilter, LinearMipmapLinearFilter, Vector2, LinearSRGBColorSpace, NoToneMapping
+  BufferAttribute, Mesh, ShaderMaterial, DoubleSide, AdditiveBlending, CanvasTexture, Texture, LinearFilter, LinearMipmapLinearFilter, Vector2, Vector3, LinearSRGBColorSpace, NoToneMapping
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -80,7 +80,7 @@ const FRAG_BG = `
 uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uSw, uScene, uEnergy, uFloor, uRefl, uKw, uC4;
 uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform vec2 uNb[16];
-uniform sampler2D uArt; uniform float uArtMix, uArtA, uLR;
+uniform sampler2D uArt; uniform float uArtMix, uArtA, uLR; uniform vec3 uBgV;
 varying vec2 vP; varying vec2 vS;
 ${NOISE}
 float ridge(float x, float s, float h){ return h * (0.55 * fbm(vec2(x * s, s)) + 0.45 * abs(sin(x * s * 1.7 + s))); }
@@ -478,6 +478,43 @@ vec3 scene(vec2 p){
       c += rl * smoothstep(0.0, 0.025, dh) * 0.24 * uArtMix;
       float mx = (uvL.x - 0.74) / (0.035 + dh * 0.25);   /* Mondbahn auf dem See: nach vorn breiter, in waagerechten Glitzerstreifen */
       if (abs(mx) < 3.0) c += vec3(0.72, 0.8, 1.0) * exp(-mx * mx) * (0.45 + 0.55 * smoothstep(0.35, 0.8, noise(vec2(uvL.x * 60.0, uvL.y * 260.0 - t * 0.9)))) * smoothstep(0.0, 0.01, dh) * 0.3 * uArtMix; } }
+  /* 14.12. Varianten zum Bühnenbild (Blindprüfer: roter Rauch in Glut, mehr Bergebenen in Mondnacht, leuchtende Kristalle in Kristall; Referenz Thema 3, 5, 7). Probe: Einstellungen bgvG, bgvM, bgvK (0 aus = Stand davor, 1 = Variante A, 2 = Variante B), Standard aus, bis Marvin wählt */
+  if (uBgV.x > 0.5 && uScene > 1.5 && uScene < 2.5 && uFx > 0.5) { float vS = p.y / max(1.0, uKeyTop), xs = p.x / max(1.0, uRes.x), ed = smoothstep(0.1, 0.38, abs(xs - 0.5));
+    if (ed > 0.001 && vS > 0.04 && vS < 0.97) { bool gB = uBgV.x > 1.5;
+      vec2 q = vec2(p.x * 0.0085, p.y * 0.006 + t * 0.045); q += 0.75 * vec2(fbm(q * 1.2 + vec2(t * 0.03, 1.7)), fbm(q * 1.2 + vec2(4.1, -t * 0.04)));   /* verwirbelter Rauch: quellende Ballen statt Schleier */
+      float d = fbm(q * 1.7), lt = smoothstep(0.5, 0.72, fbm(q * 3.3 + 2.0));
+      float dn = smoothstep(gB ? 0.27 : 0.33, gB ? 0.52 : 0.58, d) * ed * smoothstep(0.04, 0.22, vS) * (1.0 - smoothstep(0.8, 0.97, vS));
+      vec3 sc = mix(vec3(0.34, 0.035, 0.03), vec3(0.95, 0.2, 0.07), lt * (0.5 + 0.4 * vS)) * (0.75 + 0.5 * smoothstep(0.45, 0.7, d));
+      c = mix(c, max(c, sc), dn * (gB ? 0.72 : 0.55));
+      if (gB) { float rd = 1.0 - abs(2.0 * fbm(q * 2.3 + vec2(1.3, t * 0.02)) - 1.0), fil = pow(rd, 16.0) * smoothstep(0.22, 0.5, d) * ed * smoothstep(0.04, 0.2, vS) * (1.0 - smoothstep(0.8, 0.95, vS));   /* scharfe, leuchtende Rauchfäden (Blindprüfer Runde 1: Rauch wie unscharfer Fleck) */
+        c += vec3(0.95, 0.15, 0.05) * fil * (0.3 + 0.25 * lt);
+        c *= 1.0 - 0.45 * (1.0 - smoothstep(0.08, 0.28, abs(xs - 0.5))) * smoothstep(0.06, 0.2, vS) * (1.0 - smoothstep(0.82, 0.95, vS)); }   /* Mitte tiefschwarz wie im Vorbild */
+      c += vec3(1.0, 0.3, 0.06) * dn * lt * smoothstep(0.45, 0.95, vS) * (gB ? 0.3 : 0.14); } }   /* unten von der Glut angestrahlt */
+  if (uBgV.y > 0.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) { vec2 uvM = artUV(p); float sh = 0.675;
+    if (uvM.y > 0.4 && uvM.y < 0.99) { bool mB = uBgV.y > 1.5; float my = uvM.y < sh ? uvM.y : sh - (uvM.y - sh) * 1.15 + (noise(vec2(p.x * 0.05, p.y * 0.4 - t * 1.2)) - 0.5) * 0.004;   /* im See gespiegelt, leicht gewellt */
+      float sd = abs(uvM.x - 0.5) * 2.0;
+      float yF = 0.595 - ridge(uvM.x + 3.0, 5.0, 0.1) - 0.04 * sd;   /* ferne Kette, im Dunst */
+      float yN = sh - 0.012 - 0.19 * pow(sd, 2.6) - ridge(uvM.x, 13.0, 0.035) * (0.3 + sd);   /* nahe Hügel, an den Rändern hoch, in der Mitte nur Ufer */
+      float mF = smoothstep(yF, yF + 0.003, my) * step(my, sh), mN = smoothstep(yN, yN + 0.002, my) * step(my, sh), rf = uvM.y > sh ? 0.55 * exp(-(uvM.y - sh) / 0.07) : 1.0;
+      c = mix(c, mix(vec3(0.13, 0.15, 0.36), vec3(0.24, 0.27, 0.55), smoothstep(yF, sh, my)), mF * 0.62 * rf * uArtMix);
+      c += vec3(0.55, 0.65, 1.0) * exp(-max(0.0, my - yF) / 0.004) * mF * 0.4 * rf * uArtMix;   /* Mondlicht auf dem Kamm */
+      c = mix(c, vec3(0.045, 0.05, 0.12) * (0.7 + 0.8 * fbm(vec2(uvM.x * 40.0, my * 70.0))) + vec3(0.1, 0.12, 0.3) * smoothstep(yN + 0.05, yN, my), mN * 0.9 * rf * uArtMix);   /* Hügel mit Fels und Mondlicht oben, nicht flach schwarz */
+      c += vec3(0.5, 0.6, 1.0) * exp(-max(0.0, my - yN) / 0.003) * mN * 0.5 * rf * smoothstep(0.1, 0.5, sd) * uArtMix;
+      if (mB) { vec3 kg = vec3(0.0);   /* leuchtende Kristallgruppen auf den nahen Ufern (Referenz Thema 7) */
+        for (int k = 0; k < 10; k++) { float fk = float(k), g = floor(fk / 5.0), m = fk - g * 5.0, cx = (g < 0.5 ? 0.1 : 0.88) + (m - 2.0) * 0.016 + (hash(vec2(fk, 1.0)) - 0.5) * 0.01, hh = (0.05 + 0.07 * hash(vec2(fk, 3.0))) * (m == 2.0 ? 1.5 : 1.0), ww = hh * (0.2 + 0.08 * hash(vec2(fk, 7.0)));
+          float by = sh - 0.012 - 0.19 * pow(abs(cx - 0.5) * 2.0, 2.6) + 0.015, tilt = (m - 2.0) * 0.22;
+          float yy = (by - my) / hh, xx = (uvM.x - cx - tilt * (by - my)) / ww;
+          kg += (k == 2 || k == 7 ? vec3(0.45, 0.62, 1.0) : vec3(0.8, 0.42, 1.0)) * 0.16 * exp(-xx * xx / 9.0) * exp(-abs(yy + 0.12) * 7.0) * step(my, sh);   /* Lichtfleck auf dem Fels, damit die Gruppe steht statt zu kleben */
+          if (yy > -0.1 && yy < 1.6 && abs(xx) < 3.0) { float tp = yy > 0.72 ? (1.0 - yy) / 0.28 : 1.0, inn = min(tp - abs(xx), 1.0 - abs(xx)); vec3 cc = m == 1.0 || m == 3.0 ? vec3(0.45, 0.62, 1.0) : vec3(0.8, 0.42, 1.0);
+            float fa = xx > 0.0 ? 0.45 : 1.0, ed = smoothstep(0.18, 0.0, inn), vn = exp(-xx * xx * 40.0) * step(0.0, inn) * (0.6 + 0.4 * sin(yy * 9.0 - t * 2.0));
+            kg += cc * (smoothstep(0.0, 0.04, inn) * (0.45 + 0.5 * fa * (0.5 + 0.5 * yy) + 0.9 * ed + 0.6 * vn) + 0.22 * exp(-max(0.0, -inn) * 2.2) * step(yy, 1.1)); } }
+        c += kg * rf * (0.85 + 0.15 * sin(t * 1.3)) * uArtMix; } } }
+  if (uBgV.z > 0.5 && uScene > 3.5 && uArtMix > 0.005) { bool kB = uBgV.z > 1.5; vec2 uvK = artUV(p);
+    vec3 a0 = texture2D(uArt, uvK, 0.0).rgb, ab = texture2D(uArt, uvK, 4.0).rgb;
+    float k0 = smoothstep(0.08, 0.3, max(a0.r, a0.b) - a0.g) * smoothstep(0.18, 0.5, max(a0.r, a0.b)), kb = smoothstep(0.06, 0.25, max(ab.r, ab.b) - ab.g) * smoothstep(0.1, 0.35, max(ab.r, ab.b));
+    float pu = 0.8 + 0.2 * sin(t * 1.1 + uvK.y * 9.0);
+    c *= mix(kB ? 0.58 : 0.7, 1.0, max(k0, kb * 0.6));   /* Grund tiefer, nur die Kristalle bleiben hell (Blindprüfer Runde 1: lila Nebel) */
+    c += a0 * k0 * (kB ? 0.95 : 0.7) * pu + ab * kb * 0.1 * pu;   /* die Kristalle im Bild glühen von innen, nur ein knapper Hof */ }
   return mix(c, gMoonC, gMoon);
 }
 void main(){
@@ -1444,7 +1481,7 @@ function init(canvas) {
 
   const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
   const v3 = () => ({ value: [0, 0, 0] });
-  const ub = Object.assign({ uNb: { value: new Float32Array(32) }, uSw: { value: 0 }, uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uLR: { value: 0 }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
+  const ub = Object.assign({ uNb: { value: new Float32Array(32) }, uSw: { value: 0 }, uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uLR: { value: 0 }, uBgV: { value: new Vector3() }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
     uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
@@ -1767,7 +1804,7 @@ function end(P) {
   FL.part = P.part !== false; FL.veil = P.veil !== false; FL.refl = P.refl !== false; FL.bgm = P.bgm !== false && !P.rm; FL.bloom = P.bloom !== false; FL.rm = !!P.rm;
   u.uKw.value = P.c4 != null ? P.kw : 0; u.uC4.value = P.c4 || 0;
   u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot;   /* Runde 36: Boden beginnt unter der Tastenstirn */ u.uTime.value = lv >= 2 && FL.bgm ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uSw.value = lv >= 3 ? 1 : 0; u.uRefl.value = lv >= 3 && FL.refl ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
-  u.uScene.value = SCENES[P.scene] || 0; u.uLR.value = LR.on ? 1 : 0; u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
+  u.uScene.value = SCENES[P.scene] || 0; u.uLR.value = LR.on ? 1 : 0; u.uBgV.value.set(+P.bgvG || 0, +P.bgvM || 0, +P.bgvK || 0); u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
   artFor(P.scene, dt, u, P.art !== false);
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
