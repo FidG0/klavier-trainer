@@ -43,8 +43,45 @@ function refresh() {
   var tip = (X.fmt === 'land' && window.innerHeight > window.innerWidth) ? 'Für Querformat das Handy quer halten, sonst wird das Bild unscharf. ' : '';
   $('xinfo').textContent = tip + (isMobile() ? 'Bildschirm anlassen und die App während der Aufnahme nicht verlassen. ' : '') + 'Während der Aufnahme füllt die Ansicht den Bildschirm. ' + (isMobile() ? '' : 'Am PC im Vollbild (F11) wird das Bild am schärfsten. ') + 'Der Ton wird neu aus den Noten gespielt, der Originalton ist stumm.';
 }
-function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); }
-function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; refresh(); }
+function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); preview(); }
+function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }
+/* 14.12. (Masterprompt Export: „Vorschau prüfen“): vor der Aufnahme ein Standbild, so wie das Video aussehen wird (Format, Titel, Bühne, Namensnennung).
+   Ein einziges Bild direkt nach dem nächsten gezeichneten Bild der App (nur dann ist die 3D-Bühne lesbar), danach läuft nichts weiter mit. */
+function preview() {
+  var pc = $('xpv'), K = C(); if (!pc || !K || X.busy || $('xsheet').style.display !== 'block') return;
+  var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, k = land ? 0.2 : 0.1;
+  pc.width = Math.round(W * k); pc.height = Math.round(H * k);
+  var g = pc.getContext('2d');
+  var paint = function () {
+    if (K.post) K.post(null);
+    try { compose(g, W, H, k, land); } catch (e) {}
+  };
+  if (K.post) { K.post(paint); K.dirty(); setTimeout(function () { if (K.post) K.post(null); }, 1500); } else paint();
+}
+/* Bild eines Videobilds zusammensetzen (für Vorschau und Aufnahme gleich): Hintergrund, Bühne mit allen Ebenen, Titel, Namensnennung */
+function compose(g, W, H, k, land) {
+  var K = C(), cv = K.cv; g.save(); g.setTransform(k, 0, 0, k, 0, 0);
+  var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1B1740'); bg.addColorStop(1, '#0E0C24'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  var top = SLOT[X.fmt].top, bot = SLOT[X.fmt].bot, aw = W, ah = H - top - bot;
+  var Ls = K.layers ? K.layers() : null, par = cv.parentNode, pr = par.getBoundingClientRect(), bx = pr.left + par.clientLeft, by = pr.top + par.clientTop, bw = par.clientWidth || pr.width, bh = par.clientHeight || pr.height;
+  if (Ls && bw > 0 && bh > 0) {
+    var s = Math.min(aw / bw, ah / bh), ox = (W - bw * s) / 2, oy = top + (ah - bh * s) / 2;
+    for (var li = 0; li < Ls.length; li++) {
+      var el = Ls[li]; if (!el || !el.width || !el.height || el.style.display === 'none') continue;
+      var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      g.drawImage(el, ox + (r.left - bx) * s, oy + (r.top - by) * s, r.width * s, r.height * s);
+    }
+  }
+  var tt = title(), credit = window.KTPiano ? window.KTPiano.CREDIT : '';
+  g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
+  g.font = '600 ' + (land ? 46 : 62) + 'px "DM Serif Display", Georgia, serif';
+  var shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…';
+  g.fillText(shown, land ? 48 : W / 2, land ? top / 2 : top / 2 - 20);
+  if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
+  g.fillStyle = '#ACA5CC'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
+  if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText('Klavierklang: Salamander Grand Piano,', W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
+  g.restore();
+}
 function closeSheet() { $('xsheet').style.display = 'none'; }
 
 /* Während der Aufnahme füllt die Zeichenfläche das Fenster im Seitenverhältnis des Videos */
@@ -118,7 +155,7 @@ function start() {
         if (at >= now - 0.02) X.piano.note(n.p, Math.max(at, now + 0.01), base + (n.e - tS), n.a > 0 && n.a <= 1 ? n.a : 0.8);
         ni++;
       }
-      $('xtime').textContent = 'Aufnahme läuft, ' + fmtT(K2.T() - tS) + ' von ' + fmtT(tE - tS);
+      $('xtime').textContent = 'Aufnahme ' + fmtT(K2.T() - tS) + ' / ' + fmtT(tE - tS);
       if (!doneFlag && (stopReq || K2.T() >= tE || v.ended)) finish();
     }
     function finish() {
@@ -127,15 +164,22 @@ function start() {
     }
     rec.onstop = function () {
       cancelAnimationFrame(raf); if (K.post) K.post(null); if (K.stagePr) K.stagePr(0); $('xstop').style.display = 'none';
+      if (X.cancel) {
+        chunks = []; recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; X.cancel = false; K.seekDisp(tS); K.dirty();
+        $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; $('xprog').classList.remove('err'); openSheet(); return;
+      }
       var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
       recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
-      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + Math.round(blob.size / 1e6) + ' MB).' : 'Fertig (' + Math.round(blob.size / 1e6) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).');
+      $('xprog').classList.remove('err');
+      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB).' : 'Fertig (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).') + ' Tippe auf „Speichern“, dann liegt das Video ' + (isNative() ? 'in deiner Galerie.' : 'in deinen Downloads.');
       openSheet();
     };
     $('xprev').style.display = 'none'; $('xres').style.display = 'none';
     $('xstop').style.display = 'flex'; $('xtime').textContent = 'Aufnahme startet …';
-    $('xstop').onclick = function () { stopReq = true; };
+    /* 14.12. (Masterprompt Export: „Abbruch prüfen“): „Fertig“ beendet und behält, was aufgenommen ist; „Abbrechen“ verwirft die Aufnahme. */
+    X.cancel = false; X.stop = function (discard) { if (discard) X.cancel = true; stopReq = true; };
+    $('xend').onclick = function () { X.stop(false); }; $('xcancel').onclick = function () { X.stop(true); };
     /* gezeichnet wird direkt nach jedem Bild der App: nur dann ist das Bild der 3D-Bühne noch lesbar (ohne Kopie im Grafikspeicher, die das Spiel bremsen würde) */
     var loop = function () { raf = requestAnimationFrame(loop); draw(); };   /* nur ältere App ohne diesen Aufruf */
     setTimeout(function () { if (K.post) { K.post(draw); K.dirty(); } else loop(); rec.start(1000); }, 500);
@@ -144,7 +188,14 @@ function start() {
       var go = function () { v.removeEventListener('playing', go); base = X.actx.currentTime - (K.T() - tS); tick = setInterval(schedule, 120); };
       v.addEventListener('playing', go);
     }, 1300);
-  }).catch(function (e) { if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xprog').textContent = 'Das hat nicht geklappt: ' + (e && e.message || e); refresh(); });
+  }).catch(function (e) {
+    if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
+    /* 14.12.: Fehler mit nächster Aktion statt nur Technik */
+    var m = String(e && e.message || e || ''), net = /fetch|network|laden|load/i.test(m);
+    $('xprog').classList.add('err');
+    $('xprog').textContent = net ? 'Der Klavierklang ließ sich nicht laden. Verbinde dich einmal mit dem Internet und tippe nochmal auf „Aufnahme starten“.' : 'Die Aufnahme ließ sich nicht starten. Schließe andere Apps und tippe nochmal auf „Aufnahme starten“. (' + m.slice(0, 80) + ')';
+    openSheet();
+  });
 }
 
 function viaNative(action) {
@@ -198,8 +249,8 @@ function init() {
   $('xsheet').onclick = function (e) { if (e.target === this && !X.busy) closeSheet(); };
   $('xok').onchange = refresh;
   Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.touched = true; setFmt(this.dataset.f); refresh(); }; });
-  $('xgo').onclick = start; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
-  window.KTExport = { start: start, refresh: refresh, state: X };
+  $('xgo').onclick = function () { $('xprog').classList.remove('err'); start(); }; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
+  window.KTExport = { start: start, refresh: refresh, state: X, open: openSheet, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
