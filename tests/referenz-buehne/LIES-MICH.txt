@@ -19,3 +19,7 @@ zieht gedrückte Finger etwas ein und schiebt die Hand seitlich nach, wenn ein g
 Schalter S.set.hpart ('' aus, 'A', 'B'), in Einstellungen > Mehr Anzeige > Hände „Neue Hände (Probe)“. Stellschrauben zur Laufzeit: window.__kt.RSTP (hs Größe, rot Handdrehung, tipl Kuppenlicht, rim Saum, tint Bühnenlicht auf der Haut).
 Messung (Container, Für Elise und Präludium je 20 s): Abstand der gedrückten Kuppe zur klingenden Taste. Bisher Median 0,72 und 0,67 Tasten, 30 % und 36 % innerhalb einer halben Taste;
 aus Teilen Median 0,11 und 0,08 Tasten, 87 % und 99,8 % innerhalb einer halben Taste. Skripte: /mnt/project-files/referenz-niveau/messen (stat.js, vid.js).
+Nach Blindprüfung Runde 1 (14.12. abends): ruhende Hand deckend (erst ganze Hand in eigene Ebene, Deckkraft mindestens 85 %), Kuppenlicht größer mit kurzem Stern 0,32 s nach dem Anschlag,
+Hände kleiner und höher (RSTP hs 1.3, ty 0.2), Ärmel läuft kurz hinter dem Handgelenk aus, dazu ein gezeichneter dunkler Unterarm mit Lichtkante bis zum unteren Rand (RSTP.arm).
+Blindprüfung Runde 2 (je 1 frischer Prüfer, Standbilder Für Elise Glut): bisher 32, A 50, B 47 von 100; Kontakt bisher 20, neu 60. Offen laut Prüfer: Finger krallig, Daumen weit ab, freie Finger enger.
+Einstieg für andere Bildschirme ins Einstellungsblatt: window.ktSheet.open('stueck').

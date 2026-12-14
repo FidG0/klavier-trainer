@@ -111,7 +111,7 @@ col = col * (1 - sl[..., None]) + (col * 0.30 + np.array([8, 8, 16], np.float32)
 
 # Ärmel unten weich ausblenden, damit die Hand nicht an einer harten Kante endet
 yy = np.arange(H, dtype=np.float32)[:, None] / H
-fade = np.clip((1.0 - yy) / 0.12, 0, 1)
+fade = np.clip((meta['pts']['wrist'][1] + 70 - yy * H) / 120, 0, 1) ** 1.5   # Ärmel läuft kurz hinter dem Handgelenk ins Dunkle aus (sonst dunkler Klotz)
 alpha_f = alpha * fade
 
 # Lichtsaum: Rand des ganzen Umrisses (nicht der Teile), oben kräftiger

@@ -69,7 +69,22 @@
   /* o: { v ('A'|'B'), x, y (Bildschirm: Mitte der Spitzen von Zeige-, Mittel- und Ringfinger), s (Bildschirmpunkte je Bildpunkt), mir, col, a, rim, glow,
           rot (Drehung der ganzen Hand), f: [5 x { dx (Spitze gegenüber der Mitte, in Bildpunkten), r (Längenfaktor), pr (gedrückt 0..1), kc (Tastenfarbe) }] } */
   function anchor(M) { var p = M.pts; return [(p['2'].tip[0] + p['3'].tip[0] + p['4'].tip[0]) / 3, p['3'].tip[1]]; }
+  /* Ruhende Hand (halbe Deckkraft): erst ganz deckend in eine eigene Ebene, dann als Ganzes blass, sonst scheinen die Teile durcheinander durch (Prüfer: „geisterhaft“) */
+  var OFF = null;
   function drawParts(cx, o) {
+    var q0 = pstart(o.v || 'B'); if (!q0.ok) return false;
+    var a0 = o.a == null ? 1 : o.a;
+    if (a0 < 0.98 && cx.getTransform) {
+      var cv = cx.canvas; if (!OFF) OFF = document.createElement('canvas');
+      if (OFF.width !== cv.width || OFF.height !== cv.height) { OFF.width = cv.width; OFF.height = cv.height; }
+      var og = OFF.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, OFF.width, OFF.height); og.setTransform(cx.getTransform());
+      var o2 = Object.assign({}, o, { a: 1 }); drawParts1(og, o2); o.tipsOut = o2.tipsOut; o.dX = o2.dX;
+      cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = a0; cx.drawImage(OFF, 0, 0); cx.restore();
+      return true;
+    }
+    return drawParts1(cx, o);
+  }
+  function drawParts1(cx, o) {
     var q = pstart(o.v || 'B'); if (!q.ok) return false;
     var M = q.meta, C = M.cells, an = anchor(M), wr = M.wrist, a = o.a == null ? 1 : o.a, rot = o.rot || 0;
     var cr = Math.cos(rot), sr = Math.sin(rot);
@@ -109,6 +124,17 @@
       if (!ew) break; dX += Math.max(-60, Math.min(60, es / ew)); SV = solve(dX);
     }
     o.dX = dX;
+    /* Unterarm im dunklen Ärmel bis zum unteren Rand (Referenz Thema 3, 5, 7), mit Lichtkante in der Handfarbe; liegt unter der Hand */
+    if (o.arm > 0) {
+      var cw0 = C.palm, wx = wr[0], wy = wr[1], ww = cw0.w * 0.26, len = o.arm, sp = 0.32;
+      cx.save(); cx.translate(dX, 0); cx.translate(wx, wy); cx.rotate(rot * 0.5);
+      var cs0 = o.col.join(','), ga = cx.createLinearGradient(-ww * (1 + sp), 0, ww * (1 + sp), 0);
+      ga.addColorStop(0, 'rgba(' + cs0 + ',0)'); ga.addColorStop(0.06, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(0.14, 'rgb(26,20,34)');
+      ga.addColorStop(0.5, 'rgb(14,11,20)'); ga.addColorStop(0.86, 'rgb(26,20,34)'); ga.addColorStop(0.94, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(1, 'rgba(' + cs0 + ',0)');
+      cx.globalAlpha = a; cx.fillStyle = ga; cx.beginPath();
+      cx.moveTo(-ww, 0); cx.quadraticCurveTo(0, -ww * 0.35, ww, 0); cx.lineTo(ww * (1 + sp), len); cx.lineTo(-ww * (1 + sp), len); cx.closePath(); cx.fill();
+      cx.restore();
+    }
     /* Handfläche mit Ärmel (seitlich mitgeschoben) */
     cx.save(); cx.translate(dX, 0); cx.translate(wr[0], wr[1]); cx.rotate(rot); cx.translate(-wr[0], -wr[1]);
     cell('palm', SK, 1);
@@ -127,14 +153,26 @@
       cx.restore();
       tips[i] = [Q.tip[0], Q.tip[1], pr, Q.kc];
     }
-    /* Licht an der Fingerkuppe, solange der Finger drückt (Glut Thema 3: farbiges Licht an Taste und Kuppe) */
+    /* Licht an der Fingerkuppe, solange der Finger drückt, und ein kurzer Stern beim Anschlag (Glut Thema 3: farbiges Licht an Taste und Kuppe) */
     if (o.tipl > 0) {
-      cx.globalCompositeOperation = 'lighter';
+      cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = a;
       for (var j = 0; j < 5; j++) {
         var T = tips[j]; if (!T || T[2] < 0.05) continue;
-        var kc = T[3] || o.col, rr = 26, g = cx.createRadialGradient(T[0], T[1], 0, T[0], T[1], rr);
-        g.addColorStop(0, 'rgba(' + kc.join(',') + ',' + (0.85 * T[2] * o.tipl).toFixed(3) + ')'); g.addColorStop(0.35, 'rgba(' + kc.join(',') + ',' + (0.35 * T[2] * o.tipl).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + kc.join(',') + ',0)');
-        cx.globalAlpha = a; cx.fillStyle = g; cx.fillRect(T[0] - rr, T[1] - rr, rr * 2, rr * 2);
+        var kc = T[3] || o.col, rr = 70, w = T[2] * o.tipl, cs = kc.join(','), g = cx.createRadialGradient(T[0], T[1], 0, T[0], T[1], rr);
+        g.addColorStop(0, 'rgba(255,255,255,' + (0.55 * w).toFixed(3) + ')'); g.addColorStop(0.12, 'rgba(' + cs + ',' + (0.75 * w).toFixed(3) + ')');
+        g.addColorStop(0.45, 'rgba(' + cs + ',' + (0.22 * w).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + cs + ',0)');
+        cx.fillStyle = g; cx.fillRect(T[0] - rr, T[1] - rr, rr * 2, rr * 2);
+        var F = o.f[j] || {}, st = F.st;
+        if (st != null && st >= 0 && st < 0.32) {
+          var k = 1 - st / 0.32, R = 34 + 70 * (st / 0.32);
+          cx.save(); cx.translate(T[0], T[1]); cx.rotate(0.3);
+          for (var r4 = 0; r4 < 4; r4++) {
+            var L = (r4 % 2 ? 0.55 : 1) * R, gl = cx.createLinearGradient(0, 0, L, 0);
+            gl.addColorStop(0, 'rgba(255,255,255,' + (0.95 * k).toFixed(3) + ')'); gl.addColorStop(0.3, 'rgba(' + cs + ',' + (0.7 * k).toFixed(3) + ')'); gl.addColorStop(1, 'rgba(' + cs + ',0)');
+            cx.fillStyle = gl; cx.beginPath(); cx.moveTo(0, -3.2); cx.lineTo(L, 0); cx.lineTo(0, 3.2); cx.closePath(); cx.fill(); cx.rotate(Math.PI / 2);
+          }
+          cx.restore();
+        }
       }
       cx.globalCompositeOperation = 'source-over';
     }

@@ -1340,7 +1340,7 @@ function frame(dt) {
   var keyH = RST ? clamp(kwK * RSTV.kh, 52, H * RSTV.kc) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   if (RST) hz = clamp(keyH * RSTV.hz, 30, H * 0.2);
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
-  RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST;
+  RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST; RSTG.H = H;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */ RSTG.PSX = PSX;
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
@@ -2560,25 +2560,29 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
 /* 14.12. (Masterprompt Referenzniveau): Hände aus Teilen (ktrefh.js parts). Jeder Finger zielt mit der Spitze auf die Stelle, an die der Handplaner
    ihn legt, wird beim Drücken eingezogen und bekommt Licht an der Kuppe. Die Hand dreht sich leicht mit dem Planer, gehaltene Finger bleiben auf der Taste.
    Schalter S.set.hpart ('' = bisherige Bilder, 'A' echte Haut, 'B' gezeichnet), Standard aus bis Marvins Okay */
-var RSTP = { hs: 1.45, rot: 0.6, tipl: 1, rim: 0.45, tint: 0.55 };
+var RSTP = { hs: 1.3, ty: 0.2, arm: 1, rot: 0.6, tipl: 1, rim: 0.45, tint: 0.55 };
 function drawPartHand(h, hk, sd, col, kw, alpha) {
   var v = S.set.hpart, M = KTRefH.parts.meta(v); if (!M) { KTRefH.parts.start(v); return false; }
   var tx = [], mx = 0;
   /* Fingerspitzen wie beim Planer: Handlage um den Handwinkel gedreht (drawRefHand: rotate(-(h.a + a0))), sonst liegen die Spitzen bis zu einer Taste daneben */
   var ang = -((h.a || 0) + (HAND.a0 || 0)), ca = Math.cos(ang), sa = Math.sin(ang);
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i], lx = m[0] + Math.sin(f.th) * f.ln, ly = m[1] + Math.cos(f.th) * f.ln; tx[i] = lx * ca + ly * sa; if (i >= 1 && i <= 3) mx += tx[i] / 3; }
-  var ty = RSTG.kt + RSTG.kh * RSTV.ty, x0 = RSTG.X(h.X, hk) + sd * mx * kw;
+  var ty = RSTG.kt + RSTG.kh * RSTP.ty, x0 = RSTG.X(h.X, hk) + sd * mx * kw;
   var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * d);
   var kws = kw * (1 + RSTV.ps * d), sc = kws / (M.ppm * M.key_m) * RSTP.hs, kpx = kws / sc;
   var an = KTRefH.parts.anchor(M), rgb = col.rgb || col, F = [];
   for (var j = 0; j < 5; j++) {
     var fj = h.fg[j], l0 = HAND.c0[j] * HAND.L[j];
     F[j] = { dx: (tx[j] - mx) * kpx, r: clamp(fj.ln / Math.max(1e-3, l0), 0.85, 1.18), pr: clamp(fj.pr, 0, 1), kc: rgb };
+    /* Anschlagzeit je Finger (für den kurzen Stern an der Kuppe) */
+    if (!h.pst) h.pst = [-9, -9, -9, -9, -9]; if (!h.ppr) h.ppr = [0, 0, 0, 0, 0];
+    if (fj.pr > 0.5 && h.ppr[j] <= 0.5) h.pst[j] = nowS; h.ppr[j] = fj.pr; F[j].st = nowS - h.pst[j];
   }
+  /* Ruhende Hand nur wenig blasser (Prüfer Runde 1 und 2: „verblasst zum Geist“) */
   /* Daumen: keine eigene Taste, wenn er frei ist, dann bleibt er in seiner Bildlage */
   if (h.fg[0].pr < 0.05) F[0].dx = null;
   var fx = S.set.fx !== false;
-  return KTRefH.parts.draw(cx, { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: alpha, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: -clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), f: F });
+  return KTRefH.parts.draw(cx, { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: -clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), f: F });
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
@@ -4676,6 +4680,8 @@ Array.prototype.forEach.call(document.querySelectorAll('#sGfx button'), function
 $('gfxspar').onclick = function () { gfxSet('spar'); toast('Grafik steht auf Sparsam'); };
 $('sclose').onclick = function () { if ($('sheet').dataset.pg && $('sheet').dataset.pg !== 'main') { sheetPage('main'); return; } $('sheet').style.display = 'none'; };
 (function () { var o3 = $('setbtn').onclick; $('setbtn').onclick = function () { o3.call(this); sheetPage('main'); }; })();
+/* Einstieg für andere Bildschirme (z. B. Lieder-Menü): Einstellungsblatt direkt auf einer Unterseite öffnen, ktSheet.open('stueck'). Seiten: main, stueck, ueben, anz, diag, about */
+window.ktSheet = { open: function (pg) { $('setbtn').click(); sheetPage(pg || 'main'); } };
 /* Schalter, die die Sichtbarkeit anderer Zeilen ändern, frischen die Seite auf */
 (function () { var el = $('sHPart'); if (!el) return; el.value = S.set.hpart === 'A' || S.set.hpart === 'B' ? S.set.hpart : ''; el.onchange = function () { S.set.hpart = this.value; saveSettings(); if (this.value && window.KTRefH && KTRefH.parts) KTRefH.parts.start(this.value); dirty(); }; })();   /* 14.12. Hände aus Teilen: Probe, Standard aus bis Marvins Okay */
 ['tHands', 'tRStage', 'tHSpr', 't3d', 'sHandStyle'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });

@@ -9,7 +9,7 @@
    "x": 0,
    "y": 0,
    "w": 395,
-   "h": 500,
+   "h": 375,
    "ox": 54.599999999999994,
    "oy": 217.0
   },
@@ -154,7 +154,7 @@
   "ox": 32.9,
   "oy": 196.7,
   "w": 434,
-  "h": 520
+  "h": 400
  },
  "quelle": "MakeHuman-Hand (CC0), Blender 5.2 Szene KT_REF2 pose_c1, Haut mit lokaler Bild-KI (SDXL + Tiefen-ControlNet)"
 }
