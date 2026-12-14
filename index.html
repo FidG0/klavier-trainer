@@ -2291,6 +2291,31 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   html.kt-homeA body #v-home #htip li>span{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#F2E8FF;background:radial-gradient(circle at 50% 30%,rgba(190,130,255,.35),rgba(120,60,230,.12));box-shadow:inset 0 0 0 1px rgba(196,150,255,.45),0 0 12px rgba(150,90,250,.3)}
   html.kt-homeA body #v-home #htip li>span svg{width:22px;height:22px;filter:drop-shadow(0 0 5px rgba(196,140,255,.85))}
   html.kt-homeA body #v-home #htip li+li::before{content:'';position:absolute;left:-12px;top:16px;width:8px;height:8px;border-top:1.6px solid rgba(196,150,255,.6);border-right:1.6px solid rgba(196,150,255,.6);transform:rotate(45deg)}
+  /* 14.12. Marvin 23:33 UTC: „mindestens so gut wie die Referenz“. Blinde Prüfer (62/66): unter „Neues Video“ lugte bei 384x782 die Kante
+     der Wochenkarte hinter der Leiste hervor, „Deine Stücke“ klein und unruhig (weißer Text direkt auf bunten Noten), Titel abgeschnitten.
+     Jetzt: Kacheln höher mit dunklem Grund unter dem Text, Titel zweizeilig, Glühen in der Farbe des Stücks; die Reihe endet über der Leiste,
+     darunter beginnt die Wochenkarte erst hinter der Leiste (scrollbar). Karte: Lichtsaum unten und glühender Play-Knopf wie in der Referenz.
+     Name und Level/XP der Referenz fehlen bewusst: die App kennt keinen Namen und keine XP (nur Sterne, die oben im Ring stehen). */
+  html.kt-homeA body #v-home #recent .rrow .srow{height:106px!important;
+    box-shadow:0 0 0 1px rgba(2,0,14,.8),0 0 0 1.5px rgba(var(--hg,164,120,255),.55),0 0 18px rgba(var(--hg,164,120,255),.38),0 0 34px rgba(var(--hg,164,120,255),.16),0 10px 22px rgba(2,0,14,.45)!important}
+  html.kt-homeA body #v-home #recent .rrow .srow::after{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 16px rgba(var(--hg,164,120,255),.34),inset 0 -2px 0 rgba(var(--hg,164,120,255),.55)!important}
+  html.kt-homeA body #v-home #recent .rrow .sth{filter:saturate(.85) brightness(.78)}
+  html.kt-homeA body #v-home #recent .rrow .sth::after{background:linear-gradient(180deg,rgba(14,9,38,.15) 0%,rgba(14,9,38,.62) 38%,rgba(14,9,38,.93) 66%,#0E0926 100%)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx{left:12px!important;right:48px!important;bottom:11px!important}
+  html.kt-homeA body #v-home #recent .rrow .stx b{white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;font:650 14.5px/1.18 var(--ui)!important;text-shadow:0 1px 8px rgba(6,3,20,.95),0 0 2px rgba(6,3,20,.9)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx small{color:#C9BEDB!important;margin-top:3px!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .pl{width:36px!important;height:36px!important;bottom:10px!important;box-shadow:inset 0 0 0 2px #EBDDFF,0 0 10px rgba(var(--hg,170,110,255),.8),0 0 22px rgba(var(--hg,140,80,240),.45)!important}
+  html.kt-homeA body #v-home #recent{margin-bottom:30px!important}
+  html.kt-homeA body #v-home #hweek{margin-bottom:44px}   /* auch mit nur einem Stück: nächste Karte beginnt erst hinter der Leiste statt halb hervorzulugen */
+  /* Große Karte: Lichtsaum unten (violett, mitte hell) und Play-Knopf mit Hof wie in der Referenz */
+  html.kt-homeA body #v-home .hero::before{content:'';display:block!important;position:absolute;top:auto;left:12%;right:12%;bottom:-1px;height:2px;border-radius:2px;z-index:5;pointer-events:none;
+    background:linear-gradient(90deg,rgba(200,140,255,0),#E7CCFF 50%,rgba(200,140,255,0));box-shadow:0 0 10px 2px rgba(190,110,255,.75),0 0 26px 6px rgba(150,80,250,.35)}
+  html.kt-homeA body #v-home .hero .hplay{box-shadow:inset 0 0 0 2.5px #F1E6FF,inset 0 0 14px rgba(176,120,255,.6),0 0 10px 2px rgba(190,120,255,.85),0 0 26px 4px rgba(150,80,250,.5),0 0 46px rgba(130,70,240,.28)!important}
+  /* Titel auf kleinen Bildschirmen: dort liegt er über den Händen im Bild, deshalb ein dunkler Grund unter dem Textblock */
+  html.kt-homeA body #v-home .hero .hb::before{content:'';position:absolute;left:0;right:0;bottom:0;top:-34px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(18,12,46,0),rgba(18,12,46,.55) 40%,rgba(18,12,46,.85))}
+  html.kt-homeA body #v-home .hero .hb{z-index:3}
+  html.kt-homeA body #v-home .hero .hb h3{text-shadow:0 1px 10px rgba(6,3,20,.9),0 0 2px rgba(6,3,20,.8)!important}
+  @media (max-height:700px){html.kt-homeA body #v-home .hero .hb::before{top:-46px;background:linear-gradient(180deg,rgba(16,10,42,0),rgba(16,10,42,.72) 38%,rgba(16,10,42,.92))}}   /* kleine Höhe: Karte flacher, Titel liegt ganz auf den Händen */
   </style>
   <section class="hview" id="v-home">
     <div id="hhead">
