@@ -3724,7 +3724,7 @@ window.ktBack = function () {
   if (!$('cdlg').hidden) { $('cno').click(); return true; }
   if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
-  if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
+  if (vis1('sheet')) { if ($('sheet').dataset.pg && $('sheet').dataset.pg !== 'main') { sheetPage('main'); return true; } $('sheet').style.display = 'none'; return true; }
   if (vis1('psheet')) { $('psheet').style.display = 'none'; return true; }
   if (vis1('empty')) return false;
   if (P.active) pracStop();
@@ -4602,9 +4602,59 @@ $('sNameStyle').onchange = function () { S.set.nameStyle = this.value; saveSetti
 $('sMode').onchange = function () { PS.mode = this.value; savePS(); };
 $('tMetro2').onclick = function () { PS.metro = !PS.metro; savePS(); syncExtraUI(); };
 $('tCount2').onclick = function () { PS.count = !PS.count; savePS(); syncExtraUI(); };
-$('sclose').onclick = function () { $('sheet').style.display = 'none'; };
 Array.prototype.forEach.call(document.querySelectorAll('.scats a'), function (a) { a.onclick = function (e) { e.preventDefault(); var t = document.querySelector(this.getAttribute('href')); if (t) t.scrollIntoView({ behavior: document.body.classList.contains('rm') ? 'auto' : 'smooth', block: 'start' }); }; });
 (function () { var o = $('sTheme').onchange; $('sTheme').onchange = function () { o.call(this); thPrev(); }; var o2 = $('setbtn').onclick; $('setbtn').onclick = function () { o2.call(this); syncExtraUI(); }; })();
+/* 14.12. (Masterprompt Referenzniveau, Abschnitt 1): Einstellungen in Ebenen. Erste Seite nur Thema, Grafik, Hände, Notennamen,
+   Bedienungshilfen und Einstiege. Alle alten Zeilen und Schalter bleiben (gleiche ids), sie stehen nur auf Unterseiten.
+   Grafikwahl Automatisch, Sparsam, Volle Effekte setzt nur die vorhandenen Schalter, keine Grafikwerte geändert. */
+var GFXP = {
+  auto: { fxq: 0, bloom: true, part: true, veil: true, refl: true, bgm: true, stars: true, vcol: true, vstar: true, vwet: true, fx: true },
+  spar: { fxq: 1, bloom: true, part: false, veil: false, refl: false, bgm: false, stars: false, vcol: true, vstar: false, vwet: false, fx: true },
+  voll: { fxq: 3, bloom: true, part: true, veil: true, refl: true, bgm: true, stars: true, vcol: true, vstar: true, vwet: true, fx: true }
+};
+function gfxNow() {
+  for (var k in GFXP) { var p = GFXP[k], ok = true;
+    for (var q in p) { var cur = q === 'fxq' ? (S.set.fxq || 0) : q === 'fx' ? !!S.set.fx : S.set[q] !== false; if (cur !== p[q]) { ok = false; break; } }
+    if (ok) return k; }
+  return '';
+}
+function gfxSet(k) {
+  var p = GFXP[k]; if (!p) return;
+  for (var q in p) S.set[q] = p[q];
+  if (!S.set.fxq) ST3.lvl = 3; saveSettings(); syncExtraUI(); syncStageUI(); applySettingsUI(); syncSheetPages(); dirty();
+}
+function syncSheetPages() {
+  var g = gfxNow();
+  Array.prototype.forEach.call(document.querySelectorAll('#sGfx button'), function (b) { var on = b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  $('gfxinfo').textContent = g === 'auto' ? 'Passt die Effekte deinem Handy an' : g === 'spar' ? 'Weniger Funken, Schleier und Spiegelung, schont den Akku' : g === 'voll' ? 'Alle Effekte immer an' : 'Eigene Auswahl, einzeln unter „Weitere Anzeigeoptionen“';
+  /* Dieses Stück: nur, wenn ein Stück geladen ist, und darin nur, was bei diesem Stück geht */
+  var song = !S.demo && S.notes.length > 0, own = song && !S.presetRev, vid = !!(v && v.videoWidth);
+  $('navstueckw').style.display = song ? '' : 'none';
+  var nm = ($('fname').textContent || '').trim(); if (nm === 'Klavier Trainer') nm = '';
+  $('navstueckt').textContent = nm ? nm : 'Erkennung, Video, Thema für dieses Lied';
+  $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
+  var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
+  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || !!S.file); show('xopen', song);
+  /* Alte Handstile nur, wenn sie in der aktiven Ansicht wirken */
+  var spr = S.set.rstage === true && S.set.hspr === true, hon = !!S.set.hands;
+  show('tHSpr', hon && S.set.rstage === true); show('sHandStyle', hon && !spr); show('tHThru', hon && !spr); show('t3dh', hon && !spr && !!S.set.stage3d);
+  if ($('rowskin')) $('rowskin').style.display = hon && !spr && S.set.handStyle !== 'crystal' ? '' : 'none';
+  show('tGhost', hon);
+}
+function sheetPage(pg) {
+  var t = 'Einstellungen';
+  Array.prototype.forEach.call(document.querySelectorAll('#sheet .spg'), function (el) { var on = el.dataset.pg === pg; el.hidden = !on; if (on) t = el.dataset.t; });
+  $('stitle').textContent = t; $('sheet').dataset.pg = pg; syncSheetPages();
+  var p = document.querySelector('#sheet .p'); if (p) p.scrollTop = 0;
+}
+Array.prototype.forEach.call(document.querySelectorAll('#sheet .snav'), function (b) { b.onclick = function () { sheetPage(this.dataset.go); }; });
+Array.prototype.forEach.call(document.querySelectorAll('#sGfx button'), function (b) { b.onclick = function () { gfxSet(this.dataset.g); }; });
+$('gfxspar').onclick = function () { gfxSet('spar'); toast('Grafik steht auf Sparsam'); };
+$('sclose').onclick = function () { if ($('sheet').dataset.pg && $('sheet').dataset.pg !== 'main') { sheetPage('main'); return; } $('sheet').style.display = 'none'; };
+(function () { var o3 = $('setbtn').onclick; $('setbtn').onclick = function () { o3.call(this); sheetPage('main'); }; })();
+/* Schalter, die die Sichtbarkeit anderer Zeilen ändern, frischen die Seite auf */
+['tHands', 'tRStage', 'tHSpr', 't3d', 'sHandStyle'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });
+['tBloom', 'tPart', 'tVeil', 'tRefl', 'tBgMove', 'tStars', 'tVCol', 'tVStar', 'tVWet', 'tFx', 'sFxq'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyRM); } catch (e) {}
 applyRM(); applyNameStyle(); syncExtraUI();
 
