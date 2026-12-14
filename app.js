@@ -192,7 +192,7 @@ var S = {
 var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
-var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12 }, RSTON = false;
+var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
 if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
 if (!S.set.hs650) { S.set.handStyle = 'ref'; S.set.hs650 = true; }   /* 6.5.0: Hände wie auf den Referenzbildern sind Standard; die feine gezeichnete Hand und die 3D-Hand bleiben wählbar */   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
@@ -1339,6 +1339,7 @@ function frame(dt) {
   var keyH = RST ? clamp(kwK * RSTV.kh, 52, H * RSTV.kc) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   if (RST) hz = clamp(keyH * RSTV.hz, 30, H * 0.2);
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
+  RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */
   function X(m) { return PX(wl[m], 0); }
   function Wd(m) { return (isBlack[m] ? 0.58 : 1) * kw; }
@@ -1751,12 +1752,13 @@ function frame(dt) {
   } else hlGap(0);
   drawFeedback(X, Wd, keyTop, keyH);
   /* Hände */
-  function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; }
+  function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; } RSTG.X = HXU;
   var _p1 = performance.now();
   var hPS = RST ? PSX(W / 2 + 1, keyTop + keyH * 0.35) - W / 2 : 1;   /* Referenz-Bühne: Hände so breit und so weit außen wie die Tasten dort, wo die Finger liegen */
-  if (RST) { cx.save(); cx.translate(W / 2, 0); cx.scale(hPS, 1); cx.translate(-W / 2, 0); }
+  var HSP = RST && S.set.hspr === true && window.KTRefH;   /* echte Hände (Bild-KI): ziehen die Perspektive selbst ein */
+  if (RST && !HSP) { cx.save(); cx.translate(W / 2, 0); cx.scale(hPS, 1); cx.translate(-W / 2, 0); }
   if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
-  if (RST) cx.restore();
+  if (RST && !HSP) cx.restore();
   /* 13.12. Oktavzahlen auch durch die Hände lesbar (Blindprüfer: C4 und C5 unter den durchscheinenden Händen nur zu etwa 20 % zu sehen; im Piano-Tutorial deutlich):
      dieselbe Zahl noch einmal schwach über der Hand-Ebene. Wo keine Hand liegt, deckt sie sich mit der Zahl auf der Taste. */
   if (G3 && handsOn && !RST && S.set.octn !== false && kw >= 9 && S.set.handStyle === 'ref') {
@@ -2347,6 +2349,7 @@ function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
     } else { pose.d[fi] = dd; pose.k[fi] = kk * (1 - 0.08 * fg0.pr); }   /* Anschlag: das Endglied beugt sich minimal, von oben wirkt der Finger etwas kürzer */
     pose.pr[fi] = fg0.pr; pose.bk[fi] = fg0.bk || 0;
   }
+  if (RSTON && S.set.hspr === true && window.KTRefH && drawSpriteHand(h, hk, sd, col, kw, alpha)) return;   /* 14.12. echte Hände (Schalter, Standard aus); solange die Bilder laden, die gezeichnete Hand */
   var refLook = S.set.handStyle === 'ref' && window.KTHand && KTHand.drawRef;
   if (refLook) { drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose); return; }
   if (ST3.on && S.set.hand3d !== false && window.KTStage3D) {
@@ -2538,6 +2541,20 @@ function handImage(h, hk, sc, pose, RO, tint, col, fgS) {
 }
 /* 13.12. (Marvin, Karte nach der TikTok-Auswertung: Variante B): Hände zu 80 % deckend, die leuchtende Taste ist unter dem Finger zu sehen wie im Klavier-Tutorial von PianosTutorials. Schalter „Hände durchscheinend“, Standard an */
 function HTHRU() { return S.set.hthru === false ? 1 : 0.8; }
+/* 14.12. Echte Hände: fertige Bilder (Blender-Hand, mit lokaler Bild-KI zu echter Haut veredelt, ktrefh.js). Lage aus demselben Handplaner
+   wie die gezeichnete Hand: die Mitte der Fingerspitzen von Zeige-, Mittel- und Ringfinger liegt dort, wo die Finger des Planers liegen;
+   welche Finger gedrückt sind, wählt das Bild (32 Stellungen), Wechsel mit 70 ms Überblendung */
+function drawSpriteHand(h, hk, sd, col, kw, alpha) {
+  if (!h.fg || !RSTG.kh || !RSTG.X) return false;
+  var mask = 0, sx = 0;
+  for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i]; if (f.pr > 0.45) mask |= 1 << i; if (i >= 1 && i <= 3) sx += (m[0] + Math.sin(f.th) * f.ln) / 3; }
+  if (h.spM !== mask) { h.spP = h.spM == null ? mask : h.spM; h.spM = mask; h.spT = nowS; }
+  var mix = clamp((nowS - (h.spT || 0)) / 0.07, 0, 1);
+  var ty = RSTG.kt + RSTG.kh * RSTV.ty, x0 = RSTG.X(h.X, hk) + sd * sx * kw;
+  var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * d);
+  var M = KTRefH.R.meta, sc = M ? kw * (1 + RSTV.ps * d) / (M.ppm * M.key_m) * RSTV.hs : 1;
+  return KTRefH.draw(cx, { mask: mask, prev: h.spP, mix: mix, x: xs, y: ty, s: sc, mir: sd < 0, col: col.rgb || col, a: alpha, rim: S.set.fx !== false ? RSTV.rim : 0, glow: S.set.fx !== false ? RSTV.gl : 0 });
+}
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
   var U = kw * HAND.s / HKEY, sc = handCanvas(h, U, dpr);
@@ -4576,6 +4593,8 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 });
 syncStageUI();
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
+if (S.set.hspr === true && window.KTRefH) KTRefH.start();
+(function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
 $('sNameStyle').onchange = function () { S.set.nameStyle = this.value; saveSettings(); applyNameStyle(); renderTimelineLayer(); dirty(); };

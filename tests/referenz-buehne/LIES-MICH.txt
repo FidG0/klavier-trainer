@@ -1,0 +1,8 @@
+Echte Hände (14.12.2026), Bauweg
+1. Blender auf Marvins PC: Downloads/KT-Referenz/ref.blend, Szene KT_REF, Text kmpose (handpose = letzte Fassung).
+   Kamera 52 Grad von oben (KR_cam, Sicherung der alten 36-Grad-Kamera: KR_cam32). 32 Stellungen (Bit 0 Daumen bis Bit 4 kleiner Finger gedrückt),
+   je Farbbild rgb_XX.png und Tiefenbild dep_XX.png (Material KR_depth als Override) in 768x1024, meta.json mit Fingerspitzen.
+2. Bild-KI: Downloads/KT-KI (ComfyUI für AMD, sd_xl_base_1.0, controlnet-depth-sdxl-1.0 fp16). prep.py legt Bilder in ComfyUI/input,
+   run.py <masken> 0.75 0.85 11 b1 veredelt (Entrauschen 0,75, Tiefe 0,85, Seed 11).
+3. python3 atlas2.py <ki_ordner> <blender_ordner> ref 0.7 baut haende.webp, haende-rand.webp, haende-schein.webp, haende.json.
+Lizenzen: MakeHuman-Hand CC0, SDXL base 1.0 CreativeML Open RAIL++-M (kommerziell erlaubt), ControlNet depth SDXL ebenso.
