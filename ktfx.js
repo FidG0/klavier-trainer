@@ -127,8 +127,8 @@
     function kbFade(t) { return S.rm ? 1 : kbT0 < 0 ? 0 : Math.min(1, (t - kbT0) / 0.6); }
     function kbOn() { return S.loading && S.kz && S.kz.width > 40 && S.kz.height > 40; }
     function kbBuild(z) {
-      /* 14.12. Mischform: unten am Rand, breitere Tasten (etwa 26 pt wie im Startbild), damit die Noten ihren Tonnamen tragen können; flacher gewölbt */
-      var kw = Math.min(z.width * 1.04, 560), NW = Math.max(11, Math.min(22, Math.round(kw / 26))), BLK = [1, 1, 0, 1, 1, 1, 0], A = 0.95, half = kw / 2, cx = z.left + z.width / 2;
+      /* 14.12. Runde 3: Bogen 94 % statt 104 % der Breite (Prüfer: Klaviatur links und rechts angeschnitten). 14.12. Mischform: unten am Rand, breitere Tasten (etwa 26 pt wie im Startbild), damit die Noten ihren Tonnamen tragen können; flacher gewölbt */
+      var kw = Math.min(z.width * 0.94, 560), NW = Math.max(11, Math.min(22, Math.round(kw / 26))), BLK = [1, 1, 0, 1, 1, 1, 0], A = 0.95, half = kw / 2, cx = z.left + z.width / 2;
       var L0 = Math.min(z.height * 0.32, kw * 0.17), D = kw * 0.06, lipM = Math.max(4, L0 * 0.1), yA = z.top + z.height - Math.max(D + L0 * 0.84, L0) - lipM - 10;
       var K = { cp: -1, NW: NW, A: A, kw: kw, cx: cx, yA: yA, D: D, L0: L0, z: z, dpr: dpr, W: W, H: H };
       K.X = function (u) { return cx + half * Math.sin(u * A) / Math.sin(A); };
@@ -219,9 +219,9 @@
       function ray(c, x, yb, w, h, a) { if (a <= 0.003 || h < 1) return; g.globalAlpha = Math.min(1, a); g.drawImage(K.ray[c], x - w / 2, yb - h, w, h); g.globalAlpha = 1; }
       /* neue Noten: je Taste eine Bahn, Farbe nach Seite */
       if (!fin && dt > 0 && kf > 0.4 && t >= kbNext) {
-        var k = Math.floor(rnd() * K.NW), u = K.U(k + 0.5); for (var tr = 0; tr < 6 && Math.abs(u) > 0.78; tr++) { k = Math.floor(rnd() * K.NW); u = K.U(k + 0.5); }   /* 14.12. Mischform: nicht auf die ins Dunkel auslaufenden Randtasten */
+        var k = Math.floor(rnd() * K.NW), u = K.U(k + 0.5); for (var tr = 0; tr < 8 && Math.abs(u) > 0.62; tr++) { k = Math.floor(rnd() * K.NW); u = K.U(k + 0.5); }   /* 14.12. Mischform: nicht auf die ins Dunkel auslaufenden Randtasten; Runde 3: Grenze 0,62 statt 0,78 (Prüfer: einzelne „D“-Note am Rand verloren, Glutfleck links unten wirkte wie Fehler) */
         var busy = function (kk) { for (var nb = 0; nb < kbN.length; nb++) if (Math.abs(kbN[nb].k - kk) < 2 && kbN[nb].y - kbN[nb].len < top + 70) return true; return false; };   /* 14.12. Mischform: keine zwei Noten dicht übereinander auf derselben oder der Nachbartaste */
-        for (var tb = 0; tb < 8 && busy(k); tb++) { k = Math.floor(K.NW * (0.11 + rnd() * 0.78)); u = K.U(k + 0.5); }
+        for (var tb = 0; tb < 8 && busy(k); tb++) { k = Math.floor(K.NW * (0.19 + rnd() * 0.62)); u = K.U(k + 0.5); }
         if (busy(k)) kbNext = t + 0.08; else {   /* alles belegt: diese Note kommt etwas später */
         var nc = kbCol(u); kbN.push({ k: k, u: u, c: nc.join(','), hl: nc.map(function (v) { return Math.round(v + (255 - v) * 0.3); }).join(','), dk: nc.map(function (v) { return Math.round(v * 0.82); }).join(','), rg: nc.map(function (v) { return Math.round(v + (255 - v) * 0.7); }).join(','), nm: 'CDEFGAB'.charAt(k % 7), y: top - 4, len: 26 + rnd() * 22, v: (K.Y(u) - top) * (0.6 + rnd() * 0.3) });   /* 14.12. Mischform: jede Note trägt den Namen ihrer Taste wie die Notenkacheln oben (C D E F G A H nach Lage auf der Klaviatur) */
         kbNext = t + 0.2 + rnd() * 0.24 - kbP * 0.08; }
