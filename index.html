@@ -2178,6 +2178,31 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div class="hacts"><button class="ib" id="hprog" title="Fortschritt" aria-label="Fortschritt" data-i="chart"></button><button class="ib" id="hset" title="Einstellungen" aria-label="Einstellungen" data-i="gear"></button></div>
   </header>
 
+  <style id="home1412">
+  /* 14.12. Startseite (Masterprompt: Karte mit aktueller App-Aufnahme, Weiterüben an der eigenen Stelle, Tagesziel einmal, doppelte Wege weniger,
+     „Neues Video“ leicht zu finden). Variante A umgesetzt, B und C nur als Bild. Vorher: Kacheln Lieder, Fortschritt, Üben doppelten die untere
+     Leiste, Fortschritt stand zusätzlich oben rechts, das Tagesziel stand oben als Zeile und unten noch einmal als Ring in der Wochenkarte. */
+  html body #home .htop #hprog{display:none!important}
+  html body #v-home>#streak,html body #v-home>.hint{display:none!important}
+  html body #v-home .qgrid{grid-template-columns:1fr!important;gap:0!important;margin:2px 0 18px!important}
+  html body #v-home .qgrid>#qlib,html body #v-home .qgrid>#qprog,html body #v-home .qgrid>#qprac{display:none!important}
+  html body #v-home #addbig.qt{display:grid!important;grid-template-columns:54px minmax(0,1fr) 22px!important;grid-template-rows:auto auto!important;column-gap:14px!important;row-gap:3px!important;align-items:center!important;justify-items:start!important;text-align:left!important;min-height:86px!important;padding:14px 16px 14px 15px!important;border-radius:16px!important;
+    background:radial-gradient(70% 120% at 0% 50%,rgba(168,84,255,.34),rgba(168,84,255,0) 62%),radial-gradient(60% 90% at 100% 0%,rgba(80,140,255,.16),rgba(80,140,255,0) 70%),linear-gradient(180deg,#241A4E,#18123C 60%,#140F33)!important}
+  html body #v-home #addbig .qi{grid-column:1!important;grid-row:1/3!important;width:54px!important;height:54px!important;margin:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;color:#fff!important;filter:none!important;
+    background:radial-gradient(circle at 50% 32%,#C58BFF,#8E3FF0 58%,#6420CC)!important;box-shadow:inset 0 0 0 2px rgba(246,232,255,.85),inset 0 -6px 12px rgba(60,10,140,.45),0 0 14px rgba(178,96,255,.8),0 0 30px rgba(140,70,250,.42)!important}
+  html body #v-home #addbig .qi svg{width:26px!important;height:26px!important;filter:drop-shadow(0 0 4px rgba(255,255,255,.6))}
+  html body #v-home #addbig b{grid-column:2;grid-row:1;align-self:end;font:600 19px/1.1 var(--ui)!important;color:#F4EEFA!important}
+  html body #v-home #addbig small{grid-column:2;grid-row:2;align-self:start;font:400 13px/1.25 var(--ui)!important;color:#B9AECB!important}
+  html body #v-home #addbig .qgo{grid-column:3;grid-row:1/3;display:grid;place-items:center;color:#D9C6F5;opacity:.9}
+  /* Karte: Bild oben groß und klar wie im Referenzbild (Hände leuchten über dem Titel), Titel darunter auf ruhigem Grund. Höhe wächst mit dem Bildschirm. */
+  html body #v-home .hero,html body #v-home .bsp{height:clamp(232px,37vh,300px)!important;min-height:0!important}
+  html body #v-home .hero .th,html body #v-home .bsp-th{inset:0 0 24% 0!important;background-size:cover!important;background-position:50% 50%!important;-webkit-mask-image:linear-gradient(180deg,#000 84%,rgba(0,0,0,.6) 94%,transparent 100%)!important;mask-image:linear-gradient(180deg,#000 84%,rgba(0,0,0,.6) 94%,transparent 100%)!important}
+  html body #v-home .hero .th::before{opacity:0}
+  html body #v-home>#lib,html body #v-home>#welcome{flex-shrink:0}
+  html body #v-home #welcome::before{opacity:.35}
+  html body #v-home .hero .th::after,html body #v-home .bsp-th::after{background:linear-gradient(180deg,rgba(23,17,58,0) 72%,rgba(23,17,58,.3) 90%,rgba(23,17,58,.6) 100%)!important}
+  html body #v-home .hero .hsub{font-variant-numeric:tabular-nums}
+  </style>
   <section class="hview" id="v-home">
     <div id="hhead">
       <p class="greet" id="greet"></p>
@@ -2199,7 +2224,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
     <div id="lib"></div>
     <div class="qgrid">
       <button class="qt" id="qlib"><span class="qi" data-i="library"></span><b>Lieder</b><small>Bibliothek</small></button>
-      <label class="qt qadd" id="addbig"><span class="qi" data-i="plus"></span><b>Neues Video</b><small>Importieren</small><input id="file2" type="file" accept="video/*,audio/*" hidden></label>
+      <label class="qt qadd" id="addbig"><span class="qi" data-i="plus"></span><b>Neues Video</b><small>Am besten mit fallenden Noten</small><span class="qgo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span><input id="file2" type="file" accept="video/*,audio/*" hidden></label>
       <button class="qt" id="qprog"><span class="qi" data-i="chart"></span><b>Fortschritt</b><small>Deine Woche</small></button>
       <button class="qt" id="qprac"><span class="qi" data-i="target"></span><b>Üben</b><small>Lernweg</small></button>
     </div>
