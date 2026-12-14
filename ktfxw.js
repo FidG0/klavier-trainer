@@ -19,12 +19,13 @@ onmessage = function (e) {
     if (q.cv) {
       j = J[q.id] = { cv: q.cv, S: q.S || {}, cap: q.cap, run: false };
       j.p = KTFXP[q.kind](j.S); j.p.g(q.cv.getContext('2d')); size(j, q.d);
-      if (q.rm) { if (q.kind === 'load') for (var i = 0; i < 90; i++) j.p.step(1 / 30); return; }
+      if (q.rm) { if (q.kind === 'load') for (var i = 0; i < 90; i++) j.p.step(1 / 30); if (q.kind === 'splash') { j.rmS = j.S.rm = true; j.p.step(1.5); } return; }   /* 14.12.: Startbildschirm bei reduzierter Bewegung als ruhendes Bild */
       j.run = true; go(); return;
     }
     if (!j) return;
     if (q.S) for (var k in q.S) j.S[k] = q.S[k];
     if (q.d) size(j, q.d);
+    if (j.rmS && (q.S || q.d)) j.p.step(0);
     if (q.run === true) { j.run = true; go(); } else if (q.run === false) j.run = false;
   } catch (err) { postMessage({ err: String(err && err.message || err) }); }
 };
