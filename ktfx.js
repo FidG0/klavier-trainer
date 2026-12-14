@@ -185,8 +185,8 @@
       function lit(c, col, left) {
         c.save(); c.clip(sil);
         var hg = c.createLinearGradient(cx - half, 0, cx + half, 0), cc = col.join(',');
-        if (left) { hg.addColorStop(0, 'rgba(' + cc + ',1)'); hg.addColorStop(0.36, 'rgba(' + cc + ',.9)'); hg.addColorStop(0.52, 'rgba(' + cc + ',.3)'); hg.addColorStop(0.66, 'rgba(' + cc + ',0)'); }
-        else { hg.addColorStop(1, 'rgba(' + cc + ',1)'); hg.addColorStop(0.64, 'rgba(' + cc + ',.9)'); hg.addColorStop(0.48, 'rgba(' + cc + ',.3)'); hg.addColorStop(0.34, 'rgba(' + cc + ',0)'); }
+        if (left) { hg.addColorStop(0, 'rgba(' + cc + ',1)'); hg.addColorStop(0.26, 'rgba(' + cc + ',.75)'); hg.addColorStop(0.42, 'rgba(' + cc + ',.22)'); hg.addColorStop(0.56, 'rgba(' + cc + ',0)'); }
+        else { hg.addColorStop(1, 'rgba(' + cc + ',1)'); hg.addColorStop(0.74, 'rgba(' + cc + ',.75)'); hg.addColorStop(0.58, 'rgba(' + cc + ',.22)'); hg.addColorStop(0.44, 'rgba(' + cc + ',0)'); }
         c.fillStyle = hg; c.fillRect(bx, by, bw, bh); c.restore();
         c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.72)'; bk.forEach(function (k2) { poly(c, k2.q); c.fill(); poly(c, k2.f); c.fill(); });
         c.globalCompositeOperation = 'destination-in';
@@ -252,7 +252,7 @@
       /* Klaviatur: vorgezeichnet, darauf das wachsende Seitenlicht (färbt die Tasten wie farbiges Licht) */
       if (Math.abs(kbP - K.cp) > 0.015 || !K.comb) {   /* Klaviatur mit Seitenlicht nur neu zusammensetzen, wenn der Fortschritt sich merklich ändert */
         K.cp = kbP; if (!K.comb) { K.comb = kbCv(K.base.width, K.base.height); K.cc = K.comb.getContext('2d'); }
-        var cc2 = K.cc; cc2.globalAlpha = 1; cc2.clearRect(0, 0, K.comb.width, K.comb.height); cc2.drawImage(K.base, 0, 0); cc2.globalAlpha = Math.min(1, 0.55 + 0.45 * kbP); cc2.drawImage(K.lo, 0, 0); cc2.drawImage(K.lb, 0, 0); cc2.globalAlpha = 1;
+        var cc2 = K.cc; cc2.globalAlpha = 1; cc2.clearRect(0, 0, K.comb.width, K.comb.height); cc2.drawImage(K.base, 0, 0); cc2.globalAlpha = Math.min(1, 0.3 + 0.38 * kbP); cc2.drawImage(K.lo, 0, 0);   /* 14.12. Prüfer (2 von 2): Tasten zu stark orange und blau eingefärbt, „grell statt edel“; Referenz: helle, leicht violette Tasten, Farbe vor allem am Rand */ cc2.drawImage(K.lb, 0, 0); cc2.globalAlpha = 1;
       }
       var lift = (1 - ke) * 14; if (lift) g.translate(0, lift);
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = ke; g.drawImage(K.comb, K.bx, K.by, K.bw, K.bh); g.globalAlpha = 1;
@@ -269,8 +269,8 @@
       for (i = kbF.length - 1; i >= 0; i--) {
         f = kbF[i]; f.a += dt;
         if (f.k === 's') { var Ls = f.a / 0.45; if (Ls >= 1) { kbF.splice(i, 1); continue; } var al2 = 1 - Ls, rr = f.r * (1.1 + Ls * 1.4);
-          spr(f.c, f.x, f.y, rr * 2.6, rr * 1.5, 0.95 * al2); spr('255,255,255', f.x, f.y, rr * 0.9, rr * 0.6, 0.9 * al2);
-          g.fillStyle = 'rgba(255,255,255,' + 0.8 * al2 + ')'; g.fillRect(f.x - rr * 2, f.y - 0.6, rr * 4, 1.2); g.fillRect(f.x - 0.6, f.y - rr * 1.3, 1.2, rr * 1.9); }
+          spr(f.c, f.x, f.y, rr * 2.6, rr * 1.5, 0.95 * al2); spr('255,255,255', f.x, f.y, rr * 0.7, rr * 0.45, 0.6 * al2);   /* 14.12. Prüfer: harter weißer Lichtfleck, Kern kleiner und weicher */
+          g.fillStyle = 'rgba(255,255,255,' + 0.5 * al2 + ')'; g.fillRect(f.x - rr * 2, f.y - 0.6, rr * 4, 1.2); g.fillRect(f.x - 0.6, f.y - rr * 1.3, 1.2, rr * 1.9); }
         else if (f.k === 'v') { var Lv = f.a / 0.9; if (Lv >= 1) { kbF.splice(i, 1); continue; } ray(f.c, f.x, f.y, f.w * 2.4, (f.y - top) * (0.3 + 0.5 * Lv), 0.7 * (1 - Lv)); }
         else { if (f.a >= f.l) { kbF.splice(i, 1); continue; } f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 60 * dt; var a3 = 1 - f.a / f.l; g.fillStyle = 'rgba(' + f.c + ',' + a3 + ')'; g.fillRect(f.x - 1, f.y - 1, 2, 2); g.fillStyle = 'rgba(255,255,255,' + 0.8 * a3 + ')'; g.fillRect(f.x - 0.5, f.y - 0.5, 1, 1); }
       }
