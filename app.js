@@ -1449,17 +1449,17 @@ function frame(dt) {
       var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max((RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
       /* 6.5.5: Notenname unten in der Note (Referenz 7.4: helles Plättchen 0,75 Tastenbreiten, Unterkante 1,5 bis 3 pt über der Notenunterkante). Er fährt mit der Note und blendet aus, sobald die klingende Note kürzer wird als das Plättchen. Ersetzt die feste Reihe über der Linie (Entscheidung 10.12.), die Marvin am 12.12. unnatürlich fand */
-      if (S.set.names && NMV !== 'row' && yB > 2 && n.e > t) {
+      if (S.set.names && NMV !== 'row' && yB > 2 && n.s > t) {   /* 14.12. (Marvin): der Buchstabe fährt nur mit der fallenden Note und ist weg, sobald ihre Unterkante die Klaviatur erreicht */
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1, cxN = xx + pad + ww / 2;
         var dN = Math.max(6.5, Math.min(ww * 0.7, clamp(kw * 0.78, 8.5, 13))), fsN = dN * 0.9, wN = dN, hN = dN;   /* Referenz: Plättchen 9 pt auf 12,6 bis 13,9 pt breiter Note, also etwa 0,7; der dunkle Ring braucht seitlich Luft */
-        if (!RSTON && li === 0 && oc >= 0 && oc <= 8 && KTStage3D.labelWidth(12 + oc, fsN) + 2.6 <= ww - 3) li = 12 + oc;   /* Oktavzahl nur, wenn sie in die Note passt */
+        if (NMV === 'badge' && li === 0 && oc >= 0 && oc <= 8 && KTStage3D.labelWidth(12 + oc, fsN) + 2.6 <= ww - 3) li = 12 + oc;   /* Oktavzahl nur, wenn sie in die Note passt */
         var lwN = KTStage3D.labelWidth(li, fsN);
         if (lwN + 1.4 > dN) { wN = Math.max(dN, Math.min(lwN + 2.6, ww + (blk ? 0 : -3.5))); if (lwN + 2.6 > wN) fsN = Math.max(5.8, fsN * (wN - 2.6) / lwN); }   /* „Cis“ auf schmalen schwarzen Noten: Pille höchstens einen halben Punkt über den Rand, sonst kleinere Schrift */
         var ybN = yB - 2.6, cyN = ybN - hN / 2;   /* Unterkante etwa 2,5 pt über der Notenunterkante, Ring liegt nicht auf dem hellen Saum */
-        var aN = clamp((bh - hN - 1.5) / (hN * 0.5), 0, 1);   /* verschwindet mit der Note: sobald sie in die Linie schrumpft */
+        var aN = clamp((bh - hN - 1.5) / (hN * 0.5), 0, 1) * clamp((keyTop - 1 - yB) / Math.max(4, hN * 0.6), 0, 1);   /* 14.12.: blendet in den letzten Punkten vor der Klaviatur aus, an der Linie ist er weg */
         if (aN > 0.02) {
           if (RSTON) { var fsR = Math.min(ww * 0.78, fsN * RSTV.nf); KTStage3D.label(li, cxN, ybN - fsR * 0.2, fsR, [255, 255, 255], aN, mixc(col.rgb, [24, 6, 12], 0.75)); }   /* Referenz-Bühne: großer weißer Buchstabe im Notenkopf, kein Plättchen (Referenz Thema 1 und 6) */
-          else if (NMV === 'txt') { KTStage3D.label(li, cxN, cyN + fsN * 0.37, fsN * 1.05, [255, 255, 255], aN, mixc(col.rgb, [20, 8, 14], 0.8)); }
+          else if (NMV !== 'badge') { var fsT = Math.min(ww * 0.72, fsN * 1.3); KTStage3D.label(li, cxN, ybN - fsT * 0.25, fsT, [255, 255, 255], aN, mixc(col.rgb, [20, 8, 14], 0.8)); }
           else { KTStage3D.badge(cxN - wN / 2, ybN - hN, wN, hN, mixc(col.rgb, [255, 255, 255], 0.75), aN); var lcN = mixc(col.rgb, [48, 22, 34], 0.68); KTStage3D.label(li, cxN, cyN + fsN * 0.37, fsN, lcN, aN, lcN); }
         }
       }
@@ -1576,14 +1576,15 @@ function frame(dt) {
     /* Lichtstreifen im Glas (senkrecht, leicht links) und Glanzkante oben */
     if (bh > 14 && ww >= 8) { var sw2 = Math.max(1.5, ww * 0.14), sy0 = yB - bh + Math.min(5, bh * 0.12), sh2 = Math.max(4, bh * 0.58 - 4); cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.18 : 0.42) + ')'; rrect(cx, xx + pad + ww * 0.24, sy0, sw2, sh2, sw2 / 2); cx.fill(); }
     cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.12 : 0.28) + ')'; rrect(cx, xx + pad + 2, yB - bh + 1.5, Math.max(1, ww - 4), Math.min(3, bh * 0.14), 2); cx.fill();
-    if (S.set.names && ww >= 9) {
+    if (S.set.names && ww >= 9 && n.s > t) {   /* 14.12. (Marvin): auch in 2D und im Videoexport nur in der fallenden Note, an der Klaviatur weg */
       var nm = NAMES[n.p % 12], fs = clamp(ww * 0.5, 8, 16);
       cx.font = '800 ' + fs + 'px Schibsted, system-ui';
       var tw = cx.measureText(nm).width;
       if (tw > ww - 3) { fs = fs * (ww - 3) / tw; if (fs >= 7) cx.font = '800 ' + fs + 'px Schibsted, system-ui'; }
       if (fs >= 7 && bh >= fs + 4) {
         cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-        cx.fillStyle = blk ? 'rgba(255,255,255,.96)' : rgba(mixc(col.dark, BLACK, 0.25), 0.92);
+        var aN2 = clamp((keyTop - 1 - yB) / Math.max(4, fs * 0.7), 0, 1);
+        cx.fillStyle = blk ? 'rgba(255,255,255,' + (0.96 * aN2) + ')' : rgba(mixc(col.dark, BLACK, 0.25), 0.92 * aN2);
         cx.fillText(nm, xx + pad + ww / 2, yB - Math.max(3, fs * 0.38));
       }
     }
