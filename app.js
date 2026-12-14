@@ -3912,14 +3912,14 @@ function songPct(x) { return x.tot ? Math.round((x.got || 0) / x.tot * 100) : 0;
 function songMeta(x) {
   var p = [];
   if (x.secs && x.secs.length) p.push(x.secs.length + ' Teile');
-  if (x.diff) p.push(['', 'Leicht', 'Mittel', 'Schwer'][x.diff]);
-  if (!x.tot) p.push('Neu');   /* Fortschritt zeigt der Balken darunter (Referenz: kurze Zeile) */
-  if (!x.saved) p.push('Video fehlt');
+  /* 14.12.: höchstens zwei Angaben, damit nichts abgeschnitten wird (vorher „2 Teile · Mittel · Vide…“). „Video fehlt“ ist wichtiger als die Schwierigkeit. */
+  if (!x.saved) p.push('Video fehlt'); else if (x.diff) p.push(['', 'Leicht', 'Mittel', 'Schwer'][x.diff]);
+  if (!x.tot && p.length < 2) p.push('Neu');   /* Fortschritt zeigt der Balken darunter (Referenz: kurze Zeile) */
   return p.join(' · ');
 }
 function libSorted() { return libList().slice().sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); }
 function songRow(x, full) {
-  var th = thumbOf(x.id), fv = isFav(x.id);
+  var th = songThumb(x.id), fv = isFav(x.id);
   return '<div class="srow" data-id="' + encodeURIComponent(x.id) + '" style="--hg:' + songGlow(x.id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span>' +
     '<div class="stx"><b>' + esc(x.name) + '</b><small>' + esc(songMeta(x)) + '</small>' + (x.tot ? '<div class="sbar"><i style="width:' + songPct(x) + '%"></i></div>' : '') + '</div>' +
     '<div class="sact"><button class="fav' + (fv ? ' on' : '') + '" aria-label="' + (fv ? 'Favorit entfernen' : 'Als Favorit merken') + '" aria-pressed="' + fv + '">' + ICO.heart + '</button>' + (full ? '<button class="more" aria-label="Mehr zu diesem Stück">' + ICO.more + '</button>' : '') + '<button class="pl" aria-label="' + esc(x.name) + ' öffnen">' + ICO.playc + '</button></div></div>';
@@ -4056,10 +4056,15 @@ function renderLibView() {
   R.sort(LV.sort === 'name' ? function (a, b) { return String(a.name).localeCompare(String(b.name), 'de'); } : LV.sort === 'prog' ? function (a, b) { return songPct(b) - songPct(a); } : LV.sort === 'added' ? function (a, b) { return (b.added || 0) - (a.added || 0); } : function (a, b) { return (b.t || 0) - (a.t || 0); });
   box.classList.toggle('grid', LV.grid); $('lvGrid').classList.toggle('on', LV.grid); $('lvList').classList.toggle('on', !LV.grid); $('lsort').value = LV.sort;
   Array.prototype.forEach.call(document.querySelectorAll('#lchips button'), function (b) { b.classList.toggle('on', b.dataset.f === LV.f); b.setAttribute('aria-selected', b.dataset.f === LV.f); });
-  if (!L.length) { box.innerHTML = '<div class="lempty"><b>Noch keine Stücke</b>Importiere ein Video mit fallenden Noten. Es bleibt auf diesem Handy gespeichert.<br><label class="key">' + ICO.plus + 'Neues Video<input type="file" accept="video/*,audio/*" hidden class="lfile"></label></div>'; }
-  else if (!R.length) box.innerHTML = '<div class="lempty"><b>Nichts gefunden</b>' + (q ? 'Kein Stück passt zu „' + esc(LV.q) + '“.' : LV.f === 'fav' ? 'Tippe bei einem Stück auf das Herz, dann erscheint es hier.' : LV.f === 'done' ? 'Hier landen Stücke, bei denen alle Teile geschafft sind.' : 'Hier landen Stücke, die du angefangen hast.') + '</div>';
+  /* 14.12. (Masterprompt: leere Liste prüfen): leere Liste ist keine Sackgasse mehr. Oben das eingebaute Beispiel Für Elise als echte Zeile
+     (gemeinfrei, sofort spielbar), darunter der Weg zum eigenen Video. */
+  if (!L.length) { box.innerHTML = '<p class="lsec">Zum Ausprobieren</p><div class="srow lbsp" role="button" tabindex="0" aria-label="Beispiel spielen: Für Elise" style="--hg:' + songGlow('') + '"><span class="sth" style="background-image:url(beispiel/fuer-elise.webp)"></span><div class="stx"><b>Für Elise</b><small>Beethoven · Leicht · eingebaut</small></div><div class="sact"><button class="pl" aria-label="Für Elise spielen">' + ICO.playc + '</button></div></div>' +
+    '<div class="lempty"><b>Noch keine eigenen Stücke</b>Importiere ein Video mit fallenden Noten. Es bleibt auf diesem Handy gespeichert.<br><label class="key">' + ICO.plus + 'Neues Video<input type="file" accept="video/*,audio/*" hidden class="lfile"></label></div>';
+    box.querySelector('.lbsp').onclick = function () { openBeispiel(); }; }
+  else if (!R.length) box.innerHTML = '<div class="lempty"><b>Nichts gefunden</b>' + (q ? 'Kein Stück passt zu „' + esc(LV.q) + '“.<br><button class="ghost lqclr" type="button">Suche löschen</button>' : LV.f === 'fav' ? 'Tippe bei einem Stück auf das Herz, dann erscheint es hier.' : LV.f === 'done' ? 'Hier landen Stücke, bei denen alle Teile geschafft sind.' : 'Hier landen Stücke, die du angefangen hast.') + '</div>';
   else box.innerHTML = R.map(function (x) { return songRow(x, true); }).join('');
-  bindRows(box);
+  if (L.length) bindRows(box);
+  var qc = box.querySelector('.lqclr'); if (qc) qc.onclick = function () { LV.q = ''; $('lq').value = ''; renderLibView(); };
   var lf = box.querySelector('.lfile'); if (lf) lf.onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 }
 $('lq').oninput = function () { LV.q = this.value; renderLibView(); };
@@ -4067,20 +4072,48 @@ $('lsort').onchange = function () { LV.sort = this.value; saveLV(); renderLibVie
 $('lvList').onclick = function () { LV.grid = false; saveLV(); renderLibView(); };
 $('lvGrid').onclick = function () { LV.grid = true; saveLV(); renderLibView(); };
 Array.prototype.forEach.call(document.querySelectorAll('#lchips button'), function (b) { b.onclick = function () { LV.f = this.dataset.f; renderLibView(); }; });
-/* Mehr-Menü: umbenennen, löschen (mit Bestätigung) */
+/* Mehr-Menü eines Stücks (14.12., Masterprompt „Beim jeweiligen Stück“): Kopf mit Vorschaubild, Name, Thema für dieses Lied,
+   „Analyse und Aufnahme“ (öffnet die Seite „Dieses Stück“ der Einstellungen, vorher das Stück laden, damit sie auf das richtige Stück wirkt), Löschen.
+   Vorher nur Name und Löschen. Analyse-Knöpfe nur, wenn das Stück ein Video oder eine Aufnahme hat (sonst kann nichts neu gerechnet werden). */
 function songMenu(id) {
   var it = libList().filter(function (x) { return x.id === id; })[0]; if (!it) return;
-  var el = document.createElement('div'); el.className = 'bsheet';
-  el.innerHTML = '<div class="p" role="dialog" aria-label="' + esc(it.name) + '"><div class="grab"></div><h3>' + esc(it.name) + '</h3><label class="ilab">Name<input type="text" maxlength="80" value="' + esc(it.name) + '"></label><button class="key sv">' + ICO.edit + 'Namen speichern</button><button class="ghost dl" style="color:var(--err)">' + ICO.trash + 'Stück löschen</button><button class="ghost cl">Schließen</button></div>';
+  var th = songThumb(id), open = !S.demo && S.songId === id, own = '', au = '';
+  try { own = localStorage.getItem('kt:theme:' + id) || ''; } catch (e) {}
+  var TH = KTT.THEMES, opts = '<option value="">Automatisch (' + esc((TH[themeKeyFor(id)] || {}).name || '') + ')</option>' + Object.keys(TH).map(function (k) { return '<option value="' + k + '"' + (own === k ? ' selected' : '') + '>' + esc(TH[k].name) + '</option>'; }).join('');
+  var el = document.createElement('div'); el.className = 'bsheet smenu';
+  el.innerHTML = '<div class="p" role="dialog" aria-label="' + esc(it.name) + '"><div class="grab"></div>' +
+    '<div class="smhead" style="--hg:' + songGlow(id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span><div><h3>' + esc(it.name) + '</h3><small>' + esc(songMeta(it)) + (it.tot ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '') + '</small></div></div>' +
+    '<button class="key so">' + ICO.play + (open ? 'Weiter üben' : 'Öffnen') + '</button>' +
+    '<label class="ilab">Name<input type="text" maxlength="80" value="' + esc(it.name) + '"></label>' +
+    '<label class="ilab">Thema für dieses Lied<select class="sth2">' + opts + '</select></label>' +
+    (it.saved ? '<button class="ghost sa">' + ICO.sliders + 'Analyse korrigieren und Aufnahme</button>' : '<p class="smnote">Das Video ist nicht mehr auf diesem Handy. Neu analysieren und aufnehmen geht, wenn du es nochmal importierst.</p>') +
+    '<button class="ghost dl" style="color:var(--err)">' + ICO.trash + 'Stück löschen</button><button class="ghost cl">Schließen</button></div>';
   document.body.appendChild(el);
-  var close = function () { if (el.parentNode) el.parentNode.removeChild(el); };
+  var close = function () { saveName(); if (el.parentNode) el.parentNode.removeChild(el); };
+  /* Name wird beim Schließen gespeichert, ein eigener Speichern-Knopf ist nicht mehr nötig */
+  var saveName = function () {
+    var nm = el.querySelector('input').value.trim(); if (!nm || nm === it.name) return;
+    var L = libList(); L.forEach(function (x) { if (x.id === id) x.name = nm; }); libSave(L); it.name = nm;
+    if (S.songId === id) $('fname').textContent = nm;
+    renderLib(); toast('Name gespeichert');
+  };
+  el.querySelector('input').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); saveName(); } };
   el.onclick = function (e) { if (e.target === el) close(); };
   el.querySelector('.cl').onclick = close;
-  el.querySelector('.sv').onclick = function () {
-    var nm = el.querySelector('input').value.trim(); if (!nm) return;
-    var L = libList(); L.forEach(function (x) { if (x.id === id) x.name = nm; }); libSave(L);
-    if (S.songId === id) $('fname').textContent = nm;
-    close(); renderLib(); toast('Name gespeichert');
+  el.querySelector('.so').onclick = function () { close(); goSong(id); };
+  el.querySelector('.sth2').onchange = function () {
+    try { if (this.value) localStorage.setItem('kt:theme:' + id, this.value); else localStorage.removeItem('kt:theme:' + id); } catch (e) {}
+    delete GTH.c[themeKeyFor(id) + '|' + id]; if (S.songId === id) applyTheme(false);
+    var t2 = songThumb(id), sh = el.querySelector('.smhead'); sh.style.setProperty('--hg', songGlow(id)); if (t2) sh.querySelector('.sth').style.backgroundImage = 'url(' + t2 + ')';
+    renderLib();
+  };
+  var sa = el.querySelector('.sa');
+  if (sa) sa.onclick = function () {
+    close();
+    var go = function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); };
+    if (!S.demo && S.songId === id && S.notes.length) { go(); return; }
+    goSong(id); var n = 0;
+    (function wait() { if (S.songId === id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(go, 200); return; } if (++n < 80) setTimeout(wait, 250); })();
   };
   el.querySelector('.dl').onclick = function () { close(); confirmDlg('„' + it.name + '“ löschen?', 'Das Video wird von diesem Handy entfernt. Importierst du es später wieder, sind Noten und Sterne wieder da.', 'Löschen', function () { libRemove(id); toast('Stück gelöscht'); }); };
 }
@@ -4139,6 +4172,50 @@ $('hsRing').onclick = $('hsRow').onclick = function () { homeView('prog'); };
 $('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeView('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
+/* 14.12. (Masterprompt Referenzniveau, Lieder): Stücke ohne Bild aus dem Video (Tonaufnahmen, Video nicht mehr gespeichert, Bild noch nicht fertig)
+   zeigten ein schwarzes Kästchen. Referenz C2 „Lieder“: jedes Stück hat ein leuchtendes Vorschaubild in seiner Farbe. Jetzt malt die App eins:
+   kleine Bühne im Thema des Stücks, fallende Noten links und rechts in den Handfarben, Trefferlinie, Klaviatur. Immer gleich je Stück (aus dem Namen),
+   nur im Speicher (nicht in localStorage). ?th=0 schaltet es zum Vergleich ab. */
+var GTH = { c: {}, v: +(((/[?&]th=(\d)/.exec(location.search)) || [])[1] || 1) };
+function songThumb(id) { return thumbOf(id) || (GTH.v ? genThumb(id) : ''); }
+function genThumb(id) {
+  var key = themeKeyFor(id) + '|' + id;
+  if (GTH.c[key]) return GTH.c[key];
+  try {
+    var T = KTT.THEMES[themeKeyFor(id)] || KTT.THEMES[KTT.DEFAULT], W = 168, H = 120, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d'), h = 2166136261; for (var i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+    var rnd = function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+    var rgb = function (x, a) { return 'rgba(' + hexRgb(x) + ',' + a + ')'; }, hitY = H * 0.70, kb = H * 0.76;
+    /* Grund: Themenfarbe oben schwach, unten fast schwarz, Lichthof über der Trefferlinie */
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, rgb(T.bg, 1)); bg.addColorStop(0.55, '#0B0818'); bg.addColorStop(1, '#05040C'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var hz = g.createRadialGradient(W / 2, hitY, 2, W / 2, hitY, W * 0.62); hz.addColorStop(0, rgb(T.ui, 0.45)); hz.addColorStop(1, rgb(T.ui, 0)); g.fillStyle = hz; g.fillRect(0, 0, W, H);
+    /* fallende Noten: 7 Spalten, links Farbe L, rechts Farbe R, mit Leuchten */
+    g.globalCompositeOperation = 'lighter';
+    /* Sternenstaub und zwei Farbschleier (links Farbe L, rechts Farbe R), wie die Lichtstimmung der Referenz-Vorschaubilder */
+    for (var st = 0; st < 26; st++) { var sx = rnd() * W, sy = rnd() * hitY * 0.9, sa = 0.25 + rnd() * 0.6; g.fillStyle = 'rgba(255,255,255,' + sa.toFixed(2) + ')'; g.fillRect(sx, sy, rnd() < 0.2 ? 1.6 : 1, rnd() < 0.2 ? 1.6 : 1); }
+    [[W * 0.22, T.L], [W * 0.78, T.R]].forEach(function (a) { var sg = g.createRadialGradient(a[0], hitY, 0, a[0], hitY, H * 0.75); sg.addColorStop(0, rgb(a[1], 0.42)); sg.addColorStop(0.5, rgb(a[1], 0.12)); sg.addColorStop(1, rgb(a[1], 0)); g.fillStyle = sg; g.fillRect(0, 0, W, H); });
+    var n = 10, kw = W / 14;
+    for (var k = 0; k < n; k++) {
+      var col = Math.floor(rnd() * 13), x = col * kw + kw * 0.18, left = col < 6, cc = left ? T.L : T.R, len = H * (0.16 + rnd() * 0.34), y1 = hitY - (k < 3 ? 0 : 6 + rnd() * H * 0.36), y0 = y1 - len, w = kw * 0.72;
+      g.shadowColor = rgb(cc, 0.95); g.shadowBlur = 9;
+      var ng = g.createLinearGradient(0, y0, 0, y1); ng.addColorStop(0, rgb(cc, 0.25)); ng.addColorStop(0.7, rgb(cc, 0.85)); ng.addColorStop(1, rgb('#FFFFFF', 0.95));
+      g.fillStyle = ng; var r = Math.min(3, w / 2); g.beginPath(); g.moveTo(x + r, y0); g.arcTo(x + w, y0, x + w, y1, r); g.arcTo(x + w, y1, x, y1, r); g.arcTo(x, y1, x, y0, r); g.arcTo(x, y0, x + w, y0, r); g.fill();
+      if (y1 >= hitY - 0.5) { var ray = g.createLinearGradient(0, 0, 0, hitY); ray.addColorStop(0, rgb(cc, 0)); ray.addColorStop(1, rgb(cc, 0.35)); g.shadowBlur = 0; g.fillStyle = ray; g.fillRect(x - w * 0.4, 0, w * 1.8, hitY); var fl = g.createRadialGradient(x + w / 2, hitY, 0, x + w / 2, hitY, 14); fl.addColorStop(0, 'rgba(255,255,255,.9)'); fl.addColorStop(0.3, rgb(cc, 0.6)); fl.addColorStop(1, rgb(cc, 0)); g.shadowBlur = 0; g.fillStyle = fl; g.fillRect(x + w / 2 - 14, hitY - 14, 28, 28); }
+    }
+    g.shadowBlur = 0;
+    /* Trefferlinie */
+    var hl = g.createLinearGradient(0, 0, W, 0); hl.addColorStop(0, rgb(T.L, 0.0)); hl.addColorStop(0.2, rgb(T.L, 0.9)); hl.addColorStop(0.5, 'rgba(255,255,255,.95)'); hl.addColorStop(0.8, rgb(T.R, 0.9)); hl.addColorStop(1, rgb(T.R, 0));
+    g.fillStyle = hl; g.fillRect(0, hitY - 0.75, W, 1.5);
+    g.globalCompositeOperation = 'source-over';
+    /* Klaviatur in leichter Draufsicht */
+    var kg = g.createLinearGradient(0, kb, 0, H); kg.addColorStop(0, '#E9E4F2'); kg.addColorStop(1, '#9C95B0'); g.fillStyle = kg; g.fillRect(0, kb, W, H - kb);
+    g.fillStyle = 'rgba(20,14,36,.55)'; for (var q = 1; q < 14; q++) g.fillRect(q * kw - 0.5, kb, 1, H - kb);
+    g.fillStyle = '#0D0A18'; [0, 1, 3, 4, 5, 7, 8, 10, 11, 12].forEach(function (q) { g.fillRect((q + 1) * kw - kw * 0.3, kb, kw * 0.6, (H - kb) * 0.6); });
+    var sh = g.createLinearGradient(0, kb, 0, kb + 6); sh.addColorStop(0, rgb(T.ui, 0.55)); sh.addColorStop(1, rgb(T.ui, 0)); g.fillStyle = sh; g.fillRect(0, kb, W, 6);
+    GTH.c[key] = c.toDataURL('image/webp', 0.86);
+    return GTH.c[key];
+  } catch (e) { return ''; }
+}
 /* Vorschaubild: ein Bild aus dem Video, an einer Stelle mit vielen Noten, mit eigenem Video-Element (stört die Wiedergabe nicht) */
 function captureThumb(url, id) {
   if (!url || !id || thumbOf(id)) return;
