@@ -1882,6 +1882,36 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
 .smenu .key,.smenu .ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px}
 .smenu .key svg,.smenu .ghost svg{width:19px;height:19px}
 .lempty .lqclr{margin:16px auto 0;padding:0 20px;min-height:44px}
+/* Import: echtes Bild aus dem Video im linken Kasten, pinker Leuchtrand wie Referenz (Rand #EEBDF7), Pfeil pulsiert */
+#busy .bk-v{position:relative;overflow:hidden;background-size:cover!important;background-position:center!important;border:1.5px solid #EEBDF7!important;box-shadow:0 0 0 1px rgba(238,189,247,.25),0 0 18px rgba(238,120,247,.55),0 0 34px rgba(190,90,255,.3)!important}
+#busy .bk-v.has{background:var(--bkimg) center/cover no-repeat!important}
+#busy .bk-v.has::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(10,6,24,.15),rgba(10,6,24,.55))}
+#busy .bk-v svg{position:relative;z-index:1;color:#FBE4FF;filter:drop-shadow(0 0 6px rgba(255,170,250,.9))}
+#busy .bk-v.aud svg{margin-left:0}
+#busy .bk-arr{animation:bkArr 1.6s ease-in-out infinite}
+@keyframes bkArr{0%,100%{opacity:.55;filter:drop-shadow(0 0 2px #5AA8FF)}50%{opacity:1;filter:drop-shadow(0 0 8px #5AA8FF)}}
+body.rm #busy .bk-arr{animation:none}
+/* Import fertig: Ergebniskarte (was erkannt wurde, wo man korrigiert) */
+#bkdone{display:none}
+#busy.bkok #bkdone{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;padding:18px 16px;border-radius:16px;background:#1A1230;border:1px solid #3F2862;animation:bkIn .35s ease-out both}
+#busy .bksteps li{font-size:15.5px!important}
+#busy.bkok .bksteps,#busy.bkok .bk-prog,#busy.bkok #busytxt,#busy.bkok #busycancel{display:none!important}
+@keyframes bkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#bkdone .bkd-n{display:flex;align-items:baseline;gap:10px}
+#bkdone .bkd-n b{font:600 40px/1 var(--serif);color:#F5F1FF;text-shadow:0 0 18px rgba(196,154,255,.55)}
+#bkdone .bkd-n span{font-size:16px;color:#D3CFDB}
+#bkdone .bkd-h{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#bkdone .bkd-h span{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:#120C26;border:1px solid #2E2453;font-size:14px;color:#C9C3D6}
+#bkdone .bkd-h b{margin-left:auto;color:#F5F1FF;font-size:16px}
+#bkdone .bkd-h i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+#bkdone .bkd-h .l i{background:#FF943C;box-shadow:0 0 8px #FF943C}#bkdone .bkd-h .r i{background:#36BFFF;box-shadow:0 0 8px #36BFFF}
+#bkdone .bkd-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#bkdone .bkd-l li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.35;color:#D3CFDB}
+#bkdone .bkd-l svg{width:18px;height:18px;flex:0 0 auto;margin-top:1px;color:#C49AFF}
+#bkdone .bkd-l b{color:#F5F1FF;font-weight:600}
+#bkdone .bkd-tip{margin:0;font-size:13.5px;line-height:1.45;color:#A9A2BB}
+#bkdone .key,#bkdone .ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:999px;font-size:16.5px}
+#bkdone .key svg,#bkdone .ghost svg{width:19px;height:19px}
 .smenu .smnote{margin:0;font-size:13px;line-height:1.4;color:#A6A3BF}
 </style>
 </head>

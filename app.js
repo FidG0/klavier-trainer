@@ -3713,7 +3713,7 @@ function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) retu
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
-  if (vis1('busy')) { if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
+  if (vis1('busy')) { if ($('busy').classList.contains('bkok')) $('bkgo').click(); else if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
   /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
   if (!$('onb').hidden) { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } return true; }
@@ -4533,7 +4533,8 @@ function bkStep(txt) {
         PA = ['Datei wird gelesen', 'Ton wird gelesen', 'Ton wird vorbereitet', 'Tonerkennung wird geladen', 'Töne werden erkannt', 'Hände und Finger werden zugeordnet'];
       var plan = BK.steps.some(function (x) { return PA.indexOf(x) > 1; }) ? PA : PV, at = plan.indexOf(lab), rest = at >= 0 ? plan.slice(at + 1) : [];
       if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl);
-      $('bksteps').innerHTML = BK.steps.map(function (s, k) { return '<li class="' + (k < BK.steps.length - 1 ? 'ok' : 'run') + '"><i></i>' + s + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + x + '</li>'; }).join('');
+      /* 14.12.: laufende und offene Schritte mit „…“ wie in der Referenz, erledigte ohne */
+      $('bksteps').innerHTML = BK.steps.map(function (s, k) { var last = k === BK.steps.length - 1; return '<li class="' + (last ? 'run' : 'ok') + '"><i></i>' + s + (last ? '\u00A0…' : '') + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + x + '\u00A0…</li>'; }).join('');
       /* Fortschritt sitzt unter dem aktiven Schritt (Referenz) */
       var runLi = $('bksteps').querySelector('li.run'), pl = BK.pl || (BK.pl = document.createElement('li'));
       pl.className = 'bkprogli'; BK.pg = BK.pg || document.querySelector('#busy .bk-prog'); BK.bt = BK.bt || $('busytxt'); pl.appendChild(BK.pg); pl.appendChild(BK.bt);
@@ -4548,7 +4549,7 @@ function busy(on, head, txt, p) {
   if (on && BK.dead) return;
   var el = $('busy'), was = el.style.display === 'flex';
   el.style.display = on ? 'flex' : 'none';
-  if (on && !was) { if (!BK.ld && window.KTLoad) BK.ld = window.KTLoad($('bkcv')); if (BK.ld) { BK.ld.start(); BK.ld.resize(); } }
+  if (on && !was) { if (!BK.ld && window.KTLoad) BK.ld = window.KTLoad($('bkcv')); if (BK.ld) { BK.ld.start(); BK.ld.resize(); } bkPreview(); $('busy').classList.remove('bkok'); }
   if (!on && BK.ld) BK.ld.stop();
   if (!on && was) setTimeout(awakeSync, 0);
   if (head) $('busyh').textContent = head;
@@ -4556,11 +4557,44 @@ function busy(on, head, txt, p) {
   if (p != null) { $('barfill').style.width = Math.round(p * 100) + '%'; $('bkpct').textContent = Math.round(p * 100) + ' %'; }
   if (on) { $('busyerr').style.display = 'none'; $('busybtns').style.display = 'none'; $('bar').parentNode.style.display = 'flex'; $('busycancel').style.display = ''; }
 }
+/* 14.12. (Masterprompt Import: „Vorschau zeigen“): links im Umwandlungsbild steht ein Bild aus dem eigenen Video statt nur eines Play-Zeichens.
+   Das Bild kommt von captureThumb (läuft beim Öffnen der Datei), darum kurz darauf warten. Tonaufnahmen zeigen eine Tonwelle. */
+function bkPreview() {
+  var el = document.querySelector('#busy .bk-v'); if (!el) return;
+  var id = S.songId, vid = isVideoFile(S.file), n = 0;
+  el.style.removeProperty('--bkimg'); el.classList.remove('has'); el.innerHTML = vid ? ICO.play : ICO.wave; el.classList.toggle('aud', !vid);
+  if (!vid || !id) return;
+  (function poll() {
+    var u = thumbOf(id); if (S.songId !== id) return;
+    if (u) { el.style.setProperty('--bkimg', 'url(' + u + ')'); el.classList.add('has'); return; }
+    if (++n < 40) setTimeout(poll, 250);
+  })();
+}
+/* 14.12. (Masterprompt Import: „danach verständlich sagen, was erkannt wurde und wo man es korrigiert“): Ergebniskarte statt nach 0,9 s
+   wortlos ins Stück zu springen. Zahlen sind echt (Töne je Hand, Weg der Erkennung, Hände). Beim eingebauten Beispiel nicht (dort führen die Hinweise). */
+function bkResult(msg) {
+  var n = S.notes.length, hL = 0, hR = 0; S.notes.forEach(function (q) { if (q.h === 'L') hL++; else if (q.h === 'R') hR++; });
+  var D = S.diag || {}, weg = S.backend === 'video' ? 'Fallende Noten im Video gelesen' : S.backend === 'liste' ? 'Aus der geprüften Notenliste' : 'Am Klang erkannt';
+  var hd = D.haende === 'aus dem Video' ? 'aus den Händen im Video' : D.haende === 'nach Farbe' ? 'nach der Farbe der Noten' : 'von der App geschätzt';
+  var dur = S.notes.length ? fmt(S.notes[S.notes.length - 1].e - S.notes[0].s, 0) : '';
+  var box = $('bkdone'); if (!box) { box = document.createElement('div'); box.id = 'bkdone'; var bx = document.querySelector('#busy .box'); bx.insertBefore(box, $('busycancel')); }
+  box.innerHTML = '<div class="bkd-n"><b>' + n + '</b><span>' + (n === 1 ? 'Ton' : 'Töne') + ' erkannt' + (dur ? ', Länge ' + dur : '') + '</span></div>' +
+    (hL + hR ? '<div class="bkd-h"><span class="l"><i></i>Links <b>' + hL + '</b></span><span class="r"><i></i>Rechts <b>' + hR + '</b></span></div>' : '') +
+    '<ul class="bkd-l"><li>' + ICO.sparkle + '<span><b>Noten:</b> ' + esc(weg) + '</span></li><li>' + ICO.hands2 + '<span><b>Hände und Finger:</b> ' + esc(hd) + '</span></li></ul>' +
+    '<p class="bkd-tip">Stimmt etwas nicht? Unter „Analyse korrigieren“ stellst du ein, wie empfindlich gesucht wird, oder lässt neu analysieren. Das geht später jederzeit beim Stück.</p>' +
+    '<button class="key" id="bkgo" type="button">' + ICO.play + 'Jetzt üben</button><button class="ghost" id="bkfix" type="button">' + ICO.sliders + 'Analyse korrigieren</button>';
+  $('busy').classList.add('bkok'); var kk = document.querySelector('#busy .bk-kick'); if (kk) kk.textContent = 'Dein Stück ist bereit';
+  var shut = function () { $('busy').classList.remove('bkok'); if (kk) kk.textContent = 'Video importieren'; busy(false); };
+  $('bkgo').onclick = shut;
+  $('bkfix').onclick = function () { shut(); setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 60); };
+  try { $('bkgo').focus({ preventScroll: true }); } catch (e) {}
+}
 function busyDone(msg) {
   impMarkOff(); bkHome();
   if (BK.later) { var lt = BK.later; BK.later = null; setTimeout(function () { toast(lt); }, 1300); }
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s) { return '<li class="ok"><i></i>' + s + '</li>'; }).join(''));
   $('busyh').textContent = 'Fertig'; $('busytxt').textContent = msg || ''; $('barfill').style.width = '100%'; $('bkpct').textContent = '100 %'; $('busycancel').style.display = 'none';
+  if (S.songId && S.songId.indexOf('Beispiel - ') !== 0 && S.notes.length) { $('busyh').textContent = 'Dein Stück ist bereit'; setTimeout(function () { bkResult(msg); }, document.body.classList.contains('rm') ? 0 : 450); return; }
   setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
 }
 /* 12.12. (Import härten): Fehler in Klartext. Vorher stand „schick mir den Text unten“, englische Technik und die Version da.
