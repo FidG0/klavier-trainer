@@ -1852,8 +1852,7 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 @media (orientation:portrait) and (max-height:700px){
   #onb .onb-p[data-p="0"] .onb-txt h2{font-size:clamp(33px,11vw,40px)!important}   /* vorher 31 px, Referenz rund ein Zehntel der Breite */
   #onb .onb-p[data-p="0"] .onb-txt p{font-size:clamp(16px,5vw,17.5px)!important}   /* vorher 15 px, knapp lesbar (Seite 3 bleibt, sonst vier Zeilen und Überschrift auf den Händen) */
-  /* Seite 2: Karten durchscheinend, damit See und Kirschblüten dahinter sichtbar bleiben; Symbole größer und heller wie in der Referenz */
-  #onb .onb-list .ol{background:linear-gradient(180deg,rgba(44,32,76,.5),rgba(18,14,32,.56))!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+  /* Seite 2: Symbole größer und heller wie in der Referenz (durchscheinende Karten verworfen: blinde Prüfer sahen über den Kirschblüten einen verwaschenen Fleck) */
   #onb .onb-list .ol>span{width:66px!important;height:58px!important}
   #onb .onb-list .ol>span svg{width:60px!important;height:54px!important}
   #onb .onb-list .ol>span[data-i="hands2"] svg{width:70px!important;height:44px!important}
@@ -1863,6 +1862,8 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
   #onb .onb-badge .laurel{width:156%!important;height:156%!important;transform:translate(-50%,-49%)!important}
   #onb .onb-p[data-p="3"] .onb-txt4 h2{margin-top:clamp(18px,calc(4.4vh - 5px),24px)!important}
   #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:clamp(15px,4.7vw,16.5px)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{text-shadow:0 2px 14px rgba(8,4,22,.95),0 0 26px rgba(8,4,22,.8)}   /* Prüfer: Überschrift vor Mond und Bergen zu kontrastarm */
+  #onb .onb-p[data-p="3"] .onb-txt4 p{text-shadow:0 1px 8px rgba(8,4,22,.95);color:rgba(236,230,255,.86)}
 }
 /* 14.12.: Querformat auf dem Handy (vorher bei 782x384: Text über dem Bild, Karten unter der Kopfzeile, Stufen hinter „Jetzt starten“).
    Seite 1 und 3: Bild links, Text rechts. Seite 2: Karten zwei mal zwei. Seite 4: Stufen nebeneinander (Regel 13.12. unten bleibt), alles kompakter. */
