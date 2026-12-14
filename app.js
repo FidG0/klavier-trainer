@@ -3860,7 +3860,12 @@ function libTouch() {
   S.notes.forEach(function (n) { var a = hits[n.h === 'L' ? 'L' : 'R'], t = a[a.length - 1]; if (t == null || n.s - t > 0.04) a.push(n.s); });
   var nps = dur > 0 ? Math.max(hits.L.length, hits.R.length) / dur : 0, pid = String(S.presetRev || '').split(':')[0];
   it.diff = PRESET_DIFF[pid] || (nps < 2 ? 1 : nps < 4 ? 2 : 3);
-  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0; libSave(L);
+  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0;
+  /* 14.12. Startseite „Weiterüben“ (Masterprompt): Stelle, Länge und Teilgrenzen merken. Vorher zeigte die Karte nur den ersten offenen
+     Lernschritt („Teil 1 von 4“), auch wenn man bis Teil 3 gespielt hatte, und Play fing vorn an. Nur echte Werte aus der Wiedergabe. */
+  var vd = v.duration && isFinite(v.duration) ? v.duration : (S.notes.length ? S.notes[S.notes.length - 1].e : 0), tp = T();
+  if (vd > 0 && isFinite(tp)) { it.pos = Math.max(0, Math.min(vd, +tp.toFixed(1))); it.dur = +vd.toFixed(1); it.secT = SEC.map(function (s) { return +s.s.toFixed(1); }); }
+  libSave(L);
 }
 function libOpen(id) {
   var it = libList().filter(function (x) { return x.id === id; })[0];
@@ -3941,7 +3946,26 @@ function toggleFav(id) {
   try { localStorage.setItem('kt:fav', JSON.stringify(L.slice(0, 100))); } catch (e) {}
   updTop();
 }
-function homeOn(on) { document.body.classList.toggle('home-on', !!on); if (on) bspClose(); }
+function homeOn(on) {
+  var was = document.body.classList.contains('home-on');
+  document.body.classList.toggle('home-on', !!on); if (on) bspClose();
+  /* 14.12. (Befund Startseite): Hinweise aus der Spielansicht wie „200 Töne aus der geprüften Notenliste“ blieben nach Zurück noch
+     3,6 s als Blase über den Karten der Startseite stehen. Beim Wechsel zur Startseite gehen reine Hinweise zu, Meldungen mit Knopf bleiben. */
+  if (on && !was) { var tt = $('toast'); if (tt && tt.style.display !== 'none' && !tt.querySelector('button')) { clearTimeout(toastT); tt.style.display = 'none'; } }
+}
+/* 14.12. Startseite „Weiterüben“: Stand des zuletzt geübten Stücks aus den gespeicherten Werten (libTouch, sonst letzte Ansicht).
+   Ohne gespielte Stelle bleibt es bei Lernstand und Sternen, es wird nichts geschätzt. */
+function fmtMS(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+function resumeOf(it) {
+  var t = it.pos, at = it.t || 0;
+  try { var lv = JSON.parse(localStorage.getItem('kt:lastView') || 'null'); if (lv && lv.id === it.id && lv.t > 0 && (lv.at || 0) > at) t = lv.t; } catch (e) {}
+  var dur = it.dur || 0, secT = it.secT || [], n = secT.length || (it.secs || []).length;
+  if (!(t > 0.5) || !dur) return null;
+  if (t >= dur - 1.5) return { t: 0, part: 0, n: n, frac: 1, done: true };
+  var p = 0; for (var i = 0; i < secT.length; i++) if (t >= secT[i] - 0.05) p = i;
+  return { t: Math.max(0, t - 1), part: p, n: n, frac: Math.min(1, t / dur), done: false };
+}
+function shortName(nm) { var m = /^[^:]{2,40}:\s*(.+?)(?:\s*\([^)]*\))?$/.exec(nm || ''); return m ? m[1] : nm; }
 function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync(); applyTheme(true); dirty(); return; } libOpen(id); }
 function renderLib() {
   var L = libSorted(), box = $('lib');
@@ -3951,12 +3975,20 @@ function renderLib() {
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
   if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; renderLibView(); return; }   /* 12.12.: statt Demo-Klavier die Beispielkarte (Für Elise) */
   stopDemo(); box.style.display = 'block';
-  var it = L[0], th = heroOf(it.id) || thumbOf(it.id), open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
-  var sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt');
-  box.innerHTML = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '" style="--hg:' + songGlow(it.id) + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ' weiter üben"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></div>' +
-    '<span class="hpill">' + (open ? 'Gerade geöffnet' : 'Weiter üben') + '</span><div class="hb"><h3>' + esc(it.name) + '</h3><p class="hsub">' + sub + '</p>' +
-    '<button class="hplay" aria-label="' + (open ? 'Zurück zum Stück' : 'Weiter üben') + '">' + ICO.play + '</button><div class="hprog"><i style="width:' + songPct(it) + '%"></i></div></div></div>';
-  box.querySelector('.hero').onclick = function () { goSong(it.id); };
+  var it = L[0], open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
+  /* 14.12. (Masterprompt Startseite): Für Elise zeigt immer das eigene Kartenbild aus der aktuellen App (große Klaviatur, echte Hände),
+     andere Stücke ihr Bühnenbild. Vorher kam bei Für Elise ein kleines Bühnenbild im Thema Glut mit abgeschnittenen Händen. */
+  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (heroOf(it.id) || thumbOf(it.id));
+  /* 14.12.: Stand = wo man zuletzt war (Teil und Minute), Balken = Stelle im Stück, Play springt dorthin. Ohne gespielte Stelle wie bisher. */
+  var rs = resumeOf(it), stars = it.got ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '', sub, pct;
+  if (rs && rs.done) { sub = 'Einmal ganz gespielt' + stars; pct = 100; }
+  else if (rs) { sub = (rs.n ? 'Teil ' + (rs.part + 1) + ' von ' + rs.n + ' · ' : '') + 'bei ' + fmtMS(rs.t + 1) + ' von ' + fmtMS(it.dur); pct = Math.max(2, Math.round(rs.frac * 100)); }
+  else { sub = secs.length ? 'Teil ' + (cur + 1) + ' von ' + secs.length + (it.tot ? ', ' + it.got + ' von ' + it.tot + ' Sternen' : '') : (it.tot ? it.got + ' von ' + it.tot + ' Sternen' : 'Noch nicht geübt'); pct = songPct(it); }
+  var lab = open ? 'Zurück zum Stück' : rs && !rs.done ? 'Weiterüben bei ' + fmtMS(rs.t + 1) : 'Weiter üben';
+  box.innerHTML = '<div class="hero" data-id="' + encodeURIComponent(it.id) + '" style="--hg:' + songGlow(it.id) + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ': ' + esc(lab) + '"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></div>' +
+    '<span class="hpill">' + (open ? 'Gerade geöffnet' : 'Weiter üben') + '</span><div class="hb"><h3>' + esc(shortName(it.name)) + '</h3><p class="hsub">' + esc(sub) + '</p>' +
+    '<button class="hplay" aria-label="' + esc(lab) + '">' + ICO.play + '</button><div class="hprog"><i style="width:' + pct + '%"></i></div></div></div>';
+  box.querySelector('.hero').onclick = function () { if (rs && !open) RESTORE = { id: it.id, t: rs.t }; goSong(it.id); };
   var rest = L.slice(1, 4);
   $('recent').innerHTML = rest.length ? '<div class="shead"><h4>Deine Stücke</h4>' + (L.length > 4 ? '<button id="recall">Alle ' + L.length + ' anzeigen</button>' : '') + '</div>' + rest.map(function (x) { return songRow(x, false); }).join('') : '';
   bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeView('lib'); };
