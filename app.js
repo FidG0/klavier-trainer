@@ -3544,7 +3544,8 @@ function pracStart(sec, hand, mode, spot) {
     micStart(begin, function (why) {
       if (P.active) { P.byMic = false; pracStop(); }
       pracStart(sec, hand, 'watch', spot); PS.mode = keepMode; savePS();
-      toast(why + ' ' + secName(sec) + ' läuft jetzt zum Mitlesen.');
+      if (/nicht erlaubt/.test(why)) MICP.st = 'denied';
+      micDenyCard(why, function () { if (P.active) pracStop(); pracStart(sec, hand, keepMode, spot); });
     });
   } else begin();
 }
@@ -3694,6 +3695,13 @@ function showRes(r) {
   var HW = { R: 'rechte Hand', L: 'linke Hand', B: 'beide Hände' };
   $('rnext').textContent = P.spot ? (P.sec < 0 ? 'Ganzes Stück üben' : 'Ganzen ' + secName(P.sec) + ' üben') : nx ? (nx.sec === P.sec ? 'Weiter: ' + HW[nx.hand] : 'Weiter: ' + secName(nx.sec)) : 'Nochmal üben';
   $('rnext').dataset.mode = P.spot ? 'whole' : nx ? 'next' : 'again';
+  /* 14.12.: ohne nächsten Schritt standen „Nochmal“ und „Nochmal üben“ nebeneinander. Jetzt: unter 2 Sternen „Langsamer nochmal“ (15 % langsamer),
+     sonst nur ein Knopf „Nochmal“. */
+  $('ragain').style.display = '';
+  if (!P.spot && !nx) {
+    if (r.stars < 2 && P.mode !== 'watch' && (S.speed || 1) > 0.55) { var ns = Math.max(0.5, Math.round(((S.speed || 1) - 0.15) * 20) / 20); $('rnext').textContent = 'Langsamer nochmal (' + Math.round(ns * 100) + ' %)'; $('rnext').dataset.mode = 'slow'; $('rnext').dataset.sp = ns; }
+    else { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }
+  }
   $('rmsg').textContent = P.spot ? (r.stars >= 2 ? 'Die Stelle sitzt. Jetzt im Zusammenhang.' : 'Nochmal nur die Stelle, ohne Druck.') : r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
   $('resc').style.display = 'flex';
   /* Mitspielen mit Auto-Tempo: nach kurzer Pause automatisch weiter, Hände bleiben auf den Tasten */
@@ -3726,8 +3734,12 @@ window.ktBack = function () {
   if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
   if (vis1('sheet')) { $('sheet').style.display = 'none'; return true; }
   if (vis1('psheet')) { $('psheet').style.display = 'none'; return true; }
+  if (document.querySelector('.micdeny')) { document.querySelector('.micdeny .mdno').click(); return true; }
+  if (document.querySelector('.smenu')) { document.querySelector('.smenu .cl').click(); return true; }
   if (vis1('empty')) return false;
-  if (P.active) pracStop();
+  /* 14.12. (Masterprompt Üben: „Android-Zurück beim Einzählen, Rückkehr zum Lernweg“): Zurück während einer Übung oder beim Einzählen
+     beendet die Übung und zeigt den Lernweg. Vorher sprang es mitten aus dem Einzählen auf die Startseite. */
+  if (P.active) { pracStop(); openPractice(); return true; }
   showHome(); return true;
 };
 function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
@@ -3735,6 +3747,7 @@ $('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode, 
 $('rnext').onclick = function () {
   hideRes();
   if (this.dataset.mode === 'whole') { pracStart(P.sec, P.hand, P.mode === 'play' ? 'wait' : P.mode); return; }
+  if (this.dataset.mode === 'slow') { S.speed = +this.dataset.sp || 0.75; v.playbackRate = S.speed; syncSpeedUI(); pracStart(P.sec, P.hand, P.mode); return; }
   if (this.dataset.mode === 'next') { var nx = nextStep(P.sec, P.hand); if (nx) { pracStart(nx.sec, nx.hand, P.mode); return; } }
   pracStart(P.sec, P.hand, P.mode);
 };
@@ -3747,7 +3760,8 @@ function openPractice() {
   var h = '', st = streakInfo();
   $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle einen Teil, jeder Teil ist frei wählbar.';
   var tEl = $('toast'); if (tEl) tEl.style.display = 'none';
-  ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) b.classList.toggle('on', PS.mode === m); });
+  ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) { b.classList.toggle('on', PS.mode === m); b.setAttribute('aria-checked', PS.mode === m ? 'true' : 'false'); } });
+  pmHelp();
   $('pflow').classList.toggle('on', PS.flow); $('pauto').classList.toggle('on', PS.auto); $('pcount').classList.toggle('on', PS.count); $('pmetro').classList.toggle('on', PS.metro); $('pmusic').classList.toggle('on', PS.music);
   $('rowflow').style.display = PS.mode === 'wait' ? '' : 'none'; $('rowauto').style.display = PS.mode === 'play' ? '' : 'none'; $('rowmusic').style.display = PS.mode === 'play' ? '' : 'none'; $('rowcount').style.display = PS.mode === 'watch' ? 'none' : '';
   var tot = 0, got = 0, fo = firstOpenStep();
@@ -3765,6 +3779,39 @@ function openPractice() {
   $('pgo').textContent = secName(fo.sec) + ' üben, ' + (fo.hand === 'B' ? 'beide Hände' : HN[fo.hand].replace('Rechte', 'rechte').replace('Linke', 'linke')); $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
   Array.prototype.forEach.call(document.querySelectorAll('#plist .stp'), function (b) { b.onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); }; });
   $('psheet').style.display = 'block';
+}
+/* 14.12. (Masterprompt Üben: „Ansehen, Warten und Mitspielen eindeutig erklären. Mikrofon verweigert prüfen“):
+   unter den drei Karten steht, was die gewählte Art genau macht und ob sie das Mikrofon braucht. Ist das Mikrofon gesperrt
+   (Abfrage beim Browser, wo es geht), steht das gleich hier mit dem Weg zum Erlauben, nicht erst nach dem Start als kurze Meldung. */
+var MICP = { st: '' };
+try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'microphone' }).then(function (r) { MICP.st = r.state; r.onchange = function () { MICP.st = r.state; if ($('psheet').style.display === 'block') pmHelp(); }; }, function () {}); } catch (e) {}
+var PMH = {
+  watch: '<b>Ansehen:</b> Der Teil läuft in Schleife, du schaust und hörst zu. Gut zum Kennenlernen. Das Mikrofon bleibt aus.',
+  wait: '<b>Warten:</b> Die Noten bleiben an der Linie stehen, bis du den richtigen Ton auf deinem Klavier spielst. Die App hört dafür über das Mikrofon zu. Am besten zum Lernen.',
+  play: '<b>Mitspielen:</b> Der Teil läuft im Takt weiter, und jeder Ton wird grün oder rot. Die App hört über das Mikrofon zu. Für den Feinschliff, wenn Warten schon klappt.'
+};
+function pmHelp() {
+  var el = $('pmhelp'); if (!el) return;
+  var m = PMH[PS.mode] ? PS.mode : 'wait', deny = m !== 'watch' && MICP.st === 'denied';
+  el.classList.toggle('warn', deny);
+  el.innerHTML = PMH[m] + (deny ? '<br><br><b>Das Mikrofon ist gerade gesperrt.</b> ' + micHowTo() + '<button type="button" id="pmwatch">Stattdessen ansehen</button>' : '');
+  var w = $('pmwatch'); if (w) w.onclick = function () { PS.mode = 'watch'; savePS(); openPractice(); };
+}
+function micHowTo() {
+  return window.KTNative ? 'Erlauben: Handy-Einstellungen, Apps, Klavier Trainer, Berechtigungen, Mikrofon, „Zulassen“.' : 'Erlauben: oben neben der Adresse auf das Schloss tippen, dann Mikrofon „Zulassen“.';
+}
+/* Mikrofon verweigert beim Start: Karte mit dem Weg zum Erlauben, „Nochmal versuchen“ und „Erstmal ansehen“. Der Teil läuft dahinter schon zum Mitlesen. */
+function micDenyCard(why, again) {
+  var old = document.querySelector('.micdeny'); if (old) old.remove();
+  var deny = /nicht erlaubt/.test(why), el = document.createElement('div'); el.className = 'bsheet micdeny';
+  el.innerHTML = '<div class="p" role="alertdialog" aria-label="Mikrofon"><div class="grab"></div><h3>' + (deny ? 'Das Mikrofon ist gesperrt' : 'Kein Mikrofon') + '</h3>' +
+    '<p>Für Warten und Mitspielen hört die App über das Mikrofon, welche Taste du spielst. Bis dahin läuft der Teil zum Mitlesen.</p>' +
+    (deny ? '<ol>' + (window.KTNative ? '<li>Handy-<b>Einstellungen</b> öffnen</li><li><b>Apps</b>, dann <b>Klavier Trainer</b></li><li><b>Berechtigungen</b>, dann <b>Mikrofon</b>: „Zulassen“</li>' : '<li>Oben neben der Adresse auf das <b>Schloss</b> tippen</li><li><b>Mikrofon</b> auf „Zulassen“ stellen</li><li>Hier auf „Nochmal versuchen“ tippen</li>') + '</ol>' : '<p>' + esc(why) + '</p>') +
+    '<button class="key mdgo" type="button">Nochmal versuchen</button><button class="ghost mdno" type="button">Erstmal ansehen</button></div>';
+  document.body.appendChild(el);
+  var close = function () { if (el.parentNode) el.parentNode.removeChild(el); };
+  el.querySelector('.mdno').onclick = close; el.onclick = function (e) { if (e.target === el) close(); };
+  el.querySelector('.mdgo').onclick = function () { close(); again(); };
 }
 $('pracbtn').onclick = function () { if (P.active) { pracStop(); } openPractice(); };
 $('pgo').onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); };

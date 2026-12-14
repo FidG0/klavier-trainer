@@ -1881,6 +1881,23 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
 .smenu .ilab input{background:#1A1535;border:1px solid #534865;border-radius:11px}
 .smenu .key,.smenu .ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px}
 .smenu .key svg,.smenu .ghost svg{width:19px;height:19px}
+/* Üben: gewählte Übungsart deutlich (vorher überdeckte eine spätere Regel den An-Zustand), Hinweis zum Mikrofon, Erklärung darunter */
+#psheet .mcards button{position:relative;min-height:124px;padding:12px 10px 10px}
+#psheet .mcards button.on{border:1.5px solid #D79BF1!important;background:linear-gradient(180deg,#4D1698 0%,#2A0E5E 55%,#170838 100%)!important;box-shadow:0 0 0 1px rgba(215,155,241,.35),0 0 20px rgba(165,68,230,.55),inset 0 1px 0 rgba(244,233,253,.6)!important}
+#psheet .mcards button.on>span{background:linear-gradient(180deg,#A05CF6,#6A28D8);color:#fff;box-shadow:0 0 12px rgba(165,68,230,.8)}
+#psheet .mcards button.on::after{content:'';position:absolute;right:9px;top:10px;width:18px;height:18px;border-radius:50%;background:#C49AFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;box-shadow:0 0 8px rgba(196,154,255,.9)}
+#psheet .mcards .mtag{margin-top:auto;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#8FE3B0;padding:3px 7px;border-radius:999px;background:rgba(61,220,151,.1);border:1px solid rgba(61,220,151,.3)}
+#psheet .mcards .mtag.mic{color:#FFD36A;background:rgba(255,211,106,.08);border-color:rgba(255,211,106,.32)}
+#psheet .pmhelp{margin:10px 2px 2px;padding:11px 13px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;font-size:14px;line-height:1.45;color:#D3CFDB}
+#psheet .pmhelp b{color:#F5F1FF}
+#psheet .pmhelp.warn{border-color:rgba(255,160,90,.5);background:rgba(255,140,60,.08)}
+#psheet .pmhelp button{display:block;margin-top:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #6D4FC2;background:rgba(22,14,51,.7);color:#F1EBFF;font-weight:600}
+/* Mikrofon verweigert: Karte statt kurzer Meldung */
+.micdeny .p h3{margin:6px 0 2px;font:600 24px/1.15 var(--serif);color:#F5F1FF}
+.micdeny .p p{margin:0;font-size:14.5px;line-height:1.5;color:#D3CFDB}
+.micdeny ol{margin:0;padding:12px 14px 12px 32px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;font-size:14px;line-height:1.55;color:#D3CFDB}
+.micdeny ol b{color:#F5F1FF}
+.micdeny .key,.micdeny .ghost{min-height:50px}
 .lempty .lqclr{margin:16px auto 0;padding:0 20px;min-height:44px}
 /* Import: echtes Bild aus dem Video im linken Kasten, pinker Leuchtrand wie Referenz (Rand #EEBDF7), Pfeil pulsiert */
 #busy .bk-v{position:relative;overflow:hidden;background-size:cover!important;background-position:center!important;border:1.5px solid #EEBDF7!important;box-shadow:0 0 0 1px rgba(238,189,247,.25),0 0 18px rgba(238,120,247,.55),0 0 34px rgba(190,90,255,.3)!important}
@@ -2342,10 +2359,11 @@ body.rm #busy .bk-arr{animation:none}
   <div class="pbar"><i id="pprog"></i></div><div id="pprogt"></div>
   <h4>Wie willst du üben?</h4>
   <div class="mcards" id="pmodes" role="radiogroup" aria-label="Übungsart">
-    <button data-m="wait" role="radio"><span data-i="hourglass"></span><b>Warten</b><small>Die App wartet auf deinen richtigen Ton</small></button>
-    <button data-m="play" role="radio"><span data-i="mic"></span><b>Mitspielen</b><small>Im Takt, mit Rückmeldung zu jedem Ton</small></button>
-    <button data-m="watch" role="radio"><span data-i="eye"></span><b>Ansehen</b><small>Nur zuschauen, ohne Mikrofon</small></button>
+    <button data-m="watch" role="radio"><span data-i="eye"></span><b>Ansehen</b><small>Zuschauen und zuhören</small><em class="mtag">ohne Mikrofon</em></button>
+    <button data-m="wait" role="radio"><span data-i="hourglass"></span><b>Warten</b><small>Die Noten warten auf deinen Ton</small><em class="mtag mic">mit Mikrofon</em></button>
+    <button data-m="play" role="radio"><span data-i="mic"></span><b>Mitspielen</b><small>Im Takt, jeder Ton bewertet</small><em class="mtag mic">mit Mikrofon</em></button>
   </div>
+  <p class="pmhelp" id="pmhelp" aria-live="polite"></p>
   <div class="set" id="rowflow"><label>Musik zwischen den Tönen<small>Das Video läuft bis zum nächsten Ton weiter</small></label><button class="sw" id="pflow" aria-label="Musik zwischen den Tönen"></button></div>
   <div class="set" id="rowauto"><label>Tempo anpassen<small>Schneller, wenn es klappt, langsamer, wenn nicht</small></label><button class="sw" id="pauto" aria-label="Tempo anpassen"></button></div>
   <div class="set" id="rowmusic"><label>Musik mitspielen<small>Nur mit Kopfhörern, sonst hört das Mikrofon die Musik mit</small></label><button class="sw" id="pmusic" aria-label="Musik mitspielen"></button></div>
