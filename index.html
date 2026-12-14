@@ -2022,9 +2022,11 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   function KTLoad(cv) { return window.KTFX ? KTFX.make(cv, 'load') : { start: function () {}, stop: function () {}, resize: function () {} }; }
   window.KTLoad = KTLoad;
   /* Lichtbogen um das Zeichen (amber, violett, azur), Funken und leuchtende Klaviatur unten: wie auf den Referenzbildern */
-  /* 14.12. neue Ladeklaviatur nur mit Schalter (Standard aus, siehe CSS „Splash und Laden“): Einstellung lad14 oder ?laden=neu / ?laden=alt für diesen Aufruf */
-  var LAD14 = false;
-  try { var _ls = JSON.parse(localStorage.getItem('kt:settings:v3') || '{}'); LAD14 = _ls.lad14 === true; var _lq = /[?&]laden=(neu|alt)\b/.exec(location.search); if (_lq) LAD14 = _lq[1] === 'neu'; } catch (e) {}
+  /* 14.12. Ladebild Mischform (alter Aufbau mit Logo, unten leuchtende Klaviatur): Standard an seit 14.12. ~23:35 UTC. Grund: Masterprompt verlangt Licht an der Klaviatur,
+     Marvin (über Koordinator 23:00 UTC) wollte beides verbunden, blind gewinnt die Mischform 2 von 2 (384: 72/74 gegen 60/63, 320: 67/69 gegen 61/62).
+     Rückfall: Einstellung lad14 = false, zum Ansehen ?laden=alt / ?laden=neu für diesen Aufruf. */
+  var LAD14 = true;
+  try { var _ls = JSON.parse(localStorage.getItem('kt:settings:v3') || '{}'); LAD14 = _ls.lad14 !== false; var _lq = /[?&]laden=(neu|alt)\b/.exec(location.search); if (_lq) LAD14 = _lq[1] === 'neu'; } catch (e) {}
   if (LAD14) d.documentElement.classList.add('kt-lad14');
   var fxOn = !RM || LAD14, fxKb = true, fxArt = false, fxCv = d.getElementById('spfx'), FX = null;   /* 14.12.: auch bei reduzierter Bewegung, ktfx zeichnet dann ein ruhendes Bild (Ladeklaviatur ohne Bewegung) */
   /* gerenderter Hintergrund (start/splash.webp): ersetzt die gemalten Flammen, Bogen und Klaviatur; Funken laufen weiter */
