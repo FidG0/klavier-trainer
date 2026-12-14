@@ -130,13 +130,18 @@
     o.dX = dX;
     /* Unterarm im dunklen Ärmel bis zum unteren Rand (Referenz Thema 3, 5, 7), mit Lichtkante in der Handfarbe; liegt unter der Hand */
     if (o.arm > 0) {
-      var cw0 = C.palm, wx = wr[0], wy = wr[1], ww = cw0.w * 0.26, len = o.arm, sp = 0.32;
+      var cw0 = C.palm, wx = wr[0], wy = wr[1], ww = cw0.w * (M.steep ? 0.34 : 0.26), len = o.arm, sp = 0.32;
       cx.save(); cx.translate(dX, 0); cx.translate(wx, wy); cx.rotate(rot * 0.5 - (o.arma || 0));   /* arma: Unterarm schräg nach außen wie auf den Referenzen */
       var cs0 = o.col.join(','), ga = cx.createLinearGradient(-ww * (1 + sp), 0, ww * (1 + sp), 0);
       ga.addColorStop(0, 'rgba(' + cs0 + ',0)'); ga.addColorStop(0.06, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(0.14, 'rgb(26,20,34)');
       ga.addColorStop(0.5, 'rgb(14,11,20)'); ga.addColorStop(0.86, 'rgb(26,20,34)'); ga.addColorStop(0.94, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(1, 'rgba(' + cs0 + ',0)');
       cx.globalAlpha = a; cx.fillStyle = ga; cx.beginPath();
       cx.moveTo(-ww, 0); cx.quadraticCurveTo(0, -ww * 0.35, ww, 0); cx.lineTo(ww * (1 + sp), len); cx.lineTo(-ww * (1 + sp), len); cx.closePath(); cx.fill();
+      if (M.steep) {   /* Strickrippen längs des Ärmels wie auf den Referenzbildern (Thema 3, 5: dicker Pulloverärmel) */
+        cx.save(); cx.clip(); cx.lineWidth = ww * 0.05;
+        for (var rb = -5; rb <= 5; rb++) { var fx0 = rb / 5.5; cx.strokeStyle = rb % 2 ? 'rgba(0,0,0,0.28)' : 'rgba(120,110,140,0.10)'; cx.beginPath(); cx.moveTo(fx0 * ww, -ww * 0.3); cx.lineTo(fx0 * ww * (1 + sp), len); cx.stroke(); }
+        cx.restore();
+      }
       cx.restore();
     }
     /* Handfläche mit Ärmel (seitlich mitgeschoben) */

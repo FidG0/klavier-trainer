@@ -19,11 +19,11 @@ import numpy as np
 
 SET, KI, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 VAR = sys.argv[4] if len(sys.argv) > 4 else 'B'
-SC = 0.7                      # Atlas-Maßstab gegenüber dem Blender-Bild
-PPM_FULL = 1024 / 0.22        # Bildpunkte je Meter im Blender-Bild (Ortho 0.22 über die lange Seite)
 BG = np.array([0, 0, 0], float)
 
 meta = json.load(open(os.path.join(SET, 'meta.json')))
+SC = meta.get('atlas_sc', 0.7)                 # Atlas-Maßstab gegenüber dem Eingangsbild
+PPM_FULL = meta.get('px_per_m', 1024 / 0.22)   # Bildpunkte je Meter im Eingangsbild (Blender: Ortho 0.22 über die lange Seite)
 _tn = os.path.join(SET, 'toon_clean.png')   # ab set5: Umriss ohne dünne Fremdlinien (Öffnen 7 px, auf dem PC erzeugt)
 alpha = np.array(Image.open(_tn if os.path.exists(_tn) else os.path.join(SET, 'toon.png')).convert('RGBA'))[..., 3].astype(np.float32) / 255
 idc = np.array(Image.open(os.path.join(SET, 'id.png')).convert('RGB')).astype(np.float32) / 255
@@ -84,7 +84,7 @@ def erode(a, r):
 col = ki.copy()
 lumk = col.mean(-1)
 bad = (lumk < 70) & (alpha > 0.1) & (erode(alpha, 6) < 0.5)
-if bad.any():
+if VAR != 'R' and bad.any():   # R = Hand aus Marvins Referenzbild: dunkle Kontur ist gewollt
     good = (~bad) & (alpha > 0.5)
     acc = np.zeros_like(col); n = np.zeros(alpha.shape, np.float32)
     g = good.astype(np.float32)
@@ -119,7 +119,7 @@ if VAR == 'B':
 mx_, mn_ = col.max(-1), col.min(-1)
 sat = (mx_ - mn_) / np.maximum(mx_, 1)
 wy = meta['pts']['wrist'][1]
-sl = blur(((sat < 0.16) & (YY > wy - 90) & (alpha > 0.1)).astype(np.float32), 3)
+sl = blur(((sat < 0.16) & (YY > wy - 90) & (alpha > 0.1)).astype(np.float32), 3) * (VAR != 'R')   # R: Ärmel kommt schon dunkel aus dem Referenzbild
 col = col * (1 - sl[..., None]) + (col * 0.30 + np.array([8, 8, 16], np.float32)) * sl[..., None]
 
 # Ärmel unten weich ausblenden, damit die Hand nicht an einer harten Kante endet
@@ -137,12 +137,24 @@ glow = blur(np.clip(alpha_f * 1.0, 0, 1), 18)
 # Ebenen: Handfläche bleibt unter dem Finger, bis der Finger deckt; Finger mit doppelter Weiche zur Handfläche hin
 layers = {}
 palm_a = alpha_f * (1 - np.clip(2 * wsum - 1, 0, 1))
+if VAR == 'R':   # Handfläche bleibt unter dem Fingeransatz deckend, sonst scheint beim Drücken ein heller Streifen durch
+    palm_a = alpha_f * (1 - np.clip(3 * wsum - 2, 0, 1))
+    # unter dem Fingeransatz (Knöchel bis knapp vor das Mittelgelenk) bleibt die Handfläche ganz deckend: dreht der Finger beim Anschlag, lief dort sonst eine helle Naht quer über die Knöchel (Blind Runde 5)
+    for k in range(2, 6):
+        p_ = meta['pts'][str(k)]; m_ = np.array(p_['mcp'], np.float32); q_ = m_ + 0.5 * (np.array(p_['pip'], np.float32) - m_)
+        palm_a = np.maximum(palm_a, alpha_f * np.clip((40 - segd(m_, q_)) / 6, 0, 1))
 # dünne Konturreste zwischen den Fingern (Spitzen an der Oberkante der Handfläche) wegöffnen
 _op = erode(palm_a, 3); _op = np.array(Image.fromarray((_op * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))).astype(np.float32) / 255
 palm_a = np.minimum(palm_a, _op)
 layers['palm'] = palm_a
 for k in range(1, 6):
     layers['f%d' % k] = alpha_f * np.clip(wts[k] * 2, 0, 1)
+if VAR == 'R':
+    # Finger laufen am Ansatz weich in die (dort deckende) Handfläche aus: die harte Schnittkante an der Schwimmhaut stand sonst als helle Linie quer über den Knöcheln (Blind Runde 5)
+    for k in range(2, 6):
+        p_ = meta['pts'][str(k)]; m_ = np.array(p_['mcp'], np.float32); d_ = np.array(p_['pip'], np.float32) - m_
+        t_ = ((XX - m_[0]) * d_[0] + (YY - m_[1]) * d_[1]) / max(float((d_ * d_).sum()), 1e-6)
+        layers['f%d' % k] = layers['f%d' % k] * np.clip((t_ - 0.05) / 0.4, 0, 1)
 
 def bbox(a, pad=6):
     ys, xs = np.where(a > 0.01)

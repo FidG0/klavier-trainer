@@ -2560,7 +2560,7 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
 /* 14.12. (Masterprompt Referenzniveau): Hände aus Teilen (ktrefh.js parts). Jeder Finger zielt mit der Spitze auf die Stelle, an die der Handplaner
    ihn legt, wird beim Drücken eingezogen und bekommt Licht an der Kuppe. Die Hand dreht sich leicht mit dem Planer, gehaltene Finger bleiben auf der Taste.
    Schalter S.set.hpart ('' = bisherige Bilder, 'A' echte Haut, 'B' gezeichnet), Standard aus bis Marvins Okay */
-var RSTP = { hs: 0.95, ty: 0.05, arm: 1, rot: 0.6, tipl: 1, rim: 0.5, tint: 0.3, tilt: -0.15, arma: 0.45, op: 1, flim: 0.4 };
+var RSTP = { hs: 1.0, ty: 0.05, arm: 1, rot: 0.6, tipl: 1, rim: 0.6, tint: 0.4, tilt: -0.15, arma: 0.45, op: 1, flim: 0.08 };
 function drawPartHand(h, hk, sd, col, kw, alpha) {
   var v = S.set.hpart, M = KTRefH.parts.meta(v); if (!M) { KTRefH.parts.start(v); return false; }
   var tx = [], mx = 0;
@@ -2582,7 +2582,7 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
   /* Daumen: keine eigene Taste, wenn er frei ist, dann bleibt er in seiner Bildlage */
   if (h.fg[0].pr < 0.05) F[0].dx = null;
   var fx = S.set.fx !== false;
-  return KTRefH.parts.draw(cx, { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F });
+  return KTRefH.parts.draw(cx, { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim * (S.set.hfx ? 0.5 : 1) : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F });
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
