@@ -684,7 +684,7 @@ export class Hands3D {
 /* ---------- Klaviatur in 3D: Elfenbein und Klavierlack, Tasten kippen beim Drücken vorn nach unten ---------- */
 const VERT_KEY3 = `
 attribute vec4 aRect; attribute vec4 aK; attribute vec3 aCol;
-uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk, uFront, uH, uW, uWob;
+uniform float uKeyTop, uS, uC, uZw, uHb, uDp, uBk, uFront, uH, uW, uWob, uPs;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
   vec3 q = position + 0.5;
@@ -699,6 +699,8 @@ void main(){
   vN = normalize(normalMatrix * normal); vON = normal; vQ = q; vK = aK; vCol = aCol; vX = x;
   vMy = -(w.y * uS + w.z * uC);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  /* Referenz-Bühne 14.12.: Perspektive wie im Referenzbild, vorn breiter als an der Trefferlinie (Mitte fest) */
+  gl_Position.x *= 1.0 + uPs * clamp((vMy - uKeyTop) / max(1.0, uFront - uKeyTop), 0.0, 1.0);
 #ifdef MIRROR
   /* glänzender Boden: die Klaviatur spiegelt sich an ihrer Vorderkante, leicht gewellt */
   float yfc = 1.0 - 2.0 * uFront / uH;
@@ -777,13 +779,14 @@ void main(){
 /* Kontaktblitz und Stern liegen auf der Taste unter der Fingerkuppe: die Finger davor verdecken sie richtig */
 const VERT_STAR = `
 attribute vec4 aS; attribute vec4 aC;    /* x, Tiefe (Draufsicht), Höhe, Größe | Farbe, Stärke */
-uniform float uS;
+uniform float uS, uPs, uKT, uKF;
 varying vec2 vQ; varying vec4 vC;
 void main(){
   vec2 q = position.xy * 2.0 - 1.0;
   vec3 w = vec3(aS.x + q.x * aS.w, -(aS.y) / uS - q.y * aS.w, aS.z);
   vQ = q; vC = aC;
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  gl_Position.x *= 1.0 + uPs * clamp((aS.y - uKT) / max(1.0, uKF - uKT), 0.0, 1.0);
 }`;
 const FRAG_STAR = `
 varying vec2 vQ; varying vec4 vC;
@@ -797,7 +800,7 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 }, uPs: { value: 0 },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
       uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] }, uBv: { value: [0.14, 0.15, 0.2] } };
     this.u = u;
@@ -815,7 +818,7 @@ class Deck {
     sg.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); sg.setIndex([0, 1, 2, 0, 2, 3]);
     this.sS = new InstancedBufferAttribute(new Float32Array(16 * 4), 4); this.sC = new InstancedBufferAttribute(new Float32Array(16 * 4), 4);
     sg.setAttribute('aS', this.sS); sg.setAttribute('aC', this.sC); sg.instanceCount = 0;
-    const sm = new ShaderMaterial({ vertexShader: VERT_STAR, fragmentShader: FRAG_STAR, uniforms: { uS: { value: SIN } }, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
+    const sm = new ShaderMaterial({ vertexShader: VERT_STAR, fragmentShader: FRAG_STAR, uniforms: this.su = { uS: { value: SIN }, uPs: { value: 0 }, uKT: { value: 0 }, uKF: { value: 1 } }, transparent: true, depthTest: true, depthWrite: false, blending: 2 });
     sm.premultipliedAlpha = true;   /* Runde 6: der Shader gibt Deckkraft 0 aus; ohne das blieb der Stern unsichtbar */
     this.star = new Mesh(sg, sm); this.star.frustumCulled = false; this.star.renderOrder = 0.5; this.star.visible = false; scene.add(this.star);
     /* Licht auf der gedrückten Taste: glüht über die ganze Länge und strahlt auf die Nachbartasten */
@@ -823,11 +826,11 @@ class Deck {
     kg.setAttribute('position', sg.attributes.position); kg.setIndex([0, 1, 2, 0, 2, 3]);
     this.gS = new InstancedBufferAttribute(new Float32Array(16 * 4), 4); this.gC = new InstancedBufferAttribute(new Float32Array(16 * 4), 4);
     kg.setAttribute('aS', this.gS); kg.setAttribute('aC', this.gC); kg.instanceCount = 0;
-    this.ku = { uS: { value: SIN }, uLen: { value: 100 } };
+    this.ku = { uS: { value: SIN }, uLen: { value: 100 }, uPs: { value: 0 }, uKT: { value: 0 }, uKF: { value: 1 } };
     const km = new ShaderMaterial({ vertexShader: `
-attribute vec4 aS; attribute vec4 aC; uniform float uS, uLen; varying vec2 vQ; varying vec4 vC;
-void main(){ vec2 q = position.xy * 2.0 - 1.0; vec3 w = vec3(aS.x + q.x * aS.w, -(aS.y + q.y * uLen * 0.62) / uS, aS.z); vQ = q; vC = aC;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`, fragmentShader: `
+attribute vec4 aS; attribute vec4 aC; uniform float uS, uLen, uPs, uKT, uKF; varying vec2 vQ; varying vec4 vC;
+void main(){ vec2 q = position.xy * 2.0 - 1.0; float yy = aS.y + q.y * uLen * 0.62; vec3 w = vec3(aS.x + q.x * aS.w, -yy / uS, aS.z); vQ = q; vC = aC;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); gl_Position.x *= 1.0 + uPs * clamp((yy - uKT) / max(1.0, uKF - uKT), 0.0, 1.0); }`, fragmentShader: `
 varying vec2 vQ; varying vec4 vC;
 void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) * 0.35) * (0.35 + 0.65 * smoothstep(1.0, -0.8, vQ.y)) * smoothstep(1.0, 0.8, abs(vQ.y)) * vC.a;
   float cm = max(vC.r, max(vC.g, vC.b)), cs2 = (cm - min(vC.r, min(vC.g, vC.b))) / max(0.01, cm); vec3 s2 = clamp(mix(vec3(dot(vC.rgb, vec3(0.3, 0.55, 0.15))), vC.rgb, mix(1.0, 1.9, smoothstep(0.55, 0.75, cs2))), 0.0, 1.0); gl_FragColor = vec4(s2 * a, 0.0); }`, uniforms: this.ku,   /* Runde 23: das Licht auf der Taste in satter Farbe, sonst bleicht es sie aus */ transparent: true, depthTest: true, depthWrite: false, blending: 2 });
@@ -844,6 +847,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
     u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.3 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;   /* Runde 47 (Prüfer r53: Teich-Boden unruhig, Spaltenstreuung 15,5 gegen Referenz Thema 4 5,0, gewellte Tastenspiegel wie Zickzack-Blitze): Wellen im Teich flacher, Tastenstreifen im Boden halb so stark, Glanzstreifen gerader */
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
+    u.uPs.value = P.ps || 0; for (const o of [this.ku, this.su]) { o.uPs.value = u.uPs.value; o.uKT.value = P.keyTop; o.uKF.value = u.uFront.value; }
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
     const cold = P.scene === 'mondnacht' || P.scene === 'kristall', pond = P.scene === 'teich';   /* Runde 15 (Prüfer r20, Referenzbilder 4 bis 7: in den kalten Themen kühles Weiß bzw. Lavendel statt Elfenbein) */
