@@ -67,8 +67,8 @@
       { c: [[0.02, 0.16], [0.3, 0.05], [0.55, 0.2], [0.98, 0.06]], w: [10, 50, 50, 10], g: [[0, '120,60,230'], [0.5, '90,70,255'], [1, '160,80,255']], n: 20, a: 0.03, ph: 3.1 }
     ];
     function bz(a, b, c2, d2, u) { var v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c2 + u * u * u * d2; }
-    function artFx(t, k) {
-      BANDS.forEach(function (B) {
+    function artFx(t, k, part) {   /* part (14.12. Mischform): 1 nur die feinen Bänder, 2 nur die zwei satten Lichtbänder, sonst alles */
+      if (part !== 2) BANDS.forEach(function (B) {
         var C = B.c.map(function (q) { return [q[0] * W, q[1] * H]; });
         var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); B.g.forEach(function (st) { gr.addColorStop(st[0], 'rgba(' + st[1] + ',1)'); });
         g.strokeStyle = gr; g.lineWidth = 1.1;
@@ -86,7 +86,7 @@
       });
       /* Runde 16 (Prüfer r21: oben rechts hellstes Pixel #363286 statt #3566F9, unten blass #F3B963/#6FE1F5 statt #E3602B/#1279F8):
          zwei durchgehende, satte Lichtbänder vom unteren Viertel bis an den oberen Rand, schmaler Kern mit weichem Schleier */
-      [{ c: [[0.25, 0.75], [-0.16, 0.6], [0.36, 0.3], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
+      if (part !== 1) [{ c: [[0.25, 0.75], [-0.16, 0.6], [0.36, 0.3], [0.1, -0.01]], g: [[0, '227,96,43'], [0.35, '255,80,60'], [0.6, '255,72,140'], [1, '150,80,255']], ph: 0.4 },
        { c: [[0.75, 0.75], [1.16, 0.6], [0.64, 0.3], [0.9, -0.01]], g: [[0, '18,121,248'], [0.45, '40,110,255'], [0.75, '53,102,249'], [1, '120,90,255']], ph: 2.1 }].forEach(function (R) {
         var sw = Math.sin(t * 0.8 + R.ph) * W * 0.012, C = R.c.map(function (q, i) { return [q[0] * W + (i === 1 || i === 2 ? sw * (i === 1 ? 1 : -0.7) : 0), q[1] * H]; });
         var gr = g.createLinearGradient(C[0][0], C[0][1], C[3][0], C[3][1]); gr.addColorStop(0, 'rgba(' + R.g[0][1] + ',0)'); R.g.forEach(function (st) { var up = Math.max(0, Math.min(1, (st[0] - 0.35) / 0.4)); gr.addColorStop(0.09 + st[0] * 0.91, 'rgba(' + st[1] + ',' + (1 - 0.82 * up * up * (3 - 2 * up)).toFixed(3) + ')'); });   /* Runde 32 (Prüfer r38: Startbild linker Rand obere Hälfte L 59, Referenz 15; die leiseren Schleier allein änderten nur 1 %): Lichtbänder nach oben gut 80 % leiser, Bildränder oben dunkler */   /* Runde 17 (Prüfer r23: Bänder endeten auf den Tasten): Start über der Klaviatur, unten weich eingeblendet */
@@ -127,8 +127,9 @@
     function kbFade(t) { return S.rm ? 1 : kbT0 < 0 ? 0 : Math.min(1, (t - kbT0) / 0.6); }
     function kbOn() { return S.loading && S.kz && S.kz.width > 40 && S.kz.height > 40; }
     function kbBuild(z) {
-      var NW = 22, BLK = [1, 1, 0, 1, 1, 1, 0], A = 0.95, kw = Math.min(z.width * 1.02, 560), half = kw / 2, cx = z.left + z.width / 2;
-      var L0 = Math.min(z.height * 0.3, kw * 0.19), D = kw * 0.085, lipM = Math.max(4, L0 * 0.1), yA = z.top + z.height - Math.max(D + L0 * 0.84, L0) - lipM - 4;
+      /* 14.12. Mischform: unten am Rand, breitere Tasten (etwa 26 pt wie im Startbild), damit die Noten ihren Tonnamen tragen können; flacher gewölbt */
+      var kw = Math.min(z.width * 1.04, 560), NW = Math.max(11, Math.min(22, Math.round(kw / 26))), BLK = [1, 1, 0, 1, 1, 1, 0], A = 0.95, half = kw / 2, cx = z.left + z.width / 2;
+      var L0 = Math.min(z.height * 0.32, kw * 0.17), D = kw * 0.06, lipM = Math.max(4, L0 * 0.1), yA = z.top + z.height - Math.max(D + L0 * 0.84, L0) - lipM - 10;
       var K = { cp: -1, NW: NW, A: A, kw: kw, cx: cx, yA: yA, D: D, L0: L0, z: z, dpr: dpr, W: W, H: H };
       K.X = function (u) { return cx + half * Math.sin(u * A) / Math.sin(A); };
       K.Y = function (u) { return yA + D * (1 - Math.cos(u * A)) / (1 - Math.cos(A)); };
@@ -218,9 +219,12 @@
       function ray(c, x, yb, w, h, a) { if (a <= 0.003 || h < 1) return; g.globalAlpha = Math.min(1, a); g.drawImage(K.ray[c], x - w / 2, yb - h, w, h); g.globalAlpha = 1; }
       /* neue Noten: je Taste eine Bahn, Farbe nach Seite */
       if (!fin && dt > 0 && kf > 0.4 && t >= kbNext) {
-        var k = Math.floor(rnd() * K.NW), u = K.U(k + 0.5); if (Math.abs(u) > 0.8) { k = Math.floor(rnd() * K.NW); u = K.U(k + 0.5); }
-        var nc = kbCol(u); kbN.push({ k: k, u: u, c: nc.join(','), hl: nc.map(function (v) { return Math.round(v + (255 - v) * 0.6); }).join(','), y: top - 10, len: 22 + rnd() * 30, v: (K.Y(u) - top) * (0.65 + rnd() * 0.35) });
-        kbNext = t + 0.2 + rnd() * 0.24 - kbP * 0.08;
+        var k = Math.floor(rnd() * K.NW), u = K.U(k + 0.5); for (var tr = 0; tr < 6 && Math.abs(u) > 0.78; tr++) { k = Math.floor(rnd() * K.NW); u = K.U(k + 0.5); }   /* 14.12. Mischform: nicht auf die ins Dunkel auslaufenden Randtasten */
+        var busy = function (kk) { for (var nb = 0; nb < kbN.length; nb++) if (Math.abs(kbN[nb].k - kk) < 2 && kbN[nb].y - kbN[nb].len < top + 70) return true; return false; };   /* 14.12. Mischform: keine zwei Noten dicht übereinander auf derselben oder der Nachbartaste */
+        for (var tb = 0; tb < 8 && busy(k); tb++) { k = Math.floor(K.NW * (0.11 + rnd() * 0.78)); u = K.U(k + 0.5); }
+        if (busy(k)) kbNext = t + 0.08; else {   /* alles belegt: diese Note kommt etwas später */
+        var nc = kbCol(u); kbN.push({ k: k, u: u, c: nc.join(','), hl: nc.map(function (v) { return Math.round(v + (255 - v) * 0.3); }).join(','), dk: nc.map(function (v) { return Math.round(v * 0.82); }).join(','), rg: nc.map(function (v) { return Math.round(v + (255 - v) * 0.7); }).join(','), nm: 'CDEFGAB'.charAt(k % 7), y: top - 4, len: 26 + rnd() * 22, v: (K.Y(u) - top) * (0.6 + rnd() * 0.3) });   /* 14.12. Mischform: jede Note trägt den Namen ihrer Taste wie die Notenkacheln oben (C D E F G A H nach Lage auf der Klaviatur) */
+        kbNext = t + 0.2 + rnd() * 0.24 - kbP * 0.08; }
       }
       g.globalCompositeOperation = 'lighter';
       /* Licht entsteht an den Tasten: Schein über dem Bogen, links Amber, rechts Azur, wächst mit dem Fortschritt */
@@ -232,7 +236,8 @@
         spr(uh < -0.25 ? '255,130,40' : uh > 0.25 ? '50,150,255' : '190,120,255', K.X(uh), K.Y(uh) - 2, K.kw * 0.09, 26 + 22 * kbP, (0.3 + 0.55 * grow) * e * fl); }
       /* Lichtfäden steigen aus den Tasten auf */
       K.rays.forEach(function (r) { var y = K.Y(r.u), h = (y - top) * r.h * (0.55 + 0.45 * kbP), fa = 0.5 + 0.5 * Math.sin(t * (1.1 + r.w * 0.2) + r.o); ray(r.c, K.X(r.u), y, r.w, h, (0.12 + 0.28 * fa) * e * (1 - Math.abs(r.u) * 0.35)); });
-      /* Noten fallen auf ihre Taste: Lichtspur, Schein, gläserner Körper */
+      /* Noten fallen auf ihre Taste: Lichtspur, Schein, gläserner Körper. 14.12. Mischform: sie kommen voll sichtbar unter den Ladeschritten hervor (Schnitt an der Zonenkante)
+         statt halb durchsichtig einzublenden (Prüfer: blasse Kachel wirkte wie ein Fehler); ihr Schein wächst dabei weich mit, die Spur reicht nicht in den Text */
       for (i = kbN.length - 1; i >= 0; i--) {
         n = kbN[i]; n.y += n.v * dt; var yT = K.Y(n.u), kx0 = K.X(K.U(n.k)), kx1 = K.X(K.U(n.k + 1)), w = Math.max(7, (kx1 - kx0) * 0.72), x = (kx0 + kx1) / 2 - w / 2, cc = n.c;
         if (n.y >= yT && !n.hit) {
@@ -241,13 +246,17 @@
           for (var q = 0; q < 9; q++) kbF.push({ k: 'p', x: x + w / 2 + (rnd() - 0.5) * w, y: yT - 1, vx: (rnd() - 0.5) * 80, vy: -40 - rnd() * 90, c: cc, a: 0, l: 0.4 + rnd() * 0.7 });
         }
         var tp2 = n.y - n.len; if (tp2 >= yT) { kbN.splice(i, 1); continue; }
-        var b2 = Math.min(n.y, yT), al = Math.min(1, (n.y - top) / 50); if (b2 - tp2 < 1) continue;
-        ray(cc, x + w / 2, tp2 + 2, w * 1.6, Math.min(130, tp2 - top + 20), 0.55 * al);
+        var b2 = Math.min(n.y, yT), al = Math.min(1, (n.y - top) / (w * 2.5)); if (b2 - tp2 < 1 || n.y <= top) continue; al = al * al * (3 - 2 * al);
+        ray(cc, x + w / 2, tp2 + 2, w * 1.6, Math.min(130, tp2 - top), 0.55 * al);
         spr(cc, x + w / 2, (tp2 + b2) / 2, w * 3.2, (b2 - tp2) / 2 + w * 2.4, 0.55 * al); spr(cc, x + w / 2, (tp2 + b2) / 2, w * 1.3, (b2 - tp2) / 2 + w * 0.8, 0.9 * al);
-        g.globalCompositeOperation = 'source-over';
-        var ng = g.createLinearGradient(x, 0, x + w, 0); ng.addColorStop(0, 'rgba(' + cc + ',' + al + ')'); ng.addColorStop(0.5, 'rgba(' + n.hl + ',' + al + ')'); ng.addColorStop(1, 'rgba(' + cc + ',' + al + ')');
-        g.fillStyle = ng; g.beginPath(); g.roundRect ? g.roundRect(x, tp2, w, b2 - tp2, Math.min(4, w / 2)) : g.rect(x, tp2, w, b2 - tp2); g.fill();
-        g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(' + cc + ',' + 0.25 * al + ')'; g.fillRect(x, tp2, w, b2 - tp2); g.fillStyle = 'rgba(255,255,255,' + 0.5 * al + ')'; g.fillRect(x + w * 0.42, tp2 + 3, Math.max(1, w * 0.16), Math.max(0, b2 - tp2 - 6));
+        g.globalCompositeOperation = 'source-over'; var cl = tp2 < top; if (cl) { g.save(); g.beginPath(); g.rect(x - 2, top, w + 4, b2 - top + 2); g.clip(); }
+        /* Kachel wie die Notenkacheln oben: oben heller, unten satt, heller Rand, weißer Tonname unten */
+        var ng = g.createLinearGradient(0, tp2, 0, b2); ng.addColorStop(0, 'rgb(' + n.hl + ')'); ng.addColorStop(1, 'rgb(' + n.dk + ')');
+        var rr2 = Math.min(5, w / 2.5); g.fillStyle = ng; g.beginPath(); g.roundRect ? g.roundRect(x, tp2, w, b2 - tp2, rr2) : g.rect(x, tp2, w, b2 - tp2); g.fill();
+        g.strokeStyle = 'rgba(' + n.rg + ',.95)'; g.lineWidth = 1.3; g.stroke();
+        if (b2 - tp2 > w * 1.05 && w >= 12) { g.font = '700 ' + Math.round(w * 0.6) + 'px Outfit, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFFFFF'; g.fillText(n.nm === 'B' ? 'H' : n.nm, x + w / 2, b2 - w * 0.5); }
+        if (cl) g.restore();
+        g.globalCompositeOperation = 'lighter';
       }
       /* Klaviatur: vorgezeichnet, darauf das wachsende Seitenlicht (färbt die Tasten wie farbiges Licht) */
       if (Math.abs(kbP - K.cp) > 0.015 || !K.comb) {   /* Klaviatur mit Seitenlicht nur neu zusammensetzen, wenn der Fortschritt sich merklich ändert */
@@ -283,11 +292,29 @@
       var fy = K.Y(0) + K.L0 + 12; spr('255,130,40', K.X(-0.45), fy, K.kw * 0.32, K.kw * 0.06, 0.35 * e); spr('50,150,255', K.X(0.45), fy, K.kw * 0.32, K.kw * 0.06, 0.35 * e);
       g.globalCompositeOperation = 'source-over';
     }
+    /* 14.12. Mischform: die Lichtbänder laufen wie bisher (vorher Maske auf der Zeichenfläche) ab 50 % Höhe weich aus, darunter liegt die Klaviatur.
+       Leistung: sie bewegen sich nur um Bruchteile eines Pixels pro Bild, darum entstehen sie in zwei Zwischenbildern (nur die oberen 70 %, mit Auslauf), von denen
+       abwechselnd eines neu gezeichnet und beide nur kopiert werden; ein Verlauf statt Maske, kein Filter. */
+    var AC = [null, null], acI = 0;
+    function artCache(t, k) {
+      var cw = Math.max(1, Math.round(W * dpr)), ch = Math.max(1, Math.round(H * 0.7 * dpr)), g0 = g, j = acI++ % 2;   /* abwechselnd eine Hälfte der Bänder neu, so bleibt jedes Bild gleich teuer */
+      for (var q = 0; q < 2; q++) if (!AC[q] || AC[q].width !== cw || AC[q].height !== ch) { AC[q] = kbCv(cw, ch); AC[q].nw = 1; }
+      for (q = 0; q < 2; q++) if (q === j || AC[q].nw) {
+        AC[q].nw = 0; g = AC[q].getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+        try { artFx(t, k, q + 1); } catch (e) {}
+        g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; var mg = g.createLinearGradient(0, H * 0.5, 0, H * 0.7); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = mg; g.fillRect(0, H * 0.5, W, H * 0.2);
+        g.globalCompositeOperation = 'source-over'; g = g0;
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(AC[0], 0, 0); g.drawImage(AC[1], 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
     function draw(t) {
       var k = Math.min(1, t / 0.6), mk = S.mk || { left: W / 2 - 54, top: H * 0.38, width: 108, height: 58 }, cx = mk.left + mk.width / 2, cy = mk.top + mk.height * 0.55;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
-      if (S.art) { if (kbOn()) { var kf = kbFade(t); if (kf < 1) try { artFx(t, k * (1 - kf)); } catch (e) {} kbDraw(t); return; }   /* 14.12.: die Lichtbänder blenden aus, sobald die Ladeklaviatur kommt (ruhiger Textbereich, halbe Zeichenlast) */
-        try { artFx(t, k); } catch (e) {} P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k; g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); }); g.globalCompositeOperation = 'source-over'; return; }
+      if (S.rm) { if (kbOn()) { g.globalCompositeOperation = 'source-over'; kbDraw(t); } return; }   /* 14.12. Mischform bei reduzierter Bewegung: nur die ruhende Klaviatur mit ihrem Licht (das alte Bild hat dort keine Lichtebene) */
+      var kb = kbOn(), ka = kb ? 0.75 : 1;   /* 14.12. Mischform: die Ebene liegt dann voll statt mit 75 % und „Bildschirm“ über dem Bild, darum die Lichtbänder hier gleich leiser */
+      if (S.art) { if (kb) artCache(t, k * ka); else try { artFx(t, k); } catch (e) {}
+        P.forEach(function (p) { var y = (p.y - ((t * p.v + p.o) % 1)) * H, x = p.x * W + Math.sin(t * 1.3 + p.o) * 8, a = Math.max(0, Math.min(1, (y / H - 0.3) * 2)) * k * ka; if (kb) a *= Math.max(0, Math.min(1, (0.7 - y / H) * 5)); if (a <= 0) return; g.fillStyle = p.h < 0.5 ? 'rgba(255,170,90,' + a + ')' : 'rgba(150,200,255,' + a + ')'; g.fillRect(x, y, p.s, p.s); });
+        if (kb) { g.globalCompositeOperation = 'source-over'; kbDraw(t); } g.globalCompositeOperation = 'source-over'; return; }
       /* Nebel: violett oben, Glut unten links, Eisblau unten rechts */
       [[0.5, 0.32, 0.55, '110,50,210', 0.16], [0.05, 0.86, 0.45, '255,100,30', 0.2], [0.95, 0.84, 0.45, '30,130,255', 0.2]].forEach(function (N) {
         var rg = g.createRadialGradient(N[0] * W, N[1] * H, 0, N[0] * W, N[1] * H, N[2] * Math.max(W, H)); rg.addColorStop(0, 'rgba(' + N[3] + ',' + N[4] * k + ')'); rg.addColorStop(1, 'rgba(' + N[3] + ',0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
@@ -304,7 +331,6 @@
           g.lineWidth = 10; g.globalAlpha = 0.22; g.stroke(); g.lineWidth = 22; g.globalAlpha = 0.08; g.stroke(); g.globalAlpha = 1;
         }
       });
-      if (kbOn()) { g.globalCompositeOperation = 'source-over'; kbDraw(t); return; }   /* 14.12.: Ladebild mit Klaviatur statt Bogen und Glasnoten (das Zeichen ist dort ausgeblendet) */
       /* Bogen: mehrere Striche, außen breit und schwach, innen schmal und hell */
       var R = mk.width * 1.12, ry = R * 0.44, rot = -0.3, sweep = 1.85 * Math.PI * k;
       var gr = g.createLinearGradient(cx - R, 0, cx + R, 0); gr.addColorStop(0, 'rgba(255,150,60,1)'); gr.addColorStop(0.45, 'rgba(180,110,255,1)'); gr.addColorStop(1, 'rgba(70,180,255,1)');
@@ -324,6 +350,7 @@
           var tg = g.createLinearGradient(0, y - 110, 0, y); tg.addColorStop(0, 'rgba(' + q[3] + ',0)'); tg.addColorStop(1, 'rgba(' + q[3] + ',' + 0.35 * a + ')'); g.fillStyle = tg; g.fillRect(x - 1.5, y - 110, 3, 110 - nh);
           g.shadowColor = 'rgba(' + q[3] + ',1)'; g.shadowBlur = 14; g.fillStyle = 'rgba(' + q[3] + ',' + 0.85 * a + ')'; g.beginPath(); g.roundRect ? g.roundRect(x - nw / 2, y - nh, nw, nh, 5) : g.rect(x - nw / 2, y - nh, nw, nh); g.fill(); g.shadowBlur = 0;
           g.fillStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; g.fillRect(x - 1, y - nh + 4, 2, nh - 18); g.fillStyle = 'rgba(20,12,30,' + a + ')'; g.fillText(q[0], x, y - 8); });
+        if (kbOn()) { g.globalCompositeOperation = 'source-over'; kbDraw(t); }   /* 14.12. Mischform: Klaviatur unten auch ohne Hintergrundbild */
         g.globalCompositeOperation = 'source-over'; return;
       }
       var kt = H * 0.86, kh = H * 0.075, n = 22, kw = W / n * 1.02, x0 = (W - kw * n) / 2;
