@@ -1921,6 +1921,15 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
 #xsheet #xprog.err{color:#FFC2CB}
 #xstop #xtime{white-space:nowrap;font-variant-numeric:tabular-nums}
 #xstop .xc{background:rgba(255,255,255,.12)!important;color:#F1EBFF!important}
+/* 14.12. nach Prüferrunde: laufender Schritt pulsierender Punkt statt Haken (Haken heißt fertig), große Zahl in App-Schrift,
+   „Video fehlt“ auch am Bild, Mikrofon-Angaben in App-Farben, Startknopf im Übungsblatt bleibt unten sichtbar */
+#busy .bksteps li.run i::after{content:''!important;display:block!important;width:8px!important;height:8px!important;border:0!important;border-radius:50%;background:#fff;transform:none!important;box-shadow:0 0 8px #fff}
+#bkdone .bkd-n b{font:700 40px/1 var(--sans,inherit)!important;letter-spacing:-.01em;background:linear-gradient(180deg,#FFFFFF,#C49AFF);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none}
+.srow.miss .sth{position:relative;filter:saturate(.35) brightness(.6)}
+.srow.miss .sth::after{content:'';position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:50%;background:#2A1F4A url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFD36A' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 7v6M12 17h.01'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 0 0 1px rgba(255,211,106,.5)}
+#psheet .mcards .mtag{color:#D9C2FF!important;background:rgba(146,84,245,.14)!important;border-color:rgba(196,154,255,.35)!important}
+#psheet .mcards .mtag.mic{color:#F4E9FD!important;background:rgba(146,84,245,.3)!important;border-color:rgba(215,155,241,.55)!important}
+#psheet #pgo{position:sticky;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2;box-shadow:0 -14px 24px 6px rgba(18,15,29,.95),0 0 18px rgba(165,68,230,.45)}
 .lempty .lqclr{margin:16px auto 0;padding:0 20px;min-height:44px}
 /* Import: echtes Bild aus dem Video im linken Kasten, pinker Leuchtrand wie Referenz (Rand #EEBDF7), Pfeil pulsiert */
 #busy .bk-v{position:relative;overflow:hidden;background-size:cover!important;background-position:center!important;border:1.5px solid #EEBDF7!important;box-shadow:0 0 0 1px rgba(238,189,247,.25),0 0 18px rgba(238,120,247,.55),0 0 34px rgba(190,90,255,.3)!important}

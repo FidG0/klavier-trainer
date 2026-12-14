@@ -276,7 +276,7 @@ function erkHinweis() {
   var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t;
   try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
   var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
-  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') reanalyzeNow(); }, 1200);
+  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; reanalyzeNow(); } }, 1200);
   return true;
 }
 function reanalyzeNow() { if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
@@ -3260,7 +3260,7 @@ function micStart(cb, onFail) {
     };
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
     if (M.ctx.state === 'suspended') M.ctx.resume();
-    M.on = true; M.ok = 0; M.bad = 0; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60); setTimeout(awakeSync, 0);
+    M.on = true; M.ok = 0; M.bad = 0; if (typeof MICP !== 'undefined') MICP.st = 'granted'; S.stepOn = false; S.stopAt = null; M.timer = setInterval(micTick, 60); setTimeout(awakeSync, 0);
     $('micbtn').classList.add('on'); $('chip').style.display = 'none'; updateUI();
     if (cb) cb(); else { micResync(); toast('Mithören an. Spiel die gezeigten Töne'); }
   }).catch(function (err) {
@@ -3700,7 +3700,7 @@ function showRes(r) {
   $('ragain').style.display = '';
   if (!P.spot && !nx) {
     if (r.stars < 2 && P.mode !== 'watch' && (S.speed || 1) > 0.55) { var ns = Math.max(0.5, Math.round(((S.speed || 1) - 0.15) * 20) / 20); $('rnext').textContent = 'Langsamer nochmal (' + Math.round(ns * 100) + ' %)'; $('rnext').dataset.mode = 'slow'; $('rnext').dataset.sp = ns; }
-    else { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }
+    else if (!(P.mode === 'play' && PS.auto)) { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }   /* mit Auto-Tempo zählt „Nochmal (4)“ in diesem Knopf, der bleibt */
   }
   $('rmsg').textContent = P.spot ? (r.stars >= 2 ? 'Die Stelle sitzt. Jetzt im Zusammenhang.' : 'Nochmal nur die Stelle, ohne Druck.') : r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
   $('resc').style.display = 'flex';
@@ -3721,7 +3721,7 @@ function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) retu
 window.ktBack = function () {
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   /* 14.12.: Zurück während einer Videoaufnahme beendet sie und behält das Aufgenommene (vorher lief sie hinter der Startseite weiter) */
-  if (window.KTExport && KTExport.state.busy && KTExport.state.stop) { KTExport.stop(false); return true; }
+  if (window.KTExport && KTExport.state.busy) { if (KTExport.state.stop) KTExport.stop(false); return true; }
   /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
   if (vis1('busy')) { if ($('busy').classList.contains('bkok')) $('bkgo').click(); else if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
   if (vis1('resc')) { hideRes(); return true; }
@@ -3969,7 +3969,7 @@ function songMeta(x) {
 function libSorted() { return libList().slice().sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); }
 function songRow(x, full) {
   var th = songThumb(x.id), fv = isFav(x.id);
-  return '<div class="srow" data-id="' + encodeURIComponent(x.id) + '" style="--hg:' + songGlow(x.id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span>' +
+  return '<div class="srow' + (x.saved ? '' : ' miss') + '" data-id="' + encodeURIComponent(x.id) + '" style="--hg:' + songGlow(x.id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span>' +
     '<div class="stx"><b>' + esc(x.name) + '</b><small>' + esc(songMeta(x)) + '</small>' + (x.tot ? '<div class="sbar"><i style="width:' + songPct(x) + '%"></i></div>' : '') + '</div>' +
     '<div class="sact"><button class="fav' + (fv ? ' on' : '') + '" aria-label="' + (fv ? 'Favorit entfernen' : 'Als Favorit merken') + '" aria-pressed="' + fv + '">' + ICO.heart + '</button>' + (full ? '<button class="more" aria-label="Mehr zu diesem Stück">' + ICO.more + '</button>' : '') + '<button class="pl" aria-label="' + esc(x.name) + ' öffnen">' + ICO.playc + '</button></div></div>';
 }
@@ -4109,7 +4109,7 @@ function renderLibView() {
      (gemeinfrei, sofort spielbar), darunter der Weg zum eigenen Video. */
   if (!L.length) { box.innerHTML = '<p class="lsec">Zum Ausprobieren</p><div class="srow lbsp" role="button" tabindex="0" aria-label="Beispiel spielen: Für Elise" style="--hg:' + songGlow('') + '"><span class="sth" style="background-image:url(beispiel/fuer-elise.webp)"></span><div class="stx"><b>Für Elise</b><small>Beethoven · Leicht · eingebaut</small></div><div class="sact"><button class="pl" aria-label="Für Elise spielen">' + ICO.playc + '</button></div></div>' +
     '<div class="lempty"><b>Noch keine eigenen Stücke</b>Importiere ein Video mit fallenden Noten. Es bleibt auf diesem Handy gespeichert.<br><label class="key">' + ICO.plus + 'Neues Video<input type="file" accept="video/*,audio/*" hidden class="lfile"></label></div>';
-    box.querySelector('.lbsp').onclick = function () { openBeispiel(); }; }
+    box.querySelector('.lbsp').onclick = function () { openBeispiel(); }; box.querySelector('.lbsp').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBeispiel(); } }; }
   else if (!R.length) box.innerHTML = '<div class="lempty"><b>Nichts gefunden</b>' + (q ? 'Kein Stück passt zu „' + esc(LV.q) + '“.<br><button class="ghost lqclr" type="button">Suche löschen</button>' : LV.f === 'fav' ? 'Tippe bei einem Stück auf das Herz, dann erscheint es hier.' : LV.f === 'done' ? 'Hier landen Stücke, bei denen alle Teile geschafft sind.' : 'Hier landen Stücke, die du angefangen hast.') + '</div>';
   else box.innerHTML = R.map(function (x) { return songRow(x, true); }).join('');
   if (L.length) bindRows(box);
@@ -4126,15 +4126,15 @@ Array.prototype.forEach.call(document.querySelectorAll('#lchips button'), functi
    Vorher nur Name und Löschen. Analyse-Knöpfe nur, wenn das Stück ein Video oder eine Aufnahme hat (sonst kann nichts neu gerechnet werden). */
 function songMenu(id) {
   var it = libList().filter(function (x) { return x.id === id; })[0]; if (!it) return;
-  var th = songThumb(id), open = !S.demo && S.songId === id, own = '', au = '';
-  try { own = localStorage.getItem('kt:theme:' + id) || ''; } catch (e) {}
-  var TH = KTT.THEMES, opts = '<option value="">Automatisch (' + esc((TH[themeKeyFor(id)] || {}).name || '') + ')</option>' + Object.keys(TH).map(function (k) { return '<option value="' + k + '"' + (own === k ? ' selected' : '') + '>' + esc(TH[k].name) + '</option>'; }).join('');
+  var th = songThumb(id), open = !S.demo && S.songId === id, own = '', au = '', fixed = S.set.theme && S.set.theme !== 'auto';
+  try { own = localStorage.getItem('kt:theme:' + id) || ''; au = localStorage.getItem('kt:themeauto:' + id) || ''; } catch (e) {}
+  var TH = KTT.THEMES, opts = '<option value="">Automatisch (' + esc((TH[au] || TH[KTT.DEFAULT] || {}).name || '') + ')</option>' + Object.keys(TH).map(function (k) { return '<option value="' + k + '"' + (own === k ? ' selected' : '') + '>' + esc(TH[k].name) + '</option>'; }).join('');
   var el = document.createElement('div'); el.className = 'bsheet smenu';
   el.innerHTML = '<div class="p" role="dialog" aria-label="' + esc(it.name) + '"><div class="grab"></div>' +
     '<div class="smhead" style="--hg:' + songGlow(id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span><div><h3>' + esc(it.name) + '</h3><small>' + esc(songMeta(it)) + (it.tot ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '') + '</small></div></div>' +
     '<button class="key so">' + ICO.play + (open ? 'Weiter üben' : 'Öffnen') + '</button>' +
     '<label class="ilab">Name<input type="text" maxlength="80" value="' + esc(it.name) + '"></label>' +
-    '<label class="ilab">Thema für dieses Lied<select class="sth2">' + opts + '</select></label>' +
+    (fixed ? '' : '<label class="ilab">Thema für dieses Lied<select class="sth2">' + opts + '</select></label>') +   /* bei fest gewähltem Thema in den Einstellungen wirkt die Wahl je Lied nicht */
     (it.saved ? '<button class="ghost sa">' + ICO.sliders + 'Analyse korrigieren und Aufnahme</button>' : '<p class="smnote">Das Video ist nicht mehr auf diesem Handy. Neu analysieren und aufnehmen geht, wenn du es nochmal importierst.</p>') +
     '<button class="ghost dl" style="color:var(--err)">' + ICO.trash + 'Stück löschen</button><button class="ghost cl">Schließen</button></div>';
   document.body.appendChild(el);
@@ -4150,9 +4150,10 @@ function songMenu(id) {
   el.onclick = function (e) { if (e.target === el) close(); };
   el.querySelector('.cl').onclick = close;
   el.querySelector('.so').onclick = function () { close(); goSong(id); };
-  el.querySelector('.sth2').onchange = function () {
+  if (el.querySelector('.sth2')) el.querySelector('.sth2').onchange = function () {
+    delete GTH.c[themeKeyFor(id) + '|' + id];
     try { if (this.value) localStorage.setItem('kt:theme:' + id, this.value); else localStorage.removeItem('kt:theme:' + id); } catch (e) {}
-    delete GTH.c[themeKeyFor(id) + '|' + id]; if (S.songId === id) applyTheme(false);
+    if (S.songId === id) applyTheme(false);
     var t2 = songThumb(id), sh = el.querySelector('.smhead'); sh.style.setProperty('--hg', songGlow(id)); if (t2) sh.querySelector('.sth').style.backgroundImage = 'url(' + t2 + ')';
     renderLib();
   };
@@ -4583,7 +4584,8 @@ function bkStep(txt) {
       var plan = BK.steps.some(function (x) { return PA.indexOf(x) > 1; }) ? PA : PV, at = plan.indexOf(lab), rest = at >= 0 ? plan.slice(at + 1) : [];
       if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl);
       /* 14.12.: laufende und offene Schritte mit „…“ wie in der Referenz, erledigte ohne */
-      $('bksteps').innerHTML = BK.steps.map(function (s, k) { var last = k === BK.steps.length - 1; return '<li class="' + (last ? 'run' : 'ok') + '"><i></i>' + s + (last ? '\u00A0…' : '') + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + x + '\u00A0…</li>'; }).join('');
+      var shw = function (x) { return x === 'Hände und Finger werden zugeordnet' ? 'Hände werden zugeordnet' : x; };   /* 14.12.: passt in eine Zeile */
+      $('bksteps').innerHTML = BK.steps.map(function (s, k) { var last = k === BK.steps.length - 1; return '<li class="' + (last ? 'run' : 'ok') + '"><i></i>' + shw(s) + (last ? '\u00A0…' : '') + '</li>'; }).join('') + rest.filter(function (x) { return BK.steps.indexOf(x) < 0; }).map(function (x) { return '<li class="todo"><i></i>' + shw(x) + '\u00A0…</li>'; }).join('');
       /* Fortschritt sitzt unter dem aktiven Schritt (Referenz) */
       var runLi = $('bksteps').querySelector('li.run'), pl = BK.pl || (BK.pl = document.createElement('li'));
       pl.className = 'bkprogli'; BK.pg = BK.pg || document.querySelector('#busy .bk-prog'); BK.bt = BK.bt || $('busytxt'); pl.appendChild(BK.pg); pl.appendChild(BK.bt);
@@ -4630,7 +4632,7 @@ function bkResult(msg) {
   box.innerHTML = '<div class="bkd-n"><b>' + n + '</b><span>' + (n === 1 ? 'Ton' : 'Töne') + ' erkannt' + (dur ? ', Länge ' + dur : '') + '</span></div>' +
     (hL + hR ? '<div class="bkd-h"><span class="l"><i></i>Links <b>' + hL + '</b></span><span class="r"><i></i>Rechts <b>' + hR + '</b></span></div>' : '') +
     '<ul class="bkd-l"><li>' + ICO.sparkle + '<span><b>Noten:</b> ' + esc(weg) + '</span></li><li>' + ICO.hands2 + '<span><b>Hände und Finger:</b> ' + esc(hd) + '</span></li></ul>' +
-    '<p class="bkd-tip">Stimmt etwas nicht? Unter „Analyse korrigieren“ stellst du ein, wie empfindlich gesucht wird, oder lässt neu analysieren. Das geht später jederzeit beim Stück.</p>' +
+    '<p class="bkd-tip">Fehlen Töne oder sind es zu viele? Das stellst du unter „Analyse korrigieren“ ein, auch später beim Stück.</p>' +
     '<button class="key" id="bkgo" type="button">' + ICO.play + 'Jetzt üben</button><button class="ghost" id="bkfix" type="button">' + ICO.sliders + 'Analyse korrigieren</button>';
   $('busy').classList.add('bkok'); var kk = document.querySelector('#busy .bk-kick'); if (kk) kk.textContent = 'Dein Stück ist bereit';
   var shut = function () { $('busy').classList.remove('bkok'); if (kk) kk.textContent = 'Video importieren'; busy(false); };
@@ -4643,7 +4645,10 @@ function busyDone(msg) {
   if (BK.later) { var lt = BK.later; BK.later = null; setTimeout(function () { toast(lt); }, 1300); }
   BK.steps.length && ($('bksteps').innerHTML = BK.steps.map(function (s) { return '<li class="ok"><i></i>' + s + '</li>'; }).join(''));
   $('busyh').textContent = 'Fertig'; $('busytxt').textContent = msg || ''; $('barfill').style.width = '100%'; $('bkpct').textContent = '100 %'; $('busycancel').style.display = 'none';
-  if (S.songId && S.songId.indexOf('Beispiel - ') !== 0 && S.notes.length) { $('busyh').textContent = 'Dein Stück ist bereit'; setTimeout(function () { bkResult(msg); }, document.body.classList.contains('rm') ? 0 : 450); return; }
+  /* Karte nur bei eigenen Importen und selbst angestoßener Neu-Analyse; nicht beim Beispiel, nicht bei der automatischen Neu-Erkennung alter Stücke
+     (wer nur üben will, soll nicht aufgehalten werden). Automatische Testläufe (navigator.webdriver) überspringen sie, außer kt:test:bkcard ist 1. */
+  var auto = BK.auto, tst = false; BK.auto = false; try { tst = navigator.webdriver && localStorage.getItem('kt:test:bkcard') !== '1'; } catch (e) {}
+  if (!auto && !tst && S.songId && S.songId.indexOf('Beispiel - ') !== 0 && S.notes.length) { $('busyh').textContent = 'Dein Stück ist bereit'; setTimeout(function () { bkResult(msg); }, document.body.classList.contains('rm') ? 0 : 450); return; }
   setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
 }
 /* 12.12. (Import härten): Fehler in Klartext. Vorher stand „schick mir den Text unten“, englische Technik und die Version da.
@@ -4718,7 +4723,7 @@ $('busyretry').onclick = function () {
 $('busyclose').onclick = busyLeave;
 $('busyother').onclick = function () { busyLeave(); setTimeout(function () { $('file2').click(); }, 50); };
 $('busycancel').onclick = function () {
-  BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
+  BK.auto = false; BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
   busy(false); impMarkOff(); BK.later = null; S.raw = null; S.scan = null; S.preset = null;
   /* Stück hatte schon Noten (z. B. „Neu analysieren“): im Stück bleiben, alte Noten wieder laden */
   if (songHasNotes() && loadSong()) { finishNotes(false); toast('Neu analysieren abgebrochen, die bisherigen Noten bleiben'); return; }

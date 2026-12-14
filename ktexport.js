@@ -41,7 +41,8 @@ function refresh() {
   $('xgo').disabled = !has || X.busy;
   $('xgo').textContent = (blocked || !ok) ? 'Privat aufnehmen' : 'Aufnahme starten';
   var tip = (X.fmt === 'land' && window.innerHeight > window.innerWidth) ? 'Für Querformat das Handy quer halten, sonst wird das Bild unscharf. ' : '';
-  $('xinfo').textContent = tip + (isMobile() ? 'Bildschirm anlassen und die App während der Aufnahme nicht verlassen. ' : '') + 'Während der Aufnahme füllt die Ansicht den Bildschirm. ' + (isMobile() ? '' : 'Am PC im Vollbild (F11) wird das Bild am schärfsten. ') + 'Der Ton wird neu aus den Noten gespielt, der Originalton ist stumm.';
+  /* 14.12.: kürzer, der Satz zum Ton stand fast gleich auch im Haken-Text */
+  $('xinfo').textContent = tip + (isMobile() ? 'Bildschirm anlassen, App nicht verlassen. ' : 'Im Vollbild (F11) wird es am schärfsten. ') + 'Die Aufnahme spielt das Stück einmal ganz durch.';
 }
 function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); preview(); }
 function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }
@@ -56,7 +57,9 @@ function preview() {
     if (K.post) K.post(null);
     try { compose(g, W, H, k, land); } catch (e) {}
   };
-  if (K.post) { K.post(paint); K.dirty(); setTimeout(function () { if (K.post) K.post(null); }, 1500); } else paint();
+  /* Sicherung, falls kein Bild kommt: nur die eigene Vorschau abmelden, nie den Zeichenaufruf einer inzwischen gestarteten Aufnahme */
+  clearTimeout(X.pvT);
+  if (K.post) { K.post(paint); K.dirty(); X.pvT = setTimeout(function () { if (K.post && !X.busy) K.post(null); }, 1500); } else paint();
 }
 /* Bild eines Videobilds zusammensetzen (für Vorschau und Aufnahme gleich): Hintergrund, Bühne mit allen Ebenen, Titel, Namensnennung */
 function compose(g, W, H, k, land) {
@@ -102,10 +105,14 @@ function ensureAudio(prog) {
 }
 
 function start() {
+  clearTimeout(X.pvT);
   var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; });
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
+  /* 14.12.: Zurück oder Abbrechen schon beim Laden des Klavierklangs: es ist noch nichts aufgenommen, also einfach sauber beenden */
+  var loadStop = false; X.stop = function () { loadStop = true; };
   ensureAudio(function (f) { $('xprog').textContent = 'Klavierklang wird geladen … ' + Math.round(f * 100) + ' %'; }).then(function () {
+    if (loadStop) { X.stop = null; X.busy = false; refresh(); $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; return; }
     var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
     var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, oldFocus = S.focus, oldMuted = v.muted;
     K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
@@ -160,13 +167,16 @@ function start() {
     }
     function finish() {
       doneFlag = true; clearInterval(tick); v.pause();
-      setTimeout(function () { rec.stop(); }, 900);
+      setTimeout(function () { if (rec.state !== 'inactive') rec.stop(); else rec.onstop(); }, 900);   /* vor dem Start der Aufnahme beendet: nichts zu stoppen */
     }
     rec.onstop = function () {
-      cancelAnimationFrame(raf); if (K.post) K.post(null); if (K.stagePr) K.stagePr(0); $('xstop').style.display = 'none';
+      cancelAnimationFrame(raf); X.stop = null; if (K.post) K.post(null); if (K.stagePr) K.stagePr(0); $('xstop').style.display = 'none';
+      if (!chunks.length) X.cancel = true;   /* noch nichts aufgenommen: wie Abbrechen, statt ein leeres Video anzubieten */
       if (X.cancel) {
         chunks = []; recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; X.cancel = false; K.seekDisp(tS); K.dirty();
-        $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; $('xprog').classList.remove('err'); openSheet(); return;
+        $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; $('xprog').classList.remove('err'); openSheet();
+        if (X.blob) { $('xprev').style.display = 'block'; $('xres').style.display = 'flex'; }   /* eine frühere Aufnahme bleibt speicherbar */
+        return;
       }
       var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
       recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
@@ -178,18 +188,19 @@ function start() {
     $('xprev').style.display = 'none'; $('xres').style.display = 'none';
     $('xstop').style.display = 'flex'; $('xtime').textContent = 'Aufnahme startet …';
     /* 14.12. (Masterprompt Export: „Abbruch prüfen“): „Fertig“ beendet und behält, was aufgenommen ist; „Abbrechen“ verwirft die Aufnahme. */
-    X.cancel = false; X.stop = function (discard) { if (discard) X.cancel = true; stopReq = true; };
+    X.cancel = false; X.stop = function (discard) { if (discard) X.cancel = true; stopReq = true; if (!tick && !doneFlag) finish(); };   /* vor dem Start des Videos sofort beenden */
     $('xend').onclick = function () { X.stop(false); }; $('xcancel').onclick = function () { X.stop(true); };
     /* gezeichnet wird direkt nach jedem Bild der App: nur dann ist das Bild der 3D-Bühne noch lesbar (ohne Kopie im Grafikspeicher, die das Spiel bremsen würde) */
     var loop = function () { raf = requestAnimationFrame(loop); draw(); };   /* nur ältere App ohne diesen Aufruf */
-    setTimeout(function () { if (K.post) { K.post(draw); K.dirty(); } else loop(); rec.start(1000); }, 500);
+    setTimeout(function () { if (doneFlag) return; if (K.post) { K.post(draw); K.dirty(); } else loop(); rec.start(1000); }, 500);
     setTimeout(function () {
+      if (doneFlag) return;
       var p = v.play(); if (p && p.catch) p.catch(function () {});
       var go = function () { v.removeEventListener('playing', go); base = X.actx.currentTime - (K.T() - tS); tick = setInterval(schedule, 120); };
       v.addEventListener('playing', go);
     }, 1300);
   }).catch(function (e) {
-    if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
+    X.stop = null; if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
     /* 14.12.: Fehler mit nächster Aktion statt nur Technik */
     var m = String(e && e.message || e || ''), net = /fetch|network|laden|load/i.test(m);
     $('xprog').classList.add('err');
