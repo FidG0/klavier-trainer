@@ -241,7 +241,7 @@ function openFileGo(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
-  S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
+  S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
@@ -260,7 +260,10 @@ function openFileGo(f) {
    Ton 2 und Video 2: Erkennung beim Import (PR 26). Video 3: Hände im Video unter farbigem Licht, Rauch, breite Blöcke, Akkordbilder.
    Ältere Stücke (ohne Marke oder mit kleinerer Zahl) bekommen beim Öffnen einmal den Hinweis „Neu analysieren“: Marvin hatte Old Doll mit der
    alten Erkennung importiert, und die Bibliothek hätte die alten Töne und Hände für immer behalten. */
-var ERK_VER = { v: 3, t: 2 };
+/* 13.12. (Old Doll 2, Video 4 / Ton 3): Auslesen auch, wenn das Handy das Video nicht abspielt (Bild für Bild), Erkennungsbericht. Marvin hatte
+   den Hinweis „Neu analysieren“ übersehen (verschwand nach Sekunden) und sah weiter die alten Noten: ältere Stücke werden jetzt beim Öffnen
+   einmal von selbst neu erkannt; „Abbrechen“ behält die alten Noten. */
+var ERK_VER = { v: 4, t: 3 };
 function erkAlt() {
   if (S.demo || S.presetRev || !S.notes.length) return false;
   var m = /^([vt])(\d+)$/.exec(S.erk || '');
@@ -270,7 +273,8 @@ function erkHinweis() {
   if (!erkAlt() || !S.file) return false;
   var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t;
   try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
-  toast('Die Erkennung ist besser geworden. Dieses Stück neu erkennen?', 'Neu analysieren', reanalyzeNow);
+  var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
+  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') reanalyzeNow(); }, 1200);
   return true;
 }
 function reanalyzeNow() { if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
@@ -280,7 +284,7 @@ var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
   });
   try { localStorage.setItem(S.key, js); }
   catch (e) {
@@ -310,7 +314,7 @@ function loadSong() {
     /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
-    S.presetRev = d.pr || null; S.erk = d.ev || null;
+    S.presetRev = d.pr || null; S.erk = d.ev || null; S.diag = d.dg || null;
     S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; });
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
@@ -381,6 +385,7 @@ function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, f
 function analyze() {
   var f = S.file; if (!f) return;
   S.vidHands = null; S.vidHandsOk = false;
+  S.diag = { app: VERSION, ev: null, weg: null, t0: Date.now(), geraet: diagGeraet() };
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
   bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02);
   /* Merkzeichen: stürzt die Seite beim Import ab, startet die App danach nicht denselben Import automatisch neu */
@@ -398,6 +403,7 @@ function analyze() {
       /* Falling-Notes-Video? Dann Noten direkt aus den Bildern lesen */
       return scanVideo(buf).then(function (r) {
         if (r && r.notes.length >= 30) { S.scan = r; return null; }
+        if (r && S.diag && !S.diag.grund) S.diag.grund = r.why === 'keine Bewegung' || !r.notes.length ? 'Tastatur gefunden, aber keine fallenden Noten (gefilmtes Klavier)' : 'nur ' + r.notes.length + ' fallende Noten gelesen';
         /* 13.12.: kein Falling-Notes-Video, aber Tastatur erkannt (gefilmtes Klavier, Tutorial): Töne kommen aus der Tonerkennung,
            die Hände aus dem Video (buildFromRaw) */
         S.vidHands = r && r.ex || null;
@@ -433,12 +439,14 @@ function analyze() {
     if (!res && S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
       S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v;
+      diagEnd('video', sc.hands === 'video' ? 'aus dem Video' : sc.hands === 'color' ? 'nach Farbe' : 'nach Logik');
       finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : ''));
       return 'done';
     }
     if (!res && S.preset) {
       var p = S.preset; S.preset = null; S.raw = null; S.erk = null; S.backend = p.src === 'eigen' ? 'liste' : 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
       S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
+      diagEnd('liste', 'aus der Liste');
       finishNotes(true); saveSong(); busyDone();
       toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
     }
@@ -449,8 +457,9 @@ function analyze() {
     if (r === 'done') return;
     alive();
     buildFromRaw();
+    diagEnd('ton', S.vidHandsOk ? 'aus dem Video' : 'nach Logik'); saveSong();
     if (!S.notes.length) { busyFail(impErr('keineToene', 'keine Töne über der Schwelle')); }
-    else busyDone(S.notes.length + (S.notes.length === 1 ? ' Ton erkannt' : ' Töne erkannt') + (S.vidHandsOk ? ', Hände aus dem Video' : '') + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
+    else busyDone(S.notes.length + (S.notes.length === 1 ? ' Ton' : ' Töne') + (isVideoFile(S.file) ? ' aus dem Ton erkannt' : ' erkannt') + (S.vidHandsOk ? ', Hände aus dem Video' : '') + (isVideoFile(S.file) && !S.vidHands && S.diag && S.diag.grund ? '. Video nicht gelesen: ' + S.diag.grund : '') + (window.innerHeight > window.innerWidth ? '. Tipp: Quer halten für größere Tasten' : ''));
   }).catch(function (err) {
     pcm = null;
     if (err && err.cancel) return;
@@ -465,6 +474,29 @@ function prettyName(n) {
   n = String(n || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/^[0-9a-f]{6,}[-_ ]+/i, '').replace(/_+/g, ' ').replace(/\s+-\s+|\s*-\s*-\s*/g, ' – ').replace(/\s{2,}/g, ' ').trim();
   return n || 'Klavierstück';
 }
+/* 13.12. (Old Doll 2): Erkennungsbericht je Stück. Marvin sah am Handy falsche Noten, im Container lief alles richtig; ohne Bericht war nicht
+   zu sehen, welcher Weg am Handy lief. Steht in den Einstellungen unter „Neu analysieren“ und ist kopierbar. */
+function diagGeraet() {
+  var u = navigator.userAgent || '', m = /Android [\d.]+/.exec(u), c = /Chrome\/(\d+)/.exec(u);
+  return (m ? m[0] : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : 'anderes') + (/; wv\)/.test(u) || /KlavierTrainerApp/.test(u) ? ' App' : '') + (c ? ' Chrome ' + c[1] : '') + ', ' + screen.width + 'x' + screen.height + '@' + (Math.round((window.devicePixelRatio || 1) * 100) / 100);
+}
+function diagEnd(weg, haende) {
+  var D = S.diag; if (!D) return;
+  D.weg = weg; D.ev = S.erk; D.toene = S.notes.length; D.haende = haende; D.dauer = Math.round((Date.now() - (D.t0 || Date.now())) / 1000);
+  var hL = 0, hR = 0; S.notes.forEach(function (n) { if (n.h === 'L') hL++; else if (n.h === 'R') hR++; }); D.lr = hL + '/' + hR;
+  delete D.t0;
+}
+var WEG_TXT = { video: 'aus den Video-Blöcken', ton: 'aus dem Ton (KI)', liste: 'aus der geprüften Liste' };
+function diagKurz(D) {
+  if (!D || !D.weg) return '';
+  return 'Erkannt ' + (WEG_TXT[D.weg] || D.weg) + ': ' + D.toene + ' Töne, Hände ' + (D.haende || '?') + (D.weg === 'video' && D.bps ? ', ' + D.bps + ' Bilder je Videosekunde' : '') + (D.grund ? '. Video nicht gelesen: ' + D.grund : '');
+}
+function diagText(D) {
+  if (!D) return 'Kein Bericht: Dieses Stück wurde mit einer älteren Fassung erkannt. Einmal „Neu analysieren“ tippen.';
+  var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
+  var o = []; for (var k in D) if (D[k] != null && D[k] !== '') o.push((L[k] || k) + ': ' + (k === 'weg' ? WEG_TXT[D[k]] || D[k] : Array.isArray(D[k]) ? D[k].join(' bis ') : D[k]));
+  return 'Klavier Trainer ' + VERSION + ', Erkennungsbericht „' + (($('fname') && $('fname').textContent) || '') + '“\n' + o.join('\n');
+}
 function isVideoFile(f) { return !!f && (/^video\//.test(f.type || '') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || '')); }
 function scanVideo(buf) {
   return new Promise(function (resolve) {
@@ -473,22 +505,25 @@ function scanVideo(buf) {
     vid.muted = true; vid.defaultMuted = true; vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.setAttribute('muted', ''); vid.preload = 'auto';
     holder.innerHTML = ''; holder.appendChild(vid); holder.style.display = 'block';
     var cv = document.createElement('canvas'), ctx = null, W = 640, H = 360;
+    var D = S.diag || {};   /* 13.12. (Old Doll 2): Diagnose, damit das Handy selbst meldet, was beim Auslesen passiert ist */
     function cleanup() { clearInterval(timer); try { vid.pause(); } catch (e) {} vid.removeAttribute('src'); try { vid.load(); } catch (e) {} holder.style.display = 'none'; holder.innerHTML = ''; URL.revokeObjectURL(url); }
-    function fail() { if (done) return; done = true; cleanup(); resolve(null); }
+    function fail(why) { if (done) return; done = true; if (why && !D.grund) D.grund = why; cleanup(); resolve(null); }
     window.__ktScanFail = fail;
     function grab() { ctx.drawImage(vid, 0, 0, W, H); return ctx.getImageData(0, 0, W, H); }
     function seekTo(t) {
       return new Promise(function (res) {
         var ok = false, to = setTimeout(function () { if (!ok) { ok = true; res(false); } }, 4000);
-        vid.onseeked = function () { vid.onseeked = null; if (ok) return; ok = true; clearTimeout(to); setTimeout(function () { res(true); }, 30); };
+        /* 13.12. (Old Doll 2): nach dem Springen auf das neue Bild warten (Bildmeldung), sonst zeichnen manche Handys noch das alte */
+        vid.onseeked = function () { vid.onseeked = null; if (ok) return; ok = true; clearTimeout(to); var fin = false, go = function () { if (!fin) { fin = true; res(true); } }; if (vid.requestVideoFrameCallback && !vid.__noRvfcSeek) { vid.requestVideoFrameCallback(function () { go(); }); setTimeout(go, 120); } else setTimeout(go, 30); };
         vid.currentTime = t;
       });
     }
-    vid.onerror = fail;
+    vid.onerror = function () { fail('Video lässt sich nicht abspielen (Fehler ' + ((vid.error && vid.error.code) || '?') + ')'); };
     vid.onloadedmetadata = function () {
       var vw = vid.videoWidth, vh = vid.videoHeight, dur = vid.duration;
-      if (!vw || !vh || !(dur > 5)) { fail(); return; }
-      H = Math.round(W * vh / vw); if (H < 200 || H > 1200) { fail(); return; }
+      D.vw = vw; D.vh = vh; D.dur = Math.round(dur * 10) / 10;
+      if (!vw || !vh || !(dur > 5)) { fail('Video ohne Bild oder kürzer als 5 s'); return; }
+      H = Math.round(W * vh / vw); if (H < 200 || H > 1200) { fail('Seitenverhältnis ' + vw + 'x' + vh + ' nicht lesbar'); return; }
       cv.width = W; cv.height = H; ctx = cv.getContext('2d', { willReadFrequently: true });
       busy(true, 'Video wird ausgelesen', 'Tastatur wird gesucht …', 0.1);
       var frames = [], i = 0;
@@ -499,10 +534,16 @@ function scanVideo(buf) {
       })();
       function calib() {
         if (done) return;
-        if (frames.length < 6) { fail(); return; }
+        D.kalBilder = frames.length;
+        if (frames.length < 6) { fail('Springen im Video klappt nicht (' + frames.length + ' von 12 Bildern)'); return; }
+        /* leere Bilder: der Decoder liefert der Leinwand nichts (z. B. Hardware-Video auf manchen Handys) */
+        var dark = frames.filter(function (f) { var d = f.data, m = 0; for (var q = 0; q < d.length; q += 4 * 97) m = Math.max(m, d[q], d[q + 1], d[q + 2]); return m < 12; }).length;
+        D.leer = dark;
+        if (dark > frames.length / 2) { fail('Bilder kommen leer aus dem Video (' + dark + ' von ' + frames.length + ')'); return; }
         var cal = window.KTVideo.calibrate(frames);
         frames = null;
-        if (!cal.ok) { fail(); return; }
+        D.tastatur = cal.ok ? (cal.keys ? cal.keys.length : 1) + ' Tasten' : 'nicht gefunden';
+        if (!cal.ok) { fail('Tastatur im Bild: ' + (cal.why || 'nicht gefunden')); return; }
         window.__scanT = [];
         var ex = window.__ex = new window.KTVideo.Extractor(cal), lastT = -1, lastProg = Date.now(), t0 = Date.now();
         busy(true, null, 'Fallende Noten werden gelesen …', 0.14);
@@ -517,6 +558,8 @@ function scanVideo(buf) {
           var r = ex.finish();
           cleanup();
           r.ex = ex;
+          var T = (window.__scanT || []);
+          D.bilder = ex.frames; D.bps = dur ? Math.round(10 * T.length / dur) / 10 : 0; D.lesen = Math.round((Date.now() - t0) / 100) / 10; D.toeneVideo = r.notes.length; D.hand = ex.handMode || null;
           if (!r.notes.length) { resolve(r); return; }
           busy(true, null, 'Abgleich mit der Tonspur …', 0.94);
           setTimeout(function () {
@@ -527,7 +570,7 @@ function scanVideo(buf) {
               var pc = window.KTVideo.pitchCheck(r.notes, x, sr, { full: r.cal && r.cal.full });
               if (pc.shift) r.notes.forEach(function (n) { n.p += pc.shift; });
               r.notes = r.notes.filter(function (n) { return n.p >= 21 && n.p <= 108 && n.e > n.s; });
-              r.align = al; r.shift = pc.shift;
+              r.align = al; r.shift = pc.shift; D.oktave = pc.shift || 0; D.abgleich = al && al.conf != null ? Math.round(al.conf * 10) / 10 : null;
             } catch (e) { /* ohne Tonspur-Abgleich weiter */ }
             r.hands = ex.handMode;
             resolve(r);
@@ -535,23 +578,31 @@ function scanVideo(buf) {
         }
         /* Lücken (Ruckler beim schnellen Abspielen) gezielt nachholen */
         var gapping = false;
-        function fillGaps() {
+        /* 13.12. (Old Doll 2): Lücken bis zu 5 Bildern je Videosekunde nachlesen (vorher bei mehr als 400 Lücken gar nicht).
+           Spielt das Video gar nicht oder liefert kaum Bilder (Handy), wird das ganze Video Bild für Bild per Springen gelesen. */
+        function fillGaps(all) {
           if (done || gapping) return; gapping = true;   /* nur ein Nachlesen gleichzeitig */
           var T = (window.__scanT || []).slice().sort(function (p, q) { return p - q; }), want = [], prev = 0;
-          T.concat([dur]).forEach(function (t) { if (t - prev > 0.34) for (var q = prev + 0.2; q < t - 0.1; q += 0.2) want.push(q); prev = t; });
-          if (!want.length || want.length > 400) { finish(); return; }
-          vid.pause(); var k = 0;
-          busy(true, null, 'Lücken werden nachgelesen …', 0.9);
+          if (all) { D.weise = 'springen'; delete D.tempo; for (var q0 = 0.05; q0 < dur - 0.05; q0 += 0.125) want.push(q0); }
+          else T.concat([dur]).forEach(function (t) { if (t - prev > 0.34) for (var q = prev + 0.2; q < t - 0.1; q += 0.2) want.push(q); prev = t; });
+          D.nachlesen = want.length;
+          if (!want.length || (!all && want.length > dur * 5 + 50)) { finish(); return; }
+          vid.pause(); var k = 0, ts0 = Date.now();
+          busy(true, null, all ? 'Video wird Bild für Bild gelesen …' : 'Lücken werden nachgelesen …', all ? 0.14 : 0.9);
           (function nx() {
             if (done) return;
             if (k >= want.length) { finish(); return; }
-            seekTo(want[k]).then(function (ok) { if (done) return; if (ok) { ex.add(vid.currentTime, grab()); } k++; nx(); });
+            if (k % 10 === 0) { var pp = k / want.length, lf = pp > 0.05 ? Math.round((Date.now() - ts0) / 1000 * (1 - pp) / pp) : null; busy(true, null, (all ? 'Video wird Bild für Bild gelesen: ' : 'Lücken werden nachgelesen: ') + Math.round(pp * 100) + '%' + (lf != null && lf > 3 ? ' (noch etwa ' + lf + ' s)' : ''), all ? 0.14 + 0.78 * pp : 0.9 + 0.04 * pp); }
+            seekTo(want[k]).then(function (ok) { if (done) return; if (ok) { var tt = vid.currentTime; ex.add(tt, grab()); (window.__scanT = window.__scanT || []).push(tt); } k++; nx(); });
           })();
         }
         vid.onended = function () { if (!gapping) fillGaps(); };
         seekTo(0).then(function () {
-          vid.playbackRate = 4;
-          var pr = vid.play(); if (pr && pr.catch) pr.catch(function () { fail(); });
+          if (window.__ktSeekScan) { fillGaps(true); return; }   /* nur für Tests: Springen-Weg erzwingen */
+          vid.playbackRate = 4; D.weise = vid.requestVideoFrameCallback ? 'abspielen' : 'abspielen ohne Bildmeldung'; D.tempo = [4, 4];
+          var pr = vid.play(); if (pr && pr.catch) pr.catch(function (e) { D.abspielen = String((e && e.name) || e).slice(0, 40); if (!done && !gapping) fillGaps(true); });
+          /* Wachhund: kommen nach 6 s kaum Bilder, Bild für Bild weiterlesen statt still auf den Tonweg zu fallen */
+          setTimeout(function () { if (!done && !gapping && ex.frames < 6) { D.abspielen = D.abspielen || ('nur ' + ex.frames + ' Bilder in 6 s'); fillGaps(true); } }, 6000);
           if (vid.requestVideoFrameCallback) {
             var cb = function (now, meta) { onFrame(meta.mediaTime); if (!done) vid.requestVideoFrameCallback(cb); };
             vid.requestVideoFrameCallback(cb);
@@ -563,7 +614,7 @@ function scanVideo(buf) {
             if (done || gapping) return;
             /* Tempo anpassen: genug Bilder pro Videosekunde, aber so schnell wie möglich */
             var nf = ex.frames - lastFrames, dv = vid.currentTime - lastVT; lastFrames = ex.frames; lastVT = vid.currentTime;
-            if (dv > 0.2) { var fps = nf / dv; if (fps < 9 && vid.playbackRate > 1.5) vid.playbackRate = Math.max(1.5, vid.playbackRate * 0.75); else if (fps > 16 && vid.playbackRate < 8) vid.playbackRate = Math.min(8, vid.playbackRate * 1.25); }
+            if (dv > 0.2) { var fps = nf / dv; if (fps < 9 && vid.playbackRate > 1.5) vid.playbackRate = Math.max(1.5, vid.playbackRate * 0.75); else if (fps > 16 && vid.playbackRate < 8) vid.playbackRate = Math.min(8, vid.playbackRate * 1.25); D.tempo = [Math.min(D.tempo[0], vid.playbackRate), Math.max(D.tempo[1], vid.playbackRate)].map(function (x) { return Math.round(x * 10) / 10; }); }
             if (vid.paused && !vid.ended) { var p2 = vid.play(); if (p2 && p2.catch) p2.catch(function () {}); }
             if (Date.now() - lastProg > 9000) fillGaps();
           }, 1000);
@@ -3210,7 +3261,7 @@ function applySettingsUI() {
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
   $('vidbtn').classList.toggle('on', !!S.set.video); setTimeout(function () { renderTimelineLayer(); dirty(); }, 60);
   $('ver').textContent = 'v' + VERSION; $('tPerf').classList.toggle('on', PERF.hud); $('t3d').classList.toggle('on', !!S.set.stage3d); $('t3dh').classList.toggle('on', S.set.hand3d !== false); $('tcb').classList.toggle('on', !!S.set.cb); $('sFxq').value = String(S.set.fxq || 0); syncThemeUI();
-  $('bkinfo').textContent = S.backend ? 'Letzter Rechenweg: ' + (BACKEND_TXT[S.backend] || S.backend) : 'Rechnet die KI-Erkennung nochmal durch';
+  $('bkinfo').textContent = S.diag && S.diag.weg ? diagKurz(S.diag) : S.notes.length && !S.demo ? 'Erkannt mit einer alten Fassung, ohne Bericht. Neu analysieren holt die beste Erkennung.' : S.backend ? 'Letzter Rechenweg: ' + (BACKEND_TXT[S.backend] || S.backend) : 'Rechnet die KI-Erkennung nochmal durch';
 }
 function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set[key]; saveSettings(); applySettingsUI(); dirty(); }; }
 bindToggle('tHands', 'hands'); bindToggle('tNames', 'names'); bindToggle('tFx', 'fx'); bindToggle('tGhost', 'ghost'); bindToggle('tVideo', 'video');
@@ -3246,6 +3297,7 @@ $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
   if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
 };
+$('erkcopy').onclick = function () { $('sheet').style.display = 'none'; $('perftxt').textContent = diagText(S.diag && S.diag.weg ? S.diag : null); $('perfres').style.display = 'block'; };
 $('reanalyze').onclick = function () { $('sheet').style.display = 'none'; reanalyzeNow(); };
 $('setbtn').onclick = function () { applySettingsUI(); $('sheet').style.display = 'block'; };
 $('sheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
