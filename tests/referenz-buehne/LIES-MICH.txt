@@ -6,3 +6,16 @@ Echte Hände (14.12.2026), Bauweg
    run.py <masken> 0.75 0.85 11 b1 veredelt (Entrauschen 0,75, Tiefe 0,85, Seed 11).
 3. python3 atlas2.py <ki_ordner> <blender_ordner> ref 0.7 baut haende.webp, haende-rand.webp, haende-schein.webp, haende.json.
 Lizenzen: MakeHuman-Hand CC0, SDXL base 1.0 CreativeML Open RAIL++-M (kommerziell erlaubt), ControlNet depth SDXL ebenso.
+
+Hände aus Teilen (14.12.2026 abends, Masterprompt Referenzniveau), Bauweg
+Statt 32 fertiger Stellungen mit Überblendung: EINE Stellung, Handfläche mit Ärmel und fünf Finger als eigene Ebenen.
+Zur Laufzeit dreht ktrefh.js (KTRefH.parts) jeden Finger um seinen Grundknöchel, bis die Spitze über der Taste des Handplaners steht,
+zieht gedrückte Finger etwas ein und schiebt die Hand seitlich nach, wenn ein gedrückter Finger seine Taste sonst nicht erreicht (Oktaven).
+1. Blender auf Marvins PC: Downloads/KT-Referenz/ref2_teile.blend, Szene KT_REF2, Text kt_r2, Stellung pose_c1() (Kamera 45 Grad, Ortho 0.22).
+   Ordner r2/set1: toon.png (Umriss), skin2.png, dep.png (Tiefe für die KI), id.png (Fingerfarben ohne Kantenglättung), meta.json (Knöchel und Spitzen).
+2. Bild-KI wie oben (ComfyUI). Ausgang kt2/A_s23 (echte Haut, aus skin.png, Entrauschen 0,75, Tiefe 0,85) und kt2/B_s23 (gezeichnet, aus toon.png, 0,62, 0,9).
+3. python3 teile.py <set1> <KI-Bild> ref/teile-a A   und   python3 teile.py <set1> <KI-Bild> ref/teile-b B
+   (B bekommt zusätzlich weiche Falten an Mittel- und Endgelenk, beide bekommen dunkle Ärmel wie auf den Referenzbildern).
+Schalter S.set.hpart ('' aus, 'A', 'B'), in Einstellungen > Mehr Anzeige > Hände „Neue Hände (Probe)“. Stellschrauben zur Laufzeit: window.__kt.RSTP (hs Größe, rot Handdrehung, tipl Kuppenlicht, rim Saum, tint Bühnenlicht auf der Haut).
+Messung (Container, Für Elise und Präludium je 20 s): Abstand der gedrückten Kuppe zur klingenden Taste. Bisher Median 0,72 und 0,67 Tasten, 30 % und 36 % innerhalb einer halben Taste;
+aus Teilen Median 0,11 und 0,08 Tasten, 87 % und 99,8 % innerhalb einer halben Taste. Skripte: /mnt/project-files/referenz-niveau/messen (stat.js, vid.js).
