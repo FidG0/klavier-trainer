@@ -2206,7 +2206,7 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   html.kt-homeA body #v-home #addbig small{grid-column:2;grid-row:2;align-self:start;font:400 13px/1.25 var(--ui)!important;color:#B9AECB!important}
   html.kt-homeA body #v-home #addbig .qgo{grid-column:3;grid-row:1/3;display:grid;place-items:center;color:#D9C6F5;opacity:.9}
   /* Karte: Bild oben groß und klar wie im Referenzbild (Hände leuchten über dem Titel), Titel darunter auf ruhigem Grund. Höhe wächst mit dem Bildschirm. */
-  html.kt-homeA body #v-home .hero,html.kt-homeA body #v-home .bsp{height:clamp(232px,37vh,300px)!important;min-height:0!important}
+  html.kt-homeA body #v-home .hero,html.kt-homeA body #v-home .bsp{height:clamp(196px,34vh,300px)!important;min-height:0!important}
   html.kt-homeA body #v-home .hero .th,html.kt-homeA body #v-home .bsp-th{inset:0 0 24% 0!important;background-size:cover!important;background-position:50% 50%!important;-webkit-mask-image:linear-gradient(180deg,#000 84%,rgba(0,0,0,.6) 94%,transparent 100%)!important;mask-image:linear-gradient(180deg,#000 84%,rgba(0,0,0,.6) 94%,transparent 100%)!important}
   html.kt-homeA body #v-home .hero .th::before{opacity:0}
   html.kt-homeA body #v-home>#lib,html.kt-homeA body #v-home>#welcome{flex-shrink:0}
@@ -2214,6 +2214,84 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
   html.kt-homeA body #v-home .hero .th::after,html.kt-homeA body #v-home .bsp-th::after{background:linear-gradient(180deg,rgba(23,17,58,0) 72%,rgba(23,17,58,.3) 90%,rgba(23,17,58,.6) 100%)!important}
   html.kt-homeA body #v-home .hero .hsub{font-variant-numeric:tabular-nums}
     html:not(.kt-homeA) #addbig .qgo,html:not(.kt-homeA) #addbig .qs1,html.kt-homeA #addbig .qs0{display:none!important}
+  /* 14.12. Marvin 22:59 UTC: „A in noch schöner und ausgefüllter“. Blinde Prüfer: unter „Neues Video“ ein Drittel leer, wirkt unfertig.
+     Gefüllt nur mit echten Daten und ohne zweiten Weg zu Lieder, Üben, Fortschritt: „Deine Stücke“ als Kacheln mit eigenem Vorschaubild,
+     „Letzte 7 Tage“ als leuchtende Säulen (Minuten aus kt:days, kein zweites Tagesziel), für neue Nutzer „So holst du dir ein Video“.
+     Dazu Licht und Funken hinter der Karte und ein Rand, der wie in der Referenz glüht. */
+  html:not(.kt-homeA) #hweek,html:not(.kt-homeA) #htip{display:none!important}
+  @media (max-width:340px){html.kt-homeA body #v-home #addbig small{font-size:12px!important;white-space:nowrap}html.kt-homeA body #v-home #addbig.qt{min-height:72px!important}}   /* 320 px: Untertitel einzeilig, „Neues Video“ ohne Scrollen ganz sichtbar */
+  #hweek[hidden],#htip[hidden]{display:none!important}
+  html.kt-homeA body #v-home{position:relative;isolation:isolate}
+  html.kt-homeA body #v-home>#hweek{order:7}
+  html.kt-homeA body #v-home>#htip{order:8}
+  html.kt-homeA body #v-home #welcome h2,html.kt-homeA body #v-home #welcome>p{display:none!important}
+  html.kt-homeA body #v-home #welcome{margin:2px 0 14px!important}
+  html.kt-homeA body #v-home .qgrid{margin:0 0 16px!important}
+  html.kt-homeA body #v-home #addbig.qt{min-height:80px!important;padding:12px 16px 12px 14px!important}
+  /* Licht hinter der Karte und Funken wie im Referenzbild (nur Hintergrund, nimmt keine Berührung an) */
+  html.kt-homeA body #v-home>#lib,html.kt-homeA body #v-home>#welcome{position:relative}
+  html.kt-homeA body #v-home>#lib::before,html.kt-homeA body #v-home>#welcome::before{content:''!important;display:block!important;position:absolute!important;left:-40px!important;right:-40px!important;top:-46px!important;bottom:-56px!important;z-index:-1!important;pointer-events:none;opacity:1!important;
+    background:radial-gradient(42% 46% at 50% 52%,rgba(150,80,255,.30),rgba(150,80,255,0) 72%),radial-gradient(30% 34% at 14% 72%,rgba(255,120,50,.16),rgba(255,120,50,0) 70%),radial-gradient(30% 34% at 86% 70%,rgba(60,140,255,.18),rgba(60,140,255,0) 70%)!important;filter:none!important;transform:none!important;width:auto!important;height:auto!important}
+  html.kt-homeA body #v-home #welcome::after{display:none!important}   /* alter Rahmen war nur 236 px hoch und schnitt bei der höheren Karte quer durch den Titel */
+  html.kt-homeA body #v-home::before,html.kt-homeA body #v-home::after{content:'';position:absolute;left:-16px;right:-16px;top:0;bottom:0;z-index:-2;pointer-events:none;
+    background:radial-gradient(1.6px 1.6px at 6% 74%,#fff,transparent),radial-gradient(8px 8px at 6% 74%,rgba(255,160,220,.6),transparent),radial-gradient(1.2px 1.2px at 99% 10%,#fff,transparent),radial-gradient(2.0px 2.0px at 4% 74%,#fff,transparent),radial-gradient(6px 6px at 4% 74%,rgba(255,220,160,.6),transparent),radial-gradient(1.2px 1.2px at 82% 0%,#fff,transparent),radial-gradient(2.0px 2.0px at 6% 66%,#fff,transparent),radial-gradient(1.4px 1.4px at 98% 90%,#fff,transparent),radial-gradient(10px 10px at 98% 90%,rgba(200,150,255,.6),transparent),radial-gradient(2.0px 2.0px at 100% 89%,#fff,transparent),radial-gradient(1.6px 1.6px at 97% 19%,#fff,transparent),radial-gradient(8px 8px at 97% 19%,rgba(255,220,160,.6),transparent),radial-gradient(1.4px 1.4px at 44% 2%,#fff,transparent),radial-gradient(10px 10px at 44% 2%,rgba(255,160,220,.6),transparent),radial-gradient(1.2px 1.2px at 50% 2%,#fff,transparent),radial-gradient(10px 10px at 50% 2%,rgba(255,160,220,.6),transparent),radial-gradient(1.6px 1.6px at 94% 53%,#fff,transparent),radial-gradient(10px 10px at 94% 53%,rgba(255,220,160,.6),transparent),radial-gradient(1.6px 1.6px at 1% 81%,#fff,transparent),radial-gradient(6px 6px at 1% 81%,rgba(255,160,220,.6),transparent),radial-gradient(2.0px 2.0px at 5% 94%,#fff,transparent),radial-gradient(1.4px 1.4px at 2% 2%,#fff,transparent),radial-gradient(10px 10px at 2% 2%,rgba(200,150,255,.6),transparent),radial-gradient(1.6px 1.6px at 95% 82%,#fff,transparent),radial-gradient(8px 8px at 95% 82%,rgba(255,220,160,.6),transparent),radial-gradient(1.4px 1.4px at 98% 37%,#fff,transparent),radial-gradient(10px 10px at 98% 37%,rgba(200,150,255,.6),transparent),radial-gradient(1.4px 1.4px at 93% 84%,#fff,transparent),radial-gradient(1.2px 1.2px at 99% 40%,#fff,transparent),radial-gradient(10px 10px at 99% 40%,rgba(255,220,160,.6),transparent)}
+  html.kt-homeA body #v-home::after{opacity:0;background:radial-gradient(1.2px 1.2px at 86% 0%,#fff,transparent),radial-gradient(6px 6px at 86% 0%,rgba(140,190,255,.6),transparent),radial-gradient(1.4px 1.4px at 1% 4%,#fff,transparent),radial-gradient(1.6px 1.6px at 99% 83%,#fff,transparent),radial-gradient(8px 8px at 99% 83%,rgba(255,220,160,.6),transparent),radial-gradient(2.0px 2.0px at 0% 4%,#fff,transparent),radial-gradient(1.4px 1.4px at 44% 3%,#fff,transparent),radial-gradient(6px 6px at 44% 3%,rgba(200,150,255,.6),transparent),radial-gradient(1.6px 1.6px at 2% 14%,#fff,transparent),radial-gradient(2.0px 2.0px at 94% 86%,#fff,transparent),radial-gradient(1.6px 1.6px at 71% 2%,#fff,transparent),radial-gradient(8px 8px at 71% 2%,rgba(200,150,255,.6),transparent),radial-gradient(1.4px 1.4px at 42% 2%,#fff,transparent),radial-gradient(8px 8px at 42% 2%,rgba(255,220,160,.6),transparent),radial-gradient(2.0px 2.0px at 99% 64%,#fff,transparent),radial-gradient(2.0px 2.0px at 97% 88%,#fff,transparent),radial-gradient(6px 6px at 97% 88%,rgba(140,190,255,.6),transparent),radial-gradient(1.6px 1.6px at 77% 3%,#fff,transparent),radial-gradient(2.0px 2.0px at 95% 77%,#fff,transparent),radial-gradient(6px 6px at 95% 77%,rgba(255,160,220,.6),transparent),radial-gradient(1.2px 1.2px at 100% 60%,#fff,transparent);
+    animation:hFunk 4.8s ease-in-out infinite}
+  @keyframes hFunk{0%,100%{opacity:0}45%,60%{opacity:1}}
+  /* Karte: Rand glüht violett, links ein Hauch Glut, rechts Eis (wie die Hände im Bild) */
+  html.kt-homeA body #v-home .hero,html.kt-homeA body #v-home .bsp{box-shadow:0 0 0 1px rgba(2,0,14,.8),0 0 14px rgba(178,110,255,.55),0 0 38px rgba(130,70,250,.30),0 16px 34px rgba(2,0,14,.55),inset 0 0 14px rgba(126,78,212,.40)!important}
+  html.kt-homeA body #v-home .hero::after,html.kt-homeA body #v-home .bsp::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:4;
+    background:radial-gradient(50% 3px at 50% 0,#FBF4FF,rgba(250,242,255,0)) no-repeat,linear-gradient(180deg,rgba(255,255,255,0) 30%,rgba(255,255,255,0)),linear-gradient(90deg,#E59A6E 0%,#C59BF0 22%,#B08DEB 50%,#9AA0F5 78%,#6FA8FF 100%)!important;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  /* Deine Stücke: zwei Kacheln nebeneinander (wie die Kacheln der Referenz, aber mit eigenen Stücken), ab drei waagrecht wischen */
+  html.kt-homeA body #v-home #recent{order:6;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0 0 16px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html.kt-homeA body #v-home #recent::after{display:none!important}
+  html.kt-homeA body #v-home #recent .shead{padding:0 2px!important;margin:0 0 9px!important;align-items:center}
+  html.kt-homeA body #v-home #recent .shead h4{font:600 16px/1.2 var(--ui)!important;font-style:normal!important;color:#E9E2F2!important;letter-spacing:.1px}
+  html.kt-homeA body #v-home #recall{display:none!important}
+  html.kt-homeA body #v-home #recent .rrow{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:calc(50% - 6px)!important;gap:12px!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;padding:4px!important;margin:-4px!important}
+  html.kt-homeA body #v-home #recent .rrow::-webkit-scrollbar{display:none!important}
+  html.kt-homeA body #v-home #recent .rrow:has(>.srow:nth-child(3)){grid-auto-columns:calc(46% - 6px)!important}
+  html.kt-homeA body #v-home #recent .rrow:has(>.srow:only-child){grid-auto-columns:100%!important}
+  html.kt-homeA body #v-home #recent .rrow .srow{border:0!important;display:block!important;position:relative!important;height:86px!important;margin:0!important;padding:0!important;border-radius:16px!important;overflow:hidden!important;scroll-snap-align:start!important;background:#150F36!important;
+    box-shadow:0 0 0 1px rgba(2,0,14,.8),0 0 0 2px rgba(var(--hg,164,120,255),.34),0 0 16px rgba(var(--hg,164,120,255),.26),0 10px 22px rgba(2,0,14,.45)!important}
+  html.kt-homeA body #v-home #recent .rrow .srow::after{content:''!important;position:absolute!important;inset:0!important;border-radius:inherit!important;pointer-events:none!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 12px rgba(var(--hg,164,120,255),.28)!important}
+  html.kt-homeA body #v-home #recent .rrow .sth{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;border-radius:0!important;background-color:#120D2E!important;background-size:cover!important;background-position:50% 30%!important;box-shadow:none!important}
+  html.kt-homeA body #v-home #recent .rrow .sth::after{content:''!important;position:absolute!important;inset:0!important;background:linear-gradient(180deg,rgba(17,12,44,0) 18%,rgba(17,12,44,.55) 55%,rgba(17,12,44,.94) 100%)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx{position:absolute!important;left:11px!important;right:46px!important;bottom:10px!important}
+  html.kt-homeA body #v-home #recent .rrow .stx b{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font:600 14px/1.2 var(--ui)!important;font-style:normal!important;color:#F2ECF8!important;text-shadow:0 1px 6px rgba(6,3,20,.8)!important}
+  html.kt-homeA body #v-home #recent .rrow .stx small{font:400 11.5px/1.25 var(--ui)!important;color:#BDB2CF!important;margin-top:1px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  html.kt-homeA body #v-home #recent .rrow .sbar{height:4px!important;margin-top:6px!important;background:rgba(206,184,255,.18)!important}
+  html.kt-homeA body #v-home #recent .rrow .sbar i{background:linear-gradient(90deg,#8E2FEF,#C24CF6 60%,#F0B8F8)!important;box-shadow:0 0 8px rgba(204,92,250,.7)!important}
+  html.kt-homeA body #v-home #recent .rrow .sact{display:contents!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .fav{position:absolute!important;top:2px!important;right:2px!important;width:36px!important;height:36px!important;color:rgba(255,255,255,.85)!important;filter:drop-shadow(0 1px 4px rgba(0,0,0,.7))!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .fav svg{width:18px!important;height:18px!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .fav.on{color:#FF6B9A!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .pl{position:absolute!important;right:8px!important;bottom:8px!important;width:34px!important;height:34px!important;border-radius:50%!important;color:#fff!important;background:radial-gradient(circle at 50% 38%,#2B1A66,#211454 70%)!important;box-shadow:inset 0 0 0 1.8px #EBDDFF,0 0 8px rgba(170,110,255,.65),0 0 16px rgba(140,80,240,.35)!important}
+  html.kt-homeA body #v-home #recent .rrow .sact .pl svg{width:30px!important;height:30px!important}
+  /* Letzte 7 Tage: Säulen wie leuchtende fallende Noten, Höhe = Minuten an dem Tag (echte Werte aus kt:days) */
+  html.kt-homeA body #v-home #hweek{display:grid;grid-template-columns:auto 1fr;align-items:end;column-gap:18px;padding:14px 16px 12px;margin:0 0 16px;border-radius:16px;position:relative;
+    background:radial-gradient(60% 120% at 100% 100%,rgba(80,140,255,.12),rgba(80,140,255,0) 70%),radial-gradient(50% 120% at 0% 0%,rgba(168,84,255,.18),rgba(168,84,255,0) 70%),linear-gradient(180deg,#1C1442,#151035 60%,#120D2E);
+    box-shadow:0 0 0 1px rgba(2,0,14,.75),0 0 16px rgba(132,78,228,.20),0 10px 22px rgba(2,0,14,.42),inset 0 0 0 1.5px rgba(124,86,190,.45),inset 0 1px 0 rgba(255,255,255,.12)}
+  html.kt-homeA body #v-home #hweek .hw-t{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;min-width:96px}
+  html.kt-homeA body #v-home #hweek .hw-t span{font:600 11px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#A99DC4}
+  html.kt-homeA body #v-home #hweek .hw-t b{font:700 26px/1 var(--ui);color:#F6F0FC;margin-top:8px;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(200,140,255,.45)}
+  html.kt-homeA body #v-home #hweek .hw-t b small{font:500 14px var(--ui);color:#CFC4E2;margin-left:3px}
+  html.kt-homeA body #v-home #hweek .hw-t em{font:400 12.5px/1.25 var(--ui);font-style:normal;color:#B9AECB;margin-top:4px}
+  html.kt-homeA body #v-home #hweek .hw-d{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;height:74px;align-items:end}
+  html.kt-homeA body #v-home #hweek .hw-d>span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;font:600 10.5px/1 var(--ui);color:#8F86A8}
+  html.kt-homeA body #v-home #hweek .hw-d i{display:block;width:12px;border-radius:6px;min-height:6px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgb(var(--c)) 26%,rgba(var(--c),.75));box-shadow:0 0 8px rgba(var(--c),.8),0 0 18px rgba(var(--c),.4)}
+  html.kt-homeA body #v-home #hweek .hw-d i.z{width:6px;height:6px!important;background:rgba(206,184,255,.18);box-shadow:none}
+  html.kt-homeA body #v-home #hweek .hw-d .td{color:#F1E6FF}
+  html.kt-homeA body #v-home #hweek .hw-d .td::after{content:'';width:4px;height:4px;border-radius:50%;background:#E8B8FF;box-shadow:0 0 6px #D88CFF;margin-top:-1px}
+  /* So holst du dir ein Video: schlicht, drei Schritte mit leuchtendem Symbol (nur solange es kein eigenes Video gibt) */
+  html.kt-homeA body #v-home #htip{margin:0 0 16px;padding:12px 12px 13px;border-radius:16px;background:linear-gradient(180deg,rgba(40,26,86,.55),rgba(22,15,52,.55));box-shadow:inset 0 0 0 1px rgba(124,86,190,.38),inset 0 1px 0 rgba(255,255,255,.08)}
+  html.kt-homeA body #v-home #htip .ht-h{margin:0 2px 9px;font:600 14.5px/1.2 var(--ui);color:#E9E2F2}
+  html.kt-homeA body #v-home #htip ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;counter-reset:ht}
+  html.kt-homeA body #v-home #htip li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:400 11.5px/1.28 var(--ui);color:#C2B8D6;position:relative}
+  html.kt-homeA body #v-home #htip li>span{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#F2E8FF;background:radial-gradient(circle at 50% 30%,rgba(190,130,255,.35),rgba(120,60,230,.12));box-shadow:inset 0 0 0 1px rgba(196,150,255,.45),0 0 12px rgba(150,90,250,.3)}
+  html.kt-homeA body #v-home #htip li>span svg{width:22px;height:22px;filter:drop-shadow(0 0 5px rgba(196,140,255,.85))}
+  html.kt-homeA body #v-home #htip li+li::before{content:'';position:absolute;left:-12px;top:16px;width:8px;height:8px;border-top:1.6px solid rgba(196,150,255,.6);border-right:1.6px solid rgba(196,150,255,.6);transform:rotate(45deg)}
   </style>
   <section class="hview" id="v-home">
     <div id="hhead">
@@ -2241,6 +2319,8 @@ html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!impo
       <button class="qt" id="qprac"><span class="qi" data-i="target"></span><b>Üben</b><small>Lernweg</small></button>
     </div>
     <div id="recent"></div>
+    <div id="hweek" role="img" hidden></div>
+    <div id="htip" hidden><p class="ht-h">So holst du dir ein Video</p><ol><li><span data-i="video"></span>Klavier-Video aus der Galerie wählen</li><li><span data-i="sparkle"></span>Die App liest Noten und Hände</li><li><span data-i="hands2"></span>Teil für Teil üben, im eigenen Tempo</li></ol></div>
     <p class="hint">Am besten klappen Videos mit fallenden Noten.</p>
   </section>
 
