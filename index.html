@@ -1776,6 +1776,78 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 .onb-p[data-p="1"] .onb-txt p{margin-top:12px!important;font-size:18.5px!important;max-width:31ch!important}   /* Paket D 12.12. (Prüfer: Abstand Überschrift zu Fließtext auf Seite 3 nur 18 pt, Fließtext zu groß und zu nah an den Punkten) */
 .onb-scene.onb-map>canvas.onb-fx{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 8%,#000 80%,transparent)}   /* Paket D (Prüfer: Lichtpunkt an der Unterkante der Szene hart halbiert) */
 .onb-map .tag{background:rgba(28,14,58,.78)!important;border:1px solid rgba(186,146,255,.6)!important;box-shadow:0 0 12px rgba(140,80,255,.35),inset 0 1px 0 rgba(255,255,255,.12)!important}   /* Paket D (Prüfer: Schilder waren graue Standard-Pillen) */
+/* 14.12. (Masterprompt Einführung: alle vier Seiten auf kleinen Displays, Knöpfe erreichbar). Gemessen vorher bei 320x568: Karte 1 auf Seite 2 bei y -13 unter der Kopfzeile,
+   auf Seite 4 „Fortgeschritten“ 62 px hinter „Jetzt starten“, Überschrift auf Seite 1 und 3 über den Händen. Ab 741 px Höhe (S24 Ultra 384x782) ändert sich nichts. */
+#onb .onb-map .tag{white-space:nowrap;line-height:1.2}   /* Lage setzt onbAnn() in Pixeln am Bildinhalt */
+#onb #onblater{min-height:44px;margin:-2px auto -4px!important;padding:0 18px}   /* 14.12.: „Erst umschauen“ war nur 36 px hoch antippbar, Lage bleibt gleich */
+@media (orientation:portrait) and (max-width:380px){
+  #onb .onb-p[data-p="2"] .onb-list{padding:0 18px!important}   /* schmale Handys: Karten breiter, Text bricht nicht mehr in 3 bis 4 Zeilen */
+  #onb .onb-list .ol{gap:10px!important;padding-left:12px!important;padding-right:12px!important}
+  #onb .onb-list .ol>span{width:62px!important}
+  #onb .onb-list .ol>span svg{width:52px!important;height:46px!important}
+  #onb .onb-list .ol>span[data-i="hands2"] svg{width:64px!important;height:37px!important}
+  #onb .onb-list .ol>span[data-i="gauge"] svg{width:56px!important;height:52px!important}
+}
+@media (orientation:portrait) and (max-height:700px){
+  #onb .onb-bot{padding-top:10px!important;gap:12px!important;padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+  #onb .onb-bot:has(#onbgo:not([hidden])){gap:6px!important;padding-top:4px!important}
+  #onb .onb-btns .key,#onb .onb-btns .ghost{min-height:46px!important}
+  #onb .onb-go{min-height:52px!important;font-size:21px!important}
+  /* Seite 1: Bild nicht vergrößern, Text kleiner und tiefer, damit die Überschrift unter den Händen steht */
+  #onb .onb-p[data-p="0"] .onb-scene.has-art>img{transform:none!important}
+  #onb .onb-p[data-p="0"] .onb-txt{margin-bottom:4px!important}
+  #onb .onb-p[data-p="0"] .onb-txt h2{font-size:clamp(30px,9.6vw,36px)!important;margin-bottom:8px!important}
+  #onb .onb-p[data-p="0"] .onb-txt p{transform:none}
+  #onb .onb-p[data-p="0"] .onb-txt p,#onb .onb-p[data-p="1"] .onb-txt p{font-size:clamp(15px,4.7vw,17px)!important;line-height:1.36}
+  /* Seite 3 */
+  #onb .onb-p[data-p="1"] .onb-txt h2{font-size:clamp(28px,9vw,34px)!important}
+  #onb .onb-p[data-p="1"] .onb-txt p{margin-top:6px!important}
+  /* Seite 2: Liste beginnt unter der Kopfzeile und endet vor den Knöpfen */
+  #onb .onb-p[data-p="2"]{justify-content:safe center!important;padding-top:calc(74px + env(safe-area-inset-top))!important;padding-bottom:6px!important}
+  #onb .onb-p[data-p="2"] .onb-list{margin:0 auto!important;gap:10px!important}
+  #onb .onb-list .ol{min-height:0!important;padding-top:9px!important;padding-bottom:9px!important}
+  #onb .onb-list .ol>span{height:52px!important}
+  /* Seite 4: alle drei Stufen sichtbar und mindestens 44 px hoch */
+  #onb .onb-p[data-p="3"] .onb-badge{margin-top:calc(clamp(76px,13.4vh,96px) + env(safe-area-inset-top))!important;width:clamp(58px,11vh,72px)!important;height:clamp(58px,11vh,72px)!important;margin-bottom:2px!important}
+  #onb .onb-badge svg.tick{width:clamp(32px,6vh,40px)!important;height:clamp(32px,6vh,40px)!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:clamp(24px,8vw,29px)!important;margin:clamp(10px,calc(4.4vh - 13px),18px) 0 4px!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:clamp(14px,4.4vw,16px)!important;line-height:1.35}
+  #onb .onb-p[data-p="3"] .lvl{margin-top:clamp(8px,2.2vh,16px)!important;gap:clamp(8px,1.6vh,10px)!important}
+  #onb .onb-p[data-p="3"] .lvl button{min-height:clamp(48px,calc(9.7vh - 5px),60px)!important;padding-top:6px!important;padding-bottom:6px!important}
+  #onb .lvl b{font-size:17px!important}#onb .lvl small{font-size:13.5px!important}
+}
+/* 14.12.: Querformat auf dem Handy (vorher bei 782x384: Text über dem Bild, Karten unter der Kopfzeile, Stufen hinter „Jetzt starten“).
+   Seite 1 und 3: Bild links, Text rechts. Seite 2: Karten zwei mal zwei. Seite 4: Stufen nebeneinander (Regel 13.12. unten bleibt), alles kompakter. */
+@media (orientation:landscape) and (max-height:520px){
+  #onb .onb-bot{padding-top:6px!important;gap:6px!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
+  #onb .onb-bot::before{display:none}
+  #onb .onb-btns .key,#onb .onb-btns .ghost{min-height:44px!important}
+  #onb .onb-go{min-height:48px!important;font-size:19px!important}
+  #onb .onb-p[data-p="0"],#onb .onb-p[data-p="1"]{justify-content:center!important;padding:calc(56px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 4px 50%!important}
+  #onb .onb-p[data-p="0"] .onb-scene,#onb .onb-p[data-p="1"] .onb-scene{top:0!important;left:0!important;right:auto!important;width:50%!important;height:100%!important;aspect-ratio:auto!important;max-height:none!important}
+  #onb .onb-p[data-p="0"] .onb-scene.has-art>img{transform:none!important;object-position:50% 42%!important}
+  #onb .onb-p[data-p="0"] .onb-scene{-webkit-mask-image:linear-gradient(90deg,#000 76%,transparent),linear-gradient(180deg,#000 72%,transparent)!important;mask-image:linear-gradient(90deg,#000 76%,transparent),linear-gradient(180deg,#000 72%,transparent)!important;-webkit-mask-composite:source-in;mask-composite:intersect}
+  #onb .onb-p[data-p="1"] .onb-scene{top:calc(44px + env(safe-area-inset-top))!important;height:calc(100% - 44px - env(safe-area-inset-top))!important}
+  #onb .onb-scene.onb-map>img{object-fit:cover!important;object-position:50% 25%!important}
+  #onb .onb-scene.onb-map>img,#onb .onb-scene.onb-map>svg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 80%,transparent),linear-gradient(180deg,transparent,#000 10%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 80%,transparent),linear-gradient(180deg,transparent,#000 10%,#000 86%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+  #onb .onb-p[data-p="0"] .onb-txt,#onb .onb-p[data-p="1"] .onb-txt{margin:0!important;padding:0 8px!important}
+  #onb .onb-p[data-p="0"] .onb-txt h2{font-size:32px!important;margin:0 0 8px!important}
+  #onb .onb-p[data-p="1"] .onb-txt h2{font-size:30px!important;margin:0 0 6px!important}
+  #onb .onb-p[data-p="0"] .onb-txt p,#onb .onb-p[data-p="1"] .onb-txt p{transform:none;font-size:15.5px!important;line-height:1.38;margin-top:0!important}
+  #onb .onb-p[data-p="2"]{justify-content:center!important;padding:calc(62px + env(safe-area-inset-top)) 16px 4px!important}
+  #onb .onb-p[data-p="2"] .onb-list{display:grid!important;grid-template-columns:1fr 1fr;gap:10px!important;margin:0 auto!important;padding:0!important;max-width:720px}
+  #onb .onb-list .ol{min-height:0!important;padding:8px 12px!important}
+  #onb .onb-list .ol>span{width:58px!important;height:48px!important}
+  #onb .onb-list .ol>span svg{width:48px!important;height:42px!important}
+  #onb .onb-list .ol>span[data-i="hands2"] svg{width:58px!important;height:34px!important}
+  #onb .onb-p[data-p="3"] .onb-badge{margin:calc(76px + env(safe-area-inset-top)) auto 0!important;width:42px!important;height:42px!important}
+  #onb .onb-badge svg.tick{width:24px!important;height:24px!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 h2{font-size:24px!important;margin:8px 0 2px!important}
+  #onb .onb-p[data-p="3"] .onb-txt4 p{font-size:14px!important;max-width:none!important}
+  #onb .onb-p[data-p="3"] .lvl{flex-direction:row!important;max-width:760px!important;margin-top:8px!important;gap:8px!important}
+  #onb .onb-p[data-p="3"] .lvl button{flex:1;min-height:52px!important;padding:6px 8px!important;gap:6px}
+  #onb .lvl b{font-size:15px!important}#onb .lvl small{font-size:12px!important}
+}
 /* Paket B 12.12.: nur für die Grafikprobe im Leistungstest (4 s), sonst nie aktiv */
 html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 
