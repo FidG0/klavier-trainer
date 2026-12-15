@@ -78,7 +78,7 @@
       var cv = cx.canvas; if (!OFF) OFF = document.createElement('canvas');
       if (OFF.width !== cv.width || OFF.height !== cv.height) { OFF.width = cv.width; OFF.height = cv.height; }
       var og = OFF.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, OFF.width, OFF.height); og.setTransform(cx.getTransform());
-      var o2 = Object.assign({}, o, { a: 1 }); drawParts1(og, o2); o.tipsOut = o2.tipsOut; o.dX = o2.dX;
+      var o2 = Object.assign({}, o, { a: 1 }); drawParts1(og, o2); o.tipsOut = o2.tipsOut; o.tipsScr = o2.tipsScr; o.dX = o2.dX; o.sx = o2.sx;
       cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = a0; cx.drawImage(OFF, 0, 0); cx.restore();
       return true;
     }
@@ -89,8 +89,15 @@
     var M = q.meta, C = M.cells, an = anchor(M), wr = M.wrist, a = o.a == null ? 1 : o.a, rot = o.rot || 0;
     var cr = Math.cos(rot), sr = Math.sin(rot);
     function rp(p) { var x = p[0] - wr[0], y = p[1] - wr[1]; return [wr[0] + x * cr - y * sr, wr[1] + x * sr + y * cr]; }
+    /* 15.12. weite Griffe (Oktave): die Hand spreizt mit dem Tonabstand. Liegen die gedrückten Tasten weiter auseinander als die Kuppen der ruhenden Hand,
+       wird die ganze Hand um die Mitte seitlich gedehnt (bis 1,4), statt dass die Leuchttaste neben der Hand liegt (Blindprüfer Oktave C3/C4) */
+    var sxh = 1, pmin = 1e9, pmax = -1e9, nmin = 1e9, nmax = -1e9, npr = 0;
+    for (var pi = 0; pi < 5; pi++) { var PF = o.f && o.f[pi]; if (!PF || PF.dx == null || (PF.pr || 0) < 0.3) continue; var tq = rp(M.pts[String(pi + 1)].tip)[0] - an[0]; npr++;
+      pmin = Math.min(pmin, PF.dx); pmax = Math.max(pmax, PF.dx); nmin = Math.min(nmin, tq); nmax = Math.max(nmax, tq); }
+    if (npr >= 2 && nmax - nmin > 5) sxh = Math.max(o.sxn || 0.85, Math.min(o.sxm || 1.4, (pmax - pmin) / (nmax - nmin)));
+    o.sx = sxh;
     cx.save();
-    cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s); cx.translate(-an[0], -an[1]);
+    cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s); if (sxh !== 1) cx.scale(sxh, 1); cx.translate(-an[0], -an[1]);
     function cell(name, img, dv) { var c = C[name]; cx.drawImage(img, c.x / dv, c.y / dv, c.w / dv, c.h / dv, c.ox, c.oy, c.w, c.h); }
     /* Schein der ganzen Hand */
     if (o.glow > 0) {
@@ -108,7 +115,7 @@
         var F = o.f[i] || {}, p = M.pts[String(i + 1)];
         var m = rp(p.mcp), t = rp(p.tip); m[0] += dX; t[0] += dX;
         /* steil von hinten (M.steep): Finger nicht strecken, sonst lösen sich die gebeugten Kuppen von der Hand; beim Drücken nur leicht kürzer */
-        var r = M.steep ? 1 - 0.04 * (F.pr || 0) : (F.r || 1) * (1 - 0.09 * (F.pr || 0)), tx = an[0] + (F.dx == null ? p.tip[0] - an[0] : F.dx), th = 0;
+        var r = M.steep ? 1 - 0.04 * (F.pr || 0) : (F.r || 1) * (1 - 0.09 * (F.pr || 0)), tx = an[0] + (F.dx == null ? p.tip[0] - an[0] : F.dx / sxh), th = 0;
         var vx0 = t[0] - m[0], vy0 = t[1] - m[1];
         /* Daumen quer (alte Stellung): erst Länge anpassen. Daumen steil (lockere Stellung set4): wie ein Finger drehen, Länge nur leicht */
         var thq = i === 0 && Math.abs(vx0) > Math.abs(vy0);
@@ -185,6 +192,11 @@
       }
       cx.globalCompositeOperation = 'source-over';
     }
+    /* 15.12. Kuppen in Bildschirmpunkten (CSS-Pixel der Leinwand) für andere Ebenen, z.B. Lichtpunkt unter der echten Kuppe: [x, y, gedrückt 0..1, Tastenfarbe] */
+    var scr = [];
+    if (cx.getTransform) { var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1;
+      for (var u = 0; u < 5; u++) { var TT = tips[u]; if (!TT) { scr[u] = null; continue; } var P2 = TM.transformPoint({ x: TT[0], y: TT[1] }); scr[u] = [P2.x / dpr, P2.y / dpr, TT[2], TT[3]]; } }
+    o.tipsScr = scr;
     cx.restore(); cx.globalAlpha = 1;
     o.tipsOut = tips;
     return true;
