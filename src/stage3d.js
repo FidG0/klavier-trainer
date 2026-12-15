@@ -681,7 +681,7 @@ const FRAG_GRID = `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.965
 /* ---------- Noten wie Glas: Lichtkern, farbiges Glas, Kante, bewegte Innenstruktur je Thema, Schein ---------- */
 const VERT_NOTE = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_NOTE = `
-uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft, uNG, uLR, uNT, uNS, uLS, uSB; uniform sampler2D uNSt;
+uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft, uNG, uLR, uNT, uNS, uLS, uSB, uFS; uniform sampler2D uNSt;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying vec4 vInfo;   /* vInfo: schwarz, klingt, nah, Länge in s */
 ${NOISE}
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -732,6 +732,7 @@ void main(){
   vec3 gcol = mix(col, vec3(1.0), 0.08);
   if (uStyle > 0.5 && uStyle < 1.5) gcol = mix(gcol, vec3(0.9, 0.3, 0.13), 0.75 * smoothstep(0.15, 0.45, col.r - col.b) * smoothstep(4.0, 14.0, vS.y - vP.y));   /* Runde 53 (Prüfer r59: Mondnacht-Hof 8 bis 22 pt neben orangen Noten Median #E5906F bis #F8A283, L 171 bis 185, Sättigung im hellsten Viertel 0,37, Referenz Thema 6 #793B3C L 78, 0,57; lachsfarbener Nebel in den Fugen): Schein klingender oranger Noten tief rotorange statt goldgelb, der weiche Hof klingender Noten in Mondnacht 0,28 auf 0,17 */   /* dicht an der Linie bleibt der Schein in Notenfarbe, sonst wird der Anschlagstern breiter weiß */   /* Runde 52 (Prüfer 51: Mondnacht-Hof zwischen orangen Noten 5 pt über der Linie lachsrot #FF8467 Farbton 11, Referenz Thema 7 #FCC172 Farbton 35, Thema 6 #FBAC6D 27; links 10/20 pt 104 bis 164 / 87 bis 154 gegen 100 bis 124 / 68 bis 99, bei Dreiklängen zu hoch): Schein klingender oranger Noten goldorange und ein Viertel leiser */
   if (uLS > 0.5) a *= smoothstep(0.0, min(vS.x * 1.8, vS.y * 0.45), vP.y);
+  if (uFS > 0.5 && uStyle > 0.5 && uStyle < 1.5) a *= 1.0 - 0.6 * on;   /* fs15 Mondnacht: kein U-förmiger Hof um die klingende Hülle (Glut und Kristall: Blindprüfer wollten die Note beim Anschlag sichtbar) */
   if (uSB > 0.5) a *= 1.0 - 0.5 * on * (1.0 - smoothstep(vS.x * 0.3, vS.x * 1.4, vS.y - vP.y));   /* 15.12. ls15: kein Lichthof um die Oberkante, die Säule läuft offen weiter */
   gl_FragColor = vec4(gcol * a, 0.0);
   return;
@@ -909,8 +910,11 @@ void main(){
     covK = clamp(max(max(tx.r, tx.g), tx.b) * 1.1, 0.0, 1.0) * (uStyle > 0.5 && uStyle < 1.5 ? 0.55 : (uStyle > 3.5 && uNT > 0.5 ? 0.75 : 1.0)); covK = max(covK, pz); emK = 1.0; alpha = 1.0;   /* Mondnacht: durchsichtige Röhre, das Licht bleibt */
   }
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
+  if (uFS > 0.5 && uStyle > 0.5 && uStyle < 1.5 && on > 0.5) { float shf = exp(-nx * nx * 10.0) * mix(0.35, 1.0, exp(-max(0.0, yb) / max(8.0, vS.x * 1.5))); covK *= 0.2; g = mix(g * 0.22, mix(col, vec3(1.0), 0.2) * 0.75, shf * 0.6); }   /* 15.12. Feinschliff (3 Prüfer: beim Anschlag bleibt die Notenhülle als dunkler Kasten stehen, im Vorbild löst sie sich in Stern und Lichtschaft auf): klingende Note fast durchsichtig, innen ein Lichtschaft */
   if (uSB > 0.5) { float sbz = on * playZone * (1.0 - smoothstep(vS.x * 0.3, vS.x * 1.4, yb)); emK *= 1.0 - 0.6 * sbz; }   /* 15.12. ls15 (Ebenenprüfung: ohne Notenebene ist der Strahlenstern klar, der helle klingende Notenfuß überstrahlt ihn): Fuß der klingenden Note dunkler */
-  if (uLS > 0.5) { float tfL = smoothstep(0.0, min(vS.x * 1.8, vS.y * 0.45), vP.y); emK *= tfL; covK *= tfL * tfL; if (uStyle > 3.5) covK *= mix(0.6, 1.0, 1.0 - smoothstep(vS.x * 0.8, vS.x * 1.8, yb)); }   /* 15.12. ls15: oben keine Kappe, die Note geht in ihre Lichtsäule über (Vorbild: lange Säulen ohne Oberkante) */
+  if (uLS > 0.5) { float tfL = smoothstep(0.0, min(vS.x * 1.8, vS.y * 0.45), vP.y); emK *= tfL; covK *= tfL * tfL; if (uStyle > 3.5) covK *= mix(0.6, 1.0, 1.0 - smoothstep(vS.x * 0.8, vS.x * 1.8, yb));
+    float rimL = uFS * exp(-pow((-d - 0.9) / 0.5, 2.0)) * (1.0 - on) * smoothstep(2.0, 6.0, yb), hol = smoothstep(0.25, 0.85, abs(nx));   /* Feinschliff 15.12. (3 Prüfer: Röhre gefüllt statt hohles Glas mit heller Randlinie) */
+    g = mix(g, mix(col, vec3(1.0), 0.4) * 1.15, clamp(rimL * 0.45, 0.0, 1.0)); covK *= mix(uFS > 0.5 ? (uStyle < 1.5 ? 0.5 : 0.72) : 1.0, 1.0, max(hol, 1.0 - smoothstep(vS.x * 0.6, vS.x * 1.4, yb))); }   /* 15.12. ls15: oben keine Kappe, die Note geht in ihre Lichtsäule über (Vorbild: lange Säulen ohne Oberkante) */
   gl_FragColor = vec4(g * aa * alpha * emK, aa * alpha * covK);
 }`;
 
@@ -1311,12 +1315,13 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xy + off, 0.0, 1.0);
 }`;
 const FRAG_SPARK = `
-uniform float uBl;
+uniform float uBl, uKS;
 varying vec2 vQ; varying vec4 vCol; varying float vKind; varying float vStr; varying float vHeat; varying float vSz;
 void main(){
   float r = length(vQ), a, wh = 0.0;
   if (vKind > 0.2 && vKind < 0.5) { float uh = 1.0 - 1.0 / vStr, hd = exp(-(vQ.x * vQ.x * 4.0 + pow((vQ.y - uh) * vStr, 2.0) * 4.0)), tl = exp(-vQ.x * vQ.x * 5.0) * pow(clamp((vQ.y + 1.0) / (uh + 1.0), 0.0, 1.0), 1.5) * step(vQ.y, uh);
     a = min(1.0, hd * (1.0 + 1.7 * vHeat) + 1.0 * tl); wh = vHeat * smoothstep(0.2, 0.7, hd) * 0.8; }   /* Runde 55 (Prüfer 55 A5, Referenz Thema 3): feiner leuchtender Strich, hinten dunkel, vorn heller Kopf */
+  else if (vKind < 0.5 && uKS > 0.5) { vec2 qd = vec2(vQ.x * 1.6, vQ.y * 0.9); float dm = abs(qd.x) + abs(qd.y); a = smoothstep(0.75, 0.45, dm) * 1.2 + (exp(-vQ.x * vQ.x * 60.0) + exp(-vQ.y * vQ.y * 60.0)) * exp(-length(vQ) * 2.2) * 0.8; wh = 0.35 + 0.4 * vHeat; }   /* 15.12. Feinschliff Kristall (3 Prüfer: runde Kometen statt Kristallsplitter, Vorbild Thema 5): kantiger Splitter mit Kreuzglanz */
   else if (vKind < 0.5) { float dh = vQ.y * vStr - (vStr - 1.0), hd = exp(-(vQ.x * vQ.x + dh * dh) * 6.0); a = min(1.0, hd * (1.0 + 1.7 * vHeat)) + 0.4 * exp(-vQ.x * vQ.x * 10.0) * smoothstep(-2.0 * vStr + 1.0, 0.0, dh) * step(dh, 0.0) * (1.0 - 0.35 * vHeat);
     wh = vHeat * smoothstep(0.2, 0.7, hd) * 0.8; }   /* Runde 50 (Prüfer r56: Funken zu matt, Spitze L über 200 Glut 11 gegen Thema 3 44): heiße Funken mit weißglühendem, randlos hellem Kopf (deckt auch bei 1 pt Größe ein ganzes Pixel) und farbigem Schweif */   /* Runde 8 (Prüfer r12: Funken wie Kommas): runder heller Kopf, kurze feine Spur dahinter */
   else if (vKind < 1.5) { float an = atan(vQ.y, vQ.x), ray = pow(abs(cos(an * 4.0)), 40.0) * (0.6 + 0.4 * pow(abs(cos(an * 2.0)), 6.0));
@@ -1404,7 +1409,7 @@ void main(){
    lange waagerechte Strahlen auf der Linie, kürzere senkrechte), solange der Ton klingt bleibt ein kleiner glühender Kontaktpunkt.
    Liegt in der Schriftszene über Klaviatur und Händen, aber unter den Notenbuchstaben, damit die nächste Note lesbar bleibt. ---------- */
 const FRAG_CSTAR = `
-uniform float uTime, uRay, uHF, uSB;
+uniform float uTime, uRay, uHF, uSB, uFS;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol; varying vec4 vInfo;   /* vInfo: x Frische 0..1, y Zufallswert */
 void main(){
   vec2 d = vP - vS * 0.5; d.y = -d.y;   /* in Punkten, y nach oben */
@@ -1421,12 +1426,15 @@ void main(){
   float tw = 0.86 + 0.14 * sin(uTime * 9.0 + vInfo.y * 40.0);
   float win = 1.0 - smoothstep(R * 0.75, R, max(abs(d.x), abs(d.y)));
   vec3 col = vCol.rgb;
-  float kS = uHF * step(1.3, uRay), mS = uHF * step(1.15, uRay) * (1.0 - step(1.3, uRay));   /* 15.12. hf15 je Thema: Kristall weißer Stern, Mondnacht blauweiß mit Funkenkranz (Vorbild Thema 5 und 7) */
+  float kS = uHF * step(1.3, uRay), mS = uHF * step(1.18, uRay) * (1.0 - step(1.3, uRay));   /* Fehler bis 6.6.10: step(1.15) traf auch Glut und die anderen Themen (uRay 1,15), dort lag der blauweiße Mondnacht-Kranz */   /* 15.12. hf15 je Thema: Kristall weißer Stern, Mondnacht blauweiß mit Funkenkranz (Vorbild Thema 5 und 7) */
   col = mix(col, vec3(1.0), 0.35 * kS); col = mix(col, vec3(0.72, 0.87, 1.0), 0.65 * mS);
   vec3 c = vec3(1.0, 0.98, 0.94) * core * (0.9 + 0.8 * fr) + mix(col, vec3(1.0), 0.5) * inner * (0.4 + 0.45 * fr) + col * halo * (0.24 + 0.36 * fr) + mix(col, vec3(1.0), 0.6) * (rh + rv + rd) * (0.6 + 1.1 * fr) * tw;
   c *= 1.0 + uHF * (0.6 + 0.5 * fr);
   if (mS > 0.0) { float ang = atan(d.y, d.x), sg = fract(ang / 6.2832 * 13.0 + vInfo.y), rr = mix(20.0, 11.0, fr);
     c += vec3(0.78, 0.9, 1.0) * exp(-pow((sg - 0.5) * 6.0, 2.0)) * exp(-pow(rp - rr, 2.0) / 2.5) * (0.9 + 0.6 * fr) * mS * (d.y > -6.0 ? 1.0 : 0.3); }
+  if (uFS > 0.5 && mS > 0.0) { float ex = exp(-abs(d.x) / 34.0) * smoothstep(1.0, 6.0, abs(d.x)) * (1.0 - smoothstep(R * 0.8, R, abs(d.x)));
+    for (int bi = 0; bi < 2; bi++) { float fb = float(bi), yb2 = (3.0 + 4.0 * fb) * sin(d.x / (9.0 + 4.0 * fb) + uTime * (1.5 + fb) + vInfo.y * 6.0 + fb * 2.0) * smoothstep(0.0, 18.0, abs(d.x)) + 2.0 + 3.0 * fb;
+      c += mix(vec3(0.75, 0.55, 1.0), mix(col, vec3(1.0), 0.3), fb) * (exp(-pow(d.y - yb2, 2.0) / 0.6) + 0.35 * exp(-pow(d.y - yb2, 2.0) / 6.0)) * ex * (1.1 + 0.9 * fr); } }   /* 15.12. Feinschliff Mondnacht (3 Prüfer: Vorbild Thema 7 hat geschwungene Seidenbänder entlang der Linie): zwei schwingende Lichtbänder violett und in Notenfarbe */
   if (kS > 0.0) { c += vec3(1.0) * (exp(-d.x * d.x / 0.18) * exp(-abs(d.y) / 16.0) + exp(-d.y * d.y / 0.18) * exp(-abs(d.x) / 20.0)) * 0.9 * kS * (0.6 + 0.4 * fr); }
   if (uSB > 0.5) { float an2 = atan(d.y, d.x) / 6.2832 * 16.0 + vInfo.y * 3.0, si = floor(an2), sf = fract(an2) - 0.5, hl = fract(sin(si * 12.9898 + vInfo.y * 78.233) * 43758.5453);
     float ad = abs(sf) / 16.0 * 6.2832 * max(rp, 0.5), nl = mix(5.0, 17.0, hl) * (0.6 + 0.6 * fr) * uRay;
@@ -1586,7 +1594,7 @@ function init(canvas) {
   layer('stars', 1, [['aRect', 4]], VERT_RECT, FRAG_STARS, { uPad: { value: 0 }, uTime: { value: 0 }, uK: { value: 0 }, uMote: { value: 0 }, uNeb: { value: 0 }, uKT: { value: 1 }, uW: { value: 1 }, uTint: v3(), uL: v3(), uR: v3() }, 0.2, null, { blending: AdditiveBlending });   /* 13.12. Sternenhimmel */
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
   layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
-  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 }, uNG: { value: 0 }, uLR: { value: 0 }, uNT: { value: 0 }, uLS: { value: 0 }, uSB: { value: 0 }, uNS: { value: 0 }, uNSt: { value: null } }, 2);
+  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 }, uNG: { value: 0 }, uLR: { value: 0 }, uNT: { value: 0 }, uLS: { value: 0 }, uSB: { value: 0 }, uFS: { value: 0 }, uNS: { value: 0 }, uNSt: { value: null } }, 2);
   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenkörper verwirft alles außerhalb der Note (d > 0), rechnete aber auf einem Rechteck mit 30 px Rand für den Schein;
      bei einer 13,5 x 60 pt großen Note gut elfmal so viele Bildpunkte wie nötig, im Bild und im Leuchten-Durchgang. Er bekommt darum 1 px Rand, der Schein behält seine 30 px.
      Alle übrigen Werte teilen sich beide Programme weiter (gleiche Objekte), nur uPad ist getrennt */
@@ -1613,11 +1621,11 @@ function init(canvas) {
   layer('kglow', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_KGLOW, { uPad: { value: 0 }, uKH: { value: 60 }, uGain: { value: 1 }, uTime: { value: 0 }, uTilt: { value: 0 } }, 6.5, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('hstar', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_HSTAR, { uPad: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* 13.12. Folgepaket */
-  layer('cstar', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_CSTAR, { uPad: { value: 0 }, uTime: { value: 0 }, uRay: { value: 1 }, uHF: { value: 0 }, uSB: { value: 0 } }, 2.95, labelScene, { blending: AdditiveBlending });   /* 14.12. Kontaktstern, unter den Buchstaben (3) */
+  layer('cstar', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_CSTAR, { uPad: { value: 0 }, uTime: { value: 0 }, uRay: { value: 1 }, uHF: { value: 0 }, uSB: { value: 0 }, uFS: { value: 0 } }, 2.95, labelScene, { blending: AdditiveBlending });   /* 14.12. Kontaktstern, unter den Buchstaben (3) */
   layer('wetv', 1, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WETV, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.4, labelScene);   /* nach der Klaviatur und ihrem Spiegelbild, vor den Schildern */
   layer('wet', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WET, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.45, labelScene, { blending: AdditiveBlending });
   layer('dust', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_DUST, { uPad: { value: 0 }, uTime: { value: 0 }, uStyle: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* Runde 46: Funkenstaub */
-  layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, { uBl: { value: 0 } }, 9, null, { blending: AdditiveBlending });
+  layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, { uBl: { value: 0 }, uKS: { value: 0 } }, 9, null, { blending: AdditiveBlending });
   M.act = act;
 
   /* Leuchten: erst nur das Leuchtende weich zeichnen, dann im Farbton gehalten zum ganzen Bild geben */
@@ -1669,7 +1677,7 @@ function grid(x, y, w, h, a) {
   const i = N.grid++, A = M.grid.A, r = A.aRect.array; r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h; A.aA.array[i] = a;
 }
 let NT = false;   /* 15.12. Noten wie im Vorbild (nt15) */
-let HFS = false, LSC = false, SBF = false;   /* 15.12. ls15: Noten als lange Lichtsäulen */   /* 15.12. hf15: Anschlag je Thema (Kristall weiße, Mondnacht blauweiße Funken) */
+let HFS = false, LSC = false, SBF = false, FSC = false;   /* FSC: Feinschliff 15.12. vormittags (fs15) */   /* 15.12. ls15: Noten als lange Lichtsäulen */   /* 15.12. hf15: Anschlag je Thema (Kristall weiße, Mondnacht blauweiße Funken) */
 function note(x, y, w, h, rgb, black, on, near, len, pat) {
   if (N.note >= CAP.note) return;
   const i = N.note++, A = M.note.A, r = A.aRect.array, c = A.aCol.array, f = A.aInfo.array;
@@ -1931,7 +1939,7 @@ function end(P) {
     M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
     setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
+  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']); upd(M.labelS, N.labelS, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
