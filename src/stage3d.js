@@ -487,7 +487,7 @@ vec3 scene(vec2 p){
       vec3 sc = mix(vec3(0.34, 0.035, 0.03), vec3(0.95, 0.2, 0.07), lt * (0.5 + 0.4 * vS)) * (0.75 + 0.5 * smoothstep(0.45, 0.7, d));
       c = mix(c, max(c, sc), dn * (gB ? 0.72 : 0.55));
       if (gB) { float rd = 1.0 - abs(2.0 * fbm(q * 2.3 + vec2(1.3, t * 0.02)) - 1.0), fil = pow(rd, 16.0) * smoothstep(0.22, 0.5, d) * ed * smoothstep(0.04, 0.2, vS) * (1.0 - smoothstep(0.8, 0.95, vS));   /* scharfe, leuchtende Rauchfäden (Blindprüfer Runde 1: Rauch wie unscharfer Fleck) */
-        c += vec3(0.95, 0.15, 0.05) * fil * (0.3 + 0.25 * lt);
+        c += vec3(0.85, 0.12, 0.04) * fil * (0.16 + 0.14 * lt);   /* Runde 3 (Prüfer: Adern wie Marmor): Fäden leiser */
         c *= 1.0 - 0.45 * (1.0 - smoothstep(0.08, 0.28, abs(xs - 0.5))) * smoothstep(0.06, 0.2, vS) * (1.0 - smoothstep(0.82, 0.95, vS)); }   /* Mitte tiefschwarz wie im Vorbild */
       c += vec3(1.0, 0.3, 0.06) * dn * lt * smoothstep(0.45, 0.95, vS) * (gB ? 0.3 : 0.14); } }   /* unten von der Glut angestrahlt */
   if (uBgV.y > 0.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) { vec2 uvM = artUV(p); float sh = 0.675;
@@ -500,7 +500,8 @@ vec3 scene(vec2 p){
       c += vec3(0.55, 0.65, 1.0) * exp(-max(0.0, my - yF) / 0.004) * mF * 0.4 * rf * uArtMix;   /* Mondlicht auf dem Kamm */
       c = mix(c, vec3(0.045, 0.05, 0.12) * (0.7 + 0.8 * fbm(vec2(uvM.x * 40.0, my * 70.0))) + vec3(0.1, 0.12, 0.3) * smoothstep(yN + 0.05, yN, my), mN * 0.9 * rf * uArtMix);   /* Hügel mit Fels und Mondlicht oben, nicht flach schwarz */
       c += vec3(0.5, 0.6, 1.0) * exp(-max(0.0, my - yN) / 0.003) * mN * 0.5 * rf * smoothstep(0.1, 0.5, sd) * uArtMix;
-      if (mB) { vec3 kg = vec3(0.0);   /* leuchtende Kristallgruppen auf den nahen Ufern (Referenz Thema 7) */
+      if (mB) { vec3 kg = vec3(0.0);
+   /* leuchtende Kristallgruppen auf den nahen Ufern (Referenz Thema 7) */
         for (int k = 0; k < 10; k++) { float fk = float(k), g = floor(fk / 5.0), m = fk - g * 5.0, cx = (g < 0.5 ? 0.1 : 0.88) + (m - 2.0) * 0.016 + (hash(vec2(fk, 1.0)) - 0.5) * 0.01, hh = (0.05 + 0.07 * hash(vec2(fk, 3.0))) * (m == 2.0 ? 1.5 : 1.0), ww = hh * (0.2 + 0.08 * hash(vec2(fk, 7.0)));
           float by = sh - 0.012 - 0.19 * pow(abs(cx - 0.5) * 2.0, 2.6) + 0.015, tilt = (m - 2.0) * 0.22;
           float yy = (by - my) / hh, xx = (uvM.x - cx - tilt * (by - my)) / ww;
@@ -509,12 +510,19 @@ vec3 scene(vec2 p){
             float fa = xx > 0.0 ? 0.45 : 1.0, ed = smoothstep(0.18, 0.0, inn), vn = exp(-xx * xx * 40.0) * step(0.0, inn) * (0.6 + 0.4 * sin(yy * 9.0 - t * 2.0));
             kg += cc * (smoothstep(0.0, 0.04, inn) * (0.45 + 0.5 * fa * (0.5 + 0.5 * yy) + 0.9 * ed + 0.6 * vn) + 0.22 * exp(-max(0.0, -inn) * 2.2) * step(yy, 1.1)); } }
         c += kg * rf * (0.85 + 0.15 * sin(t * 1.3)) * uArtMix; } } }
+  if (uBgV.y > 1.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) { vec2 uvH = artUV(p), dm = (uvH - vec2(0.74, 0.1667)) * vec2(10.0, 9.0) / 1.25; float md = length(dm);   /* Mond mit Strahlenhof und Wolkenschleiern (Blindprüfer Runde 2: Mond ohne Hof, keine Wolken) */
+    if (md < 7.0) { float me = max(md - 0.62, 0.0); c += vec3(0.55, 0.65, 1.0) * (0.3 * exp(-me * 1.6) + 0.07 * exp(-me * 0.45)) * uArtMix;
+      float cl = fbm(vec2(uvH.x * 7.0 - t * 0.012, uvH.y * 22.0)) * smoothstep(7.0, 2.0, md) * smoothstep(0.2, 0.5, abs(dm.y) + 0.1);
+      c += vec3(0.42, 0.48, 0.8) * smoothstep(0.5, 0.72, cl) * 0.35 * exp(-me * 0.35) * uArtMix; } }
   if (uBgV.z > 0.5 && uScene > 3.5 && uArtMix > 0.005) { bool kB = uBgV.z > 1.5; vec2 uvK = artUV(p);
     vec3 a0 = texture2D(uArt, uvK, 0.0).rgb, ab = texture2D(uArt, uvK, 4.0).rgb;
     float k0 = smoothstep(0.08, 0.3, max(a0.r, a0.b) - a0.g) * smoothstep(0.18, 0.5, max(a0.r, a0.b)), kb = smoothstep(0.06, 0.25, max(ab.r, ab.b) - ab.g) * smoothstep(0.1, 0.35, max(ab.r, ab.b));
     float pu = 0.8 + 0.2 * sin(t * 1.1 + uvK.y * 9.0);
     c *= mix(kB ? 0.58 : 0.7, 1.0, max(k0, kb * 0.6));   /* Grund tiefer, nur die Kristalle bleiben hell (Blindprüfer Runde 1: lila Nebel) */
-    c += a0 * k0 * (kB ? 0.95 : 0.7) * pu + ab * kb * 0.1 * pu;   /* die Kristalle im Bild glühen von innen, nur ein knapper Hof */ }
+    c += a0 * k0 * (kB ? 0.95 : 0.7) * pu + ab * kb * 0.1 * pu;
+    if (kB) { float vS = p.y / max(1.0, uKeyTop), bx = p.x / max(1.0, uRes.x), bm = 0.0;   /* senkrechte Lichtbahnen in Blau und Violett wie im Vorbild, statt mehr Lichtpunkte */
+      for (int k = 0; k < 5; k++) { float fk = float(k), xc = 0.12 + fk * 0.19 + 0.03 * sin(t * 0.07 + fk * 2.0), w = 0.012 + 0.01 * hash(vec2(fk, 4.0)); bm += exp(-pow((bx - xc) / w, 2.0)) * (0.6 + 0.4 * sin(t * 0.4 + fk * 1.7)); }
+      c += mix(vec3(0.3, 0.42, 1.0), vec3(0.62, 0.36, 1.0), 0.5 + 0.5 * sin(bx * 9.0)) * bm * 0.07 * smoothstep(0.0, 0.5, vS); }   /* die Kristalle im Bild glühen von innen, nur ein knapper Hof */ }
   return mix(c, gMoonC, gMoon);
 }
 void main(){
