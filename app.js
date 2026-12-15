@@ -192,6 +192,7 @@ var S = {
 var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
+var NTV = { mh: 3.4, gap: 6, fw: 0.9, fm: 0.82 };   /* 15.12. Noten wie im Vorbild (nt15): Mindesthöhe in Notenbreiten, Abstand zur nächsten Note derselben Taste (pt), Buchstabe höchstens/mindestens so breit */
 var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
 if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
@@ -1444,11 +1445,15 @@ function frame(dt) {
   /* Balken: kräftige, gefüllte Blöcke; Töne auf schwarzen Tasten etwas dunkler, Name unten am Block */
   if (G3) {
     var chords = {}, nowAct = {}, nameAt = {};
+    /* 15.12. Noten wie im Vorbild (Probe, Einstellung nt15, Standard aus): hohe Säulen statt kurzer Kacheln, größere Buchstaben, Buchstabe am Bildrand ins Bild gerückt.
+       Die Mindesthöhe endet vor der nächsten Note derselben Taste, damit sich nichts überlappt. */
+    var NT15 = RSTON && S.set.nt15 === true, nxS = {};
+    if (NT15) bars.slice().sort(function (a, b) { return b.s - a.s; }).forEach(function (n) { n._nx = nxS[n.p]; nxS[n.p] = n.s; });
     bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
       var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.98 : Wd(n.p) * 1.04, col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* 6.5.0: Referenzbild misst sichtbar 1,0 bis 1,1 Tastenbreiten (der Saum frisst etwas) */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(-ww * 2.5, keyTop - (n.e - t) / fall * keyTop);   /* Runde 22 (Prüfer r28: lange Noten endeten alle mit einer Kappe knapp unter der Bühnenkante und wirkten, als begännen sie gleich hoch): oben über den Rand hinaus zeichnen, die Note läuft aus dem Bild */
-      var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max((RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
+      var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max((NT15 ? Math.min(ww * NTV.mh, n._nx != null ? Math.max(ww * 1.5, (n._nx - n.s) / fall * keyTop - NTV.gap) : 1e9) : RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
       /* 6.5.5: Notenname unten in der Note (Referenz 7.4: helles Plättchen 0,75 Tastenbreiten, Unterkante 1,5 bis 3 pt über der Notenunterkante). Er fährt mit der Note und blendet aus, sobald die klingende Note kürzer wird als das Plättchen. Ersetzt die feste Reihe über der Linie (Entscheidung 10.12.), die Marvin am 12.12. unnatürlich fand */
       if (S.set.names && NMV !== 'row' && yB > 2 && n.s > t) {   /* 14.12. (Marvin): der Buchstabe fährt nur mit der fallenden Note und ist weg, sobald ihre Unterkante die Klaviatur erreicht */
@@ -1460,7 +1465,7 @@ function frame(dt) {
         var ybN = yB - 2.6, cyN = ybN - hN / 2;   /* Unterkante etwa 2,5 pt über der Notenunterkante, Ring liegt nicht auf dem hellen Saum */
         var aN = clamp((bh - hN - 1.5) / (hN * 0.5), 0, 1) * clamp((keyTop - 1 - yB) / Math.max(4, hN * 0.6), 0, 1);   /* 14.12.: blendet in den letzten Punkten vor der Klaviatur aus, an der Linie ist er weg */
         if (aN > 0.02) {
-          if (RSTON) { var fsR = Math.min(ww * 0.78, fsN * RSTV.nf), lwR = KTStage3D.labelWidth(li, fsR); if (lwR > ww * 0.94) fsR *= ww * 0.94 / lwR;   /* 14.12. (Blindprüfer: „Gis“ ragt seitlich aus der schmalen Note): dreibuchstabige Namen passen jetzt in die Note */ KTStage3D.label(li, cxN, ybN - fsR * 0.2, fsR, [255, 255, 255], aN, mixc(col.rgb, [24, 6, 12], 0.75)); }   /* Referenz-Bühne: großer weißer Buchstabe im Notenkopf, kein Plättchen (Referenz Thema 1 und 6) */
+          if (RSTON) { var fsR = NT15 ? Math.min(ww * NTV.fw, Math.max(fsN * RSTV.nf, ww * NTV.fm)) : Math.min(ww * 0.78, fsN * RSTV.nf), lwR = KTStage3D.labelWidth(li, fsR); if (NT15) { var vx0 = Math.max(0, xx + pad), vx1 = Math.min(W, xx + pad + ww); if (vx1 - vx0 < ww * 0.45) aN = 0; else cxN = clamp(cxN, Math.max(vx0, 0) + lwR / 2 + 3, Math.min(vx1, W) - lwR / 2 - 3); }   /* 15.12.: am Bildrand angeschnittene Noten zeigen ihren Buchstaben im sichtbaren Teil */ if (lwR > ww * 0.94) fsR *= ww * 0.94 / lwR;   /* 14.12. (Blindprüfer: „Gis“ ragt seitlich aus der schmalen Note): dreibuchstabige Namen passen jetzt in die Note */ KTStage3D.label(li, cxN, ybN - fsR * 0.2, fsR, [255, 255, 255], aN, mixc(col.rgb, [24, 6, 12], 0.75)); }   /* Referenz-Bühne: großer weißer Buchstabe im Notenkopf, kein Plättchen (Referenz Thema 1 und 6) */
           else if (NMV !== 'badge') { var fsT = Math.min(ww * 0.72, fsN * 1.3); KTStage3D.label(li, cxN, ybN - fsT * 0.25, fsT, [255, 255, 255], aN, mixc(col.rgb, [20, 8, 14], 0.8)); }
           else { KTStage3D.badge(cxN - wN / 2, ybN - hN, wN, hN, mixc(col.rgb, [255, 255, 255], 0.75), aN); var lcN = mixc(col.rgb, [48, 22, 34], 0.68); KTStage3D.label(li, cxN, cyN + fsN * 0.37, fsN, lcN, aN, lcN); }
         }
