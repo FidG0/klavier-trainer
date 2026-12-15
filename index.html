@@ -1980,6 +1980,26 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 @media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
 @media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
 html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!important}   /* Paket B Teil 3: nur für die Grafikprobe im Leistungstest */
+/* 14.12. Einstellungen in Ebenen (Masterprompt Referenzniveau): Einstiege, Grafikwahl, Hinweise */
+.snavs{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
+.snav{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border-radius:var(--r-c,16px);background:rgba(8,7,14,.35);border:1px solid rgba(164,120,255,.30);color:#F5F0E8;text-align:left;font:600 16.5px var(--ui,system-ui);cursor:pointer;box-shadow:0 0 22px rgba(164,120,255,.08)}
+.snav .si{flex:0 0 34px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(164,120,255,.16);color:#CEB8FF}
+.snav .si svg{width:19px;height:19px;filter:drop-shadow(0 0 5px rgba(164,120,255,.7))}
+.snav .st{flex:1;min-width:0}
+.snav .st small{display:block;margin-top:2px;font:400 13px/1.3 var(--ui,system-ui);color:var(--tx2,#BDB3CC);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snav .sc{font:400 26px/1 var(--ui,system-ui);color:#B79CFF}
+.snav:active{transform:scale(.985)}
+#navstueckw .snav{border-color:rgba(219,86,252,.45);background:linear-gradient(90deg,rgba(219,86,252,.14),rgba(8,7,14,.35))}
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(164,120,255,.22)}
+.seg button{flex:1;min-height:44px;padding:6px 4px;border:0;border-radius:10px;background:none;color:#C9C1D6;font:600 14px var(--ui,system-ui);cursor:pointer}
+.seg button.on{background:linear-gradient(180deg,#7B3FE4,#5B24B8);color:#fff;box-shadow:0 0 14px rgba(160,90,255,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+.snote{margin:10px 2px 4px;font:400 13.5px/1.4 var(--ui,system-ui);color:var(--tx2,#BDB3CC)}
+#sheet .spg[hidden]{display:none!important}
+#rowruckel .mini{align-self:flex-start}
+.snavs.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.snavs.grid2 .snav{flex-direction:column;align-items:flex-start;gap:6px;min-height:92px;padding:12px;position:relative}
+.snavs.grid2 .snav .sc{position:absolute;right:12px;top:12px}
+.snavs.grid2 .snav .st small{white-space:normal}
 </style>
 <link rel="preload" href="onb/bild-1.webp" as="image" type="image/webp">
 <style>
@@ -2671,40 +2691,71 @@ body.rm #busy .bk-arr{animation:none}
 
 <div id="sheet"><div class="p">
   <div class="grab"></div>
-  <div class="shead"><button class="ib" id="sclose" aria-label="Zurück" data-i="back"></button><h3>Einstellungen</h3></div>
-  <nav class="scats" aria-label="Bereiche"><a href="#sg-erk">Erkennung</a><a href="#sg-ans">Ansicht</a><a href="#sg-fx">Grafik</a><a href="#sg-aud">Audio und Üben</a><a href="#sg-app">App</a></nav>
-
-  <h4 id="sg-erk"><span data-i="wave"></span>Erkennung</h4>
+  <div class="shead"><button class="ib" id="sclose" aria-label="Zurück" data-i="back"></button><h3 id="stitle">Einstellungen</h3></div>
+  <div class="spg" data-pg="main" data-t="Einstellungen">
+  <div class="snavs" id="navstueckw"><button class="snav" data-go="stueck"><span class="si" data-i="wave"></span><span class="st">Dieses Stück<small><span id="navstueckt">Erkennung, Video, Thema für dieses Lied</span></small></span><span class="sc" aria-hidden="true">›</span></button></div>
   <div class="sgrp">
+    <div class="set col"><label for="sTheme">Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
+    <div class="thprev" id="thprev" aria-hidden="true"></div>
+    <div class="set col" id="rowgfx"><label>Grafik<small id="gfxinfo">Automatisch passt die Effekte deinem Handy an</small></label><div class="seg" id="sGfx" role="radiogroup" aria-label="Grafik"><button data-g="auto" role="radio">Automatisch</button><button data-g="spar" role="radio">Sparsam</button><button data-g="voll" role="radio">Volle Effekte</button></div></div>
+  </div>
+  <h4><span data-i="eye"></span>Anzeige</h4>
+  <div class="sgrp">
+    <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
+    <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames" aria-label="Notennamen"></button></div>
+  </div>
+  <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>Metronom, Einzählen</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Updates</small></span><span class="sc" aria-hidden="true">›</span></button></div>
+  <h4><span data-i="sparkle"></span>Bedienungshilfen</h4>
+  <div class="sgrp">
+    <div class="set"><label>Farbschwach-Modus<small>Linke Hand mit Streifen, rechte mit Punkten</small></label><button class="sw" id="tcb" aria-label="Farbschwach-Modus"></button></div>
+    <div class="set col"><label for="sRM">Reduzierte Bewegung<small>Weniger Bewegung in der Oberfläche und auf der Bühne</small></label><select id="sRM"><option value="auto">Wie im System eingestellt</option><option value="on">An</option><option value="off">Aus</option></select></div>
+  </div>
+  </div>
+  <div class="spg" data-pg="stueck" data-t="Dieses Stück" hidden>
+  <p class="snote" id="stkname"></p>
+  <div class="sgrp">
+    <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
     <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
     <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
     <div class="set"><label>Erkennungsbericht<small>Welcher Weg beim letzten Erkennen lief, mit Zahlen zum Kopieren</small></label><button class="mini" id="erkcopy">Zeigen</button></div>
-    <div class="set dev"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
+    <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo" aria-label="Video zeigen"></button></div>
+    <div class="set col"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0" aria-label="Versatz"></div>
+    <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
   </div>
-
-  <h4 id="sg-ans"><span data-i="eye"></span>Ansicht</h4>
+  </div>
+  <div class="spg" data-pg="ueben" data-t="Üben" hidden>
+  <p class="snote">Tempo und Wiederholung (A und B) stellst du direkt unten in der Spielleiste ein.</p>
+  <div class="sgrp">
+    <div class="set col"><label for="sMode">Übungsart<small>Wie der Lernweg startet</small></label><select id="sMode"><option value="wait">Warten: wartet auf deinen Ton</option><option value="play">Mitspielen: im Takt mit Rückmeldung</option><option value="watch">Ansehen: ohne Mikrofon</option></select></div>
+    <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="tMetro2" aria-label="Metronom"></button></div>
+    <div class="set"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="tCount2" aria-label="Einzählen"></button></div>
+    <div class="set"><label>Rückmeldung beim Spielen<small>Kurze Hinweise und Vibration bei Treffern</small></label><button class="sw on" id="tMicFb" aria-label="Rückmeldung beim Spielen"></button></div>
+  </div>
+  </div>
+  <div class="spg" data-pg="anz" data-t="Weitere Anzeigeoptionen" hidden>
+  <h4>Tastatur und Noten</h4>
   <div class="sgrp">
     <div class="set col"><label for="sWidth">Tastatur<small>Zoomt automatisch auf die gerade gebrauchten Tasten</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
+    <div class="set col"><label for="sNameStyle">Schreibweise der Notennamen</label><select id="sNameStyle"><option value="de">Deutsch (C D E F G A H)</option><option value="en">Englisch (C D E F G A B)</option></select></div>
+    <div class="set"><label>Oktavzahlen auf den C-Tasten<small>C3, C4, C5 klein auf jeder C-Taste, damit man die Lage sofort findet</small></label><button class="sw on" id="tOctN" aria-label="Oktavzahlen auf den C-Tasten"></button></div>
+    <div class="set col"><label for="sFall">Vorlaufzeit der Noten</label><select id="sFall"><option value="1.5">1,5 s</option><option value="2.2">2,2 s (Standard)</option><option value="2.5">2,5 s</option><option value="3">3 s</option><option value="4">4 s</option></select></div>
     <div class="set"><label>Kamerabewegung<small>Aus: die Ansicht bleibt beim ganzen Stück stehen</small></label><button class="sw on" id="tCam" aria-label="Kamerabewegung"></button></div>
     <div class="set"><label>Kamera-Zoom bei schnellen Stellen<small>Bei schnellen, engen Stellen fährt die Kamera näher an die Tasten, wie in Klavier-Videos</small></label><button class="sw on" id="tCZoom" aria-label="Kamera-Zoom bei schnellen Stellen"></button></div>
     <div class="set"><label>Geteilte Klaviatur<small>Weit auseinander liegende Hände bekommen je einen eigenen Ausschnitt</small></label><button class="sw on" id="tSplit" aria-label="Geteilte Klaviatur"></button></div>
-    <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
+  </div>
+  <h4>Hände</h4>
+  <div class="sgrp">
+    <div class="set"><label>Große Klaviatur wie die Vorbilder<small>Nah dran mit etwa 12 weißen Tasten in Perspektive, große Notenköpfe mit Buchstaben. Aus: die ganze Klaviatur flach von oben</small></label><button class="sw" id="tRStage" aria-label="Große Klaviatur wie die Vorbilder"></button></div>
+    <div class="set"><label>Echte Hände<small>Hände von schräg hinten mit Leuchtsaum in der Handfarbe. Aus: die gezeichneten Hände</small></label><button class="sw" id="tHSpr" aria-label="Echte Hände"></button></div>
+    <div class="set col" id="rowhpart"><label for="sHPart">Neue Hände (Probe)<small>Jeder Finger zielt auf seine Taste, Licht an der Fingerkuppe. A: echte Haut, B: gezeichnet mit sichtbaren Gelenken</small></label><select id="sHPart"><option value="">Aus (bisherige Hände)</option><option value="A">A: echte Haut</option><option value="B">B: gezeichnet</option><option value="C">C: aus deinem großen Handblatt</option></select></div>
     <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="ref">Wie auf den Bildern</option><option value="photo">Gezeichnete Hand (fein)</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+    <div class="set col" id="rowskin"><label for="sSkin">Hautton der gezeichneten Hände</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
     <div class="set"><label>Hände durchscheinend<small>Die leuchtende Taste ist unter dem Finger zu sehen</small></label><button class="sw on" id="tHThru" aria-label="Hände durchscheinend"></button></div>
     <div class="set"><label>3D-Toon-Hände<small>Auf der neuen Bühne. Aus: die gezeichneten Hände</small></label><button class="sw" id="t3dh" aria-label="3D-Toon-Hände"></button></div>
     <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost" aria-label="Andere Hand schwach zeigen"></button></div>
-    <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames" aria-label="Notennamen"></button></div>
-    <div class="set col"><label for="sNameStyle">Schreibweise der Notennamen</label><select id="sNameStyle"><option value="de">Deutsch (C D E F G A H)</option><option value="en">Englisch (C D E F G A B)</option></select></div>
-    <div class="set"><label>Oktavzahlen auf den C-Tasten<small>C3, C4, C5 klein auf jeder C-Taste, damit man die Lage sofort findet</small></label><button class="sw on" id="tOctN" aria-label="Oktavzahlen auf den C-Tasten"></button></div>
-    <div class="set col"><label for="sTheme">Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
-    <div class="thprev" id="thprev" aria-hidden="true"></div>
-    <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
-    <div class="set col" id="rowskin"><label for="sSkin">Hautton der gezeichneten Hände</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
-    <div class="set"><label>Farbschwach-Modus<small>Linke Hand mit Streifen, rechte mit Punkten</small></label><button class="sw" id="tcb" aria-label="Farbschwach-Modus"></button></div>
-    <div class="set col"><label for="sFall">Vorlaufzeit der Noten</label><select id="sFall"><option value="1.5">1,5 s</option><option value="2.2">2,2 s (Standard)</option><option value="2.5">2,5 s</option><option value="3">3 s</option><option value="4">4 s</option></select></div>
   </div>
-
-  <h4 id="sg-fx"><span data-i="sparkle"></span>Grafik und Effekte</h4>
+  <h4>Effekte einzeln</h4>
+  <p class="snote">Normalerweise reicht die Grafikwahl auf der ersten Seite. Hier kannst du jeden Effekt einzeln schalten.</p>
   <div class="sgrp">
     <div class="set"><label>Effekt-Bühne<small>Leuchtende Noten, gezeichnete Hände, Bilder je Thema, Funken und Spiegelung. Nur ausschalten, wenn das Handy ruckelt.</small></label><button class="sw" id="t3d" aria-label="Effekt-Bühne"></button></div>
     <div class="set col"><label for="sFxq">Effektstufe<small>Automatisch passt sich dem Handy an. Hoch zeigt immer alle Effekte, Sparsam schont den Akku.</small></label><select id="sFxq"><option value="0">Automatisch</option><option value="3">Hoch</option><option value="2">Mittel</option><option value="1">Sparsam</option></select></div>
@@ -2718,33 +2769,26 @@ body.rm #busy .bk-arr{animation:none}
     <div class="set"><label>Leuchtende Notensäulen<small>Noten mit hellem Kern, breitem Schein und langer Lichtspur</small></label><button class="sw on" id="tVCol" aria-label="Leuchtende Notensäulen"></button></div>
     <div class="set"><label>Lichtstern und Funkenregen<small>Beim Anschlag ein weißer Lichtstern und ein Schauer heller Funken</small></label><button class="sw on" id="tVStar" aria-label="Lichtstern und Funkenregen"></button></div>
     <div class="set"><label>Nasse Spiegelung<small>Der Boden unter den Tasten glänzt wie nass und spiegelt das Licht der Töne</small></label><button class="sw on" id="tVWet" aria-label="Nasse Spiegelung"></button></div>
-    <div class="set"><label>Große Klaviatur wie die Vorbilder<small>Test: nah dran mit etwa 12 weißen Tasten, die Klaviatur in Perspektive, große Notenköpfe mit Buchstaben</small></label><button class="sw" id="tRStage" aria-label="Große Klaviatur wie die Vorbilder"></button></div>
-    <div class="set"><label>Echte Hände<small>Test, nur mit großer Klaviatur: fotoechte Hände von schräg hinten mit Leuchtsaum in der Handfarbe</small></label><button class="sw" id="tHSpr" aria-label="Echte Hände"></button></div>
-    <div class="set col"><label for="sRM">Reduzierte Bewegung<small>Weniger Bewegung in der Oberfläche und auf der Bühne</small></label><select id="sRM"><option value="auto">Wie im System eingestellt</option><option value="on">An</option><option value="off">Aus</option></select></div>
     <div class="set col dev"><label for="sLook">Aussehen der einfachen Ansicht</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
   </div>
-
-  <h4 id="sg-aud"><span data-i="music"></span>Audio und Üben</h4>
-  <div class="sgrp">
-    <div class="set col"><label for="sMode">Übungsart<small>Wie der Lernweg startet</small></label><select id="sMode"><option value="wait">Warten: wartet auf deinen Ton</option><option value="play">Mitspielen: im Takt mit Rückmeldung</option><option value="watch">Ansehen: ohne Mikrofon</option></select></div>
-    <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="tMetro2" aria-label="Metronom"></button></div>
-    <div class="set"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="tCount2" aria-label="Einzählen"></button></div>
-    <div class="set"><label>Rückmeldung beim Spielen<small>Kurze Hinweise und Vibration bei Treffern</small></label><button class="sw on" id="tMicFb" aria-label="Rückmeldung beim Spielen"></button></div>
-    <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo" aria-label="Video zeigen"></button></div>
-    <div class="set col"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0" aria-label="Versatz"></div>
   </div>
-
-  <h4 id="sg-app"><span data-i="phone"></span>App</h4>
+  <div class="spg" data-pg="diag" data-t="Hilfe und Diagnose" hidden>
   <div class="sgrp">
+    <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
+    <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
+    <div class="set col" id="rowruckel"><label>Hilfe bei Ruckeln<small>1. Grafik auf „Sparsam“ stellen.<br>2. Andere Apps schließen, Stromsparmodus aus.<br>3. Leistungstest machen und das Ergebnis schicken.</small></label><button class="mini" id="gfxspar">Grafik auf Sparsam stellen</button></div>
     <div class="set"><label>Einführung<small>Die vier Seiten vom ersten Start</small></label><button class="mini" id="onbagain">Ansehen</button></div>
-    <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
+    <div class="set dev"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
+  </div>
+  </div>
+  <div class="spg" data-pg="about" data-t="Über die App" hidden>
+  <div class="sgrp">
+    <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>
     <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
     <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
     <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
     <div class="set" id="rowabo" style="display:none"><label>Abo<small id="abost">Gratis: 2 eigene Videos</small></label><button class="mini" id="abobtn">Verwalten</button></div>
-    <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
-    <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
-    <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>
+  </div>
   </div>
 </div></div>
 <div id="psheet"><div class="p">
@@ -2799,6 +2843,7 @@ body.rm #busy .bk-arr{animation:none}
 <script src="kthand.js"></script>
 <script src="kthandgl.js"></script>
 <script src="ktrefh.js"></script>
+<script src="kthandfx.js"></script>
 <script src="ktscene.js"></script>
 <script src="ktaudio.js"></script>
 <script src="ktnotes.js"></script>
