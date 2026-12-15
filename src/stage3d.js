@@ -680,7 +680,7 @@ const FRAG_GRID = `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.965
 /* ---------- Noten wie Glas: Lichtkern, farbiges Glas, Kante, bewegte Innenstruktur je Thema, Schein ---------- */
 const VERT_NOTE = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_NOTE = `
-uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft, uNG, uLR, uNT;
+uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft, uNG, uLR, uNT, uNS; uniform sampler2D uNSt;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying vec4 vInfo;   /* vInfo: schwarz, klingt, nah, Länge in s */
 ${NOISE}
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -887,6 +887,15 @@ void main(){
     covK = mix(1.0, 0.12, fT * wv) * mix(1.0, 0.8, smoothstep(10.0, 32.0, yb) * wv); emK = mix(1.0, 0.6, fT * wv);
   }
   if (uNT > 0.5 && uBloom > 0.5) g *= 1.0 + 0.45 * (1.0 - on * playZone) * exp(-nx * nx * 3.0);   /* breiteres eigenes Leuchten im vorhandenen Leuchten-Durchgang */
+  if (uNS > 0.5) {   /* 15.12. gemalte Notenstreifen aus Marvins Bild-KI (Einstellung nsArt, aus): links die Farbe der linken Hand, rechts die der rechten; unten eine Notenbreite fest (heiße Kante), der Rest gestreckt, oben läuft das Bild aus; Schwarz wirkt als durchsichtig */
+    float lh = col.g >= col.b * 1.2 ? 0.0 : 0.5, ybS = max(0.0, vS.y - vP.y), sc = max(vS.y, vS.x * 6.0);   /* das Bild ist 6 Notenbreiten hoch: kürzere Noten zeigen den unteren Teil unverzerrt, längere strecken es */
+    vec3 tx = texture2D(uNSt, vec2(lh + clamp(vP.x / max(1.0, vS.x), 0.02, 0.98) * 0.5, clamp(1.0 - ybS / sc, 0.003, 0.997))).rgb;
+    tx *= mix(1.0, smoothstep(0.0, min(vS.x * 1.6, vS.y * 0.4), vP.y), 1.0 - smoothstep(4.5, 6.0, vS.y / max(1.0, vS.x)));   /* kurze Noten laufen oben weich aus statt hart abgeschnitten */
+    float pz = on * playZone;
+    if (uBloom > 0.5) g = tx * (0.3 + 0.5 * pz) * (1.0 - fog);
+    else g = mix(tx * 1.04, min(vec3(1.6), mix(tx, vec3(1.0), 0.35) * 1.3), pz) * (1.0 - fog * 0.6);
+    covK = clamp(max(max(tx.r, tx.g), tx.b) * 1.1, 0.0, 1.0); covK = max(covK, pz); emK = 1.0; alpha = 1.0;
+  }
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   gl_FragColor = vec4(g * aa * alpha * emK, aa * alpha * covK);
 }`;
@@ -1520,7 +1529,7 @@ function init(canvas) {
   layer('stars', 1, [['aRect', 4]], VERT_RECT, FRAG_STARS, { uPad: { value: 0 }, uTime: { value: 0 }, uK: { value: 0 }, uMote: { value: 0 }, uNeb: { value: 0 }, uKT: { value: 1 }, uW: { value: 1 }, uTint: v3(), uL: v3(), uR: v3() }, 0.2, null, { blending: AdditiveBlending });   /* 13.12. Sternenhimmel */
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
   layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
-  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 }, uNG: { value: 0 }, uLR: { value: 0 }, uNT: { value: 0 } }, 2);
+  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 }, uNG: { value: 0 }, uLR: { value: 0 }, uNT: { value: 0 }, uNS: { value: 0 }, uNSt: { value: null } }, 2);
   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenkörper verwirft alles außerhalb der Note (d > 0), rechnete aber auf einem Rechteck mit 30 px Rand für den Schein;
      bei einer 13,5 x 60 pt großen Note gut elfmal so viele Bildpunkte wie nötig, im Bild und im Leuchten-Durchgang. Er bekommt darum 1 px Rand, der Schein behält seine 30 px.
      Alle übrigen Werte teilen sich beide Programme weiter (gleiche Objekte), nur uPad ist getrennt */
@@ -1773,6 +1782,17 @@ function upd(L, n, names) { L.g.instanceCount = n; names.forEach((nm) => { const
 
 /* 6.5.0 Runde 5: gemalte Bühnenbilder (bg/<thema>.webp), erst bei Bedarf geladen, weich eingeblendet */
 const ART = { key: '', tex: {}, load: {}, mix: 0 };
+const NSA = { tex: {}, load: {} };   /* 15.12. gemalte Notenstreifen (Einstellung nsArt) */
+function nsFor(scene, on, u) {
+  const k = on && (scene === 'glut' || scene === 'kristall' || scene === 'mondnacht') ? scene : '';
+  if (k && !NSA.tex[k] && !NSA.load[k]) {
+    NSA.load[k] = 1; const im = new Image();
+    im.onload = () => { const t = new Texture(im); t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; NSA.tex[k] = t; };
+    im.onerror = () => { NSA.load[k] = 2; };
+    im.src = 'bg/ns_' + k + '.webp';
+  }
+  const t = k && NSA.tex[k]; u.uNS.value = t ? 1 : 0; if (t) u.uNSt.value = t;
+}
 const KI_MOON = [0.804, 0.159, 0.766];   /* 15.12. Mond im neuen Mondnacht-Bild (bg/mondnacht_ki.webp): Mitte und Größe gegen das alte Bild, gemessen */
 function artFor(key, dt, u, on) {
   const want = on && key && key !== 'klassik' ? key : '';
@@ -1851,7 +1871,7 @@ function end(P) {
     M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
     setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0;
+  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
