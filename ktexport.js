@@ -35,14 +35,14 @@ function refresh() {
   var d = $('xwarn');
   if (!has) d.textContent = 'Erst ein Video wählen, aus dem die Noten gelesen sind.';
   else if (blocked) d.textContent = 'Geschütztes Stück („' + (shownName() || name).slice(0, 40) + '“): wird als private Aufnahme gespeichert. Zum Üben und für Freunde ok, aber nicht hochladen.';
-  else if (!ok) d.textContent = 'Ohne Haken wird es eine private Aufnahme, nur für dich.';
+  else if (!ok) d.textContent = 'Ohne Haken: private Aufnahme, nur für dich.';
   else d.textContent = '';
   d.style.color = blocked ? '' : '#ACA5CC';
   $('xgo').disabled = !has || X.busy;
   $('xgo').textContent = (blocked || !ok) ? 'Privat aufnehmen' : 'Aufnahme starten';
   var tip = (X.fmt === 'land' && window.innerHeight > window.innerWidth) ? 'Für Querformat das Handy quer halten, sonst wird das Bild unscharf. ' : '';
   /* 14.12.: kürzer, der Satz zum Ton stand fast gleich auch im Haken-Text */
-  $('xinfo').textContent = tip + (isMobile() ? 'Bildschirm anlassen, App nicht verlassen. ' : 'Im Vollbild (F11) wird es am schärfsten. ') + 'Die Aufnahme spielt das Stück einmal ganz durch.';
+  $('xinfo').textContent = tip + 'Spielt das Stück einmal ganz durch. ' + (isMobile() ? 'Bildschirm dabei anlassen.' : 'Im Vollbild (F11) am schärfsten.');
 }
 function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); preview(); }
 function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }

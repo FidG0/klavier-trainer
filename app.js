@@ -3760,7 +3760,7 @@ function openPractice() {
   if (S.demo) { toast('Erst ein Video wählen'); return; }
   if (!SEC.length) buildSections();
   var h = '', st = streakInfo();
-  $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle einen Teil, jeder Teil ist frei wählbar.';
+  $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle, wie du übst. Einen anderen Teil wählst du unten im Lernweg.';
   var tEl = $('toast'); if (tEl) tEl.style.display = 'none';
   ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) { b.classList.toggle('on', PS.mode === m); b.setAttribute('aria-checked', PS.mode === m ? 'true' : 'false'); } });
   pmHelp();
@@ -3777,7 +3777,7 @@ function openPractice() {
   var nAll = starsOf(-1, 'B');
   h += '<div class="prow all' + (nAll >= 2 ? ' done' : '') + '"><div class="node">' + ICO.star + '</div><div class="pbody"><div class="pt"><b>Ganzes Stück</b><small>mit beiden Händen</small></div><div class="ps"><button class="stp wide" data-s="-1" data-h="B"><span>Durchspielen</span>' + starStr(nAll) + '</button></div></div></div>';
   $('plist').innerHTML = h;
-  $('pprog').style.width = (tot ? Math.round(got / tot * 100) : 0) + '%'; $('pprogt').textContent = got + ' von ' + tot + ' Sternen gesammelt';
+  $('pprog').style.width = (tot ? Math.round(got / tot * 100) : 0) + '%'; $('pprogt').textContent = got + ' von ' + tot + ' Sternen gesammelt'; $('pprog').parentNode.classList.toggle('z0', !got);   /* 15.12.: leerer Balken wirkte tot, ohne Sterne nur der Text */
   $('pgo').textContent = secName(fo.sec) + ' üben, ' + (fo.hand === 'B' ? 'beide Hände' : HN[fo.hand].replace('Rechte', 'rechte').replace('Linke', 'linke')); $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
   Array.prototype.forEach.call(document.querySelectorAll('#plist .stp'), function (b) { b.onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); }; });
   $('psheet').style.display = 'block';
@@ -4108,7 +4108,7 @@ function renderLibView() {
   /* 14.12. (Masterprompt: leere Liste prüfen): leere Liste ist keine Sackgasse mehr. Oben das eingebaute Beispiel Für Elise als echte Zeile
      (gemeinfrei, sofort spielbar), darunter der Weg zum eigenen Video. */
   if (!L.length) { box.innerHTML = '<p class="lsec">Zum Ausprobieren</p><div class="srow lbsp" role="button" tabindex="0" aria-label="Beispiel spielen: Für Elise" style="--hg:' + songGlow('') + '"><span class="sth" style="background-image:url(beispiel/fuer-elise.webp)"></span><div class="stx"><b>Für Elise</b><small>Beethoven · Leicht · eingebaut</small></div><div class="sact"><button class="pl" aria-label="Für Elise spielen">' + ICO.playc + '</button></div></div>' +
-    '<div class="lempty"><b>Noch keine eigenen Stücke</b>Importiere ein Video mit fallenden Noten. Es bleibt auf diesem Handy gespeichert.<br><label class="key">' + ICO.plus + 'Neues Video<input type="file" accept="video/*,audio/*" hidden class="lfile"></label></div>';
+    '<div class="lempty"><span class="lglow" aria-hidden="true" style="background-image:url(' + genThumb('Dein erstes Stück', 336, 150) + ')"></span><b>Noch keine eigenen Stücke</b>Importiere ein Video mit fallenden Noten. Es bleibt auf diesem Handy gespeichert.<br><label class="key">' + ICO.plus + 'Neues Video<input type="file" accept="video/*,audio/*" hidden class="lfile"></label></div>';
     box.querySelector('.lbsp').onclick = function () { openBeispiel(); }; box.querySelector('.lbsp').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBeispiel(); } }; }
   else if (!R.length) box.innerHTML = '<div class="lempty"><b>Nichts gefunden</b>' + (q ? 'Kein Stück passt zu „' + esc(LV.q) + '“.<br><button class="ghost lqclr" type="button">Suche löschen</button>' : LV.f === 'fav' ? 'Tippe bei einem Stück auf das Herz, dann erscheint es hier.' : LV.f === 'done' ? 'Hier landen Stücke, bei denen alle Teile geschafft sind.' : 'Hier landen Stücke, die du angefangen hast.') + '</div>';
   else box.innerHTML = R.map(function (x) { return songRow(x, true); }).join('');
@@ -4228,11 +4228,11 @@ function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + 
    nur im Speicher (nicht in localStorage). ?th=0 schaltet es zum Vergleich ab. */
 var GTH = { c: {}, v: +(((/[?&]th=(\d)/.exec(location.search)) || [])[1] || 1) };
 function songThumb(id) { return thumbOf(id) || (GTH.v ? genThumb(id) : ''); }
-function genThumb(id) {
-  var key = themeKeyFor(id) + '|' + id;
+function genThumb(id, w0, h0) {
+  var key = themeKeyFor(id) + '|' + id + '|' + (w0 || 168);
   if (GTH.c[key]) return GTH.c[key];
   try {
-    var T = KTT.THEMES[themeKeyFor(id)] || KTT.THEMES[KTT.DEFAULT], W = 168, H = 120, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var T = KTT.THEMES[themeKeyFor(id)] || KTT.THEMES[KTT.DEFAULT], W = w0 || 168, H = h0 || 120, c = document.createElement('canvas'); c.width = W; c.height = H;
     var g = c.getContext('2d'), h = 2166136261; for (var i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
     var rnd = function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
     var rgb = function (x, a) { return 'rgba(' + hexRgb(x) + ',' + a + ')'; }, hitY = H * 0.70, kb = H * 0.76;
@@ -4643,7 +4643,7 @@ function bkResult(msg) {
   box.innerHTML = '<div class="bkd-n"><b>' + n + '</b><span>' + (n === 1 ? 'Ton' : 'Töne') + ' erkannt' + (dur ? ', Länge ' + dur : '') + '</span></div>' +
     (hL + hR ? '<div class="bkd-h"><span class="l"><i></i>Links <b>' + hL + '</b></span><span class="r"><i></i>Rechts <b>' + hR + '</b></span></div>' : '') +
     '<ul class="bkd-l"><li>' + ICO.sparkle + '<span><b>Noten:</b> ' + esc(weg) + '</span></li><li>' + ICO.hands2 + '<span><b>Hände und Finger:</b> ' + esc(hd) + '</span></li></ul>' +
-    '<p class="bkd-tip">Fehlen Töne oder sind es zu viele? Das stellst du unter „Analyse korrigieren“ ein, auch später beim Stück.</p>' +
+    '<p class="bkd-tip">Stimmt etwas nicht? Das passt du unter „Analyse korrigieren“ an.</p>' +
     '<button class="key" id="bkgo" type="button">' + ICO.play + 'Jetzt üben</button><button class="ghost" id="bkfix" type="button">' + ICO.sliders + 'Analyse korrigieren</button>';
   $('busy').classList.add('bkok'); var kk = document.querySelector('#busy .bk-kick'); if (kk) kk.textContent = 'Dein Stück ist bereit';
   var shut = function () { $('busy').classList.remove('bkok'); if (kk) kk.textContent = 'Video importieren'; busy(false); };

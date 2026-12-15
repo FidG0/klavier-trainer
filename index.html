@@ -1980,7 +1980,7 @@ body.rm #busy .bk-arr{animation:none}
 #bkdone{background:linear-gradient(180deg,rgba(40,24,78,.86),rgba(24,15,48,.9))!important;border:1px solid rgba(185,162,255,.38)!important;box-shadow:0 0 34px rgba(139,92,246,.25)!important}
 #bkdone button:focus:not(:focus-visible),#resc button:focus:not(:focus-visible),#xsheet button:focus:not(:focus-visible){outline:none!important}
 
-#psheet .pgow{position:sticky;bottom:-24px;z-index:5;margin:6px -24px 0;padding:26px 24px calc(38px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,14,44,0),rgba(22,14,44,.94) 34%,rgba(20,13,40,.99));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%);mask-image:linear-gradient(180deg,transparent,#000 30%)}
+#psheet .pgow{position:sticky;bottom:-24px;z-index:5;margin:6px -24px 0;padding:56px 24px calc(38px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,14,44,0),rgba(22,14,44,.9) 45%,rgba(20,13,40,.99));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%);mask-image:linear-gradient(180deg,transparent,#000 30%)}
 #psheet .pgow #pgo{position:static!important;margin:0!important;width:100%;box-shadow:0 0 16px rgba(139,92,246,.6)!important}
 #psheet .p,#xsheet .p{background:linear-gradient(180deg,rgba(40,25,78,.96),rgba(19,12,38,.98) 45%)!important;border-top:1px solid rgba(185,162,255,.38)!important;box-shadow:0 -12px 40px rgba(139,92,246,.24)!important}
 #resc #rdone{display:block;width:100%;margin-top:10px;padding:12px 0;border-radius:999px;border:1px solid rgba(185,162,255,.4)!important;color:#E9E1FF!important;font-weight:600;text-decoration:none!important;background:rgba(139,92,246,.08)}
@@ -1994,6 +1994,23 @@ body.rm #busy .bk-arr{animation:none}
 #xsheet .xchk input:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 #xsheet .xchk span{font-size:13px!important;line-height:1.45!important}
 .xpvw{background:radial-gradient(80% 70% at 50% 45%,rgba(110,60,210,.35),rgba(10,7,26,.9) 75%)!important;border:1px solid rgba(185,162,255,.3)!important}
+
+/* 15.12. Runde 3: Glaskarte je Liederzeile, Leuchtbild in der leeren Liste */
+.llist:not(.grid) .srow{background:linear-gradient(180deg,rgba(54,33,108,.36),rgba(24,15,50,.32))!important;border:1px solid rgba(185,162,255,.17)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px rgba(139,92,246,.08),0 4px 16px rgba(0,0,0,.25)!important;padding:10px 10px!important;min-height:80px!important}
+.llist:not(.grid) .srow+.srow{margin-top:8px!important;border-top:1px solid rgba(185,162,255,.17)!important}
+.lempty .lglow{display:block;height:150px;margin:0 0 18px;border-radius:18px;background:center/cover no-repeat;border:1px solid rgba(185,162,255,.35);box-shadow:0 0 28px rgba(139,92,246,.35);-webkit-mask-image:linear-gradient(180deg,#000 75%,rgba(0,0,0,.4));mask-image:linear-gradient(180deg,#000 75%,rgba(0,0,0,.4))}
+
+/* 15.12. Runde 4 (Blind 79): Menü-Auswahl mit Pfeil, Ergebnis als Glas, Export klarer */
+.smenu select{-webkit-appearance:none;appearance:none;padding-right:40px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23C9B2FF' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 14px center!important}
+.smenu .smhead h3{font-family:var(--serif)!important;font-weight:600!important}
+#resc .rcard{background:linear-gradient(180deg,rgba(52,32,104,.62),rgba(22,14,46,.74))!important;-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3)}
+#rtitle{font-family:var(--serif)!important;font-size:19px!important;color:#E9DDFF!important;text-shadow:0 0 14px rgba(196,154,255,.55)}
+#rstars{filter:drop-shadow(0 0 10px rgba(255,201,77,.75)) drop-shadow(0 0 22px rgba(255,170,60,.35))!important}
+#psheet .pbar.z0{display:none!important}
+#xsheet .xchk b{color:#F1EBFF;font-weight:700}
+#xsheet .xpvw{height:210px!important;padding:26px 12px 10px!important}
+#xsheet #xpv{max-height:170px!important}
+#rtitle{font-variant-numeric:lining-nums}
 </style>
 </head>
 <body>
@@ -2442,7 +2459,7 @@ body.rm #busy .bk-arr{animation:none}
   <div class="xpvw" id="xpvw" aria-label="Vorschau der Aufnahme"><canvas id="xpv" aria-hidden="true"></canvas><span class="xpvt">Vorschau</span></div>
   <div class="seg2" id="xfmt"><button class="on" data-f="land"><i class="xr land" aria-hidden="true"></i><b>Querformat</b><small>1920 x 1080, YouTube</small></button><button data-f="port"><i class="xr port" aria-hidden="true"></i><b>Hochformat</b><small>1080 x 1920, TikTok, Shorts</small></button></div>
   <p id="xinfo"></p>
-  <label class="xchk"><input type="checkbox" id="xok"><span>Ich bestätige: Dieses Stück gehört mir oder ist gemeinfrei, und die Noten stammen nicht aus einer geschützten Bearbeitung. Der Ton wird neu gespielt, nicht aus dem Video übernommen.</span></label>
+  <label class="xchk"><input type="checkbox" id="xok"><span><b>Zum Teilen freigeben.</b> Das Stück gehört mir oder ist gemeinfrei, und die Noten stammen nicht aus einer geschützten Bearbeitung.</span></label>
   <div id="xwarn"></div><div id="xprog"></div>
   <video id="xprev" controls playsinline></video>
   <button class="key" id="xgo" disabled>Aufnahme starten</button>
