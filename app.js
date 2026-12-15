@@ -3760,7 +3760,7 @@ function openPractice() {
   if (S.demo) { toast('Erst ein Video wählen'); return; }
   if (!SEC.length) buildSections();
   var h = '', st = streakInfo();
-  $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle, wie du übst. Einen anderen Teil wählst du unten im Lernweg.';
+  $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle, wie du übst. Weiter unten kannst du einen anderen Teil wählen.';
   var tEl = $('toast'); if (tEl) tEl.style.display = 'none';
   ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) { b.classList.toggle('on', PS.mode === m); b.setAttribute('aria-checked', PS.mode === m ? 'true' : 'false'); } });
   pmHelp();
@@ -3788,9 +3788,9 @@ function openPractice() {
 var MICP = { st: '' };
 try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'microphone' }).then(function (r) { MICP.st = r.state; r.onchange = function () { MICP.st = r.state; if ($('psheet').style.display === 'block') pmHelp(); }; }, function () {}); } catch (e) {}
 var PMH = {
-  watch: '<b>Ansehen:</b> Der Teil läuft in Schleife, du schaust und hörst zu. Gut zum Kennenlernen. Das Mikrofon bleibt aus.',
-  wait: '<b>Warten:</b> Die Noten bleiben an der Linie stehen, bis du den richtigen Ton auf deinem Klavier spielst. Die App hört dafür über das Mikrofon zu. Am besten zum Lernen.',
-  play: '<b>Mitspielen:</b> Der Teil läuft im Takt weiter, und jeder Ton wird grün oder rot. Die App hört über das Mikrofon zu. Für den Feinschliff, wenn Warten schon klappt.'
+  watch: '<b>Tipp:</b> Gut zum Kennenlernen, der Teil läuft in Schleife.',
+  wait: '<b>Tipp:</b> Am besten zum Lernen. Stell das Handy nah ans Klavier.',
+  play: '<b>Tipp:</b> Für den Feinschliff, wenn Warten schon klappt.'
 };
 function pmHelp() {
   var el = $('pmhelp'); if (!el) return;
