@@ -1409,8 +1409,8 @@ varying vec2 vP; varying vec2 vS; varying vec4 vCol; varying vec4 vInfo;   /* vI
 void main(){
   vec2 d = vP - vS * 0.5; d.y = -d.y;   /* in Punkten, y nach oben */
   float R = vS.x * 0.5, fr = vInfo.x, rp = length(d);
-  float cs = mix(1.7, 2.5, fr) * (1.0 + 0.6 * uHF), core = exp(-rp * rp / (2.0 * cs * cs));
-  float inner = exp(-rp / mix(3.2, 4.6, fr));
+  float cs = mix(1.7, 2.5, fr) * (1.0 + 0.6 * uHF) * (1.0 - 0.4 * uSB), core = exp(-rp * rp / (2.0 * cs * cs));
+  float inner = exp(-rp / (mix(3.2, 4.6, fr) * (1.0 - 0.35 * uSB)));
   float hs = mix(7.5, 13.0, fr) * (1.0 + 0.45 * uHF), halo = exp(-rp * rp / (2.0 * hs * hs));
   float lh = mix(mix(9.0, 26.0, fr), mix(24.0, 42.0, fr), uHF) * uRay, lv = mix(mix(6.0, 17.0, fr), mix(14.0, 26.0, fr), uHF) * uRay;   /* 15.12. hf15 (aus; Blindprüfer: im Vorbild ist der Anschlag am hellsten, mit Lichtblitz in die Taste): größerer Stern, langer Strahl entlang der Linie, Strahl nach unten so stark wie nach oben */
   lh *= 1.0 + 0.55 * uSB; lv *= 1.0 + 0.8 * uSB;   /* 15.12. ls15 (Blindprüfer: Stern kleiner und weicher als im Vorbild, dort langer Strahl nach oben und entlang der Linie) */
@@ -1428,6 +1428,9 @@ void main(){
   if (mS > 0.0) { float ang = atan(d.y, d.x), sg = fract(ang / 6.2832 * 13.0 + vInfo.y), rr = mix(20.0, 11.0, fr);
     c += vec3(0.78, 0.9, 1.0) * exp(-pow((sg - 0.5) * 6.0, 2.0)) * exp(-pow(rp - rr, 2.0) / 2.5) * (0.9 + 0.6 * fr) * mS * (d.y > -6.0 ? 1.0 : 0.3); }
   if (kS > 0.0) { c += vec3(1.0) * (exp(-d.x * d.x / 0.18) * exp(-abs(d.y) / 16.0) + exp(-d.y * d.y / 0.18) * exp(-abs(d.x) / 20.0)) * 0.9 * kS * (0.6 + 0.4 * fr); }
+  if (uSB > 0.5) { float an2 = atan(d.y, d.x) / 6.2832 * 16.0 + vInfo.y * 3.0, si = floor(an2), sf = fract(an2) - 0.5, hl = fract(sin(si * 12.9898 + vInfo.y * 78.233) * 43758.5453);
+    float ad = abs(sf) / 16.0 * 6.2832 * max(rp, 0.5), nl = mix(5.0, 17.0, hl) * (0.6 + 0.6 * fr) * uRay;
+    c += mix(col, vec3(1.0), 0.75) * exp(-ad * ad / 0.16) * exp(-rp / nl) * smoothstep(1.0, 3.0, rp) * (d.y > 0.0 ? 1.0 : 0.35) * step(0.12, hl) * (1.0 + 1.1 * fr) * tw; }   /* Runde 2 (3 Prüfer: Strahlen kürzer, zahlreicher, am Ansatz heller, Kern kleiner) */   /* 15.12. ls15 (3 Blindprüfer: im Vorbild ein harter Kern mit einem Kranz aus vielen feinen Nadelstrahlen, die App zeigte ein weiches Kreuz): 16 Nadelstrahlen ungleicher Länge, vor allem nach oben */
   c += mix(col, vec3(1.0), 0.7) * uSB * (exp(-d.x * d.x / 0.5) * exp(-max(0.0, d.y) / (lv * 0.6)) * step(0.0, d.y) * 0.6 + exp(-d.y * d.y / 0.5) * exp(-abs(d.x) / (lh * 0.55)) * 0.35) * (0.5 + 0.7 * fr) * tw;   /* schärfere, längere Hauptstrahlen */
   gl_FragColor = vec4(c * vCol.a * win, 0.0);
 }`;
