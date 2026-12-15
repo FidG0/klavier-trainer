@@ -819,7 +819,7 @@ void main(){
   if (pat > 0.5 && pat < 1.5) g = mix(g, g * 0.55, step(0.5, fract((vP.x + vP.y) / 7.0)) * 0.8);
   if (pat > 1.5) { vec2 dp = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.22, 0.16, length(dp)) * 0.55); }
   /* außen 1 px dunkle Trennkante wie auf dem Referenzbild (#2B0B0C), der helle Saum liegt direkt innen daneben */
-  g = mix(g, vec3(0.17, 0.045, 0.05), (1.0 - smoothstep(0.6, 1.3, -d)) * 0.55);
+  g = mix(g, vec3(0.17, 0.045, 0.05), (1.0 - smoothstep(0.6, 1.3, -d)) * 0.55 * (1.0 - uNT));   /* 15.12. nt15: keine dunkle Kontur (Blindprüfer: Vorbild hat leuchtenden Rand) */
   float aa = clamp(-d + 0.5, 0.0, 1.0);
   /* Glas: Mitte durchscheinend, Rand und unten fest */
   float alpha = mix(0.93, 1.0, max(max(edge, rim * 0.6), max(bot, max(on * playZone, s * 0.6))));
@@ -876,9 +876,19 @@ void main(){
     if (kr) { float fl = mix(0.42, 1.4, smoothstep(0.05, 0.95, ksh)); hc = col * fl + vec3(0.9, 0.95, 1.0) * smoothstep(0.84, 0.97, ksh) * 0.45; }   /* Kristall: geschliffene Flächen, jede gleichmäßig in ihrer eigenen Helligkeit, einzelne blitzen auf */
     float kk = clamp(kx * ky * (kr ? 0.85 : (glS ? 0.78 : 0.7)), 0.0, 1.0) * wz;
     g = mix(g, hc, kk); alpha = mix(alpha, max(alpha, kr ? 0.96 : 0.9), kk); if (kr) g = mix(g, mix(col, vec3(1.0), 0.6), clamp(kseam, 0.0, 1.0) * 0.5 * wz); }   /* Blind 15.12.: große Flächen wirkten wie Plastik, die feinen Facetten bleiben, nur heller */
+  float covK = 1.0, emK = 1.0;
+  if (uNT > 0.5) {   /* 15.12. ein Lichtkörper (Blindprüfer, Vorbild Thema 3, 5, 7): heiße helle Unterkante, leuchtender Rand statt dunkler Kontur, nach oben durchsichtig, die Lichtspur setzt nahtlos an */
+    float wv = 1.0 - on * playZone, tl = clamp(min(vS.y * 0.5, vS.x * 2.6), 8.0, 160.0), fT = 1.0 - smoothstep(0.0, tl, vP.y);
+    if (uBloom < 0.5) {
+      float rB = (1.0 - smoothstep(0.4, 2.0, -d)) * (1.0 - 0.8 * fT), hB = exp(-max(0.0, yb - 1.0) / max(5.0, vS.x * 0.22));
+      g = mix(g, mix(col, vec3(1.0), 0.5) * 1.3, clamp(rB * 0.85, 0.0, 1.0) * wv);
+      g = mix(g, mix(col, vec3(1.0, 0.97, 0.9), 0.62) * 1.35, clamp(hB * 0.75, 0.0, 1.0) * wv);
+    }
+    covK = mix(1.0, 0.12, fT * wv) * mix(1.0, 0.8, smoothstep(10.0, 32.0, yb) * wv); emK = mix(1.0, 0.6, fT * wv);
+  }
   if (uNT > 0.5 && uBloom > 0.5) g *= 1.0 + 0.45 * (1.0 - on * playZone) * exp(-nx * nx * 3.0);   /* breiteres eigenes Leuchten im vorhandenen Leuchten-Durchgang */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
-  gl_FragColor = vec4(g * aa * alpha, aa * alpha);
+  gl_FragColor = vec4(g * aa * alpha * emK, aa * alpha * covK);
 }`;
 
 /* ---------- Runde 6 (Video-Messlatte): nasse Spiegelung der Noten im Boden unter der Klaviatur ---------- */
@@ -1302,11 +1312,13 @@ void main(){
 const VERT_BEAM = addv(VERT_RECT, 'attribute vec4 aCol; varying vec4 vCol;', 'vCol = aCol;');
 /* Runde 13 (Prüfer r18, Referenzbild Thema 3: über jeder fallenden Note eine Lichtspur, etwa 50 pt, läuft nach oben aus) */
 const FRAG_TAIL = `
+uniform float uNT;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol;
 void main(){
   float x = (vP.x - vS.x * 0.5) / max(1.0, vS.x * 0.5), b = vP.y / max(1.0, vS.y);   /* b: 1 an der Note, 0 oben */
-  float dp = (1.0 - b) * vS.y, tw = mix(0.62, 1.0, smoothstep(0.0, 12.0, dp)); x /= tw;   /* Runde 28 (Prüfer r34: Spur begann 1,6 Noten breit mit harter Kante über der Note, wirkte wie ein Balken): unten auf Notenbreite verjüngt und weich angesetzt */
+  float dp = (1.0 - b) * vS.y, tw = mix(0.62, 1.0, smoothstep(0.0, 12.0, dp)); if (uNT > 0.5) tw = mix(1.0, 0.8, 1.0 - b); x /= tw;   /* Runde 28 (Prüfer r34: Spur begann 1,6 Noten breit mit harter Kante über der Note, wirkte wie ein Balken): unten auf Notenbreite verjüngt und weich angesetzt */
   float a = (exp(-pow(abs(x) / 0.68, 4.0)) * 0.8 + exp(-x * x * 10.0) * 0.25) * pow(b, 1.4) * mix(0.45, 1.0, smoothstep(0.0, 5.0, dp)) * vCol.a;   /* Runde 14 (Prüfer r19: Spur nur 3,5 bis 4 pt breit): so breit wie die Note, seitlich weich */
+  if (uNT > 0.5) a = (exp(-pow(abs(x) / 0.62, 4.0)) * 0.7 + exp(-x * x * 7.0) * 0.45) * pow(b, 1.25) * smoothstep(0.0, vS.x * 0.75, dp) * vCol.a;   /* 15.12. nt15: Spur so breit wie die Note, mit hellem Kern, setzt in der Note an (keine Lücke) */
   gl_FragColor = vec4(vCol.rgb * a, 0.0);
 }`;
 const FRAG_BEAM = `
@@ -1530,7 +1542,7 @@ function init(canvas) {
   const ul = Object.assign({ uNoFl: { value: 0 }, uPad: { value: 0 }, uTime: { value: 0 }, uSweep: { value: 9 }, uScene: { value: 0 }, uFz: { value: 4 }, uGlowH: { value: 30 }, uFx: { value: 1 }, uUi: v3(), uMid: v3(), uLc: v3(), uRc: v3() }, act);
   layer('line', 1, [['aRect', 4]], VERT_RECT, FRAG_LINE, ul, 7);
   layer('beam', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_BEAM, { uPad: { value: 0 }, uTime: { value: 0 } }, 1.3, null, { blending: AdditiveBlending });
-  layer('tail', CAP.note, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_TAIL, { uPad: { value: 0 } }, 1.9, null, { blending: AdditiveBlending });
+  layer('tail', CAP.note, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_TAIL, { uPad: { value: 0 }, uNT: { value: 0 } }, 1.9, null, { blending: AdditiveBlending });
   layer('kglow', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_KGLOW, { uPad: { value: 0 }, uKH: { value: 60 }, uGain: { value: 1 }, uTime: { value: 0 }, uTilt: { value: 0 } }, 6.5, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('hstar', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_HSTAR, { uPad: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* 13.12. Folgepaket */
@@ -1598,7 +1610,8 @@ function note(x, y, w, h, rgb, black, on, near, len, pat) {
   f[i * 4] = (black ? 1 : 0) + 2 * (pat || 0); f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len + (x * 0.0137) % 1;
   if (!on && N.tail < CAP.note) {   /* Lichtspur über der Note, oben im Nebel unsichtbar */
     const L = w * (NT ? 10.5 : (VX.col ? 6.5 : 3.6)), fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = (NT ? 0.85 : (VX.col ? 0.72 : 0.5)) * Math.min(1, Math.max(0, (y - fy) / L));   /* 13.12. Folgepaket: längere, hellere Lichtspur */
-    if (ta > 0.01) { T.aRect.array[k] = x - w * 0.3; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.6; T.aRect.array[k + 3] = L + 2;
+    const ov = NT ? Math.min(h * 0.45, w * 1.2) : 0;   /* 15.12. nt15: Spur reicht in den oberen, durchsichtigen Teil der Note */
+    if (ta > 0.01) { T.aRect.array[k] = x - w * 0.3; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.6; T.aRect.array[k + 3] = L + 2 + ov;
       T.aCol.array[k] = rgb[0] / 255; T.aCol.array[k + 1] = rgb[1] / 255; T.aCol.array[k + 2] = rgb[2] / 255; T.aCol.array[k + 3] = ta * (black ? 0.85 : 1); N.tail++; }
   }
 }
@@ -1838,7 +1851,7 @@ function end(P) {
     M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
     setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; nu.uNT.value = NT ? 1 : 0;
+  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0;
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
