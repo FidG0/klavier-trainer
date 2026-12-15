@@ -2568,7 +2568,7 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
 /* 14.12. (Masterprompt Referenzniveau): Hände aus Teilen (ktrefh.js parts). Jeder Finger zielt mit der Spitze auf die Stelle, an die der Handplaner
    ihn legt, wird beim Drücken eingezogen und bekommt Licht an der Kuppe. Die Hand dreht sich leicht mit dem Planer, gehaltene Finger bleiben auf der Taste.
    Schalter S.set.hpart ('' = bisherige Bilder, 'A' echte Haut, 'B' gezeichnet aus Thema 5, 'C' aus Marvins Handblatt 15.12.), Standard aus bis Marvins Okay */
-var RSTP = { hs: 1.1, ty: -0.05, arm: 1, rot: 0.6, tipl: 1, rim: 0.45, tint: 0.4, tilt: -0.15, arma: 0.45, op: 1, flim: 0.2 };
+var RSTP = { hs: 1.0, ty: 0.0, arm: 1, rot: 0.6, tipl: 1, rim: 0.45, tint: 0.15, tilt: -0.15, arma: 0.9, op: 1, flim: 0.2 };
 function drawPartHand(h, hk, sd, col, kw, alpha) {
   var v = S.set.hpart, M = KTRefH.parts.meta(v); if (!M) { KTRefH.parts.start(v); return false; }
   var tx = [], mx = 0;
