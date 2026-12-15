@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.9';
+var VERSION = '6.6.10';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -198,6 +198,7 @@ if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
 if (!S.set.hs650) { S.set.handStyle = 'ref'; S.set.hs650 = true; }   /* 6.5.0: Hände wie auf den Referenzbildern sind Standard; die feine gezeichnete Hand und die 3D-Hand bleiben wählbar */   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
 if (!S.set.rs14) { S.set.rstage = true; S.set.hspr = true; S.set.rs14 = true; }   /* 14.12. (Marvin, Karte: „Ja, direkt an“): große Klaviatur und echte Hände für alle an, beide Schalter bleiben in den Einstellungen */
+if (!S.set.r610) { S.set.nt15 = true; S.set.ls15 = true; S.set.nsArt = true; S.set.hf15 = true; S.set.lf15 = true; S.set.bgArt = true; S.set.bgvG = 2; S.set.bgvM = 2; S.set.bgvK = 0; S.set.hpart = 'B'; S.set.hfx = true; S.set.r610 = true; }   /* 15.12. 6.6.10 (Marvin 07:46 UTC: „Alles neue ein“): neue Optik für alle an. Hände aus Teilen (B), Licht um die Hände (K), Noten wie im Vorbild (nt15, ls15, lf15, hf15), gemalte Notenstreifen (nsArt), neue Bühnenbilder (bgArt, bgvG/bgvM 2, Kristall bleibt 0). Einmalig umgestellt, jeder Schalter bleibt einzeln zurücknehmbar (Wert in den gespeicherten Einstellungen auf false/''/0 setzen). */
 /* 14.12. Startseite Variante A (weniger doppelte Wege, große Fläche „Neues Video“): erst hinter Schalter, Standard aus, bis Marvin Okay sagt. Zum Ansehen: ?startseite=a (an) oder ?startseite=0 (aus), gilt nur für diesen Aufruf. */
 if (!S.set.hA14) { S.set.homeA = true; S.set.hA14 = true; }   /* Marvin 14.12. 22:59 UTC: ‚A in noch schöner und ausgefüllter‘. A ist jetzt für alle Standard (einmalig umgestellt), ?startseite=0 zeigt für einen Aufruf die alte Startseite */
 var _hA = S.set.homeA === true; try { var _hq = /[?&]startseite=(a|0)\b/.exec(location.search); if (_hq) _hA = _hq[1] === 'a'; }   /* nur für diesen Aufruf, nicht speichern: gespeicherte Einstellungen zählen sonst als „schon benutzt“ und die Einführung fiele weg */ catch (e) {}
