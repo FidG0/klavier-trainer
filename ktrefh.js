@@ -268,8 +268,9 @@
       if (p === st.p) cost -= 8;   /* nicht hin und her springen */
       if (!best || cost < best.c) { best = { c: cost, R: R }; bp = p; }
     }
-    if (st.p !== bp) { st.pp = st.p; st.p = bp; st.t = now; }
-    var mix = st.pp ? Math.max(0, Math.min(1, (now - st.t) / 0.09)) : 1;
+    var rt = (window.performance ? performance.now() : Date.now()) / 1000;   /* Überblendung in echter Zeit: steht das Stück (Pause, Standbild), bleibt sonst ein Geisterbild aus zwei Stellungen */
+    if (st.p !== bp) { st.pp = st.p; st.p = bp; st.t = rt; }
+    var mix = st.pp ? Math.max(0, Math.min(1, (rt - st.t) / 0.09)) : 1;
     /* Verschiebung weich nachführen, damit die Hand nicht springt */
     var R0 = best.R; st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1);
     var skinC = wskin(o.col, o.tint || 0, o.dk || 1), a = o.a == null ? 1 : o.a;
