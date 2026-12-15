@@ -2,7 +2,8 @@
 import sys, os, json, random
 from PIL import Image, ImageDraw, ImageFont
 ROH, OUT = sys.argv[1], sys.argv[2]
-REF = 'C:/Users/MalcherMarvin/Documents/Robloxgame/50 Medien/Referenzbilder/Klavier Trainer/KT Referenz Spielansicht Thema %d.jpg'
+import os
+REF = os.path.join(os.environ.get('KT_REF', '.'), 'KT Referenz Spielansicht Thema %d.jpg')   # KT_REF = Ordner der Referenzbilder im Gehirn (50 Medien/Referenzbilder/Klavier Trainer)
 REFLINE = {3: 965, 5: 940, 7: 858}   # Trefferlinie in Pixeln der Referenzbilder
 UP, DN = 50, 200                      # Ausschnitt: 50 css über der Linie bis 200 css darunter, volle Breite
 SZ = ['akkord', 'oktave', 'schwarz', 'elise', 'praeludium']
