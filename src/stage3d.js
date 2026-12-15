@@ -26,8 +26,9 @@ const BF_STD = [1.0, 0.85, 0.5, 0.18, 0.06], BF_GLUT = [1.0, 0.75, 0.2, 0.04, 0.
 
 let R = null, scene, labelScene, cam, composer, bloomComposer, bloom, ok = false, W = 1, H = 1, PR = 1, atlasReady = false, lastT = 0;
 const M = {};                          /* Ebenen */
-const N = { note: 0, key: 0, grid: 0, label: 0, arc: 0, veil: 0, tail: 0 };
-const LW = new Float32Array(ATLAS.length);
+const N = { note: 0, key: 0, grid: 0, label: 0, labelS: 0, arc: 0, veil: 0, tail: 0 };
+const LW = new Float32Array(ATLAS.length), LWS = new Float32Array(ATLAS.length);   /* LWS: Serifenschrift (lf15) */
+let atlasSReady = false;
 let hands = null;
 
 /* ---------- gemeinsame Bausteine ---------- */
@@ -726,7 +727,7 @@ void main(){
   a *= mix(0.3, 1.0, ft);   /* Runde 18: oben kaum Schein, unten voll */
   if (uNG > 0.0) a = a * (1.0 + 0.3 * uNG) + uNG * (0.06 + 0.04 * near + 0.1 * on) * exp(-d / 11.0) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.4, d) * (1.0 - 0.6 * endS) * mix(0.45, 1.0, ft);   /* 13.12. Folgepaket (Blindprüfer: Noten sollen Lichtsäulen mit breitem Schein sein): Schein heller und ein breiter weicher Hof von etwa 11 pt Abfall, Farbe bleibt die Notenfarbe */   /* Runde 17: über und unter den Enden kaum Schein, dort bleibt eine dunkle Fuge */
   if (uLR > 0.5 && ((uStyle > 0.5 && uStyle < 1.5) || uStyle > 3.5)) a *= mix(1.0, 0.45, on);   /* 14.12. (Blindprüfer: breiter oranger U-Schein klingender Noten über der Linie überdeckt den Stern; mit der großen Klaviatur ist er doppelt so breit): in Kristall und Mondnacht klingend gut halb so stark */
-  if (uNT > 0.5) a += (0.3 + 0.12 * near + 0.15 * on) * (exp(-d / 5.0) * 0.6 + exp(-d / 14.0) * 0.7) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.3, d) * (1.0 - 0.55 * endS) * mix(0.55, 1.0, ft) * (uStyle > 1.5 && uStyle < 2.5 ? 1.15 : 1.0);   /* 15.12. Noten wie im Vorbild (nt15, Blindprüfer: Leuchten sitzt nur am Rand, Vorbild hat breiten weichen Lichthof): breiter Hof bis etwa 25 pt, berechnet aus dem Abstand zur Note im ohnehin gezeichneten Rand, kein Weichzeichner */
+  if (uNT > 0.5) a += (0.3 + 0.12 * near + 0.15 * on) * (exp(-d / 5.0) * 0.6 + exp(-d / 14.0) * 0.7) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.3, d) * (1.0 - 0.55 * endS) * mix(0.55, 1.0, ft) * (uStyle > 1.5 && uStyle < 2.5 ? 1.15 : 1.0) * (1.0 - 0.75 * on);   /* klingend kaum Hof, sonst fließt er an der Linie u-förmig ineinander (Blindprüfer 15.12.) */   /* 15.12. Noten wie im Vorbild (nt15, Blindprüfer: Leuchten sitzt nur am Rand, Vorbild hat breiten weichen Lichthof): breiter Hof bis etwa 25 pt, berechnet aus dem Abstand zur Note im ohnehin gezeichneten Rand, kein Weichzeichner */
   if (uBloom > 0.5) discard;   /* der Bloom legt sein eigenes Leuchten drauf */
   vec3 gcol = mix(col, vec3(1.0), 0.08);
   if (uStyle > 0.5 && uStyle < 1.5) gcol = mix(gcol, vec3(0.9, 0.3, 0.13), 0.75 * smoothstep(0.15, 0.45, col.r - col.b) * smoothstep(4.0, 14.0, vS.y - vP.y));   /* Runde 53 (Prüfer r59: Mondnacht-Hof 8 bis 22 pt neben orangen Noten Median #E5906F bis #F8A283, L 171 bis 185, Sättigung im hellsten Viertel 0,37, Referenz Thema 6 #793B3C L 78, 0,57; lachsfarbener Nebel in den Fugen): Schein klingender oranger Noten tief rotorange statt goldgelb, der weiche Hof klingender Noten in Mondnacht 0,28 auf 0,17 */   /* dicht an der Linie bleibt der Schein in Notenfarbe, sonst wird der Anschlagstern breiter weiß */   /* Runde 52 (Prüfer 51: Mondnacht-Hof zwischen orangen Noten 5 pt über der Linie lachsrot #FF8467 Farbton 11, Referenz Thema 7 #FCC172 Farbton 35, Thema 6 #FBAC6D 27; links 10/20 pt 104 bis 164 / 87 bis 154 gegen 100 bis 124 / 68 bis 99, bei Dreiklängen zu hoch): Schein klingender oranger Noten goldorange und ein Viertel leiser */
@@ -1387,23 +1388,24 @@ void main(){
    lange waagerechte Strahlen auf der Linie, kürzere senkrechte), solange der Ton klingt bleibt ein kleiner glühender Kontaktpunkt.
    Liegt in der Schriftszene über Klaviatur und Händen, aber unter den Notenbuchstaben, damit die nächste Note lesbar bleibt. ---------- */
 const FRAG_CSTAR = `
-uniform float uTime, uRay;
+uniform float uTime, uRay, uHF;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol; varying vec4 vInfo;   /* vInfo: x Frische 0..1, y Zufallswert */
 void main(){
   vec2 d = vP - vS * 0.5; d.y = -d.y;   /* in Punkten, y nach oben */
   float R = vS.x * 0.5, fr = vInfo.x, rp = length(d);
-  float cs = mix(1.7, 2.5, fr), core = exp(-rp * rp / (2.0 * cs * cs));
+  float cs = mix(1.7, 2.5, fr) * (1.0 + 0.6 * uHF), core = exp(-rp * rp / (2.0 * cs * cs));
   float inner = exp(-rp / mix(3.2, 4.6, fr));
-  float hs = mix(7.5, 13.0, fr), halo = exp(-rp * rp / (2.0 * hs * hs));
-  float lh = mix(9.0, 26.0, fr) * uRay, lv = mix(6.0, 17.0, fr) * uRay;
+  float hs = mix(7.5, 13.0, fr) * (1.0 + 0.45 * uHF), halo = exp(-rp * rp / (2.0 * hs * hs));
+  float lh = mix(mix(9.0, 26.0, fr), mix(24.0, 42.0, fr), uHF) * uRay, lv = mix(mix(6.0, 17.0, fr), mix(14.0, 26.0, fr), uHF) * uRay;   /* 15.12. hf15 (aus; Blindprüfer: im Vorbild ist der Anschlag am hellsten, mit Lichtblitz in die Taste): größerer Stern, langer Strahl entlang der Linie, Strahl nach unten so stark wie nach oben */
   float rh = (exp(-d.y * d.y / 0.3) + 0.25 * exp(-d.y * d.y / 2.0)) * exp(-abs(d.x) / (lh * 0.36));
-  float rv = (exp(-d.x * d.x / 0.28) + 0.25 * exp(-d.x * d.x / 1.8)) * exp(-abs(d.y) / (lv * 0.36)) * (d.y > 0.0 ? 1.0 : 0.4);
+  float rv = (exp(-d.x * d.x / 0.28) + 0.25 * exp(-d.x * d.x / 1.8)) * exp(-abs(d.y) / (lv * 0.36)) * (d.y > 0.0 ? 1.0 : mix(0.4, 1.15, uHF));
   vec2 e = vec2(d.x + d.y, d.x - d.y) * 0.7071;
   float rd = (exp(-e.x * e.x / 0.3) * exp(-abs(e.y) / 2.6) + exp(-e.y * e.y / 0.3) * exp(-abs(e.x) / 2.6)) * (d.y > 0.0 ? 1.0 : 0.3) * 0.45 * fr;
   float tw = 0.86 + 0.14 * sin(uTime * 9.0 + vInfo.y * 40.0);
   float win = 1.0 - smoothstep(R * 0.75, R, max(abs(d.x), abs(d.y)));
   vec3 col = vCol.rgb;
   vec3 c = vec3(1.0, 0.98, 0.94) * core * (0.9 + 0.8 * fr) + mix(col, vec3(1.0), 0.5) * inner * (0.4 + 0.45 * fr) + col * halo * (0.24 + 0.36 * fr) + mix(col, vec3(1.0), 0.6) * (rh + rv + rd) * (0.6 + 1.1 * fr) * tw;
+  c *= 1.0 + uHF * (0.6 + 0.5 * fr);
   gl_FragColor = vec4(c * vCol.a * win, 0.0);
 }`;
 /* ---------- 13.12. Folgepaket (Blindprüfer: Spiegelung nass statt Streifenmuster): nasser Boden unter der Klaviatur.
@@ -1498,6 +1500,34 @@ function buildAtlas() {
   if (M.label) { if (M.label.u.uAtlas.value) M.label.u.uAtlas.value.dispose(); M.label.u.uAtlas.value = t; M.label.rows = rows; }
   atlasReady = true;
 }
+/* 15.12. Notennamen in schlanker Serifenschrift, ins Leuchten eingebettet (Einstellung lf15, aus; Blindprüfer: Vorbild Thema 5 bis 7 hat feine Serifenbuchstaben ohne dunkle Kontur): weiße Schrift, statt Kontur ein weicher Schein in der Notenfarbe; eigenes Sammelbild und eigene Ebene, aus = nichts gezeichnet */
+function buildAtlasS() {
+  if (!M.labelS) return;
+  const cw = 128, ch = 64, cols = 4, rows = Math.ceil(ATLAS.length / cols), cv = document.createElement('canvas'); cv.width = cw * cols; cv.height = ch * rows;
+  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 46px Playfair, Cormorant, Georgia, serif'; g.lineJoin = 'round';
+  ATLAS.forEach((n, i) => {
+    const x = (i % cols) * cw + cw / 2, y = Math.floor(i / cols) * ch + 48;
+    g.globalCompositeOperation = 'source-over'; g.filter = 'blur(4px)'; g.strokeStyle = '#ff0000'; g.lineWidth = 8; g.strokeText(n, x, y); g.filter = 'none';
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#00ff00'; g.fillText(n, x, y);
+    LWS[i] = (g.measureText(n).width + 2) / 46 * (46 / 44);
+  });
+  g.globalCompositeOperation = 'source-over';
+  const t = new CanvasTexture(cv); t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false;
+  if (M.labelS.u.uAtlas.value) M.labelS.u.uAtlas.value.dispose(); M.labelS.u.uAtlas.value = t; M.labelS.rows = rows; atlasSReady = true;
+}
+function labelS(idx, cx, base, fs, rgb, a, out) {
+  if (!M.labelS) return;
+  if (!atlasSReady) { buildAtlasS(); if (document.fonts && document.fonts.load) document.fonts.load('600 46px Playfair').then(buildAtlasS, () => {}); }
+  if (N.labelS >= CAP.label) return;
+  const rows = M.labelS.rows || 6, i = N.labelS++, A = M.labelS.A, s = fs / 44, w = 128 * s, h = 64 * s;
+  const r = A.aRect.array, uv = A.aUv.array, c = A.aCol.array, o = A.aOut.array, j = i * 4;
+  r[j] = cx - w / 2; r[j + 1] = base - 48 * s; r[j + 2] = w; r[j + 3] = h;
+  uv[j] = (idx % 4) / 4; uv[j + 1] = Math.floor(idx / 4) / rows; uv[j + 2] = 0.25; uv[j + 3] = 1 / rows;
+  c[j] = rgb[0] / 255; c[j + 1] = rgb[1] / 255; c[j + 2] = rgb[2] / 255; c[j + 3] = a;
+  out = out || rgb; o[i * 3] = out[0] / 255; o[i * 3 + 1] = out[1] / 255; o[i * 3 + 2] = out[2] / 255;
+}
+function labelWidthS(idx, fs) { return LWS[idx] * fs; }
 
 function warm() {
   try {
@@ -1545,6 +1575,7 @@ function init(canvas) {
   layer('arc', CAP.arc, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_ARC, { uPad: { value: 0 } }, 2.5, null, { blending: AdditiveBlending });
   layer('badge', CAP.label, [['aRect', 4], ['aCol', 4]], VERT_ARC, FRAG_BADGE, { uPad: { value: 0 } }, 2.9, labelScene);
   layer('label', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4], ['aOut', 3]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3, labelScene);
+  layer('labelS', CAP.label, [['aRect', 4], ['aUv', 4], ['aCol', 4], ['aOut', 3]], VERT_LABEL, FRAG_LABEL, { uAtlas: { value: null } }, 3.01, labelScene);
   const uk = { uPad: { value: 0 }, uTime: { value: 0 }, uBloom: { value: 0 }, uLum: { value: 1 }, uW0: v3(), uW1: v3(), uW2: v3(), uW3: v3(), uB0: v3(), uB1: v3(), uB2: v3() };
   layer('keyW', CAP.key, [['aRect', 4], ['aK', 4], ['aCol', 3]], VERT_KEY, FRAG_KEY, uk, 4);
   layer('shade', 1, [['aRect', 4]], VERT_RECT, FRAG_SHADE, { uPad: { value: 0 } }, 5);
@@ -1556,7 +1587,7 @@ function init(canvas) {
   layer('kglow', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_KGLOW, { uPad: { value: 0 }, uKH: { value: 60 }, uGain: { value: 1 }, uTime: { value: 0 }, uTilt: { value: 0 } }, 6.5, null, { blending: AdditiveBlending });
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('hstar', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_HSTAR, { uPad: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* 13.12. Folgepaket */
-  layer('cstar', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_CSTAR, { uPad: { value: 0 }, uTime: { value: 0 }, uRay: { value: 1 } }, 2.95, labelScene, { blending: AdditiveBlending });   /* 14.12. Kontaktstern, unter den Buchstaben (3) */
+  layer('cstar', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_CSTAR, { uPad: { value: 0 }, uTime: { value: 0 }, uRay: { value: 1 }, uHF: { value: 0 } }, 2.95, labelScene, { blending: AdditiveBlending });   /* 14.12. Kontaktstern, unter den Buchstaben (3) */
   layer('wetv', 1, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WETV, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.4, labelScene);   /* nach der Klaviatur und ihrem Spiegelbild, vor den Schildern */
   layer('wet', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WET, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.45, labelScene, { blending: AdditiveBlending });
   layer('dust', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_DUST, { uPad: { value: 0 }, uTime: { value: 0 }, uStyle: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* Runde 46: Funkenstaub */
@@ -1606,7 +1637,7 @@ function badge(x, y, w, h, rgb, a) {
   r[j] = x - 3; r[j + 1] = y - 3; r[j + 2] = w + 6; r[j + 3] = h + 6;
   c[j] = rgb[0] / 255; c[j + 1] = rgb[1] / 255; c[j + 2] = rgb[2] / 255; c[j + 3] = a;
 }
-function begin() { N.badge = 0; N.note = 0; N.tail = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
+function begin() { N.labelS = 0; N.badge = 0; N.note = 0; N.tail = 0; N.key = 0; N.grid = 0; N.label = 0; N.arc = 0; N.veil = 0; NK.w = 0; NK.b = 0; if (hands) hands.begin(); }
 function grid(x, y, w, h, a) {
   if (N.grid >= CAP.grid) return;
   const i = N.grid++, A = M.grid.A, r = A.aRect.array; r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h; A.aA.array[i] = a;
@@ -1874,7 +1905,7 @@ function end(P) {
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
   M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
-  upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']);
+  upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']); upd(M.labelS, N.labelS, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
   M.veil.u.uTime.value = P.time; M.veil.u.uGain.value = curStyle > 0.5 && curStyle < 1.5 ? 1.05 :   /* Runde 53 (Prüfer r59: weniger Schleier, wo er nur Matsch macht; Mondnacht-Fugen lachsfarben): Mondnacht-Schleier 1,8 auf 1,05 */ (curStyle > 3.5 ? 0.22 : curStyle > 2.5 ? 0.4 : 1.0);   /* Runde 35 (Prüfer r41: die Zungen über gehaltenen Kristall-Noten kommen aus den Schleiern, 0,7 war noch zu sichtbar): in Kristall fast aus, dafür Sternkreuz im Lichtstern */   /* Runde 34 (Prüfer r40: in Kristall stehen über dem Anschlag orange Flammenzungen 38 bis 46 pt hoch, Referenz Thema 5 zeigt Lichtstern mit feinen Strahlen): Schleier in Kristall leise, Mondnacht behält sie (Referenz Thema 7) */   /* Runde 30 (Prüfer r36: in Mondnacht und Kristall nach Anschlägen keine Energieschleier zu sehen, Spezifikation 7.5): auf den dunklen blauen Bühnen kräftiger */ /* Runde 53 (Prüfer 53, Referenz Thema 4: am Teich-Anschlag Ringe und Glanz, keine Schleierzungen): Teich-Schleier auf 0,4 */ upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
@@ -1922,11 +1953,11 @@ function end(P) {
         HS.aCol.array[k] = rgb[0] / 255; HS.aCol.array[k + 1] = rgb[1] / 255; HS.aCol.array[k + 2] = rgb[2] / 255; HS.aCol.array[k + 3] = f * (lv >= 3 ? 1 : 0.75) * (P.scene === 'teich' ? 0.6 : 1); ns++; }
       upd(M.hstar, ns, ['aRect', 'aCol']);
       { const CS = M.cstar.A; let nc = 0;   /* 14.12. Kontaktstern je klingendem Ton, genau auf der Linienmitte */
-        for (let j = 0; j < nb && LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nc * 4, fr = Math.exp(-age / 0.14), Rs = 34, cy = P.keyTop - P.fz * 0.5;
+        for (let j = 0; j < nb && LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nc * 4, fr = Math.exp(-age / 0.14), Rs = P.hf15 === true ? 60 : 34, cy = P.keyTop - P.fz * 0.5;
           CS.aRect.array[k] = a[0] - Rs; CS.aRect.array[k + 1] = cy - Rs; CS.aRect.array[k + 2] = Rs * 2; CS.aRect.array[k + 3] = Rs * 2;
           CS.aCol.array[k] = rgb[0] / 255; CS.aCol.array[k + 1] = rgb[1] / 255; CS.aCol.array[k + 2] = rgb[2] / 255; CS.aCol.array[k + 3] = (0.5 + 0.5 * fr) * (lv >= 2 ? 1 : 0.8);
           CS.aInfo.array[k] = fr; CS.aInfo.array[k + 1] = ((a[0] * 0.173) % 1 + 1) % 1; CS.aInfo.array[k + 2] = 0; CS.aInfo.array[k + 3] = 0; nc++; }
-        M.cstar.u.uTime.value = P.time; M.cstar.u.uRay.value = P.scene === 'kristall' ? 1.4 : P.scene === 'mondnacht' ? 1.2 : 1.15; upd(M.cstar, nc, ['aRect', 'aCol', 'aInfo']); }
+        M.cstar.u.uTime.value = P.time; M.cstar.u.uHF.value = P.hf15 === true ? 1 : 0; M.cstar.u.uRay.value = P.scene === 'kristall' ? 1.4 : P.scene === 'mondnacht' ? 1.2 : 1.15; upd(M.cstar, nc, ['aRect', 'aCol', 'aInfo']); }
       for (let j = 0; j < nW; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 1.5;
         WA.aRect.array[k] = a[0] - w / 2; WA.aRect.array[k + 1] = kb; WA.aRect.array[k + 2] = w; WA.aRect.array[k + 3] = fh;
         WA.aCol.array[k] = rgb[0] / 255; WA.aCol.array[k + 1] = rgb[1] / 255; WA.aCol.array[k + 2] = rgb[2] / 255; WA.aCol.array[k + 3] = (0.75 + 0.5 * Math.exp(-age / 0.25)) * (P.scene === 'teich' ? 0.8 : 1); }
@@ -2004,4 +2035,4 @@ function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, labelS, labelWidthS, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
