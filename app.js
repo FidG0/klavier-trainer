@@ -2555,7 +2555,7 @@ function HTHRU() { return S.set.hthru === false ? 1 : 0.8; }
    welche Finger gedrückt sind, wählt das Bild (32 Stellungen), Wechsel mit 70 ms Überblendung */
 function drawSpriteHand(h, hk, sd, col, kw, alpha) {
   if (!h.fg || !RSTG.kh || !RSTG.X) return false;
-  if ((S.set.hpart === 'A' || S.set.hpart === 'B') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
+  if ((S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
   var mask = 0, sx = 0;
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i]; if (f.pr > 0.45) mask |= 1 << i; if (i >= 1 && i <= 3) sx += (m[0] + Math.sin(f.th) * f.ln) / 3; }
   if (h.spM !== mask) { h.spP = h.spM == null ? mask : h.spM; h.spM = mask; h.spT = nowS; }
@@ -2567,7 +2567,7 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
 }
 /* 14.12. (Masterprompt Referenzniveau): Hände aus Teilen (ktrefh.js parts). Jeder Finger zielt mit der Spitze auf die Stelle, an die der Handplaner
    ihn legt, wird beim Drücken eingezogen und bekommt Licht an der Kuppe. Die Hand dreht sich leicht mit dem Planer, gehaltene Finger bleiben auf der Taste.
-   Schalter S.set.hpart ('' = bisherige Bilder, 'A' echte Haut, 'B' gezeichnet), Standard aus bis Marvins Okay */
+   Schalter S.set.hpart ('' = bisherige Bilder, 'A' echte Haut, 'B' gezeichnet aus Thema 5, 'C' aus Marvins Handblatt 15.12.), Standard aus bis Marvins Okay */
 var RSTP = { hs: 1.1, ty: -0.05, arm: 1, rot: 0.6, tipl: 1, rim: 0.45, tint: 0.4, tilt: -0.15, arma: 0.45, op: 1, flim: 0.2 };
 function drawPartHand(h, hk, sd, col, kw, alpha) {
   var v = S.set.hpart, M = KTRefH.parts.meta(v); if (!M) { KTRefH.parts.start(v); return false; }
@@ -4713,7 +4713,7 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 });
 syncStageUI();
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
-if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B') KTRefH.parts.start(S.set.hpart); }
+if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); }
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
@@ -4774,7 +4774,7 @@ $('sclose').onclick = function () { if ($('sheet').dataset.pg && $('sheet').data
 /* Einstieg für andere Bildschirme (z. B. Lieder-Menü): Einstellungsblatt direkt auf einer Unterseite öffnen, ktSheet.open('stueck'). Seiten: main, stueck, ueben, anz, diag, about */
 window.ktSheet = { open: function (pg) { $('setbtn').click(); sheetPage(pg || 'main'); } };
 /* Schalter, die die Sichtbarkeit anderer Zeilen ändern, frischen die Seite auf */
-(function () { var el = $('sHPart'); if (!el) return; el.value = S.set.hpart === 'A' || S.set.hpart === 'B' ? S.set.hpart : ''; el.onchange = function () { S.set.hpart = this.value; saveSettings(); if (this.value && window.KTRefH && KTRefH.parts) KTRefH.parts.start(this.value); dirty(); }; })();   /* 14.12. Hände aus Teilen: Probe, Standard aus bis Marvins Okay */
+(function () { var el = $('sHPart'); if (!el) return; el.value = S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C' ? S.set.hpart : ''; el.onchange = function () { S.set.hpart = this.value; saveSettings(); if (this.value && window.KTRefH && KTRefH.parts) KTRefH.parts.start(this.value); dirty(); }; })();   /* 14.12. Hände aus Teilen: Probe, Standard aus bis Marvins Okay */
 ['tHands', 'tRStage', 'tHSpr', 't3d', 'sHandStyle'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });
 ['tBloom', 'tPart', 'tVeil', 'tRefl', 'tBgMove', 'tStars', 'tVCol', 'tVStar', 'tVWet', 'tFx', 'sFxq'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyRM); } catch (e) {}
