@@ -60,9 +60,17 @@
     var key = 'skin' + col.join(',') + ':' + k; if (q.tint[key]) return q.tint[key];
     var c = document.createElement('canvas'); c.width = q.img.width; c.height = q.img.height;
     var g = c.getContext('2d'); g.drawImage(q.img, 0, 0);
-    g.globalCompositeOperation = 'multiply';
-    g.fillStyle = 'rgb(' + col.map(function (v) { return Math.round(255 + (v - 255) * k); }).join(',') + ')'; g.fillRect(0, 0, c.width, c.height);
-    g.globalCompositeOperation = 'destination-in'; g.drawImage(q.img, 0, 0);
+    var fc = col.map(function (v) { return (255 + (v - 255) * k) / 255; });
+    /* 15.12. Tönung Bildpunkt für Bildpunkt: „multiply“ auf der Leinwand machte halb durchsichtige Ränder hell (dort wirkte die Füllfarbe fast pur),
+       das gab helle Kästchen-Linien und ein Glasband über den Knöcheln (Blindprüfer Runde 8) */
+    try {
+      var id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+      for (var i = 0; i < d.length; i += 4) { d[i] = d[i] * fc[0]; d[i + 1] = d[i + 1] * fc[1]; d[i + 2] = d[i + 2] * fc[2]; }
+      g.putImageData(id, 0, 0);
+    } catch (e) {
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(' + fc.map(function (v) { return Math.round(v * 255); }).join(',') + ')'; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(q.img, 0, 0);
+    }
     q.tint[key] = c; return c;
   }
   var ORD = ['f1', 'f5', 'f4', 'f2', 'f3'];

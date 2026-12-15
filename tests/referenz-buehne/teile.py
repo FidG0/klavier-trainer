@@ -141,7 +141,7 @@ if VAR == 'R':   # Handfläche bleibt unter dem Fingeransatz deckend, sonst sche
     palm_a = alpha_f * (1 - np.clip(3 * wsum - 2, 0, 1))
     # unter dem Fingeransatz (Knöchel bis knapp vor das Mittelgelenk) bleibt die Handfläche ganz deckend: dreht der Finger beim Anschlag, lief dort sonst eine helle Naht quer über die Knöchel (Blind Runde 5)
     for k in range(2, 6):
-        p_ = meta['pts'][str(k)]; m_ = np.array(p_['mcp'], np.float32); q_ = m_ + 0.5 * (np.array(p_['pip'], np.float32) - m_)
+        p_ = meta['pts'][str(k)]; m_ = np.array(p_['mcp'], np.float32); q_ = m_ + 1.0 * (np.array(p_['pip'], np.float32) - m_)
         palm_a = np.maximum(palm_a, alpha_f * np.clip((40 - segd(m_, q_)) / 6, 0, 1))
 # dünne Konturreste zwischen den Fingern (Spitzen an der Oberkante der Handfläche) wegöffnen
 _op = erode(palm_a, 3); _op = np.array(Image.fromarray((_op * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))).astype(np.float32) / 255
