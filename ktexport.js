@@ -56,10 +56,13 @@ function preview() {
   var paint = function () {
     if (K.post) K.post(null);
     try { compose(g, W, H, k, land); } catch (e) {}
+    /* 15.12.: unscharfer Lichtschein des Bilds füllt den Vorschaukasten (vor allem bei Hochformat) */
+    try { var bc = $('xpvbg'); if (bc) { bc.width = 96; bc.height = 54; var b2 = bc.getContext('2d'), s = Math.max(96 / pc.width, 54 / pc.height); b2.drawImage(pc, (96 - pc.width * s) / 2, (54 - pc.height * s) / 2, pc.width * s, pc.height * s); } } catch (e) {}
   };
   /* Sicherung, falls kein Bild kommt: nur die eigene Vorschau abmelden, nie den Zeichenaufruf einer inzwischen gestarteten Aufnahme */
   clearTimeout(X.pvT);
-  if (K.post) { K.post(paint); K.dirty(); X.pvT = setTimeout(function () { if (K.post && !X.busy) K.post(null); }, 1500); } else paint();
+  var go = function () { if (X.busy) return; if (K.post) { K.post(paint); K.dirty(); X.pvT = setTimeout(function () { if (K.post && !X.busy) K.post(null); }, 1500); } else paint(); };
+  if (document.fonts && document.fonts.load) document.fonts.load('600 40px "Playfair"').then(go, go); else go();   /* Titel im Video in der App-Schrift, nicht in einer Ersatzschrift */
 }
 /* Bild eines Videobilds zusammensetzen (für Vorschau und Aufnahme gleich): Hintergrund, Bühne mit allen Ebenen, Titel, Namensnennung */
 function compose(g, W, H, k, land) {
@@ -77,7 +80,7 @@ function compose(g, W, H, k, land) {
   }
   var tt = title(), credit = window.KTPiano ? window.KTPiano.CREDIT : '';
   g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
-  g.font = '600 ' + (land ? 46 : 62) + 'px "DM Serif Display", Georgia, serif';
+  g.font = '600 ' + (land ? 46 : 62) + 'px "Playfair", Georgia, serif';
   var shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…';
   g.fillText(shown, land ? 48 : W / 2, land ? top / 2 : top / 2 - 20);
   if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
@@ -146,7 +149,7 @@ function start() {
       g.drawImage(cv, (W - dw) / 2, top + (ah - dh) / 2, dw, dh);
       }
       g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
-      g.font = '600 ' + (land ? 46 : 62) + 'px "DM Serif Display", Georgia, serif';
+      g.font = '600 ' + (land ? 46 : 62) + 'px "Playfair", Georgia, serif';
       var tx = land ? 48 : W / 2, ty = land ? top / 2 : top / 2 - 20, shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…'; g.fillText(shown, tx, ty);
       if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
       g.fillStyle = '#ACA5CC'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
