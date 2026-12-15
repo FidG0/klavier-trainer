@@ -1768,6 +1768,7 @@ function frame(dt) {
   if (RST && !HSP) { cx.save(); cx.translate(W / 2, 0); cx.scale(hPS, 1); cx.translate(-W / 2, 0); }
   if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
   if (RST && !HSP) cx.restore();
+  if (handsOn && S.set.hfx && window.KTHandFX) hfxDraw(active, CX, kw, dpr, W, H);   /* 14.12. Licht und Glut um die Hände (kthandfx.js, eigene Schicht über den Händen, Schalter aus bis Marvins Okay) */
   /* 13.12. Oktavzahlen auch durch die Hände lesbar (Blindprüfer: C4 und C5 unter den durchscheinenden Händen nur zu etwa 20 % zu sehen; im Piano-Tutorial deutlich):
      dieselbe Zahl noch einmal schwach über der Hand-Ebene. Wo keine Hand liegt, deckt sie sich mit der Zahl auf der Taste. */
   if (G3 && handsOn && !RST && S.set.octn !== false && kw >= 9 && S.set.handStyle === 'ref') {
@@ -2550,6 +2551,33 @@ function handImage(h, hk, sc, pose, RO, tint, col, fgS) {
 }
 /* 13.12. (Marvin, Karte nach der TikTok-Auswertung: Variante B): Hände zu 80 % deckend, die leuchtende Taste ist unter dem Finger zu sehen wie im Klavier-Tutorial von PianosTutorials. Schalter „Hände durchscheinend“, Standard an */
 function HTHRU() { return S.set.hthru === false ? 1 : 0.8; }
+/* 14.12. Licht und Glut um die Hände (Thread „Baue Licht und Glut um die Hände“, kthandfx.js): nur lesen, nichts an den Händen ändern.
+   Kontaktstellen aus den klingenden Noten: Taste in der Perspektive der Referenz-Bühne, Höhe dort, wo die Kuppen liegen.
+   S.set.hfx: '' / false = aus (Standard), true/'K' nur Lichtpunkt und Funken unter der echten Kuppe (15.12.), 'A'/'B'/'C' mit Schein (verloren blind). HFXP = Stellschrauben zum Abgleich mit den Handbildern. */
+var HFXP = { ty: 0.3, tyP: 0.05, hy: 1.15 }, HFXT = { tips: [], hands: [] };
+function hfxDraw(active, CX, kw, dpr, W, H) {
+  if (!S.set.fx || !RSTG.kh) return;
+  var parts = S.set.hspr === true && (S.set.hpart === 'A' || S.set.hpart === 'B'), yT = RSTG.kt + RSTG.kh * (parts ? HFXP.tyP : HFXP.ty), tips = HFXT.tips, hs = HFXT.hands, now = T();
+  tips.length = 0; hs.length = 0;
+  var RT = parts && RSTG.tips, y0 = HL.y || 0, st = HFXT.st || (HFXT.st = { L: [-9, -9, -9, -9, -9], R: [-9, -9, -9, -9, -9], p: { L: [0, 0, 0, 0, 0], R: [0, 0, 0, 0, 0] } });
+  if (RT) ['L', 'R'].forEach(function (hk) {   /* 15.12. echte Kuppen der Teile-Hand (CSS-Punkte der Ebene, oben = HL.y) */
+    var A = RT[hk]; if (!A || (S.focus !== 'B' && S.focus !== hk)) return;
+    for (var i = 0; i < 5; i++) { var q = A[i]; if (!q) continue; var pr = q[2] || 0;
+      if (pr > 0.5 && st.p[hk][i] <= 0.5) st[hk][i] = nowS; st.p[hk][i] = pr;
+      if (pr > 0.05) tips.push({ id: hk + i + ':' + st[hk][i].toFixed(3), x: q[0], y: q[1] + y0, col: q[3] || COLS[hk].rgb, age: nowS - st[hk][i], held: pr > 0.5, pr: pr }); }
+  });
+  for (var ap in active) {
+    if (RT) break;   /* Kuppen bekannt: Licht nicht mehr aus der Taste */
+    var n = active[ap]; if (!n || !n.h || (S.focus !== 'B' && S.focus !== n.h)) continue;
+    var x = RSTG.PSX ? RSTG.PSX(CX(+ap), yT) : CX(+ap);
+    tips.push({ id: ap + ':' + n.s, x: x, y: yT + (isBlack[+ap] ? -RSTG.kh * 0.12 : 0), col: COLS[n.h].rgb, age: now - n.s, held: n.e > now + 0.02 });
+  }
+  ['L', 'R'].forEach(function (hk) {
+    var h = hands[hk]; if (h.X == null || (S.focus !== 'B' && S.focus !== hk) || !RSTG.X) return;
+    var yH = RSTG.kt + RSTG.kh * HFXP.hy; hs.push({ x: RSTG.PSX ? RSTG.PSX(RSTG.X(h.X, hk), yH) : RSTG.X(h.X, hk), y: yH, col: COLS[hk].rgb });
+  });
+  KTHandFX.draw(cx, { cv: cv, dpr: dpr, y0: HL.y || 0, W: W, H: H, kw: kw, kt: RSTG.kt, kb: RSTG.kb, t: nowS, lvl: ST3.on ? ST3.lvl : 2, noStar: parts, theme: THM.key, var: typeof S.set.hfx === 'string' ? S.set.hfx : 'K', hands: hs, tips: tips });
+}
 /* 14.12. Echte Hände: fertige Bilder (Blender-Hand, mit lokaler Bild-KI zu echter Haut veredelt, ktrefh.js). Lage aus demselben Handplaner
    wie die gezeichnete Hand: die Mitte der Fingerspitzen von Zeige-, Mittel- und Ringfinger liegt dort, wo die Finger des Planers liegen;
    welche Finger gedrückt sind, wählt das Bild (32 Stellungen), Wechsel mit 70 ms Überblendung */
