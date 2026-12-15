@@ -2635,7 +2635,7 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
 /* 15.12. Hand D (Thread „Hände auf Referenzniveau“): ganze Hand aus Marvins Handblatt, KTRefH.whole. Lage und Finger wie bei drawPartHand
    (gleicher Handplaner), die Stellung wählt ktrefh.js nach den gedrückten Fingern. RSTW: hw Handbreite Daumen bis kleiner Finger in Tasten,
    ty Höhe der Mittelfingerkuppe auf der Taste (0 Oberkante, 1 Vorderkante), tint Bühnenlicht auf der Haut, dk Abdunkeln, sink Absenken beim Drücken */
-var RSTW = { hw: 4.0, ty: 0.28, sy: 0.88, tint: 0.72, tintT: { glut: 0.72, kristall: 0.2, mondnacht: 0.6 }, tintC: { kristall: 0.06, mondnacht: 0.14 }, rimC: 2.0, glC: 0.9, dk: 0.95, rim: 1.1, gl: 0.5, rot: 0.6, tilt: -0.12, sink: 0.06 };
+var RSTW = { hw: 4.0, ty: 0.28, sy: 0.88, tint: 0.72, tintT: { glut: 0.72, kristall: 0.2, mondnacht: 0.6 }, tintC: { kristall: 0.06, mondnacht: 0.14 }, rimC: 2.0, glC: 0.9, fk: 0.74, dk: 0.95, rim: 1.1, gl: 0.5, rot: 0.6, tilt: -0.12, sink: 0.06 };
 function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var Wh = KTRefH.whole; if (!Wh.ready()) { Wh.start(); return false; }
   var tx = [], mx = 0, prm = 0;
@@ -2647,7 +2647,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   for (var j = 0; j < 5; j++) F[j] = { dx: (tx[j] - mx) * kpx, pr: clamp(h.fg[j].pr, 0, 1), kc: rgb };
   var fx = S.set.fx !== false, dt = h.wdT == null ? 0 : clamp(nowS - h.wdT, 0, 0.1); h.wdT = nowS;
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
-  var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
+  var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, fk: RSTW.fk, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt };
   var ok = Wh.draw(cx, PO);
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose;

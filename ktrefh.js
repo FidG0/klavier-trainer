@@ -275,14 +275,23 @@
     var R0 = best.R; st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1);
     var skinC = wskin(o.col, o.tint || 0, o.dk || 1), a = o.a == null ? 1 : o.a;
     function one(p, al) {
-      var P = M.poses[p], an = wanc(P);
+      var P = M.poses[p], an0 = wanc(P), fk = o.fk || 1, wy = P.wrist ? P.wrist[1] : P.h * 0.8, ys = an0[1] + 0.45 * (wy - an0[1]);
+      /* 15.12. Verkürzung: Finger oberhalb der Knöchel gestaucht, wirken von hinten oben gebeugt (Prüfer: Finger gerade wie ein Handschuh) */
+      function fy(y) { return y < ys ? ys - (ys - y) * fk : y; }
+      function dS(img, sx, sy, sw, sh, dx, dy, dw, dh) {
+        if (fk === 1 || ys <= dy || ys >= dy + dh) { cx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+        var r = sh / dh, rs = sy + (ys - dy) * r;
+        cx.drawImage(img, sx, sy, sw, rs - sy, dx, fy(dy), dw, ys - fy(dy) + 0.4);
+        cx.drawImage(img, sx, rs, sw, sy + sh - rs, dx, ys, dw, dy + dh - ys);
+      }
+      var an = [an0[0], fy(an0[1])];
       cx.save(); cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s * (o.sy || 1)); cx.translate(st.dX, 0); cx.rotate(o.rot || 0); cx.scale(st.sx, 1); cx.translate(-an[0], -an[1]);
-      if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
-      cx.globalAlpha = al; cx.drawImage(skinC, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h);
-      if (o.rim > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.rim; cx.drawImage(wtint('rim', o.col), P.x, P.y, P.w, P.h, 0, 0, P.w, P.h); cx.globalCompositeOperation = 'source-over'; }
+      if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; dS(wtint('glow', o.col), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
+      cx.globalAlpha = al; dS(skinC, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h);
+      if (o.rim > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.rim; dS(wtint('rim', o.col), P.x, P.y, P.w, P.h, 0, 0, P.w, P.h); cx.globalCompositeOperation = 'source-over'; }
       if (al >= 0.5 && cx.getTransform) {   /* Kuppen in CSS-Punkten für andere Ebenen */
         var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1, scr = [];
-        for (var u = 0; u < 5; u++) { var T = P.tips[u], Q = TM.transformPoint({ x: T[0], y: T[1] }), F = o.f[u] || {}; scr[u] = [Q.x / dpr, Q.y / dpr, F.pr || 0, F.kc]; }
+        for (var u = 0; u < 5; u++) { var T = P.tips[u], Q = TM.transformPoint({ x: T[0], y: fy(T[1]) }), F = o.f[u] || {}; scr[u] = [Q.x / dpr, Q.y / dpr, F.pr || 0, F.kc]; }
         o.tipsScr = scr;
       }
       cx.restore();
