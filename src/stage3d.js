@@ -888,13 +888,14 @@ void main(){
   }
   if (uNT > 0.5 && uBloom > 0.5) g *= 1.0 + 0.45 * (1.0 - on * playZone) * exp(-nx * nx * 3.0);   /* breiteres eigenes Leuchten im vorhandenen Leuchten-Durchgang */
   if (uNS > 0.5) {   /* 15.12. gemalte Notenstreifen aus Marvins Bild-KI (Einstellung nsArt, aus): links die Farbe der linken Hand, rechts die der rechten; unten eine Notenbreite fest (heiße Kante), der Rest gestreckt, oben läuft das Bild aus; Schwarz wirkt als durchsichtig */
-    float lh = col.g >= col.b * 1.2 ? 0.0 : 0.5, ybS = max(0.0, vS.y - vP.y), sc = max(vS.y, vS.x * 6.0);   /* das Bild ist 6 Notenbreiten hoch: kürzere Noten zeigen den unteren Teil unverzerrt, längere strecken es */
-    vec3 tx = texture2D(uNSt, vec2(lh + clamp(vP.x / max(1.0, vS.x), 0.02, 0.98) * 0.5, clamp(1.0 - ybS / sc, 0.003, 0.997))).rgb;
+    float lh = col.g >= col.b * 1.2 ? 0.0 : 0.5, ybS = max(0.0, vS.y - vP.y), capS = min(vS.x, vS.y * 0.3), Ln = smoothstep(4.0, 8.0, vS.y / max(1.0, vS.x));
+    float vb = mix(0.7, 0.833, Ln), vt = mix(0.2, 0.0, Ln), tv = ybS < capS ? 1.0 - (1.0 - vb) * ybS / capS : vb - (vb - vt) * (ybS - capS) / max(1.0, vS.y - capS);   /* Blind 15.12. (kurze Noten zeigten nur den feurigen unteren Teil): unten die heiße Kante, darüber der Mittelteil des Bildes mit Facetten oder Fäden, lange Noten zeigen das ganze Bild */
+    vec3 tx = texture2D(uNSt, vec2(lh + clamp(vP.x / max(1.0, vS.x), 0.02, 0.98) * 0.5, clamp(tv, 0.003, 0.997))).rgb;
     tx *= mix(1.0, smoothstep(0.0, min(vS.x * 1.6, vS.y * 0.4), vP.y), 1.0 - smoothstep(4.5, 6.0, vS.y / max(1.0, vS.x)));   /* kurze Noten laufen oben weich aus statt hart abgeschnitten */
     float pz = on * playZone;
     if (uBloom > 0.5) g = tx * (0.3 + 0.5 * pz) * (1.0 - fog);
     else g = mix(tx * 1.04, min(vec3(1.6), mix(tx, vec3(1.0), 0.35) * 1.3), pz) * (1.0 - fog * 0.6);
-    covK = clamp(max(max(tx.r, tx.g), tx.b) * 1.1, 0.0, 1.0); covK = max(covK, pz); emK = 1.0; alpha = 1.0;
+    covK = clamp(max(max(tx.r, tx.g), tx.b) * 1.1, 0.0, 1.0) * (uStyle > 0.5 && uStyle < 1.5 ? 0.55 : 1.0); covK = max(covK, pz); emK = 1.0; alpha = 1.0;   /* Mondnacht: durchsichtige Röhre, das Licht bleibt */
   }
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   gl_FragColor = vec4(g * aa * alpha * emK, aa * alpha * covK);
@@ -1618,7 +1619,7 @@ function note(x, y, w, h, rgb, black, on, near, len, pat) {
   c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
   f[i * 4] = (black ? 1 : 0) + 2 * (pat || 0); f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len + (x * 0.0137) % 1;
   if (!on && N.tail < CAP.note) {   /* Lichtspur über der Note, oben im Nebel unsichtbar */
-    const L = w * (NT ? 10.5 : (VX.col ? 6.5 : 3.6)), fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = (NT ? 0.85 : (VX.col ? 0.72 : 0.5)) * Math.min(1, Math.max(0, (y - fy) / L));   /* 13.12. Folgepaket: längere, hellere Lichtspur */
+    const L = w * (NT ? 10.5 : (VX.col ? 6.5 : 3.6)), fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = (NT ? (NSA.on ? 1.1 : 0.85) : (VX.col ? 0.72 : 0.5)) * Math.min(1, Math.max(0, (y - fy) / L));   /* 13.12. Folgepaket: längere, hellere Lichtspur */
     const ov = NT ? Math.min(h * 0.45, w * 1.2) : 0;   /* 15.12. nt15: Spur reicht in den oberen, durchsichtigen Teil der Note */
     if (ta > 0.01) { T.aRect.array[k] = x - w * 0.3; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.6; T.aRect.array[k + 3] = L + 2 + ov;
       T.aCol.array[k] = rgb[0] / 255; T.aCol.array[k + 1] = rgb[1] / 255; T.aCol.array[k + 2] = rgb[2] / 255; T.aCol.array[k + 3] = ta * (black ? 0.85 : 1); N.tail++; }
@@ -1782,7 +1783,7 @@ function upd(L, n, names) { L.g.instanceCount = n; names.forEach((nm) => { const
 
 /* 6.5.0 Runde 5: gemalte Bühnenbilder (bg/<thema>.webp), erst bei Bedarf geladen, weich eingeblendet */
 const ART = { key: '', tex: {}, load: {}, mix: 0 };
-const NSA = { tex: {}, load: {} };   /* 15.12. gemalte Notenstreifen (Einstellung nsArt) */
+const NSA = { tex: {}, load: {}, on: false };   /* 15.12. gemalte Notenstreifen (Einstellung nsArt) */
 function nsFor(scene, on, u) {
   const k = on && (scene === 'glut' || scene === 'kristall' || scene === 'mondnacht') ? scene : '';
   if (k && !NSA.tex[k] && !NSA.load[k]) {
@@ -1791,7 +1792,7 @@ function nsFor(scene, on, u) {
     im.onerror = () => { NSA.load[k] = 2; };
     im.src = 'bg/ns_' + k + '.webp';
   }
-  const t = k && NSA.tex[k]; u.uNS.value = t ? 1 : 0; if (t) u.uNSt.value = t;
+  const t = k && NSA.tex[k]; NSA.on = !!t; u.uNS.value = t ? 1 : 0; if (t) u.uNSt.value = t;
 }
 const KI_MOON = [0.804, 0.159, 0.766];   /* 15.12. Mond im neuen Mondnacht-Bild (bg/mondnacht_ki.webp): Mitte und Größe gegen das alte Bild, gemessen */
 function artFor(key, dt, u, on) {
