@@ -254,7 +254,7 @@
     else if (n > 1) {
       var mx = 0, my = 0, W = 0; for (var j = 0; j < n; j++) { mx += xs[j] * ws[j]; my += ys[j] * ws[j]; W += ws[j]; } mx /= W; my /= W;
       var sxy = 0, sxx = 0; for (j = 0; j < n; j++) { sxy += ws[j] * (xs[j] - mx) * (ys[j] - my); sxx += ws[j] * (xs[j] - mx) * (xs[j] - mx); }
-      sx = sxx > 1 ? Math.max(0.92, Math.min(1.08, sxy / sxx)) : 1; dX = my - mx * sx;
+      sx = sxx > 1 ? Math.max(0.9, Math.min(1.14, sxy / sxx)) : 1; dX = my - mx * sx;
     }
     var e = 0; for (j = 0; j < n; j++) { var r = xs[j] * sx + dX - ys[j]; e += r * r; }
     return { sx: sx, dX: dX, e: n ? Math.sqrt(e / n) : 0, n: n };
@@ -264,7 +264,7 @@
     var M = q.meta, st = o.st || (o.st = {}), now = o.t || 0, best = null, bp = null;
     for (var k = 0; k < M.order.length; k++) {
       var p = M.order[k], P = M.poses[p], R = wfit(P, o.f);
-      var cost = R.e + Math.abs(R.dX) * 0.08 + (p === 'n' ? 0 : p === 'w' ? 10 : 4) + Math.abs(R.sx - 1) * 60;
+      var cost = R.e + Math.abs(R.dX) * 0.08 + (p === 'n' ? 0 : p === 'w' ? 999 : 4) + Math.abs(R.sx - 1) * 60;   /* 15.12. weite Stellung (Daumen und kleiner Finger gespreizt) praktisch aus: Prüfer nannten in allen Runden den Fächer im Präludium als größte Abweichung; dafür darf die Normalhand bis 1,14 breiter werden */
       if (p === st.p) cost -= 8;   /* nicht hin und her springen */
       if (!best || cost < best.c) { best = { c: cost, R: R }; bp = p; }
     }
