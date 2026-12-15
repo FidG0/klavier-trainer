@@ -2591,6 +2591,7 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
 function drawSpriteHand(h, hk, sd, col, kw, alpha) {
   if (!h.fg || !RSTG.kh || !RSTG.X) return false;
   if ((S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
+  if (S.set.hpart === 'D' && KTRefH.whole && drawWholeHand(h, hk, sd, col, kw, alpha)) return true;
   var mask = 0, sx = 0;
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i]; if (f.pr > 0.45) mask |= 1 << i; if (i >= 1 && i <= 3) sx += (m[0] + Math.sin(f.th) * f.ln) / 3; }
   if (h.spM !== mask) { h.spP = h.spM == null ? mask : h.spM; h.spM = mask; h.spT = nowS; }
@@ -2629,6 +2630,26 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
   /* 15.12. Kuppen in Bildschirmpunkten für andere Ebenen (Licht-Helfer: Lichtpunkt unter der echten Kuppe statt aus der Taste), window.__kt.RSTG.tips.L/R */
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null;
   return pok;
+}
+/* 15.12. Hand D (Thread „Hände auf Referenzniveau“): ganze Hand aus Marvins Handblatt, KTRefH.whole. Lage und Finger wie bei drawPartHand
+   (gleicher Handplaner), die Stellung wählt ktrefh.js nach den gedrückten Fingern. RSTW: hw Handbreite Daumen bis kleiner Finger in Tasten,
+   ty Höhe der Mittelfingerkuppe auf der Taste (0 Oberkante, 1 Vorderkante), tint Bühnenlicht auf der Haut, dk Abdunkeln, sink Absenken beim Drücken */
+var RSTW = { hw: 4.4, ty: 0.38, sy: 0.88, tint: 0.72, tintT: { glut: 0.72, kristall: 0.2, mondnacht: 0.6 }, dk: 0.95, rim: 1.1, gl: 0.5, rot: 0.6, tilt: -0.12, sink: 0.02 };
+function drawWholeHand(h, hk, sd, col, kw, alpha) {
+  var Wh = KTRefH.whole; if (!Wh.ready()) { Wh.start(); return false; }
+  var tx = [], mx = 0, prm = 0;
+  var ang = -((h.a || 0) + (HAND.a0 || 0)), ca = Math.cos(ang), sa = Math.sin(ang);
+  for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i], lx = m[0] + Math.sin(f.th) * f.ln, ly = m[1] + Math.cos(f.th) * f.ln; tx[i] = lx * ca + ly * sa; if (i >= 1 && i <= 3) mx += tx[i] / 3; prm = Math.max(prm, clamp(f.pr, 0, 1)); }
+  var ty = RSTG.kt + RSTG.kh * (RSTW.ty + RSTW.sink * prm), x0 = RSTG.X(h.X, hk) + sd * mx * kw;
+  var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * d);
+  var kws = kw * (1 + RSTV.ps * d), sc = RSTW.hw * kws / 255, kpx = kws / sc, rgb = col.rgb || col, F = [];
+  for (var j = 0; j < 5; j++) F[j] = { dx: (tx[j] - mx) * kpx, pr: clamp(h.fg[j].pr, 0, 1), kc: rgb };
+  var fx = S.set.fx !== false, dt = h.wdT == null ? 0 : clamp(nowS - h.wdT, 0, 0.1); h.wdT = nowS;
+  var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? RSTW.rim : 0, glow: fx ? RSTW.gl : 0, tint: fx ? (RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
+    rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt };
+  var ok = Wh.draw(cx, PO);
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose;
+  return ok;
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
@@ -4924,7 +4945,7 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 });
 syncStageUI();
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
-if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); }
+if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
@@ -4985,7 +5006,7 @@ $('sclose').onclick = function () { if ($('sheet').dataset.pg && $('sheet').data
 /* Einstieg für andere Bildschirme (z. B. Lieder-Menü): Einstellungsblatt direkt auf einer Unterseite öffnen, ktSheet.open('stueck'). Seiten: main, stueck, ueben, anz, diag, about */
 window.ktSheet = { open: function (pg) { $('setbtn').click(); sheetPage(pg || 'main'); } };
 /* Schalter, die die Sichtbarkeit anderer Zeilen ändern, frischen die Seite auf */
-(function () { var el = $('sHPart'); if (!el) return; el.value = S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C' ? S.set.hpart : ''; el.onchange = function () { S.set.hpart = this.value; saveSettings(); if (this.value && window.KTRefH && KTRefH.parts) KTRefH.parts.start(this.value); dirty(); }; })();   /* 14.12. Hände aus Teilen: Probe, Standard aus bis Marvins Okay */
+(function () { var el = $('sHPart'); if (!el) return; el.value = S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C' || S.set.hpart === 'D' ? S.set.hpart : ''; el.onchange = function () { S.set.hpart = this.value; saveSettings(); if (this.value === 'D' && window.KTRefH && KTRefH.whole) KTRefH.whole.start(); else if (this.value && window.KTRefH && KTRefH.parts) KTRefH.parts.start(this.value); dirty(); }; })();   /* 14.12. Hände aus Teilen: Probe, Standard aus bis Marvins Okay */
 ['tHands', 'tRStage', 'tHSpr', 't3d', 'sHandStyle'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });
 ['tBloom', 'tPart', 'tVeil', 'tRefl', 'tBgMove', 'tStars', 'tVCol', 'tVStar', 'tVWet', 'tFx', 'sFxq'].forEach(function (id) { var el = $(id); if (!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', function () { setTimeout(syncSheetPages, 0); }); });
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyRM); } catch (e) {}
