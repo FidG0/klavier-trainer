@@ -147,6 +147,7 @@
   }
  },
  "steep": true,
+ "arm_w": null,
  "wrist": [
   375.0,
   607.5

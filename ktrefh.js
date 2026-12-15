@@ -86,7 +86,7 @@
       var cv = cx.canvas; if (!OFF) OFF = document.createElement('canvas');
       if (OFF.width !== cv.width || OFF.height !== cv.height) { OFF.width = cv.width; OFF.height = cv.height; }
       var og = OFF.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, OFF.width, OFF.height); og.setTransform(cx.getTransform());
-      var o2 = Object.assign({}, o, { a: 1 }); drawParts1(og, o2); o.tipsOut = o2.tipsOut; o.tipsScr = o2.tipsScr; o.dX = o2.dX; o.sx = o2.sx;
+      var o2 = Object.assign({}, o, { a: 1, dpr: cv.clientWidth ? cv.width / cv.clientWidth : 1 }); drawParts1(og, o2); o.tipsOut = o2.tipsOut; o.tipsScr = o2.tipsScr; o.dX = o2.dX; o.sx = o2.sx;
       cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = a0; cx.drawImage(OFF, 0, 0); cx.restore();
       return true;
     }
@@ -145,7 +145,7 @@
     o.dX = dX;
     /* Unterarm im dunklen Ärmel bis zum unteren Rand (Referenz Thema 3, 5, 7), mit Lichtkante in der Handfarbe; liegt unter der Hand */
     if (o.arm > 0) {
-      var cw0 = C.palm, wx = wr[0], wy = wr[1], ww = cw0.w * (M.steep ? 0.34 : 0.26), len = o.arm, sp = 0.32;
+      var cw0 = C.palm, wx = wr[0], wy = wr[1], ww = cw0.w * (M.arm_w || (M.steep ? 0.34 : 0.26)), len = o.arm, sp = 0.32;
       cx.save(); cx.translate(dX, 0); cx.translate(wx, wy); cx.rotate(rot * 0.5 - (o.arma || 0));   /* arma: Unterarm schräg nach außen wie auf den Referenzen */
       var cs0 = o.col.join(','), ga = cx.createLinearGradient(-ww * (1 + sp), 0, ww * (1 + sp), 0);
       ga.addColorStop(0, 'rgba(' + cs0 + ',0)'); ga.addColorStop(0.06, 'rgba(' + cs0 + ',0.55)'); ga.addColorStop(0.14, 'rgb(26,20,34)');
@@ -202,7 +202,7 @@
     }
     /* 15.12. Kuppen in Bildschirmpunkten (CSS-Pixel der Leinwand) für andere Ebenen, z.B. Lichtpunkt unter der echten Kuppe: [x, y, gedrückt 0..1, Tastenfarbe] */
     var scr = [];
-    if (cx.getTransform) { var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1;
+    if (cx.getTransform) { var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : (o.dpr || 1);
       for (var u = 0; u < 5; u++) { var TT = tips[u]; if (!TT) { scr[u] = null; continue; } var P2 = TM.transformPoint({ x: TT[0], y: TT[1] }); scr[u] = [P2.x / dpr, P2.y / dpr, TT[2], TT[3]]; } }
     o.tipsScr = scr;
     cx.restore(); cx.globalAlpha = 1;

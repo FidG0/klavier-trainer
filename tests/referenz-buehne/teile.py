@@ -214,7 +214,7 @@ for k in range(1, 6):
             pts[str(k)]['tip'] = [to_sc(float(xs_[sel].mean())), to_sc(float(top + 6))]
 out = {
     'v': 1, 'var': VAR, 'sc': SC, 'ppm': PPM_FULL * SC, 'key_m': 0.0235,
-    'cells': cells, 'pts': pts, 'steep': bool(STEEP), 'wrist': [to_sc(meta['pts']['wrist'][0]), to_sc(meta['pts']['wrist'][1])],
+    'cells': cells, 'pts': pts, 'steep': bool(STEEP), 'arm_w': meta.get('arm_w'), 'wrist': [to_sc(meta['pts']['wrist'][0]), to_sc(meta['pts']['wrist'][1])],
     'glow': {'ox': to_sc(gx0), 'oy': to_sc(gy0), 'w': gw * 2, 'h': gh * 2},
     'quelle': 'MakeHuman-Hand (CC0), Blender 5.2 Szene KT_REF2 pose_c1, Haut mit lokaler Bild-KI (SDXL + Tiefen-ControlNet)'
 }
