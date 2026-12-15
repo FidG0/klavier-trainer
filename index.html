@@ -1980,9 +1980,9 @@ body.rm #busy .bk-arr{animation:none}
 #bkdone{background:linear-gradient(180deg,rgba(40,24,78,.86),rgba(24,15,48,.9))!important;border:1px solid rgba(185,162,255,.38)!important;box-shadow:0 0 34px rgba(139,92,246,.25)!important}
 #bkdone button:focus:not(:focus-visible),#resc button:focus:not(:focus-visible),#xsheet button:focus:not(:focus-visible){outline:none!important}
 
-#psheet .pgow{position:sticky;bottom:-24px;z-index:5;margin:6px -24px 0;padding:56px 24px calc(38px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,14,44,0),rgba(22,14,44,.9) 45%,rgba(20,13,40,.99));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%);mask-image:linear-gradient(180deg,transparent,#000 30%)}
+#psheet .pgow{position:sticky;bottom:-24px;z-index:5;margin:6px -24px 0;padding:56px 24px calc(38px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(21,13,42,0),rgba(21,13,42,.94) 42%,#150D2A 58%,#150D2A);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%);mask-image:linear-gradient(180deg,transparent,#000 30%)}
 #psheet .pgow #pgo{position:static!important;margin:0!important;width:100%;box-shadow:0 0 16px rgba(139,92,246,.6)!important}
-#psheet .p,#xsheet .p{background:linear-gradient(180deg,rgba(40,25,78,.96),rgba(19,12,38,.98) 45%)!important;border-top:1px solid rgba(185,162,255,.38)!important;box-shadow:0 -12px 40px rgba(139,92,246,.24)!important}
+#psheet .p,#xsheet .p{background:radial-gradient(70% 22% at 100% 0%,rgba(255,79,216,.20),rgba(255,79,216,0) 70%),radial-gradient(60% 26% at 0% 100%,rgba(54,184,255,.16),rgba(54,184,255,0) 70%),radial-gradient(50% 18% at 0% 30%,rgba(139,92,246,.22),rgba(139,92,246,0) 70%),linear-gradient(180deg,rgba(40,25,78,.97),rgba(19,12,38,.99) 45%)!important;border-top:1px solid rgba(185,162,255,.38)!important;box-shadow:0 -12px 40px rgba(139,92,246,.24)!important}
 #resc #rdone{display:block;width:100%;margin-top:10px;padding:12px 0;border-radius:999px;border:1px solid rgba(185,162,255,.4)!important;color:#E9E1FF!important;font-weight:600;text-decoration:none!important;background:rgba(139,92,246,.08)}
 #bkgo:focus-visible{outline:none!important}   /* Fokus nur für Bildschirmleser gesetzt, der Ring wirkte wie ein Doppelrand */
 #resc .rcard{background:linear-gradient(180deg,rgba(44,28,86,.9),rgba(24,16,50,.94))!important;border:1px solid rgba(185,162,255,.42)!important;box-shadow:0 0 44px rgba(139,92,246,.32),inset 0 1px 0 rgba(255,255,255,.08)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
@@ -2015,15 +2015,16 @@ body.rm #busy .bk-arr{animation:none}
 /* 15.12. Runde 5: Export unten als Glaskarte, größere Vorschau */
 #xsheet .xchk{display:flex;gap:12px;align-items:flex-start;margin:12px 0 4px!important;padding:14px!important;border-radius:16px;background:linear-gradient(180deg,rgba(52,32,104,.42),rgba(24,15,50,.36));border:1px solid rgba(185,162,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px rgba(139,92,246,.12)}
 #xsheet #xinfo{display:flex;gap:8px;align-items:center;font-size:13px!important;color:#BDB3DA!important}
-#xsheet #xinfo::before{content:'';flex:0 0 8px;height:8px;border-radius:50%;background:#C9B2FF;box-shadow:0 0 8px #B48CFF}
+#xsheet #xinfo{justify-content:center;text-align:center;margin:10px 0 0!important}
 #xsheet #xwarn{font-size:12.5px!important;text-align:center}
-#xsheet .xpvw{height:236px!important}
-#xsheet #xpv{max-height:196px!important}
+#xsheet .xpvw{height:262px!important;flex:none!important}
+#xsheet #xpv{max-height:224px!important}
 
 /* 15.12. Runde 6: Vorschau mit Lichtschein, Schalter in Glas, Pillenknöpfe, Farbakzente */
 #xsheet .xpvw{overflow:hidden}
-#xsheet #xpvbg{position:absolute;inset:0;width:100%;height:100%;filter:blur(18px) saturate(1.5) brightness(.75);opacity:.85;transform:scale(1.15);z-index:0}
+#xsheet #xpvbg{position:absolute;inset:0;width:100%;height:100%;filter:blur(18px) saturate(1.2) brightness(.7);opacity:.18;transform:scale(1.15);z-index:0}
 #xsheet #xpv{position:relative;z-index:1}
+#xsheet .xpvw{background:radial-gradient(45% 60% at 18% 55%,rgba(255,79,216,.28),rgba(255,79,216,0) 70%),radial-gradient(45% 60% at 82% 50%,rgba(54,184,255,.26),rgba(54,184,255,0) 70%),radial-gradient(70% 80% at 50% 50%,rgba(110,60,210,.35),rgba(10,7,26,.95) 80%)!important}
 #xsheet .xpvt{z-index:2}
 #psheet .set{background:linear-gradient(180deg,rgba(52,32,104,.34),rgba(24,15,50,.3))!important;border:1px solid rgba(185,162,255,.18)!important;border-radius:14px!important;padding:12px 14px!important;margin:8px 0 0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 #psheet .set+.set{border-top:1px solid rgba(185,162,255,.18)!important}
@@ -2032,8 +2033,6 @@ body.rm #busy .bk-arr{animation:none}
 #pmodes button[data-m="watch"] span[data-i]{color:#8FDBFF!important;filter:drop-shadow(0 0 6px rgba(54,184,255,.8))}
 #pmodes button[data-m="play"] span[data-i]{color:#FF8AD8!important;filter:drop-shadow(0 0 6px rgba(255,79,216,.8))}
 #pmodes button[data-m="wait"] span[data-i]{filter:drop-shadow(0 0 6px rgba(185,140,255,.9))}
-#xfmt button[data-f="land"] .xr{border-color:#FFB36B!important;box-shadow:0 0 8px rgba(255,148,67,.6)}
-#xfmt button[data-f="port"] .xr{border-color:#8FDBFF!important;box-shadow:0 0 8px rgba(54,184,255,.6)}
 </style>
 </head>
 <body>

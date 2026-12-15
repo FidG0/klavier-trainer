@@ -50,7 +50,7 @@ function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.inner
    Ein einziges Bild direkt nach dem nächsten gezeichneten Bild der App (nur dann ist die 3D-Bühne lesbar), danach läuft nichts weiter mit. */
 function preview() {
   var pc = $('xpv'), K = C(); if (!pc || !K || X.busy || $('xsheet').style.display !== 'block') return;
-  var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, k = land ? 0.2 : 0.1;
+  var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, k = land ? 0.3 : 0.22;   /* 15.12.: schärfer, die Vorschau ist größer */
   pc.width = Math.round(W * k); pc.height = Math.round(H * k);
   var g = pc.getContext('2d');
   var paint = function () {
