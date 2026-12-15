@@ -4135,7 +4135,7 @@ function songMenu(id) {
     '<button class="key so">' + ICO.play + (open ? 'Weiter üben' : 'Öffnen') + '</button>' +
     '<label class="ilab">Name<input type="text" maxlength="80" value="' + esc(it.name) + '"></label>' +
     (fixed ? '' : '<label class="ilab">Thema für dieses Lied<select class="sth2">' + opts + '</select></label>') +   /* bei fest gewähltem Thema in den Einstellungen wirkt die Wahl je Lied nicht */
-    (it.saved ? '<button class="ghost sa">' + ICO.sliders + 'Analyse korrigieren und Aufnahme</button>' : '<p class="smnote">Das Video ist nicht mehr auf diesem Handy. Neu analysieren und aufnehmen geht, wenn du es nochmal importierst.</p>') +
+    (it.saved ? '<button class="ghost sa">' + ICO.sliders + 'Analyse korrigieren</button>' : '<p class="smnote">Das Video ist nicht mehr auf diesem Handy. Neu analysieren und aufnehmen geht, wenn du es nochmal importierst.</p>') +
     '<button class="ghost dl" style="color:var(--err)">' + ICO.trash + 'Stück löschen</button><button class="ghost cl">Schließen</button></div>';
   document.body.appendChild(el);
   var close = function () { saveName(); if (el.parentNode) el.parentNode.removeChild(el); };
@@ -4238,7 +4238,16 @@ function genThumb(id) {
     var rgb = function (x, a) { return 'rgba(' + hexRgb(x) + ',' + a + ')'; }, hitY = H * 0.70, kb = H * 0.76;
     /* Grund: Themenfarbe oben schwach, unten fast schwarz, Lichthof über der Trefferlinie */
     var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, rgb(T.bg, 1)); bg.addColorStop(0.55, '#0B0818'); bg.addColorStop(1, '#05040C'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    var hz = g.createRadialGradient(W / 2, hitY, 2, W / 2, hitY, W * 0.62); hz.addColorStop(0, rgb(T.ui, 0.45)); hz.addColorStop(1, rgb(T.ui, 0)); g.fillStyle = hz; g.fillRect(0, 0, W, H);
+    /* 14.12. (Referenz Lieder: satte Szenenbilder statt dunkler Noten): farbige Nebel, Gebirgs- bzw. Kristallkamm mit Lichtkante, Lichtausbruch an der Linie */
+    g.globalCompositeOperation = 'lighter';
+    [[0.18, 0.22, T.L, 0.42], [0.82, 0.18, T.R, 0.42], [0.5, 0.05, T.ui, 0.36]].forEach(function (a) { var cg = g.createRadialGradient(W * a[0], H * a[1], 0, W * a[0], H * a[1], W * 0.55); cg.addColorStop(0, rgb(a[2], a[3])); cg.addColorStop(1, rgb(a[2], 0)); g.fillStyle = cg; g.fillRect(0, 0, W, H); });
+    g.globalCompositeOperation = 'source-over';
+    var rid = [], px = 0; while (px <= W + 12) { rid.push([px, hitY - H * (0.12 + rnd() * 0.30)]); px += 10 + rnd() * 18; }
+    g.beginPath(); g.moveTo(0, hitY); rid.forEach(function (q) { g.lineTo(q[0], q[1]); }); g.lineTo(W, hitY); g.closePath();
+    var mg = g.createLinearGradient(0, hitY - H * 0.45, 0, hitY); mg.addColorStop(0, rgb(T.ui, 0.55)); mg.addColorStop(0.35, 'rgba(22,14,44,.92)'); mg.addColorStop(1, 'rgba(8,6,18,.96)'); g.fillStyle = mg; g.fill();
+    g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgb(T.ui, 0.75); g.lineWidth = 1; g.shadowColor = rgb(T.ui, 1); g.shadowBlur = 6;
+    g.beginPath(); rid.forEach(function (q, k) { if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke(); g.shadowBlur = 0; g.globalCompositeOperation = 'source-over';
+    var hz = g.createRadialGradient(W / 2, hitY, 2, W / 2, hitY, W * 0.62); hz.addColorStop(0, rgb(T.ui, 0.55)); hz.addColorStop(1, rgb(T.ui, 0)); g.fillStyle = hz; g.fillRect(0, 0, W, H);
     /* fallende Noten: 7 Spalten, links Farbe L, rechts Farbe R, mit Leuchten */
     g.globalCompositeOperation = 'lighter';
     /* Sternenstaub und zwei Farbschleier (links Farbe L, rechts Farbe R), wie die Lichtstimmung der Referenz-Vorschaubilder */
@@ -4256,9 +4265,11 @@ function genThumb(id) {
     /* Trefferlinie */
     var hl = g.createLinearGradient(0, 0, W, 0); hl.addColorStop(0, rgb(T.L, 0.0)); hl.addColorStop(0.2, rgb(T.L, 0.9)); hl.addColorStop(0.5, 'rgba(255,255,255,.95)'); hl.addColorStop(0.8, rgb(T.R, 0.9)); hl.addColorStop(1, rgb(T.R, 0));
     g.fillStyle = hl; g.fillRect(0, hitY - 0.75, W, 1.5);
+    var bx0 = W * (0.3 + rnd() * 0.4), bc = rnd() < 0.5 ? T.L : T.R, bu = g.createRadialGradient(bx0, hitY, 0, bx0, hitY, 34); bu.addColorStop(0, 'rgba(255,255,255,.95)'); bu.addColorStop(0.18, rgb(bc, 0.8)); bu.addColorStop(1, rgb(bc, 0)); g.fillStyle = bu; g.fillRect(bx0 - 34, hitY - 34, 68, 68);
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.8; for (var ra = 0; ra < 10; ra++) { var an = Math.PI + ra * Math.PI / 9 + (rnd() - 0.5) * 0.2, rl = 14 + rnd() * 22; g.beginPath(); g.moveTo(bx0, hitY); g.lineTo(bx0 + Math.cos(an) * rl, hitY + Math.sin(an) * rl); g.stroke(); }
     g.globalCompositeOperation = 'source-over';
     /* Klaviatur in leichter Draufsicht */
-    var kg = g.createLinearGradient(0, kb, 0, H); kg.addColorStop(0, '#E9E4F2'); kg.addColorStop(1, '#9C95B0'); g.fillStyle = kg; g.fillRect(0, kb, W, H - kb);
+    var kg = g.createLinearGradient(0, kb, 0, H); kg.addColorStop(0, '#E6DFF2'); kg.addColorStop(1, '#5A5272'); g.fillStyle = kg; g.fillRect(0, kb, W, H - kb);
     g.fillStyle = 'rgba(20,14,36,.55)'; for (var q = 1; q < 14; q++) g.fillRect(q * kw - 0.5, kb, 1, H - kb);
     g.fillStyle = '#0D0A18'; [0, 1, 3, 4, 5, 7, 8, 10, 11, 12].forEach(function (q) { g.fillRect((q + 1) * kw - kw * 0.3, kb, kw * 0.6, (H - kb) * 0.6); });
     var sh = g.createLinearGradient(0, kb, 0, kb + 6); sh.addColorStop(0, rgb(T.ui, 0.55)); sh.addColorStop(1, rgb(T.ui, 0)); g.fillStyle = sh; g.fillRect(0, kb, W, 6);

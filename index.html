@@ -1962,6 +1962,38 @@ body.rm #busy .bk-arr{animation:none}
 #bkdone .key,#bkdone .ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:999px;font-size:16.5px}
 #bkdone .key svg,#bkdone .ghost svg{width:19px;height:19px}
 .smenu .smnote{margin:0;font-size:13px;line-height:1.4;color:#A6A3BF}
+
+/* 14.12. Runde 2 nach Referenzvergleich (Prüfer 68/100): Neonkanten, Tiefe, klare Knopf-Rangfolge */
+.srow{border-bottom:1px solid rgba(185,162,255,.09)!important}
+.srow .sact .pl{background:radial-gradient(circle at 50% 38%,#341C7C,#1E0F4E 72%)!important;box-shadow:inset 0 0 0 2px #B9A2FF,inset 0 0 10px rgba(139,92,246,.45),0 0 12px rgba(139,92,246,.7),0 0 26px rgba(139,92,246,.3)!important}
+.srow .sth{box-shadow:0 0 0 1.5px rgba(185,162,255,.55),0 0 12px rgba(139,92,246,.45)!important}
+.srow .fav.on svg{filter:drop-shadow(0 0 6px rgba(255,77,110,.85))}
+.smenu .p{background:linear-gradient(180deg,rgba(38,24,72,.94),rgba(20,13,40,.97))!important;border-top:1px solid rgba(185,162,255,.4)!important;box-shadow:0 -10px 40px rgba(139,92,246,.28)!important;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.smenu .smhead h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18px!important;line-height:1.25!important}
+.smenu .dl{color:#FF6B7A!important;border-color:rgba(255,107,122,.42)!important}
+.smenu .cl{display:none!important}
+#busy .bksteps li{border-bottom:0!important;padding:9px 0!important}
+#busy .bksteps li.ok i{background:transparent!important;box-shadow:inset 0 0 0 2px #D9CCFF,0 0 8px rgba(185,162,255,.45)!important}
+#busy .bksteps li.ok i::after{border-color:#F1EBFF!important}
+#busy.bkok .bk-kick{font-family:var(--serif)!important;font-size:24px!important;text-shadow:0 0 18px rgba(196,154,255,.6)}
+#busy.bkok .bk-kick::before{content:'\2713';display:inline-grid;place-items:center;width:24px;height:24px;margin-right:10px;vertical-align:2px;border-radius:50%;font:700 14px/1 var(--sans,system-ui);color:#fff;background:linear-gradient(135deg,#8B5CF6,#D35CF0);box-shadow:0 0 12px rgba(185,140,255,.9)}
+#bkdone{background:linear-gradient(180deg,rgba(40,24,78,.86),rgba(24,15,48,.9))!important;border:1px solid rgba(185,162,255,.38)!important;box-shadow:0 0 34px rgba(139,92,246,.25)!important}
+#bkdone button:focus:not(:focus-visible),#resc button:focus:not(:focus-visible),#xsheet button:focus:not(:focus-visible){outline:none!important}
+
+#psheet .pgow{position:sticky;bottom:-24px;z-index:5;margin:6px -24px 0;padding:26px 24px calc(38px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,14,44,0),rgba(22,14,44,.94) 34%,rgba(20,13,40,.99));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%);mask-image:linear-gradient(180deg,transparent,#000 30%)}
+#psheet .pgow #pgo{position:static!important;margin:0!important;width:100%;box-shadow:0 0 16px rgba(139,92,246,.6)!important}
+#psheet .p,#xsheet .p{background:linear-gradient(180deg,rgba(40,25,78,.96),rgba(19,12,38,.98) 45%)!important;border-top:1px solid rgba(185,162,255,.38)!important;box-shadow:0 -12px 40px rgba(139,92,246,.24)!important}
+#resc #rdone{display:block;width:100%;margin-top:10px;padding:12px 0;border-radius:999px;border:1px solid rgba(185,162,255,.4)!important;color:#E9E1FF!important;font-weight:600;text-decoration:none!important;background:rgba(139,92,246,.08)}
+#bkgo:focus-visible{outline:none!important}   /* Fokus nur für Bildschirmleser gesetzt, der Ring wirkte wie ein Doppelrand */
+#resc .rcard{background:linear-gradient(180deg,rgba(44,28,86,.9),rgba(24,16,50,.94))!important;border:1px solid rgba(185,162,255,.42)!important;box-shadow:0 0 44px rgba(139,92,246,.32),inset 0 1px 0 rgba(255,255,255,.08)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+#resc .rbtns{display:flex!important;gap:10px!important;width:100%}
+#resc .rbtns button{flex:1 1 0!important;min-width:0}
+#rstars{filter:drop-shadow(0 0 12px rgba(255,201,77,.55))}
+#xsheet .xchk input{-webkit-appearance:none;appearance:none;flex:0 0 22px;width:22px!important;height:22px!important;margin:1px 0 0;border-radius:6px;border:1.5px solid #8B5CF6;background:rgba(139,92,246,.08);box-shadow:0 0 8px rgba(139,92,246,.35);display:grid;place-items:center;cursor:pointer}
+#xsheet .xchk input:checked{background:#8B5CF6}
+#xsheet .xchk input:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+#xsheet .xchk span{font-size:13px!important;line-height:1.45!important}
+.xpvw{background:radial-gradient(80% 70% at 50% 45%,rgba(110,60,210,.35),rgba(10,7,26,.9) 75%)!important;border:1px solid rgba(185,162,255,.3)!important}
 </style>
 </head>
 <body>
@@ -2403,7 +2435,7 @@ body.rm #busy .bk-arr{animation:none}
   <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="pmetro" aria-label="Metronom"></button></div>
   <h4>Dein Lernweg</h4>
   <div id="plist" class="path"></div>
-  <button class="key" id="pgo">Weiter lernen</button>
+  <div class="pgow"><button class="key" id="pgo">Weiter lernen</button></div>
 </div></div>
 <div id="wsheet"><div class="p"><h3>Deine Woche</h3><div id="wbody"></div></div></div>
 <div id="xsheet"><div class="p"><div class="grab"></div><h3>Video aufnehmen</h3>
