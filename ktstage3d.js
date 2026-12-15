@@ -4719,7 +4719,7 @@ vec3 artLive(vec2 p, vec3 c){
   float v = p.y / max(1.0, uKeyTop), t = uTime;
   if (uScene > 1.5 && uScene < 2.5) {
     /* Runde 11 (Pr\xFCfer r16: Glut oben fast einfarbig; Referenzbild Thema 2: roter Rauch \xFCber die ganze H\xF6he): langsame Rauchschleier, an den R\xE4ndern dichter, unten frei f\xFCr die Glut */
-    if (uFx > 0.5) {
+    if (uFx > 0.5 && uKi < 0.5) {   /* 15.12.: mit dem neuen gemalten Glut-Bild tr\xE4gt das Bild den Rauch, die gerechneten Schwaden und das Abdunkeln der R\xE4nder entfallen */
       vec2 sp = vec2(p.x * 0.0105, p.y * 0.0075 + t * 0.035);
       sp.x += 0.9 * noise(sp * 0.6 + vec2(t * 0.02, 3.3)) - t * 0.012;
       float sk = fbm(sp), sk2 = fbm(sp * 1.9 + vec2(5.2, -t * 0.05));
@@ -4795,6 +4795,7 @@ vec3 scene(vec2 p){
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
   float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 * (1.0 - 0.78 * smoothstep(0.5, 0.92, v)) * mix(0.7, 1.0, smoothstep(0.22, 0.45, v)) : 1.0;   /* Runde 42 (Pr\xFCfer r48: Glut oberes Drittel L 15,4, Referenz Thema 3 10,8): oben ein knappes Drittel dunkler */   /* Runde 20 (Pr\xFCfer r26 und eigene Messung: 10 bis 50 pt \xFCber der Linie R 85 bis 120, Referenz Thema 3 R 67 bei 8 pt, 41 bei 20 pt, 37 bei 27 pt): Bild an der Linie noch dunkler */   /* Runde 12 (Referenz Thema 3 und Collage: zwischen den Noten fast dunkel bis an die Linie, R 35 bis 43; das Bild hatte dort R 162) */   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Pr\xFCfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Pr\xFCfer r12): Glut-Bergkamm oben nicht heller als das Licht \xFCber der Linie */
+  if (uKi > 0.5 && uScene > 1.5 && uScene < 2.5) artK *= 1.7;   /* 15.12. neues Glut-Bild ist sehr dunkel gemalt: der Rauch soll sichtbar bleiben */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
   } else if (uScene < 0.5) {
@@ -5047,10 +5048,10 @@ vec3 scene(vec2 p){
       vec2 q = vec2(p.x * 0.0085, p.y * 0.006 + t * 0.045); q += 0.75 * vec2(fbm(q * 1.2 + vec2(t * 0.03, 1.7)), fbm(q * 1.2 + vec2(4.1, -t * 0.04)));   /* verwirbelter Rauch: quellende Ballen statt Schleier */
       float d = fbm(q * 1.7), lt = smoothstep(0.5, 0.72, fbm(q * 3.3 + 2.0));
       float dn = smoothstep(gB ? 0.27 : 0.33, gB ? 0.52 : 0.58, d) * ed * smoothstep(0.04, 0.22, vS) * (1.0 - smoothstep(0.8, 0.97, vS));
-      vec3 sc = mix(vec3(0.34, 0.035, 0.03), vec3(0.95, 0.2, 0.07), lt * (0.5 + 0.4 * vS)) * (0.75 + 0.5 * smoothstep(0.45, 0.7, d));
-      c = mix(c, max(c, sc), dn * (gB ? 0.72 : 0.55));
+      vec3 sc = gB ? mix(vec3(0.24, 0.02, 0.02), vec3(0.62, 0.08, 0.04), lt * (0.5 + 0.4 * vS)) * (0.75 + 0.5 * smoothstep(0.45, 0.7, d)) : mix(vec3(0.34, 0.035, 0.03), vec3(0.95, 0.2, 0.07), lt * (0.5 + 0.4 * vS)) * (0.75 + 0.5 * smoothstep(0.45, 0.7, d));   /* B (Pr\xFCfer 15.12.: Rauch doppelt zu stark und zu orange): dunkelrot */
+      c = mix(c, max(c, sc), dn * (gB ? 0.5 * exp(-pow((vS - 0.5) / 0.26, 2.0)) : 0.55));   /* B: halb so stark, nur seitlich auf halber H\xF6he */
       if (gB) { float rd = 1.0 - abs(2.0 * fbm(q * 2.3 + vec2(1.3, t * 0.02)) - 1.0), fil = pow(rd, 16.0) * smoothstep(0.22, 0.5, d) * ed * smoothstep(0.04, 0.2, vS) * (1.0 - smoothstep(0.8, 0.95, vS));   /* scharfe, leuchtende Rauchf\xE4den (Blindpr\xFCfer Runde 1: Rauch wie unscharfer Fleck) */
-        c += vec3(0.85, 0.12, 0.04) * fil * (0.16 + 0.14 * lt);   /* Runde 3 (Pr\xFCfer: Adern wie Marmor): F\xE4den leiser */
+        c += vec3(0.7, 0.08, 0.03) * fil * (0.1 + 0.1 * lt) * exp(-pow((vS - 0.5) / 0.26, 2.0));   /* Runde 3 (Pr\xFCfer: Adern wie Marmor): F\xE4den leiser */
         c *= 1.0 - 0.45 * (1.0 - smoothstep(0.08, 0.28, abs(xs - 0.5))) * smoothstep(0.06, 0.2, vS) * (1.0 - smoothstep(0.82, 0.95, vS)); }   /* Mitte tiefschwarz wie im Vorbild */
       c += vec3(1.0, 0.3, 0.06) * dn * lt * smoothstep(0.45, 0.95, vS) * (gB ? 0.3 : 0.14); } }   /* unten von der Glut angestrahlt */
   if (uBgV.y > 0.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) { vec2 uvM = artUV(p); float sh = 0.675;
@@ -5068,10 +5069,10 @@ vec3 scene(vec2 p){
         for (int k = 0; k < 10; k++) { float fk = float(k), g = floor(fk / 5.0), m = fk - g * 5.0, cx = (g < 0.5 ? 0.1 : 0.88) + (m - 2.0) * 0.016 + (hash(vec2(fk, 1.0)) - 0.5) * 0.01, hh = (0.05 + 0.07 * hash(vec2(fk, 3.0))) * (m == 2.0 ? 1.5 : 1.0), ww = hh * (0.2 + 0.08 * hash(vec2(fk, 7.0)));
           float by = sh - 0.012 - 0.19 * pow(abs(cx - 0.5) * 2.0, 2.6) + 0.015, tilt = (m - 2.0) * 0.22;
           float yy = (by - my) / hh, xx = (uvM.x - cx - tilt * (by - my)) / ww;
-          kg += (k == 2 || k == 7 ? vec3(0.45, 0.62, 1.0) : vec3(0.8, 0.42, 1.0)) * 0.16 * exp(-xx * xx / 9.0) * exp(-abs(yy + 0.12) * 7.0) * step(my, sh);   /* Lichtfleck auf dem Fels, damit die Gruppe steht statt zu kleben */
-          if (yy > -0.1 && yy < 1.6 && abs(xx) < 3.0) { float tp = yy > 0.72 ? (1.0 - yy) / 0.28 : 1.0, inn = min(tp - abs(xx), 1.0 - abs(xx)); vec3 cc = m == 1.0 || m == 3.0 ? vec3(0.45, 0.62, 1.0) : vec3(0.8, 0.42, 1.0);
+          kg += (k == 2 || k == 7 ? vec3(0.25, 0.85, 1.0) : vec3(0.62, 0.3, 1.0)) * 0.16 * exp(-xx * xx / 9.0) * exp(-abs(yy + 0.12) * 7.0) * step(my, sh);   /* Lichtfleck auf dem Fels, damit die Gruppe steht statt zu kleben */
+          if (yy > -0.1 && yy < 1.6 && abs(xx) < 3.0) { float tp = yy > 0.72 ? (1.0 - yy) / 0.28 : 1.0, inn = min(tp - abs(xx), 1.0 - abs(xx)); vec3 cc = m == 1.0 || m == 3.0 ? vec3(0.25, 0.85, 1.0) : vec3(0.62, 0.3, 1.0);   /* cyan und violett (Pr\xFCfer 15.12.: blassrosa) */
             float fa = xx > 0.0 ? 0.45 : 1.0, ed = smoothstep(0.18, 0.0, inn), vn = exp(-xx * xx * 40.0) * step(0.0, inn) * (0.6 + 0.4 * sin(yy * 9.0 - t * 2.0));
-            kg += cc * (smoothstep(0.0, 0.04, inn) * (0.45 + 0.5 * fa * (0.5 + 0.5 * yy) + 0.9 * ed + 0.6 * vn) + 0.22 * exp(-max(0.0, -inn) * 2.2) * step(yy, 1.1)); } }
+            kg += cc * (smoothstep(0.0, 0.04, inn) * (0.3 + 0.45 * fa * (0.5 + 0.5 * yy) + 0.9 * ed + 0.6 * vn) + 0.22 * exp(-max(0.0, -inn) * 2.2) * step(yy, 1.1)); } }
         c += kg * rf * (0.85 + 0.15 * sin(t * 1.3)) * uArtMix; } } }
   if (uBgV.y > 1.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) { vec2 uvH = artUV(p), dm = (uvH - vec2(0.74, 0.1667)) * vec2(10.0, 9.0) / 1.25; float md = length(dm);   /* Mond mit Strahlenhof und Wolkenschleiern (Blindpr\xFCfer Runde 2: Mond ohne Hof, keine Wolken) */
     if (md < 7.0) { float me = max(md - 0.62, 0.0); c += vec3(0.55, 0.65, 1.0) * (0.3 * exp(-me * 1.6) + 0.07 * exp(-me * 0.45)) * uArtMix;
