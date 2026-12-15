@@ -15,6 +15,9 @@
        eigener Innenrand nur in C (sonst Doppelkontur mit dem Rand der Handbilder) */
     A: { halo: 0.55, hr: 5, rim: 0, spill: 0.45, sr: 1.0, sparks: 0.6, star: 0.6, amb: 0.3, under: 0, tint: 0, veil: 0.4 },
     B: { halo: 0.9, hr: 7, rim: 0, spill: 0.7, sr: 1.15, sparks: 1, star: 1, amb: 0.6, under: 0, tint: 0, veil: 0.9 },
+    /* 15.12. nach eigener Blindrunde (Schein und Schleier lesen sich als Farbwolke, alle drei Themen verloren): K = nur scharfer Lichtpunkt und Funken
+       unter der echten Kuppe (Kuppen aus der Teile-Hand des Hauptthreads), sonst nichts. Standard, wenn hfx an ist. */
+    K: { halo: 0, hr: 0, rim: 0, spill: 0, sr: 0, sparks: 1, star: 0, amb: 0, under: 0, tint: 0, veil: 0, pt: 1 },
     C: { halo: 1, hr: 9, rim: 0.6, spill: 0.9, sr: 1.35, sparks: 1.5, star: 1.2, amb: 1, under: 0, tint: 0, veil: 1.2 }
   };
   /* Themen: Funkenart und Farbe (Glut: Feuerfunken steigen; Kristall: Glitzer, kurze Sterne; Mondnacht: ruhige Lichtteilchen) */
@@ -73,9 +76,12 @@
     if (!cv || !lv) return;
     var lq = lv >= 3 ? 1 : lv === 2 ? 0.8 : 0.55, dpr = o.dpr, y0 = o.y0 || 0, kw = o.kw;
     size(cv);
+    var soft = v.halo > 0 || v.rim > 0 || v.spill > 0 || v.veil > 0 || v.tint > 0;   /* K braucht die Handform nicht: kein Kopieren der Ebene */
     var qw = q.width, qh = q.height, sx = qw / cv.width, D = dpr * sx;   /* CSS-Punkt -> Viertelbild */
     var dt = Math.max(0, Math.min(0.1, o.t - lastT)); if (o.t < lastT) { P.length = 0; seen = {}; } lastT = o.t;
     /* ---- Form der Hände (Viertelauflösung) ---- */
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);   /* Gerätepixel; immer, auch ohne weiche Teile (sonst falsche Lage und ein restore zu viel) */
+    if (soft) {
     mx.globalCompositeOperation = 'copy'; mx.globalAlpha = 1; mx.drawImage(cv, 0, 0, qw, qh);   /* m: scharfe Form (nur Deckkraft zählt) */
     /* nur die Hand selbst, nicht ihr eigener schwacher Schein: Deckkraft hoch 4 (Schein 0,3 -> 0,01), danach wieder anheben (durchscheinende Hand 0,8 -> 0,8) */
     ex.globalCompositeOperation = 'copy'; ex.globalAlpha = 1; ex.drawImage(m, 0, 0); mx.globalCompositeOperation = 'destination-in'; mx.drawImage(e, 0, 0);
@@ -87,7 +93,6 @@
     if (hs.length > 1) { var xa = hs[0].x * D, xb = hs[1].x * D, lft = xa <= xb ? hs[0] : hs[1], rgt = xa <= xb ? hs[1] : hs[0]; lg = qx.createLinearGradient(Math.min(xa, xb), 0, Math.max(xa, xb) + 1, 0); lg.addColorStop(0.3, rgba(lft.col, 1)); lg.addColorStop(0.7, rgba(rgt.col, 1)); }
     var fill = lg || rgba(hs.length ? hs[0].col : [255, 150, 80], 1);
     qx.globalCompositeOperation = 'source-in'; qx.fillStyle = fill; qx.fillRect(0, 0, qw, qh); qx.globalCompositeOperation = 'source-over';   /* q: Form in Handfarbe */
-    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
     /* ---- 2. Glut: Licht der Taste auf Kuppe und Finger, nur wo Hand ist ---- */
     if (v.spill > 0) {
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, qw, qh);
@@ -151,6 +156,7 @@
       cx.globalCompositeOperation = 'soft-light'; cx.globalAlpha = Math.min(1, v.tint * lq); cx.drawImage(g, 0, 0, cv.width, cv.height);
       cx.globalCompositeOperation = 'color'; cx.globalAlpha = Math.min(1, v.tint * 0.4 * lq); cx.drawImage(g, 0, 0, cv.width, cv.height);   /* Farbe der Hand annehmen wie in Thema 3 */
     }
+    }
     cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
     /* ---- 3. Funken an der Kuppe und Lichtpunkt beim Anschlag (volle Auflösung) ---- */
     var sp = v.sparks * (lv >= 3 ? 1 : lv === 2 ? 0.6 : 0.3);
@@ -170,9 +176,21 @@
       if (p.life >= p.max) { P.splice(i, 1); continue; }
       p.vy += -kw * 0.6 * th.rise * dt; p.vx *= 1 - 1.8 * dt; p.vy *= 1 - 0.9 * dt; p.x += p.vx * dt + Math.sin(p.ph + p.life * 9) * kw * 0.15 * dt; p.y += p.vy * dt;
       var f = 1 - p.life / p.max, fl = th.kind === 'glint' ? 0.5 + 0.5 * Math.sin(p.ph + p.life * 40) : 0.75 + 0.25 * Math.sin(p.ph + p.life * 25), al = f * fl, R = p.r * (th.kind === 'mote' ? 1.6 : 1) * dpr * 2.6;
-      cx.globalAlpha = Math.min(1, al); var X = p.x * dpr, Y = (p.y - y0) * dpr; cx.drawImage(dot(p.col), X - R, Y - R, R * 2, R * 2);
+      var X = p.x * dpr, Y = (p.y - y0) * dpr;
+      if (v.pt > 0 && th.kind !== 'mote') {   /* K: dünne Funkenstriche wie die Funken der Bühne (runde Leuchtpunkte wirkten auf der großen Hand wie Flecken) */
+        var tl = 0.035 * dpr; cx.globalAlpha = Math.min(1, al); cx.strokeStyle = rgba(mix(p.col, [255, 240, 200], 0.5), 1); cx.lineWidth = Math.max(1, dpr * 0.7);
+        cx.beginPath(); cx.moveTo(X, Y); cx.lineTo(X - p.vx * tl, Y - p.vy * tl); cx.stroke();
+        cx.globalAlpha = Math.min(1, al * 0.9); cx.drawImage(dot(p.col), X - dpr * 1.6, Y - dpr * 1.6, dpr * 3.2, dpr * 3.2);
+      } else { cx.globalAlpha = Math.min(1, al); cx.drawImage(dot(p.col), X - R, Y - R, R * 2, R * 2); }
       if (th.kind === 'glint' && al > 0.5) { var dw2 = dot([255, 255, 255]), w2 = Math.max(1.5, R * 0.22); cx.drawImage(dw2, X - R * 1.8, Y - w2, R * 3.6, w2 * 2); cx.drawImage(dw2, X - w2, Y - R * 1.8, w2 * 2, R * 3.6); }   /* Kristall: kleiner Glitzerstern */
     }
+    /* K: scharfer Lichtpunkt unter der Kuppe, solange der Finger drückt (weißer Kern, schmaler Farbring), beim Anschlag kurz größer */
+    if (v.pt > 0) o.tips.forEach(function (tp) {
+      var pr = tp.pr == null ? (tp.held ? 1 : 0) : tp.pr; if (pr < 0.3) return;
+      var hit = Math.max(0, 1 - tp.age / 0.18), X = tp.x * dpr, Y = (tp.y - y0) * dpr, r = kw * dpr * (0.2 + 0.16 * hit) * v.pt;
+      cx.globalAlpha = Math.min(1, 0.55 + 0.45 * hit) * pr; cx.drawImage(dot(tp.col), X - r * 2.2, Y - r * 1.4, r * 4.4, r * 2.8);   /* flach: liegt auf der Taste */
+      cx.globalAlpha = Math.min(1, 0.8 + 0.2 * hit) * pr; cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(X, Y, r * 0.55, r * 0.34, 0, 0, 6.2832); cx.fill();
+    });
     /* Lichtpunkt beim Anschlag: kurz, klein, genau an der Kontaktstelle */
     if (v.star > 0 && !o.noStar) o.tips.forEach(   /* Teile A/B zeichnen ihren Kuppenstern selbst (Absprache mit dem Hauptthread 14.12.) */
       function (tp) {
