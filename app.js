@@ -192,7 +192,7 @@ var S = {
 var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
-var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
+var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, nkm: 2, nkx: 18, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
 if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
 if (!S.set.hs650) { S.set.handStyle = 'ref'; S.set.hs650 = true; }   /* 6.5.0: Hände wie auf den Referenzbildern sind Standard; die feine gezeichnete Hand und die 3D-Hand bleiben wählbar */   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
@@ -1163,6 +1163,9 @@ function autoView(t) {
     if (AV.s != null) return { s: AV.s, w: AV.w };
     lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW);
   }
+  /* 15.12. Hände aus Marvins Referenzbild (Schalter hpart): wie auf der Referenz sind beide Hände immer ganz im Bild. Liegen die Töne weit auseinander,
+     zeigt die Kamera mehr Tasten (bis RSTV.nkx), statt eine Hand am Rand abzuschneiden (Blindprüfer Runde 4 bis 6: größter Mangel) */
+  if (fixW && RSTON && S.set.hpart && !one) { lo = Math.max(0, lo - RSTV.nkm); hi = Math.min(TW, hi + RSTV.nkm); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), RSTV.nk, RSTV.nkx)); minW = maxW = fixW; }
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
   var portrait = ((cv.clientHeight + HL.y) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30));
   /* zum Teilen braucht es klar getrennte Hände; geteilt bleibt es, solange sie halbwegs getrennt sind */
@@ -2585,7 +2588,7 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
 /* 14.12. (Masterprompt Referenzniveau): Hände aus Teilen (ktrefh.js parts). Jeder Finger zielt mit der Spitze auf die Stelle, an die der Handplaner
    ihn legt, wird beim Drücken eingezogen und bekommt Licht an der Kuppe. Die Hand dreht sich leicht mit dem Planer, gehaltene Finger bleiben auf der Taste.
    Schalter S.set.hpart ('' = bisherige Bilder, 'A' echte Haut, 'B' gezeichnet), Standard aus bis Marvins Okay */
-var RSTP = { hs: 1.0, ty: 0.05, arm: 1, rot: 0.6, tipl: 1, rim: 0.6, tint: 0.4, tilt: -0.15, arma: 0.45, op: 1, flim: 0.08 };
+var RSTP = { hs: 1.3, ty: 0.05, arm: 1, rot: 0.6, tipl: 1, rim: 0.45, tint: 0.4, tilt: -0.15, arma: 0.45, op: 1, flim: 0.2 };
 function drawPartHand(h, hk, sd, col, kw, alpha) {
   var v = S.set.hpart, M = KTRefH.parts.meta(v); if (!M) { KTRefH.parts.start(v); return false; }
   var tx = [], mx = 0;
@@ -2607,7 +2610,10 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
   /* Daumen: keine eigene Taste, wenn er frei ist, dann bleibt er in seiner Bildlage */
   if (h.fg[0].pr < 0.05) F[0].dx = null;
   var fx = S.set.fx !== false;
-  return KTRefH.parts.draw(cx, { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim * (S.set.hfx ? 0.5 : 1) : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F });
+  var PO = { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F }, pok = KTRefH.parts.draw(cx, PO);
+  /* 15.12. Kuppen in Bildschirmpunkten für andere Ebenen (Licht-Helfer: Lichtpunkt unter der echten Kuppe statt aus der Taste), window.__kt.RSTG.tips.L/R */
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null;
+  return pok;
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
   var pT0 = PERF.test ? performance.now() : 0, pT1 = 0, pT2 = 0;   /* 6.5.4: Leistungstest teilt die Zeit der Seite auf */
