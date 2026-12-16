@@ -225,14 +225,15 @@
   }
   /* Haut im Bühnenlicht: Helligkeit bleibt, die Farbe wandert zur Handfarbe (Referenz Thema 3: linke Hand orange, rechte rot), dazu etwas dunkler */
   /* 16.12. Mondnacht: die Hand läuft am Handgelenk in Licht aus (Referenz Thema 7 hat keine Ärmel), Bündchen weg */
-  function wfade(c) {
-    var g = c.getContext('2d'), M = WQ.meta; if (!M) return; g.save(); g.globalCompositeOperation = 'destination-out';
-    for (var p in M.poses) { var P = M.poses[p], sx = c.width / WQ.img.width, wy = P.wrist[1] * sx, gr = g.createLinearGradient(0, wy - 70 * sx, 0, wy + 10 * sx);
-      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(P.x * sx, wy - 70 * sx, P.w * sx, P.h * sx); }
+  /* fd 2 (mit Ärmel): nur das harte Bündchen aus dem Handbogen weich ausblenden, der Ärmel liegt darunter */
+  function wfade(c, fd) {
+    var g = c.getContext('2d'), M = WQ.meta, a0 = fd === 2 ? 22 : 70, a1 = fd === 2 ? 18 : 10; if (!M) return; g.save(); g.globalCompositeOperation = 'destination-out';
+    for (var p in M.poses) { var P = M.poses[p], sx = c.width / WQ.img.width, wy = P.wrist[1] * sx, gr = g.createLinearGradient(0, wy - a0 * sx, 0, wy + a1 * sx);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(P.x * sx, wy - a0 * sx, P.w * sx, P.h * sx); }
     g.restore();
   }
   function wskin(col, k, dk, sm, fd) {
-    var key = 'skin' + col.join(',') + ':' + k + ':' + dk + ':' + (sm || 1) + (fd ? ':f' : ''); if (WQ.tint[key]) return WQ.tint[key];
+    var key = 'skin' + col.join(',') + ':' + k + ':' + dk + ':' + (sm || 1) + (fd ? ':f' + fd : ''); if (WQ.tint[key]) return WQ.tint[key];
     var c = document.createElement('canvas'); c.width = WQ.img.width; c.height = WQ.img.height;
     var g = c.getContext('2d'); g.drawImage(WQ.img, 0, 0);
     try {
@@ -247,7 +248,7 @@
           var y2 = Math.floor(j / 4 / Wd) / Hd, v2 = dk * (1 - 0.55 * Math.max(0, Math.min(1, (y2 - 0.25) / 0.6))), L2 = (d[j] * 0.3 + d[j + 1] * 0.55 + d[j + 2] * 0.15) / 255,
             hi = Math.max(0, Math.min(1, (L2 - 0.55) / 0.3)); hi = hi * hi * k * 0.5;
           for (var ch = 0; ch < 3; ch++) { var sv = Math.max(0, Math.min(1, 0.62 + (d[j + ch] / 255 - 0.62) * 1.35)), lt = sv * ((1 - k) + k * c2[ch]); lt += hi * (hc[ch] - lt); d[j + ch] = Math.max(0, Math.min(255, lt * v2 * 255)); } }
-        g.putImageData(id, 0, 0); if (fd) wfade(c); WQ.tint[key] = c; return c;
+        g.putImageData(id, 0, 0); if (fd) wfade(c, fd); WQ.tint[key] = c; return c;
       }
       for (var i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue;
         var yy = Math.floor(i / 4 / Wd) / Hd, vf = dk * (1 - 0.5 * Math.max(0, Math.min(1, (yy - 0.3) / 0.6)));
@@ -258,10 +259,10 @@
     WQ.tint[key] = c; return c;
   }
   function wtint(which, col, fd) {
-    var k = which + col.join(',') + (fd ? ':f' : ''); if (WQ.tint[k]) return WQ.tint[k];
+    var k = which + col.join(',') + (fd ? ':f' + fd : ''); if (WQ.tint[k]) return WQ.tint[k];
     var src = which === 'rim' ? WQ.rim : WQ.glow, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
     var g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(' + col.join(',') + ')'; g.fillRect(0, 0, c.width, c.height);
-    if (fd) wfade(c); WQ.tint[k] = c; return c;
+    if (fd) wfade(c, fd); WQ.tint[k] = c; return c;
   }
   /* 16.12. (Marvin 13:11: „die Finger bewegen sich eigentlich gar nicht“): Hand D ist ein festes Bild der ganzen Hand, bisher sank nur die ganze Hand.
      Jetzt bewegt sich jeder Finger für sich: der gedrückte Finger wird entlang seiner Achse zum Grundknöchel hin gestaucht (von schräg hinten sieht ein Finger,
@@ -374,7 +375,7 @@
   /* 16.12. Ärmel (Referenz: dunkle Ärmel kommen schräg von unten aus den Ecken, die Hand liegt nicht abgeschnitten auf dem Boden): dunkler Stoff vom
      Bündchen des Handblatts schräg nach außen unten, Lichtkante in der Handfarbe. Liegt unter der Hand, das Bündchen deckt den Anfang. */
   function wsleeve(cx, P, o, al) {
-    var W = P.wrist, y0 = W[1] + 34, xa = W[0] - 100, xb = W[0] + 104, L = 760, ox = o.slx == null ? 0.85 : o.slx, c = o.slc || [22, 18, 24], col = o.col;
+    var W = P.wrist, y0 = W[1] + 2, xa = W[0] - 104, xb = W[0] + 108, L = 790, ox = o.slx == null ? 0.85 : o.slx, c = o.slc || [22, 18, 24], col = o.col;
     var xc = xa + ox * L - 40, xd = xb + ox * L + 130, y2 = y0 + L;
     var path = function () { cx.beginPath(); cx.moveTo(xa, y0 - 24); cx.quadraticCurveTo((xa + xb) / 2, y0 - 40, xb, y0 - 24); cx.quadraticCurveTo(xb + ox * L * 0.45 + 40, y0 + L * 0.45, xd, y2); cx.lineTo(xc, y2); cx.quadraticCurveTo(xa + ox * L * 0.5 - 30, y0 + L * 0.5, xa, y0 - 24); cx.closePath(); };
     cx.save(); cx.globalAlpha = al; cx.globalCompositeOperation = 'source-over';
@@ -422,7 +423,7 @@
     var mix = st.pp ? Math.max(0, Math.min(1, (rt - st.t) / 0.09)) : 1;
     /* Verschiebung weich nachführen, damit die Hand nicht springt */
     var R0 = best.R; st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1);
-    var fd = o.lum ? 1 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
+    var fd = o.lum ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
     function one(p, al) {
       var P = M.poses[p], an = wanc(P, wtips(p, P, wR(p, fl0).R)), G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv;
       cx.save();
@@ -431,7 +432,7 @@
         if (o.slv && !o.lum) wsleeve(cx, P, o, al);
         /* 16.12. Schein folgt den Fingern (Marvin/Koordinator: Schein bewegt sich nicht mit): aus der gerade gezeichneten Hand in einer kleinen Fläche
            (ein Achtel), Farbe der Note, groß gezogen weich wie vorher das feste Scheinbild. Solange die Teile fehlen, das feste Bild */
-        var PTg = (o.gf && mv) ? WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' : '')] : null;
+        var PTg = (o.gf && mv) ? WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] : null;
         var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8); cx.globalAlpha = al * o.glow * 0.35; cx.drawImage(gc, -WGM - 24, -WGM - 24, gc.width * 8 + 48, gc.height * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
         else if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col, fd), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
         /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
@@ -442,7 +443,7 @@
           /* Handfläche ohne Finger, dann jeder Finger in seinem Rahmen, gestaucht zum Knöchel hin (Haut: Finger liegt über der Handfläche; Saum: wird addiert, genau aufgeteilt) */
           wpdraw(cx, PT, P, G, R);
         };
-        var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
+        var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' + fd : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
         /* Haut und Saum immer als Paar anlegen (sonst Geisterkontur des alten Fingers); neue Teile höchstens alle 120 ms, solange die feste Hand */
         if (mv && (!WPT[p + ':' + skK] || (rmI && !WPT[p + ':' + rmK]))) { var rn = (window.performance ? performance.now() : Date.now());
           if (rn - WPB < 120) mv = false;
