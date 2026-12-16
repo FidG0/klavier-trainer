@@ -217,7 +217,9 @@
   function wstart() {
     if (WQ.loading) return WQ; WQ.loading = true; var b = 'ref/haende-d';
     Promise.all([fetch(b + '.json').then(function (r) { return r.json(); }), load(b + '.webp'), load(b + '-rand.webp'), load(b + '-schein.webp')])
-      .then(function (a) { WQ.meta = a[0]; WQ.img = a[1]; WQ.rim = a[2]; WQ.glow = a[3]; WQ.ok = true; })
+      .then(function (a) { WQ.meta = a[0]; WQ.img = a[1]; WQ.rim = a[2]; WQ.glow = a[3]; WQ.ok = true;
+        /* Fingergewichte schon im Leerlauf rechnen, nicht beim ersten Anschlag (kostet einige zehn Millisekunden) */
+        ['n', 'e', 'k'].forEach(function (p, i) { setTimeout(function () { try { if (WQ.meta.poses[p]) wmask(p, WQ.meta.poses[p]); } catch (e) { WOK = false; } }, 400 + i * 150); }); })
       .catch(function () { WQ.fail = true; });
     return WQ;
   }
@@ -243,6 +245,70 @@
     var src = which === 'rim' ? WQ.rim : WQ.glow, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
     var g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(' + col.join(',') + ')'; g.fillRect(0, 0, c.width, c.height);
     WQ.tint[k] = c; return c;
+  }
+  /* 16.12. (Marvin 13:11: „die Finger bewegen sich eigentlich gar nicht“): Hand D ist ein festes Bild der ganzen Hand, bisher sank nur die ganze Hand.
+     Jetzt bewegt sich jeder Finger für sich: der gedrückte Finger wird entlang seiner Achse zum Grundknöchel hin gestaucht (von schräg hinten sieht ein Finger,
+     der die Taste herunterdrückt und sich krümmt, kürzer aus, die Kuppe geht nach unten), die Nachbarfinger gehen ein wenig mit, der Rest der Hand bleibt stehen.
+     Zuschnitt (nach unabhängiger Prüfung, von Hand gesetzte Vielecke rissen Splitter aus den Fingern): jedes Hautpixel gehört weich zu dem Finger, dessen Achse
+     (Knöchel m bis Kuppe) am nächsten liegt, höchstens eine halbe Fingerbreite daneben, und blendet am Knöchel in die Handfläche über. Handfläche = Bild mal
+     ohne die Finger; die Finger liegen in einer kleinen Hilfsfläche darüber und überlappen am Knöchel die Handfläche: unbewegt ergibt das das Originalbild, keine Naht.
+     WFA: Knöchel je Stellung (Bildpunkte, gemessen an Marvins Handblatt, w ist aus), WFK: Stauchung bei vollem Druck (Finger, Daumen, Mitnahme der Nachbarn). */
+  var WFA = { n: [[38, 236], [100, 148], [165, 138], [221, 150], [276, 190]], e: [[38, 236], [98, 146], [164, 140], [223, 152], [280, 190]], k: [[40, 236], [104, 146], [171, 138], [229, 150], [285, 195]] },
+    WFK = { f: 0.2, th: 0.14, nb: 0.3, hw: [24, 28, 28, 28, 26], soft: 8, min: 0.02 }, WMK = {}, WPT = {}, WPK = [], WPB = 0, WPS = {};
+  var WOK = true;   /* fällt auf feste Hand zurück, falls Bildpunkte nicht lesbar sind */
+  function sstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  /* Gewichte je Finger für eine Stellung, einmal aus dem Alphakanal */
+  function wmask(p, P) {
+    if (WMK[p]) return WMK[p];
+    /* Zuordnung je Punkt (Prüfer 2. Runde: weiche seitliche Ränder gaben Streifen, nächste Achse schnitt anliegende Finger falsch):
+       Hautpunkte gehören zu dem Finger, den man von seiner Achse aus auf kürzestem Weg ÜBER HAUT erreicht (Lücken zwischen den Fingern trennen sauber),
+       durchsichtige Punkte (Lichtsaum) zum Finger mit der nächsten Achse. Seitlich hart: nur Punkte bis hw+12 neben der Achse, sonst Handfläche.
+       Entlang der Achse weich: Finger blendet am Knöchel auf (s 0 bis 0,08), die Handfläche gibt den Punkt erst danach ab (s 0,1 bis 0,16),
+       der Finger liegt darüber: unbewegt genau das Originalbild, gestaucht weder Loch noch Doppelkante. Saum (wird addiert): genaue Aufteilung. */
+    var c = document.createElement('canvas'); c.width = P.w; c.height = P.h; var g = c.getContext('2d'); g.drawImage(WQ.img, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h);
+    var A = g.getImageData(0, 0, P.w, P.h).data, n = P.w * P.h, Wd = P.w, m = WFA[p], i, k, x, y;
+    var lab = new Int8Array(n).fill(-1), Q = new Int32Array(n), qh = 0, qt = 0;
+    /* Saat: Punkte auf jeder Achse von 25 % bis 95 % der Länge, die Haut sind */
+    for (i = 0; i < 5; i++) { var T = P.tips[i]; for (var t0 = 0.25; t0 <= 0.95; t0 += 0.01) { x = Math.round(m[i][0] + (T[0] - m[i][0]) * t0); y = Math.round(m[i][1] + (T[1] - m[i][1]) * t0); if (x < 0 || y < 0 || x >= P.w || y >= P.h) continue; k = y * Wd + x; if (A[k * 4 + 3] > 20 && lab[k] < 0) { lab[k] = i; Q[qt++] = k; } } }
+    while (qh < qt) { k = Q[qh++]; x = k % Wd; y = (k - x) / Wd; var L = lab[k];
+      if (x > 0 && lab[k - 1] < 0 && A[(k - 1) * 4 + 3] > 20) { lab[k - 1] = L; Q[qt++] = k - 1; }
+      if (x < Wd - 1 && lab[k + 1] < 0 && A[(k + 1) * 4 + 3] > 20) { lab[k + 1] = L; Q[qt++] = k + 1; }
+      if (y > 0 && lab[k - Wd] < 0 && A[(k - Wd) * 4 + 3] > 20) { lab[k - Wd] = L; Q[qt++] = k - Wd; }
+      if (y < P.h - 1 && lab[k + Wd] < 0 && A[(k + Wd) * 4 + 3] > 20) { lab[k + Wd] = L; Q[qt++] = k + Wd; } }
+    /* Kontaktlinie anliegender Finger (Stellung k, Für Elise links in 63 % der Bilder): die dunkle Trennlinie (2 Punkte breit) gehört beiden Fingern,
+       sonst bleibt beim Drücken ein Splitter davon stehen */
+    var lab2 = new Int8Array(n).fill(-1);
+    for (y = 0; y < P.h; y++) for (x = 0; x < P.w; x++) { k = y * Wd + x; var L0 = lab[k]; if (L0 < 0) continue;
+      for (var dy = -2; dy <= 2 && lab2[k] < 0; dy++) for (var dx = -2; dx <= 2; dx++) { var yy = y + dy, xx = x + dx; if (yy < 0 || xx < 0 || yy >= P.h || xx >= Wd) continue; var L1 = lab[yy * Wd + xx]; if (L1 >= 0 && L1 !== L0) { lab2[k] = L1; break; } } }
+    var dd, tt;
+    function ax(j) { var T = P.tips[j], vx = T[0] - m[j][0], vy = T[1] - m[j][1], ux = x - m[j][0], uy = y - m[j][1]; tt = (ux * vx + uy * vy) / (vx * vx + vy * vy); var tc = Math.max(0, Math.min(1.2, tt)), ex = ux - vx * tc, ey = uy - vy * tc; dd = Math.sqrt(ex * ex + ey * ey); }   /* liest x, y der Schleife (einmal angelegt, nicht je Punkt) */
+    var W = [], box = [], Cb = new Uint8Array(n), Wr = new Uint8Array(n), Ir = new Int8Array(n).fill(-1);
+    for (i = 0; i < 5; i++) { W[i] = new Uint8Array(n); box[i] = [1e9, 1e9, -1, -1]; }
+    for (y = 0; y < P.h; y++) for (x = 0; x < P.w; x++) {
+      k = y * Wd + x; var im = lab[k], dm = 1e9, sm = 0;
+      if (im < 0) { for (i = 0; i < 5; i++) { ax(i); if (dd < dm) { dm = dd; im = i; sm = tt; } } }
+      else { ax(im); dm = dd; sm = tt; }
+      if (sm <= 0 || dm > WFK.hw[im] + 12) continue;
+      var wf = sstep(0, 0.08, sm), wc = sstep(0.1, 0.16, sm), wr = sstep(0.05, 0.12, sm);
+      if (wf > 0.004) { W[im][k] = Math.round(wf * 255); var B = box[im]; if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
+        var j2 = lab2[k]; if (j2 >= 0 && j2 !== im) { ax(j2); if (tt > 0 && dd <= WFK.hw[j2] + 12) { W[j2][k] = Math.round(sstep(0, 0.08, tt) * 255); B = box[j2]; if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y; } } }
+      Cb[k] = Math.round(wc * 255); if (wr > 0.004) { Wr[k] = Math.round(wr * 255); Ir[k] = im; }
+    }
+    return (WMK[p] = { W: W, C: Cb, Wr: Wr, Ir: Ir, box: box });
+  }
+  function wparts(p, P, img, key, rim) {
+    var K0 = p + ':' + key; if (WPT[K0]) { var ix = WPK.indexOf(K0); if (ix >= 0 && ix < WPK.length - 1) { WPK.splice(ix, 1); WPK.push(K0); } return WPT[K0]; }
+    var MK = wmask(p, P), c = document.createElement('canvas'); c.width = P.w; c.height = P.h; var g = c.getContext('2d'); g.drawImage(img, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h);
+    var id = g.getImageData(0, 0, P.w, P.h), D = id.data, n = P.w * P.h, out = { base: null, f: [] };
+    for (var i = 0; i < 5; i++) { var B = MK.box[i]; if (B[2] < 0) { out.f[i] = null; continue; }
+      var fw = B[2] - B[0] + 1, fh = B[3] - B[1] + 1, fc = document.createElement('canvas'); fc.width = fw; fc.height = fh; var fg = fc.getContext('2d'), fd = fg.createImageData(fw, fh), F = fd.data, Wi = MK.W[i];
+      for (var y = 0; y < fh; y++) for (var x = 0; x < fw; x++) { var k = (y + B[1]) * P.w + x + B[0], w = rim ? (MK.Ir[k] === i ? MK.Wr[k] : 0) : Wi[k]; if (!w) continue; var o = (y * fw + x) * 4; F[o] = D[k * 4]; F[o + 1] = D[k * 4 + 1]; F[o + 2] = D[k * 4 + 2]; F[o + 3] = Math.round(D[k * 4 + 3] * w / 255); }
+      fg.putImageData(fd, 0, 0); out.f[i] = { c: fc, x: B[0], y: B[1] };
+    }
+    for (var q = 0; q < n; q++) { var cq = rim ? MK.Wr[q] : MK.C[q]; if (cq) D[q * 4 + 3] = Math.round(D[q * 4 + 3] * (255 - cq) / 255); }
+    g.putImageData(id, 0, 0); out.base = c;
+    WPK.push(K0); if (WPK.length > 12) { var ev = WPK.shift(); delete WPT[ev]; delete WPS[ev]; }   /* höchstens 12 Sätze (2 Hände x 3 Stellungen x Haut/Saum), zuletzt benutzte bleiben; Themenwechsel ändert die Farbe */
+    return (WPT[K0] = out);
   }
   function wanc(P) { var t = P.tips; return [(t[1][0] + t[2][0] + t[3][0]) / 3, t[2][1]]; }
   /* Stellung wählen: gedrückte Finger (dx vom Handplaner, Bildpunkte der Normalhand) mit Verschiebung und Breite angleichen, Rest = Fehler */
@@ -275,22 +341,52 @@
     var R0 = best.R; st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1);
     var skinC = wskin(o.col, o.tint || 0, o.dk || 1), a = o.a == null ? 1 : o.a;
     function one(p, al) {
-      var P = M.poses[p], an = wanc(P);
-      cx.save(); cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s * (o.sy || 1)); cx.translate(st.dX, 0); cx.rotate(o.rot || 0); cx.scale(st.sx, 1); cx.translate(-an[0], -an[1]);
-      if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
-      cx.globalAlpha = al; cx.drawImage(skinC, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h);
-      if (o.rim > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.rim; cx.drawImage(wtint('rim', o.col), P.x, P.y, P.w, P.h, 0, 0, P.w, P.h); cx.globalCompositeOperation = 'source-over'; }
-      if (al >= 0.5 && cx.getTransform) {   /* Kuppen in CSS-Punkten für andere Ebenen */
-        var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1, scr = [];
-        for (var u = 0; u < 5; u++) { var T = P.tips[u], Q = TM.transformPoint({ x: T[0], y: T[1] }), F = o.f[u] || {}; scr[u] = [Q.x / dpr, Q.y / dpr, F.pr || 0, F.kc]; }
-        o.tipsScr = scr;
+      var P = M.poses[p], an = wanc(P), G = WFA[p], R = [1, 1, 1, 1, 1], mv = false, pr = [0, 0, 0, 0, 0];
+      /* gedrückte Finger: Stauchung je Finger, Nachbarn gehen etwas mit (Daumen für sich) */
+      if (G && o.f && o.fing !== false && WOK) {
+        for (var fi = 0; fi < 5; fi++) pr[fi] = (o.f[fi] && o.f[fi].pr) || 0;
+        for (fi = 0; fi < 5; fi++) { var q = fi ? Math.max(pr[fi], WFK.nb * Math.max(fi > 1 ? pr[fi - 1] : 0, fi < 4 ? pr[fi + 1] : 0)) : pr[0]; R[fi] = 1 - q * (fi ? WFK.f : WFK.th); if (q > WFK.min) mv = true; }
       }
-      cx.restore();
+      cx.save();
+      try {
+        cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s * (o.sy || 1)); cx.translate(st.dX, 0); cx.rotate(o.rot || 0); cx.scale(st.sx, 1); cx.translate(-an[0], -an[1]);
+        if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
+        /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
+        var lay = function (img, key, ga, gco, rim) {
+          cx.globalCompositeOperation = gco; cx.globalAlpha = ga;
+          var PT = mv ? WPT[p + ':' + key] : null;
+          if (!PT) { cx.drawImage(img, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h); return; }
+          /* Handfläche ohne Finger, dann jeder Finger in seinem Rahmen, gestaucht zum Knöchel hin (Haut: Finger liegt über der Handfläche; Saum: wird addiert, genau aufgeteilt) */
+          cx.drawImage(PT.base, 0, 0);
+          for (var i = 0; i < 5; i++) { var FP = PT.f[i]; if (!FP) continue;
+            if (R[i] === 1) { cx.drawImage(FP.c, FP.x, FP.y); continue; }
+            var m = G[i], T = P.tips[i], a0 = Math.atan2(T[1] - m[1], T[0] - m[0]);
+            cx.save(); cx.translate(m[0], m[1]); cx.rotate(a0); cx.scale(R[i], 1); cx.rotate(-a0); cx.translate(-m[0], -m[1]); cx.drawImage(FP.c, FP.x, FP.y); cx.restore(); }
+        };
+        var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1), rmK = 'rim:' + o.col.join(','), rmI = o.rim > 0 ? wtint('rim', o.col) : null;
+        /* Haut und Saum immer als Paar anlegen (sonst Geisterkontur des alten Fingers); neue Teile höchstens alle 120 ms, solange die feste Hand */
+        if (mv && (!WPT[p + ':' + skK] || (rmI && !WPT[p + ':' + rmK]))) { var rn = (window.performance ? performance.now() : Date.now());
+          if (rn - WPB < 120) mv = false;
+          else { WPB = rn; try { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); } catch (e) { WOK = false; mv = false; } } }
+        else if (mv) { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); }   /* nur zum Auffrischen der Reihenfolge im Speicher */
+        lay(skinC, skK, al, 'source-over', false);
+        if (rmI) lay(rmI, rmK, Math.min(1, al * o.rim), 'lighter', true);
+        /* Teile für die aktuelle Farbe schon im Leerlauf anlegen, nicht beim ersten Anschlag */
+        if (!mv && G && WOK && !WPT[p + ':' + skK] && !WPS[p + ':' + skK]) { WPS[p + ':' + skK] = 1; setTimeout(function () { try { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); } catch (e) { WOK = false; } }, 60); }
+        cx.globalCompositeOperation = 'source-over';
+        if (al >= 0.5 && cx.getTransform) {   /* Kuppen in CSS-Punkten für andere Ebenen (gestauchte Finger: Kuppe näher am Knöchel) */
+          var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1, scr = [];
+          for (var u = 0; u < 5; u++) { var T2 = P.tips[u], F = o.f[u] || {}, tx = T2[0], ty = T2[1];
+            if (mv) { var gm = G[u]; tx = gm[0] + (T2[0] - gm[0]) * R[u]; ty = gm[1] + (T2[1] - gm[1]) * R[u]; }
+            var Q = TM.transformPoint({ x: tx, y: ty }); scr[u] = [Q.x / dpr, Q.y / dpr, F.pr || 0, F.kc]; }
+          o.tipsScr = scr;
+        }
+      } finally { cx.restore(); cx.globalCompositeOperation = 'source-over'; }
     }
     if (mix < 1 && st.pp) { one(st.pp, a); one(st.p, a * mix); } else one(st.p, a);
     cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
     o.pose = st.p; o.fitErr = R0.e;
     return true;
   }
-  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, draw: wholeDraw, ready: function () { return WQ.ok; } } };
+  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
 })();
