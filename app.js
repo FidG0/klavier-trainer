@@ -193,7 +193,7 @@ var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
 var NTV = { mhL: 5.5, mh: 3.4, gap: 6, fw: 0.9, fm: 0.82 };   /* 15.12. Noten wie im Vorbild (nt15): Mindesthöhe in Notenbreiten, Abstand zur nächsten Note derselben Taste (pt), Buchstabe höchstens/mindestens so breit */
-var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, nkm: 2, nkx: 18, nkm2: 0.8, nkx2: 24, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
+var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, nkm: 2, nkx: 18, nkm2: 0.5, nkx2: 22, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
 if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
 if (!S.set.hs650) { S.set.handStyle = 'ref'; S.set.hs650 = true; }   /* 6.5.0: Hände wie auf den Referenzbildern sind Standard; die feine gezeichnete Hand und die 3D-Hand bleiben wählbar */   /* 6.4.0: neue Bühne (feste Notennamen, neue Hände) ist jetzt Standard; der Schalter bleibt als Rückfall */   /* 3.6.1: echte Hand wieder als Standard */
@@ -1118,10 +1118,10 @@ function rbot(c, x, y, w, h, r) {
    Im Hochformat mit weit auseinanderliegenden Händen: geteilte Tastatur (links | rechts), damit die Tasten groß bleiben. */
 var SPLIT_IN = 9.1, SPLIT_OUT = 8.4, SPLIT_PAD = 3.6;   /* Trennlinie: erst ab 1,3 Oktaven (9,1 weiße Tasten) ohne Töne zwischen den Händen, viel Luft zur Linie */
 var AV = { s: null, w: null, t: -9, shrink: null, split: false, a: {}, b: {}, off: null };
-function fitSeg(st, lo, hi, minW, maxW, t, padL, padR) {
+function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   var nb = ST3.on;   /* neue Bühne: enger am Geschehen wie auf den Bildern */
   lo -= padL == null ? (nb ? 1.1 : 1.7) : padL; hi += padR == null ? (nb ? 1.1 : 1.7) : padR;   /* Rand: gut eine Taste Luft links und rechts, damit Hand und Finger nicht am Rand kleben */
-  maxW = Math.max(maxW, Math.min(maxW * (padL != null && padL < 1 ? 1.04 : 1.2), hi - lo));   /* lieber etwas kleiner als einen Ton am Rand abschneiden (16.12. Referenz-Bühne mit Händen: Ränder sind schon eingerechnet, höchstens 4 % mehr) */
+  maxW = Math.max(maxW, Math.min(maxW * (tight ? 1.04 : 1.2), hi - lo));   /* lieber etwas kleiner als einen Ton am Rand abschneiden (16.12. Referenz-Bühne mit Händen: Ränder sind schon eingerechnet, höchstens 4 % mehr) */
   var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
   if (st.s == null) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
   else if (lo < st.s || hi > st.s + st.w) {
@@ -1172,8 +1172,8 @@ function autoView(t) {
   var hpad = null, cf = S.set.cfull !== false;
   /* 16.12.: die Hände selbst gehören ins Bild (Kuppen aus dem letzten Bild in Tasten umgerechnet, dazu gut eine halbe Taste für Handrand und Daumenballen).
      Vorher lagen in Für Elise in 168 von 571 Bildern Kuppen neben dem Bild, z. B. wenn der Daumen den höchsten Ton spielt und die Hand weiter nach außen reicht */
-  if (fixW && RSTON && S.set.hpart && !one && cf && RSTG.tips && vis.w > 0 && !vis.split && RSTG.W > 0) {
-    var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk]; if (!A) return; for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT; lo = Math.min(lo, u - 0.7); hi = Math.max(hi, u + 0.7); } });
+  if (fixW && RSTON && S.set.hpart && !one && cf && RSTG.tips && vis.w > 0 && !vis.split && RSTG.W > 0 && AV.s != null && RSTG.tipsT != null && nowS - RSTG.tipsT < 0.15) {   /* nur Kuppen aus dem letzten Bild und nicht nach einem Sprung (Prüfer: sonst umfasst die Kamera alte und neue Stelle) */
+    var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk]; if (!A) return; for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT; lo = Math.min(lo, u - 0.5); hi = Math.max(hi, u + 0.5); } });
   }
   if (fixW && RSTON && S.set.hpart && !one) { lo = Math.max(0, lo - (cf ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cf ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cf) hpad = 0.5; }   /* 16.12.: Handrand steckt schon in nkm, fitSeg legt nur noch eine halbe Taste dazu (vorher 1,1, die Kamera ging dadurch unnötig weit heraus) */
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
@@ -1205,7 +1205,7 @@ function autoView(t) {
   /* Schlussakkord: die Kamera geht langsam heraus, bis das ganze Stück auf die Bühne passt */
   if (ENV.end && t > ENV.end + 0.3 && Nn && Nn.length && S.range) { lo = Math.min(lo, S.range.lo); hi = Math.max(hi, S.range.hi); maxW = Math.max(maxW, Math.min(TW, hi - lo + 2)); }
   var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink };
-  fitSeg(st, lo, hi, minW, maxW, t, hpad, hpad);
+  fitSeg(st, lo, hi, minW, maxW, t, hpad, hpad, hpad != null);
   AV.s = st.s; AV.w = st.w; AV.shrink = st.shrink;
   return czoom(t, lo, hi, fixW, one);
 }
@@ -2635,7 +2635,7 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
   var fx = S.set.fx !== false;
   var PO = { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F }, pok = KTRefH.parts.draw(cx, PO);
   /* 15.12. Kuppen in Bildschirmpunkten für andere Ebenen (Licht-Helfer: Lichtpunkt unter der echten Kuppe statt aus der Taste), window.__kt.RSTG.tips.L/R */
-  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null;
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS;
   return pok;
 }
 /* 15.12. Hand D (Thread „Hände auf Referenzniveau“): ganze Hand aus Marvins Handblatt, KTRefH.whole. Lage und Finger wie bei drawPartHand
@@ -2662,7 +2662,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   var ok = Wh.draw(cx, PO);
-  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose;
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose;
   return ok;
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
