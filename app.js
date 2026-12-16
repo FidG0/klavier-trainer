@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.14';
+var VERSION = '6.6.15';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1357,7 +1357,7 @@ function frame(dt) {
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail;
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
   var keyH = RST ? clamp(kwK * RSTV.kh, 52, H * RSTV.kc) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
-  if (RST) { var hzD = handsOn && S.set.hpart === 'D' && RSTV.hzm; hz = clamp(keyH * (hzD ? RSTV.hz : 0.8), 30, H * (hzD ? RSTV.hzm : 0.2)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
+  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; hz = clamp(keyH * (hzD ? RSTV.hz : 0.8), 30, H * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, H * 0.55 - keyH)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST; RSTG.H = H;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */ RSTG.PSX = PSX;
@@ -2636,7 +2636,7 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
   var fx = S.set.fx !== false;
   var PO = { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F }, pok = KTRefH.parts.draw(cx, PO);
   /* 15.12. Kuppen in Bildschirmpunkten für andere Ebenen (Licht-Helfer: Lichtpunkt unter der echten Kuppe statt aus der Taste), window.__kt.RSTG.tips.L/R */
-  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS];
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.tipsS = T(); if (RSTG.ext) RSTG.ext[hk] = null; (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS];
   return pok;
 }
 /* 15.12. Hand D (Thread „Hände auf Referenzniveau“): ganze Hand aus Marvins Handblatt, KTRefH.whole. Lage und Finger wie bei drawPartHand
@@ -2646,8 +2646,8 @@ var RSTW = { hw: 4.0, ty: 0.28, sy: 0.88, tint: 0.72, tintT: { glut: 0.72, krist
 /* 16.12. Thread „Hände, Finger und Effekte auf Referenz“ (Marvin: „höre nicht auf bis du das ziel erreicht hast“), gemessen neben Referenz 3, 5, 7:
    fl Finger 1,15 mal so lang wie im Handblatt (Prüfer: kurz wie ein Handschuh), sm Hautmodell 2 (farbiges Licht multipliziert, mehr Kontrast, nicht milchig),
    gf Schein folgt den Fingern, slv Ärmel schräg nach außen unten (Referenz: Ärmel aus den Ecken), Mondnacht: Haut bleibt warm, Blau nur in Saum und Schein */
-var RSTW2 = { ext: true, fl: 1.25, sm: 2, gf: true, slv: true, slx: 0.85, hw: 5.0, ty: 0.2, tilt: -0.2, hz: 2.0, hzm: 0.45, lum: { mondnacht: 1 }, tintT: { glut: 0.42, kristall: 0.3, mondnacht: 0.22 }, tintC: { kristall: 0.14, mondnacht: 0.1 } };   /* Blindprüfer 16.12.: Hand 6 statt 4 bis 5,5 Tasten breit, Kristall nimmt das Blau zu wenig an, Mondnacht links zu satt orange */
-if (S.set.hd2 !== false) { ['ext', 'fl', 'sm', 'gf', 'slv', 'slx', 'tilt', 'lum', 'tintT', 'tintC'].forEach(function (k) { RSTW[k] = RSTW2[k]; }); }
+var RSTW2 = { fit2: true, ext: true, fl: 1.25, sm: 2, gf: true, slv: true, slx: 0.85, hw: 5.0, ty: 0.2, tilt: -0.2, hz: 2.0, hzm: 0.45, lum: { mondnacht: 1 }, tintT: { glut: 0.42, kristall: 0.3, mondnacht: 0.22 }, tintC: { kristall: 0.14, mondnacht: 0.1 } };   /* Blindprüfer 16.12.: Hand 6 statt 4 bis 5,5 Tasten breit, Kristall nimmt das Blau zu wenig an, Mondnacht links zu satt orange */
+if (S.set.hd2 !== false) { ['fit2', 'ext', 'fl', 'sm', 'gf', 'slv', 'slx', 'tilt', 'lum', 'tintT', 'tintC'].forEach(function (k) { RSTW[k] = RSTW2[k]; }); }
 /* 16.12. (Marvin 13:11: „generell sieht die Klaviatur ganz komisch aus, so dünn und lang“). Gemessen an Referenz Thema 3 (gleicher Ausschnitt, 768 breit):
    Tasten laufen fast parallel (vorn höchstens 3 % breiter, hier waren es 38 %), sichtbare Länge mit Vorderkante 4,6 Tastenbreiten (hier 5,25).
    kb16: ps 0,38 → 0,08 und kh 4,5 → 3,9; Hände bleiben gleich groß und gleich weit auf den Tasten (hw und ty gleichen die schmalere Vorderseite und die
@@ -2663,13 +2663,13 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i], lx = m[0] + Math.sin(f.th) * f.ln, ly = m[1] + Math.cos(f.th) * f.ln; tx[i] = lx * ca + ly * sa; if (i >= 1 && i <= 3) mx += tx[i] / 3; prm = Math.max(prm, clamp(f.pr, 0, 1)); }
   var ty = RSTG.kt + RSTG.kh * (RSTW.ty + RSTW.sink * prm), x0 = RSTG.X(h.X, hk) + sd * mx * kw;
   var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * d);
-  var kws = kw * (1 + RSTV.ps * d), sc = RSTW.hw * kws / 255, kpx = kws / sc, rgb = col.rgb || col, F = [];
+  var kws = kw * (1 + RSTV.ps * d), sc = RSTW.hw * kws / 255, kpx = kws / sc, rgb = (RSTW.fit2 && THM.to && THM.cur !== THM.to && THM.to[hk]) || col.rgb || col, F = [];   /* Gegenprüfung 16.12.: beim Themenwechsel gleich die Zielfarbe, sonst ein neues Sammelbild je Mischfarbe */
   for (var j = 0; j < 5; j++) F[j] = { dx: (tx[j] - mx) * kpx, pr: clamp(h.fg[j].pr, 0, 1), kc: rgb };
   var fx = S.set.fx !== false, dt = h.wdT == null ? 0 : clamp(nowS - h.wdT, 0, 0.1); h.wdT = nowS;
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false,
-    fl: RSTW.fl || 1, sm: RSTW.sm || 1, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
+    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   var ok = Wh.draw(cx, PO);
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS]; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose; (RSTG.ext || (RSTG.ext = {}))[hk] = RSTW.ext ? PO.extScr || null : null;
   return ok;
