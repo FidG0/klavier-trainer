@@ -2,6 +2,8 @@
 const { spawn } = require('child_process'); const fs = require('fs'); const path = require('path'); const os = require('os');
 const [URL, OUT, theme, setj] = process.argv.slice(2);
 const SZ = JSON.parse(fs.readFileSync(path.join(__dirname, 'szenen.json'), 'utf8'));
+const ONLY = process.env.KT_ONLY ? process.env.KT_ONLY.split(',') : null;   // 16.12.: nur diese Szenen (schnelle Runden), _bewegung für die Bewegungsbilder
+const KEV = process.env.KT_EVAL || '';   // 16.12.: JS nach dem Laden, z. B. Werte in __kt.RSTW setzen
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const port = 9300 + Math.floor(Math.random() * 500);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -25,6 +27,7 @@ try{localStorage.setItem('kt:onb','1');localStorage.setItem('kt:fxlvl','hoch');}
   await cmd('Emulation.setDeviceMetricsOverride', { width: 384, height: 782, deviceScaleFactor: 2, mobile: true });
   await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await cmd('Page.addScriptToEvaluateOnNewDocument', { source: INIT });
+  if (KEV) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__KEV=' + JSON.stringify(KEV) + ';' });
   await cmd('Page.navigate', { url: URL });
   for (let i = 0; i < 150; i++) { await sleep(200); const g = await ev(() => !document.getElementById('splash') && !!window.__kt).catch(() => false); if (g) break; }
   await sleep(800);
@@ -35,6 +38,7 @@ try{localStorage.setItem('kt:onb','1');localStorage.setItem('kt:fxlvl','hoch');}
     K.setNotes(rows.map(r => ({ s: r[0], e: r[1], p: r[2], a: 0.8, h: r[3], f: 0, hx: false })));
     K.set3d(1); K.setTheme(theme);
     Object.assign(K.S.set, { ghostH: false }, setj ? JSON.parse(setj) : {});
+    if (window.__KEV) eval(window.__KEV);
     const ts = document.getElementById('toast'); if (ts) ts.style.visibility = 'hidden';
     document.getElementById('empty').style.display = 'none'; document.body.classList.remove('home-on');
     const v = K.S.set.hpart; if (v && window.KTRefH && KTRefH.parts) KTRefH.parts.start(v); if (window.KTRefH) KTRefH.start(); K.dirty();
@@ -43,12 +47,13 @@ try{localStorage.setItem('kt:onb','1');localStorage.setItem('kt:fxlvl','hoch');}
   const stepTo = (t0) => ev((t0) => { const K = window.__kt; K.S.demo = true; Math.__seed(7); try { KTStage3D.clear(); } catch (e) {} for (let k = 0; k < 52; k++) K.stepAt(t0 - 4 + k / 15, 1 / 15); for (let k = 0; k <= 15; k++) K.stepAt(t0 - 0.5 + k / 30, 1 / 30); K.S.demo = false; }, t0);
   let first = true;
   for (const [name, sc] of Object.entries(SZ)) {
-    if (name.startsWith('_')) continue;
+    if (name.startsWith('_') || (ONLY && !ONLY.includes(name))) continue;
     await setNotes(sc.notes || await songRows(sc.song));
     if (first) { await sleep(2500); await ev(() => window.__freeze(60000)); await sleep(300); first = false; }
     await stepTo(sc.t); await sleep(250);
     await shot(`${OUT}/${name}.png`);
   }
+  if (ONLY && !ONLY.includes('_bewegung')) { console.log(OUT, 'fehler:', JSON.stringify(errs.slice(0, 3))); ws.close(); ch.kill(); await sleep(300); process.exit(0); }
   const bw = SZ._bewegung; await setNotes(await songRows(bw.song));
   await ev((t0) => { const K = window.__kt; K.S.demo = true; Math.__seed(7); try { KTStage3D.clear(); } catch (e) {} for (let k = 0; k < 60; k++) K.stepAt(t0 - 2 + k / 30, 1 / 30); }, bw.ts[0]);
   let t = bw.ts[0];
