@@ -1172,7 +1172,7 @@ function autoView(t) {
   var hpad = null, cf = S.set.cfull !== false;
   /* 16.12.: die Hände selbst gehören ins Bild (Kuppen aus dem letzten Bild in Tasten umgerechnet, dazu gut eine halbe Taste für Handrand und Daumenballen).
      Vorher lagen in Für Elise in 168 von 571 Bildern Kuppen neben dem Bild, z. B. wenn der Daumen den höchsten Ton spielt und die Hand weiter nach außen reicht */
-  if (fixW && RSTON && S.set.hpart && !one && cf && RSTG.tips && vis.w > 0 && !vis.split && RSTG.W > 0 && AV.s != null && RSTG.tipsT != null && nowS - RSTG.tipsT < 0.15) {   /* nur Kuppen aus dem letzten Bild und nicht nach einem Sprung (Prüfer: sonst umfasst die Kamera alte und neue Stelle) */
+  if (fixW && RSTON && S.set.hpart && !one && cf && RSTG.tips && vis.w > 0 && !vis.split && RSTG.W > 0 && AV.s != null && RSTG.tipsT != null && nowS - RSTG.tipsT < 0.15 && Math.abs(t - RSTG.tipsS) < 0.2) {   /* nur Kuppen aus dem letzten Bild und nicht nach einem Sprung (Prüfer: sonst umfasst die Kamera alte und neue Stelle) */
     var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk]; if (!A) return; for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT; lo = Math.min(lo, u - 0.5); hi = Math.max(hi, u + 0.5); } });
   }
   if (fixW && RSTON && S.set.hpart && !one) { lo = Math.max(0, lo - (cf ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cf ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cf) hpad = 0.5; }   /* 16.12.: Handrand steckt schon in nkm, fitSeg legt nur noch eine halbe Taste dazu (vorher 1,1, die Kamera ging dadurch unnötig weit heraus) */
@@ -2635,7 +2635,7 @@ function drawPartHand(h, hk, sd, col, kw, alpha) {
   var fx = S.set.fx !== false;
   var PO = { v: v, x: xs, y: ty, s: sc, mir: sd < 0, col: rgb, a: RSTP.op ? 1 : 0.85 + 0.15 * alpha, arm: RSTP.arm ? (RSTG.H || 2000) / sc : 0, rim: fx ? RSTP.rim : 0, glow: fx ? RSTV.gl : 0, tipl: fx ? RSTP.tipl : 0, tint: RSTP.tint, rot: RSTP.tilt - clamp((h.a || 0) * RSTP.rot, -0.3, 0.3), arma: RSTP.arma, flim: RSTP.flim, f: F }, pok = KTRefH.parts.draw(cx, PO);
   /* 15.12. Kuppen in Bildschirmpunkten für andere Ebenen (Licht-Helfer: Lichtpunkt unter der echten Kuppe statt aus der Taste), window.__kt.RSTG.tips.L/R */
-  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS;
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.tipsS = T();
   return pok;
 }
 /* 15.12. Hand D (Thread „Hände auf Referenzniveau“): ganze Hand aus Marvins Handblatt, KTRefH.whole. Lage und Finger wie bei drawPartHand
@@ -2662,7 +2662,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   var ok = Wh.draw(cx, PO);
-  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose;
+  (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.tipsS = T(); RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose;
   return ok;
 }
 function drawRefHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha, pose) {
