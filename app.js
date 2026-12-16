@@ -2646,7 +2646,7 @@ var RSTW = { hw: 4.0, ty: 0.28, sy: 0.88, tint: 0.72, tintT: { glut: 0.72, krist
 /* 16.12. Thread „Hände, Finger und Effekte auf Referenz“ (Marvin: „höre nicht auf bis du das ziel erreicht hast“), gemessen neben Referenz 3, 5, 7:
    fl Finger 1,15 mal so lang wie im Handblatt (Prüfer: kurz wie ein Handschuh), sm Hautmodell 2 (farbiges Licht multipliziert, mehr Kontrast, nicht milchig),
    gf Schein folgt den Fingern, slv Ärmel schräg nach außen unten (Referenz: Ärmel aus den Ecken), Mondnacht: Haut bleibt warm, Blau nur in Saum und Schein */
-var RSTW2 = { ext: true, fl: 1.25, sm: 2, gf: true, slv: true, slx: 0.85, hw: 5.4, ty: 0.2, tilt: -0.2, hz: 2.0, hzm: 0.45, lum: { mondnacht: 1 }, tintT: { glut: 0.42, kristall: 0.1, mondnacht: 0.35 }, tintC: { kristall: 0.06, mondnacht: 0.1 } };
+var RSTW2 = { ext: true, fl: 1.25, sm: 2, gf: true, slv: true, slx: 0.85, hw: 5.0, ty: 0.2, tilt: -0.2, hz: 2.0, hzm: 0.45, lum: { mondnacht: 1 }, tintT: { glut: 0.42, kristall: 0.3, mondnacht: 0.22 }, tintC: { kristall: 0.14, mondnacht: 0.1 } };   /* Blindprüfer 16.12.: Hand 6 statt 4 bis 5,5 Tasten breit, Kristall nimmt das Blau zu wenig an, Mondnacht links zu satt orange */
 if (S.set.hd2 !== false) { ['ext', 'fl', 'sm', 'gf', 'slv', 'slx', 'tilt', 'lum', 'tintT', 'tintC'].forEach(function (k) { RSTW[k] = RSTW2[k]; }); }
 /* 16.12. (Marvin 13:11: „generell sieht die Klaviatur ganz komisch aus, so dünn und lang“). Gemessen an Referenz Thema 3 (gleicher Ausschnitt, 768 breit):
    Tasten laufen fast parallel (vorn höchstens 3 % breiter, hier waren es 38 %), sichtbare Länge mit Vorderkante 4,6 Tastenbreiten (hier 5,25).

@@ -247,7 +247,7 @@
         for (var j = 0; j < d.length; j += 4) { if (!d[j + 3]) continue;
           var y2 = Math.floor(j / 4 / Wd) / Hd, v2 = dk * (1 - 0.55 * Math.max(0, Math.min(1, (y2 - 0.25) / 0.6))), L2 = (d[j] * 0.3 + d[j + 1] * 0.55 + d[j + 2] * 0.15) / 255,
             hi = Math.max(0, Math.min(1, (L2 - 0.55) / 0.3)); hi = hi * hi * k * 0.5;
-          for (var ch = 0; ch < 3; ch++) { var sv = Math.max(0, Math.min(1, 0.62 + (d[j + ch] / 255 - 0.62) * 1.35)), lt = sv * ((1 - k) + k * c2[ch]); lt += hi * (hc[ch] - lt); d[j + ch] = Math.max(0, Math.min(255, lt * v2 * 255)); } }
+          for (var ch = 0; ch < 3; ch++) { var sv = Math.max(0, Math.min(1, 0.62 + (d[j + ch] / 255 - 0.62) * 1.15)), lt = sv * ((1 - k) + k * c2[ch]); lt += hi * (hc[ch] - lt); d[j + ch] = Math.max(0, Math.min(255, lt * v2 * 255)); } }
         g.putImageData(id, 0, 0); if (fd) wfade(c, fd); WQ.tint[key] = c; return c;
       }
       for (var i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue;
@@ -364,6 +364,11 @@
       C.save(); C.translate(m[0], m[1]); C.rotate(a0); C.scale(R[i], 1); C.rotate(-a0); C.translate(-m[0], -m[1]); C.drawImage(FP.c, FP.x, FP.y); C.restore(); }
   }
   var WGM = 40, WGC = {};
+  function wwhite(gc) {
+    var c = gc.__w || (gc.__w = document.createElement('canvas')); if (c.width !== gc.width) { c.width = gc.width; c.height = gc.height; }
+    var g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.drawImage(gc, 0, 0);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(255,248,240)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; return c;
+  }
   function wglow(PT, P, G, R, col) {
     var k = P.w + 'x' + P.h, c = WGC[k];
     if (!c) { c = WGC[k] = document.createElement('canvas'); c.width = Math.ceil((P.w + 2 * WGM) / 8); c.height = Math.ceil((P.h + 2 * WGM) / 8); }
@@ -450,7 +455,9 @@
           else { WPB = rn; try { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); } catch (e) { WOK = false; mv = false; } } }
         else if (mv) { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); }   /* nur zum Auffrischen der Reihenfolge im Speicher */
         lay(skinC, skK, al * (o.lum ? 1 - 0.12 * o.lum : 1), 'source-over', false);
-        if (o.lum && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * 0.32 * o.lum; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8); cx.globalCompositeOperation = 'source-over'; }
+        if (o.lum && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * 0.32 * o.lum; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8);
+          /* Blindprüfer 16.12.: Mondnacht innen weiß durchleuchtet, nicht nur in der Notenfarbe */
+          var wc = wwhite(gc); cx.globalAlpha = al * 0.2 * o.lum; cx.drawImage(wc, -WGM, -WGM, wc.width * 8, wc.height * 8); cx.globalCompositeOperation = 'source-over'; }
         if (rmI) lay(rmI, rmK, Math.min(1, al * o.rim), 'lighter', true);
         if (o.lum) wwisps(cx, P, o, al);
         /* Teile für die aktuelle Farbe schon im Leerlauf anlegen, nicht beim ersten Anschlag */
