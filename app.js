@@ -4248,16 +4248,34 @@ $('bsp').onclick = openBeispiel;
 function bspWatch() {
   clearInterval(BSP.poll); var n = 0;
   BSP.poll = setInterval(function () {
-    if (++n > 240 || !bspOn() || bspSeen('tipps')) { clearInterval(BSP.poll); return; }
+    if (!bspOn() || bspSeen('tipps')) { clearInterval(BSP.poll); return; }
+    if (!bspFrei()) return;   /* 17.12. Paket U: solange ein Blatt offen ist, warten (zählt nicht gegen die Frist) */
+    if (++n > 240) { clearInterval(BSP.poll); return; }
     if (S.notes.length && v.readyState >= 1 && $('busy').style.display !== 'flex' && !document.body.classList.contains('home-on')) {
       clearInterval(BSP.poll); setTimeout(function () { if (bspOn() && v.paused) bspTip1(); }, 450);
     }
   }, 250);
 }
 function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) BSP.last = null; }
+/* 17.12. Paket U (Niveau-Tafel: Hinweis „Drück auf Play“ lag über den Einstellungen, wenn man sie öffnete, während das Beispiel lud):
+   Hinweise erscheinen nur, wenn kein Blatt und kein Fenster offen ist. Öffnet sich eins, verschwindet der Hinweis und kommt zurück, sobald es zu ist. */
+function bspFrei() {
+  var ids = ['sheet', 'psheet', 'wsheet', 'xsheet'];
+  for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && getComputedStyle(e).display !== 'none') return false; }
+  return !document.querySelector('.bsheet:not([hidden]),#cdlg:not([hidden]),.smenu,.micdeny,#bspend');
+}
+function bspBlatt() {
+  if ($('bsptip') && !bspFrei()) { BSP.pend = BSP.last; bspClose(); return; }
+  if (!$('bsptip') && BSP.pend && bspFrei() && bspOn() && !bspSeen('tipps')) { var a = BSP.pend; BSP.pend = null; bspTip.apply(null, a); }
+}
+if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg'].forEach(function (id) {
+  var e = $(id); if (e) new MutationObserver(function () { setTimeout(bspBlatt, 0); }).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
+});
 function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
 function bspTip(n, sel, above, h, p, btn, go) {
   bspClose();
+  if (!bspFrei()) { BSP.pend = Array.prototype.slice.call(arguments); return; }   /* 17.12. Paket U: erst zeigen, wenn das Blatt zu ist */
+  BSP.pend = null;
   var el = document.querySelector(sel); if (!el || !el.offsetParent) { go(); return; }
   BSP.last = arguments;
   var r = el.getBoundingClientRect(), P0 = 6, dots = '';
