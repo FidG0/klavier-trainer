@@ -214,13 +214,28 @@
      Die Stellung folgt der Griffweite (weit: abgespreizter Daumen), die Hand rutscht so, dass die gedrückten Kuppen auf ihren Tasten liegen,
      dazu höchstens 8 % Breite. Wechsel der Stellung mit kurzer Überblendung. */
   var WQ = { ok: false, tint: {} };
+  /* 17.12. Paket H: gleiches Werkzeug, anderes Handblatt (heute Hand I = ref/haende-i aus Figma, geschnitten mit tests/referenz-buehne/ganz_b.py).
+     Das Blatt bringt seine Grundknöchel je Stellung mit (json 'knuck'), sonst gelten die gemessenen Werte von Hand D. wbase() wechselt das Blatt
+     und leert alle Zwischenspeicher, damit keine Teile des alten Blatts übrig bleiben. */
+  var WFA0 = null;
+  function wbase(b) {
+    b = b || 'ref/haende-d'; if (WQ.base === b) return; var was = WQ.base; WQ.base = b; if (!was && !WQ.loading) return;
+    WQ.ok = false; WQ.loading = false; WQ.fail = false; WQ.meta = WQ.img = WQ.rim = WQ.glow = null; WQ.tint = {}; WTK.length = 0;
+    var k; for (k in WMK) delete WMK[k]; for (k in WPT) delete WPT[k]; for (k in WPS) delete WPS[k]; for (k in WLS) delete WLS[k]; for (k in WGC) delete WGC[k]; WPK.length = 0; WQU.length = 0; WOK = true;
+  }
+  function wknuck(M) {
+    if (!WFA0) { WFA0 = {}; for (var q in WFA) WFA0[q] = WFA[q]; }
+    for (var q2 in WFA) delete WFA[q2];
+    var has = false; for (var p in M.poses) if (M.poses[p].knuck) { WFA[p] = M.poses[p].knuck; has = true; }
+    if (!has) for (var q3 in WFA0) WFA[q3] = WFA0[q3];
+  }
   function wstart() {
-    if (WQ.loading) return WQ; WQ.loading = true; var b = 'ref/haende-d';
+    if (WQ.loading) return WQ; WQ.loading = true; var b = WQ.base || (WQ.base = 'ref/haende-d'), mine = b;
     Promise.all([fetch(b + '.json').then(function (r) { return r.json(); }), load(b + '.webp'), load(b + '-rand.webp'), load(b + '-schein.webp')])
-      .then(function (a) { WQ.meta = a[0]; WQ.img = a[1]; WQ.rim = a[2]; WQ.glow = a[3]; WQ.ok = true;
+      .then(function (a) { if (WQ.base !== mine) return; wknuck(a[0]); WQ.meta = a[0]; WQ.img = a[1]; WQ.rim = a[2]; WQ.glow = a[3]; WQ.ok = true;
         /* Fingergewichte schon im Leerlauf rechnen, nicht beim ersten Anschlag (kostet einige zehn Millisekunden) */
         ['n', 'e', 'k'].forEach(function (p, i) { setTimeout(function () { try { if (WQ.meta.poses[p]) wmask(p, WQ.meta.poses[p]); } catch (e) { WOK = false; } }, 400 + i * 150); }); })
-      .catch(function () { WQ.fail = true; });
+      .catch(function () { if (WQ.base !== mine) return; if (mine !== 'ref/haende-d') { WQ.fb = mine; wbase('ref/haende-d'); wstart(); } else WQ.fail = true; });   /* Prüfer 17.12.: fehlt ein anderes Blatt (offline, nicht im Speicher), zurück auf Hand D; Q.fb sagt der App, dass sie die Werte von D nehmen soll */
     return WQ;
   }
   /* Haut im Bühnenlicht: Helligkeit bleibt, die Farbe wandert zur Handfarbe (Referenz Thema 3: linke Hand orange, rechte rot), dazu etwas dunkler */
@@ -355,16 +370,25 @@
   }
   function wanc(P, t) { t = t || P.tips; return [(t[1][0] + t[2][0] + t[3][0]) / 3, t[2][1]]; }
   /* 16.12. Stauchung je Finger (gedrückt) mal Grundlänge fl (Finger länger als im Handblatt, Prüfer: „wie ein Handschuh“), Kuppen danach */
+  /* Prüfer 17.12.: Spreizung je Finger (o.fan, Bogenmaß um den Grundknöchel) überall gleich: Wahl, Anker, Zeichnen und Kuppen bekommen dieselben Winkel.
+     Gedrückte Finger werden nicht gedreht (Winkel mal 1 - Druck), die enge Stellung bleibt ohne Spreizung, ohne fit2 gibt es keine. ruhe: ohne Druck (für den Anker). */
+  function wfn(p, o, ruhe) {
+    if (!o.fan || !o.fit2 || p === 'e') return null;
+    var FS = o.fs || o.f, a = [];
+    for (var i = 0; i < 5; i++) a[i] = (o.fan[i] || 0) * (ruhe ? 1 : 1 - Math.max(0, Math.min(1, (FS && FS[i] && FS[i].pr) || 0)));
+    return a;
+  }
   function wR(p, o) {
     var G = WFA[p], fl = o.fl || 1, R = [fl, fl, fl, fl, fl], pr = [0, 0, 0, 0, 0], mv = fl !== 1;
     if (!G || !WOK) return { R: [1, 1, 1, 1, 1], mv: false };
     if (o.f && o.fing !== false) {
       var FS = o.fs || o.f; for (var fi = 0; fi < 5; fi++) pr[fi] = (FS[fi] && FS[fi].pr) || 0;
-      for (fi = 0; fi < 5; fi++) { var q = fi ? Math.max(pr[fi], WFK.nb * Math.max(fi > 1 ? pr[fi - 1] : 0, fi < 4 ? pr[fi + 1] : 0)) : pr[0]; R[fi] = fl * (1 - q * (fi ? WFK.f : WFK.th)); if (q > WFK.min) mv = true; }
+      for (fi = 0; fi < 5; fi++) { var q = fi ? Math.max(pr[fi], WFK.nb * Math.max(fi > 1 ? pr[fi - 1] : 0, fi < 4 ? pr[fi + 1] : 0)) : pr[0], u = o.lift ? ((FS[fi] && FS[fi].up) || 0) * (1 - pr[fi]) : 0; R[fi] = fl * (1 - q * (fi ? WFK.f : WFK.th) + (u ? o.lift * u : 0)); if (q > WFK.min || u > WFK.min) mv = true; }   /* 17.12. Paket H: lift = Anflug, der Finger hebt sich vor dem Ton (von schräg hinten länger), dann Anschlag */
     }
     return { R: R, mv: mv };
   }
-  function wtips(p, P, R) { var G = WFA[p]; if (!G) return P.tips; return P.tips.map(function (T, i) { return [G[i][0] + (T[0] - G[i][0]) * R[i], G[i][1] + (T[1] - G[i][1]) * R[i]]; }); }
+  function wtips(p, P, R, fn) { var G = WFA[p]; if (!G) return P.tips; return P.tips.map(function (T, i) { var vx = (T[0] - G[i][0]) * R[i], vy = (T[1] - G[i][1]) * R[i], a = fn ? fn[i] || 0 : 0; if (a) { var c = Math.cos(a), s = Math.sin(a), q = vx * c - vy * s; vy = vx * s + vy * c; vx = q; } return [G[i][0] + vx, G[i][1] + vy]; }); }
+  /* 17.12. Paket H (Prüfer: Finger kaum getrennt; Referenz Thema 3, 5, 7: Finger gespreizt mit Lücken): fn = Drehung je Finger um seinen Grundknöchel (Bogenmaß, im Bild der Hand), nur wenn gesetzt (Hand H), sonst wie bisher */
   /* Stellung wählen: gedrückte Finger (dx vom Handplaner, Bildpunkte der Normalhand) mit Verschiebung und Breite angleichen, Rest = Fehler.
      16.12.: mit Drehung (die Hand liegt schräg, Kuppen von Daumen und kleinem Finger wandern sonst neben die Taste) und den wirksamen Kuppen */
   function wfit(P, f, an, tp, rot, sA, sB) {
@@ -381,12 +405,12 @@
     return { sx: sx, dX: dX, e: n ? Math.sqrt(e / n) : 0, n: n };
   }
   /* Handfläche ohne Finger, dann jeder Finger in seinem Rahmen, entlang seiner Achse vom Knöchel aus gestaucht oder gestreckt */
-  function wpdraw(C, PT, P, G, R) {
+  function wpdraw(C, PT, P, G, R, fn) {
     C.drawImage(PT.base, 0, 0);
     for (var i = 0; i < 5; i++) { var FP = PT.f[i]; if (!FP) continue;
-      if (R[i] === 1) { C.drawImage(FP.c, FP.x, FP.y); continue; }
+      var fa = fn ? fn[i] || 0 : 0; if (R[i] === 1 && !fa) { C.drawImage(FP.c, FP.x, FP.y); continue; }
       var m = G[i], T = P.tips[i], a0 = Math.atan2(T[1] - m[1], T[0] - m[0]);
-      C.save(); C.translate(m[0], m[1]); C.rotate(a0); C.scale(R[i], 1); C.rotate(-a0); C.translate(-m[0], -m[1]); C.drawImage(FP.c, FP.x, FP.y); C.restore(); }
+      C.save(); C.translate(m[0], m[1]); if (fa) C.rotate(fa); C.rotate(a0); C.scale(R[i], 1); C.rotate(-a0); C.translate(-m[0], -m[1]); C.drawImage(FP.c, FP.x, FP.y); C.restore(); }
   }
   var WGM = 40, WGC = {};
   function wwhite(gc) {
@@ -394,11 +418,11 @@
     var g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.drawImage(gc, 0, 0);
     g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(255,248,240)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; return c;
   }
-  function wglow(PT, P, G, R, col) {
+  function wglow(PT, P, G, R, col, fn) {
     var k = P.w + 'x' + P.h, c = WGC[k];
     if (!c) { c = WGC[k] = document.createElement('canvas'); c.width = Math.ceil((P.w + 2 * WGM) / 8); c.height = Math.ceil((P.h + 2 * WGM) / 8); }
     var g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
-    g.setTransform(1 / 8, 0, 0, 1 / 8, WGM / 8, WGM / 8); wpdraw(g, PT, P, G, R);
+    g.setTransform(1 / 8, 0, 0, 1 / 8, WGM / 8, WGM / 8); wpdraw(g, PT, P, G, R, fn);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(' + col.join(',') + ')'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
     return c;
   }
@@ -443,12 +467,12 @@
     var M = q.meta, st = o.st || (o.st = {}), now = o.t || 0, best = null, bp = null, gl = !!o.gl;
     /* GL17: Druck je Finger weich (Stauchung und Stellungswahl folgen ihm), statt in 50 ms von 0 auf 1 */
     if (gl && o.f) { var pq = st.pq || (st.pq = [{}, {}, {}, {}, {}]), f2 = [];
-      for (var fi = 0; fi < 5; fi++) { var F0 = o.f[fi]; if (!F0) { f2[fi] = F0; continue; } var pt = F0.pr || 0, pv = wspr(pq[fi], 'p', pt, pt > (pq[fi].p || 0) ? GL17.wPrD : GL17.wPrU, o.dt); f2[fi] = { dx: F0.dx, pr: Math.max(0, Math.min(1, pv)), kc: F0.kc }; }
+      for (var fi = 0; fi < 5; fi++) { var F0 = o.f[fi]; if (!F0) { f2[fi] = F0; continue; } var pt = F0.pr || 0, pv = wspr(pq[fi], 'p', pt, pt > (pq[fi].p || 0) ? (o.prD || GL17.wPrD) : GL17.wPrU, o.dt), ut = o.lift ? F0.up || 0 : 0, uv = o.lift ? wspr(pq[fi], 'u', ut, ut > (pq[fi].u || 0) ? 14 : 90, o.dt) : 0; f2[fi] = { dx: F0.dx, pr: Math.max(0, Math.min(1, pv)), kc: F0.kc, up: Math.max(0, Math.min(1, uv)) }; }
       o.fs = f2; }   /* Prüfer 17.12.: nur das Zeichnen (Stauchung) bekommt den geglätteten Druck, Wahl und Lage den echten */
     var sA = gl ? GL17.sxA : 0, sB = gl ? GL17.sxB : 0, cur = null;
     var fl0 = { fl: o.fl || 1 };
     for (var k = 0; k < M.order.length; k++) {
-      var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R)), tq, o.fit2 ? o.rot : 0, sA, sB);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
+      var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R, wfn(p, o)) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R, wfn(p, o, true))), tq, o.fit2 ? o.rot : 0, sA, sB);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
       var cost = R.e + Math.abs(R.dX) * 0.08 + (p === 'n' ? 0 : p === 'w' ? 999 : 4) + Math.abs(R.sx - 1) * 60;   /* 15.12. weite Stellung (Daumen und kleiner Finger gespreizt) praktisch aus: Prüfer nannten in allen Runden den Fächer im Präludium als größte Abweichung; dafür darf die Normalhand bis 1,14 breiter werden */
       if (p === st.p) { cost -= gl ? GL17.keep : 8; cur = { c: cost, R: R }; }   /* nicht hin und her springen */
       if (!best || cost < best.c) { best = { c: cost, R: R }; bp = p; }
@@ -478,7 +502,7 @@
       else if (mv) { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); }   /* nur zum Auffrischen der Reihenfolge im Speicher */
       /* Gegenprüfung 16.12.: Anker aus der Hand, die wirklich gezeichnet wird (ohne Teile das ungestreckte Handbild), sonst springt die Hand beim Start */
       if (!mv) R = [1, 1, 1, 1, 1];
-      var an = mv ? wanc(P, wtips(p, P, wR(p, fl0).R)) : wanc(P);
+      var fn = mv ? wfn(p, o) : null, an = mv ? wanc(P, wtips(p, P, wR(p, fl0).R, wfn(p, o, true))) : wanc(P);
       cx.save();
       try {
         cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s * (o.sy || 1)); cx.translate(st.dX, 0); cx.rotate(o.rot || 0); cx.scale(st.sx, 1); cx.translate(-an[0], -an[1]);
@@ -486,7 +510,7 @@
         /* 16.12. Schein folgt den Fingern (Marvin/Koordinator: Schein bewegt sich nicht mit): aus der gerade gezeichneten Hand in einer kleinen Fläche
            (ein Achtel), Farbe der Note, groß gezogen weich wie vorher das feste Scheinbild. Solange die Teile fehlen, das feste Bild */
         var PTg = (o.gf && mv) ? (WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] || (alt && alt.s)) : null;
-        var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8); cx.globalAlpha = al * o.glow * 0.35; cx.drawImage(gc, -WGM - 24, -WGM - 24, gc.width * 8 + 48, gc.height * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
+        var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col, fn); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8); cx.globalAlpha = al * o.glow * 0.35; cx.drawImage(gc, -WGM - 24, -WGM - 24, gc.width * 8 + 48, gc.height * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
         else if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col, fd), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
         /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
         var lay = function (img, key, ga, gco, rim) {
@@ -494,7 +518,7 @@
           var PT = mv ? (WPT[p + ':' + key] || (alt ? (rim ? alt.r : alt.s) : null)) : null;
           if (!PT) { cx.drawImage(img, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h); return; }
           /* Handfläche ohne Finger, dann jeder Finger in seinem Rahmen, gestaucht zum Knöchel hin (Haut: Finger liegt über der Handfläche; Saum: wird addiert, genau aufgeteilt) */
-          wpdraw(cx, PT, P, G, R);
+          wpdraw(cx, PT, P, G, R, fn);
         };
         lay(skinC, skK, al * (o.lum ? 1 - 0.12 * o.lum : 1), 'source-over', false);
         if (o.lum && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * 0.32 * o.lum; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8);
@@ -508,7 +532,7 @@
         if (al >= 0.5 && cx.getTransform) {   /* Kuppen in CSS-Punkten für andere Ebenen (gestauchte Finger: Kuppe näher am Knöchel) */
           var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1, scr = [];
           for (var u = 0; u < 5; u++) { var T2 = P.tips[u], F = o.f[u] || {}, tx = T2[0], ty = T2[1];
-            if (mv) { var gm = G[u]; tx = gm[0] + (T2[0] - gm[0]) * R[u]; ty = gm[1] + (T2[1] - gm[1]) * R[u]; }
+            if (mv) { var gm = G[u], vx2 = (T2[0] - gm[0]) * R[u], vy2 = (T2[1] - gm[1]) * R[u], fa2 = fn ? fn[u] || 0 : 0; if (fa2) { var c2 = Math.cos(fa2), s2 = Math.sin(fa2), q2 = vx2 * c2 - vy2 * s2; vy2 = vx2 * s2 + vy2 * c2; vx2 = q2; } tx = gm[0] + vx2; ty = gm[1] + vy2; }
             var Q = TM.transformPoint({ x: tx, y: ty }); scr[u] = [Q.x / dpr, Q.y / dpr, F.pr || 0, F.kc]; }
           o.tipsScr = scr;
           /* 16.12. ganze Hand (Daumenballen, Handkante, Bündchen) für die Kamera, nicht nur die Kuppen: größere, schräge Hände lagen sonst halb neben dem Bild */
@@ -526,5 +550,5 @@
     o.pose = st.p; o.fitErr = R0.e;
     return true;
   }
-  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
+  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, base: wbase, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
 })();
