@@ -4241,7 +4241,7 @@ function bspWatch() {
     }
   }, 250);
 }
-function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) BSP.last = null; }
+function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) { BSP.last = null; BSP.pend = null; } }   /* Prüfer 17.12.: wer schließt, verwirft auch den zurückgehaltenen Hinweis (Lied verlassen, Startseite, Zurück) */
 /* 17.12. Paket U (Niveau-Tafel: Hinweis „Drück auf Play“ lag über den Einstellungen, wenn man sie öffnete, während das Beispiel lud):
    Hinweise erscheinen nur, wenn kein Blatt und kein Fenster offen ist. Öffnet sich eins, verschwindet der Hinweis und kommt zurück, sobald es zu ist. */
 function bspFrei() {
@@ -4250,12 +4250,20 @@ function bspFrei() {
   return !document.querySelector('.bsheet:not([hidden]),#cdlg:not([hidden]),.smenu,.micdeny,#bspend');
 }
 function bspBlatt() {
-  if ($('bsptip') && !bspFrei()) { BSP.pend = BSP.last; bspClose(); return; }
-  if (!$('bsptip') && BSP.pend && bspFrei() && bspOn() && !bspSeen('tipps')) { var a = BSP.pend; BSP.pend = null; bspTip.apply(null, a); }
+  if ($('bsptip') && !bspFrei()) { var l = BSP.last; bspClose(); BSP.pend = l; return; }
+  if (!$('bsptip') && BSP.pend && bspFrei()) {
+    var a = BSP.pend; BSP.pend = null;
+    /* Prüfer 17.12.: nur in der Spielansicht wieder zeigen, und nur wenn das Ziel sichtbar ist. Sonst verwerfen, nie von selbst weiterschalten oder abspielen. */
+    var o = $('onb'), z = document.querySelector(a[1]);
+    if (!bspOn() || bspSeen('tipps') || document.body.classList.contains('home-on') || (o && !o.hidden) || $('busy').style.display === 'flex' || !z || !z.offsetParent) return;
+    bspTip.apply(null, a);
+  }
 }
 if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg'].forEach(function (id) {
   var e = $(id); if (e) new MutationObserver(function () { setTimeout(bspBlatt, 0); }).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
 });
+/* Prüfer 17.12.: Menüs, Mikrofon-Hinweis und Abschluss werden in body eingefügt und entfernt, auch das muss den Hinweis zurückholen */
+if (window.MutationObserver) new MutationObserver(function () { if (BSP && BSP.pend) setTimeout(bspBlatt, 0); }).observe(document.body, { childList: true });
 function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
 function bspTip(n, sel, above, h, p, btn, go) {
   bspClose();
@@ -4632,7 +4640,7 @@ if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PW
 /* ============ RESONANCE: Einführung ============ */
 var ONB = { i: 0, n: 4 };
 function onbOpen() {
-  var o = $('onb'); o.hidden = false; homeOn(false);
+  var o = $('onb'); o.hidden = false; homeOn(false); if (typeof bspClose === 'function') bspClose();   /* Prüfer 17.12.: kein Beispiel-Hinweis über der Einführung */
   var v1 = $('onbv'); try { v1.preload = 'auto'; v1.load(); } catch (e) {}
   var lv = +(localStorage.getItem('kt:level') || 0) || 1;   /* 6.5.0 wie Referenz: Anfänger ist vorausgewählt; wirksam wird es erst mit Jetzt starten oder Erst umschauen */
   Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), function (b) { b.classList.toggle('on', +b.dataset.l === lv); b.setAttribute('aria-checked', +b.dataset.l === lv); });
