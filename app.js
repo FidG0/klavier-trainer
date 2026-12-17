@@ -1149,7 +1149,7 @@ function autoView(t) {
   var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
-  var Hc = (cv.clientHeight + HL.y) || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
+  var Hc = (cv.clientHeight + HL.y + FBAR.x) || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
   /* Paket B 17.12. nahe Kamera (Marvin 17.12. 15:03 UTC „beides ja“, Schalter cnah, Standard aus): wie Referenz Thema 3 bis 7 etwa 15 bis 18 weiße Tasten,
      die Kamera folgt den Händen weich; reicht ein Stück weiter, bleiben die gleich anzuschlagenden Töne im Bild (keine Trennlinie) */
   /* Prüfer 17.12.: nur wenn alle Töne, die auf dem Bildschirm fallen, in CNAH.nkx Tasten passen; sonst normale Kamera mit Rückweg-Hysterese (kein Abschneiden wie am 16.12.) */
@@ -1213,7 +1213,7 @@ function autoView(t) {
     } }   /* 16.12.: Handrand steckt schon in nkm, fitSeg legt nur noch eine halbe Taste dazu (vorher 1,1, die Kamera ging dadurch unnötig weit heraus) */
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
   var fixWS = fixW0 != null ? fixW0 : fixW;   /* GL17: Teilung entscheidet nach der Breite ohne Vorausschau, wie 6.6.15 */
-  var portrait = ((cv.clientHeight + HL.y) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30));
+  var portrait = ((cv.clientHeight + HL.y + FBAR.x) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30));
   /* zum Teilen braucht es klar getrennte Hände; geteilt bleibt es, solange sie halbwegs getrennt sind */
   var both = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0, gapLR = r.R[0] - r.L[1];
   /* Trennlinie nur, wenn zwischen den Händen wirklich Platz verschwendet würde: mehr als 0,7 Oktaven (4,9 weiße Tasten) frei.
@@ -1376,6 +1376,7 @@ function hlGap(ga, gx, GAP, keyTop, H, uiC) {
 function frame(dt) {
   var _p0 = performance.now();
   themeStep();
+  if ((S.set.fullbar === true) !== FBAR.on) applyFullbar();
   var d = sizeCanvas(cv, HL.pr, HL.xpr), W = d.w, H = HL.y ? hlH(d) : d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
@@ -1403,8 +1404,9 @@ function frame(dt) {
   var handsOn = S.set.hands;
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail;
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
-  var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && H > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, H * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
-  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, H * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, H * 0.55 - keyH)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
+  var HV = H + FBAR.x;   /* volle Leiste: Grenzen wie ohne Leiste, nur der Himmel ist kürzer */
+  var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, HV * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, HV * 0.55 - keyH)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST; RSTG.H = H;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */ RSTG.PSX = PSX;
@@ -5087,7 +5089,12 @@ function refHStart() { if (S.set.hspr === true && window.KTRefH) { KTRefH.start(
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 /* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, Standard aus. An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
    unter den Knöpfen immer sichtbar, Zeit in der Schrift der Vorbilder, die Bühne wird dafür kürzer. Aus: genau die Leiste von 6.6.17. */
-function applyFullbar() { document.body.classList.toggle('fullbar', S.set.fullbar === true); var el = $('tFullbar'); if (el) el.classList.toggle('on', S.set.fullbar === true); }
+/* Planer 17.12.: die volle Leiste kürzt die Bühne nur oben (Himmel). Kamera, Tastenbreite, Handgröße und alle Hochformat-Grenzen rechnen mit der Bühnenhöhe ohne Leiste (FBAR.x = Mehrhöhe der Leiste),
+   sonst fiel die Bühne unter die Hochformat-Schwelle und die Kamera zoomte auf etwa 13 Tasten. FBAR.on wird jedes Bild mit S.set.fullbar verglichen, damit ein Setzen zur Laufzeit sofort wirkt. */
+var FBAR = { on: null, x: 0 };
+function fbMeasure() { var r3 = document.querySelector('#controls .row3'); FBAR.x = FBAR.on && r3 && getComputedStyle(r3).display !== 'none' ? 76 : 0; }
+function applyFullbar() { FBAR.on = S.set.fullbar === true; document.body.classList.toggle('fullbar', FBAR.on); var el = $('tFullbar'); if (el) el.classList.toggle('on', FBAR.on); fbMeasure(); if (typeof AV !== 'undefined') AV.s = null; }
+window.addEventListener('resize', function () { fbMeasure(); });
 (function () { applyFullbar(); var el = $('tFullbar'); if (el) el.onclick = function () { S.set.fullbar = S.set.fullbar !== true; saveSettings(); applyFullbar(); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); };
   var eb = $('endbtn'); if (eb) eb.onclick = function () { showHome(); }; })();
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
