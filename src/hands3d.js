@@ -788,8 +788,11 @@ void main(){
     c = mix(c, c * mix(vec3(1.0), hc, 0.75) * 1.1, hk) + halo * 0.22 * (smoothstep(0.3, 1.0, vQ.y) * topF + 0.4 * frontF) * (blk > 0.5 ? 0.6 : 1.0) * (1.0 - 0.6 * pr); }   /* Blindmessung Runde 2 (größter Hebel: Taste glüht nicht, kein Einschlag): Lichthof in Notenfarbe über Taste und Nachbarn, an der Linie am stärksten; liegt auch in der Spiegelung */
 #ifdef MIRROR
   float fd = clamp(1.0 - (vMy - uFront) / (uKw * (uV2 > 0.5 ? 6.5 : 4.5)), 0.0, 1.0);   /* Paket B: Spiegelung reicht tiefer in den leeren Boden (Blindmessung Runde 2) */
-  gl_FragColor = vec4(c * uMirA * fd * fd, 1.0) * 1.0;
-  gl_FragColor.a = uMirA * fd * fd;
+  float mA = uV2 > 0.5 ? max(uMirA, 0.34) : uMirA, fq = uV2 > 0.5 ? fd * sqrt(fd) : fd * fd;   /* Blindset 9 (17.12.): Spiegelzone unter der Klaviatur wirkte leer und dunkel; Referenz 3, 5, 7: glänzender Boden mit deutlichem Spiegelbild der Tasten */
+  vec3 cM = c;
+  if (uV2 > 0.5) { float sxm = clamp(vX / max(1.0, uW), 0.0, 1.0); cM += mix(uLt, uRt, smoothstep(0.3, 0.7, sxm)) * 0.22 * (0.6 + 0.4 * sin(sxm * 31.0 + vMy * 0.05) * sin(sxm * 13.0)); }   /* nasser Boden nimmt das Bühnenlicht der Seiten auf (Referenz 3, 5, 7: warmer und kühler Schimmer statt Schwarz) */
+  gl_FragColor = vec4(cM * mA * fq, 1.0);
+  gl_FragColor.a = mA * fq;
   gl_FragColor.rgb = c * gl_FragColor.a;
   return;
 #endif
