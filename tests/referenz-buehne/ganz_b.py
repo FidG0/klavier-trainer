@@ -71,9 +71,22 @@ POSI = {
     'n': ('ol', [[10, 162], [99, 26], [175, 5], [231, 37], [304, 109]], [[74, 279], [130, 211], [183, 211], [222, 211], [273, 211]], [211, 370]),
     'e': ('or', [[10, 156], [98, 21], [167, 5], [216, 29], [266, 77]], [[73, 273], [125, 176], [173, 176], [207, 176], [242, 176]], [206, 364]),
 }
-POS = POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSB
+# 17.12. Runde 4: Blatt „KT Handblatt Marvin J 17-12.png“ aus Marvins eigener Bild-KI (Übergabepaket Handblatt J, Bild 1 = sein Blatt 15-12 für die
+# Wölbung, Bild 2 = Figma I für Länge und Stil). Es ist ein Bildschirmfoto: oben 3 Zeilen dunkler Rand (vor dem Schneiden weiß machen), und bei den
+# beiden oberen Händen ist die Kuppe des Mittelfingers abgeschnitten. Darum vorerst nur die unversehrte Hand unten rechts, für n und e.
+POSJ = {
+    'n': ('ur', [[12, 125], [92, 26], [160, 6], [228, 37], [290, 95]], [[60, 245], [115, 165], [165, 150], [215, 160], [260, 185]], [228, 318]),
+}
+POSJ['e'] = POSJ['n']
+# 17.12. Runde 5: Blatt „KT Handblatt Gemini K 17-12.jpeg“, von Claude in Marvins Gemini erzeugt (Bild 1 = Foto 5 seiner echten Hand für die Haltung,
+# Bild 2 = Gemini-Zwischenblatt für Stil und Bündchen). Saubere Datei (Download, kein Bildschirmfoto), alle vier Hände ganz. n oben links, e oben rechts.
+POSK = {
+    'n': ('ol', [[8, 165], [102, 27], [175, 9], [232, 39], [305, 110]], [[80, 265], [125, 200], [180, 195], [228, 200], [272, 210]], [220, 370]),
+    'e': ('or', [[10, 162], [55, 27], [118, 9], [155, 33], [195, 78]], [[60, 255], [95, 195], [150, 190], [190, 195], [215, 205]], [165, 365]),
+}
+POS = POSK if PROFIL == 'K' else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
 # Blatt V ist kleiner gemalt: auf die Spannweite von Hand D bringen (Daumen- bis Kleinfingerkuppe 255 Bildpunkte in Stellung n), damit RSTW.hw gleich bleibt
-SC = 1.0 if PROFIL not in ('V', 'H', 'I') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
+SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
 def sh(p): return [round((p[0] + PAD) * SC, 1), round((p[1] + PAD) * SC, 1)]
 def scl(h):
     if SC == 1.0: return h
@@ -101,8 +114,8 @@ inner = np.array(Image.fromarray((inner * 255).astype(np.uint8)).filter(ImageFil
 rim = np.dstack([np.full_like(A, 255)] * 3 + [np.clip(edge * 1.6 + inner * 0.45, 0, 1) * 255]).astype(np.uint8)
 glow = np.array(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(np.float32)
 gl = Image.fromarray(np.dstack([np.full_like(A, 255)] * 3 + [glow]).astype(np.uint8), 'RGBA').resize((X // 2, AH // 2), Image.LANCZOS)
-col.save(OUT + '.webp', quality=80 if PROFIL == 'I' else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
+col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
 Image.fromarray(rim, 'RGBA').save(OUT + '-rand.webp', quality=85, method=6)
 gl.save(OUT + '-schein.webp', quality=80, method=6)
-json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
+json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
 print('atlas', X, AH)
