@@ -8,5 +8,11 @@ haende-i.webp, haende-i-rand.webp, haende-i-schein.webp, haende-i.json (Hand I, 
 - Nutzungsrechte: Nach den Figma AI Terms (https://www.figma.com/legal/ai-terms/, Stand 30.10.2026) gehören Eingabe und Ausgabe dem Kunden; Figma prüft die Ausgabe nicht,
   die Verantwortung für die Nutzung liegt beim Kunden. Das Original liegt im privaten Gehirn unter 50 Medien/Referenzbilder/Klavier Trainer/KT Handblatt Figma I Lang 17-12.png.
 
-haende-d.* (Hand D, Standard) stammt aus Marvins eigenem Handblatt (Commit b10a2e9, 15.12.2026). teile-a/b/c und haende.* sind ältere Stände vom 14.12.2026, ihre Herkunft steht in den Commits 17de022 bis b9966c1.
+haende-k.*, haende-l.*, haende-m.* (Paket H Runden 5 und 6, 17.12.2026): von Claude in Marvins eigenem Gemini-Konto erzeugt, ausgeschnitten mit
+tests/referenz-buehne/ganz_b.py (Profile K, L, M). Eingaben waren nur Marvins eigene Handfotos und eigene frühere Blätter, keine Bilder aus fremden Videos.
+K: Foto 5 seiner Hand plus Gemini-Zwischenblatt. L: Blatt K halbrealistisch nachgemalt. M (Standard seit 6.6.21, Rückfall-Schalter hhN): Foto 1 seiner Hand
+für die Haltung plus Blatt L für Stil und Größe, Finger lang, fast gerade und parallel. Die Originale liegen im privaten Gehirn unter
+50 Medien/Referenzbilder/Klavier Trainer (KT Handblatt Gemini K/L/M 17-12).
+
+haende-d.* (Hand D, früherer Standard) stammt aus Marvins eigenem Handblatt (Commit b10a2e9, 15.12.2026). teile-a/b/c und haende.* sind ältere Stände vom 14.12.2026, ihre Herkunft steht in den Commits 17de022 bis b9966c1.
 Bilder aus fremden Videos (Vorbild-Videos) liegen nie in diesem Repo.
