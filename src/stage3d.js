@@ -920,6 +920,7 @@ void main(){
   if (uLS > 0.5) { float tfL = smoothstep(0.0, min(vS.x * 1.8, vS.y * 0.45), vP.y); emK *= tfL; covK *= tfL * tfL; if (uStyle > 3.5) covK *= mix(0.6, 1.0, 1.0 - smoothstep(vS.x * 0.8, vS.x * 1.8, yb));
     float rimL = uFS * exp(-pow((-d - 0.9) / 0.5, 2.0)) * (1.0 - on) * smoothstep(2.0, 6.0, yb), hol = smoothstep(0.25, 0.85, abs(nx));   /* Feinschliff 15.12. (3 Prüfer: Röhre gefüllt statt hohles Glas mit heller Randlinie) */
     g = mix(g, mix(col, vec3(1.0), 0.4) * 1.15, clamp(rimL * 0.45, 0.0, 1.0)); covK *= mix(uFS > 0.5 ? (uStyle < 1.5 ? 0.5 : 0.72) : 1.0, 1.0, max(hol, 1.0 - smoothstep(vS.x * 0.6, vS.x * 1.4, yb))); }   /* 15.12. ls15: oben keine Kappe, die Note geht in ihre Lichtsäule über (Vorbild: lange Säulen ohne Oberkante) */
+  if (uV2 > 0.5) { float ey = min(vP.y, vS.y - vP.y), dl = 1.0 - smoothstep(0.6, 1.6, ey); g *= 1.0 - 0.8 * dl; emK *= 1.0 - 0.7 * dl; covK = max(covK, 0.85 * dl); }   /* Prüfer 17.12.: dunkle Linie an Anfang und Ende jeder Note, damit aufeinanderfolgende Töne auf derselben Taste getrennt bleiben (die 2-px-Lücke schließt der Bloom) */
   gl_FragColor = vec4(g * aa * alpha * emK, aa * alpha * covK);
 }`;
 
@@ -1446,7 +1447,8 @@ void main(){
     c += mix(col, vec3(1.0), 0.75) * exp(-ad * ad / 0.16) * exp(-rp / nl) * smoothstep(1.0, 3.0, rp) * (d.y > 0.0 ? 1.0 : 0.35) * step(0.12, hl) * (1.0 + 1.1 * fr) * tw; }   /* Runde 2 (3 Prüfer: Strahlen kürzer, zahlreicher, am Ansatz heller, Kern kleiner) */   /* 15.12. ls15 (3 Blindprüfer: im Vorbild ein harter Kern mit einem Kranz aus vielen feinen Nadelstrahlen, die App zeigte ein weiches Kreuz): 16 Nadelstrahlen ungleicher Länge, vor allem nach oben */
   c += mix(col, vec3(1.0), 0.7) * uSB * (exp(-d.x * d.x / 0.5) * exp(-max(0.0, d.y) / (lv * 0.6)) * step(0.0, d.y) * 0.6 + exp(-d.y * d.y / 0.5) * exp(-abs(d.x) / (lh * 0.55)) * 0.35) * (0.5 + 0.7 * fr) * tw;   /* schärfere, längere Hauptstrahlen */
   if (uV2 > 0.5) { float lm = dot(c, vec3(0.3, 0.5, 0.2)), kc = exp(-rp * rp / 12.0);   /* Paket B 17.12. (Niveau-Tafel: je Note ein eigener Stern statt eines weißen Lichtklumpens; Referenz 3, 5, 7: kleiner weißer Kern, Strahlen und Schein in Notenfarbe) */
-    c = mix(col * lm * 1.15, c, kc) * mix(0.62, 1.0, kc); }
+    float hw2 = hs * 1.5; vec3 cv2 = mix(col * min(lm, 1.0) * 1.25, c, kc) * mix(0.85, 1.0, kc) + col * exp(-rp * rp / (2.0 * hw2 * hw2)) * 0.3 * (0.5 + 0.5 * fr);   /* Prüfer 17.12.: lm gedeckelt (Akkorde nicht weiß), außen nicht mehr 38 % dunkler; Blindmessung Runde 2: breiterer Schein beim Einschlag */
+    c = mix(cv2, c, max(kS, mS)); }   /* Kristall und Mondnacht behalten ihren weißen bzw. blauweißen Stern (Entscheidung 15.12.) */
   gl_FragColor = vec4(c * vCol.a * win, 0.0);
 }`;
 /* ---------- 13.12. Folgepaket (Blindprüfer: Spiegelung nass statt Streifenmuster): nasser Boden unter der Klaviatur.

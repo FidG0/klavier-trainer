@@ -4562,15 +4562,18 @@ void main(){
     sc = mix(sc, sc * vec3(1.0, 1.12, 0.7), smoothstep(0.0, 0.3, vCol.r - vCol.b) * ck) * mix(0.93, 1.0, ck);   /* warme Handfarben gl\xFChen wie im Bild etwas w\xE4rmer als die Note */   /* Runde 23 (Pr\xFCfer r29: gedr\xFCckte Taste S\xE4ttigung 0,66, Referenz Thema 3 #FF9A24 und #FE2963, 0,86 bis 0,92; Runde 22 hatte nur die flache Klaviatur ge\xE4ndert, gezeichnet wird ab Werk diese schr\xE4ge) */
     vec3 glow = mix(sc, vec3(1.0, 0.96, 0.84), (0.02 + 0.12 * fl + 0.5 * smoothstep(0.93, 0.995, vQ.y) + 0.8 * pow(1.0 - vQ.y, 2.3)) * mix(0.35, 1.0, ck));   /* Runde 31 (Pr\xFCfer r37: Glut gedr\xFCckt oben #FFB552 S\xE4ttigung 0,68, Referenz Thema 3 #FD9823 bis #FD8612, 0,86 bis 0,93; vorn passte #FEF2C6): oberes Drittel satter, vorn bleibt hell */   /* Runde 29 (Pr\xFCfer r35, selbst gemessen: Glut gedr\xFCckt \xFCber 36 pt flach #FF9313, vorn nur #FFAE4B; Referenz Thema 3 #FAA332 \xFCber #FFC248 bis #FFF2CD): vorn deutlich heller, warmwei\xDF */   /* satt in der Handfarbe, hinten ein schmaler heller Saum an der Linie, vorn heller wie im Referenzbild */   /* Runde 14 (Pr\xFCfer r19: oben 255/255/228 bis 20 pt tief): wei\xDFer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
     if (uV2 > 0.5) {   /* Paket B 17.12. (Niveau-Tafel: keine Taste leuchtet beim Anschlag; Referenz Thema 3, 5, 7: die gedr\xFCckte Taste gl\xFCht \xFCber die ganze Breite und L\xE4nge satt in Notenfarbe, in der Mitte ein heller Kern, innen kleine Lichtpunkte) */
-      float cr2 = exp(-pow((vQ.x - 0.5) / 0.2, 2.0)), ln = vQ.y;
-      vec3 body = mix(mix(sc, vec3(1.0), 0.22) * 0.92, mix(sc, vec3(1.0), 0.5), cr2);   /* Referenz: hell get\xF6nt, nicht tief ges\xE4ttigt */
-      body = mix(body, vec3(1.0, 0.97, 0.9), 0.5 * exp(-pow((vQ.x - 0.5) / 0.09, 2.0)) * (0.5 + 0.5 * ln));
-      body = mix(body, vec3(1.0, 0.97, 0.9), 0.45 * smoothstep(0.9, 1.0, ln));
-      vec2 sp = vec2(vQ.x * 5.0, ln * 34.0 - uT * 2.5), sid = floor(sp) + vec2(floor(vX / max(1.0, uKw)) * 7.0, 0.0), sf = fract(sp) - 0.5;
-      float sh = fract(sin(dot(sid, vec2(12.9898, 78.233))) * 43758.5453), spk = step(0.8, sh) * smoothstep(0.24, 0.0, length(sf * vec2(1.0, 0.55))) * (0.55 + 0.45 * sin(uT * 8.0 + sh * 40.0));
+      if (pr > 0.001) {   /* Pr\xFCfer 17.12.: nur auf gedr\xFCckten Tasten rechnen (Handy), Hash ohne sin, Zeit begrenzt (Mobil-GPU-Genauigkeit), kein pow mit negativer Basis */
+      float qx = (vQ.x - 0.5) / 0.2, qn = (vQ.x - 0.5) / 0.09, cr2 = exp(-qx * qx), ln = vQ.y, tt = mod(uT, 64.0);
+      vec3 body = mix(mix(sc, vec3(1.0), 0.3), mix(sc, vec3(1.0), 0.6), cr2) * 1.08;   /* Blindmessung Runde 2: Taste leuchtet zu wenig, Referenz gl\xFCht fast wei\xDF an der Linie */
+      body = mix(body, vec3(1.0, 0.97, 0.9), 0.55 * exp(-qn * qn) * (0.5 + 0.5 * ln));
+      body = mix(body, vec3(1.0, 0.97, 0.9), 0.6 * smoothstep(0.75, 1.0, ln));
+      vec2 sp = vec2(vQ.x * 5.0, ln * 34.0 - tt * 2.5), sid = floor(sp) + vec2(floor(vX / max(1.0, uKw)) * 7.0, 0.0), sf = fract(sp) - 0.5;
+      vec3 h3 = fract(vec3(sid.xyx) * vec3(0.1031, 0.1030, 0.0973)); h3 += dot(h3, h3.yzx + 33.33); float sh = fract((h3.x + h3.y) * h3.z);
+      float spk = step(0.8, sh) * smoothstep(0.24, 0.0, length(sf * vec2(1.0, 0.55))) * (0.55 + 0.45 * sin(tt * 8.0 + sh * 40.0));
       body += vec3(1.0, 0.95, 0.85) * spk * 0.65 * smoothstep(0.08, 0.2, ex);
       vec3 fr = mix(sc * 0.9, vec3(1.0, 0.95, 0.85), 0.3 * cr2);
       c = mix(c, body * topF + fr * frontF + sc * 0.55 * max(0.0, side), pr);
+      }
     } else {
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
     { float cr = exp(-pow((vQ.x - 0.5) / 0.24, 2.0)), ed = smoothstep(0.18, 0.02, ex); glow = mix(glow, mix(glow * (1.0 + 0.3 * cr), mix(glow, vec3(1.0, 0.95, 0.82), 0.6), 0.38 * cr) * mix(1.0, 0.82, ed), uLum); glow = mix(glow, mix(sc * 1.08, vec3(1.0, 0.93, 0.8), 0.3 * cr), 0.6 * uLum * frontF); }   /* Pr\xFCfer nachher: Vorderkante der gedr\xFCckten Taste ein blasser Cremeklotz, dort gl\xFCht sie jetzt in Notenfarbe weiter */   /* Effekte 13.12. (Blindpr\xFCfer: gedr\xFCckte Taste flach wie Farbe; Referenz Thema 3, 5, 7: sie leuchtet selbst, in der Mitte fast wei\xDF, an den R\xE4ndern satt): Lichtkern l\xE4ngs durch die Taste */
@@ -4590,8 +4593,9 @@ void main(){
     c = mix(c, mix(uB0 * 2.4, uLine * 0.3, 0.16) + uBv * 1.5 * smoothstep(0.75, 1.0, vQ.z), frontF);
     c = mix(c, mix(mix(vCol, vec3(1.0), 0.45 * uLum * exp(-pow((vQ.x - 0.5) / 0.26, 2.0))), vCol * 0.55, (1.0 - vQ.y) * (1.0 - 0.4 * uLum)), pr * 0.85 * (topF + frontF));   /* Effekte 13.12.: auch die schwarze Taste gl\xFCht in der Mitte */
     c += vCol * pr * 0.25 * topF;
+    if (uV2 > 0.5 && pr > 0.001) { float qb = (vQ.x - 0.5) / 0.22; c += mix(vCol, vec3(1.0), 0.45) * pr * 0.4 * exp(-qb * qb) * (0.4 + 0.6 * vQ.y) * topF; }   /* Paket B: auch die gedr\xFCckte schwarze Taste mit hellem Kern */
   }
-  if (uV2 > 0.5) c *= mix(1.0, mix(blk > 0.5 ? 0.35 : 0.5, 1.0, smoothstep(0.55, 1.0, vQ.z)), frontF * (1.0 - 0.7 * pr));   /* Paket B 17.12. (Referenz 3, 5, 7: Stirnfl\xE4chen dunkel mit heller Oberkante, die Taste wirkt dick statt eines hellen Streifens) */
+  if (uV2 > 0.5 && blk < 0.5) c *= mix(1.0, mix(0.5, 1.0, smoothstep(0.55, 1.0, vQ.z)), frontF * (1.0 - 0.7 * pr));   /* Paket B 17.12. (Referenz 3, 5, 7: Stirnfl\xE4chen dunkel mit heller Oberkante, die Taste wirkt dick statt eines hellen Streifens) */
   /* Lichthof dezent auf den Nachbartasten, Spiegelstreifen im Lack nimmt die Notenfarben auf */
   vec3 halo = vec3(0.0), tw = vec3(0.0);
   for (int j = 0; j < 16; j++) {
@@ -4603,8 +4607,10 @@ void main(){
   halo *= 1.0 + 3.5 * uLum;   /* Effekte 13.12. (Masterprompt 10.1: Lichthof auf benachbarten Tasten, vorher kaum zu sehen) */
   if (blk < 0.5) { float tm = max(tw.r, max(tw.g, tw.b)); vec3 tt = clamp(tw / max(0.01, tm), 0.0, 1.0); tt = clamp(1.0 - (1.0 - tt) * 1.25, 0.0, 1.0); float tk = min(tm, 1.0) * 0.62 * (topF + 0.6 * frontF) * (1.0 - pr) * (0.5 + 0.5 * smoothstep(0.0, 0.95, vQ.y)); c = mix(c, c * tt, tk); c += halo * 0.05 * (topF + 0.5 * frontF) * (1.0 - pr); }   /* Runde 47 (eigener Vergleich mit Referenz Thema 3, 5, 6, 7 an der Trefferlinie: das Licht der gedr\xFCckten Taste f\xE4rbt die Nachbartasten etwa anderthalb Tasten weit in seiner Farbe; satt-helle Pixel 0 bis 60 pt unter der Linie Referenz 20 bis 36 %, App 0 bis 11 %): Elfenbein nimmt den Farbton an, statt nur aufgehellt zu werden (Aufhellen blieb auf Wei\xDF unsichtbar) */
   else c += halo * 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0)) * (topF + 0.5 * frontF) * (1.0 - pr);
+  if (uV2 > 0.5) { float hm = max(halo.r, max(halo.g, halo.b)), hk = min(hm, 1.0) * (0.75 * smoothstep(0.1, 1.0, vQ.y) * topF + 0.45 * frontF) * (1.0 - 0.6 * pr); vec3 hc = clamp(halo / max(0.01, hm), 0.0, 1.0);
+    c = mix(c, c * mix(vec3(1.0), hc, 0.75) * 1.1, hk) + halo * 0.22 * (smoothstep(0.3, 1.0, vQ.y) * topF + 0.4 * frontF) * (blk > 0.5 ? 0.6 : 1.0) * (1.0 - 0.6 * pr); }   /* Blindmessung Runde 2 (gr\xF6\xDFter Hebel: Taste gl\xFCht nicht, kein Einschlag): Lichthof in Notenfarbe \xFCber Taste und Nachbarn, an der Linie am st\xE4rksten; liegt auch in der Spiegelung */
 #ifdef MIRROR
-  float fd = clamp(1.0 - (vMy - uFront) / (uKw * 4.5), 0.0, 1.0);
+  float fd = clamp(1.0 - (vMy - uFront) / (uKw * (uV2 > 0.5 ? 6.5 : 4.5)), 0.0, 1.0);   /* Paket B: Spiegelung reicht tiefer in den leeren Boden (Blindmessung Runde 2) */
   gl_FragColor = vec4(c * uMirA * fd * fd, 1.0) * 1.0;
   gl_FragColor.a = uMirA * fd * fd;
   gl_FragColor.rgb = c * gl_FragColor.a;
@@ -5486,6 +5492,7 @@ void main(){
   if (uLS > 0.5) { float tfL = smoothstep(0.0, min(vS.x * 1.8, vS.y * 0.45), vP.y); emK *= tfL; covK *= tfL * tfL; if (uStyle > 3.5) covK *= mix(0.6, 1.0, 1.0 - smoothstep(vS.x * 0.8, vS.x * 1.8, yb));
     float rimL = uFS * exp(-pow((-d - 0.9) / 0.5, 2.0)) * (1.0 - on) * smoothstep(2.0, 6.0, yb), hol = smoothstep(0.25, 0.85, abs(nx));   /* Feinschliff 15.12. (3 Pr\xFCfer: R\xF6hre gef\xFCllt statt hohles Glas mit heller Randlinie) */
     g = mix(g, mix(col, vec3(1.0), 0.4) * 1.15, clamp(rimL * 0.45, 0.0, 1.0)); covK *= mix(uFS > 0.5 ? (uStyle < 1.5 ? 0.5 : 0.72) : 1.0, 1.0, max(hol, 1.0 - smoothstep(vS.x * 0.6, vS.x * 1.4, yb))); }   /* 15.12. ls15: oben keine Kappe, die Note geht in ihre Lichts\xE4ule \xFCber (Vorbild: lange S\xE4ulen ohne Oberkante) */
+  if (uV2 > 0.5) { float ey = min(vP.y, vS.y - vP.y), dl = 1.0 - smoothstep(0.6, 1.6, ey); g *= 1.0 - 0.8 * dl; emK *= 1.0 - 0.7 * dl; covK = max(covK, 0.85 * dl); }   /* Pr\xFCfer 17.12.: dunkle Linie an Anfang und Ende jeder Note, damit aufeinanderfolgende T\xF6ne auf derselben Taste getrennt bleiben (die 2-px-L\xFCcke schlie\xDFt der Bloom) */
   gl_FragColor = vec4(g * aa * alpha * emK, aa * alpha * covK);
 }`,f1=`
 attribute vec4 aRect; attribute vec3 aCol; attribute vec4 aInfo;
@@ -5952,7 +5959,8 @@ void main(){
     c += mix(col, vec3(1.0), 0.75) * exp(-ad * ad / 0.16) * exp(-rp / nl) * smoothstep(1.0, 3.0, rp) * (d.y > 0.0 ? 1.0 : 0.35) * step(0.12, hl) * (1.0 + 1.1 * fr) * tw; }   /* Runde 2 (3 Pr\xFCfer: Strahlen k\xFCrzer, zahlreicher, am Ansatz heller, Kern kleiner) */   /* 15.12. ls15 (3 Blindpr\xFCfer: im Vorbild ein harter Kern mit einem Kranz aus vielen feinen Nadelstrahlen, die App zeigte ein weiches Kreuz): 16 Nadelstrahlen ungleicher L\xE4nge, vor allem nach oben */
   c += mix(col, vec3(1.0), 0.7) * uSB * (exp(-d.x * d.x / 0.5) * exp(-max(0.0, d.y) / (lv * 0.6)) * step(0.0, d.y) * 0.6 + exp(-d.y * d.y / 0.5) * exp(-abs(d.x) / (lh * 0.55)) * 0.35) * (0.5 + 0.7 * fr) * tw;   /* sch\xE4rfere, l\xE4ngere Hauptstrahlen */
   if (uV2 > 0.5) { float lm = dot(c, vec3(0.3, 0.5, 0.2)), kc = exp(-rp * rp / 12.0);   /* Paket B 17.12. (Niveau-Tafel: je Note ein eigener Stern statt eines wei\xDFen Lichtklumpens; Referenz 3, 5, 7: kleiner wei\xDFer Kern, Strahlen und Schein in Notenfarbe) */
-    c = mix(col * lm * 1.15, c, kc) * mix(0.62, 1.0, kc); }
+    float hw2 = hs * 1.5; vec3 cv2 = mix(col * min(lm, 1.0) * 1.25, c, kc) * mix(0.85, 1.0, kc) + col * exp(-rp * rp / (2.0 * hw2 * hw2)) * 0.3 * (0.5 + 0.5 * fr);   /* Pr\xFCfer 17.12.: lm gedeckelt (Akkorde nicht wei\xDF), au\xDFen nicht mehr 38 % dunkler; Blindmessung Runde 2: breiterer Schein beim Einschlag */
+    c = mix(cv2, c, max(kS, mS)); }   /* Kristall und Mondnacht behalten ihren wei\xDFen bzw. blauwei\xDFen Stern (Entscheidung 15.12.) */
   gl_FragColor = vec4(c * vCol.a * win, 0.0);
 }`,L1=`
 uniform float uTime, uN;
