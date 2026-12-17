@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.19';
+var VERSION = '6.6.20';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1146,6 +1146,8 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   st.s = clamp(st.s, 0, TW - st.w);
 }
 function autoView(t) {
+  /* Planer 17.12. abends (Marvin 19:31 UTC: „zu weit reingezoomt“, mehr Platz zwischen Noten und Rand): mindestens 14 statt 12 weiße Tasten und 2,8 statt 2 Tasten Rand um die Töne. Rückfall vweit:false */
+  if (S.set.vweit !== false) { RSTV.nk = 14; RSTV.nkm = 2.8; } else { RSTV.nk = 12; RSTV.nkm = 2; }
   var Nn = S.vnotes, Wc = cv.clientWidth || 360, lo = 99, hi = -1, r = { L: [99, -1], R: [99, -1] };
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
@@ -1211,6 +1213,8 @@ function autoView(t) {
       else AV.fwT = null;
       fixW = minW = maxW = AV.fw;
     } }   /* 16.12.: Handrand steckt schon in nkm, fitSeg legt nur noch eine halbe Taste dazu (vorher 1,1, die Kamera ging dadurch unnötig weit heraus) */
+  /* Planer 17.12.: die Breite gilt an der Trefferlinie, vorne wirkt die Tastatur durch die Schräge um gut ein Drittel größer (20 Tasten Breite zeigen nur etwa 14). Mit vweit 20 % mehr, also etwa 17 sichtbare Tasten wie die Referenz */
+  if (fixW && S.set.vweit !== false) { fixW = minW = maxW = Math.min(TW, fixW * (S.set.vweitF || 1.12)); }
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
   var fixWS = fixW0 != null ? fixW0 : fixW;   /* GL17: Teilung entscheidet nach der Breite ohne Vorausschau, wie 6.6.15 */
   var portrait = ((cv.clientHeight + HL.y + FBAR.x) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30));
@@ -2754,6 +2758,20 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false, gl: gl,
     fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
+  /* Planer 17.12. abends (Marvin 19:31 UTC: Finger zu gebeugt, Hand soll sich dreidimensional bewegen, hoch, runter, vor, zurück, gleitend): Schalter hm3, Rückfall hm3:false.
+     Fährt die Hand seitlich, hebt sich das Handgelenk und kommt der Kamera etwas näher (größer, Handrücken stärker verkürzt) und neigt sich in die Fahrtrichtung;
+     beim Anschlag senkt sie sich und streckt sich nach vorn; in Ruhe atmet sie leicht. Finger 8 % länger (weniger gekrümmt). */
+  if (S.set.hm3 !== false) {
+    if (h.m3x == null || !(dt > 0) || Math.abs(xs - h.m3x) > kws * 6) { h.m3x = xs; h.m3v = 0; }
+    else { var vK = clamp((xs - h.m3x) / dt / Math.max(1, kws), -10, 10); h.m3x = xs; h.m3v += (vK - h.m3v) * Math.min(1, dt * 5); }
+    var mvA = clamp(Math.abs(h.m3v) / 3.5, 0, 1), bob = Math.sin(nowS * 1.6 + (sd < 0 ? 0 : 2.2)), rS = clamp(-h.m3v * 0.014, -0.09, 0.09);
+    PO.y -= kws * (0.42 * mvA + 0.035 * bob * (1 - prm)) - kws * 0.06 * prm;
+    PO.s *= 1 + 0.06 * mvA - 0.015 * prm;
+    PO.sy = (PO.sy || 1) * (1 - 0.08 * mvA + 0.05 * prm + 0.012 * bob);
+    PO.rot += sd < 0 ? -rS : rS;
+    PO.fl = (PO.fl || 1) * 1.08;
+  }
+  if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || 1.06;   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
   var ok = Wh.draw(cx, PO);
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS]; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose; (RSTG.ext || (RSTG.ext = {}))[hk] = RSTW.ext ? PO.extScr || null : null;
   return ok;
