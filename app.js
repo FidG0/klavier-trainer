@@ -192,7 +192,7 @@ var S = {
 var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
-var NTV = { mhL: 5.5, mh: 3.4, gap: 6, fw: 0.9, fm: 0.82 };   /* 15.12. Noten wie im Vorbild (nt15): Mindesthöhe in Notenbreiten, Abstand zur nächsten Note derselben Taste (pt), Buchstabe höchstens/mindestens so breit */
+var NTV = { mhL: 5.5, mh: 3.4, gap: 6, fw: 0.9, fm: 0.82, mh2: 2.4, mhL2: 3.0, ww2: 0.92 };   /* Paket B 17.12. (nt2, an; Niveau-Tafel: Noten gedrängt und überlappend): kurze Töne kürzer (Referenz Thema 3 und 5 etwa 1,5 bis 3 Notenbreiten), weiße Noten 0,92 Tastenbreiten, damit Nachbarn eine Lücke behalten */   /* 15.12. Noten wie im Vorbild (nt15): Mindesthöhe in Notenbreiten, Abstand zur nächsten Note derselben Taste (pt), Buchstabe höchstens/mindestens so breit */
 var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, nkm: 2, nkx: 18, nkm2: 0.5, nkx2: 22, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
 if (!S.set.hs2) { S.set.handStyle = 'photo'; S.set.hs2 = true; }
 if (!S.set.st640) { S.set.stage3d = true; S.set.st640 = true; }
@@ -1494,13 +1494,13 @@ function frame(dt) {
     var chords = {}, nowAct = {}, nameAt = {};
     /* 15.12. Noten wie im Vorbild (Probe, Einstellung nt15, Standard aus): hohe Säulen statt kurzer Kacheln, größere Buchstaben, Buchstabe am Bildrand ins Bild gerückt.
        Die Mindesthöhe endet vor der nächsten Note derselben Taste, damit sich nichts überlappt. */
-    var NT15 = RSTON && S.set.nt15 === true, nxS = {};
+    var NT15 = RSTON && S.set.nt15 === true, NT2 = NT15 && S.set.nt2 !== false, nxS = {};
     if (NT15) bars.slice().sort(function (a, b) { return b.s - a.s; }).forEach(function (n) { n._nx = nxS[n.p]; nxS[n.p] = n.s; });
     bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
-      var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.98 : Wd(n.p) * 1.04, col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* 6.5.0: Referenzbild misst sichtbar 1,0 bis 1,1 Tastenbreiten (der Saum frisst etwas) */
+      var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.98 : Wd(n.p) * (NT2 ? NTV.ww2 : 1.04), col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* 6.5.0: Referenzbild misst sichtbar 1,0 bis 1,1 Tastenbreiten (der Saum frisst etwas) */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(-ww * 2.5, keyTop - (n.e - t) / fall * keyTop);   /* Runde 22 (Prüfer r28: lange Noten endeten alle mit einer Kappe knapp unter der Bühnenkante und wirkten, als begännen sie gleich hoch): oben über den Rand hinaus zeichnen, die Note läuft aus dem Bild */
-      var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max((NT15 ? Math.min(ww * (S.set.ls15 === true && THM.key !== 'glut' ? NTV.mhL : NTV.mh), n._nx != null ? Math.max(ww * 1.5, (n._nx - n.s) / fall * keyTop - NTV.gap) : 1e9) : RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
+      var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max((NT15 ? Math.min(ww * (S.set.ls15 === true && THM.key !== 'glut' ? (NT2 ? NTV.mhL2 : NTV.mhL) : (NT2 ? NTV.mh2 : NTV.mh)), n._nx != null ? Math.max(ww * 1.5, (n._nx - n.s) / fall * keyTop - NTV.gap) : 1e9) : RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
       KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
       /* 6.5.5: Notenname unten in der Note (Referenz 7.4: helles Plättchen 0,75 Tastenbreiten, Unterkante 1,5 bis 3 pt über der Notenunterkante). Er fährt mit der Note und blendet aus, sobald die klingende Note kürzer wird als das Plättchen. Ersetzt die feste Reihe über der Linie (Entscheidung 10.12.), die Marvin am 12.12. unnatürlich fand */
       if (S.set.names && NMV !== 'row' && yB > 2 && n.s > t) {   /* 14.12. (Marvin): der Buchstabe fährt nur mit der fallenden Note und ist weg, sobald ihre Unterkante die Klaviatur erreicht */
