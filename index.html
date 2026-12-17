@@ -1832,6 +1832,7 @@ html.kt-lad14 .sp-kz{position:absolute;left:0;right:0;top:0;bottom:env(safe-area
 /* Paket A 12.12.: verdeckte Spielansicht nicht mitzeichnen (Unschärfe-Knöpfe, Maske, Ebenen hinter Startseite, Einführung und Ladebildschirm) */
 body.stage-off #app{visibility:hidden}
 body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
+body.ui-cover #empty *,body.ui-cover #empty *::before,body.ui-cover #empty *::after,body.ui-cover #bnav *{animation-play-state:paused!important}   /* Paket U 17.12. (Handy-Messung Ladebild 20 Bilder pro Sekunde): unter dem Ladebild liefen 20 unsichtbare Animationen der Startseite weiter (Funkeln, Logo-Tasten als SVG, Schein mit Schatten) und kosteten jedes Bild Stil und Malen; sie stehen jetzt, bis die Startseite sichtbar wird */
 .onb-bot .dots i:not(.on){background:#55437D!important}   /* Paket D 12.12. (Prüfer): inaktive Seitenpunkte violett wie Referenz (#55437D statt grau) */
 #onb .onb-top{top:calc(24px + env(safe-area-inset-top))!important;color:#D9CBE2!important}   /* Paket D: „1 / 4“ etwa 18 pt tiefer und leicht violett wie Referenz */
 #onbnext{background:linear-gradient(180deg,#5B25B4,#4A1896)!important;box-shadow:inset 0 0 0 1.5px rgba(205,170,255,.8),0 0 18px rgba(140,80,255,.42)!important}   /* Paket D: „Weiter“ satter mit hellem Leuchtrand (Referenz #4F1B9C) */
@@ -2297,6 +2298,10 @@ body.rm #busy .bk-arr{animation:none}
     if (key !== kbK) { kbK = key; FX.set({ kz: z }); }
   }
   window.addEventListener('resize', function () { if (!FX || !sp.parentNode) return; FX.resize(); if (sp.classList.contains('sp-loading')) kbZone(); });
+  /* Paket U 17.12. (Handy-Messung: Ladebild 20 Bilder pro Sekunde, viel Stil-Arbeit): alle 90 ms wurden Liste, Text und Balken neu geschrieben, auch ohne Änderung.
+     Die Liste neu aufzubauen startet ihre Dreh-Animation neu und kostet jedes Mal Stil und Layout. Jetzt nur schreiben, was sich geändert hat. */
+  var SPW = {};
+  function spSet(id, k, val) { var key = id + ':' + k; if (SPW[key] === val) return; SPW[key] = val; d.getElementById(id)[k] = val; }
   function tickStat() {
     if (failed || !sp.parentNode) return;
     var n = countLoaded(), pc = d.getElementById('sppct'), bar = d.getElementById('spbar');
@@ -2305,14 +2310,14 @@ body.rm #busy .bk-arr{animation:none}
     var real = n < NEED.length ? n / NEED.length * END[0] : done ? 1 : /Spielumgebung/.test(msg) ? 0.9 : /Musikbibliothek/.test(msg) ? 0.7 : 0.56;
     var pace = Math.min(1, (performance.now() - shownAt) / PACE), shown = Math.min(real, pace);
     disp = shown < disp ? shown : Math.min(shown, disp + 0.08); shown = disp;   /* Runde 11: springt der Stand (letzte Datei da), läuft die Anzeige in etwa 0,6 s hoch und hakt jeden Schritt sichtbar ab */
-    d.getElementById('spmsg').textContent = (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (window.ktNetOff === true ? ' (offline)' : '');   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
+    spSet('spmsg', 'textContent', (done && shown >= 1 - 1e-6 ? 'App ist bereit' : 'App wird vorbereitet …') + (window.ktNetOff === true ? ' (offline)' : ''));   /* Runde 29 (Prüfer r35: „bereit“ schon bei 24 % bzw. bei 72 % mit 2 von 4 Haken): der Text folgt der Anzeige, nicht dem inneren Stand */
     if (FX && Math.abs(shown - kbP) > 0.004) { kbP = shown; FX.set({ p: shown }); }   /* 14.12.: Licht an den Tasten wächst mit der echten Anzeige */
     if (LAD14 && performance.now() - shownAt < 900) setTimeout(kbZone, 0);   /* 14.12. Mischform: Lage der Klaviatur folgt dem Ende der Ladeschritte, solange der Ladeblock einläuft */
-    pc.textContent = Math.round(shown * 100) + ' %'; bar.classList.remove('ind'); bar.firstChild.style.width = (shown * 100) + '%';
+    spSet('sppct', 'textContent', Math.round(shown * 100) + ' %'); if (bar.classList.contains('ind')) bar.classList.remove('ind'); var bw = (Math.round(shown * 400) / 4) + '%'; if (bar.firstChild.style.width !== bw) bar.firstChild.style.width = bw;
     /* Schritte: nur was wirklich passiert (Dateien gezählt, danach die Meldungen der App) */
     var ST = ['Programmdateien laden', 'Einstellungen wiederherstellen', 'Musikbibliothek laden', 'Spielumgebung vorbereiten'];
     var at = 0; while (at < 4 && shown >= END[at] - 1e-6) at++;
-    d.getElementById('spsteps').innerHTML = ST.map(function (x, i) { return '<li class="' + (i < at ? 'ok' : i === at ? 'run' : '') + '"><i></i>' + x + (i === 0 && n < NEED.length ? ' (' + n + ' von ' + NEED.length + ')' : '') + '</li>'; }).join('');
+    spSet('spsteps', 'innerHTML', ST.map(function (x, i) { return '<li class="' + (i < at ? 'ok' : i === at ? 'run' : '') + '"><i></i>' + x + (i === 0 && n < NEED.length ? ' (' + n + ' von ' + NEED.length + ')' : '') + '</li>'; }).join(''));
     setTimeout(tickStat, 90);
   }
   function fail(text) {
