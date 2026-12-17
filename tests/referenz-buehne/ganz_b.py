@@ -18,7 +18,7 @@ d = np.sqrt(((im - bg) ** 2).sum(-1))
 m = nd.binary_opening(d > 9, iterations=1)
 hl, hn_ = nd.label(~m); hs = nd.sum(~m, hl, range(1, hn_ + 1))
 for i, v in enumerate(hs):
-    if v < 300: m[hl == i + 1] = True
+    if v < (20 if sys.argv[3:4] == ['M'] else 300): m[hl == i + 1] = True   # Blatt M: Lücken zwischen den Fingern sind klein, aber echter Grund
 lab, n = nd.label(m); sz = nd.sum(m, lab, range(1, n + 1))
 PAD = 4
 hands = {}
@@ -84,9 +84,16 @@ POSK = {
     'n': ('ol', [[8, 165], [102, 27], [175, 9], [232, 39], [305, 110]], [[80, 265], [125, 200], [180, 195], [228, 200], [272, 210]], [220, 370]),
     'e': ('or', [[10, 162], [55, 27], [118, 9], [155, 33], [195, 78]], [[60, 255], [95, 195], [150, 190], [190, 195], [215, 205]], [165, 365]),
 }
-POS = POSK if PROFIL in ('K', 'L') else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
+# 17.12. Runde 6 (Marvin 19:31 UTC: Finger zu gebeugt, sollen gerader und wie eine echte Hand sein): Blatt „KT Handblatt Gemini M parallel 17-12.jpeg“,
+# von Claude in Marvins Gemini erzeugt (Bild 1 = Foto 1 seiner echten Hand für die Haltung, Bild 2 = Blatt L für Stil und Größe). Finger lang, fast gerade,
+# eng und parallel. n oben links, e oben rechts (etwas enger). Kuppen = oberster Punkt je Finger + 5, Knöchel und Handgelenk am Gitter abgelesen.
+POSM = {
+    'n': ('ol', [[12, 156], [56, 26], [129, 6], [171, 31], [224, 88]], [[56, 276], [103, 206], [146, 201], [181, 201], [216, 211]], [176, 401]),
+    'e': ('or', [[12, 158], [53, 23], [118, 6], [151, 29], [194, 74]], [[51, 266], [108, 196], [141, 191], [171, 194], [206, 206]], [166, 411]),
+}
+POS = POSM if PROFIL == 'M' else POSK if PROFIL in ('K', 'L') else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
 # Blatt V ist kleiner gemalt: auf die Spannweite von Hand D bringen (Daumen- bis Kleinfingerkuppe 255 Bildpunkte in Stellung n), damit RSTW.hw gleich bleibt
-SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K', 'L') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
+SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K', 'L', 'M') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
 def sh(p): return [round((p[0] + PAD) * SC, 1), round((p[1] + PAD) * SC, 1)]
 def scl(h):
     if SC == 1.0: return h
@@ -114,8 +121,8 @@ inner = np.array(Image.fromarray((inner * 255).astype(np.uint8)).filter(ImageFil
 rim = np.dstack([np.full_like(A, 255)] * 3 + [np.clip(edge * 1.6 + inner * 0.45, 0, 1) * 255]).astype(np.uint8)
 glow = np.array(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(np.float32)
 gl = Image.fromarray(np.dstack([np.full_like(A, 255)] * 3 + [glow]).astype(np.uint8), 'RGBA').resize((X // 2, AH // 2), Image.LANCZOS)
-col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K', 'L') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
+col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K', 'L', 'M') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
 Image.fromarray(rim, 'RGBA').save(OUT + '-rand.webp', quality=85, method=6)
 gl.save(OUT + '-schein.webp', quality=80, method=6)
-json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg', 'L': 'KT Handblatt Gemini L gemalt 17-12.jpeg'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
+json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg', 'L': 'KT Handblatt Gemini L gemalt 17-12.jpeg', 'M': 'KT Handblatt Gemini M parallel 17-12.jpeg'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
 print('atlas', X, AH)
