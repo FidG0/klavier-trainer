@@ -277,6 +277,12 @@
   var WFA = { n: [[38, 236], [100, 148], [165, 138], [221, 150], [276, 190]], e: [[38, 236], [98, 146], [164, 140], [223, 152], [280, 190]], k: [[40, 236], [104, 146], [171, 138], [229, 150], [285, 195]] },
     WFK = { f: 0.2, th: 0.14, nb: 0.3, hw: [24, 28, 28, 28, 26], soft: 8, min: 0.02 }, WMK = {}, WPT = {}, WPK = [], WPB = [0, 0], WPS = {};
   var WOK = true;   /* fällt auf feste Hand zurück, falls Bildpunkte nicht lesbar sind */
+  /* 17.12. (Marvin 10:12/10:14 UTC: „bewegt sich nicht smooth“, „nicht gleitend“): kritisch gedämpfte Feder wie spring() in app.js, weich an und weich ab, ohne Überschwingen */
+  function wspr(o, k, x1, w, dt) { if (o[k] == null) { o[k] = x1; o[k + 'v'] = 0; return o[k]; } if (!(dt > 0)) return o[k]; var x = o[k], v = o[k + 'v'] || 0, f = 1 + 2 * dt * w, oo = w * w, hoo = dt * oo, hhoo = dt * hoo, det = 1 / (f + hhoo);
+    o[k] = (f * x + dt * v + hhoo * x1) * det; o[k + 'v'] = (v + hoo * (x1 - x)) * det; return o[k]; }
+  /* GL17: Stellschrauben der Glättung. sxA/sxB Breitenanpassung der Hand (6.6.15: 0,9 bis 1,14, die Hand atmete mit jedem Akkord), wSx/wDx/wPr Federn (je höher, desto schneller),
+     xf Überblendzeit beim Stellungswechsel, hold Mindestdauer einer Stellung, keep Bonus fürs Behalten */
+  var GL17 = { sxA: 0.97, sxB: 1.05, wSx: 4, wDx: 11, wPrD: 60, wPrU: 18, xf: 0.14, hold: 0.4, keep: 10, worse: 12 };   /* Prüfer 17.12.: Druck schnell (Finger trifft mit der Taste), Loslassen weich; Halten nur, solange die Stellung kaum schlechter ist */
   function sstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   /* Gewichte je Finger für eine Stellung, einmal aus dem Alphakanal */
   function wmask(p, P) {
@@ -328,8 +334,24 @@
     }
     for (var q = 0; q < n; q++) { var cq = rim ? MK.Wr[q] : MK.C[q]; if (cq) D[q * 4 + 3] = Math.round(D[q * 4 + 3] * (255 - cq) / 255); }
     g.putImageData(id, 0, 0); out.base = c;
-    WPK.push(K0); if (WPK.length > 16) { var ev = WPK.shift(); delete WPT[ev]; delete WPS[ev]; }   /* höchstens 12 Sätze (2 Hände x 3 Stellungen x Haut/Saum), zuletzt benutzte bleiben; Themenwechsel ändert die Farbe */
+    WPK.push(K0); if (WPK.length > 16) { var ev = WPK.shift(); delete WPT[ev]; delete WPS[ev]; }   /* 12 Sätze im Betrieb (2 Hände x 3 Stellungen x Haut/Saum, GL17 legt alle vorab an, etwa 9 MB), beim Themenwechsel bis 16, zuletzt benutzte bleiben */
     return (WPT[K0] = out);
+  }
+  /* GL17: Teile (Haut und Saum) einer Stellung für die aktuelle Farbe schon da? Sonst im Leerlauf anlegen, eine Stellung je Aufruf */
+  function wkeys(o) { var fd = o.lum ? 1 : o.slv ? 2 : 0; return { fd: fd, skK: 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK: 'rim:' + o.col.join(',') + (fd ? ':f' + fd : '') }; }
+  /* Prüfer 17.12.: eine gemeinsame Warteschlange, je Leerlauf nur EIN Satz (Haut + Saum), sonst stockt das erste Bild nach Start oder Themenwechsel */
+  var WQU = [], WQB = false, WLS = {};   /* WLS: zuletzt fertig angelegte Teile je Stellung (Haut/Saum), Ersatz bis die Teile der neuen Farbe fertig sind */
+  function wqrun() {
+    if (!WQU.length) { WQB = false; return; } WQB = true;
+    var go = function () { var j = WQU.shift(); if (j) { try { j(); } catch (e) { WOK = false; } } setTimeout(wqrun, 40); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 200 }); else setTimeout(go, 16);
+  }
+  function wready(p, o, plan) {
+    var K = wkeys(o), ok = !!WPT[p + ':' + K.skK] && (!(o.rim > 0) || !!WPT[p + ':' + K.rmK]);
+    if (!ok && plan && !WPS[p + ':' + K.skK]) { WPS[p + ':' + K.skK] = 1; var P = WQ.meta.poses[p], skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, K.fd), rmI = o.rim > 0 ? wtint('rim', o.col, K.fd) : null;
+      WQU.push(function () { try { wparts(p, P, skinC, K.skK, false); if (rmI) wparts(p, P, rmI, K.rmK, true); WLS[p + ':s'] = p + ':' + K.skK; if (rmI) WLS[p + ':r'] = p + ':' + K.rmK; } finally { delete WPS[p + ':' + K.skK]; } });
+      if (!WQB) wqrun(); }
+    return ok;
   }
   function wanc(P, t) { t = t || P.tips; return [(t[1][0] + t[2][0] + t[3][0]) / 3, t[2][1]]; }
   /* 16.12. Stauchung je Finger (gedrückt) mal Grundlänge fl (Finger länger als im Handblatt, Prüfer: „wie ein Handschuh“), Kuppen danach */
@@ -337,7 +359,7 @@
     var G = WFA[p], fl = o.fl || 1, R = [fl, fl, fl, fl, fl], pr = [0, 0, 0, 0, 0], mv = fl !== 1;
     if (!G || !WOK) return { R: [1, 1, 1, 1, 1], mv: false };
     if (o.f && o.fing !== false) {
-      for (var fi = 0; fi < 5; fi++) pr[fi] = (o.f[fi] && o.f[fi].pr) || 0;
+      var FS = o.fs || o.f; for (var fi = 0; fi < 5; fi++) pr[fi] = (FS[fi] && FS[fi].pr) || 0;
       for (fi = 0; fi < 5; fi++) { var q = fi ? Math.max(pr[fi], WFK.nb * Math.max(fi > 1 ? pr[fi - 1] : 0, fi < 4 ? pr[fi + 1] : 0)) : pr[0]; R[fi] = fl * (1 - q * (fi ? WFK.f : WFK.th)); if (q > WFK.min) mv = true; }
     }
     return { R: R, mv: mv };
@@ -345,7 +367,7 @@
   function wtips(p, P, R) { var G = WFA[p]; if (!G) return P.tips; return P.tips.map(function (T, i) { return [G[i][0] + (T[0] - G[i][0]) * R[i], G[i][1] + (T[1] - G[i][1]) * R[i]]; }); }
   /* Stellung wählen: gedrückte Finger (dx vom Handplaner, Bildpunkte der Normalhand) mit Verschiebung und Breite angleichen, Rest = Fehler.
      16.12.: mit Drehung (die Hand liegt schräg, Kuppen von Daumen und kleinem Finger wandern sonst neben die Taste) und den wirksamen Kuppen */
-  function wfit(P, f, an, tp, rot) {
+  function wfit(P, f, an, tp, rot, sA, sB) {
     var xs = [], ys = [], ws = [], co = Math.cos(rot || 0), si = Math.sin(rot || 0);
     for (var i = 0; i < 5; i++) { var F = f[i]; if (!F || F.dx == null || (F.pr || 0) < 0.3) continue; xs.push((tp[i][0] - an[0]) * co); ys.push(F.dx + (tp[i][1] - an[1]) * si); ws.push(F.pr); }
     var n = xs.length, sx = 1, dX = 0;
@@ -353,7 +375,7 @@
     else if (n > 1) {
       var mx = 0, my = 0, W = 0; for (var j = 0; j < n; j++) { mx += xs[j] * ws[j]; my += ys[j] * ws[j]; W += ws[j]; } mx /= W; my /= W;
       var sxy = 0, sxx = 0; for (j = 0; j < n; j++) { sxy += ws[j] * (xs[j] - mx) * (ys[j] - my); sxx += ws[j] * (xs[j] - mx) * (xs[j] - mx); }
-      sx = sxx > 1 ? Math.max(0.9, Math.min(1.14, sxy / sxx)) : 1; dX = my - mx * sx;
+      sx = sxx > 1 ? Math.max(sA || 0.9, Math.min(sB || 1.14, sxy / sxx)) : 1; dX = my - mx * sx;
     }
     var e = 0; for (j = 0; j < n; j++) { var r = xs[j] * sx + dX - ys[j]; e += r * r; }
     return { sx: sx, dX: dX, e: n ? Math.sqrt(e / n) : 0, n: n };
@@ -418,25 +440,39 @@
   }
   function wholeDraw(cx, o) {
     var q = wstart(); if (!q.ok) return false;
-    var M = q.meta, st = o.st || (o.st = {}), now = o.t || 0, best = null, bp = null;
+    var M = q.meta, st = o.st || (o.st = {}), now = o.t || 0, best = null, bp = null, gl = !!o.gl;
+    /* GL17: Druck je Finger weich (Stauchung und Stellungswahl folgen ihm), statt in 50 ms von 0 auf 1 */
+    if (gl && o.f) { var pq = st.pq || (st.pq = [{}, {}, {}, {}, {}]), f2 = [];
+      for (var fi = 0; fi < 5; fi++) { var F0 = o.f[fi]; if (!F0) { f2[fi] = F0; continue; } var pt = F0.pr || 0, pv = wspr(pq[fi], 'p', pt, pt > (pq[fi].p || 0) ? GL17.wPrD : GL17.wPrU, o.dt); f2[fi] = { dx: F0.dx, pr: Math.max(0, Math.min(1, pv)), kc: F0.kc }; }
+      o.fs = f2; }   /* Prüfer 17.12.: nur das Zeichnen (Stauchung) bekommt den geglätteten Druck, Wahl und Lage den echten */
+    var sA = gl ? GL17.sxA : 0, sB = gl ? GL17.sxB : 0, cur = null;
     var fl0 = { fl: o.fl || 1 };
     for (var k = 0; k < M.order.length; k++) {
-      var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R)), tq, o.fit2 ? o.rot : 0);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
+      var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R)), tq, o.fit2 ? o.rot : 0, sA, sB);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
       var cost = R.e + Math.abs(R.dX) * 0.08 + (p === 'n' ? 0 : p === 'w' ? 999 : 4) + Math.abs(R.sx - 1) * 60;   /* 15.12. weite Stellung (Daumen und kleiner Finger gespreizt) praktisch aus: Prüfer nannten in allen Runden den Fächer im Präludium als größte Abweichung; dafür darf die Normalhand bis 1,14 breiter werden */
-      if (p === st.p) cost -= 8;   /* nicht hin und her springen */
+      if (p === st.p) { cost -= gl ? GL17.keep : 8; cur = { c: cost, R: R }; }   /* nicht hin und her springen */
       if (!best || cost < best.c) { best = { c: cost, R: R }; bp = p; }
     }
+    /* GL17: neue Stellung erst, wenn ihre Finger fertig zerlegt sind (sonst sprangen die Finger für bis zu 120 ms auf kurz); bis dahin die jetzige behalten */
+    if (gl && cur && bp !== st.p && WOK && WFA[bp] && o.fl && o.fl !== 1 && !wready(bp, o, true)) { bp = st.p; best = cur; }
     var rt = (window.performance ? performance.now() : Date.now()) / 1000;   /* Überblendung in echter Zeit: steht das Stück (Pause, Standbild), bleibt sonst ein Geisterbild aus zwei Stellungen */
+    if (gl && cur && bp !== st.p && rt - (st.t || 0) < GL17.hold && cur.c - best.c < GL17.worse) { bp = st.p; best = cur; }   /* GL17: eine Stellung bleibt mindestens 0,4 s, außer die neue passt klar besser */
     if (st.p !== bp) { st.pp = st.p; st.p = bp; st.t = rt; }
-    var mix = st.pp ? Math.max(0, Math.min(1, (rt - st.t) / 0.09)) : 1;
+    var mix = st.pp ? Math.max(0, Math.min(1, (rt - st.t) / (gl ? GL17.xf : 0.09))) : 1;
+    if (gl) mix = mix * mix * (3 - 2 * mix);   /* weich ein- und ausblenden */
     /* Verschiebung weich nachführen, damit die Hand nicht springt */
-    var R0 = best.R; st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1);
+    var R0 = best.R;
+    if (gl) { wspr(st, 'dX', R0.dX, GL17.wDx, o.dt); wspr(st, 'sx', R0.sx, GL17.wSx, o.dt); }   /* GL17: Breite kaum noch anpassen und langsam, Lage gleitet mit Feder statt mit Ruck */
+    else { st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1); }
     var fd = o.lum ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
-    function one(p, al, top) {
-      var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv;
+    function one(p, al, top, sa) {
+      var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv; sa = sa == null ? al : sa;
       var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' + fd : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
       /* Haut und Saum immer als Paar anlegen (sonst Geisterkontur des alten Fingers); neue Teile höchstens alle 120 ms je Hand, solange die feste Hand */
-      if (mv && (!WPT[p + ':' + skK] || (rmI && !WPT[p + ':' + rmK]))) { var rn = (window.performance ? performance.now() : Date.now());
+      var alt = null;   /* GL17: fehlen die Teile der jetzigen Farbe, die zuletzt fertigen derselben Stellung nehmen (Farbwechsel läuft ohnehin über), die Warteschlange baut die neuen */
+      if (gl && mv && G && WOK && !wready(p, o, true)) { var aS = WPT[WLS[p + ':s']], aR = WPT[WLS[p + ':r']]; if (aS && (!rmI || aR)) alt = { s: aS, r: aR }; }
+      if (alt) { /* Ersatz da, kein synchrones Anlegen */ }
+      else if (mv && (!WPT[p + ':' + skK] || (rmI && !WPT[p + ':' + rmK]))) { var rn = (window.performance ? performance.now() : Date.now());
         if (rn - WPB[o.mir ? 1 : 0] < 120) mv = false;
         else { WPB[o.mir ? 1 : 0] = rn; try { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); } catch (e) { WOK = false; mv = false; } } }
       else if (mv) { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); }   /* nur zum Auffrischen der Reihenfolge im Speicher */
@@ -446,16 +482,16 @@
       cx.save();
       try {
         cx.translate(o.x, o.y); cx.scale(o.mir ? -o.s : o.s, o.s * (o.sy || 1)); cx.translate(st.dX, 0); cx.rotate(o.rot || 0); cx.scale(st.sx, 1); cx.translate(-an[0], -an[1]);
-        if (top && o.slv && !o.lum) wsleeve(cx, P, o, al);
+        if (top && o.slv && !o.lum) wsleeve(cx, P, o, sa);
         /* 16.12. Schein folgt den Fingern (Marvin/Koordinator: Schein bewegt sich nicht mit): aus der gerade gezeichneten Hand in einer kleinen Fläche
            (ein Achtel), Farbe der Note, groß gezogen weich wie vorher das feste Scheinbild. Solange die Teile fehlen, das feste Bild */
-        var PTg = (o.gf && mv) ? WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] : null;
+        var PTg = (o.gf && mv) ? (WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] || (alt && alt.s)) : null;
         var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8); cx.globalAlpha = al * o.glow * 0.35; cx.drawImage(gc, -WGM - 24, -WGM - 24, gc.width * 8 + 48, gc.height * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
         else if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col, fd), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
         /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
         var lay = function (img, key, ga, gco, rim) {
           cx.globalCompositeOperation = gco; cx.globalAlpha = ga;
-          var PT = mv ? WPT[p + ':' + key] : null;
+          var PT = mv ? (WPT[p + ':' + key] || (alt ? (rim ? alt.r : alt.s) : null)) : null;
           if (!PT) { cx.drawImage(img, P.x, P.y, P.w, P.h, 0, 0, P.w, P.h); return; }
           /* Handfläche ohne Finger, dann jeder Finger in seinem Rahmen, gestaucht zum Knöchel hin (Haut: Finger liegt über der Handfläche; Saum: wird addiert, genau aufgeteilt) */
           wpdraw(cx, PT, P, G, R);
@@ -465,9 +501,9 @@
           /* Blindprüfer 16.12.: Mondnacht innen weiß durchleuchtet, nicht nur in der Notenfarbe */
           var wc = wwhite(gc); cx.globalAlpha = al * 0.2 * o.lum; cx.drawImage(wc, -WGM, -WGM, wc.width * 8, wc.height * 8); cx.globalCompositeOperation = 'source-over'; }
         if (rmI) lay(rmI, rmK, Math.min(1, al * o.rim), 'lighter', true);
-        if (o.lum && top) wwisps(cx, P, o, al);
+        if (o.lum && top) wwisps(cx, P, o, sa);
         /* Teile für die aktuelle Farbe schon im Leerlauf anlegen, nicht beim ersten Anschlag */
-        if (G && WOK && !WPT[p + ':' + skK] && !WPS[p + ':' + skK]) { WPS[p + ':' + skK] = 1; setTimeout(function () { try { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); } catch (e) { WOK = false; } }, 60); }
+        if (!gl && G && WOK && !WPT[p + ':' + skK] && !WPS[p + ':' + skK]) { WPS[p + ':' + skK] = 1; setTimeout(function () { try { wparts(p, P, skinC, skK, false); if (rmI) wparts(p, P, rmI, rmK, true); } catch (e) { WOK = false; } }, 60); }
         cx.globalCompositeOperation = 'source-over';
         if (al >= 0.5 && cx.getTransform) {   /* Kuppen in CSS-Punkten für andere Ebenen (gestauchte Finger: Kuppe näher am Knöchel) */
           var TM = cx.getTransform(), dpr = (cx.canvas && cx.canvas.clientWidth) ? cx.canvas.width / cx.canvas.clientWidth : 1, scr = [];
@@ -483,7 +519,9 @@
         }
       } finally { cx.restore(); cx.globalCompositeOperation = 'source-over'; }
     }
-    if (mix < 1 && st.pp) { one(st.pp, a, true); one(st.p, a * mix, false); } else one(st.p, a, true);   /* Ärmel und Lichtfäden nur einmal (Gegenprüfung 16.12.) */
+    if (mix < 1 && st.pp && gl) { var mo = 1 - sstep(0.5, 1, mix); one(st.pp, a * mo, mix < 0.5, a); one(st.p, a * mix, mix >= 0.5, a); }   /* GL17 (Prüfer): alte Stellung blendet aus, kein Doppelbild; Ärmel und Lichtfäden bleiben voll */
+    else if (mix < 1 && st.pp) { one(st.pp, a, true); one(st.p, a * mix, false); } else one(st.p, a, true);
+    if (gl && WOK && o.fl && o.fl !== 1) for (var pk = 0; pk < M.order.length; pk++) { var pn = M.order[pk]; if (WFA[pn] && pn !== 'w') wready(pn, o, true); }   /* GL17: alle Stellungen vorab zerlegen, über die Warteschlange */   /* GL17: alle Stellungen vorab zerlegen, eine nach der anderen */   /* Ärmel und Lichtfäden nur einmal (Gegenprüfung 16.12.) */
     cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
     o.pose = st.p; o.fitErr = R0.e;
     return true;

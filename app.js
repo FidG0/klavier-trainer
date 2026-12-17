@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.15';
+var VERSION = '6.6.16';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1160,30 +1160,45 @@ function autoView(t) {
     var qn = lowerBound(Nn, t); while (qn < Nn.length && one && Nn[qn].h && Nn[qn].h !== S.focus) qn++;
     if (qn < Nn.length && Nn[qn].s - t < 15) scan(Nn[qn].s + 2.4);
   }
-  if (Math.abs(t - AV.t) > 1.5) { AV.s = null; AV.a = {}; AV.b = {}; AV.split = false; AV.off = null; }
+  if (Math.abs(t - AV.t) > 1.5) { AV.s = null; AV.a = {}; AV.b = {}; AV.split = false; AV.off = null; AV.fw = null; AV.fwT = null; AV.ws = null; }
+  if (!GL17() || one) { AV.ws = null; AV.fw = null; }
+  var loN = lo, hiN = hi;   /* nur die Töne, ohne Hände (GL17: so eng darf die Kamera nie werden) */
   AV.t = t;
   if (hi < 0) {
-    if (AV.split) { AV.zb = 0; return { split: true, a: { s: AV.a.s, w: AV.a.w }, b: { s: AV.b.s, w: AV.b.w } }; }
-    if (AV.s != null) return { s: AV.s, w: AV.w };
+    if (AV.split) { AV.zb = 0; AV.ws = null; return { split: true, a: { s: AV.a.s, w: AV.a.w }, b: { s: AV.b.s, w: AV.b.w } }; }
+    if (AV.s != null) { if (AV.ws != null && GL17()) { var wq = Math.min(TW, AV.ws); return { s: clamp(AV.s + (AV.w - wq) / 2, 0, TW - wq), w: wq }; } return { s: AV.s, w: AV.w }; }
     lo = S.range.lo; hi = Math.min(S.range.hi, lo + minW);
   }
   /* 15.12. Hände aus Marvins Referenzbild (Schalter hpart): wie auf der Referenz sind beide Hände immer ganz im Bild. Liegen die Töne weit auseinander,
      zeigt die Kamera mehr Tasten (bis RSTV.nkx), statt eine Hand am Rand abzuschneiden (Blindprüfer Runde 4 bis 6: größter Mangel) */
-  var hpad = null, cf = S.set.cfull !== false, tUse = false;
+  var hpad = null, cf = S.set.cfull !== false, tUse = false, fixW0 = null;
   /* 16.12.: die Hände selbst gehören ins Bild (Kuppen aus dem letzten Bild in Tasten umgerechnet, dazu gut eine halbe Taste für Handrand und Daumenballen).
      Vorher lagen in Für Elise in 168 von 571 Bildern Kuppen neben dem Bild, z. B. wenn der Daumen den höchsten Ton spielt und die Hand weiter nach außen reicht */
   if (fixW && RSTON && S.set.hpart && !one && cf && RSTG.tips && vis.w > 0 && !vis.split && RSTG.W > 0 && AV.s != null && RSTG.tipsT != null && nowS - RSTG.tipsT < 0.15 && Math.abs(t - RSTG.tipsS) < 0.2) {   /* nur Kuppen aus dem letzten Bild und nicht nach einem Sprung (Prüfer: sonst umfasst die Kamera alte und neue Stelle) */
     var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk], TH = RSTG.tipsH && RSTG.tipsH[hk]; if (!A || !TH || nowS - TH[0] >= 0.15 || Math.abs(t - TH[1]) >= 0.2) return; tUse = true;   /* je Hand eigener Zeitstempel: eine nicht gezeichnete Hand liefert keine alten Kuppen */ for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT; lo = Math.min(lo, u - 0.5); hi = Math.max(hi, u + 0.5); } var E = RSTG.ext && RSTG.ext[hk]; if (E) { lo = Math.min(lo, vis.s + E[0] / kwT - 0.1); hi = Math.max(hi, vis.s + E[1] / kwT + 0.1); } });
   }
   if (fixW && RSTON && S.set.hpart && !one) { var cm = cf && tUse;   /* schmaler Rand nur, wenn die echten Kuppen eingerechnet sind (Prüfer 16.12.) */
-    lo = Math.max(0, lo - (cm ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cm ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cm) hpad = 0.5; }   /* 16.12.: Handrand steckt schon in nkm, fitSeg legt nur noch eine halbe Taste dazu (vorher 1,1, die Kamera ging dadurch unnötig weit heraus) */
+    lo = Math.max(0, lo - (cm ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cm ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cm) hpad = 0.5;
+    /* 17.12. GL17 (Marvin: „die Hand wird größer und kleiner“): die Hand ist immer gleich viele Tasten breit, jede Zoomänderung macht sie also größer oder kleiner.
+       6.6.15 zoomte im Präludium in einer Sekunde um bis zu 20 %. Jetzt: Breite aus den nächsten 5 s (geht früh und langsam heraus), enger erst nach 2,5 s
+       und mindestens 2 Tasten Unterschied, dazwischen wird gehalten */
+    if (GL17()) {
+      var la0 = 99, la1 = -1; for (var qa = lowerBound(Nn, t - S.maxDur - 0.1); qa < Nn.length && Nn[qa].s <= t + CAM17.la; qa++) { var na = Nn[qa]; if (na.e < t - CAM17.back) continue; la0 = Math.min(la0, wl[na.p]); la1 = Math.max(la1, wl[na.p] + (isBlack[na.p] ? 0.58 : 1)); }
+      fixW0 = fixW; var wW = la1 > la0 ? Math.min(TW, clamp(Math.ceil(Math.max(hi, la1 + CAM17.m) - Math.min(lo, la0 - CAM17.m)), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)) : fixW;   /* Rand 1 Taste: die Hand reicht etwa so weit über die Töne hinaus (Prüfer: 2 Tasten machten die Hand dauerhaft kleiner) */
+      wW = Math.max(wW, fixW);
+      if (AV.fw == null || wW > AV.fw) { AV.fw = wW; AV.fwT = null; }
+      else if (wW < AV.fw - CAM17.hy) { if (AV.fwT == null) AV.fwT = t; if (t - AV.fwT > CAM17.hold) { AV.fw = wW; AV.fwT = null; } }
+      else AV.fwT = null;
+      fixW = minW = maxW = AV.fw;
+    } }   /* 16.12.: Handrand steckt schon in nkm, fitSeg legt nur noch eine halbe Taste dazu (vorher 1,1, die Kamera ging dadurch unnötig weit heraus) */
   /* geteilt, wenn beide Hände weit auseinander liegen und es im Hochformat sonst winzig würde */
-  var portrait = ((cv.clientHeight + HL.y) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30));
+  var fixWS = fixW0 != null ? fixW0 : fixW;   /* GL17: Teilung entscheidet nach der Breite ohne Vorausschau, wie 6.6.15 */
+  var portrait = ((cv.clientHeight + HL.y) || 600) > Wc * 1.15, wide = hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30));
   /* zum Teilen braucht es klar getrennte Hände; geteilt bleibt es, solange sie halbwegs getrennt sind */
   var both = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0, gapLR = r.R[0] - r.L[1];
   /* Trennlinie nur, wenn zwischen den Händen wirklich Platz verschwendet würde: mehr als 0,7 Oktaven (4,9 weiße Tasten) frei.
      Kleiner Puffer beim Zurückgehen (4,2), damit sie nicht flackert. */
-  var want = both && S.set.split !== false && (AV.split ? (gapLR >= SPLIT_OUT && hi - lo + 2.8 > (fixW || clamp(Math.round(Wc / 19), 14, 30)) * 0.85) : (wide && gapLR > SPLIT_IN));
+  var want = both && S.set.split !== false && (AV.split ? (gapLR >= SPLIT_OUT && hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30)) * 0.85) : (wide && gapLR > SPLIT_IN));
   /* erst teilen, wenn es eine Weile nötig ist, und erst zurück, wenn es lange nicht mehr nötig ist (kein Hin und Her) */
   if (want) { AV.off = null; if (AV.on == null) AV.on = t; } else AV.on = null;
   if (AV.split && !want) { if (AV.off == null) AV.off = t; if (t - AV.off > 2.5) { AV.split = false; AV.s = null; AV.off = null; } }
@@ -1200,14 +1215,23 @@ function autoView(t) {
     /* am Rand der Tastatur: dort nicht weiter verbreitern (dann ist die Hälfte eben etwas schmaler) */
     if (oa.s < 0) { oa.w += oa.s; oa.s = 0; } if (ob.s + ob.w > TW) ob.w = TW - ob.s;
     if (oa.s + oa.w > ob.s - 1) { var cut = (oa.s + oa.w - ob.s + 1) / 2; oa.w -= cut; ob.s += cut; ob.w -= cut; }
-    if (oa.w >= 6 && ob.w >= 6) { AV.zb = 0; AV.zw = null; return { split: true, a: oa, b: ob }; }
+    if (oa.w >= 6 && ob.w >= 6) { AV.zb = 0; AV.zw = null; AV.ws = null; return { split: true, a: oa, b: ob }; }
     AV.split = false; AV.s = null;
   }
+  var loH = lo, hiH = hi;   /* GL17: Töne und Hände ohne den Schlussakkord-Ausschnitt */
   /* Schlussakkord: die Kamera geht langsam heraus, bis das ganze Stück auf die Bühne passt */
   if (ENV.end && t > ENV.end + 0.3 && Nn && Nn.length && S.range) { lo = Math.min(lo, S.range.lo); hi = Math.max(hi, S.range.hi); maxW = Math.max(maxW, Math.min(TW, hi - lo + 2)); }
-  var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink };
+  var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink }; if (AV.s == null) AV.ws = null;
   fitSeg(st, lo, hi, minW, maxW, t, hpad, hpad, hpad != null);
   AV.s = st.s; AV.w = st.w; AV.shrink = st.shrink;
+  if (GL17() && !one) {   /* GL17: Breite gleitet (heraus Feder 3, heran 1,4), Lage folgt sofort; keine Zoom-Linse, sie machte die Hand bei schnellen Stellen 30 % größer. Gilt auch im Querformat */
+    var dtw = clamp(nowS - (AV.wsT == null ? nowS : AV.wsT), 0, 0.1); AV.wsT = nowS; AV.zb = 0; AV.zw = null;
+    if (AV.ws == null) { AV.ws = AV.w; AV.wsv = 0; } else spring(AV, 'ws', AV.w, AV.w > AV.ws && !(ENV.end && t > ENV.end + 0.3) ? CAM17.wo : CAM17.w, dtw);   /* Schlussakkord: langsam heraus */
+    var wMin = Math.min(AV.w, Math.max(hiN - loN + 1, hiH - loH - 1)); if (AV.ws < wMin) { AV.ws = wMin; AV.wsv = Math.max(0, AV.wsv || 0); }   /* Töne und Hände (Kuppen, Handrand) bleiben immer im Bild */
+    var ws = Math.min(TW, AV.ws), sc0 = clamp(AV.s + (AV.w - ws) / 2, 0, TW - ws);
+    if (hiN > loN) { if (loN < sc0 + 0.3) sc0 = loN - 0.3; if (hiN > sc0 + ws - 0.3) sc0 = hiN + 0.3 - ws; }
+    return { s: clamp(sc0, 0, TW - ws), w: ws };
+  }
   return czoom(t, lo, hi, fixW, one);
 }
 /* 13.12. (Marvin: „exakt auf das Niveau der Referenzen und der Videos“; Piano-Tutorial-Video zoomt bei schnellen Stellen näher an die Tasten):
@@ -2655,20 +2679,28 @@ if (S.set.hd2 !== false) { ['fit2', 'ext', 'fl', 'sm', 'gf', 'slv', 'slx', 'tilt
 var KB16 = { ps: 0.08, kh: 3.9, hw: 4.45, ty: 0.32 };
 if (S.set.kb16 !== false) { RSTV.ps = KB16.ps; RSTV.kh = KB16.kh; RSTW.hw = KB16.hw; RSTW.ty = KB16.ty; }
 if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RSTW2.hz; RSTV.hzm = RSTW2.hzm; }   /* 16.12. Hände so groß wie in der Referenz, Klaviatur höher, mehr Boden für Hände und Ärmel (Referenz 3: Tasten bei 52 % der Bildhöhe) */
+/* 17.12. (Marvin 10:12 UTC: „Die Hand wird noch größer und kleiner und gelutscht, und bewegt sich generell (samt den Fingern) nicht smooth“, 10:14: „nicht gleitend“).
+   GL17 (Standard an, S.set.gl17 = false: wie 6.6.15): Hand D gleitet. Kamera hält ihre Breite (Vorausschau, Halten, langsames Zoomen, keine Zoom-Linse), Hand kaum noch breiter/schmaler,
+   Stellungswechsel weich überblendet und mindestens 0,4 s gehalten, Druck der Finger und Absenken der Hand mit Federn. Stellschrauben: CAM17 hier, GL17 in ktrefh.js */
+function GL17() { return S.set.gl17 !== false && S.set.hspr === true && S.set.hpart === 'D' && !!RSTON; }
+var CAM17 = { la: 5, back: 0.6, hold: 2.5, hy: 2, w: 1.4, wo: 3, m: 1 };
 function slvCol() { var b = THM.bg ? (THM.bg.rgb || THM.bg) : null; if (!b || b.length < 3) return [34, 28, 36]; return [Math.round(b[0] * 0.4 + 14), Math.round(b[1] * 0.4 + 11), Math.round(b[2] * 0.4 + 15)]; }   /* Ärmelstoff: Bodenfarbe des Themas, dunkel */
 function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var Wh = KTRefH.whole; if (!Wh.ready()) { Wh.start(); return false; }
   var tx = [], mx = 0, prm = 0;
   var ang = -((h.a || 0) + (HAND.a0 || 0)), ca = Math.cos(ang), sa = Math.sin(ang);
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i], lx = m[0] + Math.sin(f.th) * f.ln, ly = m[1] + Math.cos(f.th) * f.ln; tx[i] = lx * ca + ly * sa; if (i >= 1 && i <= 3) mx += tx[i] / 3; prm = Math.max(prm, clamp(f.pr, 0, 1)); }
+  var gl = GL17(), dt = h.wdT == null ? 0 : clamp(nowS - h.wdT, 0, 0.1); h.wdT = nowS;
+  var tS = T(); if (gl && (h.wdS == null || Math.abs(tS - h.wdS) > 0.5)) { h.wd = {}; h.wsk = null; } h.wdS = tS;   /* Sprung im Lied, Schleife: Lage und Stellung neu, nicht nachrutschen */
+  if (gl) { if (h.wsk == null) { h.wsk = prm; h.wskv = 0; } else if (dt > 0) spring(h, 'wsk', prm, 12, dt); prm = clamp(h.wsk, 0, 1); }   /* 17.12. GL17: ganze Hand senkt sich weich, nicht mit jedem Anschlag ruckartig */
   var ty = RSTG.kt + RSTG.kh * (RSTW.ty + RSTW.sink * prm), x0 = RSTG.X(h.X, hk) + sd * mx * kw;
   var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * d);
   var kws = kw * (1 + RSTV.ps * d), sc = RSTW.hw * kws / 255, kpx = kws / sc, rgb = (RSTW.fit2 && THM.to && THM.cur !== THM.to && THM.to[hk]) || col.rgb || col, F = [];   /* Gegenprüfung 16.12.: beim Themenwechsel gleich die Zielfarbe, sonst ein neues Sammelbild je Mischfarbe */
   for (var j = 0; j < 5; j++) F[j] = { dx: (tx[j] - mx) * kpx, pr: clamp(h.fg[j].pr, 0, 1), kc: rgb };
-  var fx = S.set.fx !== false, dt = h.wdT == null ? 0 : clamp(nowS - h.wdT, 0, 0.1); h.wdT = nowS;
+  var fx = S.set.fx !== false;
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
-    rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false,
+    rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false, gl: gl,
     fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   var ok = Wh.draw(cx, PO);
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS]; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose; (RSTG.ext || (RSTG.ext = {}))[hk] = RSTW.ext ? PO.extScr || null : null;
