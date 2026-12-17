@@ -711,7 +711,7 @@ void main(){
 }`;
 const FRAG_KEY3 = `
 uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1, uBv;
-uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW, uLum; uniform vec3 uLt, uRt;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW, uLum, uT, uV2; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
 void main(){
 #ifdef MIRROR
@@ -738,9 +738,21 @@ void main(){
     vec3 sc = clamp(mxc - (mxc - vCol) * min(mix(1.1, 2.2, ck), 1.0 / max(0.05, s0)), 0.0, 1.0);   /* Runde 29 (Prüfer r35: rechte Glut-Taste #FF15AD Farbton 321 gegen Note 342 und Referenz Thema 3 #F9224B 352): Sättigung farbtontreu statt über die Helligkeit (die drehte Rosa ins Magenta) */
     sc = mix(sc, sc * vec3(1.0, 1.12, 0.7), smoothstep(0.0, 0.3, vCol.r - vCol.b) * ck) * mix(0.93, 1.0, ck);   /* warme Handfarben glühen wie im Bild etwas wärmer als die Note */   /* Runde 23 (Prüfer r29: gedrückte Taste Sättigung 0,66, Referenz Thema 3 #FF9A24 und #FE2963, 0,86 bis 0,92; Runde 22 hatte nur die flache Klaviatur geändert, gezeichnet wird ab Werk diese schräge) */
     vec3 glow = mix(sc, vec3(1.0, 0.96, 0.84), (0.02 + 0.12 * fl + 0.5 * smoothstep(0.93, 0.995, vQ.y) + 0.8 * pow(1.0 - vQ.y, 2.3)) * mix(0.35, 1.0, ck));   /* Runde 31 (Prüfer r37: Glut gedrückt oben #FFB552 Sättigung 0,68, Referenz Thema 3 #FD9823 bis #FD8612, 0,86 bis 0,93; vorn passte #FEF2C6): oberes Drittel satter, vorn bleibt hell */   /* Runde 29 (Prüfer r35, selbst gemessen: Glut gedrückt über 36 pt flach #FF9313, vorn nur #FFAE4B; Referenz Thema 3 #FAA332 über #FFC248 bis #FFF2CD): vorn deutlich heller, warmweiß */   /* satt in der Handfarbe, hinten ein schmaler heller Saum an der Linie, vorn heller wie im Referenzbild */   /* Runde 14 (Prüfer r19: oben 255/255/228 bis 20 pt tief): weißer Saum nur noch die hinteren 6 bis 8 pt, darunter satte Handfarbe */
+    if (uV2 > 0.5) {   /* Paket B 17.12. (Niveau-Tafel: keine Taste leuchtet beim Anschlag; Referenz Thema 3, 5, 7: die gedrückte Taste glüht über die ganze Breite und Länge satt in Notenfarbe, in der Mitte ein heller Kern, innen kleine Lichtpunkte) */
+      float cr2 = exp(-pow((vQ.x - 0.5) / 0.2, 2.0)), ln = vQ.y;
+      vec3 body = mix(mix(sc, vec3(1.0), 0.22) * 0.92, mix(sc, vec3(1.0), 0.5), cr2);   /* Referenz: hell getönt, nicht tief gesättigt */
+      body = mix(body, vec3(1.0, 0.97, 0.9), 0.5 * exp(-pow((vQ.x - 0.5) / 0.09, 2.0)) * (0.5 + 0.5 * ln));
+      body = mix(body, vec3(1.0, 0.97, 0.9), 0.45 * smoothstep(0.9, 1.0, ln));
+      vec2 sp = vec2(vQ.x * 5.0, ln * 34.0 - uT * 2.5), sid = floor(sp) + vec2(floor(vX / max(1.0, uKw)) * 7.0, 0.0), sf = fract(sp) - 0.5;
+      float sh = fract(sin(dot(sid, vec2(12.9898, 78.233))) * 43758.5453), spk = step(0.8, sh) * smoothstep(0.24, 0.0, length(sf * vec2(1.0, 0.55))) * (0.55 + 0.45 * sin(uT * 8.0 + sh * 40.0));
+      body += vec3(1.0, 0.95, 0.85) * spk * 0.65 * smoothstep(0.08, 0.2, ex);
+      vec3 fr = mix(sc * 0.9, vec3(1.0, 0.95, 0.85), 0.3 * cr2);
+      c = mix(c, body * topF + fr * frontF + sc * 0.55 * max(0.0, side), pr);
+    } else {
     float streak = exp(-pow((vQ.x - 0.5) / 0.22, 2.0));
     { float cr = exp(-pow((vQ.x - 0.5) / 0.24, 2.0)), ed = smoothstep(0.18, 0.02, ex); glow = mix(glow, mix(glow * (1.0 + 0.3 * cr), mix(glow, vec3(1.0, 0.95, 0.82), 0.6), 0.38 * cr) * mix(1.0, 0.82, ed), uLum); glow = mix(glow, mix(sc * 1.08, vec3(1.0, 0.93, 0.8), 0.3 * cr), 0.6 * uLum * frontF); }   /* Prüfer nachher: Vorderkante der gedrückten Taste ein blasser Cremeklotz, dort glüht sie jetzt in Notenfarbe weiter */   /* Effekte 13.12. (Blindprüfer: gedrückte Taste flach wie Farbe; Referenz Thema 3, 5, 7: sie leuchtet selbst, in der Mitte fast weiß, an den Rändern satt): Lichtkern längs durch die Taste */
     c = mix(c, glow * (1.0 + 0.1 * streak), pr * 0.95 * (topF + 0.75 * frontF));
+    }
   } else {
     c = mix(uB2, uB0, vQ.y) * topF + uB1 * 1.6 * frontF + uB2 * max(0.0, side);
     /* Klavierlack: schmaler Glanzstreifen vorn und eine Spiegelung der Leuchtlinie hinten */
@@ -800,7 +812,7 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 }, uPs: { value: 0 },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 }, uPs: { value: 0 }, uT: { value: 0 }, uV2: { value: 1 },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
       uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] }, uBv: { value: [0.14, 0.15, 0.2] } };
     this.u = u;
@@ -847,6 +859,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
     u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.3 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;   /* Runde 47 (Prüfer r53: Teich-Boden unruhig, Spaltenstreuung 15,5 gegen Referenz Thema 4 5,0, gewellte Tastenspiegel wie Zickzack-Blitze): Wellen im Teich flacher, Tastenstreifen im Boden halb so stark, Glanzstreifen gerader */
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
+    u.uT.value = P.time || 0; u.uV2.value = P.kv2 === false ? 0 : 1;   /* Paket B: neue gedrückte Taste (Schalter kv2, false = wie 6.6.16) */
     u.uPs.value = P.ps || 0; for (const o of [this.ku, this.su]) { o.uPs.value = u.uPs.value; o.uKT.value = P.keyTop; o.uKF.value = u.uFront.value; }
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */

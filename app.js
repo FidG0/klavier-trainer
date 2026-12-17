@@ -1664,7 +1664,7 @@ function frame(dt) {
     /* 13.12. (Marvin: Niveau der Videos; Piano-Tutorial zeigt C3, C4, C5 klein unten auf den C-Tasten, auch unter den Händen):
        Oktavzahl auf jeder C-Taste der neuen Bühne. Die gezeichneten Hände liegen in der Ebene darüber und sind durchscheinend, die Zahl schimmert durch.
        Nicht bei 3D-Händen in der Bühne (dort lägen die Zahlen über den Fingern). Schalter „Oktavzahlen auf den C-Tasten“. */
-    if (S.set.octn !== false && kw >= 9 && !(handsOn && S.set.handStyle !== 'ref' && S.set.hand3d !== false)) {
+    if (S.set.octn !== false && kw >= 9 && !(handsOn && (RSTON || (S.set.handStyle !== 'ref' && S.set.hand3d !== false)))) {   /* Paket B 17.12.: auch in der Referenz-Bühne nicht, sonst liegt „C4“ über der Hand (Niveau-Tafel Fehler 3; die Referenz zeigt keine Oktavzahlen) */
       var ofs = clamp(kw * 0.54, 6.5, 13), oyb = keyBot - Math.max(3, kw * 0.3);
       for (m = FIRST; m <= LAST; m += 1) {
         if (m % 12 !== 0) continue;
@@ -1775,7 +1775,7 @@ function frame(dt) {
     /* Werte für die neue Bühne: alles in festen Objekten, kein neuer Speicher pro Bild */
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.ps = RST ? RSTV.ps : 0; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
-    P3.tilt = S.set.tilt !== false; P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
+    P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
     P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */

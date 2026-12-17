@@ -56,6 +56,7 @@ try{localStorage.setItem('kt:onb','1');localStorage.setItem('kt:fxlvl','hoch');}
         await sleep(250);
         await shot(path.join(OUT, `${nm}_${th}_${t0}.png`));
         const vi = await ev(() => { const K = window.__kt; return { s: +K.vis.s.toFixed(2), w: +K.vis.w.toFixed(2) }; }); console.log(`${nm}_${th}_${t0}`, JSON.stringify(vi));
+        if (process.env.PROBE) console.log('  probe', JSON.stringify(await ev(new Function('return (' + process.env.PROBE + ')'))));
       }
     }
   }
