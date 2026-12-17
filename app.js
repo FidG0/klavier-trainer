@@ -2688,7 +2688,7 @@ if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RST
    HH17 (S.set.hh17 = true schaltet Hand H ein, nur mit hd2, weil die Spreizung fit2 braucht; aus = Hand D wie 6.6.16). Standard AUS bis zur Blindprüfung und Marvins Okay.
    Runde 3 (17.12. abends): fl 1,02 (Finger sind lang gemalt; ≠ 1 hält den Weg über die Warteschlange, GL17 legt Teile nur dann vorab an), hw 5,4, wenig Fächer,
    Kuppen tiefer auf der Taste (ty 0,22), kurzer Anflug (lift). tintC: kalte Hand nimmt Blau an, tintT: warme Hand nicht zu satt (Glut 0,2: Pink der rechten Hand biss sich mit dem Feuer, Gutachter 17.12.), lum: Mondnacht weniger milchig. */
-var HH17 = { base: 'ref/haende-i', fl: 1.02, sy: 0.96, hw: 5.4, tilt: -0.1, fan: [0, -0.03, 0, 0.02, 0.05], lift: 0.06, prD: 110, tintC: { kristall: 0.26, mondnacht: 0.7 }, tintT: { glut: 0.2, kristall: 0.17, mondnacht: 0.13 }, lum: { mondnacht: 0.18 }, shd: { mondnacht: 0.8 }, ty: 0.22 };
+var HH17 = { base: 'ref/haende-k', fl: 1.02, sy: 0.96, hw: 5.4, tilt: -0.1, fan: [0, -0.03, 0, 0.02, 0.05], lift: 0.06, prD: 110, tintC: { kristall: 0.26, mondnacht: 0.7 }, tintT: { glut: 0.2, kristall: 0.17, mondnacht: 0.13 }, lum: { mondnacht: 0.18 }, shd: { mondnacht: 0.8 }, ty: 0.22 };
 /* 17.12. abends Blindset 9 (rechte Hand in Mondnacht milchig weiß, wie Handschuh oder Aufkleber ohne Schatten): kalte Hand nimmt mehr Blau an (tintC 0,7),
    weniger weißes Durchleuchten (lum 0,18), weicher Fallschatten auf den Tasten (shd, ktrefh.js wdark). */
 /* Prüfer 17.12.: Werte nicht nur beim Laden setzen und nichts teilen. HSH.bak sichert die Felder von Hand D (tiefe Kopie), applyHandSheet schaltet in beide
