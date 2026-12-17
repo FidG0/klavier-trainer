@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.21';
+var VERSION = '6.6.22';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2772,7 +2772,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
     PO.rot += sd < 0 ? -rS : rS;
     PO.fl = (PO.fl || 1) * 1.08;
   }
-  if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || 1.06;   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
+  if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && HSH.cfg === HHM ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
   var ok = Wh.draw(cx, PO);
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS]; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose; (RSTG.ext || (RSTG.ext = {}))[hk] = RSTW.ext ? PO.extScr || null : null;
   return ok;
