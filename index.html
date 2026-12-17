@@ -1571,7 +1571,7 @@ body.neon #tl{height:46px!important}
    eine Reihe mit Tempo, A, B und Schleife, darunter Beenden in eigener Zeile. Zeit und Tonzahl in einer Serifenschrift mit Ziffern auf der Grundlinie (Bodoni; Playfair hat Mediävalziffern).
    Nach der Blindmessung (2 Prüfer, volle Leiste in allen Themen vorn): Abstand unten für die Home-Leiste, mehr Luft unter den Beschriftungen, Schleife ausgeschrieben, Glut rot statt lila, dunklerer Grund. */
 .lt,.row3{display:none}
-@media (orientation:portrait),(min-height:541px){
+@media (orientation:portrait) and (min-height:700px),(min-height:701px){   /* Planer 6.6.18: volle Leiste erst ab 700 px Höhe, sonst bleiben auf 320x568 nur 53 px Fallfläche */
   body.neon.fullbar{--fbB:var(--wineB,240,150,200);--fbA:var(--wine),var(--wine2)}
   body.neon.fullbar[data-theme=glut]{--fbB:255,118,128}
   body.neon.fullbar #controls>*{flex-shrink:0}body.neon.fullbar #speeds,body.neon.fullbar #speeds button,body.neon.fullbar .row2 .pill,body.neon.fullbar #endbtn{min-height:0!important;box-sizing:border-box}body.neon.fullbar #speeds{align-items:center;max-height:29px}body.neon.fullbar #controls{gap:5px!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
@@ -1596,7 +1596,7 @@ body.neon #tl{height:46px!important}
   body.neon.fullbar .row3{display:flex;justify-content:center}
   body.neon.fullbar #endbtn{display:flex;align-items:center;gap:7px;height:28px;padding:0 26px;font:600 13px/1 var(--ui)}body.neon.fullbar #endbtn svg{width:16px;height:16px}body.neon.fullbar #endbtn b{font-weight:600}
 }
-@media (orientation:portrait) and (max-width:350px){
+@media (orientation:portrait) and (max-width:350px) and (min-height:700px){
   body.neon.fullbar .trans .rb[data-cap]::after{font-size:8.5px;letter-spacing:0}
   body.neon.fullbar #speeds button{font-size:10.5px;padding:0 4px}body.neon.fullbar .row2{gap:4px}body.neon.fullbar .row2 .pill{padding:0 7px}body.neon.fullbar #loopT{padding:0 8px}
 }

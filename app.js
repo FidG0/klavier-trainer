@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.17';
+var VERSION = '6.6.18';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -976,7 +976,7 @@ function updateUI() {
   $('ntot').textContent = S.vevents.length;
   $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
   $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime); TXT.tc = TXT.nc = '';
-  $('tdur').textContent = v.duration || S.set.fullbar !== true ? fmt(v.duration || 0, 0) : '–:––';   /* Paket U 17.12. (Planer: „0:00.0 / 0:00“ wirkt billig): ohne bekannte Länge ein Platzhalter statt 0:00 */
+  $('tdur').textContent = v.duration || S.set.fullbar === false ? fmt(v.duration || 0, 0) : fmt(S.notes.length ? S.notes[S.notes.length - 1].e : 0, 0);   /* Paket U 17.12. (Planer: „0:00.0 / 0:00“ wirkt billig): ohne Videolänge die Länge aus dem letzten Ton (Planer 6.6.18: der Platzhalter „–:––“ wirkte im Blindtest kaputt) */
   $('clrAB').classList.toggle('vis', S.A != null || S.B != null);
   setPlayIcon(S.demo ? true : v.paused);
   $('stepmode').classList.toggle('on', S.stepOn);
@@ -1376,7 +1376,7 @@ function hlGap(ga, gx, GAP, keyTop, H, uiC) {
 function frame(dt) {
   var _p0 = performance.now();
   themeStep();
-  if ((S.set.fullbar === true) !== FBAR.on) applyFullbar();
+  if ((S.set.fullbar !== false) !== FBAR.on) applyFullbar();
   var d = sizeCanvas(cv, HL.pr, HL.xpr), W = d.w, H = HL.y ? hlH(d) : d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
@@ -5090,15 +5090,15 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
 function refHStart() { if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); } }
 (function refHLater() { if (document.getElementById('splash')) { setTimeout(refHLater, 250); return; } if (window.requestIdleCallback) requestIdleCallback(refHStart, { timeout: 2500 }); else setTimeout(refHStart, 600); })();
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
-/* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, Standard aus. An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
+/* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, seit 6.6.18 Standard an (Rückfall: Schalter in den Einstellungen). An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
    unter den Knöpfen immer sichtbar, Zeit in der Schrift der Vorbilder, die Bühne wird dafür kürzer. Aus: genau die Leiste von 6.6.17. */
 /* Planer 17.12.: die volle Leiste kürzt die Bühne nur oben (Himmel). Kamera, Tastenbreite, Handgröße und alle Hochformat-Grenzen rechnen mit der Bühnenhöhe ohne Leiste (FBAR.x = Mehrhöhe der Leiste),
    sonst fiel die Bühne unter die Hochformat-Schwelle und die Kamera zoomte auf etwa 13 Tasten. FBAR.on wird jedes Bild mit S.set.fullbar verglichen, damit ein Setzen zur Laufzeit sofort wirkt. */
 var FBAR = { on: null, x: 0 };
 function fbMeasure() { var r3 = document.querySelector('#controls .row3'); FBAR.x = FBAR.on && r3 && getComputedStyle(r3).display !== 'none' ? 76 : 0; }
-function applyFullbar() { FBAR.on = S.set.fullbar === true; document.body.classList.toggle('fullbar', FBAR.on); var el = $('tFullbar'); if (el) el.classList.toggle('on', FBAR.on); fbMeasure(); if (typeof AV !== 'undefined') AV.s = null; }
+function applyFullbar() { FBAR.on = S.set.fullbar !== false; document.body.classList.toggle('fullbar', FBAR.on); var el = $('tFullbar'); if (el) el.classList.toggle('on', FBAR.on); fbMeasure(); if (typeof AV !== 'undefined') AV.s = null; }
 window.addEventListener('resize', function () { fbMeasure(); });
-(function () { applyFullbar(); var el = $('tFullbar'); if (el) el.onclick = function () { S.set.fullbar = S.set.fullbar !== true; saveSettings(); applyFullbar(); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); };
+(function () { applyFullbar(); var el = $('tFullbar'); if (el) el.onclick = function () { S.set.fullbar = S.set.fullbar === false; saveSettings(); applyFullbar(); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); };
   var eb = $('endbtn'); if (eb) eb.onclick = function () { showHome(); }; })();
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
