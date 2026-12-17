@@ -20,7 +20,7 @@ run(async (open) => {
       for (let t = t0; t <= t1; t += 1 / 60) {
         K.stepAt(t, 1 / 60); const G = K.RSTG, T = G.tips || {};
         if (K.vis.split) continue;   /* geteilte Ansicht: Tasten nicht durchgehend, nicht messen */
-        const kwT = G.W / K.vis.w, fr = G.kb + kwT * 0.95 * 0.788, y0 = K.HL.y || 0;   /* Kuppen sind CSS-Punkte der Handebene (oben = HL.y), Tasten wie RSTG.PSX */
+        const kwT = G.W / K.vis.w, fr = G.kb + kwT * 0.95 * 0.788, y0 = G.hly || 0;   /* Kuppen sind CSS-Punkte der Handebene (oben = HL.y, als RSTG.hly), Tasten wie RSTG.PSX */
         for (const hk of ['L', 'R']) { const tp = T[hk]; if (!tp) continue;
           const on = K.S.notes.filter(n => n.s <= t && n.e > t && n.h === hk);
           for (let i = 0; i < 5; i++) { const q = tp[i]; if (!q || !(q[2] >= 0.5) || !on.length) continue;
