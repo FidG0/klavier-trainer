@@ -913,6 +913,15 @@ void main(){
     else g = mix(tx * 1.04, min(vec3(1.6), mix(tx, vec3(1.0), 0.35) * 1.3), pz) * (1.0 - fog * 0.6);
     covK = clamp(max(max(tx.r, tx.g), tx.b) * 1.1, 0.0, 1.0) * (uStyle > 0.5 && uStyle < 1.5 ? 0.55 : (uStyle > 3.5 && uNT > 0.5 ? 0.75 : 1.0)); covK = max(covK, pz); emK = 1.0; alpha = 1.0;   /* Mondnacht: durchsichtige Röhre, das Licht bleibt */
   }
+  if (uV2 > 0.5 && uStyle > 3.5 && uBloom < 0.5) {   /* Blindset 9 (17.12.): Kristall-Risse wirkten kaputt (dunkle Zellen mit hellen Rissen, Blau als Flammenfleck); Referenz Thema 5: durchscheinendes Glas, große Flächen (etwa 2 je Breite), feine helle Linien, leuchtender Rand, helle Unterkante */
+    float pzK = on * playZone, wK = (1.0 - pzK) * smoothstep(2.0, 6.0, yb);
+    vec3 fq = facet3(vec2(vP.x / max(12.0, vS.x * 0.72), vP.y / max(18.0, vS.x * 1.15)) + vec2(vInfo.w * 3.1, 1.7));
+    float cL = mix(0.7, 1.1, fq.y) + 0.14 * clamp(fq.z, -1.0, 1.0) + 0.2 * smoothstep(0.35, 0.0, fq.x);
+    vec3 bK = col * (0.52 + 0.36 * smoothstep(0.3, 1.0, abs(nx))) * cL;
+    bK = mix(bK, mix(col, vec3(1.0), 0.4) * 1.1, 0.45 * exp(-max(0.0, yb - 2.0) / max(6.0, vS.x * 0.7)));
+    bK = mix(bK, mix(col, vec3(1.0), 0.5) * 1.2, (1.0 - smoothstep(0.0, 0.06, fq.x)) * 0.6);
+    bK = mix(bK, mix(col, vec3(1.0), 0.5) * 1.3, (1.0 - smoothstep(0.4, 2.2, -d)) * 0.85);
+    g = mix(g, bK, wK); covK = mix(covK, 0.85, wK); emK = mix(emK, 1.0, wK); alpha = mix(alpha, 1.0, wK); }
   if (uV2 > 0.5 && uStyle < 3.5) g = mix(g, mix(col, vec3(1.0), 0.5), exp(-nx * nx * 9.0) * 0.32 * smoothstep(3.0, 9.0, yb) * (1.0 - on * playZone));   /* Paket B 17.12. (Blindmessung PR 62: Ziel heller Kern; Kristall-Facetten: größere Splitter in Runde 3 wieder zurück auf die klareren Flächen von 6.6.16, Blindmessung Runde 3) */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
   if (uFS > 0.5 && uStyle > 0.5 && uStyle < 1.5 && on > 0.5) { float shf = exp(-nx * nx * 10.0) * mix(0.35, 1.0, exp(-max(0.0, yb) / max(8.0, vS.x * 1.5))); covK *= 0.2; g = mix(g * 0.22, mix(col, vec3(1.0), 0.2) * 0.75, shf * 0.6); }   /* 15.12. Feinschliff (3 Prüfer: beim Anschlag bleibt die Notenhülle als dunkler Kasten stehen, im Vorbild löst sie sich in Stern und Lichtschaft auf): klingende Note fast durchsichtig, innen ein Lichtschaft */
@@ -1455,7 +1464,7 @@ void main(){
    wetv: ein Schleier, der die gespiegelten Tasten nach unten weich abdunkelt (glänzender, tiefer Boden statt harter Streifen);
    wet: je klingendem Ton eine lange, senkrecht verschmierte Lichtbahn in Notenfarbe mit hellem Kern, leicht gebrochen wie auf nassem Lack ---------- */
 const FRAG_WETV = `
-uniform float uTime, uN;
+uniform float uTime, uN, uV2; uniform vec3 uCL, uCR;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol;
 ${NOISE}
 void main(){
@@ -1463,6 +1472,10 @@ void main(){
   float a = (0.25 + 0.45 * smoothstep(0.0, 1.0, y)) * vCol.a;
   float sh = uN > 0.5 ? noise(vec2(vP.x * 0.05, vP.y * 0.5 - uTime * 0.6)) : 0.5;
   vec3 glint = vec3(1.0) * exp(-vP.y / 1.2) * 0.1 * (0.6 + 0.8 * sh);   /* feine Glanzkante, wo der Boden an die Tasten stößt */
+  if (uV2 > 0.5) {   /* Blindset 9 (17.12.): Spiegelzone unter der Klaviatur leer und dunkel; Referenz 3, 5, 7: nasser Boden mit warmem und kühlem Schimmer der Bühne */
+    float xs = vP.x / max(1.0, vS.x), sw = 0.65 + 0.35 * noise(vec2(xs * 9.0, y * 2.0 + uTime * 0.1));
+    vec3 shn = mix(uCL, uCR, smoothstep(0.3, 0.7, xs)) * (0.32 * (1.0 - 0.5 * y) * sw);
+    a *= 0.4; gl_FragColor = vec4(vCol.rgb * a + glint * vCol.a + shn, a); return; }
   gl_FragColor = vec4(vCol.rgb * a + glint * vCol.a, a);
 }`;
 const FRAG_WET = `
@@ -1631,7 +1644,7 @@ function init(canvas) {
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('hstar', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_HSTAR, { uPad: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* 13.12. Folgepaket */
   layer('cstar', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_CSTAR, { uPad: { value: 0 }, uTime: { value: 0 }, uRay: { value: 1 }, uHF: { value: 0 }, uSB: { value: 0 }, uFS: { value: 0 }, uV2: { value: 0 } }, 2.95, labelScene, { blending: AdditiveBlending });   /* 14.12. Kontaktstern, unter den Buchstaben (3) */
-  layer('wetv', 1, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WETV, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.4, labelScene);   /* nach der Klaviatur und ihrem Spiegelbild, vor den Schildern */
+  layer('wetv', 1, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WETV, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 }, uV2: { value: 0 }, uCL: { value: new Float32Array([1, 0.5, 0.2]) }, uCR: { value: new Float32Array([0.3, 0.5, 1]) } }, 2.4, labelScene);   /* nach der Klaviatur und ihrem Spiegelbild, vor den Schildern */
   layer('wet', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WET, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.45, labelScene, { blending: AdditiveBlending });
   layer('dust', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_DUST, { uPad: { value: 0 }, uTime: { value: 0 }, uStyle: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* Runde 46: Funkenstaub */
   layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, { uBl: { value: 0 }, uKS: { value: 0 } }, 9, null, { blending: AdditiveBlending });
@@ -2008,7 +2021,7 @@ function end(P) {
         WA.aCol.array[k] = rgb[0] / 255; WA.aCol.array[k + 1] = rgb[1] / 255; WA.aCol.array[k + 2] = rgb[2] / 255; WA.aCol.array[k + 3] = (0.75 + 0.5 * Math.exp(-age / 0.25)) * (P.scene === 'teich' ? 0.8 : 1); }
       M.wet.u.uTime.value = P.time; M.wet.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wet, nW, ['aRect', 'aCol']);
       const WV = M.wetv.A; WV.aRect.array[0] = 0; WV.aRect.array[1] = kb; WV.aRect.array[2] = W; WV.aRect.array[3] = fh; WV.aCol.array[0] = 0.02; WV.aCol.array[1] = 0.015; WV.aCol.array[2] = 0.045; WV.aCol.array[3] = 1;
-      M.wetv.u.uTime.value = P.time; M.wetv.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wetv, nW > 0 || (VX.wet && P.tilt && fh > 4) ? 1 : 0, ['aRect', 'aCol']); }
+      M.wetv.u.uTime.value = P.time; M.wetv.u.uV2.value = P.kv2 === false ? 0 : 1; c3(M.wetv.u.uCL.value, P.L || P.ui); c3(M.wetv.u.uCR.value, P.R || P.ui); M.wetv.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wetv, nW > 0 || (VX.wet && P.tilt && fh > 4) ? 1 : 0, ['aRect', 'aCol']); }
     { const KG = M.kglow.A, kb = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot, kh = kb - P.keyTop, rd = FL.refl && lv >= 2 ? P.kw * 9 : 0;   /* Effekte 13.12.: Tastenlicht je klingendem Ton */
       for (let j = 0; j < nb; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 3.4;
         KG.aRect.array[k] = a[0] - w / 2; KG.aRect.array[k + 1] = P.keyTop; KG.aRect.array[k + 2] = w; KG.aRect.array[k + 3] = kh + rd;
