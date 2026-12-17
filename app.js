@@ -5072,7 +5072,7 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 });
 syncStageUI();
 /* Paket B 17.12.: nahe Kamera (Standard aus, an erst nach Marvins Okay) */
-var KGL_DEF = false;   /* Paket B Runde 6 (17.12.): Kristall-Noten als klares Glas; Standard erst an, wenn die Blindmessung besser ist und Marvin es gesehen hat */
+var KGL_DEF = true;   /* Paket B Runde 6 (17.12.): Kristall-Noten als klares Glas; Standard an, weil Blindrunde 5 besser war (2 von 2 frischen Prüfern, Material 62,5 statt 50 %); aus = Bild von 6.6.17 */
 function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true; }
 (function () { var el = $('tKGl'); if (!el) return; var sy = function () { el.classList.toggle('on', kglOn()); }; el.onclick = function () { S.set.kgl = !kglOn(); saveSettings(); sy(); dirty(); }; sy(); })();
 (function () { var el = $('tCNah'); if (!el) return; var sy = function () { el.classList.toggle('on', S.set.cnah === true); }; el.onclick = function () { S.set.cnah = S.set.cnah !== true; AV.near = false; AV.nearT = null; saveSettings(); sy(); dirty(); }; sy(); })();
