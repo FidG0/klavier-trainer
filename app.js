@@ -1140,16 +1140,19 @@ function autoView(t) {
   var one = S.focus !== 'B', minW = one ? clamp(Math.round(Wc / 38), 9, 20) : clamp(Math.round(Wc / 30), 11, 24), maxW = Math.max(minW, Math.min(TW, clamp(Math.round(Wc / 13), 18, 52)));
   /* flaches Querformat: Tasten nicht breiter, als die Höhe hergibt, sonst ragt die Hand aus dem Bild */
   var Hc = (cv.clientHeight + HL.y) || 600; minW = Math.max(minW, Math.min(TW, Math.round(Wc * 4.2 / (Hc * 0.34)))); maxW = Math.max(maxW, minW);
+  /* Paket B 17.12. nahe Kamera (Marvin 17.12. 15:03 UTC „beides ja“, Schalter cnah, Standard aus): wie Referenz Thema 3 bis 7 etwa 15 bis 18 weiße Tasten,
+     die Kamera folgt den Händen weich; reicht ein Stück weiter, bleiben die gleich anzuschlagenden Töne im Bild (keine Trennlinie) */
+  var NEAR = !!(RSTON && S.set.cnah === true && Hc > Wc * 1.15 && one === false), NKA = NEAR ? CNAH.nk : RSTV.nk, loP = 99, hiP = -1;
   /* 6.5.0: im Hochformat wie auf den Referenzbildern fest etwa 27 weiße Tasten; die Kamera fährt nur noch mit (kein Zoomen, die Trefferlinie bleibt ruhig) */
   var fixW = ST3.on && Hc > Wc * 1.15 && S.set.zoom !== true ? (RSTON ? RSTV.nk : clamp(Math.round(Wc / 14.2), 20, 30)) : 0;   /* Referenz-Bühne: nah dran wie Referenz Thema 1 und 6 (etwa 13 weiße Tasten) */
   if (fixW) { minW = maxW = Math.min(TW, fixW); }
   /* neue Bühne: näher dran wie auf den Bildern (breite Noten, große Hände); die Kamera schaut nur auf die nächsten Töne und fährt früh genug mit */
-  var tEnd = ST3.on ? t + Math.max(1.4, (S.set.fall || 3) * (RSTON && S.set.cfull !== false ? 1 : 0.62) + (RSTON && S.set.cfull !== false ? 0.35 : 0)) : t + Math.max(2.4, (S.set.fall || 3) * 1.3);   /* 16.12. (Marvin: „die Noten sind teilweise abgeschnitten, wenn weit rausgezoomt wird“): auf der Referenz-Bühne schaut die Kamera auf alle Noten, die auf dem Bildschirm stehen, plus 0,35 s Vorlauf, statt nur auf die nächsten 62 % der Fallzeit. Vorher lagen in Für Elise in 323 von 571 Bildern fallende Noten halb neben dem Bild. cfull = false: wie 6.6.13 */
+  var tEnd = NEAR ? t + Math.max(1.0, (S.set.fall || 3) * CNAH.fall) : ST3.on ? t + Math.max(1.4, (S.set.fall || 3) * (RSTON && S.set.cfull !== false ? 1 : 0.62) + (RSTON && S.set.cfull !== false ? 0.35 : 0)) : t + Math.max(2.4, (S.set.fall || 3) * 1.3);   /* 16.12. (Marvin: „die Noten sind teilweise abgeschnitten, wenn weit rausgezoomt wird“): auf der Referenz-Bühne schaut die Kamera auf alle Noten, die auf dem Bildschirm stehen, plus 0,35 s Vorlauf, statt nur auf die nächsten 62 % der Fallzeit. Vorher lagen in Für Elise in 323 von 571 Bildern fallende Noten halb neben dem Bild. cfull = false: wie 6.6.13 */
   function scan(tE) {
     for (var q = lowerBound(Nn, t - S.maxDur - 0.1); q < Nn.length && Nn[q].s <= tE; q++) {   /* nur Töne, die gleich auf dem Bildschirm erscheinen: so passt alles mit Rand hinein */
       var n = Nn[q]; if (n.e < t - 0.6) continue; if (one && n.h && n.h !== S.focus) continue;
       var u0 = wl[n.p], u1 = wl[n.p] + (isBlack[n.p] ? 0.58 : 1);
-      lo = Math.min(lo, u0); hi = Math.max(hi, u1);
+      lo = Math.min(lo, u0); hi = Math.max(hi, u1); if (n.s <= t + CNAH.soon) { loP = Math.min(loP, u0); hiP = Math.max(hiP, u1); }
       var rr = r[n.h] || r.R; rr[0] = Math.min(rr[0], u0); rr[1] = Math.max(rr[1], u1);
     }
   }
@@ -1178,13 +1181,13 @@ function autoView(t) {
     var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk], TH = RSTG.tipsH && RSTG.tipsH[hk]; if (!A || !TH || nowS - TH[0] >= 0.15 || Math.abs(t - TH[1]) >= 0.2) return; tUse = true;   /* je Hand eigener Zeitstempel: eine nicht gezeichnete Hand liefert keine alten Kuppen */ for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT; lo = Math.min(lo, u - 0.5); hi = Math.max(hi, u + 0.5); } var E = RSTG.ext && RSTG.ext[hk]; if (E) { lo = Math.min(lo, vis.s + E[0] / kwT - 0.1); hi = Math.max(hi, vis.s + E[1] / kwT + 0.1); } });
   }
   if (fixW && RSTON && S.set.hpart && !one) { var cm = cf && tUse;   /* schmaler Rand nur, wenn die echten Kuppen eingerechnet sind (Prüfer 16.12.) */
-    lo = Math.max(0, lo - (cm ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cm ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cm) hpad = 0.5;
+    lo = Math.max(0, lo - (cm ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cm ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), NKA, NEAR ? CNAH.nkx : cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cm) hpad = 0.5;
     /* 17.12. GL17 (Marvin: „die Hand wird größer und kleiner“): die Hand ist immer gleich viele Tasten breit, jede Zoomänderung macht sie also größer oder kleiner.
        6.6.15 zoomte im Präludium in einer Sekunde um bis zu 20 %. Jetzt: Breite aus den nächsten 5 s (geht früh und langsam heraus), enger erst nach 2,5 s
        und mindestens 2 Tasten Unterschied, dazwischen wird gehalten */
     if (GL17()) {
-      var la0 = 99, la1 = -1; for (var qa = lowerBound(Nn, t - S.maxDur - 0.1); qa < Nn.length && Nn[qa].s <= t + CAM17.la; qa++) { var na = Nn[qa]; if (na.e < t - CAM17.back) continue; la0 = Math.min(la0, wl[na.p]); la1 = Math.max(la1, wl[na.p] + (isBlack[na.p] ? 0.58 : 1)); }
-      fixW0 = fixW; var wW = la1 > la0 ? Math.min(TW, clamp(Math.ceil(Math.max(hi, la1 + CAM17.m) - Math.min(lo, la0 - CAM17.m)), RSTV.nk, cf ? RSTV.nkx2 : RSTV.nkx)) : fixW;   /* Rand 1 Taste: die Hand reicht etwa so weit über die Töne hinaus (Prüfer: 2 Tasten machten die Hand dauerhaft kleiner) */
+      var la0 = 99, la1 = -1; for (var qa = lowerBound(Nn, t - S.maxDur - 0.1); qa < Nn.length && Nn[qa].s <= t + (NEAR ? CNAH.la : CAM17.la); qa++) { var na = Nn[qa]; if (na.e < t - CAM17.back) continue; la0 = Math.min(la0, wl[na.p]); la1 = Math.max(la1, wl[na.p] + (isBlack[na.p] ? 0.58 : 1)); }
+      fixW0 = fixW; var wW = la1 > la0 ? Math.min(TW, clamp(Math.ceil(Math.max(hi, la1 + CAM17.m) - Math.min(lo, la0 - CAM17.m)), NKA, NEAR ? CNAH.nkx : cf ? RSTV.nkx2 : RSTV.nkx)) : fixW;   /* Rand 1 Taste: die Hand reicht etwa so weit über die Töne hinaus (Prüfer: 2 Tasten machten die Hand dauerhaft kleiner) */
       wW = Math.max(wW, fixW);
       if (AV.fw == null || wW > AV.fw) { AV.fw = wW; AV.fwT = null; }
       else if (wW < AV.fw - CAM17.hy) { if (AV.fwT == null) AV.fwT = t; if (t - AV.fwT > CAM17.hold) { AV.fw = wW; AV.fwT = null; } }
@@ -1198,7 +1201,7 @@ function autoView(t) {
   var both = portrait && S.focus === 'B' && r.L[1] > 0 && r.R[1] > 0, gapLR = r.R[0] - r.L[1];
   /* Trennlinie nur, wenn zwischen den Händen wirklich Platz verschwendet würde: mehr als 0,7 Oktaven (4,9 weiße Tasten) frei.
      Kleiner Puffer beim Zurückgehen (4,2), damit sie nicht flackert. */
-  var want = both && S.set.split !== false && (AV.split ? (gapLR >= SPLIT_OUT && hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30)) * 0.85) : (wide && gapLR > SPLIT_IN));
+  var want = both && !NEAR && S.set.split !== false && (AV.split ? (gapLR >= SPLIT_OUT && hi - lo + 2.8 > (fixWS || clamp(Math.round(Wc / 19), 14, 30)) * 0.85) : (wide && gapLR > SPLIT_IN));
   /* erst teilen, wenn es eine Weile nötig ist, und erst zurück, wenn es lange nicht mehr nötig ist (kein Hin und Her) */
   if (want) { AV.off = null; if (AV.on == null) AV.on = t; } else AV.on = null;
   if (AV.split && !want) { if (AV.off == null) AV.off = t; if (t - AV.off > 2.5) { AV.split = false; AV.s = null; AV.off = null; } }
@@ -1223,12 +1226,14 @@ function autoView(t) {
   if (ENV.end && t > ENV.end + 0.3 && Nn && Nn.length && S.range) { lo = Math.min(lo, S.range.lo); hi = Math.max(hi, S.range.hi); maxW = Math.max(maxW, Math.min(TW, hi - lo + 2)); }
   var st = AV.s == null ? {} : { s: AV.s, w: AV.w, shrink: AV.shrink }; if (AV.s == null) AV.ws = null;
   fitSeg(st, lo, hi, minW, maxW, t, hpad, hpad, hpad != null);
+  if (NEAR && st.w > CNAH.nkx) { st.s += (st.w - CNAH.nkx) / 2; st.w = CNAH.nkx; st.s = clamp(st.s, 0, TW - st.w); }   /* nahe Kamera: nie breiter als 18 Tasten (fitSeg erlaubt sonst 20 % mehr) */
   AV.s = st.s; AV.w = st.w; AV.shrink = st.shrink;
   if (GL17() && !one) {   /* GL17: Breite gleitet (heraus Feder 3, heran 1,4), Lage folgt sofort; keine Zoom-Linse, sie machte die Hand bei schnellen Stellen 30 % größer. Gilt auch im Querformat */
     var dtw = clamp(nowS - (AV.wsT == null ? nowS : AV.wsT), 0, 0.1); AV.wsT = nowS; AV.zb = 0; AV.zw = null;
     if (AV.ws == null) { AV.ws = AV.w; AV.wsv = 0; } else spring(AV, 'ws', AV.w, AV.w > AV.ws && !(ENV.end && t > ENV.end + 0.3) ? CAM17.wo : CAM17.w, dtw);   /* Schlussakkord: langsam heraus */
     var wMin = Math.min(AV.w, Math.max(hiN - loN + 1, hiH - loH - 1)); if (AV.ws < wMin) { AV.ws = wMin; AV.wsv = Math.max(0, AV.wsv || 0); }   /* Töne und Hände (Kuppen, Handrand) bleiben immer im Bild */
     var ws = Math.min(TW, AV.ws), sc0 = clamp(AV.s + (AV.w - ws) / 2, 0, TW - ws);
+    if (NEAR && hiP > loP) { loN = loP; hiN = hiP; }   /* nahe Kamera: nur die gleich anzuschlagenden Töne müssen sicher ins Bild */
     if (hiN > loN) { if (loN < sc0 + 0.3) sc0 = loN - 0.3; if (hiN > sc0 + ws - 0.3) sc0 = hiN + 0.3 - ws; }
     return { s: clamp(sc0, 0, TW - ws), w: ws };
   }
@@ -1380,8 +1385,8 @@ function frame(dt) {
   var handsOn = S.set.hands;
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail;
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
-  var keyH = RST ? clamp(kwK * RSTV.kh, 52, H * RSTV.kc) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
-  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; hz = clamp(keyH * (hzD ? RSTV.hz : 0.8), 30, H * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, H * 0.55 - keyH)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
+  var NEAR3 = RST && S.set.cnah === true, keyH = RST ? clamp(kwK * (NEAR3 ? CNAH.kh : RSTV.kh), 52, H * (NEAR3 ? CNAH.kc : RSTV.kc)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, H * (H < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], H * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, H * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; hz = clamp(keyH * (hzD ? (NEAR3 ? CNAH.hz : RSTV.hz) : 0.8), 30, H * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, H * 0.55 - keyH)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST; RSTG.H = H;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */ RSTG.PSX = PSX;
@@ -2684,6 +2689,7 @@ if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RST
    Stellungswechsel weich überblendet und mindestens 0,4 s gehalten, Druck der Finger und Absenken der Hand mit Federn. Stellschrauben: CAM17 hier, GL17 in ktrefh.js */
 function GL17() { return S.set.gl17 !== false && S.set.hspr === true && S.set.hpart === 'D' && !!RSTON; }
 var CAM17 = { la: 5, back: 0.6, hold: 2.5, hy: 2, w: 1.4, wo: 3, m: 1 };
+var CNAH = { nk: 15, nkx: 18, fall: 0.55, soon: 0.9, la: 2.5, kh: 5.6, kc: 0.34, hz: 0.75 };   /* Tasten länger und weniger Boden: Referenz Thema 7 Trefferlinie bei 51 % der Höhe, Tasten 145 pt, Boden 75 pt */   /* Paket B nahe Kamera: 15 bis 18 Tasten, Blick auf gut die halbe Fallzeit, 0,9 s sicher im Bild, Breite aus 2,5 s Vorausschau */
 function slvCol() { var b = THM.bg ? (THM.bg.rgb || THM.bg) : null; if (!b || b.length < 3) return [34, 28, 36]; return [Math.round(b[0] * 0.4 + 14), Math.round(b[1] * 0.4 + 11), Math.round(b[2] * 0.4 + 15)]; }   /* Ärmelstoff: Bodenfarbe des Themas, dunkel */
 function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var Wh = KTRefH.whole; if (!Wh.ready()) { Wh.start(); return false; }
