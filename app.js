@@ -148,6 +148,7 @@ function applyTheme(instant, force) {
   /* Runde 5: Akzent für Abspielkopf, Tempo-Chip und Abschnittsnummern je Thema (Prüfer: überall dasselbe Pink) */
   THM.ph = ({ glut: [226, 68, 133], mondnacht: [156, 60, 252], teich: [94, 247, 200], kristall: [87, 199, 255] })[key] || [226, 68, 133];
   st.setProperty('--ph', THM.ph.join(','));
+  THM.wv = mixc(rv, WHITE, 0.12);   /* Paket U 17.12. (Blindset 9: Leiste wirkt wie ein Standard-Abspieler): Wellenfarbe der Zeitleiste je Thema wie auf den Themenbildern */
   if (typeof tlDims === 'object' && tlDims) tlDims.w = -1;
   st.setProperty('--thb', mixc(to.L, BLACK, 0.22).join(','));
   st.setProperty('--stb', mixc(to.bg, [24, 16, 22], 0.5).join(','));
@@ -988,7 +989,7 @@ function updateUI() {
 }
 
 /* ============ Zeitleiste ============ */
-var tlLayer = document.createElement('canvas'), tlDims = { w: 0, h: 0 };
+var tlLayer = document.createElement('canvas'), tlHi = document.createElement('canvas'), tlDims = { w: 0, h: 0 }, tlRef = false;
 function sizeCanvas(c, cap, force) {
   var r = c.getBoundingClientRect(), dpr = force || Math.min(window.devicePixelRatio || 1, cap || 3);   /* force: feste Pixeldichte nur für die Videoaufnahme */
   var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
@@ -1004,32 +1005,29 @@ function renderTimelineLayer() {
   if (S.A != null && S.B != null && S.B > S.A) {
     c.fillStyle = 'rgba(246,239,227,.10)'; c.fillRect(S.A / dur * W, 0, (S.B - S.A) / dur * W, H);
   }
-  var refTL = document.body.classList.contains('neon');
+  var refTL = document.body.classList.contains('neon'); tlRef = refTL;
+  tlHi.width = W; tlHi.height = H; var hc = tlHi.getContext('2d'); hc.clearRect(0, 0, W, H);
   if (S.notes.length && refTL) {
-    /* 6.5.0 nach Referenzbild: zwei feine Wellenspuren, oben rechte Hand, unten linke Hand */
-    var dp = d.dpr, step = Math.max(2, Math.round(1.5 * dp)), nb = Math.ceil(W / step), amp = H * 0.14;
-    [['R', 0.52], ['L', 0.79]].forEach(function (tr) {
-      var hk = tr[0], cy = H * tr[1], on = S.focus === 'B' || S.focus === hk, A = new Float32Array(nb);
-      S.notes.forEach(function (n) {
-        if (n.h !== hk) return;
-        var vel = n.v > 1 ? n.v / 127 : (n.v > 0 ? n.v : 0.8);
-        var b0 = Math.floor(n.s / dur * W / step), b1 = Math.max(b0, Math.floor(n.e / dur * W / step));
-        for (var b = Math.max(0, b0); b <= b1 && b < nb; b++) A[b] += (b === b0 ? 0.6 : 0.16) * vel;
-        for (var b2 = b0 + 1; b2 <= b0 + 3 && b2 < nb; b2++) if (b2 >= 0) A[b2] += 0.32 * (1 - (b2 - b0) / 4) * vel;
-      });
-      var col = hk === 'R' ? mixc(COLS.R.rgb, BLACK, 0.1) : mixc(COLS.L.rgb, BLACK, 0.14);
-      c.fillStyle = rgba(col, on ? 0.3 : 0.1); c.fillRect(0, cy - dp * 0.5, W, dp);
-      c.save(); c.shadowColor = rgba(col, on ? 0.55 : 0); c.shadowBlur = 3 * dp;
-      c.fillStyle = rgba(col, on ? 0.95 : 0.24);
-      var bw = Math.max(1, step - Math.round(dp * 0.5));
-      for (var b3 = 0; b3 < nb; b3++) {
-        if (A[b3] < 0.02) continue;
-        var hs = Math.sin(b3 * 12.9898 + (hk === 'R' ? 3.1 : 7.7)) * 43758.5453; hs -= Math.floor(hs);
-        var hh = Math.max(dp * 0.75, Math.min(1, A[b3]) * (0.5 + 0.5 * hs) * amp);
-        c.fillRect(b3 * step, cy - hh, bw, hh * 2);
-      }
-      c.restore();
+    /* Paket U 17.12. (Blindset 9: die Leiste wirkt wie ein Standard-Abspieler; alle Themenbilder 2, 4, 5, 6, 7 zeigen eine Welle in der Themenfarbe über einer Fortschrittslinie mit leuchtendem Knopf):
+       eine Welle aus den Tönen der gewählten Hand, gespielt hell mit Schein, noch offen gedämpft. Die helle Fassung liegt in tlHi und wird beim Zeichnen bis zum Abspielkopf aufgedeckt. */
+    var dp = d.dpr, step = Math.max(3, Math.round(2.3 * dp)), nb = Math.ceil(W / step), cy = H * 0.46, amp = H * 0.28, A = new Float32Array(nb);
+    S.notes.forEach(function (n) {
+      if (!(S.focus === 'B' || S.focus === n.h)) return;
+      var vel = n.v > 1 ? n.v / 127 : (n.v > 0 ? n.v : 0.8);
+      var b0 = Math.floor(n.s / dur * W / step), b1 = Math.max(b0, Math.floor(n.e / dur * W / step));
+      for (var b = Math.max(0, b0); b <= b1 && b < nb; b++) A[b] += (b === b0 ? 0.42 : 0.1) * vel;
+      for (var b2 = b0 + 1; b2 <= b0 + 3 && b2 < nb; b2++) if (b2 >= 0) A[b2] += 0.22 * (1 - (b2 - b0) / 4) * vel;
     });
+    var wv = THM.wv || [190, 150, 255], bw = Math.max(1, step - Math.round(dp * 1.1));
+    c.fillStyle = rgba(wv, 0.34); hc.save(); hc.shadowColor = rgba(wv, 0.8); hc.shadowBlur = 4 * dp; hc.fillStyle = rgba(mixc(wv, WHITE, 0.18), 1);
+    for (var b3 = 0; b3 < nb; b3++) {
+      if (A[b3] < 0.02) continue;
+      var hs = Math.sin(b3 * 12.9898 + 3.1) * 43758.5453; hs -= Math.floor(hs);
+      var hh = Math.max(dp * 0.75, Math.min(1, A[b3]) * (0.45 + 0.55 * hs) * amp);
+      c.fillRect(b3 * step, cy - hh, bw, hh * 2); hc.fillRect(b3 * step, cy - hh, bw, hh * 2);
+    }
+    hc.restore();
+    var ty = H - 5 * dp; c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(0, ty - dp, W, 2 * dp);
   } else if (S.notes.length) {
     /* Stärke der Musik als feiner Verlauf hinter den Tönen (laute Stellen höher) */
     envAt(0);
@@ -1078,10 +1076,20 @@ function drawTimeline() {
   tcx.clearRect(0, 0, tl.width, tl.height); tcx.drawImage(tlLayer, 0, 0);
   var dur = v.duration || 1, dpr = Math.min(window.devicePixelRatio || 1, 3), x = (S.demo ? 0 : v.currentTime) / dur * tl.width;
   var ph = document.body.classList.contains('neon') ? (THM.ph || [226, 68, 133]) : [210, 58, 85];   /* Referenz: Abspielkopf pink #E24485, je Thema eigener Akzent */
+  if (tlRef) {
+    /* Paket U 17.12.: gespielter Teil hell, darunter Fortschrittslinie mit leuchtendem Knopf wie auf den Themenbildern */
+    var wv = THM.wv || [190, 150, 255], ty = tl.height - 5 * dpr;
+    if (x > 0) tcx.drawImage(tlHi, 0, 0, x, tl.height, 0, 0, x, tl.height);
+    tcx.save(); tcx.shadowColor = rgba(wv, 0.9); tcx.shadowBlur = 6 * dpr; tcx.fillStyle = rgba(mixc(wv, WHITE, 0.1), 1); tcx.fillRect(0, ty - dpr, x, 2 * dpr);
+    tcx.fillStyle = 'rgba(255,255,255,.5)'; tcx.fillRect(x - 0.5 * dpr, 2 * dpr, dpr, ty - 4 * dpr);
+    tcx.shadowBlur = 9 * dpr; tcx.beginPath(); tcx.arc(Math.max(5 * dpr, x), ty, 5 * dpr, 0, Math.PI * 2); tcx.fillStyle = rgba(mixc(wv, WHITE, 0.25), 1); tcx.fill();
+    tcx.shadowBlur = 0; tcx.beginPath(); tcx.arc(Math.max(5 * dpr, x), ty, 2.4 * dpr, 0, Math.PI * 2); tcx.fillStyle = '#fff'; tcx.fill(); tcx.restore();
+  } else {
   var g = tcx.createLinearGradient(x - 12 * dpr, 0, x, 0); g.addColorStop(0, rgba(ph, 0)); g.addColorStop(1, rgba(ph, 0.28));
   tcx.fillStyle = g; tcx.fillRect(x - 12 * dpr, 0, 12 * dpr, tl.height);
   tcx.fillStyle = rgba(ph, 1); tcx.fillRect(x - dpr, 0, 2 * dpr, tl.height);
   tcx.beginPath(); tcx.moveTo(x - 4 * dpr, 0); tcx.lineTo(x + 4 * dpr, 0); tcx.lineTo(x + 4 * dpr, 3 * dpr); tcx.lineTo(x, 7 * dpr); tcx.lineTo(x - 4 * dpr, 3 * dpr); tcx.closePath(); tcx.fill();
+  }
   /* Runde 16 (Prüfer r21: der Abspielkopf verdeckte die Abschnittsnummer): liegt der Kopf auf einer Nummer, steht die Nummer mit dunklem Rand davor */
   for (var li = 0; li < tlLab.length; li++) {
     var L = tlLab[li]; tcx.font = L.f; var tw = tcx.measureText(L.t).width;
@@ -4279,7 +4287,7 @@ function bspWatch() {
     }
   }, 250);
 }
-function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) BSP.last = null; }
+function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) { BSP.last = null; BSP.pend = null; } }   /* Prüfer 17.12.: wer schließt, verwirft auch den zurückgehaltenen Hinweis (Lied verlassen, Startseite, Zurück) */
 /* 17.12. Paket U (Niveau-Tafel: Hinweis „Drück auf Play“ lag über den Einstellungen, wenn man sie öffnete, während das Beispiel lud):
    Hinweise erscheinen nur, wenn kein Blatt und kein Fenster offen ist. Öffnet sich eins, verschwindet der Hinweis und kommt zurück, sobald es zu ist. */
 function bspFrei() {
@@ -4288,12 +4296,20 @@ function bspFrei() {
   return !document.querySelector('.bsheet:not([hidden]),#cdlg:not([hidden]),.smenu,.micdeny,#bspend');
 }
 function bspBlatt() {
-  if ($('bsptip') && !bspFrei()) { BSP.pend = BSP.last; bspClose(); return; }
-  if (!$('bsptip') && BSP.pend && bspFrei() && bspOn() && !bspSeen('tipps')) { var a = BSP.pend; BSP.pend = null; bspTip.apply(null, a); }
+  if ($('bsptip') && !bspFrei()) { var l = BSP.last; bspClose(); BSP.pend = l; return; }
+  if (!$('bsptip') && BSP.pend && bspFrei()) {
+    var a = BSP.pend; BSP.pend = null;
+    /* Prüfer 17.12.: nur in der Spielansicht wieder zeigen, und nur wenn das Ziel sichtbar ist. Sonst verwerfen, nie von selbst weiterschalten oder abspielen. */
+    var o = $('onb'), z = document.querySelector(a[1]);
+    if (!bspOn() || bspSeen('tipps') || document.body.classList.contains('home-on') || (o && !o.hidden) || $('busy').style.display === 'flex' || !z || !z.offsetParent) return;
+    bspTip.apply(null, a);
+  }
 }
 if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg'].forEach(function (id) {
   var e = $(id); if (e) new MutationObserver(function () { setTimeout(bspBlatt, 0); }).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
 });
+/* Prüfer 17.12.: Menüs, Mikrofon-Hinweis und Abschluss werden in body eingefügt und entfernt, auch das muss den Hinweis zurückholen */
+if (window.MutationObserver) new MutationObserver(function () { if (BSP && BSP.pend) setTimeout(bspBlatt, 0); }).observe(document.body, { childList: true });
 function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
 function bspTip(n, sel, above, h, p, btn, go) {
   bspClose();
@@ -4670,7 +4686,7 @@ if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PW
 /* ============ RESONANCE: Einführung ============ */
 var ONB = { i: 0, n: 4 };
 function onbOpen() {
-  var o = $('onb'); o.hidden = false; homeOn(false);
+  var o = $('onb'); o.hidden = false; homeOn(false); if (typeof bspClose === 'function') bspClose();   /* Prüfer 17.12.: kein Beispiel-Hinweis über der Einführung */
   var v1 = $('onbv'); try { v1.preload = 'auto'; v1.load(); } catch (e) {}
   var lv = +(localStorage.getItem('kt:level') || 0) || 1;   /* 6.5.0 wie Referenz: Anfänger ist vorausgewählt; wirksam wird es erst mit Jetzt starten oder Erst umschauen */
   Array.prototype.forEach.call(document.querySelectorAll('#onblvl button'), function (b) { b.classList.toggle('on', +b.dataset.l === lv); b.setAttribute('aria-checked', +b.dataset.l === lv); });
@@ -5058,7 +5074,10 @@ syncStageUI();
 /* Paket B 17.12.: nahe Kamera (Standard aus, an erst nach Marvins Okay) */
 (function () { var el = $('tCNah'); if (!el) return; var sy = function () { el.classList.toggle('on', S.set.cnah === true); }; el.onclick = function () { S.set.cnah = S.set.cnah !== true; AV.near = false; AV.nearT = null; saveSettings(); sy(); dirty(); }; sy(); })();
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
-if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
+/* Paket U 17.12. (Handy-Messung Planer: Ladebild 20 Bilder pro Sekunde, ein 581-ms-Bild, davon 278 ms Fingergewichte aus ktrefh.js): die Handbilder und ihre Vorarbeit
+   erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
+function refHStart() { if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); } }
+(function refHLater() { if (document.getElementById('splash')) { setTimeout(refHLater, 250); return; } if (window.requestIdleCallback) requestIdleCallback(refHStart, { timeout: 2500 }); else setTimeout(refHStart, 600); })();
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
