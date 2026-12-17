@@ -924,15 +924,18 @@ void main(){
     g = mix(g, bK, wK); covK = mix(covK, 0.85, wK); emK = mix(emK, 1.0, wK); alpha = mix(alpha, 1.0, wK); }
   if (uKG > 0.5 && uStyle > 3.5 && uBloom < 0.5) {   /* Paket B Runde 6 (17.12., Schalter kgl): Prüfer nannten das Zellmuster der Kristall-Noten kaputt oder rissig; Referenz Thema 5: klares Glas, wenige große Facetten, heller Kern, weiche Kante, kein Wabenmuster */
     float wG = (1.0 - on * playZone) * smoothstep(2.0, 6.0, yb);
-    vec3 fg = facet3(vec2(vP.x / max(11.0, vS.x * 0.8), vP.y / max(22.0, vS.x * 1.5)) + vec2(vInfo.w * 3.1, 0.6));
-    float fs = mix(0.74, 1.14, fg.y) + 0.12 * clamp(fg.z, -1.0, 1.0);
+    vec3 fg = facet3(vec2(vP.x / max(14.0, vS.x * 1.1), vP.y / max(26.0, vS.x * 1.9)) + vec2(vInfo.w * 3.1, 0.6));
+    float fs = mix(0.78, 1.26, fg.y);   /* Runde 6d (Blindrunde 3, beide Prüfer: jede Fläche eine eigene flache Helligkeit etwa ±18 %, Zellen 2 bis 3 mal größer, keine Verläufe in der Zelle) */   /* Runde 6c (Blindprüfer: dunkle Zellen wirken wie Flecken): Flächen nur heller, nie dunkler */   /* Runde 6b (2 Blindprüfer: helle Nahtlinien lesen sich als Waben oder Risse): Flächen nur über Helligkeitsstufen, keine Linien */
     float cx = exp(-nx * nx * 3.2), fb = exp(-max(0.0, yb - 2.0) / max(8.0, vS.x * 1.1)), fu = mix(1.0, 0.72, smoothstep(vS.x * 2.0, vS.x * 7.0, yb));
     vec3 cA = col.r > col.b ? mix(col, vec3(1.0, 0.58, 0.2) * max(col.r, 0.6), 0.45) : col;   /* warme Hand: Bernstein statt Lachs wie Referenz 5 */
     vec3 gG = pow(clamp(cA, 0.0, 1.0), vec3(1.6)) * 0.72 * fs * mix(1.0, 0.62, smoothstep(vS.x * 1.5, vS.x * 6.0, yb));   /* satter, durchsichtiger Bernstein innen (Referenz Mittel etwa 139/78/56), hell nur Kern, Nähte, Rand und Fuß */
-    gG = mix(gG, mix(cA, vec3(1.0, 0.97, 0.92), 0.4) * 1.05, clamp(cx * 0.32 * fu, 0.0, 1.0));
-    gG = mix(gG, mix(cA, vec3(1.0), 0.45) * 1.15, (1.0 - smoothstep(0.0, 0.13, fg.x)) * 0.42);
+    gG = mix(gG, mix(cA, vec3(1.0, 0.97, 0.92), 0.4) * 1.05, clamp(cx * 0.42 * fu * mix(1.0, 0.55, smoothstep(vS.x * 1.0, vS.x * 5.0, yb)), 0.0, 1.0));
     gG = mix(gG, mix(cA, vec3(1.0, 0.97, 0.9), 0.55) * 1.3, fb * 0.55);
     gG = mix(gG, mix(cA, vec3(1.0), 0.35) * 1.25, (1.0 - smoothstep(0.5, 4.5, -d)) * 0.7);
+    float fk = (1.0 - fb) * mix(1.0, 0.35, smoothstep(vS.x * 3.0, vS.x * 9.0, yb));   /* Facetten im Schweif nach oben ausblenden */
+    gG *= mix(1.0, fs, fk);
+    gG = mix(gG, mix(cA, vec3(1.0), 0.45) * 1.1, (1.0 - smoothstep(0.0, 0.05, fg.x)) * 0.22 * fk);   /* Kante zwischen Flächen nur als Hauch (Prüfer: höchstens 10 bis 15 %) */
+    gG *= mix(1.0, 0.55, smoothstep(vS.x * 1.2, vS.x * 5.0, yb));   /* unten hell, nach oben dunkel auslaufend wie Referenz 5 */   /* Flächen über allem außer dem hellen Fuß, damit Kern und Rand sie nicht zudecken */
     g = mix(g, gG, wG); covK = mix(covK, 0.82, wG); emK = mix(emK, 1.0, wG); alpha = mix(alpha, 1.0, wG); }
   if (uV2 > 0.5 && uStyle < 3.5) g = mix(g, mix(col, vec3(1.0), 0.5), exp(-nx * nx * 9.0) * 0.32 * smoothstep(3.0, 9.0, yb) * (1.0 - on * playZone));   /* Paket B 17.12. (Blindmessung PR 62: Ziel heller Kern; Kristall-Facetten: größere Splitter in Runde 3 wieder zurück auf die klareren Flächen von 6.6.16, Blindmessung Runde 3) */
   g += (hash(gl_FragCoord.xy) - 0.5) * 0.02;
