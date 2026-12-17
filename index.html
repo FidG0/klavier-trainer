@@ -1547,6 +1547,16 @@ body.neon #tl{height:46px!important}
   body.neon .trans .rb.play{width:48px!important;height:48px!important;border:0!important;background:radial-gradient(circle at 50% 35%,#4D2594,#421E7F 55%,#351A6F)!important;box-shadow:inset 0 0 0 2px #DDAAF4,inset 0 0 0 3.5px rgba(192,131,231,.5),0 0 8px 1px rgba(176,110,255,.55),0 0 20px rgba(140,80,240,.32)!important}
   body.neon .trans .rb.play svg{width:23px!important;height:23px!important}
 }
+/* Paket U 17.12. (Niveau-Tafel: Kopf und Steuerleiste der Spielansicht in jedem Thema gleich lila; die Referenz trägt das Thema in Kopf und Knöpfen): Kopf mit Themenschein hinter Liedbild und Titel, Knöpfe mit feinem Rand und Schein in Themenfarbe (--wineB, --ph aus applyTheme), Steuerleiste unten in Themenwein mit leuchtender Oberkante, Abspielknopf behält den violetten Kern wie in der Referenz und bekommt Ring und Schein im Thema */
+@media (orientation:portrait),(min-height:541px){
+  body.neon .top{position:relative;isolation:isolate}
+  body.neon .top::before{content:'';position:absolute;z-index:-1;left:calc(-10px - env(safe-area-inset-left));right:calc(-10px - env(safe-area-inset-right));top:calc(-8px - env(safe-area-inset-top));bottom:-6px;pointer-events:none;background:radial-gradient(48% 120% at 22% 30%,rgba(var(--ph,226,68,133),.2),rgba(var(--ph,226,68,133),0) 70%),linear-gradient(180deg,rgba(var(--wine,60,14,40),.55),rgba(var(--wine,60,14,40),0))}
+  body.neon .top .acts .ib:not(.on),body.neon #homebtn{box-shadow:inset 0 0 0 1px rgba(var(--wineB,240,150,200),.42),inset 0 1px 0 rgba(255,255,255,.07),0 0 9px rgba(var(--ph,226,68,133),.18)!important}
+  body.neon .trans .rb:not(.play):not(.on){box-shadow:inset 0 0 0 1px rgba(var(--wineB,240,150,200),.36),inset 0 1px 0 rgba(255,255,255,.06),0 0 8px rgba(var(--ph,226,68,133),.14)!important}
+  body.neon #controls::before{background:linear-gradient(180deg,rgb(var(--stb)) 0,#140C1B 30%,rgb(var(--wine,38,19,61)) 100%)!important;box-shadow:inset 0 1px 0 rgba(var(--ph,226,68,133),.32)}
+  body.neon .trans .rb.play{box-shadow:inset 0 0 0 2px rgb(var(--wineB,221,170,244)),inset 0 0 0 3.5px rgba(192,131,231,.5),0 0 8px 1px rgba(var(--ph,176,110,255),.55),0 0 22px rgba(140,80,240,.34)!important}
+  body.neon[data-theme=glut] .trans .rb.play{background:radial-gradient(circle at 50% 35%,#D0283F,#A81B31 55%,#7A1226)!important;box-shadow:inset 0 0 0 2px #FFB0BC,inset 0 0 0 3.5px rgba(255,110,130,.5),0 0 8px 1px rgba(255,64,96,.6),0 0 22px rgba(220,40,70,.36)!important}   /* Themenbild 3 (Glut): Abspielknopf rot, die übrigen Themenbilder violett */
+}
 /* 6.5.0 Startseite nach Referenzbild: Begrüßung mit Wertzeile, Balken und Ring, Hero mit Bild oben, ruhige Kacheln, Leiste mit 5 Einträgen */
 #v-home>#hhead{order:0}
 #hhead{display:grid;grid-template-columns:1fr 71px;column-gap:14px;align-items:center;margin:2px 0 16px;position:relative}
