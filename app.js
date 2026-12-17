@@ -2709,20 +2709,22 @@ if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RST
    HH17 (S.set.hh17 = true schaltet Hand H ein, nur mit hd2, weil die Spreizung fit2 braucht; aus = Hand D wie 6.6.16). Standard AUS bis zur Blindprüfung und Marvins Okay.
    Runde 3 (17.12. abends): fl 1,02 (Finger sind lang gemalt; ≠ 1 hält den Weg über die Warteschlange, GL17 legt Teile nur dann vorab an), hw 5,4, wenig Fächer,
    Kuppen tiefer auf der Taste (ty 0,22), kurzer Anflug (lift). tintC: kalte Hand nimmt Blau an, tintT: warme Hand nicht zu satt (Glut 0,2: Pink der rechten Hand biss sich mit dem Feuer, Gutachter 17.12.), lum: Mondnacht weniger milchig. */
+function hshCopy(v) { return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
 var HH17 = { base: 'ref/haende-k', fl: 1.02, sy: 0.96, hw: 5.4, tilt: -0.1, fan: [0, -0.03, 0, 0.02, 0.05], lift: 0.06, prD: 110, tintC: { kristall: 0.26, mondnacht: 0.7 }, tintT: { glut: 0.2, kristall: 0.17, mondnacht: 0.13 }, lum: { mondnacht: 0.18 }, shd: { glut: 0.55, kristall: 0.6, mondnacht: 0.8 }, cs: 0.8, ty: 0.22 };
 /* 17.12. abends Blindset 9 (rechte Hand in Mondnacht milchig weiß, wie Handschuh oder Aufkleber ohne Schatten): kalte Hand nimmt mehr Blau an (tintC 0,7),
    weniger weißes Durchleuchten (lum 0,18), weicher Fallschatten auf den Tasten (shd, ktrefh.js wdark). */
 /* Prüfer 17.12.: Werte nicht nur beim Laden setzen und nichts teilen. HSH.bak sichert die Felder von Hand D (tiefe Kopie), applyHandSheet schaltet in beide
    Richtungen, die Zeichnung prüft je Bild, ob der Schalter sich geändert hat oder das Blatt nicht geladen werden konnte (dann zurück auf Hand D). */
-if (S.set.hhL === true) HH17.base = 'ref/haende-l';   /* Paket H Runde 5: Blatt L (Gemini, Blatt K halbrealistisch nachgemalt, gleiche Haltung), eigener Schalter, Standard aus */
-var HSH = { keys: ['fl', 'sy', 'hw', 'ty', 'tilt', 'fan', 'lift', 'prD', 'tintC', 'tintT', 'lum', 'shd', 'cs'], bak: null, on: false };
-function hh17() { return S.set.hh17 === true && S.set.hd2 !== false && !(window.KTRefH && KTRefH.whole && KTRefH.whole.Q && KTRefH.whole.Q.fb === HH17.base); }
-function hshCopy(v) { return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
+var HHL = hshCopy(HH17); HHL.base = 'ref/haende-l'; HHL.tintT = { glut: 0.42, kristall: 0.3, mondnacht: 0.13 }; HHL.tintC = { kristall: 0.4, mondnacht: 0.7 };   /* Paket H Runde 5: Blatt L (Gemini, Blatt K halbrealistisch nachgemalt, gleiche Haltung). hhL: L statt K in allen Themen, Standard aus */
+function hhMn() { return S.set.hhM !== false && THM.key === 'mondnacht'; }   /* Blindrunde 5 (17.12.): L schlägt D in Mondnacht bei allen drei Prüfern, Glut und Kristall nicht. Deshalb L nur in Mondnacht als Standard, Rückfall hhM:false */
+function hhCfg() { return S.set.hhL === true || (S.set.hh17 !== true && hhMn()) ? HHL : HH17; }
+var HSH = { keys: ['fl', 'sy', 'hw', 'ty', 'tilt', 'fan', 'lift', 'prD', 'tintC', 'tintT', 'lum', 'shd', 'cs'], bak: null, on: false, cfg: null };
+function hh17() { return (S.set.hh17 === true || hhMn()) && S.set.hd2 !== false && !(window.KTRefH && KTRefH.whole && KTRefH.whole.Q && KTRefH.whole.Q.fb === hhCfg().base); }
 function applyHandSheet(on) {
   if (!HSH.bak) { HSH.bak = {}; HSH.keys.forEach(function (k) { HSH.bak[k] = hshCopy(RSTW[k]); }); }
-  HSH.keys.forEach(function (k) { if (on) RSTW[k] = hshCopy(HH17[k]); else if (HSH.bak[k] === undefined) delete RSTW[k]; else RSTW[k] = hshCopy(HSH.bak[k]); });
-  HSH.on = on;
-  if (window.KTRefH && KTRefH.whole && KTRefH.whole.base) KTRefH.whole.base(on ? HH17.base : 'ref/haende-d');
+  var C = hhCfg(); HSH.keys.forEach(function (k) { if (on) RSTW[k] = hshCopy(C[k]); else if (HSH.bak[k] === undefined) delete RSTW[k]; else RSTW[k] = hshCopy(HSH.bak[k]); });
+  HSH.on = on; HSH.cfg = on ? C : null;
+  if (window.KTRefH && KTRefH.whole && KTRefH.whole.base) KTRefH.whole.base(on ? C.base : 'ref/haende-d');
 }
 if (hh17()) applyHandSheet(true);
 function GL17() { return S.set.gl17 !== false && S.set.hspr === true && S.set.hpart === 'D' && !!RSTON; }
@@ -2731,7 +2733,7 @@ var KV2L = { kh: 5.9, kc: 0.37, hz: 0.62 };   /* Blindmessung Runde 3 (17.12.): 
 var CNAH = { back: 1.5, lead: 0.8, nk: 14, nkx: 16, fall: 0.55, soon: 0.9, la: 2.5, kh: 5.6, kc: 0.34, hz: 0.75 };   /* Tasten länger und weniger Boden: Referenz Thema 7 Trefferlinie bei 51 % der Höhe, Tasten 145 pt, Boden 75 pt */   /* Paket B nahe Kamera: 15 bis 18 Tasten, Blick auf gut die halbe Fallzeit, 0,9 s sicher im Bild, Breite aus 2,5 s Vorausschau */
 function slvCol() { var b = THM.bg ? (THM.bg.rgb || THM.bg) : null; if (!b || b.length < 3) return [34, 28, 36]; return [Math.round(b[0] * 0.4 + 14), Math.round(b[1] * 0.4 + 11), Math.round(b[2] * 0.4 + 15)]; }   /* Ärmelstoff: Bodenfarbe des Themas, dunkel */
 function drawWholeHand(h, hk, sd, col, kw, alpha) {
-  if (hh17() !== HSH.on) applyHandSheet(!HSH.on);   /* Schalter im Lauf oder Ladefehler des Blatts (Prüfer 17.12.) */
+  var h17 = hh17(); if (h17 !== HSH.on || (h17 && HSH.cfg !== hhCfg())) applyHandSheet(h17);   /* auch Themenwechsel K/L */   /* Schalter im Lauf oder Ladefehler des Blatts (Prüfer 17.12.) */
   var Wh = KTRefH.whole; if (!Wh.ready()) { Wh.start(); return false; }
   var tx = [], mx = 0, prm = 0;
   var ang = -((h.a || 0) + (HAND.a0 || 0)), ca = Math.cos(ang), sa = Math.sin(ang);
