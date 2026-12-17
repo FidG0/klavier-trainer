@@ -42,6 +42,7 @@ var ICO = {
   star: '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.85 5.9 6.45.86-4.72 4.48 1.2 6.4L12 17.1l-5.78 3.14 1.2-6.4L2.7 9.36l6.45-.86z" fill="currentColor"/></svg>',
   heart: svg('<path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.6 5 6.9 5c2 0 3.4 1.1 5.1 3 1.7-1.9 3.1-3 5.1-3 3.3 0 5.3 3.3 3.9 6.4C19 15.6 12 20 12 20z"/>'),
   expand: svg('<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>'),
+  power: svg('<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>'),   /* Paket U 17.12.: Beenden in der vollen Leiste */
   loop: svg('<path d="M17 3l3 3-3 3"/><path d="M20 6H9a5 5 0 0 0-5 5"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h11a5 5 0 0 0 5-5"/>'),
   chart: svg('<path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/>'),
   gear: svg('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z"/>'),
@@ -975,7 +976,8 @@ function updateUI() {
   $('ntot').textContent = S.vevents.length;
   $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
   $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime); TXT.tc = TXT.nc = '';
-  $('tdur').textContent = fmt(v.duration || 0, 0);
+  $('tdur').textContent = v.duration || S.set.fullbar !== true ? fmt(v.duration || 0, 0) : '–:––';   /* Paket U 17.12. (Planer: „0:00.0 / 0:00“ wirkt billig): ohne bekannte Länge ein Platzhalter statt 0:00 */
+  $('clrAB').classList.toggle('vis', S.A != null || S.B != null);
   setPlayIcon(S.demo ? true : v.paused);
   $('stepmode').classList.toggle('on', S.stepOn);
   $('loopT').classList.toggle('on', S.loopOn);
@@ -4294,6 +4296,7 @@ function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) { BSP.las
 /* 17.12. Paket U (Niveau-Tafel: Hinweis „Drück auf Play“ lag über den Einstellungen, wenn man sie öffnete, während das Beispiel lud):
    Hinweise erscheinen nur, wenn kein Blatt und kein Fenster offen ist. Öffnet sich eins, verschwindet der Hinweis und kommt zurück, sobald es zu ist. */
 function bspFrei() {
+  var ob = $('onb'); if (ob && !ob.hidden) return false;   /* Planer 17.12.: auch nicht über der Einführung („Einführung erneut“) */
   var ids = ['sheet', 'psheet', 'wsheet', 'xsheet'];
   for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && getComputedStyle(e).display !== 'none') return false; }
   return !document.querySelector('.bsheet:not([hidden]),#cdlg:not([hidden]),.smenu,.micdeny,#bspend');
@@ -4308,7 +4311,7 @@ function bspBlatt() {
     bspTip.apply(null, a);
   }
 }
-if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg'].forEach(function (id) {
+if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg', 'onb'].forEach(function (id) {
   var e = $(id); if (e) new MutationObserver(function () { setTimeout(bspBlatt, 0); }).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
 });
 /* Prüfer 17.12.: Menüs, Mikrofon-Hinweis und Abschluss werden in body eingefügt und entfernt, auch das muss den Hinweis zurückholen */
@@ -5082,6 +5085,11 @@ syncStageUI();
 function refHStart() { if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); } }
 (function refHLater() { if (document.getElementById('splash')) { setTimeout(refHLater, 250); return; } if (window.requestIdleCallback) requestIdleCallback(refHStart, { timeout: 2500 }); else setTimeout(refHStart, 600); })();
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
+/* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, Standard aus. An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
+   unter den Knöpfen immer sichtbar, Zeit in der Schrift der Vorbilder, die Bühne wird dafür kürzer. Aus: genau die Leiste von 6.6.17. */
+function applyFullbar() { document.body.classList.toggle('fullbar', S.set.fullbar === true); var el = $('tFullbar'); if (el) el.classList.toggle('on', S.set.fullbar === true); }
+(function () { applyFullbar(); var el = $('tFullbar'); if (el) el.onclick = function () { S.set.fullbar = S.set.fullbar !== true; saveSettings(); applyFullbar(); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); };
+  var eb = $('endbtn'); if (eb) eb.onclick = function () { showHome(); }; })();
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
 $('sNameStyle').onchange = function () { S.set.nameStyle = this.value; saveSettings(); applyNameStyle(); renderTimelineLayer(); dirty(); };
