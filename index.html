@@ -1830,6 +1830,7 @@ body.ui-cover #empty,body.ui-cover #bnav{visibility:hidden}
 /* 14.12. (Masterprompt Einführung: alle vier Seiten auf kleinen Displays, Knöpfe erreichbar). Gemessen vorher bei 320x568: Karte 1 auf Seite 2 bei y -13 unter der Kopfzeile,
    auf Seite 4 „Fortgeschritten“ 62 px hinter „Jetzt starten“, Überschrift auf Seite 1 und 3 über den Händen. Ab 741 px Höhe (S24 Ultra 384x782) ändert sich nichts. */
 #onb .onb-map .tag{white-space:nowrap;line-height:1.2}   /* Lage setzt onbAnn() in Pixeln am Bildinhalt */
+#onb .onb-map .tag{padding:3px 8px!important;font-size:11px!important;letter-spacing:.01em;background:rgba(30,16,62,.5)!important;border:1px solid rgba(196,160,255,.5)!important;-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);box-shadow:0 0 10px rgba(140,80,255,.28),inset 0 1px 0 rgba(255,255,255,.16)!important}   /* Paket U 17.12. (Niveau-Tafel: Einführung 3, Schilder decken Note und Hand): Schilder kleiner und gläsern, die Tasten darunter bleiben sichtbar; Tasten im Bild heller (Erzeuger tests/einfuehrung/tasten_hell.py, Bildlage unverändert) */
 #onb #onblater{min-height:44px;margin:-2px auto -4px!important;padding:0 18px}   /* 14.12.: „Erst umschauen“ war nur 36 px hoch antippbar, Lage bleibt gleich */
 @media (orientation:portrait) and (max-width:380px){
   #onb .onb-p[data-p="2"] .onb-list{padding:0 18px!important}   /* schmale Handys: Karten breiter, Text bricht nicht mehr in 3 bis 4 Zeilen */
