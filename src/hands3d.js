@@ -768,6 +768,7 @@ void main(){
     c = mix(c, mix(mix(vCol, vec3(1.0), 0.45 * uLum * exp(-pow((vQ.x - 0.5) / 0.26, 2.0))), vCol * 0.55, (1.0 - vQ.y) * (1.0 - 0.4 * uLum)), pr * 0.85 * (topF + frontF));   /* Effekte 13.12.: auch die schwarze Taste glüht in der Mitte */
     c += vCol * pr * 0.25 * topF;
   }
+  if (uV2 > 0.5) c *= mix(1.0, mix(blk > 0.5 ? 0.35 : 0.5, 1.0, smoothstep(0.55, 1.0, vQ.z)), frontF * (1.0 - 0.7 * pr));   /* Paket B 17.12. (Referenz 3, 5, 7: Stirnflächen dunkel mit heller Oberkante, die Taste wirkt dick statt eines hellen Streifens) */
   /* Lichthof dezent auf den Nachbartasten, Spiegelstreifen im Lack nimmt die Notenfarben auf */
   vec3 halo = vec3(0.0), tw = vec3(0.0);
   for (int j = 0; j < 16; j++) {
