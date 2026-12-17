@@ -1,0 +1,12 @@
+Herkunft der Handbilder in ref/ (Stand 17.12.2026)
+
+haende-i.webp, haende-i-rand.webp, haende-i-schein.webp, haende-i.json (Hand I, Paket H, Schalter hh17, Standard aus)
+- Quelle: ein Bild aus der KI-Bilderzeugung von Figma (Figma AI, Modell gpt-image-2.5-flare), erzeugt am 17.12.2026 im eigenen Figma-Konto des Projekts (Datei 8ddWxBjgcI7TOtZOdmoury).
+- Eingabe: nur ein Text-Prompt, keine Eingabebilder, keine Fotos, keine Bilder aus fremden Videos. Kern des Prompts: Blatt 2 x 2 mit vier Ansichten derselben rechten Pianistenhand,
+  Cartoon mit Zellschattierung, 2 bis 3 flache Tonstufen, dünne warmbraune Kontur, Blick von hinten oben, lange gewölbte Finger mit hohem Knöchelgrat, dunkler Strickbündchen-Ärmel, flacher dunkler Grund.
+- Verarbeitung: Lichthof entfernt (Maske, Grund eingefärbt), mit tests/referenz-buehne/ganz_b.py (Profil I) zugeschnitten, nur die Stellungen n (oben links) und e (oben rechts), WebP Qualität 80.
+- Nutzungsrechte: Nach den Figma AI Terms (https://www.figma.com/legal/ai-terms/, Stand 30.10.2026) gehören Eingabe und Ausgabe dem Kunden; Figma prüft die Ausgabe nicht,
+  die Verantwortung für die Nutzung liegt beim Kunden. Das Original liegt im privaten Gehirn unter 50 Medien/Referenzbilder/Klavier Trainer/KT Handblatt Figma I Lang 17-12.png.
+
+haende-d.* (Hand D, Standard) stammt aus Marvins eigenem Handblatt (Commit b10a2e9, 15.12.2026). teile-a/b/c und haende.* sind ältere Stände vom 14.12.2026, ihre Herkunft steht in den Commits 17de022 bis b9966c1.
+Bilder aus fremden Videos (Vorbild-Videos) liegen nie in diesem Repo.
