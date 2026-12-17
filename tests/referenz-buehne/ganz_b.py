@@ -5,7 +5,10 @@ Datei „KT Hände B Stellungen 17-12“, Bild 3). Das Blatt liegt im Gehirn unt
 Warum: Hand D (Marvins Handblatt) hat gerade, steile Finger und Comic-Striche auf dem Handrücken, das nannten alle Blindprüfer am 16.12.
 als größten Rest. Figma-Hand B hat gebeugte Finger, deren Kuppen nach unten auf die Tasten zeigen, und eine warme Kontur.
 
-Aufruf: python3 ganz_b.py <Handblatt.png> <ausgabe-präfix, z.B. ../../ref/haende-e>
+17.12. mittags (Marvin per Karte „Neues Figma-Bild wie Vorbild“): Blatt B war blind nicht besser (hakige Krallenkuppen), die Referenzhände haben
+lange, locker offene, nur leicht gebogene Finger. Neues Blatt „KT Handblatt Figma Vorbild 17-12.png“ (Bild 4 der Figma-Datei), Profil V.
+
+Aufruf: python3 ganz_b.py <Handblatt.png> <ausgabe-präfix, z.B. ../../ref/haende-e> [B|V]
 Ergebnis wie ganz.py, dazu im json je Stellung 'knuck' (Grundknöchel Daumen..kleiner Finger, für die Fingerbewegung in ktrefh.js).
 """
 import sys, json, numpy as np
@@ -28,8 +31,13 @@ def mk_soft(mk): return np.clip(nd.gaussian_filter(nd.binary_dilation(mk, iterat
 for l in [i + 1 for i in np.argsort(sz)[::-1][:4]]:
     mk = lab == l; ys, xs = np.where(mk)
     y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+    # dunkles Bündchen liegt nah am Blattgrund und franst aus: im unteren Viertel jede Zeile von links bis rechts füllen
+    for yy in range(int(y0 + 0.75 * (y1 - y0)), y1 + 1):
+        r = np.where(mk[yy])[0]
+        if len(r): mk[yy, r.min():r.max() + 1] = True
     a = np.clip((d - 6) / 12, 0, 1) * nd.binary_dilation(mk, iterations=2)
     a = np.where(nd.binary_erosion(mk, iterations=2), 1.0, a) * mk_soft(mk)
+    a[int(y0 + 0.75 * (y1 - y0)):y1 + 1] = np.where(mk[int(y0 + 0.75 * (y1 - y0)):y1 + 1], np.maximum(a[int(y0 + 0.75 * (y1 - y0)):y1 + 1], 1.0 * nd.binary_erosion(mk, iterations=2)[int(y0 + 0.75 * (y1 - y0)):y1 + 1]), a[int(y0 + 0.75 * (y1 - y0)):y1 + 1])
     rgb = np.where(a[..., None] > 0.02, (im - bg * (1 - a[..., None])) / np.maximum(a[..., None], 0.02), 0)
     sl = (slice(max(0, y0 - PAD), y1 + PAD + 1), slice(max(0, x0 - PAD), x1 + PAD + 1))
     key = ('o' if ys.mean() < H / 2 else 'u') + ('l' if xs.mean() < W / 2 else 'r')
@@ -38,17 +46,34 @@ for l in [i + 1 for i in np.argsort(sz)[::-1][:4]]:
 # Stellungen, Punkte im Ausschnitt ohne Rand (gemessen am Blatt, +PAD beim Schreiben): Kuppen (oberster Punkt des gebeugten Fingers,
 # dort liegt er auf der Taste) Daumen..kleiner Finger, Grundknöchel, Handgelenk (Mitte Oberkante Bündchen).
 # n normal (oben links), e eng (oben rechts), w Oktave mit abgespreiztem Daumen und kleinem Finger (unten links), k stärker gebeugt (unten rechts)
-POS = {
+PROFIL = sys.argv[3] if len(sys.argv) > 3 else 'V'
+POSB = {
     'n': ('ol', [[25, 102], [112, 6], [172, 8], [236, 36], [285, 80]], [[55, 215], [122, 110], [185, 105], [232, 125], [272, 165]], [175, 294]),
     'e': ('or', [[24, 102], [70, 20], [120, 4], [175, 12], [225, 38]], [[50, 215], [90, 105], [145, 95], [192, 105], [228, 125]], [160, 290]),
     'w': ('ul', [[30, 116], [165, 18], [220, 4], [275, 22], [390, 74]], [[120, 195], [175, 100], [235, 95], [290, 110], [330, 150]], [240, 298]),
     'k': ('ur', [[28, 100], [112, 4], [172, 12], [230, 40], [288, 82]], [[55, 215], [125, 105], [185, 105], [232, 125], [270, 165]], [175, 295]),
 }
-def sh(p): return [float(p[0] + PAD), float(p[1] + PAD)]
+POSV = {
+    'n': ('ol', [[12, 145], [72, 38], [118, 5], [172, 24], [232, 78]], [[60, 240], [95, 175], [140, 165], [180, 175], [215, 200]], [165, 355]),
+    'e': ('or', [[15, 128], [55, 33], [100, 3], [145, 33], [190, 80]], [[50, 235], [75, 165], [115, 160], [155, 170], [180, 195]], [115, 350]),
+    'w': ('ul', [[8, 182], [118, 33], [168, 5], [222, 30], [368, 112]], [[115, 260], [145, 170], [190, 165], [235, 170], [272, 182]], [220, 355]),
+    'k': ('ur', [[12, 150], [80, 36], [135, 5], [190, 32], [255, 88]], [[60, 245], [110, 175], [150, 165], [195, 175], [235, 195]], [175, 355]),
+}
+POS = POSV if PROFIL == 'V' else POSB
+# Blatt V ist kleiner gemalt: auf die Spannweite von Hand D bringen (Daumen- bis Kleinfingerkuppe 255 Bildpunkte in Stellung n), damit RSTW.hw gleich bleibt
+SC = 1.0 if PROFIL != 'V' else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
+def sh(p): return [round((p[0] + PAD) * SC, 1), round((p[1] + PAD) * SC, 1)]
+def scl(h):
+    if SC == 1.0: return h
+    H0, W0 = h.shape[:2]; im2 = Image.fromarray(np.clip(h, 0, 255).astype(np.uint8), 'RGBA')
+    # vormultipliziert skalieren, sonst dunkle Säume am Rand
+    a = np.array(im2).astype(np.float32); a[..., :3] *= a[..., 3:] / 255
+    r = np.array(Image.fromarray(a.astype(np.uint8), 'RGBA').resize((round(W0 * SC), round(H0 * SC)), Image.LANCZOS)).astype(np.float32)
+    r[..., :3] = np.where(r[..., 3:] > 0, r[..., :3] * 255 / np.maximum(r[..., 3:], 1), 0); return np.clip(r, 0, 255)
 cells, meta = [], {}
 X = 0; GAP = 6
 for k, (src, tips, kn, wr) in POS.items():
-    h = hands[src]
+    h = scl(hands[src])
     cells.append((k, h, X)); meta[k] = {'x': X, 'y': 0, 'w': h.shape[1], 'h': h.shape[0], 'tips': [sh(t) for t in tips], 'knuck': [sh(t) for t in kn], 'wrist': sh(wr)}
     X += h.shape[1] + GAP
 AH = max(c[1].shape[0] for c in cells)
@@ -67,5 +92,5 @@ gl = Image.fromarray(np.dstack([np.full_like(A, 255)] * 3 + [glow]).astype(np.ui
 col.save(OUT + '.webp', quality=90, method=6)
 Image.fromarray(rim, 'RGBA').save(OUT + '-rand.webp', quality=85, method=6)
 gl.save(OUT + '-schein.webp', quality=80, method=6)
-json.dump({'v': 2, 'src': 'KT Handblatt Figma B 17-12.png', 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
+json.dump({'v': 2, 'src': 'KT Handblatt Figma B 17-12.png' if PROFIL != 'V' else 'KT Handblatt Figma Vorbild 17-12.png', 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
 print('atlas', X, AH)

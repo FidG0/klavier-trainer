@@ -2684,10 +2684,12 @@ if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RST
    Stellungswechsel weich überblendet und mindestens 0,4 s gehalten, Druck der Finger und Absenken der Hand mit Federn. Stellschrauben: CAM17 hier, GL17 in ktrefh.js */
 /* 17.12. Hand E (Marvin 10:10 UTC „Ja alles“ auf Figma-Hand B mit weiteren Stellungen): neues Handblatt aus der Figma-Bild-KI mit gebeugten Fingern und warmer Kontur
    (Prüfer 16.12.: gerade, steile Finger und Comic-Striche waren der größte Rest von Hand D). Läuft im selben Werkzeug wie Hand D (hpart 'D'), nur das Blatt wechselt.
-   HB17 (Standard AUS: blind 17.12. nicht besser als Hand D, Glut 61:64, Kristall 63:61, Mondnacht 57:57, Prüfer nennen hakige Krallenkuppen; S.set.hb17 = true schaltet Hand E ein). fl: die Finger sind schon gebeugt gezeichnet und nicht kurz, darum nicht künstlich verlängert */
-var HB17 = { base: 'ref/haende-e', fl: 1.04, sy: 1.1 };   /* 1,04 statt 1: hält den Weg über die Warteschlange (GL17 legt Teile nur bei fl ≠ 1 vorab an) */
+   Runde 1 (gebeugte Anime-Hand B) war blind nicht besser als D (Glut 61:64, Kristall 63:61, Mondnacht 57:57, hakige Krallenkuppen). Runde 2 (Marvin 11:26 UTC per Karte „Neues Figma-Bild wie Vorbild“): gemalte Hand mit langen, locker offenen Fingern wie die Referenzhände.
+   Blind Runde 2 (3 Prüfer, Median neu:D): Glut 62,5:60, Kristall 59:58,5, Mondnacht 57,3:53,8, Abstand kleiner als die Streuung, darum Standard AUS.
+   HB17 (S.set.hb17 = true schaltet Hand E ein; aus = Hand D wie 6.6.16). fl: die Finger sind lang gemalt, darum nicht künstlich verlängert */
+var HB17 = { base: 'ref/haende-e', fl: 1.02, sy: 0.96, hw: 5.5, tilt: -0.1 };   /* fl 1,02 statt 1: hält den Weg über die Warteschlange (GL17 legt Teile nur bei fl ≠ 1 vorab an) */
 function hb17() { return S.set.hb17 === true; }
-if (hb17()) { RSTW.fl = HB17.fl; RSTW.sy = HB17.sy; }   /* sy: gebeugte Finger machen die Hand kürzer, 0,88 (Hand D) staucht sie zum Fäustling, 1,1 kommt der Höhe der Referenzhände nahe (Standbilder Für Elise 17.12.) */
+if (hb17()) { RSTW.fl = HB17.fl; RSTW.sy = HB17.sy; RSTW.hw = HB17.hw; RSTW.tilt = HB17.tilt; }   /* 17.12. Blatt „wie Vorbild“ (lange, offene Finger): Größe, Höhe und Neigung neben Referenz 3 abgestimmt (Für Elise, Akkord) */
 if (window.KTRefH && KTRefH.whole && KTRefH.whole.base) KTRefH.whole.base(hb17() ? HB17.base : 'ref/haende-d');
 function GL17() { return S.set.gl17 !== false && S.set.hspr === true && S.set.hpart === 'D' && !!RSTON; }
 var CAM17 = { la: 5, back: 0.6, hold: 2.5, hy: 2, w: 1.4, wo: 3, m: 1 };
