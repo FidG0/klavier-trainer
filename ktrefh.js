@@ -214,13 +214,28 @@
      Die Stellung folgt der Griffweite (weit: abgespreizter Daumen), die Hand rutscht so, dass die gedrückten Kuppen auf ihren Tasten liegen,
      dazu höchstens 8 % Breite. Wechsel der Stellung mit kurzer Überblendung. */
   var WQ = { ok: false, tint: {} };
+  /* 17.12. Hand E (Figma-Hand B, Marvin 10:10 UTC „Ja alles“): gleiches Werkzeug, anderes Handblatt (ref/haende-e, tests/referenz-buehne/ganz_b.py).
+     Das Blatt bringt seine Grundknöchel je Stellung mit (json 'knuck'), sonst gelten die gemessenen Werte von Hand D. wbase() wechselt das Blatt
+     und leert alle Zwischenspeicher, damit keine Teile des alten Blatts übrig bleiben. */
+  var WFA0 = null;
+  function wbase(b) {
+    b = b || 'ref/haende-d'; if (WQ.base === b) return; var was = WQ.base; WQ.base = b; if (!was && !WQ.loading) return;
+    WQ.ok = false; WQ.loading = false; WQ.fail = false; WQ.meta = WQ.img = WQ.rim = WQ.glow = null; WQ.tint = {}; WTK.length = 0;
+    var k; for (k in WMK) delete WMK[k]; for (k in WPT) delete WPT[k]; for (k in WPS) delete WPS[k]; for (k in WLS) delete WLS[k]; for (k in WGC) delete WGC[k]; WPK.length = 0; WQU.length = 0; WOK = true;
+  }
+  function wknuck(M) {
+    if (!WFA0) { WFA0 = {}; for (var q in WFA) WFA0[q] = WFA[q]; }
+    for (var q2 in WFA) delete WFA[q2];
+    var has = false; for (var p in M.poses) if (M.poses[p].knuck) { WFA[p] = M.poses[p].knuck; has = true; }
+    if (!has) for (var q3 in WFA0) WFA[q3] = WFA0[q3];
+  }
   function wstart() {
-    if (WQ.loading) return WQ; WQ.loading = true; var b = 'ref/haende-d';
+    if (WQ.loading) return WQ; WQ.loading = true; var b = WQ.base || (WQ.base = 'ref/haende-d'), mine = b;
     Promise.all([fetch(b + '.json').then(function (r) { return r.json(); }), load(b + '.webp'), load(b + '-rand.webp'), load(b + '-schein.webp')])
-      .then(function (a) { WQ.meta = a[0]; WQ.img = a[1]; WQ.rim = a[2]; WQ.glow = a[3]; WQ.ok = true;
+      .then(function (a) { if (WQ.base !== mine) return; wknuck(a[0]); WQ.meta = a[0]; WQ.img = a[1]; WQ.rim = a[2]; WQ.glow = a[3]; WQ.ok = true;
         /* Fingergewichte schon im Leerlauf rechnen, nicht beim ersten Anschlag (kostet einige zehn Millisekunden) */
         ['n', 'e', 'k'].forEach(function (p, i) { setTimeout(function () { try { if (WQ.meta.poses[p]) wmask(p, WQ.meta.poses[p]); } catch (e) { WOK = false; } }, 400 + i * 150); }); })
-      .catch(function () { WQ.fail = true; });
+      .catch(function () { if (WQ.base === mine) WQ.fail = true; });
     return WQ;
   }
   /* Haut im Bühnenlicht: Helligkeit bleibt, die Farbe wandert zur Handfarbe (Referenz Thema 3: linke Hand orange, rechte rot), dazu etwas dunkler */
@@ -526,5 +541,5 @@
     o.pose = st.p; o.fitErr = R0.e;
     return true;
   }
-  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
+  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, base: wbase, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
 })();
