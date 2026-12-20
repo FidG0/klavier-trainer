@@ -377,8 +377,8 @@
      so stark verkürzt, wie es sich zur Taste neigt: Länge im Bild = Glied mal sin(th - Neigung). Dadurch staucht das Endglied am stärksten, die Kuppe
      rollt auf die Taste, das Grundglied bleibt fast lang. Kuppen, Anker und Stellungswahl rechnen mit derselben Kette, also liegen die Kuppen weiter auf
      ihren Tasten. Die Gelenke bekommen beim Beugen eine kurze Falte (Toon). Ruhig: dieselbe Länge wie vorher (fl). S.set.fj20 = false: wie 6.6.22. */
-  var FJ20 = { th: 1.0, l: [[0.56, 0.44, 0], [0.55, 0.28, 0.17]], r: [[0.12, 0.30, 0.30], [0.07, 0.17, 0.28]], d: [[0.08, 0.10, 0], [0.15, 0.12, 0.08]],
-    u: [[0.03, 0.01, 0], [0.075, 0.025, 0.01]], wd: [42, 26, 17], wu: [16, 12, 9], nb: 0.3, ink: 0.24, kn: 0.55 };
+  var FJ20 = { th: 1.0, l: [[0.56, 0.44, 0], [0.55, 0.28, 0.17]], r: [[0.12, 0.30, 0.30], [0.07, 0.17, 0.28]], d: [[0.08, 0.10, 0], [0.15, 0.12, 0.08]], dB: [[0.12, 0.14, 0], [0.24, 0.17, 0.1]],
+    u: [[0.03, 0.01, 0], [0.075, 0.025, 0.01]], uB: [[0.05, 0.015, 0], [0.15, 0.04, 0.015]], wd: [42, 26, 17], wu: [16, 12, 9], nb: 0.3, ink: 0.24, kn: 0.55 };
   function wch(t, j) {
     var L = FJ20.l[t], r = FJ20.r[t], th = FJ20.th, c = 0, cr = 0, acc = 0, u = [0, 0, 0], ur = [0, 0, 0];
     for (var k = 0; k < 3; k++) { acc += j[k]; c += L[k] * Math.sin(th - r[k] - acc); cr += L[k] * Math.sin(th - r[k]); u[k] = c; ur[k] = cr; }
@@ -393,7 +393,7 @@
     for (i = 0; i < 5; i++) {
       var t = i ? 1 : 0, q = i ? Math.max(pr[i], FJ20.nb * Math.max(i > 1 ? pr[i - 1] : 0, i < 4 ? pr[i + 1] : 0)) : pr[0], up = o.lift ? ((o.f[i] && o.f[i].up) || 0) * (1 - pr[i]) : 0, j = [];
       for (var k = 0; k < 3; k++) {
-        var tg = q * FJ20.d[t][k] - up * FJ20.u[t][k] * ls, key = 'j' + k, cur = jq[i][key];
+        var tg = q * (o.big ? FJ20.dB : FJ20.d)[t][k] - up * (o.big ? FJ20.uB : FJ20.u)[t][k] * ls, key = 'j' + k, cur = jq[i][key];
         if (!isFinite(tg)) tg = 0;
         if (cur == null || !isFinite(cur)) { jq[i][key] = tg; jq[i][key + 'v'] = 0; j[k] = tg; }   /* Prüfer 20.12.: nur beim ersten Bild oder nach Sprung im Lied auf das Ziel setzen */
         else j[k] = o.dt > 0 ? wspr(jq[i], key, tg, tg > cur ? FJ20.wd[k] : FJ20.wu[k], o.dt) : cur;   /* dt 0 (Standbild, gleiches Bild): halten */
@@ -405,12 +405,37 @@
   /* 16.12. Stauchung je Finger (gedrückt) mal Grundlänge fl (Finger länger als im Handblatt, Prüfer: „wie ein Handschuh“), Kuppen danach */
   /* Prüfer 17.12.: Spreizung je Finger (o.fan, Bogenmaß um den Grundknöchel) überall gleich: Wahl, Anker, Zeichnen und Kuppen bekommen dieselben Winkel.
      Gedrückte Finger werden nicht gedreht (Winkel mal 1 - Druck), die enge Stellung bleibt ohne Spreizung, ohne fit2 gibt es keine. ruhe: ohne Druck (für den Anker). */
+  /* 20.12. FA20 (Marvin 20.12. 04:31 UTC: „Finger und Knöchel bewegen und spreizen sich nicht genug, die Finger erreichen [die Tasten nicht], deshalb tasten sie nicht“,
+     gemessen: Für Elise nur 37 % der gedrückten Kuppen innerhalb einer halben Taste, Median 0,66 Tasten daneben). Bisher legte die Hand nur Lage und Breite
+     auf die gedrückten Kuppen (kleinste Quadrate, Breite 0,97 bis 1,05), jeder Finger blieb in seiner gemalten Richtung. Jetzt dreht sich jeder Finger um seinen
+     Grundknöchel, bis seine Kuppe über der Stelle steht, die der Handplaner für ihn vorsieht (F.dx): gedrückte und gleich drückende Finger ganz, freie Finger
+     zum Teil (die Hand spreizt sich wie beim echten Spielen). Federn je Finger, gedrückte schnell, freie weich. Höchstens 0,6 rad, freie 0,3, Daumen 0,5 und vom Zeigefinger weg nur 0,35 (sonst klafft die Daumenwurzel). */
+  var FA20 = { wP: 1, wU: 0.9, wF: 0.55, mx: 0.6, mxT: 0.5, mxA: 0.35, mxF: 0.3, kP: 30, kF: 9, sxB: 1.14, wSx: 7 };
+  function waim(o, st, P, p) {
+    var G = WFA[p]; if (!G || !o.f) { o.aim = null; return; }
+    var aq = st.aq || (st.aq = [{}, {}, {}, {}, {}]), tp = wtips(p, P, wR(p, o).R, wfn(p, o)), an = wanc(P, wtips(p, P, wR(p, { fl: o.fl || 1 }).R, wfn(p, o, true))), co = Math.cos(o.rot || 0), si = Math.sin(o.rot || 0), sx = st.sx || 1, aim = [];
+    for (var i = 0; i < 5; i++) {
+      var F = o.f[i], tg = 0, pr = F ? F.pr || 0 : 0, up = F ? F.up || 0 : 0;
+      if (F && F.dx != null && isFinite(F.dx)) {
+        var e = F.dx + (tp[i][1] - an[1]) * si - ((tp[i][0] - an[0]) * co * sx + (st.dX || 0)), dxs = e / Math.max(0.3, co * sx);
+        var vx = tp[i][0] - G[i][0], vy = tp[i][1] - G[i][1], L = Math.max(1e-3, Math.hypot(vx, vy)), ph = Math.atan2(vy, vx), x2 = Math.max(-0.98 * L, Math.min(0.98 * L, vx + dxs));
+        var d = (vy <= 0 ? -Math.acos(x2 / L) : Math.acos(x2 / L)) - ph; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        var w = Math.max(FA20.wF, Math.min(1, pr > 0.3 ? FA20.wP : 0) , up * FA20.wU), lim = pr > 0.3 || up > 0.3 ? (i ? FA20.mx : FA20.mxT) : FA20.mxF;
+        tg = Math.max(-lim, Math.min(lim, d * w));
+        if (!i && tg) { var ix = tp[1][0] - G[1][0], iy = tp[1][1] - G[1][1], ab = (ix * vy - iy * vx) * tg > 0; if (ab) tg = Math.max(-FA20.mxA, Math.min(FA20.mxA, tg)); }   /* Daumen vom Zeigefinger weg (Abspreizen) nur wenig, sonst klafft die Daumenwurzel und er steht flach ab; Rest macht die Handbreite */
+      }
+      var cur = aq[i].a; if (cur == null || !isFinite(cur)) { aq[i].a = tg; aq[i].av = 0; aim[i] = tg; }
+      else aim[i] = o.dt > 0 ? wspr(aq[i], 'a', tg, pr > 0.3 || up > 0.5 ? FA20.kP : FA20.kF, o.dt) : cur;
+    }
+    o.aim = aim;
+  }
   function wfn(p, o, ruhe) {
     var fan = !!o.fan && !!o.fit2 && p !== 'e', dr = !ruhe && o.drag && o.fit2 ? o.drag : 0, FS0 = o.fs || o.f, mp = 0;
     if (dr && FS0) { for (var z = 0; z < 5; z++) mp = Math.max(mp, (FS0[z] && FS0[z].pr) || 0); dr *= 1 - 0.7 * Math.min(1, mp); }   /* hält ein Finger eine Taste, ziehen die anderen kaum (sonst kreuzen sie den gehaltenen) */
-    if (!fan && !dr) return null;
+    var am = !ruhe && o.aim ? o.aim : null;
+    if (!fan && !dr && !am) return null;
     var FS = o.fs || o.f, a = [];
-    for (var i = 0; i < 5; i++) { var fp = Math.max(0, Math.min(1, (FS && FS[i] && FS[i].pr) || 0)); a[i] = (fan ? (o.fan[i] || 0) * (ruhe ? 1 : 1 - fp) : 0) + dr * (i ? 0.75 + 0.1 * i : 0.4) * (1 - fp); }   /* FJ20: gleitet die Hand, ziehen die freien Finger etwas hinterher (Daumen weniger, kleiner Finger mehr), gedrückte bleiben auf der Taste */
+    for (var i = 0; i < 5; i++) { var fp = Math.max(0, Math.min(1, (FS && FS[i] && FS[i].pr) || 0)); a[i] = (fan ? (o.fan[i] || 0) * (ruhe ? 1 : 1 - fp) : 0) + dr * (i ? 0.75 + 0.1 * i : 0.4) * (1 - fp) + (am ? am[i] || 0 : 0); }   /* FJ20: gleitet die Hand, ziehen die freien Finger etwas hinterher (Daumen weniger, kleiner Finger mehr), gedrückte bleiben auf der Taste */
     return a;
   }
   function wR(p, o) {
@@ -427,9 +452,9 @@
   /* 17.12. Paket H (Prüfer: Finger kaum getrennt; Referenz Thema 3, 5, 7: Finger gespreizt mit Lücken): fn = Drehung je Finger um seinen Grundknöchel (Bogenmaß, im Bild der Hand), nur wenn gesetzt (Hand H), sonst wie bisher */
   /* Stellung wählen: gedrückte Finger (dx vom Handplaner, Bildpunkte der Normalhand) mit Verschiebung und Breite angleichen, Rest = Fehler.
      16.12.: mit Drehung (die Hand liegt schräg, Kuppen von Daumen und kleinem Finger wandern sonst neben die Taste) und den wirksamen Kuppen */
-  function wfit(P, f, an, tp, rot, sA, sB) {
+  function wfit(P, f, an, tp, rot, sA, sB, ant) {
     var xs = [], ys = [], ws = [], co = Math.cos(rot || 0), si = Math.sin(rot || 0);
-    for (var i = 0; i < 5; i++) { var F = f[i]; if (!F || F.dx == null || (F.pr || 0) < 0.3) continue; xs.push((tp[i][0] - an[0]) * co); ys.push(F.dx + (tp[i][1] - an[1]) * si); ws.push(F.pr); }
+    for (var i = 0; i < 5; i++) { var F = f[i], fw = F ? Math.max(F.pr || 0, ant ? (F.up || 0) * 0.9 : 0) : 0; if (!F || F.dx == null || fw < 0.3) continue; xs.push((tp[i][0] - an[0]) * co); ys.push(F.dx + (tp[i][1] - an[1]) * si); ws.push(fw); }   /* FA20 (ant): Finger, die gleich drücken, zählen schon mit, damit sich die Hand vor der Oktave spreizt */
     var n = xs.length, sx = 1, dX = 0;
     if (n === 1) dX = ys[0] - xs[0];
     else if (n > 1) {
@@ -547,10 +572,10 @@
       for (var fi = 0; fi < 5; fi++) { var F0 = o.f[fi]; if (!F0) { f2[fi] = F0; continue; } var pt = F0.pr || 0, pv = wspr(pq[fi], 'p', pt, pt > (pq[fi].p || 0) ? (o.prD || GL17.wPrD) : GL17.wPrU, o.dt), ut = o.lift ? F0.up || 0 : 0, uv = o.lift ? wspr(pq[fi], 'u', ut, ut > (pq[fi].u || 0) ? 14 : 90, o.dt) : 0; f2[fi] = { dx: F0.dx, pr: Math.max(0, Math.min(1, pv)), kc: F0.kc, up: Math.max(0, Math.min(1, uv)) }; }
       o.fs = f2; }   /* Prüfer 17.12.: nur das Zeichnen (Stauchung) bekommt den geglätteten Druck, Wahl und Lage den echten */
     wjoints(o, st); WJG = o.jt;   /* FJ20: Gliederkette je Finger (aus, wenn o.fj fehlt) */
-    var sA = gl ? GL17.sxA : 0, sB = gl ? GL17.sxB : 0, cur = null;
+    var sA = gl ? GL17.sxA : 0, sB = gl ? (o.aimOn ? FA20.sxB : GL17.sxB) : 0, cur = null;   /* FA20: bei Oktaven darf die Hand wieder breiter werden (Daumen und kleiner Finger allein schaffen 7 Tasten nicht) */
     var fl0 = { fl: o.fl || 1 };
     for (var k = 0; k < M.order.length; k++) {
-      var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R, wfn(p, o)) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R, wfn(p, o, true))), tq, o.fit2 ? o.rot : 0, sA, sB);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
+      var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R, wfn(p, o)) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R, wfn(p, o, true))), tq, o.fit2 ? o.rot : 0, sA, sB, !!o.aimOn);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
       var cost = R.e + Math.abs(R.dX) * 0.08 + (p === 'n' ? 0 : p === 'w' ? 999 : 4) + Math.abs(R.sx - 1) * 60;   /* 15.12. weite Stellung (Daumen und kleiner Finger gespreizt) praktisch aus: Prüfer nannten in allen Runden den Fächer im Präludium als größte Abweichung; dafür darf die Normalhand bis 1,14 breiter werden */
       if (p === st.p) { cost -= gl ? GL17.keep : 8; cur = { c: cost, R: R }; }   /* nicht hin und her springen */
       if (!best || cost < best.c) { best = { c: cost, R: R }; bp = p; }
@@ -564,11 +589,12 @@
     if (gl) mix = mix * mix * (3 - 2 * mix);   /* weich ein- und ausblenden */
     /* Verschiebung weich nachführen, damit die Hand nicht springt */
     var R0 = best.R;
-    if (gl) { wspr(st, 'dX', R0.dX, GL17.wDx, o.dt); wspr(st, 'sx', R0.sx, GL17.wSx, o.dt); }   /* GL17: Breite kaum noch anpassen und langsam, Lage gleitet mit Feder statt mit Ruck */
+    if (gl) { wspr(st, 'dX', R0.dX, GL17.wDx, o.dt); wspr(st, 'sx', R0.sx, o.aimOn ? FA20.wSx : GL17.wSx, o.dt); }   /* GL17: Breite kaum noch anpassen und langsam, Lage gleitet mit Feder statt mit Ruck */
     else { st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1); }
+    if (o.aimOn) waim(o, st, M.poses[st.p], st.p);   /* FA20: jeder Finger dreht sich um seinen Knöchel auf seine Taste (Spreizen), nach der Wahl der Lage */
     var fd = o.lum ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
     function one(p, al, top, sa) {
-      var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv; sa = sa == null ? al : sa;
+      var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv || !!(o.aim && o.aim.some(function (a) { return Math.abs(a) > 0.004; })); sa = sa == null ? al : sa;
       var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' + fd : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
       /* Haut und Saum immer als Paar anlegen (sonst Geisterkontur des alten Fingers); neue Teile höchstens alle 120 ms je Hand, solange die feste Hand */
       var alt = null;   /* GL17: fehlen die Teile der jetzigen Farbe, die zuletzt fertigen derselben Stellung nehmen (Farbwechsel läuft ohnehin über), die Warteschlange baut die neuen */

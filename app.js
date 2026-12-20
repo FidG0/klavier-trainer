@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.23';
+var VERSION = '6.6.24';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2752,9 +2752,10 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var tS = T(); if (gl && (h.wdS == null || Math.abs(tS - h.wdS) > 0.5)) { h.wd = {}; h.wsk = null; } h.wdS = tS;   /* Sprung im Lied, Schleife: Lage und Stellung neu, nicht nachrutschen */
   if (gl) { if (h.wsk == null) { h.wsk = prm; h.wskv = 0; } else if (dt > 0) spring(h, 'wsk', prm, 12, dt); prm = clamp(h.wsk, 0, 1); }   /* 17.12. GL17: ganze Hand senkt sich weich, nicht mit jedem Anschlag ruckartig */
   var ty = RSTG.kt + RSTG.kh * (RSTW.ty + RSTW.sink * prm), x0 = RSTG.X(h.X, hk) + sd * mx * kw;
-  var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * d);
+  var fa20 = S.set.fa20 !== false && S.set.fj20 !== false && gl, tyD = fa20 && h.tyTip != null && isFinite(h.tyTip) ? h.tyTip : ty;   /* FA20: Fluchtpunkt-Verzerrung dort rechnen, wo die Kuppen liegen (letztes Bild), nicht am Ankerpunkt, sonst liegen äußere Kuppen bis 0,4 Tasten daneben */
+  var fr = RSTG.kb + kw * 0.95 * 0.788, d = clamp((ty - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), dD = clamp((tyD - RSTG.kt) / Math.max(1, fr - RSTG.kt), 0, 1), xs = RSTG.W / 2 + (x0 - RSTG.W / 2) * (1 + RSTV.ps * dD);   /* Gegenprüfung 20.12.: Größe der Hand weiter aus dem Ankerpunkt, nur die Lage aus den Kuppen */
   var kws = kw * (1 + RSTV.ps * d), sc = RSTW.hw * kws / 255, kpx = kws / sc, rgb = (RSTW.fit2 && THM.to && THM.cur !== THM.to && THM.to[hk]) || col.rgb || col, F = [];   /* Gegenprüfung 16.12.: beim Themenwechsel gleich die Zielfarbe, sonst ein neues Sammelbild je Mischfarbe */
-  for (var j = 0; j < 5; j++) F[j] = { dx: (tx[j] - mx) * kpx, pr: clamp(h.fg[j].pr, 0, 1), kc: rgb, up: h.fg[j].up || 0 };
+  for (var j = 0; j < 5; j++) { var kxj = fa20 && h.fg[j].kx != null ? (h.fg[j].kx - h.X) * sd : null; F[j] = { dx: ((kxj != null ? kxj : tx[j]) - mx) * kpx, pr: clamp(h.fg[j].pr, 0, 1), kc: rgb, up: h.fg[j].up || 0 }; }   /* FA20: Finger mit Zieltaste zielen auf deren Mitte statt auf die Kuppe des Planers */
   var fx = S.set.fx !== false;
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
@@ -2780,9 +2781,13 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
     var dv = h.m3v || 0, dTg = clamp(-dv * 0.016, -0.05, 0.05) * sd * (S.set.fjDrag != null ? +S.set.fjDrag : 1);
     var wdo = h.wd || (h.wd = {}); if (h.fjd == null || !isFinite(h.fjd) || !wdo.fj) { h.fjd = 0; h.fjdv = 0; wdo.fj = 1; }   /* h.wd wird beim Sprung im Lied neu angelegt */ else if (dt > 0) spring(h, 'fjd', dTg, 7, dt);
     PO.drag = h.fjd;
+    /* 20.12. FA20 (Marvin 04:31 UTC: Finger spreizen zu wenig, erreichen die Tasten nicht): jeder Finger dreht sich auf seine Taste, Gelenke beugen kräftiger, Anflug höher. Rückfall fa20:false = 6.6.23 */
+    if (fa20) { PO.aimOn = true; PO.big = true; }
   }
   if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && (HSH.cfg === HHM || HSH.cfg === HHT) ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
+  if (fa20 && PO.s > 0) for (var jf = 0; jf < 5; jf++) F[jf].dx *= sc / PO.s * (S.set.faK || 1);   /* FA20: dx war in Blattpunkten bei Größe sc gerechnet, hm3 und vweit ändern die Größe danach (Kuppen außen lagen sonst bis 0,4 Tasten daneben) */
   var ok = Wh.draw(cx, PO);
+  if (fa20 && PO.tipsScr) { var tyS = 0; for (var jt = 1; jt <= 3; jt++) tyS += PO.tipsScr[jt][1] / 3; h.tyTip = tyS + (HL.y || 0); } else h.tyTip = null;
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS]; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose; (RSTG.ext || (RSTG.ext = {}))[hk] = RSTW.ext ? PO.extScr || null : null;
   return ok;
 }
@@ -2938,6 +2943,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
         else lnT = Math.max(HAND.cA[i] * HAND.L[i], lnT - 0.12);   /* schwebt: etwas angehoben */
         if (prT && fg.pr > 0.5) FKEY[g.n.p] = nowS;
       }
+      fg.kx = g && isFinite(g.x) && (prT || !g.on) ? g.x : null;   /* Gegenprüfung 20.12.: nur Töne, die der Finger wirklich spielt oder anfliegt, vorne an weißen Tasten die breite Mitte */   /* FA20: Mitte der Zieltaste (Welt), damit die gezeichnete Kuppe genau dorthin zielt */
       var fw = g && g.on && g.w >= 3 ? 62 : 36;   /* zum frisch angeschlagenen Ton flink hin */
       spring(fg, 'th', thT, fw, dt); spring(fg, 'ln', lnT, fw, dt);
       var m = HAND.mcp[i], tp = h2w(m[0] + Math.sin(fg.th) * fg.ln, m[1] + Math.cos(fg.th) * fg.ln, h.X, Yd, h.a, sd);
