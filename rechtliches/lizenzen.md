@@ -6,13 +6,13 @@ Klavier Trainer nutzt folgende fremde Bestandteile. Die Lizenztexte müssen der 
 |---|---|---|---|
 | three.js | ktstage3d.js, kthand.js | MIT | LIZENZ-three.txt vorhanden |
 | Handmodell | hand3d.glb | MIT | LIZENZ-Handmodell.txt vorhanden |
-| Basic Pitch (Spotify), Tonerkennungs-Modell | bp.bundle.js, model-data.js | Apache 2.0 | **fehlt**, Apache verlangt Lizenztext und NOTICE |
-| TensorFlow.js (zweimal gebündelt: 4.22.0 und 3.21.0) | bp.bundle.js, tfjs-backend-wasm*.wasm | Apache 2.0 | **fehlt** |
+| Basic Pitch (Spotify), Tonerkennungs-Modell | bp.bundle.js, model-data.js | Apache 2.0 | LIZENZ-Apache-2.0.txt (20.12.) [PRÜFEN: NOTICE-Dateien der Originale] |
+| TensorFlow.js (zweimal gebündelt: 4.22.0 und 3.21.0) | bp.bundle.js, tfjs-backend-wasm*.wasm | Apache 2.0 | LIZENZ-Apache-2.0.txt (20.12.) [PRÜFEN: NOTICE-Dateien der Originale] |
 | Schrift Outfit | f-outfit-*.woff2 | SIL OFL 1.1 | LIZENZ-Outfit.txt vorhanden |
 | Schrift Cormorant | f-corm-*.woff2 | SIL OFL 1.1 | LIZENZ-Cormorant.txt vorhanden |
 | Schrift Playfair Display | f-play-*.woff2 | SIL OFL 1.1 | LIZENZ-Schrift-Playfair.txt vorhanden |
-| Schrift in f-ui.woff2 (Schibsted Grotesk laut Code) | f-ui.woff2 | [PRÜFEN: vermutlich SIL OFL 1.1] | **fehlt** |
-| Schrift in f-display.woff2 (Bodoni laut Code) | f-display.woff2 | [PRÜFEN: welche Bodoni, vermutlich Bodoni Moda, SIL OFL 1.1] | **fehlt** |
+| Schrift in f-ui.woff2 (Schibsted Grotesk laut Code) | f-ui.woff2 | SIL OFL 1.1 (aus der Schriftdatei gelesen, 20.12.) | LIZENZ-Schrift-Schibsted.txt |
+| Schrift in f-display.woff2 (Bodoni laut Code) | f-display.woff2 | Bodoni Moda, SIL OFL 1.1 (aus der Schriftdatei gelesen, 20.12.) | LIZENZ-Schrift-Bodoni.txt |
 | Klavierklänge (Salamander Grand Piano) | piano/*.mp3 | CC BY 3.0, Namensnennung Pflicht | nur piano/LIZENZ.txt, in der App nicht sichtbar |
 
 Text für die Namensnennung in der App:

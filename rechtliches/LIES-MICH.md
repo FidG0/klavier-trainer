@@ -1,5 +1,7 @@
 # Rechtstexte: Entwurf (Stand 12.12.2026, nicht live)
 
+Zu jedem Text gibt es eine fertige Seite (`.html`), die das Prüfskript `tests/rechtliches_seiten.py` aus der `.md` baut. Offene Stellen sind dort gelb markiert.
+
 Diese Texte sind **Platzhalter-Entwürfe** für den Verkaufsstart, keine Rechtsberatung. Sie sind in der App noch nirgends verlinkt und ändern nichts am Verhalten.
 
 - `[OFFEN: …]` heißt: Angabe fehlt, Marvin muss sie liefern oder entscheiden.

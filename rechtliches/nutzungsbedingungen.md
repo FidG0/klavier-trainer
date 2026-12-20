@@ -13,10 +13,11 @@ Klavier Trainer erkennt aus Videos oder Tonaufnahmen, die du selbst auswählst, 
 - Alles, was du importierst, bleibt auf deinem Gerät. Wir sehen deine Dateien nicht.
 
 ## 3. Kostenlose Nutzung und Abo
-[OFFEN: nach Marvins Entscheidung zu Preis und Umfang ausfüllen. Vorschlag aus Paket E:]
-- Kostenlos: alle eingebauten Beispiel-Stücke und [2] eigene Videos.
-- Premium-Abo: unbegrenzt eigene Videos, alle Hände-Ansichten und Themen, Export. [7,99 € im Monat oder 49,99 € im Jahr, Jahresabo mit 7 Tagen kostenlosem Test.]
-- Gekauft, verlängert und gekündigt wird über Google Play. Das Abo verlängert sich automatisch um die gewählte Laufzeit, bis du es kündigst. Kündigen kannst du jederzeit zum Ende der laufenden Zeit in Google Play unter „Zahlungen und Abos“ oder direkt über den Knopf „Abo kündigen“ in den Einstellungen der App.
+- Kostenlos: alle eingebauten Beispiel-Stücke und 2 eigene Videos mit allen Funktionen.
+- Premium-Abo: beliebig viele eigene Videos. 7,99 € im Monat oder 49,99 € im Jahr. Das Jahresabo hat 7 Tage kostenlosen Test, einmal je Google-Konto, solange Google Play ihn anbietet. Das Monatsabo hat keine Testtage.
+- Es gelten die Preise, die Google Play vor dem Kauf anzeigt. In anderen Ländern setzt Google die Preise in der Landeswährung.
+- Gekauft, verlängert und gekündigt wird über Google Play. Das Abo verlängert sich automatisch um die gewählte Laufzeit, bis du es kündigst. Kündigen kannst du jederzeit zum Ende der laufenden Zeit in Google Play unter „Zahlungen und Abos“ oder in der App unter Einstellungen, Über die App, Abo, „Verwalten oder kündigen“.
+[PRÜFEN: Kündigungsbutton nach § 312k BGB. Der BGH hat am 21.10.2026 (I ZR 243/25) entschieden, dass er auch in Apps Pflicht ist. Ob Googles Abo-Verwaltung bei Kauf über Google Play reicht oder die App eine eigene Kündigungsseite braucht, ist offen.]
 - Kündigst du während des Tests, zahlst du nichts.
 [PRÜFEN: Preise als Endpreise inkl. Umsatzsteuer, Google setzt die Landespreise.]
 

@@ -5,7 +5,7 @@
 ## Widerrufsrecht
 Du hast das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.
 
-Um dein Widerrufsrecht auszuüben, musst du uns ([OFFEN: Name, Anschrift, E-Mail]) mittels einer eindeutigen Erklärung (z. B. eine E-Mail) über deinen Entschluss informieren, diesen Vertrag zu widerrufen. Du kannst dafür auch die Widerrufsfunktion in der App bzw. in Google Play nutzen [OFFEN: wo genau]. Zur Wahrung der Frist reicht es, dass du die Mitteilung vor Ablauf der Frist absendest.
+Um dein Widerrufsrecht auszuüben, musst du uns ([OFFEN: Name, Anschrift, E-Mail]) mittels einer eindeutigen Erklärung (z. B. eine E-Mail) über deinen Entschluss informieren, diesen Vertrag zu widerrufen. Du kannst dafür auch die Erstattung in Google Play beantragen (Google Play, Zahlungen und Abos, Budget und Verlauf, Kauf auswählen, Problem melden). [PRÜFEN: ob das als Widerrufsfunktion nach § 356a BGB reicht oder die App einen eigenen Knopf „Vertrag widerrufen“ braucht.] Zur Wahrung der Frist reicht es, dass du die Mitteilung vor Ablauf der Frist absendest.
 
 ## Folgen des Widerrufs
 Wenn du den Vertrag widerrufst, zahlen wir dir alle Zahlungen, die wir von dir erhalten haben, unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurück, an dem die Mitteilung über deinen Widerruf bei uns eingegangen ist. Für die Rückzahlung verwenden wir dasselbe Zahlungsmittel, das du bei der Zahlung eingesetzt hast, es sei denn, mit dir wurde ausdrücklich etwas anderes vereinbart. Dir werden wegen dieser Rückzahlung keine Entgelte berechnet.

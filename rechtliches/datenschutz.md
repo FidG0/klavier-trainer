@@ -28,8 +28,8 @@ Wenn du „Mithören“ einschaltest, fragt die App nach dem Mikrofon. Das Signa
 Die Erkennung der Töne läuft mit einem KI-Modell (Basic Pitch) vollständig auf deinem Gerät. Die Modell-Dateien werden einmal von unserer Adresse geladen und danach im Gerät gespeichert.
 
 ## 7. Kauf eines Abos
-[OFFEN: erst ausfüllen, wenn der Bezahlweg feststeht.]
-Vorschlag für Google Play: Abos kaufst und verwaltest du über Google Play. Die Zahlung wickelt Google ab (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). Wir erhalten von Google keine Zahlungsdaten, sondern nur die Information, ob ein Abo aktiv ist, und eine Kauf-Kennung, um das Abo freizuschalten (Art. 6 Abs. 1 lit. b DSGVO, Vertragserfüllung). Datenschutzhinweise von Google: https://policies.google.com/privacy
+Abos kaufst und verwaltest du über Google Play. Die Zahlung wickelt Google ab (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). Wir erhalten von Google keine Zahlungsdaten, sondern nur die Information, ob ein Abo aktiv ist, und eine Kauf-Kennung, um das Abo freizuschalten (Art. 6 Abs. 1 lit. b DSGVO, Vertragserfüllung). Datenschutzhinweise von Google: https://policies.google.com/privacy
+Die App fragt dazu über Google Play auf deinem Gerät nach, ob ein Abo läuft, und merkt sich das Ergebnis bis zu 7 Tage auf dem Gerät, damit du auch offline üben kannst.
 [PRÜFEN: falls zur Abo-Prüfung ein eigener Server dazukommt, hier ergänzen, was er speichert und wie lange.]
 
 ## 8. Kontakt per E-Mail
