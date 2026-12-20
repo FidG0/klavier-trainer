@@ -2778,7 +2778,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   if (S.set.fj20 !== false && gl) {
     PO.fj = true;
     var dv = h.m3v || 0, dTg = clamp(-dv * 0.016, -0.05, 0.05) * sd * (S.set.fjDrag != null ? +S.set.fjDrag : 1);
-    if (h.fjd == null || !(dt > 0)) { h.fjd = 0; h.fjdv = 0; } else spring(h, 'fjd', dTg, 7, dt);
+    var wdo = h.wd || (h.wd = {}); if (h.fjd == null || !isFinite(h.fjd) || !wdo.fj) { h.fjd = 0; h.fjdv = 0; wdo.fj = 1; }   /* h.wd wird beim Sprung im Lied neu angelegt */ else if (dt > 0) spring(h, 'fjd', dTg, 7, dt);
     PO.drag = h.fjd;
   }
   if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && (HSH.cfg === HHM || HSH.cfg === HHT) ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
