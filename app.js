@@ -4856,22 +4856,24 @@ function aboLies() {
 /* Premium aktiv? Ohne Verbindung zu Google gilt der letzte bekannte Stand bis zu 7 Tage (offline üben soll nicht plötzlich gesperrt sein) */
 function aboAktiv() {
   var st = aboLies(); if (st && st.bereit) return !!st.aktiv;
-  try { var c = JSON.parse(localStorage.getItem('kt:abo') || 'null'); if (c && c.a && Date.now() - c.t < 7 * 864e5) return true; } catch (e) {}
+  try { var c = JSON.parse(localStorage.getItem('kt:abo') || 'null'); var age = c ? Date.now() - c.t : -1; if (c && c.a && age >= 0 && age < 7 * 864e5) return true;   /* Zeitstempel aus der Zukunft gilt nicht */ } catch (e) {}
   return false;
 }
-function aboEigene() { return libList().filter(function (x) { return !/^Beispiel - /.test(x.id || ''); }).length; }
+function aboEigene() { return libList().filter(function (x) { return (x.id || '').indexOf(BSP_FILE + ':') !== 0; }).length; }   /* nur das echte eingebaute Beispiel zählt nicht, nicht jede Datei mit diesem Namensanfang */
 function aboSperre(f, direct) {
   if (!ABO.an && !ABO.vorschau) return false;
-  if (/^Beispiel - /.test(f.name || '')) return false;   /* eingebaute gemeinfreie Stücke sind immer frei */
+  if (!aboNative() && !ABO.vorschau) return false;   /* 20.12.: nur sperren, wo man auch kaufen kann (Browser, Windows, alte Hülle: ohne Grenze) */
+  if (f.name === BSP_FILE) return false;   /* das eingebaute gemeinfreie Stück ist immer frei */
   var id = f.name + ':' + f.size; if (libList().some(function (x) { return x.id === id; })) return false;   /* schon in der Bibliothek */
   if (aboAktiv() || aboEigene() < ABO.frei) return false;
   aboZeige(f, direct); return true;
 }
 window.ktAbo = function (j) {   /* ruft die Android-Hülle, wenn sich der Abo-Stand ändert */
   try { ABO.st = typeof j === 'string' ? JSON.parse(j) : j; } catch (e) { return; }
+  var fe = ABO.st && ABO.st.fehler; ABO.kauf = 0;   /* aboUI liest den Stand neu und verliert dabei die Meldung */
   if (ABO.st && ABO.st.bereit) try { localStorage.setItem('kt:abo', JSON.stringify({ a: !!ABO.st.aktiv, t: Date.now() })); } catch (e) {}
   aboUI(); if (!$('asheet').hidden) aboPlan(ABO.plan);   /* Preise sind da: offenes Blatt nachziehen */
-  if (ABO.st && ABO.st.fehler) toast(ABO.st.fehler);
+  if (fe) toast(fe);
   if (ABO.st && ABO.st.aktiv && !$('asheet').hidden) {
     var f = ABO.f, d = ABO.fd; aboZu(); toast('Premium ist aktiv. Viel Spaß beim Üben!');
     if (f) openFile(f, d);
@@ -4887,8 +4889,8 @@ function aboPreise() {
   $('aprjm').textContent = w ? 'Preis wird geladen' : [wie ? ABO.preis.jahrMonat + ' im Monat' : '', t ? t + ' Tage gratis' : ''].filter(Boolean).join(', ') || 'pro Jahr';
   $('atag').style.display = wie ? '' : 'none';
   $('afine').textContent = w ? 'Die Preise kommen von Google Play. Dafür brauchst du kurz Internet.'
-    : ABO.plan === 'jahr' ? (t ? t + ' Tage gratis, danach ' : '') + pj + ' pro Jahr. Verlängert sich jedes Jahr automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play' + (t ? ', in den Testtagen kostet es dann nichts.' : '.')
-    : pm + ' pro Monat, ohne Testtage. Verlängert sich jeden Monat automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play.';
+    : ABO.plan === 'jahr' ? (t ? t + ' Tage gratis, danach ' : '') + pj + ' pro Jahr. Verlängert sich jedes Jahr automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play, es endet dann zum Ende des bezahlten Jahres' + (t ? '. Kündigst du in den Testtagen, kostet es nichts.' : '.')
+    : pm + ' pro Monat, ohne Testtage. Verlängert sich jeden Monat automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play, es endet dann zum Ende des bezahlten Monats.';
 }
 function aboPlan(p) {
   ABO.plan = p;
@@ -4911,6 +4913,8 @@ $('ago').onclick = function () {
   if (ABO.vorschau && !ABO.an) { toast('Vorschau: hier öffnet sich später der Kauf in Google Play'); return; }
   if (!aboNative()) { toast(window.KTNative ? 'Bitte zuerst die App in Google Play aktualisieren' : 'Das Abo gibt es in der Android-App aus Google Play'); return; }
   if (aboWarte()) { toast('Preise werden geladen …'); try { KTNative.aboStart(); } catch (e) {} return; }
+  if (Date.now() - (ABO.kauf || 0) < 4000) return;   /* Doppeltippen öffnet Googles Kaufblatt nicht zweimal */
+  ABO.kauf = Date.now();
   try { KTNative.aboKaufen(ABO.plan); } catch (e) { toast('Google Play antwortet gerade nicht. Versuch es gleich nochmal.'); }
 };
 $('arest').onclick = function () { if (aboNative() && KTNative.aboPruefen) { try { KTNative.aboPruefen(); toast('Käufe werden geprüft …'); } catch (e) {} } };
@@ -4918,9 +4922,9 @@ $('ano').onclick = aboZu;
 $('asheet').onclick = function (e) { if (e.target === this) aboZu(); };
 /* Einstellungen: Stand und „Verwalten oder kündigen“ (öffnet Googles Abo-Verwaltung, dort ist der Kündigungsknopf) */
 function aboUI() {
-  var row = $('rowabo'); if (!row) return;
-  if (!ABO.an && !ABO.vorschau) { row.style.display = 'none'; $('rowrecht').style.display = 'none'; return; }
-  row.style.display = ''; $('rowrecht').style.display = ''; var akt = aboAktiv();
+  var row = $('rowabo'), rr = $('rowrecht'); if (!row) return;   /* rr kann in einer alten index.html aus dem Zwischenspeicher fehlen */
+  if (!ABO.an && !ABO.vorschau) { row.style.display = 'none'; if (rr) rr.style.display = 'none'; return; }
+  row.style.display = ''; if (rr) rr.style.display = ''; var akt = aboAktiv();
   $('abost').textContent = akt ? 'Premium aktiv. Kündigen geht jederzeit in Google Play.' : 'Gratis: ' + ABO.frei + ' eigene Videos, Beispiele immer frei';
   $('abobtn').textContent = akt ? 'Verwalten oder kündigen' : 'Premium ansehen';
 }
