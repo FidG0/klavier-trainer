@@ -28,7 +28,7 @@ Wenn du „Mithören“ einschaltest, fragt die App nach dem Mikrofon. Das Signa
 Die Erkennung der Töne läuft mit einem KI-Modell (Basic Pitch) vollständig auf deinem Gerät. Die Modell-Dateien werden einmal von unserer Adresse geladen und danach im Gerät gespeichert.
 
 ## 7. Kauf eines Abos
-Abos kaufst und verwaltest du über Google Play. Die Zahlung wickelt Google ab (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). Wir erhalten von Google keine Zahlungsdaten, sondern nur die Information, ob ein Abo aktiv ist, und eine Kauf-Kennung, um das Abo freizuschalten (Art. 6 Abs. 1 lit. b DSGVO, Vertragserfüllung). Datenschutzhinweise von Google: https://policies.google.com/privacy
+Abos kaufst und verwaltest du über Google Play. Die Zahlung wickelt Google ab (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). Wir erhalten von Google keine Zahlungsdaten. Die App erfährt auf deinem Gerät nur, ob ein Abo aktiv ist; die Kauf-Kennung bleibt auf dem Gerät. In der Google Play Console sehen wir zu jedem Kauf Bestelldaten wie Bestellnummer, Land, Datum und Betrag, die wir für Buchhaltung, Steuer und Erstattungen brauchen (Art. 6 Abs. 1 lit. b und c DSGVO). [PRÜFEN: Aufbewahrung dieser Daten nach § 147 AO, in der Regel 10 Jahre.] Datenschutzhinweise von Google: https://policies.google.com/privacy
 Die App fragt dazu über Google Play auf deinem Gerät nach, ob ein Abo läuft, und merkt sich das Ergebnis bis zu 7 Tage auf dem Gerät, damit du auch offline üben kannst.
 [PRÜFEN: falls zur Abo-Prüfung ein eigener Server dazukommt, hier ergänzen, was er speichert und wie lange.]
 
@@ -44,3 +44,5 @@ Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum
 
 ## 11. Änderungen
 Wenn sich die App ändert (z. B. neuer Bezahlweg), passen wir diese Erklärung an. Es gilt die jeweils in der App verlinkte Fassung.
+
+[PRÜFEN aus der Gegenprüfung 20.12.: Hinweis auf § 25 Abs. 2 Nr. 2 TDDDG für den Speicher auf dem Gerät, Speicherdauer der Zugriffsprotokolle bei GitHub, ob Angaben Pflicht sind (Art. 13 Abs. 2 lit. e), Widerspruchsrecht nach Art. 21 hervorgehoben, Windows-Programm und Download der APK.]
