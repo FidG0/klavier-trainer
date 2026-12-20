@@ -1,0 +1,14 @@
+Hände 3 (13.12.2026): 2D-Grafikkarten-Hand mit 3D-Zutaten.
+
+Schalter: KTHandGL.cu([...]) in kthandgl.js (Liste über "var CU"). Alte Hand pixelgleich zu 6.6.2:
+  KTHandGL.cu([0,1.4,0,0,1,0,0,0,0,0,0,0,0,1,0]); dazu KTHandGL.sty()[16] = 0.5
+
+varianten.js rendert mehrere Fassungen im selben Bild (gleiche Schritte, gleicher Zufall):
+  node varianten.js http://localhost:8811/index.html AUSGABE glut,kristall 30,60 '{"alt":{"cu":[0,1.4,0,0,1,0,0,0,0,0,0,0,0,1,0],"sty":{"16":0.5}},"neu":{}}'
+open.js öffnet die Spielansicht mit eingebautem Präludium C-Dur, angehaltene Uhr).
+
+Blindrunden (je zwei frische Prüfer, Maßstab Themenbilder 3 und 5):
+  Runde 4: neu 40 bis 50, live 28 bis 40. Runde 5: lange Hand 48 bis 55, kurze 42 bis 47.
+  Runde 7: Daumen auf 24 Grad (Bildkoordinaten) begrenzt gewinnt bei beiden (50 bis 60).
+  Runde 6 und 7: Beugung über Kontur und Licht (CU[11]) verliert, Nähte und knotige Finger.
+  Runde 8: ruhigere Gelenke und kürzere Sehnen (CU[14]) verlieren.

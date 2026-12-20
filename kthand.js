@@ -412,7 +412,7 @@ function drawRef(c, M, N, pose, O) {
 var WRT = null;
 function wristT(p, O) {
   var wy = O.wy || 0, wt = O.wt || 0; if (!wy && !wt) return p;
-  var t = Math.max(0, Math.min(1, (p[1] - 340) / 130));   /* Runde 10: über die ganze untere Handhälfte, die Seiten laufen gerade zum Gelenk statt unten rund einzuknicken */
+  var ty = O.wty || 340, t = Math.max(0, Math.min(1, (p[1] - ty) / (470 - ty)));   /* O.wty: ab hier wird schmaler (Grafikkarten-Hand Prüfrunde 7: Taille am Handgelenk) */   /* Runde 10: über die ganze untere Handhälfte, die Seiten laufen gerade zum Gelenk statt unten rund einzuknicken */
   t = t * t * (3 - 2 * t);
   return [262 + (p[0] - 262) * (1 - wt * t), p[1] - wy * t];
 }
@@ -884,6 +884,81 @@ function tint(T, src, tl, col) {
   });
   T.globalCompositeOperation = 'destination-in'; T.drawImage(src, 0, 0); T.globalCompositeOperation = 'source-over';
 }
-(typeof window !== 'undefined' ? window : self).KTHand = { tint: tint, B3: B3, draw: draw, drawRef: drawRef, refPalette: refPalette, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; }, lores: function (v) { if (v != null) LORES = !!v; return LORES; },
+
+/* Paket C (12.12.): Geometrie der Referenzhand für die Grafikkarten-Hand (kthandgl.js). Dieselben Knochen, Handfläche, Schwimmhaut, Handgelenk und Farben
+   wie drawRef0, aber als Zahlen statt Pfade: Finger als Ketten aus Mittelpunkt und halber Breite, Handfläche und Schwimmhaut als Vielecke. */
+function splinePts(P, closed, n) {
+  var out = [], N = P.length, last = closed ? N : N - 1;
+  for (var i = 0; i < last; i++) {
+    var p0 = P[(i - 1 + N) % N], p1 = P[i], p2 = P[(i + 1) % N], p3 = P[(i + 2) % N];
+    if (!closed) { if (i === 0) p0 = p1; if (i + 2 >= N) p3 = p2; }
+    var c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    for (var k = 0; k < n; k++) { var s = k / n, u = 1 - s; out.push([u * u * u * p1[0] + 3 * u * u * s * c1[0] + 3 * u * s * s * c2[0] + s * s * s * p2[0], u * u * u * p1[1] + 3 * u * u * s * c1[1] + 3 * u * s * s * c2[1] + s * s * s * p2[1]]); }
+  }
+  if (!closed) out.push(P[N - 1].slice());
+  return out;
+}
+function geomRef(pose, O) {
+  var fwm = O.fwm || 1, WM0 = {};
+  if (fwm !== 1) Object.keys(WM).forEach(function (k) { WM0[k] = WM[k]; var m = k === 'thumb' ? 1 + (fwm - 1) * 0.5 : fwm; WM[k] = WM[k].map(function (w) { return w * m; }); });
+  WRT = (O.wy || O.wt) ? O : null;
+  try {
+    var J0 = JOINTS; JOINTS = false; KNR = O.kn || 0;
+    var bs = bones(pose), G = palmGeom(bs, pose);
+    JOINTS = J0; KNR = 0;
+    if (O.wy || O.wt) { var nP = G.palm.length; G.palm.splice(nP - 3, 3, [185, 468], [193, 474], [255, 476], [327, 472]); G.palm = G.palm.map(function (p) { return wristT(p, O); }); }
+    var ch = [];
+    for (var i = 0; i < 5; i++) {
+      var b = bs[i], wm = WM[b.f.n], capR = wm[6] * 0.47, sEnd = 1 - capR / b.La, pts;
+      pts = i === 0 ? (WRT ? [[-0.99, 6], [-0.86, 40]] : [[-0.95, 30], [-0.82, 50]]).concat([[-0.66, 64], [-0.46, 70], [-0.26, 64], [-0.08, 58]]) : [[-0.16, wm[0]]];
+      for (var q = 0; q < WS.length; q++) if (WS[q] < sEnd) pts.push([WS[q], wm[q]]);
+      pts.push([sEnd, wm[6] * 0.94]);
+      /* Beugung für das Licht: dieselbe sichtbare Länge, aber mit gekoppelten Gelenken gerechnet (Mittel- und Endglied neigen sich zur Taste) */
+      var fj = flexBones(b.f, i, pose.k ? pose.k[i] : 1), tilt = fj.cs.map(function (c) { return Math.acos(Math.max(-1, Math.min(1, c))); });
+      var nodes = pts.map(function (p) { var c = b.at(p[0], 0); if (WRT && i === 0) c = wristT(c, WRT); return [c[0], c[1], p[1] / 2, p[0]]; });
+      ch.push({ n: nodes, u: b.u, B: b.B, La: b.La, cut: fj.cut, tilt: tilt, pip: b.f.pip, dip: b.f.dip, sEnd: sEnd, capR: capR, tw: wm[6], wm3: wm[3], w0: wm[0], tip: b.at(1, 0), K: b.at(0.06 + (O.kn || 0) / b.La, 0) });
+    }
+    /* Schwimmhaut in den Umriss der Handfläche einfügen: ein einziges Vieleck ohne innere Kanten (sonst entstehen im Licht Knicke) */
+    var nG = G.palm.length, cut0 = nG - ((O.wy || O.wt) ? 4 : 3) - 5, bz = function (s) { var u = 1 - s; return [u * u * u * G.web.Pi[0] + 3 * u * u * s * G.web.c1[0] + 3 * u * s * s * G.web.c2[0] + s * s * s * G.web.Pt[0], u * u * u * G.web.Pi[1] + 3 * u * u * s * G.web.c1[1] + 3 * u * s * s * G.web.c2[1] + s * s * s * G.web.Pt[1]]; };
+    var palmW = G.palm.slice(0, cut0 + 1).concat([G.web.Pi, bz(0.33), bz(0.66), G.web.Pt], G.palm.slice(cut0 + 2));
+    var palm = splinePts(palmW, true, 2), web = [G.web.Pi].concat(splinePts([G.web.Pi, G.web.c1, G.web.c2, G.web.Pt], false, 1).slice(1, 3), [G.web.Pt], G.web.inner);
+    /* Schwimmhaut als Bezierkurve abtasten */
+    web = [G.web.Pi]; for (var k = 1; k <= 8; k++) { var s = k / 8, u = 1 - s; web.push([u * u * u * G.web.Pi[0] + 3 * u * u * s * G.web.c1[0] + 3 * u * s * s * G.web.c2[0] + s * s * s * G.web.Pt[0], u * u * u * G.web.Pi[1] + 3 * u * u * s * G.web.c1[1] + 3 * u * s * s * G.web.c2[1] + s * s * s * G.web.Pt[1]]); }
+    web = web.concat(G.web.inner);
+    var wy = wristT([255, 476], O)[1], ca = wristT([185, 468], O), cb = wristT([327, 472], O);
+    return { ch: ch, palm: palm, web: web, wrist: { y: wy, a: ca, b: cb }, kn: O.kn || 0 };
+  } finally { WRT = null; if (fwm !== 1) Object.keys(WM0).forEach(function (k) { WM[k] = WM0[k]; }); }
+}
+/* Farben der Referenzhand genau wie drawRef0 (nach allen Prüferrunden), damit die Grafikkarten-Hand dieselbe Haut trägt */
+function palRef(P, col, gl, skin) {
+  if (gl) {   /* Paket C: Grafikkarten-Hand nimmt die Rohfarben (Handrücken #F0AD7C bei Orange, Spezifikation 8.1 #F2AE77); kalte Handfarben etwas stärker getönt (Spezifikation 13 bis 26 %) */
+    /* Prüfrunde 2 (12.12.): kalte Handfarbe nicht mehr in die Haut mischen (Kristall rechts wurde lavendelgrau, Sättigung 0,23); Referenz Thema 5: warme Haut, Blau nur als Lichtkante */
+    var hg = hueOf(col || [0, 0, 0]), cool = hg >= 80 && hg <= 285, ct = function (c, k) { return cool ? mixc(c, col, k) : c; };
+    if (cool) {   /* Haut wie bei warmem Licht (Thema 5: beide Hände gleich warm), die Handfarbe bleibt in Kante, Kuppen und Kontur */
+      var Wm = refPalette([255, 150, 80], skin), wm = function (k, f) { return mixc(P[k], Wm[k], f); };
+      P = Object.assign({}, P, { knuckle: ct(wm('knuckle', 0.88), 0.06), base: ct(wm('base', 0.88), 0.07), wrist: ct(wm('wrist', 0.88), 0.08), wrist2: ct(wm('wrist2', 0.88), 0.08), finger: ct(wm('finger', 0.85), 0.12), tip: ct(wm('tip', 0.85), 0.18), light: wm('light', 0.7), shade: wm('shade', 0.85) });
+    } else if (hg >= 285 || (hg >= 0 && hg < 12)) P = Object.assign({}, P, { finger: mixc(P.finger, col, 0.45), tip: mixc(P.tip, col, 0.4), line: mixc(P.line, [59, 23, 38], 0.5) });   /* Prüfrunde 3 und 4: rechte Glut-Finger kräftiger pink (Soll 0,5 bis 0,7), Kontur #3B1726 */
+    else { var sk0 = skin || [232, 179, 148]; P = Object.assign({}, P, { knuckle: mixc(P.knuckle, sk0, 0.22), base: mixc(P.base, sk0, 0.3), wrist: mixc(P.wrist, sk0, 0.25), finger: mixc(mixc(P.finger, P.base, 0.35), sk0, 0.25), tip: mixc(P.tip, P.light, 0.2), line: mixc(P.line, [94, 40, 20], 0.5) }); }   /* Prüfrunde 3 und 4: linke Hand weniger orange (Rücken Soll 0,32 bis 0,37, Finger 0,45), Kontur wärmer #5E2814 */
+    var pink = !cool && (hg >= 285 || (hg >= 0 && hg < 12));
+    var dk0 = [P.shade[0] * 0.9, P.shade[1] * 0.7, P.shade[2] * 0.58];
+    return { P: P, dk: dk0, hi: mixc(P.light, [255, 246, 232], 0.4), dkc: mixc(dk0, [120, 84, 72], 0.3), esc: pink ? mixc(P.light, [249, 156, 161], 0.55) : (cool ? mixc(P.rim || col, [255, 255, 255], 0.3) : mixc(P.light, [255, 236, 190], 0.35)) };   /* Saum rechts pink #F99CA1, bei kalter Farbe mit blauer Glanzkante (Thema 5) */
+  }
+  var deep = function (c, ks, kv) { var mx = Math.max(c[0], c[1], c[2]); return c.map(function (v) { return Math.max(0, (mx - (mx - v) * ks) * kv); }); };
+  P = Object.assign({}, P, { knuckle: deep(P.knuckle, 1.3, 0.94), base: deep(P.base, 1.3, 0.91), wrist: deep(P.wrist, 1.3, 0.91), wrist2: deep(P.wrist2, 1.3, 0.91), finger: deep(P.finger, 1.25, 0.92), tip: deep(P.tip, 1.2, 0.96), shade: deep(P.shade, 1.15, 1) });
+  var redd = function (c, k) { return [c[0] * k, c[1] * k * 0.87, c[2] * k * 0.97]; };
+  P = Object.assign({}, P, { knuckle: redd(P.knuckle, 0.87), base: redd(P.base, 0.85), wrist: redd(P.wrist, 0.85), wrist2: redd(P.wrist2, 0.85), finger: redd(P.finger, 0.87), tip: redd(P.tip, 0.9), shade: redd(P.shade, 0.92), light: [P.light[0], P.light[1] * 0.93, P.light[2] * 0.9] });
+  var hco = hueOf(col || [0, 0, 0]);
+  if (hco >= 10 && hco <= 55) { var or2 = function (c) { return [c[0] * 0.93, c[1] * 0.86, c[2] * 0.9]; }; P = Object.assign({}, P, { knuckle: or2(P.knuckle), base: or2(P.base), wrist: or2(P.wrist), wrist2: or2(P.wrist2), finger: or2(P.finger), tip: or2(P.tip), light: or2(P.light) }); }
+  var dsat = function (c) { var mx = Math.max(c[0], c[1], c[2]); return c.map(function (v) { return (mx - (mx - v) * 0.8) * 0.9; }); };
+  P = Object.assign({}, P, { knuckle: dsat(P.knuckle), base: dsat(P.base), wrist: dsat(P.wrist), wrist2: dsat(P.wrist2), finger: dsat(P.finger), tip: dsat(P.tip) });
+  var dk = [P.shade[0] * 0.9, P.shade[1] * 0.7, P.shade[2] * 0.58], hi = mixc(P.light, [255, 246, 232], 0.4), dkc = mixc(dk, [120, 84, 72], 0.3);
+  var ecl = mixc(col || P.light, [255, 255, 255], 0.2), ecL = ecl[0] * 0.3 + ecl[1] * 0.59 + ecl[2] * 0.11; if (ecL > 165) ecl = ecl.map(function (v) { return v * 165 / ecL; });
+  var esc = (function (cc) { var mx = Math.max(cc[0], cc[1], cc[2]), mn = Math.min(cc[0], cc[1], cc[2]), k = mx > mn ? Math.max(1, 0.8 * mx / (mx - mn)) : 1;
+    cc = cc.map(function (v) { return Math.max(0, mx - (mx - v) * k); }); var hh = hueOf(cc);
+    if (hh >= 190 && hh <= 250) cc = mixc(cc, [120, 70, 255], 0.3); else if (hh >= 10 && hh <= 55) cc = mixc(cc, [255, 50, 30], 0.3);
+    var l = cc[0] * 0.3 + cc[1] * 0.59 + cc[2] * 0.11; return l > 150 ? cc.map(function (v) { return v * 150 / l; }) : cc; })(col || ecl);
+  return { P: P, dk: dk, hi: hi, dkc: dkc, esc: esc };
+}
+(typeof window !== 'undefined' ? window : self).KTHand = { geomRef: geomRef, palRef: palRef, hueOf: hueOf, tint: tint, B3: B3, draw: draw, drawRef: drawRef, refPalette: refPalette, F: F, CMC: CMC, STYLES: STYLES, bones: bones, palmGeom: palmGeom, halfW: halfW, WM: WM, WS: WS, setJoints: function (v) { JOINTS = !!v; }, lores: function (v) { if (v != null) LORES = !!v; return LORES; },
   fsp: function (n, ss) { if (n != null) FSN = n; if (ss != null) FSS = ss; if (n != null || ss != null) { FSC = {}; FSK = []; } var px = 0; FSK.forEach(function (k) { px += FSC[k].cv.width * FSC[k].cv.height; }); return { n: FSN, ss: FSS, len: FSK.length, hit: FSH[0], neu: FSH[1], mb: +(px * 4 / 1048576).toFixed(1) }; } };
 })();

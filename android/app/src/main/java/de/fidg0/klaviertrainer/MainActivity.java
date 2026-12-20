@@ -7,13 +7,19 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -40,6 +46,9 @@ public class MainActivity extends Activity {
     static final int BG = Color.rgb(0x15, 0x12, 0x2B);
 
     private WebView web;
+    private FrameLayout root;
+    private Abo abo;
+    private OnBackInvokedCallback backCb;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
     private boolean offlineShown = false;
@@ -48,14 +57,47 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Window w = getWindow();
-        w.setStatusBarColor(BG);
-        w.setNavigationBarColor(BG);
         w.getDecorView().setBackgroundColor(BG);
+        /* 13.12. (Google Play verlangt targetSdk 36): ab Android 15 läuft jede App bis an den Rand, die Farbe der Leisten zählt nicht mehr.
+           Darum zeichnen wir selbst bis an den Rand und rücken die Seite um Statusleiste, Navigationsleiste und Kamera-Loch ein.
+           Der Rand bekommt die Saalfarbe, so sieht es aus wie vorher. */
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
+        else { w.setStatusBarColor(BG); w.setNavigationBarColor(BG); }
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+            } else {
+                v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            return ins;
+        });
+        setContentView(root);
 
+        /* Zurück: ab targetSdk 36 ruft Android onBackPressed nicht mehr auf, nur noch diesen Rückruf (Android 13 und neuer) */
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCb = this::goBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCb);
+        }
+
+        abo = new Abo(this, json -> runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript("try{window.ktAbo&&window.ktAbo(" + org.json.JSONObject.quote(json) + ")}catch(e){}", null);
+        }));
+
+        makeWeb();
+        if (saved != null && web.restoreState(saved) != null) return;
+        web.loadUrl(HOME);
+    }
+
+    /* Fenster mit der App bauen (auch nach einem Absturz der Seite neu) */
+    private void makeWeb() {
         web = new WebView(this);
         web.setBackgroundColor(BG);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        setContentView(web);
+        root.removeAllViews();
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -71,9 +113,6 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "KTNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
-
-        if (saved != null && web.restoreState(saved) != null) return;
-        web.loadUrl(HOME);
     }
 
     @Override
@@ -83,13 +122,23 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); if (web != null) web.onResume(); if (abo != null) abo.pruefenWennVerbunden(); }
 
     @Override
-    protected void onPause() { web.onPause(); super.onPause(); }
+    protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
+
+    /* Akku: Video, Ton und Mikrofon anhalten, wenn die App wirklich in den Hintergrund geht (12.12.).
+       Bewusst in onStop, nicht onPause: der Dialog für die Mikrofon-Erlaubnis pausiert die App nur kurz und darf das Üben nicht beenden. */
+    @Override
+    protected void onStop() {
+        if (web != null) web.evaluateJavascript("try{window.ktBg&&window.ktBg()}catch(e){}", null);
+        super.onStop();
+    }
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCb != null) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCb);
+        if (abo != null) abo.ende();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
@@ -97,8 +146,10 @@ public class MainActivity extends Activity {
     /* Zurück: erst fragt die App selbst (Fenster schließen, zur Startseite), sonst wird die App verlassen */
     @Override
     @SuppressWarnings("deprecation")
-    public void onBackPressed() {
-        if (web == null || offlineShown) { super.onBackPressed(); return; }
+    public void onBackPressed() { goBack(); }   /* nur noch Android 8 bis 12 */
+
+    private void goBack() {
+        if (web == null || offlineShown) { finish(); return; }   /* Offline-Seite: App schließen, beim nächsten Öffnen lädt sie neu */
         web.evaluateJavascript("(function(){try{return window.ktBack&&window.ktBack()?1:0}catch(e){return 0}})()", value -> {
             if (!"1".equals(value)) moveTaskToBack(true);
         });
@@ -121,6 +172,19 @@ public class MainActivity extends Activity {
                 offlineShown = true;
                 view.loadUrl("file:///android_asset/offline.html");
             }
+        }
+
+        /* 12.12.: Geht der Seite der Speicher aus (z. B. riesiges Video), beendet Android die Seite. Ohne das hier
+           stürzte die ganze App ab. Jetzt: neues Fenster, App lädt neu und sagt, was passiert ist. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != web) return true;
+            try { ((android.view.ViewGroup) view.getParent()).removeView(view); } catch (Exception e) { /* schon weg */ }
+            view.destroy(); web = null;
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   /* die neue Seite entscheidet selbst wieder */
+            makeWeb();
+            web.loadUrl(HOME + "?neustart=1");
+            return true;
         }
 
         @Override
@@ -218,6 +282,26 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String appVersion() { return "1.0"; }
+        public String appVersion() { return BuildConfig.VERSION_NAME; }
+
+        /* ---- Abo über Google Play (13.12., vorbereitet). Die Web-App ruft das nur, wenn ihr Schalter ABO.an gesetzt ist. ---- */
+        @JavascriptInterface
+        public void aboStart() { runOnUiThread(() -> abo.start()); }
+
+        @JavascriptInterface
+        public String aboStatus() { return abo.status(); }
+
+        @JavascriptInterface
+        public void aboKaufen(String plan) { runOnUiThread(() -> abo.kaufen(MainActivity.this, plan)); }
+
+        @JavascriptInterface
+        public void aboPruefen() { runOnUiThread(() -> abo.pruefen()); }
+
+        /* Googles Abo-Verwaltung: dort ist der Knopf zum Kündigen */
+        @JavascriptInterface
+        public void aboVerwalten() {
+            Uri u = Uri.parse("https://play.google.com/store/account/subscriptions?sku=" + Abo.PRODUKT + "&package=" + getPackageName());
+            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* kein Play Store */ } });
+        }
     }
 }
