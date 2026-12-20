@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.22';
+var VERSION = '6.6.23';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2726,7 +2726,8 @@ var HH17 = { base: 'ref/haende-k', fl: 1.02, sy: 0.96, hw: 5.4, tilt: -0.1, fan:
 var HHL = hshCopy(HH17); HHL.base = 'ref/haende-l'; HHL.tintT = { glut: 0.42, kristall: 0.3, mondnacht: 0.13 }; HHL.tintC = { kristall: 0.4, mondnacht: 0.7 };   /* Paket H Runde 5: Blatt L (Gemini, Blatt K halbrealistisch nachgemalt, gleiche Haltung). hhL: L statt K in allen Themen, Standard aus */
 function hhMn() { return S.set.hhM !== false && THM.key === 'mondnacht'; }   /* Blindrunde 5 (17.12.): L schlägt D in Mondnacht bei allen drei Prüfern, Glut und Kristall nicht. Deshalb L nur in Mondnacht als Standard, Rückfall hhM:false */
 var HHM = hshCopy(HHL); HHM.base = 'ref/haende-m';   /* Runde 6 (17.12. abends, Marvin: Finger gerader, wie eine echte Hand): Blatt M, lange fast gerade parallele Finger. Blindrunde 21 (17.12.): M vor 6.6.20 in Glut und Kristall, gleich in Mondnacht, darum Standard in allen Themen. Rückfall hhN:false */
-function hhCfg() { return S.set.hhN !== false ? HHM : S.set.hhL === true || (S.set.hh17 !== true && hhMn()) ? HHL : HH17; }
+var HHT = hshCopy(HHM); HHT.base = 'ref/haende-t';   /* 20.12. (Marvin 18.12. 05:39 UTC: „Finger bzw Hand bisschen mehr toon artig“): Blatt T = Blatt M als Toon (tests/referenz-buehne/toon.py: glatte Flächen, 3 Tonstufen, warme Kontur, Falten als Tuschelinien), gleiche Form und Knöchel. Rückfall tn20:false = Blatt M */
+function hhCfg() { return S.set.hhN !== false ? (S.set.tn20 !== false ? HHT : HHM) : S.set.hhL === true || (S.set.hh17 !== true && hhMn()) ? HHL : HH17; }
 var HSH = { keys: ['fl', 'sy', 'hw', 'ty', 'tilt', 'fan', 'lift', 'prD', 'tintC', 'tintT', 'lum', 'shd', 'cs'], bak: null, on: false, cfg: null };
 function hh17() { return (S.set.hh17 === true || S.set.hhN !== false || hhMn()) && S.set.hd2 !== false && !(window.KTRefH && KTRefH.whole && KTRefH.whole.Q && KTRefH.whole.Q.fb === hhCfg().base); }
 function applyHandSheet(on) {
@@ -2772,7 +2773,15 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
     PO.rot += sd < 0 ? -rS : rS;
     PO.fl = (PO.fl || 1) * 1.08;
   }
-  if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && HSH.cfg === HHM ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
+  /* 20.12. FJ20 (Marvin 18.12.: Finger, Knöchel, Handgelenk nicht anatomisch und fließend): Finger aus Gliedern, die nacheinander beugen (ktrefh.js wjoints),
+     und beim Gleiten ziehen die freien Finger weich hinterher (drag, Bogenmaß im Blatt, Feder). Rückfall fj20:false = 6.6.22 */
+  if (S.set.fj20 !== false && gl) {
+    PO.fj = true;
+    var dv = h.m3v || 0, dTg = clamp(-dv * 0.016, -0.05, 0.05) * sd * (S.set.fjDrag != null ? +S.set.fjDrag : 1);
+    if (h.fjd == null || !(dt > 0)) { h.fjd = 0; h.fjdv = 0; } else spring(h, 'fjd', dTg, 7, dt);
+    PO.drag = h.fjd;
+  }
+  if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && (HSH.cfg === HHM || HSH.cfg === HHT) ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
   var ok = Wh.draw(cx, PO);
   (RSTG.tips || (RSTG.tips = {}))[hk] = PO.tipsScr || null; RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = T(); (RSTG.tipsH || (RSTG.tipsH = {}))[hk] = [nowS, RSTG.tipsS]; RSTG.pose = RSTG.pose || {}; RSTG.pose[hk] = PO.pose; (RSTG.ext || (RSTG.ext = {}))[hk] = RSTW.ext ? PO.extScr || null : null;
   return ok;

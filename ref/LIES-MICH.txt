@@ -1,4 +1,4 @@
-Herkunft der Handbilder in ref/ (Stand 17.12.2026)
+Herkunft der Handbilder in ref/ (Stand 20.12.2026)
 
 haende-i.webp, haende-i-rand.webp, haende-i-schein.webp, haende-i.json (Hand I, Paket H, Schalter hh17, Standard aus)
 - Quelle: ein Bild aus der KI-Bilderzeugung von Figma (Figma AI, Modell gpt-image-2.5-flare), erzeugt am 17.12.2026 im eigenen Figma-Konto des Projekts (Datei 8ddWxBjgcI7TOtZOdmoury).
@@ -16,3 +16,7 @@ für die Haltung plus Blatt L für Stil und Größe, Finger lang, fast gerade un
 
 haende-d.* (Hand D, früherer Standard) stammt aus Marvins eigenem Handblatt (Commit b10a2e9, 15.12.2026). teile-a/b/c und haende.* sind ältere Stände vom 14.12.2026, ihre Herkunft steht in den Commits 17de022 bis b9966c1.
 Bilder aus fremden Videos (Vorbild-Videos) liegen nie in diesem Repo.
+
+haende-t.* (Toon-Fassung von Blatt M, Standard seit 6.6.23, Rückfall-Schalter tn20:false = Blatt M): 20.12.2026 rein rechnerisch aus ref/haende-m.webp mit
+tests/referenz-buehne/toon.py (glätten, 3 Tonstufen, Tuschelinien, Spalten zwischen anliegenden Fingern dunkel gefüllt). haende-t.json = haende-m.json,
+haende-t-schein.webp = haende-m-schein.webp, haende-t-rand.webp = haende-m-rand.webp ohne den Saum um die gefüllten Spalten. Keine neuen Eingabebilder.
