@@ -260,6 +260,17 @@
       var Wd = c.width, Hd = c.height;
       /* 16.12. Hautmodell 2 (Thread Hände auf Referenz, Prüfer: Hand milchig und flach): Licht der Notenfarbe wird multipliziert, Schatten bleiben dunkel
          und satt, mehr Kontrast in der Haut, Glanzlichter gehen Richtung Lichtfarbe, zum Handgelenk hin dunkler (Referenz Thema 3 und 5) */
+      /* 21.12. VP20 Stufe 3 (Marvin 00:08 UTC: „haut bisschen leuchten, und mehr cartoon artig/glatt“): flache Toonhaut wie im Vorbildvideo.
+         Helligkeit des Blatts in weiche Stufen: Kontur bleibt dunkel und warm, Tuschefalten und Schatten werden ein heller Schattenton, Fläche hell, Glanz fast weiß */
+      if (sm === 3) {
+        var SH = [226, 184, 158], BA = [248, 226, 202], HI = [255, 244, 232], OL = [104, 64, 52], ss = function (a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+        for (var j3 = 0; j3 < d.length; j3 += 4) { if (!d[j3 + 3]) continue;
+          var y3 = Math.floor(j3 / 4 / Wd) / Hd, v3 = dk * (1 - 0.16 * Math.max(0, Math.min(1, (y3 - 0.35) / 0.6))), L3 = (d[j3] * 0.3 + d[j3 + 1] * 0.55 + d[j3 + 2] * 0.15) / 255,
+            o3 = ss(0.2, 0.34, L3), t3 = ss(0.62, 0.74, L3), h3 = ss(0.84, 0.92, L3);
+          for (var c3 = 0; c3 < 3; c3++) { var vv = SH[c3] + (BA[c3] - SH[c3]) * t3; vv += (HI[c3] - vv) * h3; vv = OL[c3] + (vv - OL[c3]) * o3;
+            var lc = [cr, cg, cb][c3]; vv *= (1 - 0.35 * k) + 0.35 * k * lc * 1.4; d[j3 + c3] = Math.max(0, Math.min(255, vv * v3)); } }
+        g.putImageData(id, 0, 0); if (fd) wfade(c, fd); return wput(key, c);
+      }
       if (sm === 2) {
         var c2 = [Math.min(1.6, cr * 1.6), Math.min(1.6, cg * 1.6), Math.min(1.6, cb * 1.6)], hc = [Math.min(1, cr * 1.2 + 0.25), Math.min(1, cg * 1.2 + 0.25), Math.min(1, cb * 1.2 + 0.25)];
         for (var j = 0; j < d.length; j += 4) { if (!d[j + 3]) continue;
@@ -353,7 +364,7 @@
     return (WPT[K0] = out);
   }
   /* GL17: Teile (Haut und Saum) einer Stellung für die aktuelle Farbe schon da? Sonst im Leerlauf anlegen, eine Stellung je Aufruf */
-  function wkeys(o) { var fd = o.lum ? 1 : o.slv ? 2 : 0; return { fd: fd, skK: 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK: 'rim:' + o.col.join(',') + (fd ? ':f' + fd : '') }; }
+  function wkeys(o) { var fd = o.lum || o.sm === 3 ? 1 : o.slv ? 2 : 0; return { fd: fd, skK: 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK: 'rim:' + o.col.join(',') + (fd ? ':f' + fd : '') }; }
   /* Prüfer 17.12.: eine gemeinsame Warteschlange, je Leerlauf nur EIN Satz (Haut + Saum), sonst stockt das erste Bild nach Start oder Themenwechsel */
   var WQU = [], WQB = false, WLS = {};   /* WLS: zuletzt fertig angelegte Teile je Stellung (Haut/Saum), Ersatz bis die Teile der neuen Farbe fertig sind */
   function wqrun() {
@@ -599,7 +610,7 @@
     if (gl) { wspr(st, 'dX', R0.dX, GL17.wDx, o.dt); wspr(st, 'sx', R0.sx, o.aimOn ? FA20.wSx : GL17.wSx, o.dt); }   /* GL17: Breite kaum noch anpassen und langsam, Lage gleitet mit Feder statt mit Ruck */
     else { st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1); }
     if (o.aimOn) waim(o, st, M.poses[st.p], st.p);   /* FA20: jeder Finger dreht sich um seinen Knöchel auf seine Taste (Spreizen), nach der Wahl der Lage */
-    var fd = o.lum ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
+    var fd = o.lum || o.sm === 3 ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
     function one(p, al, top, sa) {
       var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv || !!(o.aim && o.aim.some(function (a) { return Math.abs(a) > 0.004; })); sa = sa == null ? al : sa;
       var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' + fd : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
@@ -626,7 +637,7 @@
         /* 16.12. Schein folgt den Fingern (Marvin/Koordinator: Schein bewegt sich nicht mit): aus der gerade gezeichneten Hand in einer kleinen Fläche
            (ein Achtel), Farbe der Note, groß gezogen weich wie vorher das feste Scheinbild. Solange die Teile fehlen, das feste Bild */
         var PTg = (o.gf && mv) ? (WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] || (alt && alt.s)) : null;
-        var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col, fn); if (o.shd > 0) { cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = al * o.shd; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; var gW = gc.lw || gc.width, gH = gc.lh || gc.height, dw = gW * 8 * 1.06, dh = gH * 8 * 1.06; wgi(cx, wdark(gc), -WGM + 14 - (dw - gW * 8) / 2, -WGM + 22 - (dh - gH * 8) / 2, dw, dh); } cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8); cx.globalAlpha = al * o.glow * 0.35; wgi(cx, gc, -WGM - 24, -WGM - 24, (gc.lw || gc.width) * 8 + 48, (gc.lh || gc.height) * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
+        var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.gcol || o.col, fn);   /* VP20 Stufe 3: Schein in warmem Hautlicht statt Notenfarbe */ if (o.shd > 0) { cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = al * o.shd; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; var gW = gc.lw || gc.width, gH = gc.lh || gc.height, dw = gW * 8 * 1.06, dh = gH * 8 * 1.06; wgi(cx, wdark(gc), -WGM + 14 - (dw - gW * 8) / 2, -WGM + 22 - (dh - gH * 8) / 2, dw, dh); } cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8); cx.globalAlpha = al * o.glow * 0.35; wgi(cx, gc, -WGM - 24, -WGM - 24, (gc.lw || gc.width) * 8 + 48, (gc.lh || gc.height) * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
         else if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col, fd), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
         /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
         var lay = function (img, key, ga, gco, rim) {
@@ -637,6 +648,7 @@
           wpdraw(cx, PT, P, G, R, fn, o.jt, !rim);
         };
         lay(skinC, skK, al * (o.lum ? 1 - 0.12 * o.lum : 1), 'source-over', false);
+        if (o.sglo > 0 && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.sglo; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8); cx.globalCompositeOperation = 'source-over'; }   /* VP20 Stufe 3 (Marvin 21.12.: „haut bisschen leuchten“): die Haut selbst leuchtet warm von innen */
         if (o.lum && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * 0.32 * o.lum; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8);
           /* Blindprüfer 16.12.: Mondnacht innen weiß durchleuchtet, nicht nur in der Notenfarbe */
           var wc = wwhite(gc); cx.globalAlpha = al * 0.2 * o.lum; wgi(cx, wc, -WGM, -WGM, (wc.lw || wc.width) * 8, (wc.lh || wc.height) * 8); cx.globalCompositeOperation = 'source-over'; }

@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.25';
+var VERSION = '6.6.26';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -203,6 +203,7 @@ if (!S.set.rs14) { S.set.rstage = true; S.set.hspr = true; S.set.rs14 = true; } 
 if (!S.set.r610) { S.set.nt15 = true; S.set.ls15 = true; S.set.nsArt = true; S.set.hf15 = true; S.set.lf15 = true; S.set.bgArt = true; S.set.bgvG = 2; S.set.bgvM = 2; S.set.bgvK = 0; S.set.hpart = 'B'; S.set.hfx = true; S.set.r610 = true; }   /* 15.12. 6.6.10 (Marvin 07:46 UTC: „Alles neue ein“): neue Optik für alle an. Hände aus Teilen (B), Licht um die Hände (K), Noten wie im Vorbild (nt15, ls15, lf15, hf15), gemalte Notenstreifen (nsArt), neue Bühnenbilder (bgArt, bgvG/bgvM 2, Kristall bleibt 0). Einmalig umgestellt, jeder Schalter bleibt einzeln zurücknehmbar (Wert in den gespeicherten Einstellungen auf false/''/0 setzen). */
 if (!S.set.r611) { S.set.fs15 = true; S.set.r611 = true; }   /* 15.12. 6.6.11 (Marvin 07:46 UTC „Alles neue ein“, Koordinator 08:07): Feinschliff Anschlag an (Mondnacht Hülle löst sich auf + Seidenbänder, Glasrand, Kristallsplitter). Einmalig, zurücknehmbar über fs15 = false. */
 if (!S.set.r612) { if (S.set.hpart === 'B' || !S.set.hpart) S.set.hpart = 'D'; S.set.r612 = true; }   /* 15.12. Hand D (ganze Hand aus Marvins Handblatt) als Standard: Blindprüfung Runde 2, 3 Prüfer je Thema, D vor B in Glut 60,5:47,5, Kristall 57,5:50, Mondnacht 60:43. Einmalig; B und die anderen bleiben im Menü wählbar. Wer bewusst A oder C gewählt hat, behält es. */
+if (!S.set.r626) { S.set.vp20 = 3; S.set.r626 = true; }   /* 21.12. 6.6.26 (Marvin 00:08 UTC: „Stufe 3 aber haut bisschen leuchten, und mehr cartoon artig/glatt“): Spielansicht wie im Video für alle an (flache Klaviatur, 19-22 Tasten, Hände 4,8 Tasten breit, Hochformat ohne Leisten beim Spielen, glatte Cartoon-Haut mit warmem Leuchten). Einmalig, zurück über vp20 = 0 in den Einstellungen oder ?vp20=0 für einen Aufruf. */
 /* 14.12. Startseite Variante A (weniger doppelte Wege, große Fläche „Neues Video“): erst hinter Schalter, Standard aus, bis Marvin Okay sagt. Zum Ansehen: ?startseite=a (an) oder ?startseite=0 (aus), gilt nur für diesen Aufruf. */
 if (!S.set.hA14) { S.set.homeA = true; S.set.hA14 = true; }   /* Marvin 14.12. 22:59 UTC: ‚A in noch schöner und ausgefüllter‘. A ist jetzt für alle Standard (einmalig umgestellt), ?startseite=0 zeigt für einen Aufruf die alte Startseite */
 var _hA = S.set.homeA === true; try { var _hq = /[?&]startseite=(a|0)\b/.exec(location.search); if (_hq) _hA = _hq[1] === 'a'; }   /* nur für diesen Aufruf, nicht speichern: gespeicherte Einstellungen zählen sonst als „schon benutzt“ und die Einführung fiele weg */ catch (e) {}
@@ -1163,7 +1164,7 @@ function autoView(t) {
   /* Paket B 17.12. nahe Kamera (Marvin 17.12. 15:03 UTC „beides ja“, Schalter cnah, Standard aus): wie Referenz Thema 3 bis 7 etwa 15 bis 18 weiße Tasten,
      die Kamera folgt den Händen weich; reicht ein Stück weiter, bleiben die gleich anzuschlagenden Töne im Bild (keine Trennlinie) */
   /* Prüfer 17.12.: nur wenn alle Töne, die auf dem Bildschirm fallen, in CNAH.nkx Tasten passen; sonst normale Kamera mit Rückweg-Hysterese (kein Abschneiden wie am 16.12.) */
-  var NB = !!(RSTON && S.set.cnah === true && Hc > Wc * 1.15 && one === false), v0 = 99, v1 = -1;
+  var NB = !!(RSTON && S.set.cnah === true && !vpOn() && Hc > Wc * 1.15 && one === false), v0 = 99, v1 = -1;
   if (NB) { for (var qv = lowerBound(Nn, t - S.maxDur - 0.1); qv < Nn.length && Nn[qv].s <= t + (S.set.fall || 3) * 1.05 + CNAH.lead; qv++) { var nv = Nn[qv]; if (nv.e < t - 0.3) continue; v0 = Math.min(v0, wl[nv.p]); v1 = Math.max(v1, wl[nv.p] + (isBlack[nv.p] ? 0.58 : 1)); }
     var spV = v1 > v0 ? v1 - v0 + 0.6 : 0; if (AV.nearT != null && t < AV.nearT) AV.nearT = null;
     if (AV.near && spV > CNAH.nkx) { AV.near = false; AV.nearT = t; } else if (!AV.near && spV <= CNAH.nkx - 1.5 && (AV.nearT == null || t - AV.nearT > CNAH.back)) AV.near = true;
@@ -1418,8 +1419,9 @@ function frame(dt) {
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail;
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
   var HV = H + FBAR.x;   /* volle Leiste: Grenzen wie ohne Leiste, nur der Himmel ist kürzer */
-  var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
-  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, HV * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, HV * 0.55 - keyH)); }   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
+  var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && !vpOn() && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, HV * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, HV * 0.55 - keyH)); }
+  if (RST && vpOn()) hz = Math.max(30, Math.round(HV * VP20.fz));   /* VP20: Boden wie im Video 27 % der Höhe, die Trefferlinie liegt dann bei gut 55 % */   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST; RSTG.H = H;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */ RSTG.PSX = PSX;
@@ -2717,6 +2719,27 @@ if (S.set.hd2 !== false) { ['fit2', 'ext', 'fl', 'sm', 'gf', 'slv', 'slx', 'tilt
 var KB16 = { ps: 0.08, kh: 3.9, hw: 4.45, ty: 0.32 };
 if (S.set.kb16 !== false) { RSTV.ps = KB16.ps; RSTV.kh = KB16.kh; RSTW.hw = KB16.hw; RSTW.ty = KB16.ty; }
 if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RSTW2.hz; RSTV.hzm = RSTW2.hzm; }   /* 16.12. Hände so groß wie in der Referenz, Klaviatur höher, mehr Boden für Hände und Ärmel (Referenz 3: Tasten bei 52 % der Bildhöhe) */
+/* 20.12. VP20 (Marvin 23:15 und 23:16 UTC: „100 mal näher an die Video-Referenzen“, „die Klaviatur und die Hände sind komische Proportion“, „der Zoom und die Kameraführung nicht wie im Video“).
+   Gemessen an Perfect Pair (Bild 432x768, 3 s, 26,6 s, 42 s): Klaviatur flach von vorn, 21 bis 24 weiße Tasten (gut 3 Oktaven), Taste 6,4 mal so lang wie breit,
+   Hand 5 bis 6 Tasten breit und etwa so hoch wie die Taste lang. Schalter S.set.vp20 (kein UI, Standard aus = wie 6.6.24): 1 Proportionen, 2 dazu Bühne beim Spielen ohne Leisten (nur Hochformat), 3 dazu Haut wie im Video */
+var VP20 = { kh: 6.9, kc: 0.36, ps: 0, nk: 19, nkx: 22, nkx2: 22, hz: 1.1, hzm: 0.45, fz: 0.25, hw: 4.8, fl: 1.04, ty: 0.34, sg: 0.5, si: 0.13 }, VPK = null;   /* Hände: Blindprüfer 20.12. „um ein Drittel zu kurz, hängen nicht unter die Tastatur“, im Video Kuppe bis Handgelenk 1,2 Tastenlängen */
+var VPKV = ['kh', 'kc', 'ps', 'nk', 'nkx', 'nkx2', 'hz', 'hzm'], VPKW = ['slv', 'tint', 'gl', 'rim', 'glC', 'rimC', 'sm', 'gcol', 'sglo'];
+var VP20U = /[?&]vp20=0/.test(location.search);   /* Rückfall nur für diesen Aufruf: ?vp20=0 zeigt die Spielansicht wie 6.6.25 */
+function vpLv() { return VP20U ? 0 : (S.set.vp20 | 0); }
+function vpOn() { return vpLv() > 0; }
+/* Handwerte gehören zum Handblatt (applyHandSheet setzt hw, fl, ty, Farben neu), darum legt vpHands sie nach jedem Blattwechsel obendrauf */
+function vpHands() {
+  if (!vpOn()) return;
+  RSTW.hw = VP20.hw; RSTW.fl = VP20.fl; RSTW.ty = VP20.ty; RSTW.slv = false;   /* im Video keine Ärmel, das Handgelenk läuft aus */
+  if (vpLv() >= 3) Object.assign(RSTW, { tint: 0, tintT: { glut: 0, kristall: 0, mondnacht: 0 }, tintC: {}, lum: {}, gl: VP20.sg, rim: 0.2, glC: VP20.sg, rimC: 0.25, sm: 3, gcol: [255, 228, 196], sglo: VP20.si, shd: { glut: 0.25, kristall: 0.25, mondnacht: 0.3 } });   /* Stufe 3: Haut wie im Video, kaum Themenfarbe auf den Händen. 21.12. (Marvin: „haut bisschen leuchten, mehr cartoon artig/glatt“): Toonhaut sm 3 und warmer Schein */
+}
+function applyVP20() {
+  if (!VPK) { VPK = { V: {}, W: {} }; VPKV.forEach(function (k) { VPK.V[k] = RSTV[k]; }); VPKW.forEach(function (k) { VPK.W[k] = hshCopy(RSTW[k]); }); }
+  VPKV.forEach(function (k) { RSTV[k] = VPK.V[k]; }); VPKW.forEach(function (k) { RSTW[k] = hshCopy(VPK.W[k]); });
+  if (vpOn()) VPKV.forEach(function (k) { RSTV[k] = VP20[k]; });
+  if (typeof HSH !== 'undefined' && HSH && HSH.bak) applyHandSheet(HSH.on); else vpHands();
+}
+applyVP20();
 /* 17.12. (Marvin 10:12 UTC: „Die Hand wird noch größer und kleiner und gelutscht, und bewegt sich generell (samt den Fingern) nicht smooth“, 10:14: „nicht gleitend“).
    GL17 (Standard an, S.set.gl17 = false: wie 6.6.15): Hand D gleitet. Kamera hält ihre Breite (Vorausschau, Halten, langsames Zoomen, keine Zoom-Linse), Hand kaum noch breiter/schmaler,
    Stellungswechsel weich überblendet und mindestens 0,4 s gehalten, Druck der Finger und Absenken der Hand mit Federn. Stellschrauben: CAM17 hier, GL17 in ktrefh.js */
@@ -2743,6 +2766,7 @@ function applyHandSheet(on) {
   if (!HSH.bak) { HSH.bak = {}; HSH.keys.forEach(function (k) { HSH.bak[k] = hshCopy(RSTW[k]); }); }
   var C = hhCfg(); HSH.keys.forEach(function (k) { if (on) RSTW[k] = hshCopy(C[k]); else if (HSH.bak[k] === undefined) delete RSTW[k]; else RSTW[k] = hshCopy(HSH.bak[k]); });
   HSH.on = on; HSH.cfg = on ? C : null;
+  vpHands();   /* VP20: Handgröße wie im Video über dem Blatt */
   if (window.KTRefH && KTRefH.whole && KTRefH.whole.base) KTRefH.whole.base(on ? C.base : 'ref/haende-d');
 }
 if (hh17()) applyHandSheet(true);
@@ -2769,7 +2793,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false, gl: gl,
-    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
+    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gcol: RSTW.gcol || null, sglo: fx && RSTW.sglo ? RSTW.sglo : 0, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   /* Planer 17.12. abends (Marvin 19:31 UTC: Finger zu gebeugt, Hand soll sich dreidimensional bewegen, hoch, runter, vor, zurück, gleitend): Schalter hm3, Rückfall hm3:false.
      Fährt die Hand seitlich, hebt sich das Handgelenk und kommt der Kamera etwas näher (größer, Handrücken stärker verkürzt) und neigt sich in die Fahrtrichtung;
      beim Anschlag senkt sie sich und streckt sich nach vorn; in Ruhe atmet sie leicht. Finger 8 % länger (weniger gekrümmt). */
@@ -4726,6 +4750,22 @@ $('fsbtn').onclick = function () {
   } catch (e) {}
   setTimeout(function () { renderTimelineLayer(); dirty(); }, 120);
 };
+/* 20.12. VP20 Stufe 2: wie im Video füllt die Bühne beim Spielen den Bildschirm. 1,5 s nach dem Start verschwinden Kopf, Leisten und Knöpfe,
+   ein Tipp auf die Bühne holt sie zurück, Pause zeigt sie sofort. Nur mit S.set.vp20 >= 2 */
+(function () {
+  var tm = null;
+  function re() { setTimeout(function () { renderTimelineLayer(); dirty(); }, 60); }
+  function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
+  function upd() {
+    clearTimeout(tm);
+    if (vpLv() >= 2) css();
+    if (!(vpLv() >= 2 && !v.paused && innerHeight > innerWidth)) {   /* Querformat: die Bühne wächst dort nicht mit, also Leisten behalten */ if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); } return; }
+    tm = setTimeout(function () { document.body.classList.add('vpclean'); re(); }, 1500);
+  }
+  v.addEventListener('play', upd); v.addEventListener('pause', upd);
+  var st = $('stage'); if (st) st.addEventListener('pointerdown', function () { if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); upd(); } });
+  window.__vpupd = upd; window.__vpcss = css;
+})();
 document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && document.body.classList.contains('fsmode')) { document.body.classList.remove('fsmode'); setTimeout(function () { renderTimelineLayer(); dirty(); }, 120); } });
 setInterval(updTop, 1500);
 applyLook(); updTop(); applyTheme(true);
@@ -5330,7 +5370,7 @@ window.__hzb = HZB;
 window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty,
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
-window.__kt = { RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
+window.__kt = { applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
 })();
 
 /* Regler zeigen ihren Füllstand (für die leuchtende Spur in den Einstellungen) */
