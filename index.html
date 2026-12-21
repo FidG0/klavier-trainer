@@ -2039,6 +2039,16 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 @media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
 @media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
 html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!important}   /* Paket B Teil 3: nur für die Grafikprobe im Leistungstest */
+/* 21.12. FL21 (Marvin: „Mach es 100 mal flüssiger“): jede Live-Unschärfe und jede Maske zwingt den Grafikchip, pro Bild einen eigenen Zwischenschritt über die ganze Seite zu machen.
+   Die Glasknöpfe der Spielansicht liegen auf ruhigem Grund (Unterschied ohne Unschärfe höchstens 9 Farbstufen), deshalb dort ohne. Der weiche Bühnenrand
+   kommt als Verlauf in der Grundfarbe darüber statt als Maske über die ganze Bühne (gleiches Ergebnis, der Grund dahinter ist einfarbig). Rückfall ?fl21=0 */
+html.kt-fl21 #app>header.top *,html.kt-fl21 #app>#focus,html.kt-fl21 #app>#controls *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@media (orientation:portrait) and (max-width:700px){
+  html.kt-fl21:not(.kt-nomask) body.neon #stagewrap{-webkit-mask-image:none;mask-image:none;z-index:0}   /* eigene Stapelebene wie vorher mit Maske, sonst liegt der Verlauf über Fokusleiste und Zeitleiste */
+  html.kt-fl21:not(.kt-nomask) body.neon #stagewrap::before,html.kt-fl21:not(.kt-nomask) body.neon #stagewrap::after{content:'';position:absolute;left:0;right:0;z-index:50;pointer-events:none}
+  html.kt-fl21:not(.kt-nomask) body.neon #stagewrap::before{top:0;height:26px;background:linear-gradient(180deg,rgb(var(--swT,19,10,51)) 0,rgba(var(--swT,19,10,51),0) 100%)}
+  html.kt-fl21:not(.kt-nomask) body.neon #stagewrap::after{bottom:0;height:18px;background:linear-gradient(0deg,rgb(var(--swB,13,5,39)) 0,rgba(var(--swB,13,5,39),0) 100%)}
+}
 /* 14.12. Einstellungen in Ebenen (Masterprompt Referenzniveau): Einstiege, Grafikwahl, Hinweise */
 .snavs{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
 .snav{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border-radius:var(--r-c,16px);background:rgba(8,7,14,.35);border:1px solid rgba(164,120,255,.30);color:#F5F0E8;text-align:left;font:600 16.5px var(--ui,system-ui);cursor:pointer;box-shadow:0 0 22px rgba(164,120,255,.08)}
