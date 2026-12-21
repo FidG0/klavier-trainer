@@ -445,10 +445,10 @@
      Akkord gleichmäßig offen, Lauf ein langer spielender Finger und die Nachbarn eingerollt. Zustand aus den gedrückten Fingern (Druck über 0,3), jeder Zustand
      ein Gewicht mit Feder (weicher Übergang), daraus Zusatzwinkel je Finger um den Grundknöchel (o.aim) und Länge je Finger (o.pl). Gedrückte Finger werden nicht
      gedreht (bleiben auf ihrer Taste). Winkel positiv = Kuppe nach rechts im Blatt (rechte Hand: zum kleinen Finger). Schalter ps21, Standard aus. */
-  var PS21 = { k: 11, kL: 16, kl: 40, okS: 1.25, gap: 0.13, rotK: 0.6,
+  var PS21 = { k: 11, kL: 16, kl: 40, okS: 1.25, gap: 0.17, rotK: 0.6,
     r: { a: [-0.16, -0.1, -0.01, 0.09, 0.18], l: [0.98, 0.93, 0.92, 0.93, 0.95] },
     o: { a: [-0.3, -0.24, -0.05, 0.16, 0.3], l: [1.12, 1.12, 1.13, 1.12, 1.14] },
-    a: { a: [-0.2, -0.14, 0, 0.12, 0.2], l: [1, 1, 1, 1, 1], lF: 0.86 },
+    a: { a: [-0.3, -0.26, 0, 0.2, 0.3], l: [1, 1, 1, 1, 1], lF: 0.95 },
     l: { aT: 0.2, aP: 0.12, lP: 1.22, lN: 0.62, lF: 0.78 } };
   function wpose(o, st, PP, G, ang, p) {
     if (!o.f) { o.pl = null; return; }
@@ -459,10 +459,10 @@
     if (!ang) {
       /* Prüfer 21.12.: Oktave aus der Spanne (Daumen und kleiner Finger weiter auseinander als die gemalte Hand), nicht nur „beide gedrückt“, sonst zählt der Dreiklang 1-3-5 als Oktave */
       var Pn = PP || (st.p && o.poses ? o.poses[st.p] : null), nat = Pn ? Math.abs(Pn.tips[4][0] - Pn.tips[0][0]) : 0, sp = o.f[0] && o.f[4] && o.f[0].dx != null && o.f[4].dx != null ? Math.abs(o.f[4].dx - o.f[0].dx) : 0;
-      var okt = pr[0] > 0.3 && pr[4] > 0.3 && (n === 2 || (nat > 0 && sp > nat * P.okS)), tg = { r: n === 0 ? 1 : 0, o: okt ? 1 : 0, a: !okt && n >= 3 ? 1 : 0, l: !okt && n > 0 && n < 3 ? 1 : 0 };
+      var okt = pr[0] > 0.3 && pr[4] > 0.3 && (nat > 0 ? sp > nat * P.okS : n === 2), tg = { r: n === 0 ? 1 : 0, o: okt ? 1 : 0, a: !okt && n >= 3 ? 1 : 0, l: !okt && n > 0 && n < 3 ? 1 : 0 };
       w = {}; var ws = 0;
       for (var z in tg) { if (pw[z] == null || !isFinite(pw[z])) { pw[z] = tg[z]; pw[z + 'v'] = 0; } w[z] = o.dt > 0 ? Math.max(0, Math.min(1, wspr(pw, z, tg[z], z === 'l' ? P.kL : P.k, o.dt))) : pw[z]; ws += w[z]; }
-      if (ws > 1) for (z in w) w[z] /= ws;   /* Prüfer 21.12.: Summe der Gewichte höchstens 1, sonst addieren sich Längen */
+      if (ws > 0) for (z in w) w[z] /= ws;   /* Prüfer 21.12.: Gewichte immer auf 1 (sonst addieren sich Längen oder der Fächer sackt beim Wechsel ein) */
       /* Lauf: führend ist der zuletzt angeschlagene Finger (Prüfer 21.12.), nicht der mit dem kleineren Index */
       var pt = pw.pt || (pw.pt = [-1e9, -1e9, -1e9, -1e9, -1e9]), best = -1;
       for (i = 0; i < 5; i++) { if (pr[i] > 0.3 && !(pw['on' + i])) pt[i] = now; pw['on' + i] = pr[i] > 0.3; if (pr[i] > 0.3 && (best < 0 || pt[i] > pt[best])) best = i; }
@@ -489,7 +489,7 @@
     if (PP && G && PP.tips && p) {
       var tp = wtips(p, PP, wR(p, o).R, wfn(p, o)), fa = [], g = P.gap;
       for (i = 0; i < 5; i++) { if (!tp[i] || !G[i]) return; fa[i] = Math.atan2(tp[i][0] - G[i][0], -(tp[i][1] - G[i][1])); }
-      for (var it = 0; it < 2; it++) for (i = 1; i < 5; i++) { if (pr[i] > 0.3) continue;
+      for (var it = 0; it < 2; it++) for (i = 1; i < 5; i++) { if (ps[i] > 0.3) continue;
         var lo = i > 1 ? fa[i - 1] + g : -9, hi = i < 4 ? fa[i + 1] - g : 9;
         if (lo > hi) lo = hi = (lo + hi) / 2;
         var nf = Math.max(lo, Math.min(hi, fa[i])); aim[i] += nf - fa[i]; fa[i] = nf; }
@@ -655,7 +655,6 @@
     wjoints(o, st); WJG = o.jt;
     if (o.ps) { o.poses = M.poses; wpose(o, st, null, null); }   /* PS21: erst die Längen je Finger, damit Stellungswahl, Lage und FA20 schon mit der Pose rechnen (sonst rutschen gedrückte Kuppen von der Taste) */   /* FJ20: Gliederkette je Finger (aus, wenn o.fj fehlt) */
     var sA = gl ? GL17.sxA : 0, sB = gl ? (o.aimOn ? FA20.sxB : GL17.sxB) : 0, cur = null;
-    if (o.ps && gl && st.pw && st.pw.a > 0) sA = sA + (PS21.sxA - sA) * Math.min(1, st.pw.a);   /* PS21: beim Akkord darf die Hand schmaler werden, sonst drehen Daumen und kleiner Finger nach innen und die freien Finger klemmen */   /* FA20: bei Oktaven darf die Hand wieder breiter werden (Daumen und kleiner Finger allein schaffen 7 Tasten nicht) */
     var fl0 = { fl: o.fl || 1 };
     for (var k = 0; k < M.order.length; k++) {
       var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R, wfn(p, o)) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R, wfn(p, o, true))), tq, o.fit2 ? o.rot : 0, sA, sB, !!o.aimOn);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
