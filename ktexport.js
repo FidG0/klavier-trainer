@@ -24,7 +24,7 @@ function awake(on) {
 }
 function fmtT(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function safeName(s) { return (s || 'Klavier-Lernvideo').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[^A-Za-z0-9ÄÖÜäöüß .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Klavier-Lernvideo'; }
-function shownName() { var f = $('fname'); return (f && f.textContent || '').trim(); }
+function shownName() { return (C().songName() || '').trim(); }
 function allNames() { var S = C().S; return [S.name, S.preset && S.preset.name, shownName()].filter(Boolean).join(' | '); }
 function title() { return safeName(shownName() || C().S.name); }
 function fileName() { return title() + (X.priv ? ' privat' : '') + '.' + X.ext; }

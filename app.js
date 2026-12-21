@@ -257,7 +257,7 @@ function openFileGo(f) {
   S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
-  $('fname').textContent = S.nameOverride || (_known && _known.name) || prettyName(f.name); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
+  setSongName(S.nameOverride || (_known && _known.name) || prettyName(f.name)); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
   $('empty').style.display = 'none'; homeOn(false); stopDemo(); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
@@ -266,7 +266,7 @@ function openFileGo(f) {
     if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); toast('Weiter, wo du warst'); setTimeout(function () { if (S.file === f) erkHinweis(); }, 3800); }
     else if (!erkHinweis()) toast('Gespeicherte Noten geladen');
   }
-  else { finishNotes(false); analyze(); }
+  else { finishNotes(false); if (BSP.own) bspLoad(f); else analyze(); }
   dirty();
 }
 /* 13.12. (Old Doll): Stand der Erkennung, mit dem ein Stück erkannt wurde, je Weg (v = aus den Video-Blöcken, t = Tonerkennung).
@@ -395,6 +395,22 @@ function impErr(code, msg) { var e = new Error(msg || code); e.code = code; retu
    Mindest-Stärke 0,3 statt 0,45, Mindest-Dauer 60 statt 120 ms, Zusammenlegen gleicher Töne nur unter 60 statt 120 ms. Vorher fielen leise
    Töne, Akkordtöne und schnelle Läufe weg (Trefferquote 64 %). Töne ohne eigenen Anschlag nur noch ab Empfindlichkeit 75. */
 function sensTh() { var sv = S.set.sens / 100; return { onset: 0.7 - 0.4 * sv, frame: 0.3 - 0.2 * sv, minLen: 5, melodia: sv >= 0.75 }; }
+/* Geprüfte Tonliste übernehmen (Import eines erkannten Stücks und eingebautes Beispiel) */
+function usePreset(p) {
+  S.raw = null; S.erk = null; S.backend = p.src === 'eigen' ? 'liste' : 'video'; setSongName(p.name); S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
+  S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
+}
+/* 22.12.: Für Elise ist eingebaut. Vorher lief trotzdem der ganze Import („Video importieren“, „Tastatur im Video wird gesucht“) und der Ton wurde
+   entschlüsselt, nur um die Länge zu vergleichen. Jetzt kommt die Tonliste direkt, die Bühne steht sofort. Fehlt die Liste, läuft der alte Weg. */
+function bspLoad(f) {
+  songsP = songsP || loadScript('songs.js').catch(function () { songsP = null; });
+  songsP.then(function () {
+    if (S.file !== f) return;
+    var p = (window.KT_SONGS || []).filter(function (x) { return x.id === 'fuer-elise'; })[0];
+    if (!p) { analyze(); return; }
+    usePreset(p); finishNotes(true); saveSong(); dirty();
+  });
+}
 function analyze() {
   var f = S.file; if (!f) return;
   S.vidHands = null; S.vidHandsOk = false;
@@ -457,12 +473,11 @@ function analyze() {
       return 'done';
     }
     if (!res && S.preset) {
-      var p = S.preset; S.preset = null; S.raw = null; S.erk = null; S.backend = p.src === 'eigen' ? 'liste' : 'video'; $('fname').textContent = p.name; S.presetRev = p.id + ':' + (PRESET_REV[p.id] || 1);
-      S.notes = p.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: 0.9, h: r[3] || null, fe: r[4] || 0, hx: !!r[5] }; });
+      var p = S.preset; S.preset = null; usePreset(p);
       diagEnd('liste', 'aus der Liste');
       finishNotes(true); saveSong(); busyDone();
       /* 14.12. (Startseite): wer während des Ladens schon zurück zur Startseite ist, bekommt den Hinweis nicht mehr als Blase über die Karten */
-      if (!document.body.classList.contains('home-on')) toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : p.src === 'eigen' ? S.notes.length + ' Töne aus der geprüften Notenliste' : S.notes.length + ' Töne exakt aus den Video-Blöcken gelesen'); S.presetUpd = false; return 'done';
+      if (!document.body.classList.contains('home-on')) toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : S.notes.length + ' Töne geladen, Noten geprüft'); S.presetUpd = false; return 'done';
     }
     S.raw = res.raw; S.backend = res.backend;
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
@@ -484,6 +499,10 @@ function analyze() {
 function packRows(rows) { var K = 88, a = new Float32Array(rows.length * K); for (var i = 0; i < rows.length; i++) a.set(rows[i], i * K); return a; }
 
 /* ============ Noten direkt aus dem Video lesen (Falling-Notes-Stil) ============ */
+/* 22.12.: Der Kopf ist schmal, „Beethoven: Für Eli…“ war immer abgeschnitten. Er zeigt den kurzen Namen, gespeichert und exportiert wird der ganze. */
+var SONGNAME = '';
+function songName() { return SONGNAME; }
+function setSongName(n) { SONGNAME = n || ''; $('fname').textContent = shortName(SONGNAME); $('fname').title = SONGNAME; }
 function prettyName(n) {
   n = String(n || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/^[0-9a-f]{6,}[-_ ]+/i, '').replace(/_+/g, ' ').replace(/\s+-\s+|\s*-\s*-\s*/g, ' – ').replace(/\s{2,}/g, ' ').trim();
   return n || 'Klavierstück';
@@ -509,7 +528,7 @@ function diagText(D) {
   if (!D) return 'Kein Bericht: Dieses Stück wurde mit einer älteren Fassung erkannt. Einmal „Neu analysieren“ tippen.';
   var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
   var o = []; for (var k in D) if (D[k] != null && D[k] !== '') o.push((L[k] || k) + ': ' + (k === 'weg' ? WEG_TXT[D[k]] || D[k] : Array.isArray(D[k]) ? D[k].join(' bis ') : D[k]));
-  return 'Klavier Trainer ' + VERSION + ', Erkennungsbericht „' + (($('fname') && $('fname').textContent) || '') + '“\n' + o.join('\n');
+  return 'Klavier Trainer ' + VERSION + ', Erkennungsbericht „' + songName() + '“\n' + o.join('\n');
 }
 function isVideoFile(f) { return !!f && (/^video\//.test(f.type || '') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || '')); }
 function scanVideo(buf) {
@@ -955,7 +974,7 @@ var INTRO = {};
 v.addEventListener('play', function () {
   if (!document.body.classList.contains('neon') || !S.set.fx || T() > 1.5 || INTRO[S.songId]) return;
   INTRO[S.songId] = 1;
-  var el = $('intro'), txt = ($('fname').textContent || '').slice(0, 60), cur = $('fsub') ? $('fsub').textContent : '';
+  var el = $('intro'), txt = shortName(songName()).slice(0, 60), cur = $('fsub') ? $('fsub').textContent : '';
   /* gut lesbare Titelkarte: blendet ruhig ein und aus, nichts fällt oder fliegt */
   el.innerHTML = '<div class="ti"><b></b>' + (cur ? '<small></small>' : '') + '</div>'; el.querySelector('b').textContent = txt; if (cur) el.querySelector('small').textContent = cur;
   el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); el.innerHTML = ''; }, 2300);
@@ -4179,7 +4198,7 @@ function libTouch() {
   S.notes.forEach(function (n) { var a = hits[n.h === 'L' ? 'L' : 'R'], t = a[a.length - 1]; if (t == null || n.s - t > 0.04) a.push(n.s); });
   var nps = dur > 0 ? Math.max(hits.L.length, hits.R.length) / dur : 0, pid = String(S.presetRev || '').split(':')[0];
   it.diff = PRESET_DIFF[pid] || (nps < 2 ? 1 : nps < 4 ? 2 : 3);
-  it.t = Date.now(); it.name = $('fname').textContent || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0;
+  it.t = Date.now(); it.name = songName() || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0;
   /* 14.12. Startseite „Weiterüben“ (Masterprompt): Stelle, Länge und Teilgrenzen merken. Vorher zeigte die Karte nur den ersten offenen
      Lernschritt („Teil 1 von 4“), auch wenn man bis Teil 3 gespielt hatte, und Play fing vorn an. Nur echte Werte aus der Wiedergabe. */
   var vd = v.duration && isFinite(v.duration) ? v.duration : (S.notes.length ? S.notes[S.notes.length - 1].e : 0), tp = T();
@@ -4245,7 +4264,7 @@ function libSorted() { return libList().slice().sort(function (a, b) { return (b
 function songRow(x, full) {
   var th = songThumb(x.id), fv = isFav(x.id);
   return '<div class="srow' + (x.saved ? '' : ' miss') + '" data-id="' + encodeURIComponent(x.id) + '" style="--hg:' + songGlow(x.id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span>' +
-    '<div class="stx"><b>' + esc(x.name) + '</b><small>' + esc(songMeta(x)) + '</small>' + (x.tot ? '<div class="sbar"><i style="width:' + songPct(x) + '%"></i></div>' : '') + '</div>' +
+    '<div class="stx"><b>' + esc(shortName(x.name)) + '</b><small>' + esc((composerOf(x.name) ? composerOf(x.name) + ' · ' : '') + songMeta(x)) + '</small>' + (x.tot ? '<div class="sbar"><i style="width:' + songPct(x) + '%"></i></div>' : '') + '</div>' +
     '<div class="sact"><button class="fav' + (fv ? ' on' : '') + '" aria-label="' + (fv ? 'Favorit entfernen' : 'Als Favorit merken') + '" aria-pressed="' + fv + '">' + ICO.heart + '</button>' + (full ? '<button class="more" aria-label="Mehr zu diesem Stück">' + ICO.more + '</button>' : '') + '<button class="pl" aria-label="' + esc(x.name) + ' öffnen">' + ICO.playc + '</button></div></div>';
 }
 function bindRows(box) {
@@ -4284,6 +4303,7 @@ function resumeOf(it) {
   var p = 0; for (var i = 0; i < secT.length; i++) if (t >= secT[i] - 0.05) p = i;
   return { t: Math.max(0, t - 1), part: p, n: n, frac: Math.min(1, t / dur), done: false };
 }
+function composerOf(nm) { var sn = shortName(nm); return sn !== nm ? String(nm).split(':')[0] : ''; }
 function shortName(nm) { var m = /^[^:]{2,40}:\s*(.+?)(?:\s*\([^)]*\))?$/.exec(nm || ''); return m ? m[1] : nm; }
 function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync(); applyTheme(true); dirty(); return; } libOpen(id); }
 /* 14.12. Startseite A (Marvin 22:59 UTC: „A in noch schöner und ausgefüllter“): unter „Neues Video“ war ein Drittel leer.
@@ -4345,7 +4365,7 @@ function openBeispiel() {
   if (BSP.busy) return; BSP.busy = true; var card = $('bsp'); card.classList.add('ld');
   fetch('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
     var f = new File([b], BSP_FILE, { type: 'audio/mp4' });
-    S.nameOverride = 'Für Elise'; BSP.step = 0; openFileGo(f); bspWatch();
+    S.nameOverride = 'Für Elise'; BSP.step = 0; BSP.own = true; try { openFileGo(f); } finally { BSP.own = false; } bspWatch();
   }).catch(function () { toast('Für das Beispiel braucht die App einmal kurz Internet.'); }).then(function () { BSP.busy = false; card.classList.remove('ld'); });
 }
 $('bsp').onclick = openBeispiel;
@@ -4399,7 +4419,14 @@ function bspTip(n, sel, above, h, p, btn, go) {
     '<div class="bsp-bub" role="dialog" aria-live="polite"><div class="n">' + dots + '&nbsp;' + n + ' von 3</div><h4>' + h + '</h4><p>' + p + '</p><div class="r"><button class="sk" type="button">Überspringen</button><button class="go" type="button">' + btn + '</button></div><i class="bsp-ar ' + (above ? 'dn' : 'up') + '"></i></div>';
   document.body.appendChild(w);
   var b = w.querySelector('.bsp-bub'), bh = b.offsetHeight, ar = w.querySelector('.bsp-ar');
-  b.style.top = (above ? r.top - P0 - 14 - bh : r.bottom + P0 + 14) + 'px';
+  var top = above ? r.top - P0 - 14 - bh : r.bottom + P0 + 14;
+  if (top < 8 || top + bh > innerHeight - 8) {   /* 22.12.: im Querformat ragte die Karte oben aus dem Bild. Kein Platz darüber oder darunter: neben das Ziel */
+    var bw = Math.min(380, innerWidth - 32), links = r.left + r.width / 2 > innerWidth / 2;
+    b.style.right = 'auto'; b.style.width = Math.min(bw, (links ? r.left : innerWidth - r.right) - P0 - 24) + 'px'; bh = b.offsetHeight;
+    b.style.left = (links ? r.left - P0 - 14 - b.offsetWidth : r.right + P0 + 14) + 'px';
+    top = clamp(r.top + r.height / 2 - bh / 2, 8, Math.max(8, innerHeight - 8 - bh)); ar.style.display = 'none';
+  }
+  b.style.top = top + 'px';
   ar.style.left = Math.max(14, Math.min(b.offsetWidth - 30, r.left + r.width / 2 - 16 - 8)) + 'px';
   var next = function (e) { if (e) e.stopPropagation(); bspClose(); go(); };
   w.querySelector('.go').onclick = next; w.onclick = next;
@@ -4490,7 +4517,7 @@ function songMenu(id) {
   var saveName = function () {
     var nm = el.querySelector('input').value.trim(); if (!nm || nm === it.name) return;
     var L = libList(); L.forEach(function (x) { if (x.id === id) x.name = nm; }); libSave(L); it.name = nm;
-    if (S.songId === id) $('fname').textContent = nm;
+    if (S.songId === id) setSongName(nm);
     renderLib(); toast('Name gespeichert');
   };
   el.querySelector('input').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); saveName(); } };
@@ -4667,7 +4694,7 @@ function showHome() {
   closeSongLayers();
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
-  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false);
+  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false);
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
 /* Erststart: ein kleines Klavier spielt die Demo, damit man sofort sieht, worum es geht */
@@ -5217,7 +5244,7 @@ function syncSheetPages() {
   /* Dieses Stück: nur, wenn ein Stück geladen ist, und darin nur, was bei diesem Stück geht */
   var song = !S.demo && S.notes.length > 0, own = song && !S.presetRev, vid = !!(v && v.videoWidth);
   $('navstueckw').style.display = song ? '' : 'none';
-  var nm = ($('fname').textContent || '').trim(); if (nm === 'Klavier Trainer') nm = '';
+  var nm = songName().trim();
   $('navstueckt').textContent = nm ? nm : 'Erkennung, Video, Thema für dieses Lied';
   $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
   var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
@@ -5367,7 +5394,7 @@ window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.o
 /* Neustart nach Absturz der Seite: Adresse aufräumen; die Meldung kommt nur, wenn wirklich ein Import lief (Merkzeichen kt:importing) */
 if (/[?&]neustart=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 window.__hzb = HZB;
-window.KTCore = { S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty,
+window.KTCore = { songName: songName, S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty,
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
 window.__kt = { applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };

@@ -2261,6 +2261,10 @@ body.rm #busy .bk-arr{animation:none}
 #pmodes button[data-m="watch"] span[data-i]{color:#8FDBFF!important;filter:drop-shadow(0 0 6px rgba(54,184,255,.8))}
 #pmodes button[data-m="play"] span[data-i]{color:#FF8AD8!important;filter:drop-shadow(0 0 6px rgba(255,79,216,.8))}
 #pmodes button[data-m="wait"] span[data-i]{filter:drop-shadow(0 0 6px rgba(185,140,255,.9))}
+/* 22.12.: Lichtsaum der Startseite ragt 40 px über den Rand, dadurch ließ sich die ganze Seite seitlich verschieben und blieb schief stehen */
+#empty{overflow-x:hidden}
+/* 22.12.: Abspielknopf bleibt rund (Querformat und kleine Handys drückten ihn zum Oval) */
+body .trans .rb.play{flex:none!important;aspect-ratio:1}
 </style>
 </head>
 <body>
