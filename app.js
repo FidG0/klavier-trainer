@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.24';
+var VERSION = '6.6.25';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1073,11 +1073,19 @@ function renderTimelineLayer() {
   if (S.B != null) flag(S.B / dur * W, 'B');
   tlDims = { w: W, h: H };
 }
+/* 21.12. FL21 (Marvin 23:14 UTC „Mach es 100 mal flüssiger“): Spielansicht ohne teure Zwischenschritte beim Zusammensetzen der Seite, gleiches Aussehen.
+   Glasknöpfe der Spielansicht ohne Live-Unschärfe (liegen auf ruhigem Grund, Unterschied höchstens 9 Farbstufen), weicher Bühnenrand als Verlauf darüber
+   statt Maske über der ganzen Bühne, Zeitleiste nur bei Änderung neu. Rückfall: Einstellung fl21:false oder ?fl21=0 */
+var FL21 = { on: null, url: /[?&]fl21=0/.test(location.search) };
+function applyFl21() { FL21.on = S.set.fl21 !== false && !FL21.url; document.documentElement.classList.toggle('kt-fl21', FL21.on); TLC.d = null; }
+var TLC = { d: null, k: '' };   /* 21.12. FL21: Zeitleiste nur neu zeichnen, wenn sich etwas ändert (vorher jedes Bild: zwei Schatten-Weichzeichner und ein Hochladen der Fläche) */
 function drawTimeline() {
   if (tl.width !== tlDims.w || tl.height !== tlDims.h) renderTimelineLayer();
-  tcx.clearRect(0, 0, tl.width, tl.height); tcx.drawImage(tlLayer, 0, 0);
   var dur = v.duration || 1, dpr = Math.min(window.devicePixelRatio || 1, 3), x = (S.demo ? 0 : v.currentTime) / dur * tl.width;
   var ph = document.body.classList.contains('neon') ? (THM.ph || [226, 68, 133]) : [210, 58, 85];   /* Referenz: Abspielkopf pink #E24485, je Thema eigener Akzent */
+  if (FL21.on) { var tk = Math.round(x * 8) + '|' + tl.width + 'x' + tl.height + '|' + tlRef + '|' + ph + '|' + THM.wv; if (TLC.d === tlDims && TLC.k === tk) return; TLC.d = tlDims; TLC.k = tk; }   /* Achtelpixel: der Kopf steht so genau wie vorher */
+  else TLC.d = null;
+  tcx.clearRect(0, 0, tl.width, tl.height); tcx.drawImage(tlLayer, 0, 0);
   if (tlRef) {
     /* Paket U 17.12.: gespielter Teil hell, darunter Fortschrittslinie mit leuchtendem Knopf wie auf den Themenbildern */
     var wv = THM.wv || [190, 150, 255], ty = tl.height - 5 * dpr;
@@ -1381,6 +1389,7 @@ function frame(dt) {
   var _p0 = performance.now();
   themeStep();
   if ((S.set.fullbar !== false) !== FBAR.on) applyFullbar();
+  if ((S.set.fl21 !== false && !FL21.url) !== FL21.on) applyFl21();
   var d = sizeCanvas(cv, HL.pr, HL.xpr), W = d.w, H = HL.y ? hlH(d) : d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
