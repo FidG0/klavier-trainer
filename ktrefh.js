@@ -503,15 +503,21 @@
         C.beginPath(); C.moveTo(x - 1, -w); C.quadraticCurveTo(x + 3, 0, x - 1, w); C.stroke(); C.globalAlpha = ga; } }
   }
   var WGM = 40, WGC = {};
+  /* 21.12. FL21 (Marvin: „Mach es 100 mal flüssiger“; Handymessung 6.6.24: Hände 64 ms je Bild, ohne Hände 120 Bilder/s, am PC nur 2 ms).
+     Der Schein entsteht jedes Bild in einer kleinen Fläche (ein Achtel). Chrome rechnet Flächen unter 128 x 129 Punkten beim Prozessor, die Handteile
+     liegen aber auf dem Grafikchip: jeder der rund 20 Züge je Bild musste die Teile zurücklesen und auf den Grafikchip warten. Jetzt ist die Fläche
+     nur breiter angelegt (leerer Rand rechts), so bleibt alles auf dem Grafikchip. Gezeichnet wird nur der genutzte Teil, das Bild bleibt gleich. Rückfall ?fl21=0 */
+  function fl21() { var d = document.documentElement; return !!(d && d.classList.contains('kt-fl21')); }
+  function wgi(cx, gc, x, y, w, h) { if (gc.lw && gc.lw !== gc.width) cx.drawImage(gc, 0, 0, gc.lw, gc.lh, x, y, w, h); else cx.drawImage(gc, x, y, w, h); }
   function wwhite(gc) {
-    var c = gc.__w || (gc.__w = document.createElement('canvas')); if (c.width !== gc.width) { c.width = gc.width; c.height = gc.height; }
+    var c = gc.__w || (gc.__w = document.createElement('canvas')); if (c.width !== gc.width) { c.width = gc.width; c.height = gc.height; } c.lw = gc.lw; c.lh = gc.lh;
     var g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.drawImage(gc, 0, 0);
     g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(255,248,240)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; return c;
   }
   /* 17.12. abends (Blindset 9: Hand in Mondnacht wirkt wie ein Aufkleber ohne Schatten auf den Tasten): dunkle Fassung des Scheins als weicher Fallschatten */
   var WFB = null;
   function wdark(gc) {
-    var c = gc.__d || (gc.__d = document.createElement('canvas')); if (c.width !== gc.width) { c.width = gc.width; c.height = gc.height; }
+    var c = gc.__d || (gc.__d = document.createElement('canvas')); if (c.width !== gc.width) { c.width = gc.width; c.height = gc.height; } c.lw = gc.lw; c.lh = gc.lh;
     var g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
     /* Planer 17.12.: Kante zeigte Treppenstufen (Achtelfläche, 8fach vergrößert): erst weichzeichnen, dann einfärben */
     if (WFB == null) WFB = typeof g.filter === 'string';
@@ -522,7 +528,8 @@
   var WJG = null;   /* FJ20: Gliederkette auch für den Schein (gesetzt in wholeDraw) */
   function wglow(PT, P, G, R, col, fn) {
     var k = P.w + 'x' + P.h, c = WGC[k];
-    if (!c) { c = WGC[k] = document.createElement('canvas'); c.width = Math.ceil((P.w + 2 * WGM) / 8); c.height = Math.ceil((P.h + 2 * WGM) / 8); }
+    var gw = Math.ceil((P.w + 2 * WGM) / 8), gh = Math.ceil((P.h + 2 * WGM) / 8), pw = fl21() ? Math.max(gw, Math.ceil(16900 / gh)) : gw;   /* FL21: breiter angelegt, damit der Grafikchip sie rechnet (siehe wgi) */
+    if (!c || c.width !== pw) { c = WGC[k] = document.createElement('canvas'); c.width = pw; c.height = gh; c.lw = gw; c.lh = gh; }
     var g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
     g.setTransform(1 / 8, 0, 0, 1 / 8, WGM / 8, WGM / 8); wpdraw(g, PT, P, G, R, fn, WJG, false);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(' + col.join(',') + ')'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
@@ -619,7 +626,7 @@
         /* 16.12. Schein folgt den Fingern (Marvin/Koordinator: Schein bewegt sich nicht mit): aus der gerade gezeichneten Hand in einer kleinen Fläche
            (ein Achtel), Farbe der Note, groß gezogen weich wie vorher das feste Scheinbild. Solange die Teile fehlen, das feste Bild */
         var PTg = (o.gf && mv) ? (WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] || (alt && alt.s)) : null;
-        var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col, fn); if (o.shd > 0) { cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = al * o.shd; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; var dw = gc.width * 8 * 1.06, dh = gc.height * 8 * 1.06; cx.drawImage(wdark(gc), -WGM + 14 - (dw - gc.width * 8) / 2, -WGM + 22 - (dh - gc.height * 8) / 2, dw, dh); } cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8); cx.globalAlpha = al * o.glow * 0.35; cx.drawImage(gc, -WGM - 24, -WGM - 24, gc.width * 8 + 48, gc.height * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
+        var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.col, fn); if (o.shd > 0) { cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = al * o.shd; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; var gW = gc.lw || gc.width, gH = gc.lh || gc.height, dw = gW * 8 * 1.06, dh = gH * 8 * 1.06; wgi(cx, wdark(gc), -WGM + 14 - (dw - gW * 8) / 2, -WGM + 22 - (dh - gH * 8) / 2, dw, dh); } cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8); cx.globalAlpha = al * o.glow * 0.35; wgi(cx, gc, -WGM - 24, -WGM - 24, (gc.lw || gc.width) * 8 + 48, (gc.lh || gc.height) * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
         else if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col, fd), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
         /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
         var lay = function (img, key, ga, gco, rim) {
@@ -630,9 +637,9 @@
           wpdraw(cx, PT, P, G, R, fn, o.jt, !rim);
         };
         lay(skinC, skK, al * (o.lum ? 1 - 0.12 * o.lum : 1), 'source-over', false);
-        if (o.lum && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * 0.32 * o.lum; cx.drawImage(gc, -WGM, -WGM, gc.width * 8, gc.height * 8);
+        if (o.lum && gc) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * 0.32 * o.lum; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8);
           /* Blindprüfer 16.12.: Mondnacht innen weiß durchleuchtet, nicht nur in der Notenfarbe */
-          var wc = wwhite(gc); cx.globalAlpha = al * 0.2 * o.lum; cx.drawImage(wc, -WGM, -WGM, wc.width * 8, wc.height * 8); cx.globalCompositeOperation = 'source-over'; }
+          var wc = wwhite(gc); cx.globalAlpha = al * 0.2 * o.lum; wgi(cx, wc, -WGM, -WGM, (wc.lw || wc.width) * 8, (wc.lh || wc.height) * 8); cx.globalCompositeOperation = 'source-over'; }
         if (rmI) lay(rmI, rmK, Math.min(1, al * o.rim), 'lighter', true);
         if (o.lum && top) wwisps(cx, P, o, sa);
         /* Teile für die aktuelle Farbe schon im Leerlauf anlegen, nicht beim ersten Anschlag */
