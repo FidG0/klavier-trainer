@@ -2817,6 +2817,9 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
     /* 20.12. FA20 (Marvin 04:31 UTC: Finger spreizen zu wenig, erreichen die Tasten nicht): jeder Finger dreht sich auf seine Taste, Gelenke beugen kräftiger, Anflug höher. Rückfall fa20:false = 6.6.23 */
     if (fa20) { PO.aimOn = true; PO.big = true; }
   }
+  /* 21.12. PS21 (Chef-Auftrag 21.12., Marvins Kritik 17.12. 21:52 „spreizen sich kaum und bewegen sich kaum“): Ruhe, Oktave, Akkord und Lauf bekommen
+     klar verschiedene Handposen wie im Referenzbild (ktrefh.js wpose). Schalter ps21, Standard aus bis Marvins Okay zum Bild. */
+  if (S.set.ps21 === true && PO.fj) PO.ps = true;
   if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && (HSH.cfg === HHM || HSH.cfg === HHT) ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
   if (fa20 && PO.s > 0) for (var jf = 0; jf < 5; jf++) F[jf].dx *= sc / PO.s * (S.set.faK || 1);   /* FA20: dx war in Blattpunkten bei Größe sc gerechnet, hm3 und vweit ändern die Größe danach (Kuppen außen lagen sonst bis 0,4 Tasten daneben) */
   var ok = Wh.draw(cx, PO);

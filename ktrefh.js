@@ -440,6 +440,54 @@
     }
     o.aim = aim;
   }
+  /* 21.12. PS21 (Chef-Auftrag 21.12. 07:50, Marvins Kritik 17.12. 21:52 „Die finger spreizen sich kaum und bewegen sich kaum“). Im Bild vom 20.12. standen die Finger
+     in Ruhe, Oktave, Akkord und Lauf fast gleich, die Referenz zeigt vier klar verschiedene Posen: Ruhe locker leicht gefächert, Oktave weit gespreizt mit langen Fingern,
+     Akkord gleichmäßig offen, Lauf ein langer spielender Finger und die Nachbarn eingerollt. Zustand aus den gedrückten Fingern (Druck über 0,3), jeder Zustand
+     ein Gewicht mit Feder (weicher Übergang), daraus Zusatzwinkel je Finger um den Grundknöchel (o.aim) und Länge je Finger (o.pl). Gedrückte Finger werden nicht
+     gedreht (bleiben auf ihrer Taste). Winkel positiv = Kuppe nach rechts im Blatt (rechte Hand: zum kleinen Finger). Schalter ps21, Standard aus. */
+  var PS21 = { k: 11, kL: 16, gap: 0.13, sxA: 0.88,
+    r: { a: [-0.16, -0.1, -0.01, 0.09, 0.18], l: [0.98, 0.93, 0.92, 0.93, 0.95] },
+    o: { a: [-0.3, -0.24, -0.05, 0.16, 0.3], l: [1.12, 1.12, 1.13, 1.12, 1.14] },
+    a: { a: [-0.2, -0.14, 0, 0.12, 0.2], l: [1, 1, 1, 1, 1], lF: 0.86 },
+    l: { aT: 0.2, aP: 0.12, lP: 1.2, lN: 0.66, lF: 0.8 } };
+  function wpose(o, st, PP, G, ang) {
+    if (!o.f) { o.pl = null; return; }
+    if (ang && !o.pw) return;
+    var pr = [], n = 0, i; for (i = 0; i < 5; i++) { pr[i] = Math.max(0, Math.min(1, (o.f[i] && o.f[i].pr) || 0)); if (pr[i] > 0.3) n++; }
+    var okt = pr[0] > 0.3 && pr[4] > 0.3 && n <= 3, tg = { r: n === 0 ? 1 : 0, o: okt ? 1 : 0, a: !okt && n >= 3 ? 1 : 0, l: !okt && n > 0 && n < 3 ? 1 : 0 };
+    var pw = st.pw || (st.pw = {}), w = {};
+    if (ang) w = o.pw; else for (var z in tg) { if (pw[z] == null || !isFinite(pw[z])) { pw[z] = tg[z]; pw[z + 'v'] = 0; } w[z] = o.dt > 0 ? Math.max(0, Math.min(1, wspr(pw, z, tg[z], z === 'l' ? PS21.kL : PS21.k, o.dt))) : pw[z]; }
+    /* Lauf: der spielende Finger (stärkster Druck) lang, Nachbarn eingerollt, Rest halb; Daumen legt sich unter die Hand, wenn er nicht spielt */
+    var lead = 0; for (i = 1; i < 5; i++) if (pr[i] > pr[lead]) lead = i;
+    if (!ang && (pw.ld == null || pr[lead] > 0.3)) pw.ld = lead; lead = pw.ld;
+    var aL = [], lL = [], lA = [], P = PS21;
+    for (i = 0; i < 5; i++) {
+      var d = Math.abs(i - lead); lL[i] = i === lead ? P.l.lP : d === 1 ? P.l.lN : P.l.lF; if (pr[i] > 0.3 && i !== lead) lL[i] = 1;   /* hält ein zweiter Finger eine Taste, bleibt er lang (sonst rutscht er von ihr) */ aL[i] = i === 0 && lead !== 0 ? P.l.aT : i === 4 && lead !== 4 ? P.l.aP : 0;
+      lA[i] = pr[i] > 0.3 ? 1 : P.a.lF;
+    }
+    var aim = o.aim || [0, 0, 0, 0, 0], pl = [], ws = w.r + w.o + w.a + w.l, rest = Math.max(0, 1 - ws);
+    for (i = 0; i < 5; i++) {
+      var ad = w.r * P.r.a[i] + w.o * P.o.a[i] + w.a * P.a.a[i] + w.l * aL[i];
+      if (ang) aim[i] = (aim[i] || 0) + ad * (1 - pr[i]);
+      pl[i] = rest + w.r * P.r.l[i] + w.o * P.o.l[i] + w.a * lA[i] + w.l * lL[i];
+    }
+    if (!ang) { o.pl = pl; o.pw = w; return; }
+    /* Freie Finger (Zeigefinger bis kleiner Finger) dürfen ihre gedrückten Nachbarn nicht kreuzen: Richtung im Blatt der Reihe nach mit Mindestabstand */
+    if (PP && G) { var ba = [], fa = [], g = PS21.gap;
+      for (i = 0; i < 5; i++) { ba[i] = Math.atan2(PP.tips[i][0] - G[i][0], -(PP.tips[i][1] - G[i][1])); fa[i] = ba[i] + aim[i]; }
+      for (var it = 0; it < 2; it++) for (i = 1; i < 5; i++) { if (pr[i] > 0.3) continue;
+        var lo = i > 1 ? fa[i - 1] + g : -9, hi = i < 4 ? fa[i + 1] - g : 9;
+        if (lo > hi) { var mid = (lo + hi) / 2; lo = hi = mid; }
+        var nf = Math.max(lo, Math.min(hi, fa[i])); aim[i] += nf - fa[i]; fa[i] = nf; } }
+    o.aim = aim;
+  }
+  /* PS21 Messung (nur mit window.__ktDbg): Richtung und Länge jedes Fingers vom Grundknöchel zur Kuppe im Blatt, für den Vergleich mit der Referenz */
+  function wdbg(o, st, M) {
+    var p = st.p, P = M.poses[p], G = WFA[p]; if (!P || !G) return;
+    var tp = wtips(p, P, wR(p, o).R, wfn(p, o)), r = { ang: [], len: [], p: p };
+    for (var i = 0; i < 5; i++) { var vx = tp[i][0] - G[i][0], vy = tp[i][1] - G[i][1]; r.ang[i] = Math.atan2(vx, -vy) * 180 / Math.PI + (o.rot || 0) * 180 / Math.PI; r.len[i] = Math.hypot(vx, vy); }
+    (window.__KTPS || (window.__KTPS = {}))[o.mir ? 'L' : 'R'] = r;
+  }
   function wfn(p, o, ruhe) {
     var fan = !!o.fan && !!o.fit2 && p !== 'e', dr = !ruhe && o.drag && o.fit2 ? o.drag : 0, FS0 = o.fs || o.f, mp = 0;
     if (dr && FS0) { for (var z = 0; z < 5; z++) mp = Math.max(mp, (FS0[z] && FS0[z].pr) || 0); dr *= 1 - 0.7 * Math.min(1, mp); }   /* hält ein Finger eine Taste, ziehen die anderen kaum (sonst kreuzen sie den gehaltenen) */
@@ -452,7 +500,7 @@
   function wR(p, o) {
     var G = WFA[p], fl = o.fl || 1, R = [fl, fl, fl, fl, fl], pr = [0, 0, 0, 0, 0], mv = fl !== 1;
     if (!G || !WOK) return { R: [1, 1, 1, 1, 1], mv: false };
-    if (o.jt) { for (var fj = 0; fj < 5; fj++) { R[fj] = fl * o.jt[fj].R; if (Math.abs(o.jt[fj].R - 1) > WFK.min * 0.5) mv = true; } return { R: R, mv: mv }; }   /* FJ20: Länge aus der Gliederkette */
+    if (o.jt) { for (var fj = 0; fj < 5; fj++) { R[fj] = fl * o.jt[fj].R * (o.pl ? o.pl[fj] : 1); if (Math.abs(o.jt[fj].R - 1) > WFK.min * 0.5 || (o.pl && Math.abs(o.pl[fj] - 1) > 0.004)) mv = true; } return { R: R, mv: mv }; }   /* PS21: o.pl = Länge je Finger aus der Pose */   /* FJ20: Länge aus der Gliederkette */
     if (o.f && o.fing !== false) {
       var FS = o.fs || o.f; for (var fi = 0; fi < 5; fi++) pr[fi] = (FS[fi] && FS[fi].pr) || 0;
       for (fi = 0; fi < 5; fi++) { var q = fi ? Math.max(pr[fi], WFK.nb * Math.max(fi > 1 ? pr[fi - 1] : 0, fi < 4 ? pr[fi + 1] : 0)) : pr[0], u = o.lift ? ((FS[fi] && FS[fi].up) || 0) * (1 - pr[fi]) : 0; R[fi] = fl * (1 - q * (fi ? WFK.f : WFK.th) + (u ? o.lift * u : 0)); if (q > WFK.min || u > WFK.min) mv = true; }   /* 17.12. Paket H: lift = Anflug, der Finger hebt sich vor dem Ton (von schräg hinten länger), dann Anschlag */
@@ -589,8 +637,10 @@
     if (gl && o.f) { var pq = st.pq || (st.pq = [{}, {}, {}, {}, {}]), f2 = [];
       for (var fi = 0; fi < 5; fi++) { var F0 = o.f[fi]; if (!F0) { f2[fi] = F0; continue; } var pt = F0.pr || 0, pv = wspr(pq[fi], 'p', pt, pt > (pq[fi].p || 0) ? (o.prD || GL17.wPrD) : GL17.wPrU, o.dt), ut = o.lift ? F0.up || 0 : 0, uv = o.lift ? wspr(pq[fi], 'u', ut, ut > (pq[fi].u || 0) ? 14 : 90, o.dt) : 0; f2[fi] = { dx: F0.dx, pr: Math.max(0, Math.min(1, pv)), kc: F0.kc, up: Math.max(0, Math.min(1, uv)) }; }
       o.fs = f2; }   /* Prüfer 17.12.: nur das Zeichnen (Stauchung) bekommt den geglätteten Druck, Wahl und Lage den echten */
-    wjoints(o, st); WJG = o.jt;   /* FJ20: Gliederkette je Finger (aus, wenn o.fj fehlt) */
-    var sA = gl ? GL17.sxA : 0, sB = gl ? (o.aimOn ? FA20.sxB : GL17.sxB) : 0, cur = null;   /* FA20: bei Oktaven darf die Hand wieder breiter werden (Daumen und kleiner Finger allein schaffen 7 Tasten nicht) */
+    wjoints(o, st); WJG = o.jt;
+    if (o.ps) wpose(o, st, null, null);   /* PS21: erst die Längen je Finger, damit Stellungswahl, Lage und FA20 schon mit der Pose rechnen (sonst rutschen gedrückte Kuppen von der Taste) */   /* FJ20: Gliederkette je Finger (aus, wenn o.fj fehlt) */
+    var sA = gl ? GL17.sxA : 0, sB = gl ? (o.aimOn ? FA20.sxB : GL17.sxB) : 0, cur = null;
+    if (o.ps && gl && st.pw && st.pw.a > 0) sA = sA + (PS21.sxA - sA) * Math.min(1, st.pw.a);   /* PS21: beim Akkord darf die Hand schmaler werden, sonst drehen Daumen und kleiner Finger nach innen und die freien Finger klemmen */   /* FA20: bei Oktaven darf die Hand wieder breiter werden (Daumen und kleiner Finger allein schaffen 7 Tasten nicht) */
     var fl0 = { fl: o.fl || 1 };
     for (var k = 0; k < M.order.length; k++) {
       var p = M.order[k], P = M.poses[p], tq = o.fit2 ? wtips(p, P, wR(p, o).R, wfn(p, o)) : P.tips, R = wfit(P, o.f, wanc(P, wtips(p, P, wR(p, fl0).R, wfn(p, o, true))), tq, o.fit2 ? o.rot : 0, sA, sB, !!o.aimOn);   /* fit2 aus (hd2 false): Wahl wie 6.6.14 */
@@ -609,7 +659,10 @@
     var R0 = best.R;
     if (gl) { wspr(st, 'dX', R0.dX, GL17.wDx, o.dt); wspr(st, 'sx', R0.sx, o.aimOn ? FA20.wSx : GL17.wSx, o.dt); }   /* GL17: Breite kaum noch anpassen und langsam, Lage gleitet mit Feder statt mit Ruck */
     else { st.dX = st.dX == null ? R0.dX : st.dX + (R0.dX - st.dX) * Math.min(1, o.dt ? o.dt * 18 : 1); st.sx = st.sx == null ? R0.sx : st.sx + (R0.sx - st.sx) * Math.min(1, o.dt ? o.dt * 18 : 1); }
-    if (o.aimOn) waim(o, st, M.poses[st.p], st.p);   /* FA20: jeder Finger dreht sich um seinen Knöchel auf seine Taste (Spreizen), nach der Wahl der Lage */
+    if (o.aimOn) waim(o, st, M.poses[st.p], st.p);
+    if (o.ps) wpose(o, st, M.poses[st.p], WFA[st.p], true);
+    if (window.__ktDbg) wdbg(o, st, M);   /* PS21: Pose je Zustand (Ruhe, Oktave, Akkord, Lauf) auf Spreizung und Fingerlänge, nach dem Zielen */
+    /* FA20: jeder Finger dreht sich um seinen Knöchel auf seine Taste (Spreizen), nach der Wahl der Lage */
     var fd = o.lum || o.sm === 3 ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
     function one(p, al, top, sa) {
       var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv || !!(o.aim && o.aim.some(function (a) { return Math.abs(a) > 0.004; })); sa = sa == null ? al : sa;
@@ -678,5 +731,5 @@
     o.pose = st.p; o.fitErr = R0.e;
     return true;
   }
-  window.KTRefH = { start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, base: wbase, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
+  window.KTRefH = { ps21: PS21, start: start, draw: draw, ready: function () { return R.ok; }, R: R, parts: { start: pstart, draw: drawParts, meta: function (v) { var q = P[v]; return q && q.ok ? q.meta : null; }, anchor: anchor }, whole: { start: wstart, base: wbase, draw: wholeDraw, ready: function () { return WQ.ok; }, WFA: WFA, WFK: WFK, Q: WQ } };
 })();
