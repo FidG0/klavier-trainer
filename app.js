@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.25';
+var VERSION = '6.6.26';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -203,6 +203,7 @@ if (!S.set.rs14) { S.set.rstage = true; S.set.hspr = true; S.set.rs14 = true; } 
 if (!S.set.r610) { S.set.nt15 = true; S.set.ls15 = true; S.set.nsArt = true; S.set.hf15 = true; S.set.lf15 = true; S.set.bgArt = true; S.set.bgvG = 2; S.set.bgvM = 2; S.set.bgvK = 0; S.set.hpart = 'B'; S.set.hfx = true; S.set.r610 = true; }   /* 15.12. 6.6.10 (Marvin 07:46 UTC: „Alles neue ein“): neue Optik für alle an. Hände aus Teilen (B), Licht um die Hände (K), Noten wie im Vorbild (nt15, ls15, lf15, hf15), gemalte Notenstreifen (nsArt), neue Bühnenbilder (bgArt, bgvG/bgvM 2, Kristall bleibt 0). Einmalig umgestellt, jeder Schalter bleibt einzeln zurücknehmbar (Wert in den gespeicherten Einstellungen auf false/''/0 setzen). */
 if (!S.set.r611) { S.set.fs15 = true; S.set.r611 = true; }   /* 15.12. 6.6.11 (Marvin 07:46 UTC „Alles neue ein“, Koordinator 08:07): Feinschliff Anschlag an (Mondnacht Hülle löst sich auf + Seidenbänder, Glasrand, Kristallsplitter). Einmalig, zurücknehmbar über fs15 = false. */
 if (!S.set.r612) { if (S.set.hpart === 'B' || !S.set.hpart) S.set.hpart = 'D'; S.set.r612 = true; }   /* 15.12. Hand D (ganze Hand aus Marvins Handblatt) als Standard: Blindprüfung Runde 2, 3 Prüfer je Thema, D vor B in Glut 60,5:47,5, Kristall 57,5:50, Mondnacht 60:43. Einmalig; B und die anderen bleiben im Menü wählbar. Wer bewusst A oder C gewählt hat, behält es. */
+if (!S.set.r626) { S.set.vp20 = 3; S.set.r626 = true; }   /* 21.12. 6.6.26 (Marvin 00:08 UTC: „Stufe 3 aber haut bisschen leuchten, und mehr cartoon artig/glatt“): Spielansicht wie im Video für alle an (flache Klaviatur, 19-22 Tasten, Hände 4,8 Tasten breit, Hochformat ohne Leisten beim Spielen, glatte Cartoon-Haut mit warmem Leuchten). Einmalig, zurück über vp20 = 0 in den Einstellungen oder ?vp20=0 für einen Aufruf. */
 /* 14.12. Startseite Variante A (weniger doppelte Wege, große Fläche „Neues Video“): erst hinter Schalter, Standard aus, bis Marvin Okay sagt. Zum Ansehen: ?startseite=a (an) oder ?startseite=0 (aus), gilt nur für diesen Aufruf. */
 if (!S.set.hA14) { S.set.homeA = true; S.set.hA14 = true; }   /* Marvin 14.12. 22:59 UTC: ‚A in noch schöner und ausgefüllter‘. A ist jetzt für alle Standard (einmalig umgestellt), ?startseite=0 zeigt für einen Aufruf die alte Startseite */
 var _hA = S.set.homeA === true; try { var _hq = /[?&]startseite=(a|0)\b/.exec(location.search); if (_hq) _hA = _hq[1] === 'a'; }   /* nur für diesen Aufruf, nicht speichern: gespeicherte Einstellungen zählen sonst als „schon benutzt“ und die Einführung fiele weg */ catch (e) {}
@@ -2721,14 +2722,16 @@ if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RST
 /* 20.12. VP20 (Marvin 23:15 und 23:16 UTC: „100 mal näher an die Video-Referenzen“, „die Klaviatur und die Hände sind komische Proportion“, „der Zoom und die Kameraführung nicht wie im Video“).
    Gemessen an Perfect Pair (Bild 432x768, 3 s, 26,6 s, 42 s): Klaviatur flach von vorn, 21 bis 24 weiße Tasten (gut 3 Oktaven), Taste 6,4 mal so lang wie breit,
    Hand 5 bis 6 Tasten breit und etwa so hoch wie die Taste lang. Schalter S.set.vp20 (kein UI, Standard aus = wie 6.6.24): 1 Proportionen, 2 dazu Bühne beim Spielen ohne Leisten (nur Hochformat), 3 dazu Haut wie im Video */
-var VP20 = { kh: 6.9, kc: 0.36, ps: 0, nk: 19, nkx: 22, nkx2: 22, hz: 1.1, hzm: 0.45, fz: 0.25, hw: 4.8, fl: 1.04, ty: 0.34 }, VPK = null;   /* Hände: Blindprüfer 20.12. „um ein Drittel zu kurz, hängen nicht unter die Tastatur“, im Video Kuppe bis Handgelenk 1,2 Tastenlängen */
-var VPKV = ['kh', 'kc', 'ps', 'nk', 'nkx', 'nkx2', 'hz', 'hzm'], VPKW = ['slv', 'tint', 'gl', 'rim', 'glC', 'rimC'];
-function vpOn() { return (S.set.vp20 | 0) > 0; }
+var VP20 = { kh: 6.9, kc: 0.36, ps: 0, nk: 19, nkx: 22, nkx2: 22, hz: 1.1, hzm: 0.45, fz: 0.25, hw: 4.8, fl: 1.04, ty: 0.34, sg: 0.5, si: 0.13 }, VPK = null;   /* Hände: Blindprüfer 20.12. „um ein Drittel zu kurz, hängen nicht unter die Tastatur“, im Video Kuppe bis Handgelenk 1,2 Tastenlängen */
+var VPKV = ['kh', 'kc', 'ps', 'nk', 'nkx', 'nkx2', 'hz', 'hzm'], VPKW = ['slv', 'tint', 'gl', 'rim', 'glC', 'rimC', 'sm', 'gcol', 'sglo'];
+var VP20U = /[?&]vp20=0/.test(location.search);   /* Rückfall nur für diesen Aufruf: ?vp20=0 zeigt die Spielansicht wie 6.6.25 */
+function vpLv() { return VP20U ? 0 : (S.set.vp20 | 0); }
+function vpOn() { return vpLv() > 0; }
 /* Handwerte gehören zum Handblatt (applyHandSheet setzt hw, fl, ty, Farben neu), darum legt vpHands sie nach jedem Blattwechsel obendrauf */
 function vpHands() {
   if (!vpOn()) return;
   RSTW.hw = VP20.hw; RSTW.fl = VP20.fl; RSTW.ty = VP20.ty; RSTW.slv = false;   /* im Video keine Ärmel, das Handgelenk läuft aus */
-  if ((S.set.vp20 | 0) >= 3) Object.assign(RSTW, { tint: 0, tintT: { glut: 0, kristall: 0, mondnacht: 0 }, tintC: {}, lum: {}, gl: 0.12, rim: 0.35, glC: 0.3, rimC: 0.5 });   /* Stufe 3: Haut wie im Video, kaum Themenfarbe auf den Händen */
+  if (vpLv() >= 3) Object.assign(RSTW, { tint: 0, tintT: { glut: 0, kristall: 0, mondnacht: 0 }, tintC: {}, lum: {}, gl: VP20.sg, rim: 0.2, glC: VP20.sg, rimC: 0.25, sm: 3, gcol: [255, 228, 196], sglo: VP20.si, shd: { glut: 0.25, kristall: 0.25, mondnacht: 0.3 } });   /* Stufe 3: Haut wie im Video, kaum Themenfarbe auf den Händen. 21.12. (Marvin: „haut bisschen leuchten, mehr cartoon artig/glatt“): Toonhaut sm 3 und warmer Schein */
 }
 function applyVP20() {
   if (!VPK) { VPK = { V: {}, W: {} }; VPKV.forEach(function (k) { VPK.V[k] = RSTV[k]; }); VPKW.forEach(function (k) { VPK.W[k] = hshCopy(RSTW[k]); }); }
@@ -2790,7 +2793,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false, gl: gl,
-    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
+    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gcol: RSTW.gcol || null, sglo: fx && RSTW.sglo ? RSTW.sglo : 0, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   /* Planer 17.12. abends (Marvin 19:31 UTC: Finger zu gebeugt, Hand soll sich dreidimensional bewegen, hoch, runter, vor, zurück, gleitend): Schalter hm3, Rückfall hm3:false.
      Fährt die Hand seitlich, hebt sich das Handgelenk und kommt der Kamera etwas näher (größer, Handrücken stärker verkürzt) und neigt sich in die Fahrtrichtung;
      beim Anschlag senkt sie sich und streckt sich nach vorn; in Ruhe atmet sie leicht. Finger 8 % länger (weniger gekrümmt). */
@@ -4755,8 +4758,8 @@ $('fsbtn').onclick = function () {
   function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
   function upd() {
     clearTimeout(tm);
-    if ((S.set.vp20 | 0) >= 2) css();
-    if (!((S.set.vp20 | 0) >= 2 && !v.paused && innerHeight > innerWidth)) {   /* Querformat: die Bühne wächst dort nicht mit, also Leisten behalten */ if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); } return; }
+    if (vpLv() >= 2) css();
+    if (!(vpLv() >= 2 && !v.paused && innerHeight > innerWidth)) {   /* Querformat: die Bühne wächst dort nicht mit, also Leisten behalten */ if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); } return; }
     tm = setTimeout(function () { document.body.classList.add('vpclean'); re(); }, 1500);
   }
   v.addEventListener('play', upd); v.addEventListener('pause', upd);
