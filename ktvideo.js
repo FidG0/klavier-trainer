@@ -24,7 +24,7 @@
   }
   /* 22.12.2026: Drei häufige Videoarten fielen bisher durch: Querformat-Video mitten in einem Hochkant-Bild mit Text darüber (TikTok, Reels),
      heller Hintergrund, Blöcke nur als Rahmen. Statt die ganze Erkennung umzubauen, wird das Bild vorher in die gewohnte Form gebracht
-     (view): oben und unten abgeschnitten, Hintergrund abgezogen, Rahmen gefüllt. Normale Videos bleiben Bild für Bild unverändert. */
+     (view): oben und unten abgeschnitten, Hintergrund abgezogen, Rahmen gefüllt. Was schon ohne das lesbar ist und dunklen Grund hat, wird nicht zugeschnitten. */
   function calibrate(frames, opt) {
     opt = opt || {};
     var W = frames[0].width, H = frames[0].height, M = medianImage(frames.map(lumMap), W * H), z = zone(M, W, H);
@@ -33,8 +33,9 @@
       var norm = z.top === 0 && z.bot === H, hell = lightBg(frames, z);
       if (!norm || hell) {
         var vw = { top: norm ? 0 : z.top, bot: norm ? H : z.bot, hell: hell, kt: z.kt - (norm ? 0 : z.top), kb: z.kb - (norm ? 0 : z.top) };
-        /* Rand oder heller Hintergrund sicher erkannt: zuerst so, sonst wie immer */
-        tries = [vw, {}];
+        /* heller Hintergrund ist eindeutig: zuerst so. Ein Rand nicht (Querlinie oder Titelleiste sieht genauso aus und der Zuschnitt nähme die
+           halbe Fallfläche weg): zuerst wie immer, Zuschnitt nur, wenn das scheitert */
+        tries = hell ? [vw, {}] : [{}, vw];
       } else tries.push({ top: 0, bot: H, kt: z.kt, kb: z.kb });
     }
     for (var i = 0; i < tries.length; i++) {

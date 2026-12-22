@@ -1,6 +1,6 @@
 /* Klavier Trainer: Hand-KI (22.12.2026). Ein kleines Netz (2 Schichten GRU, vor- und rückwärts, 48 Einheiten) sagt je Ton, wie sicher er zur
    rechten Hand gehört. Gelernt an 247 gemeinfreien Klavierstücken der Mutopia-Sammlung, deren Noten die Hände getrennt führen, geprüft an 147
-   Stücken anderer Komponisten. Wird nur gebraucht, wenn das Video keine Hände oder Handfarben zeigt. Training und Export:
+   Stücken anderer Komponisten. Hinweise aus dem Video (Hände, Handfarben) zählen mit. Training und Export:
    tests/erkennung/hand_ki.py. Die Merkmale hier und dort müssen gleich bleiben. */
 (function (G) {
   var U = 48, X = 11, NET = null;

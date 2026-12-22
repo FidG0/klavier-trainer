@@ -285,11 +285,18 @@ var ERK_VER = { v: 4, t: 3 };
 var KI_Q = (/[?&]ki=([01])/.exec(location.search) || [])[1];
 function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 === true; }
 function erkSoll(w) { return w === 't' && kiOn() ? 4 : ERK_VER[w]; }
+/* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist */
+function kiAus(msg) {
+  if (!S.diag) return; S.diag.kiaus = String(msg || '').slice(0, 120);
+  if (/fetch|network|importScripts/i.test(S.diag.kiaus)) S.diag.kinetz = 1;
+}
 function erkAlt() {
   if (S.demo || S.presetRev || !S.notes.length) return false;
   var m = /^([vt])(\d+)$/.exec(S.erk || '');
   /* Klavier-KI ging auf diesem Gerät nicht: nicht bei jedem Öffnen neu versuchen, „Neu analysieren“ geht weiter von Hand */
-  if (m && m[1] === 't' && +m[2] === ERK_VER.t && S.diag && S.diag.kiaus) return false;
+  if (m && m[1] === 't' && +m[2] === ERK_VER.t && S.diag && S.diag.kiaus && !(S.diag.kinetz && navigator.onLine !== false)) return false;
+  /* Ausschnitt der Tastatur, noch ohne die Töne außerhalb des Bildes gelesen */
+  if (m && m[1] === 'v' && kiOn() && S.diag && S.diag.rand === undefined && !S.diag.kiaus && /^\d+ Tasten$/.test(S.diag.tastatur || '') && parseInt(S.diag.tastatur, 10) < 85) return true;
   return !m || +m[2] < erkSoll(m[1]);
 }
 function erkHinweis() {
@@ -424,7 +431,7 @@ function bspLoad(f) {
 }
 function analyze() {
   var f = S.file; if (!f) return;
-  S.vidHands = null; S.vidHandsOk = false;
+  S.vidHands = null; S.vidHandsOk = false; S.scan = null; S.hHint = null;
   S.diag = { app: VERSION, ev: null, weg: null, t0: Date.now(), geraet: diagGeraet() };
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
   bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02);
@@ -442,6 +449,7 @@ function analyze() {
       if (!isVideoFile(S.file)) return buf;
       /* Falling-Notes-Video? Dann Noten direkt aus den Bildern lesen */
       return scanVideo(buf).then(function (r) {
+        alive();
         if (r && r.notes.length >= 30) { S.scan = r; return kiOn() && cutKeys(r) ? buf : null; }
         if (r && S.diag && !S.diag.grund) S.diag.grund = r.why === 'keine Bewegung' || !r.notes.length ? 'Tastatur gefunden, aber keine fallenden Noten (gefilmtes Klavier)' : 'nur ' + r.notes.length + ' fallende Noten gelesen';
         /* 13.12.: kein Falling-Notes-Video, aber Tastatur erkannt (gefilmtes Klavier, Tutorial): Töne kommen aus der Tonerkennung,
@@ -465,10 +473,10 @@ function analyze() {
     return bpRun(pcm, null, prog, onBk, function (was, msg) {
       if (!isAlive()) return;
       if (was === 'kilad') { busy(true, null, 'Klavier-KI wird geladen (beim ersten Mal 11 MB) …', 0.19); return; }
-      tP = 0; if (S.diag) S.diag.kiaus = String(msg || '').slice(0, 120);
+      tP = 0; kiAus(msg);
     }).catch(function (e) {
       /* Noten stehen schon aus dem Video fest, nur der Rand aus der Tonspur fehlt: ohne ihn weiter */
-      if (S.scan && isAlive()) { if (S.diag) S.diag.kiaus = String(e && (e.message || e.e) || e).slice(0, 120); return null; }
+      if (S.scan && isAlive()) { kiAus(e && (e.message || e.e) || e); return null; }
       if (!e || !e.noWorker) throw e;
       alive();
       /* kein Hintergrund-Strang möglich: alter Weg im Vordergrund (friert bei langen Stücken, geht aber) */
@@ -484,10 +492,10 @@ function analyze() {
     alive(); pcm = null;
     if (S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
-      if (res && res.raw && res.raw.ki) { var nOut = addCut(sc, res.raw); if (S.diag) S.diag.rand = nOut; }
+      if (res && res.raw && res.raw.ki) { var nOut = addCut(sc, res.raw); } if (S.diag && kiOn()) S.diag.rand = nOut || 0;
       S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands;
       diagEnd('video', sc.hands === 'video' ? 'aus dem Video' : sc.hands === 'color' ? 'nach Farbe' : 'nach Logik');
-      finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : ''));
+      finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : '') + (nOut ? ', ' + nOut + ' außerhalb des Bildes ergänzt' : ''));
       return 'done';
     }
     if (!res && S.preset) {
@@ -774,7 +782,14 @@ function finishNotes(fresh) {
   var hint = S.hHint; S.hHint = null;
   if (fresh) S.hki = false;
   if (fresh && !S.demo && !S.presetRev && kiOn() && window.KTHandKi) {
-    try { window.KTHandKi.assign(S.notes, hint === 'color' ? 3 : 2); S.hki = true; needF = true; } catch (e) { S.hki = false; if (window.console) console.warn('Hand-KI:', e); }
+    try {
+      /* zwei Handfarben, die im Großen zur Spielweise passen: Farbe gilt fest (auch bei überkreuzten Händen), die KI füllt nur Lücken */
+      var hin = S.notes.filter(function (n) { return n.h0; }), fest = false;
+      if (hint === 'color' && hin.length > 20) { window.KTHandKi.assign(S.notes, 0); fest = hin.filter(function (n) { return n.h === n.h0; }).length > hin.length * 0.7; }
+      window.KTHandKi.assign(S.notes, hint === 'color' ? 3 : 2);
+      if (fest) hin.forEach(function (n) { n.h = n.h0; n.hx = true; });
+      S.hki = true; needF = true;
+    } catch (e) { S.hki = false; if (window.console) console.warn('Hand-KI:', e); }
   }
   if (!S.hki) {
     if (noHint) S.notes.forEach(function (n) { n.hv = n.h; });
