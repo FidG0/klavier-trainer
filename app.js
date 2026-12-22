@@ -257,6 +257,7 @@ function openFileGo(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
+  pa.length = glowA.length = padHand.length = flashT.length = 0;   /* 22.12.: sonst leuchten im ersten Bild noch Tasten vom vorigen Stück oder vom Vorwärmen nach */
   S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
@@ -1204,6 +1205,8 @@ function camPlan(q) {
 function camAt(t, q) { var P = camPlan(!!q); if (!P) return null; var x = clamp((t - P.t0) / CAM21.h, 1, P.n - 2.001), k = x | 0, f = x - k;
   function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
   return { s: cr(P.s), w: cr(P.w) }; }
+/* Beide Bahnen vor der Kamera rechnen, sonst zeigt das erste Bild eines Lieds noch den alten Ausschnitt */
+function toonCam(t, q) { var hr = RSTG.kh && vis.w ? RSTG.kh / (RSTG.W / vis.w) : 5.6; ['L', 'R'].forEach(function (k) { var h = hands[k]; if (h) toonPlan(h, k, h.tnP && h.tnN === S.notes ? h.tnP.hr : hr); }); return camAt(t, q); }
 function autoView(t) {
   /* Planer 17.12. abends (Marvin 19:31 UTC: „zu weit reingezoomt“, mehr Platz zwischen Noten und Rand): mindestens 14 statt 12 weiße Tasten und 2,8 statt 2 Tasten Rand um die Töne. Rückfall vweit:false */
   if (S.set.vweit !== false) { RSTV.nk = 14; RSTV.nkm = 2.8; } else { RSTV.nk = 12; RSTV.nkm = 2; }
@@ -1446,7 +1449,7 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
-  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && toonOn() ? camAt(t, H < W * 0.55) : null;   /* quer: weiter weg, sonst schneidet der Rand die Hände ab und die Noten haben kaum Platz */
+  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && toonOn() ? toonCam(t, H < W * 0.55) : null;   /* quer: weiter weg, sonst schneidet der Rand die Hände ab und die Noten haben kaum Platz */
   var vt = c21 || viewTarget(t), ta, tb, tgap; if (c21) { AV.zb = 0; AV.s = c21.s; AV.w = c21.w; AV.ws = c21.w; AV.split = false; AV.t = t; }
   if (vt.split) { ta = vt.a; tb = vt.b; tgap = 6; }
   else { ta = { s: vt.s, w: vt.w / 2 }; tb = { s: vt.s + vt.w / 2, w: vt.w / 2 }; tgap = 0; }
@@ -2768,12 +2771,23 @@ var NEU21U = /[?&]neu21=1/.test(location.search);
 function on21(k) { return S.set[k] === true || S.set.neu21 === true || NEU21U; }
 function bspBild() { return on21('karte21') ? 'beispiel/fuer-elise-neu.webp' : 'beispiel/fuer-elise.webp'; }   /* Startbild des Beispiels passend zur Spielansicht */
 if (on21('karte21')) document.documentElement.style.setProperty('--bspb', 'url(' + bspBild() + ')');
+var TOONW = 0;
 function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToon.Q.st >= 0; }
+/* Bahn einer Hand für das ganze Stück. Neu bei neuen Noten, anderem Fingersatz oder deutlich anderer Tastenform. handPlans() gibt immer dasselbe Objekt zurück, daran erkennt man kein neues Lied */
+function toonPlan(h, hk, hr) {
+  var PL = handPlans(), P = h.tnP, neu = h.tnK !== PL.nk || h.tnN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12;
+  if (!neu) { if (h.tnG) toonMore(h); return h.tnP; }
+  h.tnK = PL.nk; h.tnN = S.notes; h.tnG = null; var A = [], sm = 0, sn = 0, sd = hk === 'R' ? 1 : -1, t = T();
+  S.notes.forEach(function (n) { if (!n.hf || n.h !== 'L' && n.h !== 'R') return; var u = keyU(n.p); sm += u; sn++; if (n.h === hk) A.push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
+  var mid = sn ? sm / sn : 0, near = A.length > 90 ? A.filter(function (n) { return n.e > t - 5 && n.s < t + 14; }) : A;
+  /* langes Stück: sofort nur die Umgebung der Stelle, der Rest in kleinen Häppchen über die nächsten Bilder */
+  if (near.length && near.length < A.length * 0.7) { h.tnA = t - 2; h.tnE = t + 9; h.tnG = KTToon.planG(A, sd, mid, hr); return h.tnP = KTToon.plan(near, sd, mid, hr); }
+  return h.tnP = KTToon.plan(A, sd, mid, hr);
+}
+function toonMore(h) { var t = T(), a = performance.now(), r; do r = h.tnG.next(); while (!r.done && (t < h.tnA || t > h.tnE || document.body.classList.contains('recfull') || performance.now() - a < 4)); if (r.done) { h.tnG = null; h.tnP = r.value; } else dirty(); }
 function drawToonHand(h, hk, sd, col, kw, alpha) {
-  if (!KTToon.ready()) { KTToon.start(); return false; }
-  var PL = handPlans(), P = h.tnP, hr = RSTG.kh / kw;   /* neu rechnen bei neuen Noten, anderem Fingersatz oder deutlich anderer Tastenform. PL selbst ist immer dasselbe Objekt, daran erkennt man kein neues Lied */
-  if (h.tnK !== PL.nk || h.tnN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12) { h.tnK = PL.nk; h.tnN = S.notes; var A = { L: [], R: [] }, sm = 0, sn = 0; S.notes.forEach(function (n) { if (!n.hf || !A[n.h]) return; var u = keyU(n.p); sm += u; sn++; A[n.h].push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
-    P = h.tnP = KTToon.plan(A[hk], sd, sn ? sm / sn : 0, hr); }
+  if (!KTToon.ready()) { KTToon.start(); TOONW = TOONW || performance.now(); if (performance.now() - TOONW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
+  TOONW = 0; var P = toonPlan(h, hk, RSTG.kh / kw);
   if (!P) return false;
   var R = KTToon.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
   var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.05 : 0; R.rim = fx ? 0.35 : 0.2; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.21, 0.24, 0.34];
@@ -5382,7 +5396,7 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
 /* Paket U 17.12. (Handy-Messung Planer: Ladebild 20 Bilder pro Sekunde, ein 581-ms-Bild, davon 278 ms Fingergewichte aus ktrefh.js): die Handbilder und ihre Vorarbeit
    erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
-function refHStart() { if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
+function refHStart() { if (toonOn()) KTToon.start(); if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
   /* 22.12.: das Programm der Bühne (950 KB) schon auf der Startseite im Leerlauf laden, nicht erst beim Antippen eines Stücks */
   if (S.set.stage3d && !window.KTStage3D) st3Load(); setTimeout(warmStep, 600); }
 /* 22.12. (Marvin: „extrem flüssig und smooth“): das erste Öffnen eines Stücks hing kurz, weil Bühne, Grafikprogramme und Handteile erst in diesem Moment entstanden.
