@@ -15,8 +15,8 @@ for z in d['zeilen']:
         if diff is None: print(z['name'], 'andere Größe')
         else:
             m = np.asarray(diff).max(2); anteil = float((m > 8).mean() * 100); kiste = Image.fromarray(((m > 8) * 255).astype('uint8')).getbbox()
-            ruhig = anteil < 0.002  # bis etwa 20 Pixel schwankt derselbe Stand von Lauf zu Lauf
-            print(f"{z['name']}: {('gleich' if not (m > 8).any() else f'gleich bis auf {int((m > 8).sum())} Pixel') if ruhig else f'{anteil:.2f} % anders, stärkste Stelle {int(m.max())}'}" + (f", Bereich {[round(v / dpr) for v in kiste]}" if kiste and not ruhig else ''))
+            ruhig = not m.max()  # derselbe Stand gibt Punkt für Punkt dasselbe Bild, jede Abweichung kommt also aus dem Code
+            print(f"{z['name']}: {'gleich' if ruhig else f'{anteil:.3f} % anders ({int((m > 8).sum())} Pixel), stärkste Stelle {int(m.max())}'}" + (f", Bereich {[round(v / dpr) for v in kiste]}" if kiste and not ruhig else ''))
             if not ruhig: k.append((z['name'] + ' Unterschied x4', diff.point(lambda v: min(255, v * 4))))
     kacheln.append(k)
 if d['ref']:

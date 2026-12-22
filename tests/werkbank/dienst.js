@@ -6,7 +6,7 @@ const REPO = path.resolve(__dirname, '../..'), PORT = +process.argv[2] || 8799, 
 const ZAHL = +process.env.WB_BROWSER || 3, VORRAT = +process.env.WB_VORRAT || 6;
 for (const d of ['stand', 'bilder']) fs.mkdirSync(path.join(LAGER, d), { recursive: true });
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
-const WERKZEUG = sha(fs.readFileSync(__filename));
+const WERKZEUG = sha(REPO + fs.readFileSync(__filename));   // auch der Ordner: zwei Kopien des Repos dürfen sich keinen Dienst teilen
 
 /* Stände: "arbeit" ist der Ordner auf der Platte, alles andere ein fester Git-Stand */
 const RAUS = /^(\.|tests$|node_modules$|android$|docs$)/;
@@ -44,6 +44,12 @@ function datei(url, res) {
 function vorlauf(o) {
   let a = 1; Math.__seed = (s) => { a = s >>> 0; };
   Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // Die gestellte Uhr läuft beim Öffnen je Seite noch ein paar Millisekunden. Bis zum ersten eigenen Schritt gilt deshalb null,
+  // sonst sitzen Funken und Wolken jedes Mal etwas anders.
+  const jetzt = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); let los = null;
+  window.__uhrLos = () => { if (los === null) los = jetzt(); };
+  performance.now = () => los === null ? 0 : jetzt() - los; window.requestAnimationFrame = (f) => raf((t) => f(los === null ? 0 : t - los));
+  const B = window.Image, liste = window.__bilder = []; window.Image = function (b, h) { const i = new B(b, h); liste.push(i); return i; }; window.Image.prototype = B.prototype; // auch Bilder, die nie im Dokument hängen
   const L = Object.assign({ 'kt:onb': '1', 'kt:fxlvl': 'hoch' }, o.speicher); for (const k in L) localStorage.setItem(k, L[k]);
   const P = WebGL2RenderingContext.prototype; window.__mal = o.voll;
   for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) { const f = P[k]; P[k] = function () { if (window.__mal) return f.apply(this, arguments); }; }
@@ -55,7 +61,7 @@ async function einBrowser(i) {
   return browser[i];
 }
 let naechster = 0;
-const vor = (pg, n) => (async () => { for (let k = 0; k < n; k++) { await pg.evaluate((k) => Math.__seed(100 + k), k); await pg.clock.fastForward(100); } })();
+const vor = (pg, n, ruhe) => (async () => { for (let k = 0; k < n; k++) { await ruhe(); await pg.evaluate(() => Math.__seed(1)); await pg.clock.fastForward(100); } })();
 
 /* Seite öffnen bis kurz vor das Bild. Die Uhr steht und wird nur von Hand gestellt, deshalb ist jedes Bild wiederholbar. */
 const mitFrist = (p, sek, was) => { let u; return Promise.race([p, new Promise((_, n) => { u = setTimeout(() => n(new Error('hängt bei: ' + was())), sek * 1000); })]).finally(() => clearTimeout(u)); };
@@ -65,17 +71,18 @@ async function oeffne(st, o) {
   const c = await b.newContext({ viewport: { width: o.b, height: o.h }, deviceScaleFactor: o.dpr, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   const fehler = [];
   const laden = async () => {
-    await c.addInitScript(vorlauf, { voll: !!o.voll, speicher: o.speicher || {} });
     const pg = await c.newPage(); pg.setDefaultTimeout(60000);
     pg.on('pageerror', (e) => fehler.push(String(e.stack || e).slice(0, 300))); pg.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text().slice(0, 300)); });
     let offen = 0, zuletzt = Date.now(); const weg = () => { offen--; zuletzt = Date.now(); };
     pg.on('request', () => { offen++; zuletzt = Date.now(); }); pg.on('requestfinished', weg); pg.on('requestfailed', weg);
-    const ruhe = async () => { while (offen > 0 || Date.now() - zuletzt < 80) await new Promise((r) => setTimeout(r, 20)); await pg.evaluate(() => Promise.all([...document.images].filter((b) => b.loading !== 'lazy' || b.complete).map((b) => b.decode().catch(() => 0)))); };
+    let gesehen = 0;
+    const ruhe = async () => { while (offen > 0 || (zuletzt !== gesehen && Date.now() - zuletzt < 80)) await new Promise((r) => setTimeout(r, 20)); gesehen = zuletzt; await pg.evaluate(() => Promise.all([...document.images, ...window.__bilder].filter((b) => b.src && (b.loading !== 'lazy' || b.complete)).map((b) => b.decode().catch(() => 0)))); };
     await pg.clock.install({ time: 0 }); await pg.clock.pauseAt(1000);
+    await pg.addInitScript(vorlauf, { voll: !!o.voll, speicher: o.speicher || {} }); // erst nach der Uhr, sonst überschreibt sie den Vorlauf
     const adr = /[?&]hw=/.test(o.url || '') ? o.url : (o.url ? o.url + '&' : '?') + 'hw=0'; // Hände ohne Rechenstrang: der liefert je nach Last ein Bild früher oder später
     wo = 'Laden'; await pg.goto(`http://127.0.0.1:${PORT}/${st.pfad}/index.html${adr}`, { waitUntil: 'load' });
     wo = 'Schriften'; await pg.evaluate(() => Promise.all([...document.fonts].map((f) => f.load().catch(() => 0))));
-    wo = 'Ladebild'; let v = 0; while (await pg.$('#splash')) { if ((v += 100) > 20000) throw new Error('Ladebild geht nicht weg'); await pg.clock.runFor(100); }
+    wo = 'Ladebild'; await ruhe(); await pg.evaluate(() => window.__uhrLos()); let v = 0; while (await pg.$('#splash')) { if ((v += 100) > 20000) throw new Error('Ladebild geht nicht weg'); await ruhe(); await pg.evaluate(() => Math.__seed(1)); await pg.clock.runFor(100); }
     if (o.stueck != null) {
       wo = 'Stück'; if (!(await pg.evaluate(() => !!window.KT_SONGS))) await pg.addScriptTag({ url: 'songs.js' });
       await pg.evaluate((o) => {
@@ -88,7 +95,7 @@ async function oeffne(st, o) {
     }
     if (o.js) await pg.evaluate(o.js);
     // Uhr nur in kleinen Stücken weiter und jedes Mal warten, bis alles geladen ist: sonst hängt das Bild davon ab, wie schnell geladen wurde
-    for (let k = 0; k < 6; k++) { wo = 'Nachladen ' + k; await ruhe(); await vor(pg, 4); } await ruhe();
+    for (let k = 0; k < 6; k++) { wo = 'Nachladen ' + k; await vor(pg, 4, ruhe); } await ruhe();
     if (o.stueck != null) { // ein echtes Bild vorab: Shader übersetzen, Texturen hochladen
       wo = 'erstes Bild'; await pg.evaluate(() => { const m = window.__mal; window.__mal = true; window.__kt.stepAt(1, 1 / 60); window.__mal = m; });
       await pg.screenshot({ animations: 'disabled' });
@@ -101,7 +108,7 @@ async function oeffne(st, o) {
 
 /* Vorrat fertiger Seiten je Auftrag */
 const lager = new Map(); let letzte = Date.now();
-const leg = (st, o) => sha(JSON.stringify([st.id, { ...o, zeit: 0 }]));
+const leg = (st, o) => sha(JSON.stringify([st.id, { ...o, zeit: 0, frisch: 0 }]));
 function vorraetig(st, o) {
   const k = leg(st, o); if (lager.has(k)) return;
   while (lager.size >= VORRAT) { const [alt, e] = lager.entries().next().value; lager.delete(alt); e.p.then((s) => s.c.close()).catch(() => 0); }
@@ -125,10 +132,10 @@ fs.watch(REPO, (_, n) => { if (n && !RAUS.test(n)) geaendert(); });
 
 async function mach(standName, o) {
   const st = stand(standName), arbeit = st.pfad === 'arbeit';
-  const ziele = (o.zeit || [0]).map((t) => ({ t, datei: path.join(LAGER, 'bilder', sha(JSON.stringify([WERKZEUG, st.id, o, t])) + '.png') }));
+  const ziele = (o.zeit || [0]).map((t) => ({ t, datei: path.join(LAGER, 'bilder', sha(JSON.stringify([WERKZEUG, st.id, { ...o, frisch: 0 }, t])) + '.png') }));
   if (arbeit) { merk = [o, ...merk.filter((x) => JSON.stringify({ ...x, zeit: 0 }) !== JSON.stringify({ ...o, zeit: 0 }))].slice(0, VORRAT); }
   if (!o.frisch && ziele.every((z) => fs.existsSync(z.datei))) { if (arbeit) vorraetig(st, o); return { stand: st.id, bilder: ziele, gemerkt: true, fehler: [] }; }
-  const s = await nimm(st, o);
+  const s = o.frisch ? await oeffne(st, o) : await nimm(st, o);
   try {
     for (const z of ziele) {
       if (o.stueck != null) await s.pg.evaluate((t0) => {
@@ -140,8 +147,11 @@ async function mach(standName, o) {
       else await s.pg.evaluate(() => { window.__mal = true; });
       if (o.stueck == null) await s.pg.clock.runFor(100);
       const p = await s.pg.screenshot({ animations: 'disabled' });
-      if (!s.fehler.length) fs.writeFileSync(z.datei, p); else { z.datei = z.datei.replace('.png', '-fehler.png'); fs.writeFileSync(z.datei, p); }
+      // Bilder mit Fehlern oder aus einem Ordner, der sich währenddessen geändert hat, nie als bekannt merken
+      if (s.fehler.length || (arbeit && kennung() !== st.id)) z.datei = z.datei.replace('.png', '-einmal.png');
+      fs.writeFileSync(z.datei + '.neu', p); fs.renameSync(z.datei + '.neu', z.datei);
     }
+    if (arbeit && kennung() !== st.id) s.fehler.push('Datei während der Aufnahme geändert, bitte noch einmal aufrufen');
     return { stand: st.id, bilder: ziele, fehler: s.fehler };
   } finally { s.c.close().catch(() => 0); if (arbeit) setTimeout(() => vorraetig(stand('arbeit'), o), 50); }
 }
