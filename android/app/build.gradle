@@ -43,4 +43,5 @@ android {
 dependencies {
     /* Google Play Billing für das Abo (13.12., vorbereitet; aktiv erst, wenn die Web-App ABO.an setzt). Ab Version 8 Pflicht seit 31.08.2026. */
     implementation 'com.android.billingclient:billing:9.2.1'
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')   // 20.12.: Billing zieht kotlin-stdlib 1.8 und alte jdk7/jdk8-Teile 1.6, sonst doppelte Klassen
 }

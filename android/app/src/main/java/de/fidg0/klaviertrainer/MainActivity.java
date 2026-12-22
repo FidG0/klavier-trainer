@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
-            if (HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/klavier-trainer")) return false;
+            if (HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/klavier-trainer") && !u.getPath().contains("/rechtliches/")) return false;   /* Rechtstexte im Browser, damit die App mit der gewählten Datei stehen bleibt */
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* nichts da, was es öffnen kann */ }
             return true;
         }

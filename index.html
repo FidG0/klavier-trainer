@@ -875,7 +875,8 @@ body:not(.home-on) #bnav{display:none}
 .aplan.on{border-color:rgba(196,160,255,.85);background:linear-gradient(180deg,rgba(150,95,255,.20),rgba(150,95,255,.06));box-shadow:0 0 0 1px rgba(196,160,255,.25) inset,0 0 26px rgba(150,90,255,.28)}
 .aplan.on b{color:#E4D6FF}
 .atag{position:absolute;top:-10px;right:12px;font:700 10.5px/1 var(--sans);font-style:normal;letter-spacing:.04em;padding:5px 9px;border-radius:99px;color:#1A1030;background:linear-gradient(180deg,#F3E9FF,#C9AEFF);box-shadow:0 0 14px rgba(170,120,255,.55)}
-.afine{margin:0;color:var(--tx3);font-size:11.5px;line-height:1.45;text-align:center}
+.afine{margin:0;color:var(--tx2);font-size:12px;line-height:1.45;text-align:center}
+.alaw{display:flex;flex-wrap:wrap;gap:0 14px;margin:0;font-size:12px}p.alaw{justify-content:center}.alaw a{color:var(--tx2);text-decoration:underline;text-underline-offset:3px;padding:8px 0}
 .arow{display:flex;gap:8px}.arow .ghost{flex:1;min-height:48px}
 @media (max-height:640px){.aben small{display:none}.aplan{min-height:84px}}
 #cdlg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(5,4,10,.66);padding:24px}
@@ -2739,15 +2740,16 @@ body.rm #busy .bk-arr{animation:none}
   <p class="asub" id="asub">Deine 2 Gratis-Videos sind belegt. Mit Premium importierst du so viele eigene Videos, wie du willst.</p>
   <ul class="aben">
     <li><span data-i="video"></span><b>Unbegrenzt eigene Videos</b><small>Jedes Tutorial wird zur Übungsstunde</small></li>
-    <li><span data-i="music"></span><b>Hände, Lernweg, Aufnahmen</b><small>Alles, was die App kann, ohne Grenze</small></li>
-    <li><span data-i="cloudoff"></span><b>Alles bleibt auf deinem Handy</b><small>Kein Konto, nichts wird hochgeladen</small></li>
+    <li><span data-i="music"></span><b>Hände, Lernweg, Aufnahmen</b><small>Für jedes Video, das du importierst</small></li>
+    <li><span data-i="cloudoff"></span><b>Alles bleibt auf deinem Handy</b><small>Kein extra Konto, deine Videos werden nicht hochgeladen</small></li>
   </ul>
   <div class="aplans" role="radiogroup" aria-label="Abo wählen">
-    <button class="aplan on" id="apjahr" role="radio" aria-checked="true"><i class="atag">Spart 48 %</i><b>Jährlich</b><span class="apr" id="aprj">49,99 €</span><small id="aprjm">4,17 € im Monat, 7 Tage gratis</small></button>
+    <button class="aplan on" id="apjahr" role="radio" aria-checked="true"><i class="atag" id="atag">Spart 48 %</i><b>Jährlich</b><span class="apr" id="aprj">49,99 €</span><small id="aprjm">4,17 € im Monat, 7 Tage gratis</small></button>
     <button class="aplan" id="apmonat" role="radio" aria-checked="false"><b>Monatlich</b><span class="apr" id="aprm">7,99 €</span><small>monatlich kündbar</small></button>
   </div>
   <button class="key" id="ago"><span data-i="sparkle"></span><span id="agot">7 Tage gratis testen</span></button>
   <p class="afine" id="afine">Verlängert sich automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play, auch während der Testtage.</p>
+  <p class="alaw"><a href="rechtliches/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a> <a href="rechtliches/widerruf.html" target="_blank" rel="noopener">Widerruf</a> <a href="rechtliches/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> <a href="rechtliches/impressum.html" target="_blank" rel="noopener">Impressum</a></p>
   <div class="arow"><button class="ghost" id="ano">Später</button><button class="ghost" id="arest">Kauf wiederherstellen</button></div>
 </div></div>
 
@@ -2873,6 +2875,7 @@ body.rm #busy .bk-arr{animation:none}
     <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
     <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
     <div class="set" id="rowabo" style="display:none"><label>Abo<small id="abost">Gratis: 2 eigene Videos</small></label><button class="mini" id="abobtn">Verwalten</button></div>
+    <div class="set" id="rowrecht" style="display:none"><label>Rechtliches<small class="alaw"><a href="rechtliches/nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a> <a href="rechtliches/widerruf.html" target="_blank" rel="noopener">Widerruf</a> <a href="rechtliches/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> <a href="rechtliches/impressum.html" target="_blank" rel="noopener">Impressum</a></small></label></div>
   </div>
   </div>
 </div></div>

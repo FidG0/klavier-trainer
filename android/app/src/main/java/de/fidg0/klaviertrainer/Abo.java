@@ -121,7 +121,7 @@ class Abo {
         if (o == null) return null;
         String basis = null, mitTest = null;
         for (ProductDetails.SubscriptionOfferDetails d : o) {
-            if (!plan.equals(d.getBasePlanId())) continue;
+            if (!java.util.Objects.equals(plan, d.getBasePlanId())) continue;
             if (d.getOfferId() == null) basis = d.getOfferToken();
             else if (PROBE.equals(d.getOfferId())) mitTest = d.getOfferToken();
         }
@@ -137,7 +137,8 @@ class Abo {
         } else if (c == BillingClient.BillingResponseCode.OK || c == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
             pruefen();   /* OK ohne Liste oder schon gekauft: Stand bei Google nachfragen */
         } else if (c != BillingClient.BillingResponseCode.USER_CANCELED) {
-            melden("Der Kauf hat nicht geklappt. Es wurde nichts abgebucht.");
+            melden("Der Kauf hat nicht geklappt. Schau in Google Play nach, ob etwas gebucht wurde.");
+            pruefen();
         }
     }
 
