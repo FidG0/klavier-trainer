@@ -115,7 +115,7 @@
     var u = i.kw * HP.u, sd = i.sd, dt = Math.min(0.05, i.dt || 0), n = 0, ex = 0, ey = 0, f, t, any = false, cT = Math.cos(HP.tilt);
     if (i.reset) for (var kk in S) delete S[kk];
     /* Drehung: Unterarm kommt aus der Koerpermitte */
-    var rotT = sd * HP.rot * -1 + HP.arm * Math.max(-1, Math.min(1, (i.X - i.W / 2) / (i.W * 0.6))); rotT *= sd; /* im Bild der rechten Hand */
+    var rotT = sd * HP.rot * -1 + HP.arm * Math.max(-1, Math.min(1, (i.X - i.W / 2) / (i.W * 0.6))); rotT *= sd; var tw = 0, tn = 0; for (f = 0; f < 5; f++) if (i.tg[f]) { var tq = i.tg[f].on ? 1 : 0.4; tw += tq * (f - 2) * 0.055; tn += tq; } if (tn) rotT += tw / Math.max(1, tn);   /* Handgelenk dreht zum spielenden Finger */ /* im Bild der rechten Hand */
     var rt = sp(S, 'rot', rotT, 5, dt), cr = Math.cos(rt), sr = Math.sin(rt);
     function toLocal(x, y) { var a = (x - S.x) * sd / u, b = -(y - S.y) / u; return [a * cr - b * sr, (a * sr + b * cr) / cT]; }
     function toWorld(a, b) { b *= cT; return [S.x + sd * u * (a * cr + b * sr), S.y - u * (-a * sr + b * cr)]; }
@@ -136,14 +136,14 @@
     var P = [], pr = [], F = S.F || (S.F = [{}, {}, {}, {}, {}]), prs = 0, mx = 0, my = 0, mn = 0;
     for (f = 0; f < 5; f++) { t = i.tg[f]; var o = F[f], g0, up = 0, on = t && t.on ? 1 : 0;
       if (t) { var yk = HP.yb[f]; if (!t.bl) { yk = HP.yw[f]; if (f) { var yn = (toWorld(g0x(f), restTip(f, 0.26)[1])[1] - i.kt) / i.kh; yk = Math.max(yk - 0.24, Math.min(yk, yn)); } }   /* weisse Taste: wie beim echten Spielen auch weiter hinten zwischen den schwarzen, statt den Finger zu verkruemmen */
-        g0 = toLocal(t.x, i.kt + i.kh * yk); if (!t.on) up = 0.28 * Math.max(0, Math.min(1, 1 - (t.in - 0.05) / 0.25)); }
-      else { var nb = Math.max(f > 1 && i.tg[f - 1] && i.tg[f - 1].on ? 1 : 0, f > 0 && f < 4 && i.tg[f + 1] && i.tg[f + 1].on ? 1 : 0); g0 = restTip(f, HP.c0[f] + (onA && f ? 0.17 : 0) + 0.05 * nb); g0 = [g0[0] - 0.012 * S.vx, g0[1]]; up = any && f ? 0.05 : 0; }
+        g0 = toLocal(t.x, i.kt + i.kh * yk); if (!t.on) up = 0.4 * Math.max(0, Math.min(1, 1 - (t.in - 0.05) / 0.25)); }
+      else { var nb = Math.max(f > 1 && i.tg[f - 1] && i.tg[f - 1].on ? 1 : 0, f > 0 && f < 4 && i.tg[f + 1] && i.tg[f + 1].on ? 1 : 0); g0 = restTip(f, HP.c0[f] + (onA && f ? 0.25 : 0) + 0.05 * nb); g0 = [g0[0] - 0.012 * S.vx, g0[1]]; up = any && f ? 0.05 : 0; }
       sp(o, 'x', g0[0], on ? 42 : 20, dt); sp(o, 'y', g0[1], on ? 42 : 20, dt); sp(o, 'u', up, 26, dt); sp(o, 'p', on, on ? 40 : 14, dt); prs = Math.max(prs, o.p);
       P[f] = solve(f, o.x, o.y, o.u - 0.07 * o.p * (f ? 1 : 0.4)); pr[f] = Math.max(0, Math.min(1, o.p));
       if (t) { var rr = reach(f, P[f].c, P[f].up), wt = wT(t); mx += wt * (g0[0] - J0[f][0][0] - Math.sin(P[f].yaw) * rr); my += wt * (g0[1] - J0[f][0][1] - Math.cos(P[f].yaw) * rr); mn += wt; } }
     if (dt > 0) { var kI = Math.min(1, dt * 9); if (mn) { S.mx = Math.max(-0.8, Math.min(0.8, (S.mx || 0) + mx / mn * kI)); S.my = Math.max(-0.7, Math.min(0.7, (S.my || 0) + my / mn * kI)); } else { S.mx = (S.mx || 0) * (1 - kI * 0.5); S.my = (S.my || 0) * (1 - kI * 0.5); } }
     /* freie Finger weichen gedrueckten aus */
-    for (f = 1; f < 4; f++) { var lack = 0.1 - (P[f + 1].yaw - P[f].yaw); if (lack > 0) { var a = i.tg[f] ? 0 : 1, b = i.tg[f + 1] ? 0 : 1; if (!a && !b) a = b = 0.5; P[f].yaw -= lack * a / (a + b); P[f + 1].yaw += lack * b / (a + b); } }
+    for (f = 1; f < 4; f++) { var lack = 0.155 - (P[f + 1].yaw - P[f].yaw); if (lack > 0) { var a = i.tg[f] ? 0 : 1, b = i.tg[f + 1] ? 0 : 1; if (!a && !b) a = b = 0.5; P[f].yaw -= lack * a / (a + b); P[f + 1].yaw += lack * b / (a + b); } }
     var lf = 0; for (f = 0; f < 5; f++) if (i.tg[f] && !i.tg[f].on) lf = Math.max(lf, 1 - Math.abs(i.tg[f].in - 0.07) / 0.12); sp(S, 'dip', prs, 24, dt); sp(S, 'lft', Math.max(0, lf), 24, dt);   /* Ausholen kurz vor dem Ton, Einsinken beim Anschlag */
     return { P: P, pr: pr, x: S.x, y: S.y + i.kw * (0.2 * S.dip - 0.12 * S.lft), k: u, rot: rt, tilt: HP.tilt - 0.05 * S.dip, roll: Math.max(-0.14, Math.min(0.14, S.vx * 0.014)), mir: sd < 0 };
   }
