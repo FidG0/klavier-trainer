@@ -1,7 +1,7 @@
 /* Service Worker: Offline-Betrieb und automatische Updates.
    Seiten und Skripte: immer erst Netz (neueste Version), sonst Cache.
    Große KI-Dateien: aus dem Cache, im Hintergrund erneuert. */
-var V = 'kt-v217';
+var V = 'kt-v218';
 var CORE = ['index.html', 'app.js', 'ktscene.js', 'ktfx.js', 'ktfxw.js', 'ktlisten.js', 'ktvideo.js', 'ktpiano.js', 'ktexport.js', 'ktaudio.js', 'ktnotes.js', 'ktbpw.js', 'kthand.js', 'kthandw.js', 'kthandgl.js', 'ktrefh.js', 'kthandfx.js', 'ktthemes.js', 'ktstage3d.js', 'songs.js', 'manifest.webmanifest', 'icon-192.png', 'icon-maskable-192.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon-32.png', 'hand.webp', 'hand3d.glb', 'onb/bild-1.webp', 'onb/bild-2.webp', 'onb/bild-4.webp', 'onb/einfuehrung-2.webp', 'start/splash.webp', 'start/splash-start.webp', 'start/lichtfaeden.svg', 'f-outfit-400.woff2', 'f-outfit-600.woff2', 'f-outfit-800.woff2', 'f-corm-600.woff2', 'f-corm-600i.woff2', 'f-play-600i.woff2', 'f-play-600.woff2', 'f-play-700i.woff2', 'f-play-vi.woff2', 'f-display.woff2', 'bg/glut.webp', 'bg/mondnacht.webp', 'bg/teich.webp', 'bg/kristall.webp', 'bg/glut_ki.webp', 'bg/mondnacht_ki.webp', 'bg/ns_glut.webp', 'bg/ns_kristall.webp', 'bg/ns_mondnacht.webp', 'ref/haende-d.json', 'ref/haende-d.webp', 'ref/haende-d-rand.webp', 'ref/haende-d-schein.webp', 'ref/haende-t.json', 'ref/haende-t.webp', 'ref/haende-t-rand.webp', 'ref/haende-t-schein.webp', 'beispiel/fuer-elise.webp'];
 /* 22.12.: nicht mehr vorgeladen werden Handblätter, die nur nach Umstellen in den Einstellungen gebraucht werden (altes Sammelbild, Teile B, K, L, M, zusammen 0,7 MB je Update).
    Wer sie nutzt, lädt sie beim ersten Mal, danach liegen sie im Offline-Speicher. Standard ist T, Ersatz ist D, beide bleiben hier. */
