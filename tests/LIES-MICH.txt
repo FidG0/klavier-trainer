@@ -13,6 +13,7 @@ Die früheren Messwerte (bis 6.5.5) stammen von einem solchen Video und sind mit
 
 Benötigt: Python 3, Playwright mit Chromium, ffmpeg, numpy.
 
+0. Fehler vom 22.12. nachprüfen: node fehler-22-12/pruefen.js   (Startseite, Hinweis, runder Knopf, Titel, kurzer Start, Update-Speicher, Noten-Look; rund 1 Minute)
 1. Funktionen durchklicken:      python3 funktionen_pruefen.py
 2. Hände Bild für Bild messen:   python3 haende_messen.py <App-Ordner> messung.json 0 120
    python3 haende_auswerten.py messung.json     (gedehnte Finger, Töne ohne Finger, Sprünge)
