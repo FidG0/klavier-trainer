@@ -18,3 +18,10 @@ takt.js               Bildtakt im Trockenlauf: node takt.js <app.js>
 wechsel.js            längste Bildlücke je Bildschirmwechsel, 4x gedrosselt, optional Name fürs Profil
 film.js film.py filmauf.js auf.py   Bildfolgen der Wechsel und des Öffnens (alt 8766, neu 8765)
 tipp2.js ruhe.js lage.js kamera.js  letzter Tipp gewinnt; Zeichnen im Stillstand; Handlage und Kamera nach dem Vorwärmen
+Nachtprüfung (22.12., drittes Paket):
+aufn.js       Videoaufnahme: node aufn.js 8765 normal|langsam|lahm|schleife|schritt|hintergrund|langsamweg|pauseaus|gesperrt|fehler|drehen
+ueben.js      Üben bis zum Ergebnis: genau, spaet, langsam, stumm, warten, ansehen, frage (Zurück bei der Mikrofon-Frage), leer
+import.js vorschau.js tour.js   Import mit Störungen, Vorschaubilder, Rundgang: node tour.js 8765 384 782 1
+sichtest.js sichtest2.js        Lieder sichern und zurückholen (?sich=1), Randfälle, Android-Brücke
+biblio.js     Volle Bibliothek, Umbenennen, Löschen: node biblio.js 8765 (Exit 1 bei Fehler)
+pruefen.js in fehler-22-12 meldet 2 Update-Fehler, solange tests/sw_liste.py nach einer Änderung nicht gelaufen ist. Bei der Freigabe laufen lassen, dann grün.
