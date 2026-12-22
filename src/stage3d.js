@@ -151,6 +151,8 @@ vec3 artC(vec2 p){ vec2 uv = artUV(p); if (uScene > 3.5) uv.y = min(uv.y, mix(1.
   float bias = (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.0 : 0.7;
   bias *= 1.0 - 0.6 * uKi;   /* 15.12. neue gemalte Bühnenbilder (bg/<thema>_ki.webp): schärfer zeigen, sonst verschwimmen Berge, Ast und Splitter */
   if (uLR > 0.5 && uScene > 0.5 && uScene < 1.5 && length((uv - uMoon.xy) * vec2(10.0, 9.0) / uMoon.z) < 1.25) bias = 0.0;   /* 14.12.: der Mond scharf (Blindprüfer: fleckig), der Rest des Bildes bleibt weich */
+  if (uv.y < 0.0 && uScene > 0.5 && uScene < 1.5) {   /* 22.12. Mondnacht hochkant: über dem Bildrand wiederholte sich die oberste Bildzeile als bunte senkrechte Streifen. Jetzt gespiegelt weiter und weich in den Nachthimmel */
+    float up = -uv.y; return mix(texture2D(uArt, vec2(uv.x, up), bias).rgb, texture2D(uArt, vec2(0.45, 0.08), 5.0).rgb, smoothstep(0.0, mix(0.16, 0.012, smoothstep(0.42, 0.56, uv.x)), up)); }   /* rechts sofort, sonst stünde der Mond doppelt */
   return texture2D(uArt, uv, bias).rgb; }
 /* Runde 20 (Prüfer r26, Referenz Thema 4: Seerosen leuchten von innen): Rosa im Bild erkennen und weich leuchten lassen */
 float lotus(vec3 a){ return smoothstep(0.04, 0.16, min(a.r, a.b) - a.g * 0.85) * smoothstep(0.25, 0.5, a.r); }
