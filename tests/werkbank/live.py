@@ -2,14 +2,14 @@
 """Neue Version vorbereiten und live schalten, jeder Teil ein Befehl. Braucht gh mit Zugang zum Repo.
 
   python3 tests/werkbank/live.py fertig "Was ist neu" [--text pr.md] [--gleiche-version]
-      Version und Cache-Kennung eins hoch, Dateiliste neu, alle Prüfungen, Commit, Push, Entwurfs-PR (oder die offene nachziehen).
+      Holt main (Streit um Version und Dateiliste löst er selbst), Version und Cache-Kennung eins hoch, Dateiliste neu, alle Prüfungen, Commit, Push, Entwurfs-PR (oder die offene nachziehen).
       Schaltet nichts live. Hochgezählt wird nur einmal je PR, mit --gleiche-version gar nicht.
   python3 tests/werkbank/live.py schalten 86 --stand abc123def456 --ja "Wortlaut und Datum der Freigabe"
       Bereit melden, zusammenführen, auf die Veröffentlichung warten (fragt alle 3 s, statt fest zu schlafen) und Kennung prüfen.
       Nur mit ausdrücklicher Freigabe des Eigentümers, --ja und der geprüfte Stand sind Pflicht.
       Neues in main oder in der PR seit der Prüfung bricht ab.
 """
-import datetime, json, os, re, subprocess, sys, time
+import datetime, json, os, re, subprocess, sys, tempfile, time
 W = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); os.chdir(W)
 args = sys.argv[1:]
 
@@ -39,6 +39,36 @@ lies = lambda p: open(p, encoding='utf-8', newline='').read()
 stand = lambda app, sw: (''.join(re.search(V, app).groups()[1:3]), 'kt-v' + re.search(K, sw).group(2))
 
 
+ZAHL = lambda st: int(st[1][4:]); schreib = lambda p, t: open(p, 'w', encoding='utf-8', newline='').write(t)
+FEST = {'app.js': [r"(?m)^var VERSION = '.*$"], 'sw.js': [r"(?m)^var V = 'kt-v.*$", r'(?m)^var REV = .*$', r'(?m)^var CORE = .*$']}
+
+
+def liste(sw): return re.findall(r"'([^']+)'", re.search(r'(?m)^var CORE = .*$', sw).group(0))
+
+
+def main_holen(quelle='origin/main'):
+    """main in den Zweig holen. Die Zeilen, an denen sich jede Freigabe beißt (Version, Fingerabdrücke, Dateiliste), löst der Befehl selbst."""
+    if not subprocess.run(['git', 'merge-base', '--is-ancestor', quelle, 'HEAD']).returncode: return
+    zeig = lambda st, d: subprocess.run(['git', 'show', f'{st}:{d}'], capture_output=True).stdout.decode('utf-8')   # nicht lauf(): Zeilenenden und Rand bleiben
+    basis = lauf('git', 'merge-base', quelle, 'HEAD'); drei = {d: [zeig(x, d) for x in ('HEAD', basis, quelle)] for d in FEST}
+    wir, a, die = map(liste, drei['sw.js'])
+    core = [f for f in die if f in wir or f not in a] + [f for f in wir if f not in a and f not in die]
+    r = subprocess.run(['git', 'merge', '--no-commit', '--no-ff', quelle], capture_output=True, text=True); streit = lauf('git', 'diff', '--name-only', '--diff-filter=U').splitlines()
+    if r.returncode and not streit: sys.exit('ABBRUCH beim Zusammenführen: ' + (r.stdout + r.stderr)[-600:])
+    with tempfile.TemporaryDirectory() as t:
+        for d in [d for d in streit if d in FEST]:     # noch einmal, nachdem diese Zeilen auf allen drei Seiten wie main lauten
+            for m in FEST[d]:
+                neu = re.search(m, drei[d][2])
+                if neu: drei[d] = [re.sub(m, lambda _: neu.group(0), x, count=1) for x in drei[d]]
+            for i, x in enumerate(drei[d]): schreib(f'{t}/{i}', x)
+            e = subprocess.run(['git', 'merge-file', '-p', *(f'{t}/{i}' for i in range(3))], capture_output=True)
+            schreib(d, e.stdout.decode('utf-8'))
+            if e.returncode == 0: lauf('git', 'add', d); streit.remove(d)
+    if 'sw.js' not in streit: schreib('sw.js', re.sub(r'(?m)^var CORE = .*$', lambda _: 'var CORE = [' + ', '.join(f"'{f}'" for f in core) + '];', lies('sw.js'), count=1)); lauf('git', 'add', 'sw.js')
+    if streit: sys.exit('ABBRUCH: echte Konflikte, von Hand lösen, git add und git commit, dann wieder "fertig": ' + ', '.join(streit) + ('. Dateiliste in sw.js soll sein: ' + str(core) if 'sw.js' in streit else ''))
+    lauf('git', 'commit', '-q', '-m', 'main eingearbeitet'); print('main eingearbeitet, keine Konflikte')
+
+
 def fertig():
     titel = args[1] if len(args) > 1 else sys.exit(__doc__)
     neu = [z[3:] for z in lauf('git', 'status', '--porcelain').splitlines() if z.startswith('??')]
@@ -46,11 +76,14 @@ def fertig():
     text, gleich = opt('--text'), flag('--gleiche-version'); zweig = lauf('git', 'branch', '--show-current')
     if zweig in ('', 'main'): sys.exit('ABBRUCH: nicht auf main arbeiten, erst einen Zweig nehmen')
     lauf('git', 'fetch', '-q', 'origin', 'main')
-    if subprocess.run(['git', 'merge-base', '--is-ancestor', 'origin/main', 'HEAD']).returncode: sys.exit('ABBRUCH: main hat Neueres, erst zusammenführen (git merge origin/main)')
+    if os.path.exists(lauf('git', 'rev-parse', '--git-path', 'MERGE_HEAD')): sys.exit('ABBRUCH: ein Zusammenführen ist noch offen, erst committen')
+    if lauf('git', 'status', '--porcelain', '-uno'): lauf('git', 'commit', '-qam', titel)
+    main_holen()
     alt = stand(lauf('git', 'show', 'origin/main:app.js'), lauf('git', 'show', 'origin/main:sw.js')); app, sw = lies('app.js'), lies('sw.js')
-    if not gleich and stand(app, sw) == alt:   # sonst wurde in dieser PR schon gezählt
-        app = re.sub(V, lambda m: m[1] + m[2] + str(int(m[3]) + 1) + m[4], app, count=1); sw = re.sub(K, lambda m: m[1] + str(int(m[2]) + 1) + m[3], sw, count=1)
-        open('app.js', 'w', encoding='utf-8', newline='').write(app); open('sw.js', 'w', encoding='utf-8', newline='').write(sw)
+    if not gleich and ZAHL(stand(app, sw)) <= ZAHL(alt):   # sonst wurde in dieser PR schon gezählt
+        ma, ms = lauf('git', 'show', 'origin/main:app.js'), lauf('git', 'show', 'origin/main:sw.js')
+        app = re.sub(V, lambda _: (lambda m: m[1] + m[2] + str(int(m[3]) + 1) + m[4])(re.search(V, ma)), app, count=1)
+        sw = re.sub(K, lambda _: (lambda m: m[1] + str(int(m[2]) + 1) + m[3])(re.search(K, ms)), sw, count=1); schreib('app.js', app); schreib('sw.js', sw)
     lauf(sys.executable, 'tests/sw_liste.py')   # immer: sonst behält das Update auf dem Handy eine alte Datei
     v, k = stand(lies('app.js'), lies('sw.js')); print(f'Version {v} ({k}), vorher {alt[0]} ({alt[1]})')
     r = subprocess.run(['node', 'tests/werkbank/tests.js'], capture_output=True, text=True); print(r.stdout.strip() if r.returncode else '\n'.join(z for z in r.stdout.strip().splitlines() if not z.startswith('ok ')))
@@ -73,7 +106,7 @@ def schalten():
     if p['merged']: sys.exit('Schon zusammengeführt')
     lauf('git', 'fetch', '-q', 'origin', 'main', sha); neu = stand(lauf('git', 'show', sha + ':app.js'), lauf('git', 'show', sha + ':sw.js')); alt = stand(lauf('git', 'show', 'origin/main:app.js'), lauf('git', 'show', 'origin/main:sw.js'))
     if neu[1] == alt[1] and lauf('git', 'diff', '--name-only', f'origin/main...{sha}', '--', '.', ':!tests'): sys.exit(f'ABBRUCH: Kennung {neu[1]} ist schon live, erst "fertig" laufen lassen')
-    if subprocess.run(['git', 'merge-base', '--is-ancestor', 'origin/main', sha]).returncode: sys.exit('ABBRUCH: main hat Neueres, erst zusammenführen und wieder "fertig"')
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', 'origin/main', sha]).returncode: sys.exit('ABBRUCH: main hat Neueres, erst wieder "fertig", das holt main')
     if p['draft']: api(f'{REPO}/pulls/{nr}/ccr/ready_for_review', 'POST')
     m = api(f'{REPO}/pulls/{nr}/merge', 'PUT', merge_method='merge', sha=sha)['sha']; print('Zusammengeführt', m[:7]); t = time.time()
     while time.time() - t < 420:
@@ -87,4 +120,4 @@ def schalten():
     print(f'Veröffentlicht nach {time.time() - t:.0f} s: {neu[0]} ({neu[1]}), {datetime.datetime.now(ZoneInfo("Europe/Berlin")):%d.%m. %H:%M} Berlin. Freigabe: {ja}\nNoch einmal auf der Live-Seite in sw.js nachsehen, dass {neu[1]} dort steht.')
 
 
-{'fertig': fertig, 'schalten': schalten}.get(args[0] if args else '', lambda: sys.exit(__doc__))()
+if __name__ == '__main__': {'fertig': fertig, 'schalten': schalten}.get(args[0] if args else '', lambda: sys.exit(__doc__))()

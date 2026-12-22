@@ -1,4 +1,9 @@
-Werkbank: Probebilder, Prüfungen und Freigabe, jeweils ein Befehl. Node mit Playwright, Python mit Pillow und NumPy.
+Werkbank: Code finden, Probebilder, Film und Bewegung, Prüfungen und Freigabe, jeweils ein Befehl. Node mit Playwright, Python mit Pillow und NumPy.
+
+0. Code finden, ohne ganze Dateien zu lesen (app.js und ktstage3d.js haben Zeilen mit bis zu 165000 Zeichen)
+   python3 tests/werkbank/wo.py "Begriff"    Fundstellen mit umgebender Funktion, je eine kurze Zeile
+   python3 tests/werkbank/wo.py =name        genau diese Funktion oder dieses Objekt, vollständig
+   python3 tests/werkbank/wo.py app.js       Inhaltsverzeichnis         python3 tests/werkbank/wo.py app.js:1200-1230   Zeilenbereich, gekürzt
 
 1. Probebilder
    node tests/werkbank/bild.js --themen glut,kristall,mondnacht --zeit 12,40,75 --gegen origin/main
@@ -17,10 +22,20 @@ Werkbank: Probebilder, Prüfungen und Freigabe, jeweils ein Befehl. Node mit Pla
    Die Uhr steht still und der Zufall ist fest, derselbe Stand gibt also dasselbe Bild. Bildraten misst man damit nicht.
    Hintergrund und Kamera laufen über eine --zeit-Liste weiter. Mit --einzeln beginnt jeder Zeitpunkt in einer frischen Seite.
 
+   Bewegung (Hände, Kamera, Noten). Standbilder zeigen kein Springen, deshalb vor jeder Abgabe an den Händen beides ansehen:
+   node tests/werkbank/bild.js --bewegung 0-20 --gegen origin/main     nur Zahlen, wenige Sekunden: Sprünge, Tempo, Ruck, Öffnen der Hand,
+                                             Treffer (liegt eine Kuppe auf der Taste), Druck (bewegt sich der Finger sichtbar beim Anschlag), schlimmste Stellen
+   node tests/werkbank/bild.js --film 6-8 --bps 15 --gegen origin/main  Bogen aller Bilder und Video alt neben neu, am besten um eine der schlimmsten Stellen
+     --stueck x        Tonleiter und Akkorde, beide Hände, der härteste Fall          --voll oder --ausschnitt   anderer Bildausschnitt als die Hände
+   Sprünge und Ruck dürfen gegen origin/main nicht steigen, Treffer und Druck nicht sinken. Die Zahlen ersetzen das Ansehen nicht.
+
 2. Prüfungen
    node tests/werkbank/tests.js              alle Abläufe gleichzeitig          node tests/werkbank/tests.js warten   nur passende
    Rot heißt: eine erwartete Zeile fehlt (Liste oben in tests.js). WB_APP=<Ordner> prüft eine andere Fassung der App.
+   Ein grüner Lauf gilt, bis sich der Inhalt der App ändert (Versionszeilen zählen nicht), --neu erzwingt ihn. Ist der Rechner beschäftigt,
+   laufen weniger Prüfungen zugleich.
    schnell.js nimmt dabei den Prüfskripten die Grafikarbeit ab. Bildvergleiche aus tests/technik-22-12 laufen weiter einzeln.
 
 3. Freigabe
    python3 tests/werkbank/live.py            zeigt die zwei Befehle. "schalten" nur mit ausdrücklicher Freigabe des Eigentümers.
+   "fertig" holt den Hauptstand selbst in den Zweig. Versionszeilen und Dateiliste löst es allein, echte Konflikte nennt es und bricht ab.
