@@ -27,5 +27,5 @@ Quellblatt „KT Handblatt Gemini Q Posen 22-12.png“ liegt im Gehirn unter 50 
 tests/referenz-buehne/ganz_b.py. Seit der Nacht 22.12. kommt ein zweites Blatt dazu, „KT Handblatt Gemini R Laufposen 22-12.png“ (Laufhaltungen für
 Mittel-, Ring- und kleinen Finger und ein weiter Akkord, im selben Gemini-Chat gemalt, Handfläche deckungsgleich). Bauen: ganz_b.py "<Q>,<R>" ../../ref/haende-q R. Keine fremden Bilder, keine Fotos echter Hände. haende-q.json hat zusätzlich states (Zustand -> Stellung), offen (Akkordposen von schmal nach weit) und lauf (Finger -> Stellung).
 
-hand-weich.webp und hand-weich.json (seit 22.12.2026, Schalter hw22, Standard an, Rückfall ?weich=0): die Haltung „offen“ aus demselben Quellblatt Q wie haende-q (Marvins Gemini),
+hand-weich.webp und hand-weich.json (seit 22.12.2026, Schalter hw22, Standard aus, ansehen mit ?weich=1): die Haltung „offen“ aus demselben Quellblatt Q wie haende-q (Marvins Gemini),
 als ein Bild mit Netz und 15 Fingergliedern. Gebaut mit tests/hand-weich/netz.py. Keine fremden Bilder. Aus dem Vorbildvideo stammen nur gemessene Bewegungen, keine Bilder.
