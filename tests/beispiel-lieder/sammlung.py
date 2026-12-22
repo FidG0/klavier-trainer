@@ -48,6 +48,7 @@ def zeit(teile, schlag, start=1.0, ende=1.25):
 
 # Akkorde in enger Lage unter dem mittleren C
 C, G, G7, F = ['C3', 'E3', 'G3'], ['G2', 'D3', 'G3'], ['G2', 'D3', 'F3'], ['F2', 'C3', 'A3']
+F_ENG = ['F2', 'C3', 'F3']   # leichte Stücke: nie weiter als eine Oktave greifen, die Terz singt die Melodie
 VIERTEL = [(0, 1, [0]), (1, 1, [2]), (2, 1, [1]), (3, 1, [2])]
 HALBE = [(0, 2, [0, 2]), (2, 2, [0, 2])]
 GANZ = [(0, 4, [0, 2])]
@@ -70,13 +71,13 @@ def ode():
 def entchen():
     m = "C5:1 D5:1 E5:1 F5:1 | G5:2 G5:2 | A5:1 A5:1 A5:1 A5:1 | G5:4 | A5:1 A5:1 A5:1 A5:1 | G5:4 | F5:1 F5:1 F5:1 F5:1 | E5:2 E5:2 | D5:1 D5:1 D5:1 D5:1 | C5:4 |"
     r, _ = stimme(m + m, 'R', 1)
-    ak = [C, C, F, C, F, C, G7, C, G7, C]
+    ak = [C, C, F_ENG, C, F_ENG, C, G7, C, G7, C]
     l1, t = takte(ak, GANZ); l2, t = takte(ak[:9], VIERTEL, start=t); l3, t = takte([['C3', 'G3', 'C4']], [(0, 4, [0, 1, 2])], start=t)
     return zeit([r, l1, l2, l3], 0.44)
 
 
 def jakob():
-    """Als echter Kanon: die linke Hand setzt zwei Takte später eine Oktave tiefer ein."""
+    """Als echter Kanon: die linke Hand setzt zwei Takte später zwei Oktaven tiefer ein."""
     m = ("C5:1 D5:1 E5:1 C5:1 | C5:1 D5:1 E5:1 C5:1 | E5:1 F5:1 G5:2 | E5:1 F5:1 G5:2 | G5:.5 A5:.5 G5:.5 F5:.5 E5:1 C5:1 | "
          "G5:.5 A5:.5 G5:.5 F5:.5 E5:1 C5:1 | C5:1 G4:1 C5:2 | C5:1 G4:1 C5:2 |")
     r, t = stimme(m + m, 'R', 1)
@@ -112,7 +113,7 @@ def stille_nacht():
     b = "A4:2 A4:1 | C5:1.5 B4:.5 A4:1 |"
     r, _ = stimme(a + a + "D5:2 D5:1 | B4:3 | C5:2 C5:1 | G4:3 |" + b + a + b + a +
                   "D5:2 D5:1 | F5:1.5 D5:.5 B4:1 | C5:3 | E5:3 | C5:1.5 G4:.5 E4:1 | G4:1.5 F4:.5 D4:1 | C4:6", 'R', 1)
-    c = ['C3', 'G3', 'E3']; f = ['F2', 'C3', 'A3']; g = ['G2', 'D3', 'F3']
+    c = ['C3', 'G3', 'E3']; f = F_ENG; g = ['G2', 'D3', 'F3']
     l, t = takte([c, c, c, c, g, g, c, c, f, f, c, c, f, f, c, c, g, g, c, c, c, g], DREI)
     l2, _ = takte([['C3', 'E3', 'G3']], [(0, 6, [0]), (1, 5, [1]), (2, 4, [2])], start=t)
     return zeit([r, l, l2], 0.52)
@@ -122,7 +123,7 @@ def tannenbaum():
     a = "F4:.75 F4:.25 F4:1.5 G4:.5 | A4:.75 A4:.25 A4:1.5 A4:.5 | G4:.5 A4:.5 Bb4:1 E4:1 | G4:1 F4:1"
     b = "C5:.5 A4:.5 D5:1.5 C5:.5 | C5:.75 Bb4:.25 Bb4:1.5 Bb4:.5 | Bb4:.5 G4:.5 C5:1.5 Bb4:.5 | Bb4:.75 A4:.25 A4:1"
     r, _ = stimme("C4:1 |" + a + " C4:1 |" + a + " r:.5 C5:.5 |" + b + " C4:1 |" + a + " r:1", 'R', 1)
-    f, d, g, c = ['F2', 'C3', 'A3'], ['D3', 'F3', 'A3'], ['G2', 'D3', 'Bb3'], ['C3', 'E3', 'Bb3']
+    f, d, g, c = F_ENG, ['D3', 'F3', 'A3'], ['G2', 'Bb2', 'D3'], ['C3', 'E3', 'Bb3']
     A = [f, d, c, f]
     l, t = takte(A + A + [f, c, c, f] + A[:3], DREI_RUHIG, start=1)
     l2, _ = takte([f], [(0, 3, [0, 1, 2])], start=t)
@@ -132,8 +133,7 @@ def tannenbaum():
 def amazing():
     r, _ = stimme("D4:1 | G4:2 B4:.5 G4:.5 | B4:2 A4:1 | G4:2 E4:1 | D4:2 D4:1 | G4:2 B4:.5 G4:.5 | B4:2 A4:1 | D5:3 | D5:2 B4:1 |"
                   "D5:1.5 B4:.5 D5:.5 B4:.5 | G4:2 D4:1 | E4:1.5 G4:.5 G4:.5 E4:.5 | D4:2 D4:1 | G4:2 B4:.5 G4:.5 | B4:2 A4:1 | G4:6", 'R', 1)
-    g, c, d, e = ['G2', 'D3', 'B3'], ['C3', 'G3', 'C4'], ['D3', 'A3', 'C4'], ['E2', 'B2', 'G3']
-    c = ['C3', 'E3', 'G3']; d = ['D3', 'F#3', 'A3']
+    g, c, d, e = G, C, ['D3', 'F#3', 'A3'], ['E2', 'B2', 'E3']
     l, t = takte([g, g, c, g, g, e, d, d, g, g, c, g, e, d], DREI, start=1)
     l2, _ = takte([g], [(0, 6, [0]), (1, 5, [1]), (2, 4, [2])], start=t)
     return zeit([r, l, l2], 0.72)
@@ -189,8 +189,8 @@ def mondschein():
     A, B_ = "G#3 C#4 E4", "A3 C#4 E4"
     r1, _ = stimme(' '.join([tr(*[A] * 8), tr(B_, B_, "A3 D4 F#4", "A3 D4 F#4"), tr("G#3 B#3 F#4", A, "G#3 C#4 D#4", "F#3 B#3 D#4"),
                              tr("E3 G#3 C#4", A, A, A), tr(*["G#3 D#4 F#4"] * 4), tr(A, A, "A3 C#4 F#4", "A3 C#4 F#4"),
-                             tr("G#3 B3 E4", "G#3 B3 E4", "A3 B3 D#4", "A3 B3 D#4"), tr(*["G#3 B3 E4"] * 4), tr("G#3 C#4 E4", "G#3 C#4 E4")]), 'R', 1)
-    r2, _ = stimme("G#4:.75 G#4:.25 | G#4:3 G#4:.75 G#4:.25 | G#4:2 A4:2 | G#4:2 F#4:1 B4:1", 'R', 1, start=19)
+                             tr("G#3 B3 E4", "G#3 B3 E4", "A3 B3 D#4", "A3 B3 D#4"), tr("G#3 B3 r", *["G#3 B3 E4"] * 3), tr("G#3 C#4 E4", "G#3 C#4 E4")]), 'R', 1)
+    r2, _ = stimme("G#4:.75 G#4:.25 | G#4:3 G#4:.75 G#4:.25 | G#4:2 A4:2 | G#4:2 F#4:1 B4:1 | E4:1", 'R', 1, start=19)
     r3, _ = stimme("C#4+E4+G#4:4", 'R', 1, start=38)
     l, _ = stimme("C#2+C#3:4 | B1+B2:4 | A1+A2:2 F#1+F#2:2 | G#1+G#2:4 | C#2+C#3:4 | B#1+B#2:4 | C#2+C#3:2 F#1+F#2:2 | B1+B2:4 | E2+E3:4 | C#2+C#3:6", 'L', 1)
     return zeit([r1, r2, r3, l], 0.98)
@@ -215,17 +215,17 @@ def bergkoenig():
     a = "B3:1 C#4:1 D4:1 E4:1 F#4:1 D4:1 F#4:2 | F4:1 C#4:1 F4:2 E4:1 C4:1 E4:2 | B3:1 C#4:1 D4:1 E4:1 F#4:1 D4:1 F#4:1 B4:1 | A4:1 F#4:1 D4:1 F#4:1 A4:4 |"
     b = "F#4:1 G#4:1 A#4:1 B4:1 C#5:1 A#4:1 C#5:2 | D5:1 A#4:1 D5:2 C#5:1 A#4:1 C#5:2 | F#4:1 G#4:1 A#4:1 B4:1 C#5:1 A#4:1 C#5:2 | D5:1 A#4:1 D5:2 C#5:4 |"
     alle, t = [], 0.0
-    LA = [('B1', 'F#2'), ('F#1', 'C#2'), ('B1', 'F#2'), ('D2', 'A2')]
-    LB = [('F#1', 'C#2'), ('B1', 'F#2'), ('F#1', 'C#2'), ('F#1', 'C#2')]
+    LA = [('B1', 'F#2'), ('B1', 'F#2'), ('B1', 'F#2'), ('D2', 'A2')]
+    LB = [('F#1', 'C#2'), ('D2', 'A#1', 'F#1', 'C#2'), ('F#1', 'C#2'), ('D2', 'A#1', 'F#1', 'C#2')]
     plan = [(a, LA, 0, 0), (a, LA, 0, 0), (b, LB, 0, 0), (b, LB, 0, 0), (a, LA, 12, 1), (a, LA, 12, 1)]
     sek, erg = 0.0, []
     for i, (m, lb, hoch, voll) in enumerate(plan):
         k = 0.25 - 0.018 * i   # wird schneller und lauter, wie im Original
         r, _ = stimme(m, 'R', 1, hoch=hoch, bindung=0.8)
         l = []
-        for q, (x, y) in enumerate(lb):
+        for q, ba in enumerate(lb):
             for z in range(4):
-                n = x if z % 2 == 0 else y
+                n = ba[z % len(ba)]
                 if voll:
                     n = n + '+' + n[:-1] + str(int(n[-1]) + 1)
                 s, _ = stimme(n + ':1', 'L', 1, start=8 * q + 2 * z, hoch=0 if voll else 12)
@@ -245,7 +245,7 @@ SAMMLUNG = [
     ('stille-nacht', 'Gruber: Stille Nacht', stille_nacht), ('tannenbaum', 'Volkslied: O Tannenbaum', tannenbaum), ('amazing', 'Volkslied: Amazing Grace', amazing),
     ('menuett', 'Petzold: Menuett in G-Dur', menuett), ('kanon', 'Pachelbel: Kanon in D', kanon), ('greensleeves', 'Volkslied: Greensleeves', greensleeves),
     ('mondschein', 'Beethoven: Mondscheinsonate', mondschein), ('gymnopedie', 'Satie: Gymnopédie Nr. 1', gymnopedie),
-    ('bergkoenig', 'Grieg: Halle des Bergkönigs', bergkoenig),
+    ('bergkoenig', 'Grieg: In der Halle des Bergkönigs', bergkoenig),
 ]
 
 if __name__ == '__main__':   # Selbstprüfung: Doppelungen, Handspanne, gekreuzte Hände
@@ -255,6 +255,8 @@ if __name__ == '__main__':   # Selbstprüfung: Doppelungen, Handspanne, gekreuzt
             q = [x for x in t if x[3] == h]
             sp = max(max(y[2] for y in q if y[0] <= x[0] + .001 < y[1]) - min(y[2] for y in q if y[0] <= x[0] + .001 < y[1]) for x in q)
             W.append('%s %d-%d Spanne %d' % (h, min(x[2] for x in q), max(x[2] for x in q), sp))
+        leicht = i in ('ode', 'entchen', 'weihnachtsmann', 'stille-nacht', 'tannenbaum', 'amazing')
+        assert not leicht or all(int(w.rsplit(' ', 1)[1]) <= 12 for w in W), '%s ist leicht, greift aber weiter als eine Oktave: %s' % (i, W)
         dop = sum(1 for a in range(len(t)) for b in range(a + 1, min(a + 40, len(t))) if t[a][2] == t[b][2] and t[b][0] < t[a][1] - .001)
         kr = sum(1 for x in t if x[3] == 'R' and any(y[3] == 'L' and y[2] >= x[2] and y[0] <= x[0] + .001 < y[1] for y in t))
         print('%-15s %3d Töne %5.1f s  %s  doppelt %d gekreuzt %d' % (i, len(t), max(x[1] for x in t), '; '.join(W), dop, kr))

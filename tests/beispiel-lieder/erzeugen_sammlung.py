@@ -29,6 +29,8 @@ def eins(st):
     subprocess.run(roh + ['-y', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', '-metadata', 'title=' + name, '-metadata',
                           'comment=Gemeinfreie Komposition, eigene Umsetzung. Klavierklang: Salamander Grand Piano von Alexander Holm, CC BY 3.0', ziel],
                    input=audio.astype(np.float32).tobytes(), check=True, capture_output=True)
+    if sid == 'gymnopedie':   # der Bass klingt mit Pedal weiter, die Hand lässt ihn aber nach einem Schlag los und springt zum Akkord
+        noten = [[s, min(e, s + 0.65) if p < 45 else e, p, h] for s, e, p, h in noten]
     dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', ziel], check=True, capture_output=True, text=True).stdout)
     return {'id': sid, 'name': name, 'dur': round(dur, 2), 'tol': 0.15, 'match': ['sammlung - ' + sid], 'src': 'eigen',
             'n': [[round(s, 3), round(e, 3), p, h] for s, e, p, h in noten]}

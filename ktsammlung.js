@@ -11,13 +11,13 @@ var L = [
   ['tannenbaum', 'O Tannenbaum', 'Volkslied', 1, 32, 'glut', 'w'], ['weihnachtsmann', 'Morgen kommt der Weihnachtsmann', 'Volkslied', 1, 27, 'mondnacht', 'w'],
   ['entchen', 'Alle meine Entchen', 'Volkslied', 1, 38, 'teich', 'a'], ['ode', 'Ode an die Freude', 'Beethoven', 1, 35, 'klassik', 'a'],
   ['jakob', 'Bruder Jakob', 'Volkslied', 2, 36, 'glut', 'a'], ['amazing', 'Amazing Grace', 'Volkslied', 1, 38, 'klassik', 'a'],
-  ['fuer-elise', 'Für Elise', 'Beethoven', 2, 39, 'glut', 'k'], ['mondschein', 'Mondscheinsonate', 'Beethoven', 3, 44, 'mondnacht', 'k'],
-  ['kanon', 'Kanon in D', 'Pachelbel', 3, 42, 'kristall', 'k'], ['bergkoenig', 'Halle des Bergkönigs', 'Grieg', 3, 44, 'glut', 'k'],
+  ['fuer-elise', 'Für Elise', 'Beethoven', 1, 39, 'glut', 'k'], ['mondschein', 'Mondscheinsonate', 'Beethoven', 3, 44, 'mondnacht', 'k'],
+  ['kanon', 'Kanon in D', 'Pachelbel', 3, 42, 'kristall', 'k'], ['bergkoenig', 'In der Halle des Bergkönigs', 'Grieg', 3, 44, 'glut', 'k'],
   ['menuett', 'Menuett in G-Dur', 'Petzold', 2, 43, 'klassik', 'k'], ['greensleeves', 'Greensleeves', 'Volkslied', 2, 42, 'teich', 'k'],
   ['gymnopedie', 'Gymnopédie Nr. 1', 'Satie', 2, 43, 'kristall', 'k']
 ].map(function (r) { return { id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6] }; });
 var STUFE = ['', 'Leicht', 'Mittel', 'Schwer'];
-var GRP = { w: ['Weihnachten', 'Für die nächsten Tage'], a: ['Zum Anfangen', 'Melodien, die du schon kennst'], k: ['Klassiker', 'Die großen Stücke, gekürzt'] };
+var GRP = { w: ['Weihnachten', 'Für die nächsten Tage'], a: ['Zum Anfangen', 'Melodien, die du schon kennst'], k: ['Klassiker', 'Gekürzt, mit eigenem Schluss'] };
 function hol(id) { return L.filter(function (x) { return x.id === id; })[0]; }
 function bild(x) { return 'beispiel/s-' + x.id + '.webp'; }
 function datei(x) { return x.id === 'fuer-elise' ? A.bsp : VOR + x.id + '.m4a'; }
@@ -28,19 +28,23 @@ function advent() { var d = new Date(), m = d.getMonth(), t = d.getDate(); retur
 function min(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
 function punkte(n) { return '<span class="sm-st" role="img" aria-label="' + STUFE[n] + '"><i></i><i' + (n < 2 ? ' class="z"' : '') + '></i><i' + (n < 3 ? ' class="z"' : '') + '></i></span>'; }
 
-var laedt = false;
+/* Der letzte Tipp gewinnt: ein hängendes Laden sperrt weder andere noch schon gespeicherte Stücke und gibt nach 20 Sekunden auf */
+var laedt = null;
 function oeffnen(id) {
-  var x = hol(id); if (!x || laedt) return;
+  var x = hol(id); if (!x || laedt && laedt.id === id) return;
+  if (laedt) laedt.weg();
   var da = eigen(x); if (da && da.saved) { A.go(da.id); return; }
   if (x.id === 'fuer-elise') { A.elise(); return; }
-  laedt = true; var los = A.stand(), k = document.querySelectorAll('.sm-k[data-s="' + id + '"],.sm-h[data-s="' + id + '"]');
+  var los = A.stand(), k = document.querySelectorAll('.sm-k[data-s="' + id + '"],.sm-h[data-s="' + id + '"]');
   var an = function (w) { Array.prototype.forEach.call(k, function (e) { e.classList.toggle('ld', w); }); }; an(true);
-  fetch('beispiel/s-' + id + '.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
-    if (A.stand() !== los) return;   /* inzwischen etwas anderes geöffnet */
+  var ab = window.AbortController ? new AbortController() : null, ich = laedt = { id: id, weg: function () { clearTimeout(uhr); an(false); if (laedt === ich) laedt = null; if (ab) ab.abort(); } };
+  var uhr = setTimeout(function () { if (laedt !== ich) return; ich.weg(); A.toast('Das Netz antwortet nicht. Versuch es gleich noch einmal.'); }, 20000);
+  fetch('beispiel/s-' + id + '.m4a', ab ? { signal: ab.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+    if (laedt !== ich || A.stand() !== los) return;   /* inzwischen etwas anderes angetippt, geöffnet oder den Bereich gewechselt */
     var f = new File([b], datei(x), { type: 'audio/mp4' }), sid = f.name + ':' + f.size;
     try { if (!localStorage.getItem('kt:themeauto:' + sid)) localStorage.setItem('kt:themeauto:' + sid, x.th); } catch (e) {}
     A.open(f, x.von + ': ' + x.t);
-  }).catch(function () { A.toast('Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); }).then(function () { laedt = false; an(false); });
+  }).catch(function () { if (laedt === ich) A.toast('Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); }).then(function () { if (laedt === ich) { clearTimeout(uhr); laedt = null; an(false); } });
 }
 
 function karte(x) {
@@ -75,8 +79,8 @@ function lieder() {
   } else {
     var x = tagesstueck(), g = advent() ? ['w', 'a', 'k'] : ['a', 'k', 'w'];
     h = '<button class="sm-h" type="button" data-s="' + x.id + '" style="background-image:url(' + bild(x) + ')" aria-label="' + x.t + ' spielen"><span class="sm-hp">' + (advent() ? 'Zum Fest' : 'Stück des Tages') + '</span><span class="sm-ht"><b>' + x.t + '</b><small>' + x.von + ' · ' + STUFE[x.st] + ' · ' + min(x.s) + '</small></span><i class="sm-pl">' + A.ico.play + '</i></button>' +
-      g.map(function (k) { return '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-g">' + L.filter(function (y) { return y.g === k; }).map(karte).join('') + '</div>'; }).join('') +
-      '<p class="sm-fuss">Alle Melodien sind frei von Rechten, die Fassungen gehören zur App. Klavierklang: Salamander Grand Piano von Alexander Holm (CC BY 3.0).</p>';
+      g.map(function (k) { return '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-g">' + L.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
+      '<p class="sm-fuss">Alle Melodien sind frei von Rechten, die Fassungen gehören zur App. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
   }
   bx.innerHTML = h; binde(bx);
 }
@@ -92,6 +96,8 @@ function startseite() {
 }
 
 /* ---------- Erfolge ---------- */
+/* einmal geschafft bleibt geschafft, auch wenn das Lied später gelöscht wird */
+function gemerkt() { try { var a = JSON.parse(localStorage.getItem('kt:erfolge') || 'null'); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
 function werte() {
   var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 60; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
   Object.keys(d).forEach(function (k) { sec += +d[k] || 0; });
@@ -137,22 +143,23 @@ function kalender() {
   }
   return '<div class="gcard er-kal"><h4>' + A.ico.cal + 'Übungskalender</h4><div class="er-km">' + kopf + '</div><div class="er-kg" role="img" aria-label="In den letzten 12 Wochen an ' + n + ' Tagen geübt">' + o + '</div><p><span>' + (n ? (n === 1 ? 'An einem Tag' : 'An ' + n + ' Tagen') + ' in 12 Wochen geübt' : 'Der erste Tag leuchtet, sobald du spielst') + '</span><span class="er-kl">wenig<i class="k1"></i><i class="k2"></i><i class="k3"></i>Tagesziel</span></p></div>';
 }
+var ZEIG = 6;
 function fortschritt() {
   if (!A.an()) return;
-  var b = document.getElementById('pgbody'), w = werte(), F = E.map(function (e) { return { e: e, f: Math.min(1, w[e.k] / e.z), n: Math.min(w[e.k], e.z) }; }), auf = F.filter(function (x) { return x.f >= 1; });
+  var b = document.getElementById('pgbody'), w = werte(), alt = gemerkt() || [], F = E.map(function (e) { var da = alt.indexOf(e.id) >= 0; return { e: e, f: da ? 1 : Math.min(1, w[e.k] / e.z), n: da ? e.z : Math.min(w[e.k], e.z) }; }), auf = F.filter(function (x) { return x.f >= 1; });
   var nx = F.filter(function (x) { return x.f < 1; }).sort(function (a, c) { return c.f - a.f || a.e.r - c.e.r; })[0], g = document.createElement('div');
   F.sort(function (a, c) { return (c.f >= 1) - (a.f >= 1); });   /* Geschafftes zuerst, sonst Reihenfolge der Liste */
   g.innerHTML = '<div class="gcard er-box"><h4>' + A.ico.trophy + 'Erfolge<span class="er-n">' + auf.length + ' von ' + E.length + '</span></h4>' +
     (nx ? '<div class="er-nx">' + orden(nx.e, nx.f) + '<div><small>Als Nächstes</small><b>' + nx.e.t + '</b><span>' + nx.e.d + '</span><div class="er-bar"><i style="width:' + Math.max(3, Math.round(nx.f * 100)) + '%"></i></div></div><em>' + nx.n + '/' + nx.e.z + '</em></div>' : '<p class="er-alle">Alle Erfolge geschafft. Stark!</p>') +
-    '<div class="er-g">' + F.map(function (x) { return '<div class="er-e' + (x.f >= 1 ? ' an' : '') + '" role="img" aria-label="' + x.e.t + ': ' + x.e.d + (x.f >= 1 ? ', geschafft' : ', ' + x.n + ' von ' + x.e.z) + '">' + orden(x.e, x.f) + '<b>' + x.e.t + '</b><small>' + x.e.d + '</small></div>'; }).join('') + '</div></div>' + kalender();
+    '<div class="er-g">' + F.map(function (x, i) { return '<div class="er-e' + (x.f >= 1 ? ' an' : '') + (i >= ZEIG ? ' mehr' : '') + '" role="img" aria-label="' + x.e.t + ': ' + x.e.d + (x.f >= 1 ? ', geschafft' : ', ' + x.n + ' von ' + x.e.z) + '">' + orden(x.e, x.f) + '<b>' + x.e.t + '</b><small>' + x.e.d + '</small></div>'; }).join('') + '</div>' + (F.length > ZEIG ? '<button type="button" class="er-alles">Alle ' + F.length + ' zeigen</button>' : '') + '</div>' + kalender();
+  g.querySelector('.er-alles').onclick = function () { this.parentNode.classList.add('auf'); this.remove(); };
   /* Verlaufs-Kennungen sind je Orden gleich, der hervorgehobene Orden braucht eigene */
   var h = g.querySelector('.er-nx svg'); if (h) h.innerHTML = h.innerHTML.replace(/(id="|url\(#|url\(&quot;#)o/g, '$1x');
   var erst = b.querySelector('.stgrid'); while (g.firstChild) erst ? b.insertBefore(g.firstChild, b.querySelector('.pg-goal')) : b.appendChild(g.firstChild);
 }
 /* neu Geschafftes feiern: beim ersten Mal nur merken, sonst regnete es bei alten Nutzern sofort Meldungen */
 function pruefen() {
-  if (!A.an()) return; var w = werte(), alt = null, da = E.filter(function (e) { return w[e.k] >= e.z; });
-  try { alt = JSON.parse(localStorage.getItem('kt:erfolge') || 'null'); } catch (e) {}
+  if (!A.an()) return; var w = werte(), alt = gemerkt(), da = E.filter(function (e) { return w[e.k] >= e.z; });
   var neu = Array.isArray(alt) ? da.filter(function (e) { return alt.indexOf(e.id) < 0; }) : [];
   if (!Array.isArray(alt) || neu.length) try { localStorage.setItem('kt:erfolge', JSON.stringify((Array.isArray(alt) ? alt : []).concat((Array.isArray(alt) ? neu : da).map(function (e) { return e.id; })))); } catch (e) {}
   if (!neu.length) return;
@@ -177,21 +184,23 @@ var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 1
 '.sm-h{display:block;position:relative;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:22px;background:#141126 center 42%/cover no-repeat;overflow:hidden;text-align:left;color:#fff;font-family:var(--ui);box-shadow:0 14px 34px rgba(0,0,0,.5);transition:transform .16s}.sm-h::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,5,20,0) 42%,rgba(8,5,20,.86))}' +
 '.sm-hp{position:absolute;left:14px;top:14px;padding:7px 12px;border-radius:99px;background:rgba(10,7,24,.66);font-size:12.5px;font-weight:600;line-height:1}.sm-ht{position:absolute;left:18px;right:88px;bottom:16px}.sm-ht b{display:block;font-size:24px;font-weight:600;line-height:1.15}.sm-ht small{font-size:14px;color:#DAD3EC}' +
 '.sm-pl{position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#8E4DF5,#5A21BE);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 22px rgba(124,59,235,.75)}.sm-pl svg{width:26px;height:26px;color:#fff}' +
-'.sm-k.ld .sm-b,.sm-h.ld{animation:smld .7s ease-in-out infinite alternate}@keyframes smld{to{filter:brightness(1.35)}}.sm-fuss{margin:24px 2px 8px;font-size:12px;line-height:1.5;color:#8C86A8}#smreihe{margin:4px 0 14px;order:5}#smreihe .sm-kopf{margin-top:14px}' +
+'.sm-k.ld .sm-b,.sm-h.ld{animation:smld .7s ease-in-out infinite alternate}@keyframes smld{to{filter:brightness(1.35)}}.sm-fuss{margin:24px 2px 8px;font-size:12px;line-height:1.5;color:#ABA4C2}#smreihe{margin:4px 0 14px;order:5}#smreihe .sm-kopf{margin-top:14px}' +
 '#v-prog .er-box,#v-prog .er-kal{padding:16px;margin-bottom:14px}#v-prog .er-box h4,#v-prog .er-kal h4{font:600 17px/1.2 var(--ui)!important;font-style:normal!important;color:#EEE9F3!important;display:flex;align-items:center;gap:9px;margin:0 0 14px}#v-prog .er-box h4 svg,#v-prog .er-kal h4 svg{width:20px;height:20px;flex:none;color:#F2E8FF;filter:drop-shadow(0 0 4px rgba(196,140,255,.9))}.er-n{margin-left:auto;white-space:nowrap;font-size:14px;font-weight:600;color:#C9B5FF}.er-o{display:block;width:100%;height:auto;overflow:visible}' +
 '.er-nx{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 10px;margin:0 0 18px;border-radius:16px;background:rgba(124,59,235,.16);box-shadow:inset 0 0 0 1px rgba(167,139,250,.28)}.er-nx .er-o{width:62px;flex:0 0 62px}.er-nx>div{flex:1;min-width:0}.er-nx small,.er-nx span{display:block;font-size:13px;line-height:1.35;color:#B7B0CE}.er-nx b{display:block;font-size:17px;font-weight:600;color:#fff}.er-nx em{font:600 14px var(--ui);color:#F2EEF6;font-variant-numeric:tabular-nums}' +
 '.er-bar{height:5px;margin-top:8px;border-radius:3px;background:#2E2650;overflow:hidden}.er-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8E2FEF,#F0B8F8)}' +
-'.er-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px}.er-e{text-align:center}.er-e .er-o{width:68px;margin:0 auto 7px}.er-e.an .er-o{filter:drop-shadow(0 5px 12px rgba(0,0,0,.5))}.er-e b{display:block;font-size:13px;font-weight:600;line-height:1.2;color:#9890B4}.er-e.an b{color:#F2EEF6}.er-e small{display:block;margin-top:3px;font-size:12px;line-height:1.3;color:#8C86A8}' +
-'.er-km,.er-kg{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}.er-km em{font:500 12px var(--ui);color:#8C86A8;white-space:nowrap;overflow:visible;width:0}.er-km{margin-bottom:6px}.er-kg i{aspect-ratio:1;border-radius:5px}.k0{background:#1D1735}.kf{background:rgba(29,23,53,.35)}.k1{background:#4A2A9E}.k2{background:#8244E8}.k3{background:#D79BFF;box-shadow:0 0 9px rgba(200,130,255,.55)}.er-kg .h{outline:2px solid #F2EEF6;outline-offset:1px}' +
+'.er-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px}.er-e{text-align:center}.er-e .er-o{width:68px;margin:0 auto 7px}.er-e.an .er-o{filter:drop-shadow(0 5px 12px rgba(0,0,0,.5))}.er-e b{display:block;font-size:13px;font-weight:600;line-height:1.2;color:#B7B0CE}.er-e.an b{color:#F2EEF6}.er-e small{display:block;margin-top:3px;font-size:12px;line-height:1.3;color:#ABA4C2}' +
+'.er-km,.er-kg{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}.er-km em{font:500 12px var(--ui);color:#ABA4C2;white-space:nowrap;overflow:visible;width:0}.er-km{margin-bottom:6px}.er-kg i{aspect-ratio:1;border-radius:5px}.k0{background:#1D1735}.kf{background:rgba(29,23,53,.35)}.k1{background:#4A2A9E}.k2{background:#8244E8}.k3{background:#D79BFF;box-shadow:0 0 9px rgba(200,130,255,.55)}.er-kg .h{outline:2px solid #F2EEF6;outline-offset:1px}' +
 '.er-kal p{display:flex;justify-content:space-between;gap:8px;margin:12px 0 0;font-size:12.5px;color:#ABA4C2}.er-kl{display:flex;align-items:center;gap:4px}.er-kl i{width:11px;height:11px;border-radius:3px}' +
 '#erneu{position:fixed;z-index:9000;left:50%;top:calc(14px + env(safe-area-inset-top));width:min(360px,calc(100vw - 28px));transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:12px 16px 12px 12px;border:0;border-radius:20px;text-align:left;font-family:var(--ui);color:#fff;background:linear-gradient(180deg,#33206C,#1D1244);box-shadow:inset 0 0 0 1.5px rgba(201,181,255,.55),0 18px 44px rgba(0,0,0,.6);animation:erin .5s cubic-bezier(.2,1.3,.4,1)}#erneu .er-o{width:62px;flex:0 0 62px}#erneu small{display:block;font-size:13px;color:#C9B5FF}#erneu b{display:block;font-size:18px;font-weight:600}#erneu em{font:400 13px var(--ui);color:#CFC8E2}#erneu.weg{opacity:0;transform:translate(-50%,-24px);transition:.35s}@keyframes erin{from{opacity:0;transform:translate(-50%,-70px)}}.rm #erneu,.rm .sm-k,.rm .sm-h{animation:none;transition:none}' +
 /* 22.12. Bedienung: Tempo, A, B, Schleife und Beenden waren 25 bis 29 px hoch. Sichtbar 36 und 32 px, die Tippfläche reicht unsichtbar in die Lücken. */
 '@media (orientation:portrait) and (min-height:740px){html.kt-sm22 body.neon.fullbar .row2{height:36px}html.kt-sm22 body.neon.fullbar #speeds{height:36px;max-height:36px}html.kt-sm22 body.neon.fullbar #speeds button{position:relative;height:32px;font-size:12.5px}html.kt-sm22 body.neon.fullbar .row2 .pill{position:relative;height:36px;min-width:38px;font-size:13px}html.kt-sm22 body.neon.fullbar #endbtn{position:relative;height:32px}' +
 'html.kt-sm22 body.neon.fullbar #speeds button::after,html.kt-sm22 body.neon.fullbar .row2 .pill::after{content:"";position:absolute;inset:-6px 0 -5px;background:none;box-shadow:none;border:0}html.kt-sm22 body.neon.fullbar .row2 .pill::after{inset:-4px -3px -3px}html.kt-sm22 body.neon.fullbar #endbtn::after{content:"";position:absolute;inset:-3px -12px -8px;background:none;box-shadow:none;border:0}}' +
-'html.kt-sm22 .srow .sact .more{width:40px!important;margin-right:-7px}' +
+'html.kt-sm22 #v-lib .srow small{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}html.kt-sm22 .srow .sact .more{width:40px!important;margin-right:-7px}' +
 'html.kt-sm22 #sheet h3,html.kt-sm22 #sheet .shead h3,html.kt-sm22 #psheet h3,html.kt-sm22 #wsheet h3,html.kt-sm22 #xsheet h3,html.kt-sm22 #isheet h3,html.kt-sm22 .bsheet h3{font:600 20px/1.2 var(--ui)!important;font-style:normal!important;letter-spacing:0!important}' +
 'html.kt-sm22 body.neon.fullbar .row2 #setA,html.kt-sm22 body.neon.fullbar .row2 #setB{min-width:38px;overflow:visible}html.kt-sm22 .sw::before{content:"";position:absolute;inset:-9px -8px}html.kt-sm22 #psheet h4{font-family:var(--ui)!important;font-style:normal!important}' +
 'html.kt-sm22 body.neon[data-theme=glut]{--pbg:url(bg/glut_h.webp)}' +
+'.er-e.mehr{display:none}.er-box.auf .er-e.mehr{display:block}.er-alles{display:block;width:100%;min-height:44px;margin-top:12px;border:0;border-radius:13px;background:rgba(124,59,235,.2);box-shadow:inset 0 0 0 1px rgba(167,139,250,.3);color:#D9CCFF;font:600 14px var(--ui)}.sm-fuss a{color:#C9B5FF}' +
+'@media (orientation:landscape) and (max-height:480px){.sm-h{aspect-ratio:auto!important;height:150px}}' +
 '@media (min-width:640px){.sm-g{grid-template-columns:repeat(4,minmax(0,1fr))}.sm-h{aspect-ratio:21/9}.er-g{grid-template-columns:repeat(5,minmax(0,1fr))}.er-km,.er-kg{max-width:420px}}@media (max-width:350px){.er-e .er-o{width:58px}.sm-ht b{font-size:21px}}';
 
 window.KTSammlung = {
