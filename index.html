@@ -1365,8 +1365,6 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 .srow .sbar{display:none}
 /* Einstellungen wie Referenz: keine Karten, nur Linien, keine Reiterzeile */
 #sheet .scats{display:none!important}
-#sheet .sgrp{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;-webkit-backdrop-filter:none;backdrop-filter:none}
-#sheet .sgrp .set{border-bottom:1px solid #2E1E5A!important}
 #sheet h4{font:600 17.2px var(--ui)!important;margin:22px 0 4px!important}
 #sheet h4 svg{display:none}
 #sheet input[type=range]::-webkit-slider-runnable-track{height:10px!important;border-radius:5px!important;background:linear-gradient(90deg,#8641DE,#B248F6 var(--fill,50%),rgba(206,184,255,.14) var(--fill,50%))!important}
@@ -1450,7 +1448,6 @@ body.hv-lib .htop,body.hv-prog .htop{display:none!important}
 /* Einstellungen: Kopf ohne Rechteck, gemeinsame Kante */
 #sheet .shead{background:transparent!important;margin:0 -24px!important;padding:8px 24px!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #sheet h4{padding-left:0!important}
-#sheet .sgrp{padding:0!important}
 /* Runde 6 (Prüfer r9): eine gemeinsame linke Kante für Zurück-Pfeil, Abschnittstitel und Einträge wie im Referenzbild */
 #sheet h4>span[data-i]{display:none!important}
 #sheet .p{padding-left:28px!important;padding-right:28px!important}
@@ -2924,10 +2921,18 @@ body.rm #busy .bk-arr{animation:none}
 <script src="kthand.js"></script>
 <script src="kthandgl.js"></script>
 <script src="ktrefh.js"></script>
+<script src="kttoon.js"></script>
 <script src="kthandfx.js"></script>
 <script src="ktscene.js"></script>
 <script src="ktaudio.js"></script>
 <script src="ktnotes.js"></script>
+<style id="kt-neu21">
+/* 21.12. neue Messlatte (Schalter neu21, Standard aus): kleine Fehler in den Menüs */
+html.kt-neu21 .srow .stx b{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical;white-space:normal;font-size:15.5px!important;line-height:1.22;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+html.kt-neu21 .snav .st{color:#F5F0E8;letter-spacing:0;font:600 16px/1.25 var(--ui)}   /* erbte Farbe und Sperrung der Sterne-Klasse .st */
+html.kt-neu21 .snavs.grid2 .snav .st small{overflow:visible;text-wrap:balance}
+@media (orientation:portrait){html.kt-neu21 body:not(.home-on) #toast{top:calc(138px + env(safe-area-inset-top));font-size:14px}}   /* nicht mehr über Links, Beide, Rechts */
+</style>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>

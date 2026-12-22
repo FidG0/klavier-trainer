@@ -1,0 +1,12 @@
+const open=require('./open.js');const [name,setj,song,t1]=process.argv.slice(2);
+(async()=>{const {b,pg,errs}=await open('http://localhost:8101/index.html',{theme:'glut',clock:true,seed:true,dpr:1,song:0});
+ await pg.evaluate(({i,s})=>{let N;if(i<2)N=KT_SONGS[i].n.map(r=>({s:r[0],e:r[1],p:r[2],a:.8,h:r[3],f:0,hx:false}));else{N=[];const ad=(s,d,p,h)=>N.push({s,e:s+d,p,a:.8,h,f:0,hx:false});let sc=[0,2,4,5,7,9,11,12,14,16,17,19,21,23,24];let t=1;sc.forEach((x,k)=>{ad(t+k*.15,.14,60+x,'R');ad(t+k*.15,.14,48-12+x,'L')});t=4;[[60,64,67,72],[61,65,68,73],[59,62,67,71],[63,66,70,75],[60,72],[62,66,69]].forEach((c,k)=>{c.forEach(p=>{ad(t+k*.8,.7,p,'R');ad(t+k*.8,.7,p-24,'L')})});}
+  K=__kt;K.setNotes(N);Object.assign(K.S.set,JSON.parse(s||'{}'));__vpcss();document.body.classList.add('vpclean');dispatchEvent(new Event('resize'));K.dirty();},{i:+song,s:setj});
+ await pg.clock.runFor(300);await pg.waitForTimeout(700);
+ const r=await pg.evaluate((t1)=>{const K=__kt;K.S.demo=true;const E0=KTStage3D.end;KTStage3D.end=()=>{};const A=[],D=[],bad={},jm={L:0,R:0},J=[],prev={};let ms=0,fr=0;
+  for(let t=-.8;t<=t1;t+=1/60){const a=performance.now();K.stepAt(t,1/60);ms+=performance.now()-a;fr++;const G=K.RSTG,T=G.tips||{};if(t<.2||K.vis.split)continue;const kw=G.W/K.vis.w,y0=G.hly||0;
+   for(const hk of['L','R']){const tp=T[hk];if(!tp)continue;if(prev[hk]){for(let f=0;f<5;f++){const d=Math.hypot(tp[f][0]-prev[hk][f][0],tp[f][1]-prev[hk][f][1])/kw;J.push(d);}}prev[hk]=tp.map(q=>[q[0],q[1]]);
+    for(const n of K.S.notes)if(n.h===hk&&n.s<=t-.03&&n.e>t&&n.s>=0){let best=9,yb=0;for(const q of tp){const dx=Math.abs(K.vis.s+q[0]/kw-K.keyU(n.p));const y=(q[1]+y0-G.kt)/(G.kb-G.kt);if(dx<best&&y>.05&&y<1.05){best=dx;yb=y}}D.push([best,yb]);if(t<n.s+.2)A.push(best);if(best>.5)bad[n.p+'@'+n.s.toFixed(2)+hk]=+(best.toFixed(2));}}}
+  KTStage3D.end=E0;const a=D.map(d=>d[0]).sort((x,y)=>x-y);J.sort((x,y)=>x-y);const q=(A,p)=>A.length?+A[Math.floor((A.length-1)*p)].toFixed(3):null;
+  A.sort((x,y)=>x-y);return{an:A.length,ahit:+(A.filter(v=>v<=.5).length/A.length).toFixed(3),n:a.length,hit:+(a.filter(v=>v<=.5).length/a.length).toFixed(3),hit3:+(a.filter(v=>v<=.3).length/a.length).toFixed(3),med:q(a,.5),p95:q(a,.95),bad:Object.keys(bad).length,badl:Object.entries(bad).slice(0,14).join(' '),jp99:q(J,.99),jmax:q(J,1),ms:+(ms/fr).toFixed(1)}},+t1);
+ console.log(name,song,JSON.stringify(r),errs.slice(0,2));await b.close();})();

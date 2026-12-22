@@ -208,6 +208,7 @@ if (!S.set.r626) { S.set.vp20 = 3; S.set.r626 = true; }   /* 21.12. 6.6.26 (Marv
 if (!S.set.hA14) { S.set.homeA = true; S.set.hA14 = true; }   /* Marvin 14.12. 22:59 UTC: ‚A in noch schöner und ausgefüllter‘. A ist jetzt für alle Standard (einmalig umgestellt), ?startseite=0 zeigt für einen Aufruf die alte Startseite */
 var _hA = S.set.homeA === true; try { var _hq = /[?&]startseite=(a|0)\b/.exec(location.search); if (_hq) _hA = _hq[1] === 'a'; }   /* nur für diesen Aufruf, nicht speichern: gespeicherte Einstellungen zählen sonst als „schon benutzt“ und die Einführung fiele weg */ catch (e) {}
 document.documentElement.classList.toggle('kt-homeA', _hA);   /* 14.12.: Aufruf-Wert nur in _hA, sonst hätte ein späteres saveSettings ?startseite=0 dauerhaft gespeichert */
+document.documentElement.classList.toggle('kt-neu21', S.set.neu21 === true || /[?&]neu21=1/.test(location.search));   /* 21.12. neue Messlatte: Menüfehler, siehe on21 */
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(S.set)); } catch (e) {} }
 var TXT = { tc: '', nc: '' };   /* zuletzt geschriebene Zeit- und Tonanzeige (13.12.) */
 function fmt(t, d) {
@@ -1547,7 +1548,8 @@ function frame(dt) {
         var ybN = yB - 2.6, cyN = ybN - hN / 2;   /* Unterkante etwa 2,5 pt über der Notenunterkante, Ring liegt nicht auf dem hellen Saum */
         var aN = clamp((bh - hN - 1.5) / (hN * 0.5), 0, 1) * clamp((keyTop - 1 - yB) / Math.max(4, hN * 0.6), 0, 1);   /* 14.12.: blendet in den letzten Punkten vor der Klaviatur aus, an der Linie ist er weg */
         if (aN > 0.02) {
-          if (RSTON) { var fsR = NT15 ? Math.min(ww * NTV.fw, Math.max(fsN * RSTV.nf, ww * NTV.fm)) : Math.min(ww * 0.78, fsN * RSTV.nf), lwR = KTStage3D.labelWidth(li, fsR); if (NT15) { var vx0 = Math.max(0, xx + pad), vx1 = Math.min(W, xx + pad + ww); if (vx1 - vx0 < ww * 0.45) aN = 0; else cxN = clamp(cxN, Math.max(vx0, 0) + lwR / 2 + 3, Math.min(vx1, W) - lwR / 2 - 3); }   /* 15.12.: am Bildrand angeschnittene Noten zeigen ihren Buchstaben im sichtbaren Teil */ if (lwR > ww * 0.94) fsR *= ww * 0.94 / lwR;   /* 14.12. (Blindprüfer: „Gis“ ragt seitlich aus der schmalen Note): dreibuchstabige Namen passen jetzt in die Note */ if (S.set.lf15 === true && KTStage3D.labelS) { var fsS = fsR * 1.08, lwS = KTStage3D.labelWidthS(li, fsS); if (lwS > ww * 0.94) fsS *= ww * 0.94 / lwS; KTStage3D.labelS(li, cxN, ybN - fsS * 0.5, fsS, [255, 252, 244], aN, mixc(col.rgb, [40, 8, 4], 0.45)); } else KTStage3D.label(li, cxN, ybN - fsR * 0.2, fsR, [255, 255, 255], aN, mixc(col.rgb, [24, 6, 12], 0.75)); }   /* 15.12. lf15 (aus): Serifenschrift mit Schein in der Notenfarbe statt dunkler Kontur */   /* Referenz-Bühne: großer weißer Buchstabe im Notenkopf, kein Plättchen (Referenz Thema 1 und 6) */
+          if (on21('nt21')) { var fsC = clamp(kw * 0.62, 8, 15), lwC = KTStage3D.labelWidth(li, fsC); KTStage3D.label(li, clamp(cxN, lwC / 2 + 2, W - lwC / 2 - 2), ybN - fsC * 0.16, fsC, [255, 255, 255], aN, mixc(col.rgb, [8, 5, 12], 0.88)); }   /* 21.12. nt21: gleich große Namen auf weißen und schwarzen Noten, dunkle Kontur, dürfen wie im Video über die schmale Note ragen */
+          else if (RSTON) { var fsR = NT15 ? Math.min(ww * NTV.fw, Math.max(fsN * RSTV.nf, ww * NTV.fm)) : Math.min(ww * 0.78, fsN * RSTV.nf), lwR = KTStage3D.labelWidth(li, fsR); if (NT15) { var vx0 = Math.max(0, xx + pad), vx1 = Math.min(W, xx + pad + ww); if (vx1 - vx0 < ww * 0.45) aN = 0; else cxN = clamp(cxN, Math.max(vx0, 0) + lwR / 2 + 3, Math.min(vx1, W) - lwR / 2 - 3); }   /* 15.12.: am Bildrand angeschnittene Noten zeigen ihren Buchstaben im sichtbaren Teil */ if (lwR > ww * 0.94) fsR *= ww * 0.94 / lwR;   /* 14.12. (Blindprüfer: „Gis“ ragt seitlich aus der schmalen Note): dreibuchstabige Namen passen jetzt in die Note */ if (S.set.lf15 === true && KTStage3D.labelS) { var fsS = fsR * 1.08, lwS = KTStage3D.labelWidthS(li, fsS); if (lwS > ww * 0.94) fsS *= ww * 0.94 / lwS; KTStage3D.labelS(li, cxN, ybN - fsS * 0.5, fsS, [255, 252, 244], aN, mixc(col.rgb, [40, 8, 4], 0.45)); } else KTStage3D.label(li, cxN, ybN - fsR * 0.2, fsR, [255, 255, 255], aN, mixc(col.rgb, [24, 6, 12], 0.75)); }   /* 15.12. lf15 (aus): Serifenschrift mit Schein in der Notenfarbe statt dunkler Kontur */   /* Referenz-Bühne: großer weißer Buchstabe im Notenkopf, kein Plättchen (Referenz Thema 1 und 6) */
           else if (NMV !== 'badge') { var fsT = Math.min(ww * 0.72, fsN * 1.3); KTStage3D.label(li, cxN, ybN - fsT * 0.25, fsT, [255, 255, 255], aN, mixc(col.rgb, [20, 8, 14], 0.8)); }
           else { KTStage3D.badge(cxN - wN / 2, ybN - hN, wN, hN, mixc(col.rgb, [255, 255, 255], 0.75), aN); var lcN = mixc(col.rgb, [48, 22, 34], 0.68); KTStage3D.label(li, cxN, cyN + fsN * 0.37, fsN, lcN, aN, lcN); }
         }
@@ -1811,7 +1813,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.ps = RST ? RSTV.ps : 0; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.kgl = kglOn(); P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
-    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
+    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.art21 = on21('art21'); P3.nt21 = on21('nt21'); if (P3.art21 !== ART21L || (P3.art21 && P3.scene !== ART21S)) { ART21L = P3.art21; ART21S = P3.scene; var swc = P3.art21 ? ({ glut: '7,3,3', mondnacht: '4,7,18', kristall: '13,8,26', teich: '9,12,18', klassik: '6,5,12' })[P3.scene] : '', ds = document.documentElement.style; document.documentElement.classList.toggle('kt-art21', P3.art21); ['--swT', '--swB'].forEach(function (k) { if (swc) ds.setProperty(k, swc); else ds.removeProperty(k); }); } P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -1845,7 +1847,7 @@ function frame(dt) {
   var hPS = RST ? PSX(W / 2 + 1, keyTop + keyH * 0.35) - W / 2 : 1;   /* Referenz-Bühne: Hände so breit und so weit außen wie die Tasten dort, wo die Finger liegen */
   var HSP = RST && S.set.hspr === true && window.KTRefH;   /* echte Hände (Bild-KI): ziehen die Perspektive selbst ein */
   if (RST && !HSP) { cx.save(); cx.translate(W / 2, 0); cx.scale(hPS, 1); cx.translate(-W / 2, 0); }
-  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) { drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU); toonFlush(dpr); }
   if (RST && !HSP) cx.restore();
   if (handsOn && S.set.hfx && window.KTHandFX) hfxDraw(active, CX, kw, dpr, W, H);   /* 14.12. Licht und Glut um die Hände (kthandfx.js, eigene Schicht über den Händen, Schalter aus bis Marvins Okay) */
   /* 13.12. Oktavzahlen auch durch die Hände lesbar (Blindprüfer: C4 und C5 unter den durchscheinenden Händen nur zu etwa 20 % zu sehen; im Piano-Tutorial deutlich):
@@ -2660,8 +2662,28 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
 /* 14.12. Echte Hände: fertige Bilder (Blender-Hand, mit lokaler Bild-KI zu echter Haut veredelt, ktrefh.js). Lage aus demselben Handplaner
    wie die gezeichnete Hand: die Mitte der Fingerspitzen von Zeige-, Mittel- und Ringfinger liegt dort, wo die Finger des Planers liegen;
    welche Finger gedrückt sind, wählt das Bild (32 Stellungen), Wechsel mit 70 ms Überblendung */
+/* 21.12. TOON21 (Marvin 21.12.: Stil B „noch viel besser“, Code-Posen „sieht absolut nicht gut aus“, „mehr cartoon artig/glatt“): Hand als Gelenkmodell mit Comic-Haut (kttoon.js).
+   Schalter S.set.toon21 (Standard aus), ?toon21=1 nur für diesen Aufruf. Beide Hände werden gesammelt und in toonFlush in einem Zug gezeichnet. */
+var TOONU = /[?&]toon21=1/.test(location.search), TOONQ = [], ART21L = false, ART21S = '';
+/* 21.12. „neue Messlatte“: neu21 schaltet Hand (toon21), Hochkant-Bühnenbilder (art21) und klare Notenbalken (nt21) zusammen; einzeln geht auch. Alles Standard aus, ?neu21=1 nur für diesen Aufruf */
+var NEU21U = /[?&]neu21=1/.test(location.search);
+function on21(k) { return S.set[k] === true || S.set.neu21 === true || NEU21U; }
+function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToon.Q.st >= 0; }
+function drawToonHand(h, hk, sd, col, kw, alpha) {
+  if (!KTToon.ready()) { KTToon.start(); return false; }
+  var tS = T(), dt = h.tnT == null ? 0 : clamp(nowS - h.tnT, 0, 0.1), rs = h.tn == null || Math.abs(tS - h.tnS) > 0.5; h.tnT = nowS; h.tnS = tS;
+  var tg = (h.tg || []).map(function (g) { return g ? { x: RSTG.X(g.x, hk), bl: isBlack[g.n.p], on: g.on, in: g.n.s - tS } : null; }); while (tg.length < 5) tg.push(null);
+  var R = KTToon.hand(h.tn || (h.tn = {}), { X: RSTG.X(h.X, hk), W: RSTG.W, kw: kw, kt: RSTG.kt, kh: RSTG.kh, sd: sd, dt: dt, reset: rs, tg: tg });
+  var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.10 : 0; R.rim = fx ? 0.85 : 0.4; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.10, -0.10, 0.34];
+  TOONQ.push(R); return true;
+}
+function toonFlush(dpr) {
+  if (!TOONQ.length) return; var q = TOONQ; TOONQ = []; KTToon.paint(cx, q, dpr);
+  var tS = T(); q.forEach(function (R) { (RSTG.tips || (RSTG.tips = {}))[R.hk] = R.tips.map(function (p) { return [p[0], p[1] - (HL.y || 0)]; }); (RSTG.tipsH || (RSTG.tipsH = {}))[R.hk] = [nowS, tS]; (RSTG.ext || (RSTG.ext = {}))[R.hk] = null; }); RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = tS;
+}
 function drawSpriteHand(h, hk, sd, col, kw, alpha) {
   if (!h.fg || !RSTG.kh || !RSTG.X) return false;
+  if (toonOn() && drawToonHand(h, hk, sd, col, kw, alpha)) return true;
   if ((S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
   if (S.set.hpart === 'D' && KTRefH.whole && drawWholeHand(h, hk, sd, col, kw, alpha)) return true;
   var mask = 0, sx = 0;
@@ -2957,6 +2979,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
     var Yd = h.Y - 0.9 * HAND.s * h.idle;
     /* ---- Finger: Richtung und sichtbare Länge federn zum Ziel ---- */
     if (!h.fg) h.fg = [0, 1, 2, 3, 4].map(function (i) { return { th: HAND.th0[i], ln: HAND.c0[i] * HAND.L[i], pr: 0 }; });
+    h.tg = tg;
     var tips = [], dbg = [];
     for (var i = 0; i < 5; i++) {
       var fg = h.fg[i], g = tg[i], thT = HAND.th0[i] + (h.idle * 0.04 * (i - 2)), lnT = HAND.c0[i] * HAND.L[i] * (1 - 0.05 * h.idle), prT = 0, r = 0;
@@ -4755,7 +4778,7 @@ $('fsbtn').onclick = function () {
 (function () {
   var tm = null;
   function re() { setTimeout(function () { renderTimelineLayer(); dirty(); }, 60); }
-  function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
+  function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}html.kt-art21 body.vpclean{background:rgb(var(--swT,9,6,20))!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
   function upd() {
     clearTimeout(tm);
     if (vpLv() >= 2) css();

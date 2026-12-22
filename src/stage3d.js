@@ -81,7 +81,7 @@ const FRAG_BG = `
 uniform vec2 uRes; uniform float uKeyTop, uKeyBot, uTime, uFx, uSw, uScene, uEnergy, uFloor, uRefl, uKw, uC4;
 uniform vec3 uBgTop, uBgBot, uUi, uSp, uBed0, uBed1, uL, uR;
 uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform vec2 uNb[16];
-uniform sampler2D uArt; uniform float uArtMix, uArtA, uLR, uKi, uV2; uniform vec3 uBgV, uMoon;
+uniform sampler2D uArt; uniform float uArtMix, uArtA, uLR, uKi, uV2; uniform vec3 uBgV, uMoon; uniform float uPort;
 varying vec2 vP; varying vec2 vS;
 ${NOISE}
 float ridge(float x, float s, float h){ return h * (0.55 * fbm(vec2(x * s, s)) + 0.45 * abs(sin(x * s * 1.7 + s))); }
@@ -136,6 +136,7 @@ vec3 blossom(vec2 p, vec3 c){
 /* 6.5.0 Runde 5 (Video-Messlatte): gemaltes Bühnenbild je Thema, füllt die Bühne wie "cover"; im Querformat ein Streifen um den Horizont */
 vec2 artUV(vec2 p){
   float sa = uRes.x / max(1.0, uKeyTop); vec2 uv;
+  if (uPort > 0.5) { float bw = min(1.0, sa / 0.72), bh = min(1.0, 0.72 / sa); return vec2(0.5 + (p.x / max(1.0, uRes.x) - 0.5) * bw, ((uScene < 1.5) ? mix(1.0, 0.8, smoothstep(0.8, 1.5, sa)) : 1.0) - (1.0 - p.y / max(1.0, uKeyTop)) * bh); }   /* 21.12. art21: Hochkant-Bild 1080 x 1500, füllt die Bühne, unten fest an der Linie, nie über den Rand hinaus gelesen */
   if (sa > uArtA) { float bh = uArtA / sa, cy = clamp(0.62, bh * 0.5, 1.0 - bh * 0.5); uv = vec2(p.x / max(1.0, uRes.x), cy - bh * 0.5 + p.y / max(1.0, uKeyTop) * bh); }
   else { float bw = sa / uArtA; uv = vec2(0.5 - bw * 0.5 + p.x / max(1.0, uRes.x) * bw, p.y / max(1.0, uKeyTop)); }
   if (uLR > 0.5 && uScene > 0.5 && uScene < 1.5 && sa < 1.7) { float ih = uRes.x / uArtA, y0 = uKeyTop - ih * 0.84; if (uV2 > 0.5) y0 += max(0.0, uKeyTop * 0.17 + ih * 0.07 * uMoon.z - (y0 + uMoon.y * ih)); uv = vec2(p.x / max(1.0, uRes.x), (p.y - y0) / ih); }   /* Paket B 17.12. (Blindmessung: Mond angeschnitten): Bild so weit tiefer, dass der Mond ganz im Bild steht */   /* 14.12. Mondnacht mit Tiefe (Masterprompt, Referenz Thema 7: Mond unter der Handwahl, Berge in der Mitte, See bis an die Linie): Bild auf volle Breite, so tief gesetzt, dass Mond, Bergketten und See zwischen Bedienleiste und Linie liegen */
@@ -146,7 +147,7 @@ vec2 artUV(vec2 p){
 /* Runde 42: Lage des gemalten Mondes im Bühnenbild Mondnacht (bg/mondnacht.webp 1000 x 900, Mitte 740/150, Radius 100 Bildpunkte), in Mondradien */
 vec2 moonQ(vec2 p){ return (artUV(p) - uMoon.xy) * vec2(10.0, 9.0) / uMoon.z; }   /* 15.12.: Lage und Größe des gemalten Mondes je Bild (uMoon), Standard 0,74 / 0,1667 / 1 */
 float moonR(vec2 p){ return length(moonQ(p)); }
-vec3 artC(vec2 p){ vec2 uv = artUV(p); if (uScene > 3.5) uv.y = min(uv.y, mix(1.0, 0.935, 1.0 - smoothstep(0.07, 0.11, uv.x)));   /* Runde 49 (Prüfer r55: rosa Splitter etwa 10 x 10 pt am linken Rand auf der Linie; Ursache: im Bühnenbild bg/kristall.webp steht unten links die angeschnittene Spitze eines Kristalls, Bildbereich x 0 bis 5,4 %, y ab 95,7 %, und die Bildunterkante liegt auf der Trefferlinie): in Kristall wird unten links die dunkle Zeile darüber gelesen, auch für Glanzsterne und Bodenspiegel */
+vec3 artC(vec2 p){ vec2 uv = artUV(p); if (uPort > 0.5) return texture2D(uArt, uv).rgb * (uScene < 1.5 ? 0.74 : uScene < 2.5 ? 0.8 : 0.82); if (uScene > 3.5) uv.y = min(uv.y, mix(1.0, 0.935, 1.0 - smoothstep(0.07, 0.11, uv.x)));   /* Runde 49 (Prüfer r55: rosa Splitter etwa 10 x 10 pt am linken Rand auf der Linie; Ursache: im Bühnenbild bg/kristall.webp steht unten links die angeschnittene Spitze eines Kristalls, Bildbereich x 0 bis 5,4 %, y ab 95,7 %, und die Bildunterkante liegt auf der Trefferlinie): in Kristall wird unten links die dunkle Zeile darüber gelesen, auch für Glanzsterne und Bodenspiegel */
   float bias = (uScene > 0.5 && uScene < 1.5) || (uScene > 2.5 && uScene < 3.5) ? 1.0 : 0.7;
   bias *= 1.0 - 0.6 * uKi;   /* 15.12. neue gemalte Bühnenbilder (bg/<thema>_ki.webp): schärfer zeigen, sonst verschwimmen Berge, Ast und Splitter */
   if (uLR > 0.5 && uScene > 0.5 && uScene < 1.5 && length((uv - uMoon.xy) * vec2(10.0, 9.0) / uMoon.z) < 1.25) bias = 0.0;   /* 14.12.: der Mond scharf (Blindprüfer: fleckig), der Rest des Bildes bleibt weich */
@@ -183,7 +184,7 @@ vec3 artLive(vec2 p, vec3 c){
     /* Runde 33 (Prüfer r39: Mond grauweiß #E1E7F6 und flach, Streuung L 24; Referenz Thema 7 bläulich #A5BEF8 mit klaren Kratern, Streuung 42): Mond bläulich, Krater kräftiger */
     /* Runde 42 (Prüfer r48, eigener Zoom gegen Referenz Thema 7: die aus dem Bild umgefärbte Scheibe wirkte fleckig wie ein Tarnmuster, blass, ohne Hof; Referenz blaues Glas mit feinen Kratern, hellem Rand und weichem Lichthof): eigene Mondscheibe genau über dem gemalten Mond */
     { float mrr = moonR(p);
-      if (mrr < 1.8) {
+      if (uPort < 0.5 && mrr < 1.8) {
         vec2 mq = moonQ(p); float sph = sqrt(max(0.0, 1.0 - min(1.0, mrr * mrr)));
         float ma = fbm(mq * 1.7 + 2.0), fc = fbm(mq * 6.5 + 9.0), fc2 = noise(mq * 15.0 + 3.0);
         vec2 cq = mq * 5.5, ci = floor(cq); float chh = hash(ci + 11.0); vec2 co = fract(cq) - 0.5 - (hash2(ci) - 0.5) * 0.45; float cd = length(co) / (0.6 + 0.5 * hash(ci + 3.0));
@@ -234,8 +235,9 @@ vec3 scene(vec2 p){
   vec3 c = mix(uBgTop, uBgBot, v);
   float t = uTime;
   float artK = (uScene > 1.5 && uScene < 2.5) ? 0.85 * (1.0 - 0.78 * smoothstep(0.5, 0.92, v)) * mix(0.7, 1.0, smoothstep(0.22, 0.45, v)) : 1.0;   /* Runde 42 (Prüfer r48: Glut oberes Drittel L 15,4, Referenz Thema 3 10,8): oben ein knappes Drittel dunkler */   /* Runde 20 (Prüfer r26 und eigene Messung: 10 bis 50 pt über der Linie R 85 bis 120, Referenz Thema 3 R 67 bei 8 pt, 41 bei 20 pt, 37 bei 27 pt): Bild an der Linie noch dunkler */   /* Runde 12 (Referenz Thema 3 und Collage: zwischen den Noten fast dunkel bis an die Linie, R 35 bis 43; das Bild hatte dort R 162) */   /* Runde 10: Abdunklung von Mondnacht und Teich wieder raus (Prüfer r15: Mond und Seerosen zu blass) */   /* Runde 8 (Prüfer r12): Glut-Bergkamm oben nicht heller als das Licht über der Linie */
+  if (uPort > 0.5) artK = 1.0; else
   if (uKi > 0.5 && uScene > 1.5 && uScene < 2.5) artK *= 1.7;   /* 15.12. neues Glut-Bild ist sehr dunkel gemalt: der Rauch soll sichtbar bleiben */
-  if (uV2 > 0.5 && uScene > 1.5 && uScene < 2.5) artK *= mix(1.0, 2.2, smoothstep(0.5, 0.92, v));   /* Paket B 17.12. (Blindmessung PR 62: Glut leer, nur dunkler Rauch): untere Bühne nicht mehr fast schwarz */
+  if (uPort < 0.5 && uV2 > 0.5 && uScene > 1.5 && uScene < 2.5) artK *= mix(1.0, 2.2, smoothstep(0.5, 0.92, v));   /* Paket B 17.12. (Blindmessung PR 62: Glut leer, nur dunkler Rauch): untere Bühne nicht mehr fast schwarz */
   if (uArtMix > 0.995) {
     c = artLive(p, artC(p) * artK);
     if (uV2 > 0.5 && uScene > 1.5 && uScene < 2.5) { c += vec3(0.62, 0.13, 0.04) * pow(smoothstep(0.5, 1.0, v), 1.6) * 0.32 * (0.85 + 0.15 * sin(t * 0.8 + x * 7.0));   /* Bodenlicht: rote Glut steigt von der Linie auf wie in Referenz Thema 3 */
@@ -357,7 +359,7 @@ vec3 scene(vec2 p){
   }
   if (uArtMix > 0.005 && uArtMix <= 0.995) c = mix(c, artLive(p, artC(p) * artK), uArtMix);   /* Bild blendet weich ein */
   /* Runde 15 (Prüfer r20: Mond flach, Helligkeit 170 bis 196; Referenz Thema 6: hell mit Lichthof): die Mondscheibe des Bildes wird nicht mit abgedunkelt */
-  float moonK = (uScene > 0.5 && uScene < 1.5) ? max(smoothstep(1.0, 0.97, moonR(p)), 0.6 * smoothstep(1.5, 1.0, moonR(p))) * uArtMix : 0.0;   /* Runde 42: Scheibe und Hof nach der Lage, nicht nach der Helligkeit, sonst dunkelten die blauen Meere fleckig ab */ vec3 moonC = c;
+  float moonK = (uPort < 0.5 && uScene > 0.5 && uScene < 1.5) ? max(smoothstep(1.0, 0.97, moonR(p)), 0.6 * smoothstep(1.5, 1.0, moonR(p))) * uArtMix : 0.0;   /* Runde 42: Scheibe und Hof nach der Lage, nicht nach der Helligkeit, sonst dunkelten die blauen Meere fleckig ab */ vec3 moonC = c;
   /* Licht über der Trefferlinie: lebt mit der Musik (laut heller, Pausen ruhiger) */
   { bool gl = uScene > 1.5 && uScene < 2.5; c += uUi * (0.06 + 0.10 * uEnergy) * (gl ? 0.8 : 1.0) * exp(-(1.0 - v) * (gl ? 40.0 : 9.0)); }   /* Runde 22 (Prüfer r28: 8 pt über der Linie R 53, Referenz 67 bis 85; 20 pt im Ziel): Saum direkt an der Linie heller, oben gleich */   /* Runde 20: in Glut nur noch ein schmaler Saum (vorher etwa 50 pt hoch, brauner Dunst über die ganze Breite) */
   /* die Szene bleibt dunkel (höchstens 40 %), nur der Mond darf heller sein */
@@ -373,7 +375,7 @@ vec3 scene(vec2 p){
     c = mix(c, min(a0 * vec3(1.0, 0.72, 0.84) * (0.86 + 0.12 * pul), vec3(0.94)), lk * 0.85 * uArtMix);   /* Runde 22 (Prüfer r28: Seerosen jetzt flache Bonbon-Silhouetten #F19FE3 ohne Blattzeichnung, Referenz #99679A schattiert): Farbe aus dem Bild selbst, nur rosa getönt, die Blätter bleiben gezeichnet */
     c += vec3(0.5, 0.15, 0.36) * lb * lb * 0.3 * uArtMix * pul; }
   /* Runde 23 (Prüfer r29, Referenz Thema 7: Mondnacht zu karg, im Bild glitzert der See unter dem Mond, Dunst liegt über dem Wasser; Teich ohne Glanzlichter, Wasser und Blätter matt): Mondbahn und Dunst, im Teich Glitzern und stille Ringe abseits der Linie */
-  if (uFx > 0.5 && uArtMix > 0.005 && uScene > 0.5 && uScene < 1.5) { vec2 uv = artUV(p); float lk = smoothstep(0.64, 0.7, uv.y) * (1.0 - smoothstep(0.92, 0.99, uv.y)), hw = 0.035 + 0.06 * clamp((uv.y - 0.66) / 0.3, 0.0, 1.0), cx = exp(-pow((uv.x - uMoon.x - 0.005) / hw, 2.0));
+  if (uPort < 0.5 && uFx > 0.5 && uArtMix > 0.005 && uScene > 0.5 && uScene < 1.5) { vec2 uv = artUV(p); float lk = smoothstep(0.64, 0.7, uv.y) * (1.0 - smoothstep(0.92, 0.99, uv.y)), hw = 0.035 + 0.06 * clamp((uv.y - 0.66) / 0.3, 0.0, 1.0), cx = exp(-pow((uv.x - uMoon.x - 0.005) / hw, 2.0));
     vec2 gp = vec2(uv.x * 150.0, uv.y * 110.0), gi = floor(gp), gf = fract(gp) - 0.5; float gh = hash(gi + 17.0); float gl = smoothstep(0.34, 0.05, length((gf - (vec2(hash(gi + 3.0), hash(gi + 9.0)) - 0.5) * 0.4) * vec2(1.0, 1.5))) * step(0.9, gh) * pow(max(0.0, sin(t * (1.0 + gh * 2.2) + gh * 70.0)), 2.0) * 1.6;   /* Runde 53 (Prüfer 53: „die App zerfasert in Kleinteile“): halb so viele Funkel in der Mondbahn, die Säule bleibt */   /* Runde 30 (Prüfer r35: Mondbahn aus waagerechten Strichreihen, wirkt gerastert; Referenz Thema 7: senkrechte schimmernde Lichtsäule mit feinen Funkeln): kleine runde Funkel statt Striche, dazu eine weiche senkrechte Säule mit Schlieren */   /* Runde 26 (Prüfer r32: Mondbahn aus harten waagerechten Strichen wirkt unruhig): kürzere, weichere Glanzpunkte, ruhiger */
     c += vec3(0.78, 0.84, 1.0) * lk * uArtMix * (0.5 * gl * cx + 0.12 * cx * (0.7 + 0.3 * noise(vec2(uv.x * 34.0, uv.y * 6.0 - t * 0.2))));
     float hz = smoothstep(0.58, 0.66, uv.y) * (1.0 - smoothstep(0.7, 0.8, uv.y)) * smoothstep(0.45, 0.7, fbm(vec2(uv.x * 4.0 - t * 0.025, uv.y * 14.0)));
@@ -417,7 +419,7 @@ vec3 scene(vec2 p){
     c += rs * rk * smoothstep(0.04, 0.22, v) * (1.0 - smoothstep(0.88, 1.0, v));
   }
   /* Runde 50 (Prüfer r55 und Runde 49: Mondnacht 120 bis 40 pt über der Linie satt-hell etwa 9 bis 18 % gegen Referenz Thema 7 30 %; in Thema 6 und 7 steigen über den Notengruppen weiche, gebogene Lichtschwaden in Notenfarbe auf, außen ins Violett): je klingender Taste Schwaden, die neben der Note ansetzen, nach außen schwingen und oben verwehen; an den Außenseiten einer Notengruppe zwei Stränge, zur Nachbarnote hin nur ein leiser; im Bühnenbild hinter den Noten, erst ab etwa 12 pt über der Linie, damit Anschlagstern und wartende Noten unberührt bleiben */
-  if (uSw > 0.5 && uScene > 0.5 && uScene < 1.5) { float hh = uKeyTop - p.y;   /* Runde 50: Schwaden nur auf höchster Effektstufe (sinkt von selbst, wenn das Handy unter 50 Bildern pro Sekunde bleibt) */
+  if (uPort < 0.5 && uSw > 0.5 && uScene > 0.5 && uScene < 1.5) { float hh = uKeyTop - p.y;   /* Runde 50: Schwaden nur auf höchster Effektstufe (sinkt von selbst, wenn das Handy unter 50 Bildern pro Sekunde bleibt) */
     if (hh > 8.0 && hh < 175.0) { float W = 0.0, Hz = 0.0; vec3 C = vec3(0.0);
       for (int j = 0; j < 16; j++) { if (j >= uActN) break;
         if (abs(p.x - uAct[j].x) > 40.0 + hh * 0.8) continue;   /* Runde 50: weit entfernte Noten überspringen, spart Rechenzeit */
@@ -472,7 +474,7 @@ vec3 scene(vec2 p){
       if (uSw > 0.5) { float hz = fbm(vec2(p.x * 0.011 - t * 0.035, hh * 0.03 + t * 0.012)), e2 = smoothstep(2.0, 14.0, hh) * (1.0 - smoothstep(zt * 0.35, zt * 0.9, hh));
         vec3 hzc = glB ? vec3(0.62, 0.2, 0.08) : mix(hand, uSp, 0.3) * 0.55;
         c += hzc * smoothstep(0.38, 0.78, hz) * e2 * 0.09 * (0.5 + 0.7 * act) * (thB ? 0.8 : gB); } } }   /* Teich: der Dunst hob den Median im unteren Drittel über die Referenz (39 gegen Thema 4 34), dort tragen die Lichtflecken die Tiefe */
-  if (uLR > 0.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) {   /* 14.12. Mondnacht mit Tiefe (Referenz Thema 7): Dunst über den fernen Bergen, mondhelle Uferlinie, das Licht klingender Noten spiegelt sich im See; dafür sind die blauen Bänder über der Linie gut halb so stark (oben), damit der See sichtbar bleibt */
+  if (uPort < 0.5 && uLR > 0.5 && uScene > 0.5 && uScene < 1.5 && uArtMix > 0.005) {   /* 14.12. Mondnacht mit Tiefe (Referenz Thema 7): Dunst über den fernen Bergen, mondhelle Uferlinie, das Licht klingender Noten spiegelt sich im See; dafür sind die blauen Bänder über der Linie gut halb so stark (oben), damit der See sichtbar bleibt */
     vec2 uvL = artUV(p); float dh = uvL.y - 0.675;
     float mtn = smoothstep(0.36, 0.5, uvL.y) * (1.0 - smoothstep(0.62, 0.69, uvL.y));
     c = mix(c, vec3(0.17, 0.21, 0.44), mtn * 0.2 * uArtMix);
@@ -594,7 +596,7 @@ void main(){
       }
       if (uScene > 1.5 && uScene < 2.5) {
         vec2 ce = floor(vec2(p.x / 7.0, p.y / 5.0)); float hh = hash(ce);
-        if (hh > 0.93) { vec2 q = p - (ce + vec2(0.5)) * vec2(7.0, 5.0); float fl = 0.5 + 0.5 * sin(uTime * (2.0 + hh * 6.0) + hh * 40.0); c += vec3(1.0, 0.45, 0.12) * exp(-dot(q, q) * 0.9) * (0.35 + 0.65 * fl) * 0.9 * smoothstep(3.0, 8.0, d); }
+        if (uPort < 0.5 && hh > 0.93) { vec2 q = p - (ce + vec2(0.5)) * vec2(7.0, 5.0); float fl = 0.5 + 0.5 * sin(uTime * (2.0 + hh * 6.0) + hh * 40.0); c += vec3(1.0, 0.45, 0.12) * exp(-dot(q, q) * 0.9) * (0.35 + 0.65 * fl) * 0.9 * smoothstep(3.0, 8.0, d); }
       }
       /* Runde 50 (Prüfer r56: Muster im Spiegelboden künstlich, die Mondnacht-Querstriche wirken wie eine Bildstörung, Kristall-Sternpunkte überall; Vorschlag Glitzer nur unter klingenden Tasten): die über den ganzen Boden gestreuten Funkelsterne und Glitzerstriche sind entfernt, das Glitzern sitzt jetzt in den Lichtstreifen unter den klingenden Tasten (weiter unten) */
       /* Runde 48 (Prüfer r54: Spiegelboden wie ein Lattenzaun, Spaltenstreuung Kristall 23,0 gegen Referenz Thema 5 14,9, Mondnacht 18,1 gegen Thema 7 12,1, Glut 11,4 gegen Thema 3 6,1; die Mediane passen, die hellen Stellen der Referenz liegen verstreut): Tastenstreifen breiter und weicher bei gleichem Mittel, dafür verstreute funkelnde Glanzpunkte im Kristall- und Mondnacht-Boden */   /* Runde 49 (eigene Messung: Boden-P99 nach Runde 48 Kristall 104 gegen Referenz Thema 5 158, Mondnacht 77 gegen Thema 7 102; runde Punkte wirkten wie Tupfen): Glanzpunkte heller, in Kristall als kleine Vierstrahl-Funken, in Mondnacht als kurze waagerechte Glitzerstriche wie Mondlicht auf Wasser */
@@ -685,7 +687,7 @@ const FRAG_GRID = `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.965
 /* ---------- Noten wie Glas: Lichtkern, farbiges Glas, Kante, bewegte Innenstruktur je Thema, Schein ---------- */
 const VERT_NOTE = addv(VERT_RECT, 'attribute vec3 aCol; attribute vec4 aInfo; varying vec3 vCol; varying vec4 vInfo;', 'vCol = aCol; vInfo = aInfo;');
 const FRAG_NOTE = `
-uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft, uNG, uLR, uNT, uNS, uLS, uSB, uFS, uV2, uKG; uniform sampler2D uNSt;
+uniform float uTime, uFx, uBloom, uStyle, uFogY, uSoft, uNG, uLR, uNT, uNS, uLS, uSB, uFS, uV2, uKG, uCl; uniform sampler2D uNSt;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying vec4 vInfo;   /* vInfo: schwarz, klingt, nah, Länge in s */
 ${NOISE}
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -721,6 +723,10 @@ void main(){
   float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, near = vInfo.z;
   vec3 col = vCol;
 #ifdef GLOW
+  if (uCl > 0.5) {   /* 21.12. nt21: ruhiger, schmaler Schein */
+    if (d <= 0.0 || uBloom > 0.5) discard;
+    float ac = (0.16 + 0.1 * near + 0.3 * on) * exp(-d / 3.2) * uFx * smoothstep(${GLOW}.0, ${GLOW}.0 * 0.5, d);
+    gl_FragColor = vec4(col * ac, 0.0); return; }
   if (d <= 0.0) discard;
   /* kräftiger Schein um jede Note, nah an der Linie und beim Klingen stärker */
   /* Runde 6: der Schein ist erst jetzt wirklich sichtbar (vorher unsichtbar gemischt), darum knapp und scharf wie eine Neonkante im Video */
@@ -743,6 +749,14 @@ void main(){
 #else
   if (d > 0.0) discard;
 #endif
+  if (uCl > 0.5) {   /* 21.12. nt21 (Video Perfect Pair): flacher, satter Balken mit klarer Kante; schwarze Tasten dunkler, klingende Noten heller */
+    float dc = sdRound(c, hs, min(4.0, vS.x * 0.24)), aa = smoothstep(0.0, -1.0, dc); if (aa <= 0.0) discard;
+    float lu = dot(col, vec3(0.3, 0.59, 0.11)); vec3 b = clamp(mix(vec3(lu), col, 1.12), 0.0, 1.0) * (blk > 0.5 ? 0.66 : 0.9);
+    b *= 1.06 - 0.12 * smoothstep(-hs.x, hs.x, c.x);                    /* ganz leichte Wölbung */
+    b = mix(b, mix(col, vec3(1.0), 0.55), 0.55 * on);
+    b = mix(b, mix(col, vec3(1.0), 0.42), 0.75 * smoothstep(-2.4, -1.2, dc));   /* helle Innenkante */
+    if (uBloom > 0.5) b *= 0.35 * on;
+    gl_FragColor = vec4(b * aa, uBloom > 0.5 ? 1.0 : aa); return; }
   float u = vP.x / max(1.0, vS.x), nx = (u - 0.5) * 2.0;
   float yb = vS.y - vP.y;                         /* Abstand zur Unterkante */
   float cyl = sqrt(max(0.0, 1.0 - nx * nx));
@@ -962,7 +976,7 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`;
 const FRAG_NREFL = `
-uniform float uKB, uTime, uOn, uFade, uWob;
+uniform float uKB, uTime, uOn, uFade, uWob, uCl;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying float vOn;
 ${NOISE}
 void main(){
@@ -982,7 +996,8 @@ void main(){
   float a = (m * (0.25 + 0.25 * core) + 0.9 * thin) * fade * streak * (0.6 + 0.6 * vOn) * 1.4;
   a *= mix(0.5, 1.0, vOn) * smoothstep(-2.0, min(vS.y, 14.0), vP.y);   /* Runde 37 (Prüfer r43: Video spiegelt die Noten, App nur Tastenflecken): auch fallende Noten spiegeln deutlicher */
     /* Runde 35 (Prüfer r41: Spiegelreflexe wie eckige Klötzchen mit harter Oberkante, auch unter nicht klingenden Tasten; Referenz Thema 3 schmale, auslaufende Streifen): nur klingende Töne spiegeln kräftig, oben weich eingeblendet */   /* Runde 17 (Prüfer r23: Spiegelzone ohne erkennbare Noten, Video etwa 25 bis 35 % Deckkraft): kräftiger und schärfer */
-  gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.08 + 0.35 * vOn * thin) * a, 0.0);
+  if (uCl > 0.5) a = m * (0.2 + 0.2 * vOn) * exp(-t * 0.8) * smoothstep(0.0, 5.0, d) * smoothstep(0.0, min(vS.y * 0.6, 26.0), vS.y - vP.y);   /* nt21: matte, weiche Spiegelung der Balken wie im Video, kein Laserstrich */
+  gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.08 + 0.35 * vOn * thin * (1.0 - uCl)) * a, 0.0);
 }`;
 
 /* ---------- Notennamen mit dunkler Kontur aus dem Schrift-Sammelbild ---------- */
@@ -1623,7 +1638,7 @@ function init(canvas) {
 
   const act = { uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 } };
   const v3 = () => ({ value: [0, 0, 0] });
-  const ub = Object.assign({ uV2: { value: 0 }, uNb: { value: new Float32Array(32) }, uSw: { value: 0 }, uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uLR: { value: 0 }, uKi: { value: 0 }, uBgV: { value: new Vector3() }, uMoon: { value: new Vector3(0.74, 0.1667, 1) }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
+  const ub = Object.assign({ uPort: { value: 0 }, uV2: { value: 0 }, uNb: { value: new Float32Array(32) }, uSw: { value: 0 }, uKw: { value: 0 }, uC4: { value: 0 }, uArt: { value: null }, uArtMix: { value: 0 }, uArtA: { value: 1000 / 900 }, uLR: { value: 0 }, uKi: { value: 0 }, uBgV: { value: new Vector3() }, uMoon: { value: new Vector3(0.74, 0.1667, 1) }, uPad: { value: 0 }, uRes: { value: new Vector2() }, uKeyTop: { value: 0 }, uKeyBot: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uScene: { value: 0 }, uEnergy: { value: 0.5 }, uFloor: { value: 0 }, uRefl: { value: 1 },
     uBgTop: v3(), uBgBot: v3(), uUi: v3(), uSp: v3(), uBed0: v3(), uBed1: v3(), uL: v3(), uR: v3() }, act);
   layer('bg', 1, [['aRect', 4]], VERT_RECT, FRAG_BG, ub, 0);
   M.bg.mesh.material.transparent = false;
@@ -1631,7 +1646,7 @@ function init(canvas) {
   layer('stars', 1, [['aRect', 4]], VERT_RECT, FRAG_STARS, { uPad: { value: 0 }, uTime: { value: 0 }, uK: { value: 0 }, uMote: { value: 0 }, uNeb: { value: 0 }, uKT: { value: 1 }, uW: { value: 1 }, uTint: v3(), uL: v3(), uR: v3() }, 0.2, null, { blending: AdditiveBlending });   /* 13.12. Sternenhimmel */
   layer('grid', CAP.grid, [['aRect', 4], ['aA', 1]], VERT_GRID, FRAG_GRID, { uPad: { value: 0 } }, 1);
   layer('veil', CAP.veil, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_VEIL, FRAG_VEIL, { uPad: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 } }, 1.2, null, { blending: AdditiveBlending });
-  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uV2: { value: 0 }, uKG: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 }, uNG: { value: 0 }, uLR: { value: 0 }, uNT: { value: 0 }, uLS: { value: 0 }, uSB: { value: 0 }, uFS: { value: 0 }, uNS: { value: 0 }, uNSt: { value: null } }, 2);
+  layer('note', CAP.note, [['aRect', 4], ['aCol', 3], ['aInfo', 4]], VERT_NOTE, FRAG_NOTE, { uPad: { value: GLOW }, uV2: { value: 0 }, uKG: { value: 0 }, uCl: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uBloom: { value: 0 }, uStyle: { value: 0 }, uFogY: { value: 0 }, uSoft: { value: 1 }, uNG: { value: 0 }, uLR: { value: 0 }, uNT: { value: 0 }, uLS: { value: 0 }, uSB: { value: 0 }, uFS: { value: 0 }, uNS: { value: 0 }, uNSt: { value: null } }, 2);
   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenkörper verwirft alles außerhalb der Note (d > 0), rechnete aber auf einem Rechteck mit 30 px Rand für den Schein;
      bei einer 13,5 x 60 pt großen Note gut elfmal so viele Bildpunkte wie nötig, im Bild und im Leuchten-Durchgang. Er bekommt darum 1 px Rand, der Schein behält seine 30 px.
      Alle übrigen Werte teilen sich beide Programme weiter (gleiche Objekte), nur uPad ist getrennt */
@@ -1639,7 +1654,7 @@ function init(canvas) {
   const gm = new ShaderMaterial({ vertexShader: VERT_NOTE, fragmentShader: FRAG_NOTE, uniforms: M.note.u, defines: { GLOW: 1 }, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   gm.premultipliedAlpha = true;   /* Runde 6: ohne das wurde der Schein mit Deckkraft 0 addiert und war unsichtbar */
   const glowMesh = new Mesh(M.note.g, gm); glowMesh.frustumCulled = false; glowMesh.renderOrder = 1.5; scene.add(glowMesh); M.noteGlow = { mesh: glowMesh };
-  const ur = { uKT: { value: 0 }, uKB: { value: 0 }, uSq: { value: 0.6 }, uPadR: { value: 10 }, uTime: { value: 0 }, uOn: { value: 0 }, uFade: { value: 50 }, uWob: { value: 1 } };
+  const ur = { uKT: { value: 0 }, uKB: { value: 0 }, uSq: { value: 0.6 }, uPadR: { value: 10 }, uTime: { value: 0 }, uOn: { value: 0 }, uFade: { value: 50 }, uCl: { value: 0 }, uWob: { value: 1 } };
   const rm = new ShaderMaterial({ vertexShader: VERT_NREFL, fragmentShader: FRAG_NREFL, uniforms: ur, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   rm.premultipliedAlpha = true;
   const reflMesh = new Mesh(M.note.g, rm); reflMesh.frustumCulled = false; reflMesh.renderOrder = 0.5; scene.add(reflMesh); M.nrefl = { mesh: reflMesh, u: ur };
@@ -1909,7 +1924,7 @@ function artFor(key, dt, u, on) {
   }
   if (want !== ART.key) { if (ART.mix > 0.02) { ART.mix = Math.max(0, ART.mix - (dt || 0.016) * 4); u.uArtMix.value = ART.mix; return; } ART.key = want; ART.mix = 0; }
   const tex = want && ART.tex[want];
-  if (tex) { u.uArt.value = tex; ART.mix = Math.min(1, ART.mix + Math.max(dt || 0, 0.016) * 3); } else ART.mix = 0;
+  if (tex) { u.uArt.value = tex; ART.mix = want.slice(-2) === '_h' ? 1 : Math.min(1, ART.mix + Math.max(dt || 0, 0.016) * 3); } else ART.mix = 0;
   u.uArtMix.value = tex ? ART.mix : 0;
 }
 /* Paket B 12.12.: Grafikprobe für den Leistungstest auf dem Handy. Einzelne Teile der Bühne lassen sich für ein paar Sekunden abschalten
@@ -1963,9 +1978,10 @@ function end(P) {
   FL.part = P.part !== false; FL.veil = P.veil !== false; FL.refl = P.refl !== false; FL.bgm = P.bgm !== false && !P.rm; FL.bloom = P.bloom !== false; FL.rm = !!P.rm;
   u.uKw.value = P.c4 != null ? P.kw : 0; u.uC4.value = P.c4 || 0;
   u.uRes.value.set(W, H); u.uKeyTop.value = P.keyTop; u.uKeyBot.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot;   /* Runde 36: Boden beginnt unter der Tastenstirn */ u.uTime.value = lv >= 2 && FL.bgm ? P.time : 0; u.uFx.value = lv >= 2 ? 1 : 0; u.uSw.value = lv >= 3 ? 1 : 0; u.uRefl.value = lv >= 3 && FL.refl ? 1 : 0; u.uFloor.value = P.tilt ? 1 : 0;
-  u.uV2.value = P.kv2 === false ? 0 : 1; u.uScene.value = SCENES[P.scene] || 0; u.uLR.value = LR.on ? 1 : 0; u.uBgV.value.set(+P.bgvG || 0, +P.bgvM || 0, +P.bgvK || 0); u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
+  u.uV2.value = P.kv2 === false ? 0 : 1; u.uScene.value = SCENES[P.scene] || 0; u.uLR.value = LR.on ? 1 : 0;  u.uEnergy.value = P.energy == null ? 0.5 : P.energy;
   const kiA = P.bgArt === true && (P.scene === 'glut' || P.scene === 'mondnacht');   /* 15.12. Probe neue gemalte Bühnenbilder (Bild-KI auf Marvins PC aus den eigenen Bühnenbildern; Einstellung bgArt, Standard aus). Blind gegen Referenz: Mondnacht 56 zu 72 (mit Uferinseln bgvM 2: 76), Glut mit Rauch bgvG 2: 58 zu 68. Kristall: neues Bild nicht besser, deshalb keins */
-  artFor(kiA ? P.scene + '_ki' : P.scene, dt, u, P.art !== false); u.uKi.value = kiA ? 1 : 0; if (kiA && P.scene === 'mondnacht') u.uMoon.value.set(KI_MOON[0], KI_MOON[1], KI_MOON[2]); else u.uMoon.value.set(0.74, 0.1667, 1);
+  const port = P.art21 === true && H > W * 0.9 && (P.scene === 'glut' || P.scene === 'mondnacht' || P.scene === 'kristall'); if (port !== ART.port) { ART.port = port; ART.key = ''; ART.mix = 0; }   /* 21.12. eigene Hochkant-Bilder (bg/<thema>_h.webp) statt des gestreckten Querbilds */
+  u.uPort.value = port ? 1 : 0; port ? u.uBgV.value.set(0, 0, 0) : u.uBgV.value.set(+P.bgvG || 0, +P.bgvM || 0, +P.bgvK || 0); artFor(port ? P.scene + '_h' : kiA ? P.scene + '_ki' : P.scene, dt, u, P.art !== false); u.uKi.value = kiA || port ? 1 : 0; if (kiA && P.scene === 'mondnacht') u.uMoon.value.set(KI_MOON[0], KI_MOON[1], KI_MOON[2]); else u.uMoon.value.set(0.74, 0.1667, 1);
   c3(u.uBgTop.value, P.bgTop); c3(u.uBgBot.value, P.bgBot); c3(u.uUi.value, P.ui); c3(u.uSp.value, P.sp || P.ui); c3(u.uBed0.value, P.bed0); c3(u.uBed1.value, P.bed1);
   c3(u.uL.value, P.L || P.ui); c3(u.uR.value, P.R || P.ui);
   upd(M.grid, N.grid, ['aRect', 'aA']);
@@ -1975,9 +1991,9 @@ function end(P) {
     su.uTint.value[0] = SK[3][0]; su.uTint.value[1] = SK[3][1]; su.uTint.value[2] = SK[3][2]; c3(su.uL.value, P.L || P.ui); c3(su.uR.value, P.R || P.ui);
     M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
     setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
-  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uV2.value = P.kv2 === false ? 0 : 1; nu.uKG.value = P.kgl === true ? 1 : 0; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
-  upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
+  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uCl.value = P.nt21 === true ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
+  const CL = P.nt21 === true; M.keyW.u.uLum.value = FXV.key * (CL ? 0.7 : 1); const nu = M.note.u; nu.uCl.value = CL ? 1 : 0; nu.uSoft.value = FXV.soft; nu.uV2.value = P.kv2 === false ? 0 : 1; nu.uKG.value = P.kgl === true ? 1 : 0; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
+  upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 && !CL ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']); upd(M.labelS, N.labelS, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
   M.veil.u.uTime.value = P.time; M.veil.u.uGain.value = curStyle > 0.5 && curStyle < 1.5 ? 1.05 :   /* Runde 53 (Prüfer r59: weniger Schleier, wo er nur Matsch macht; Mondnacht-Fugen lachsfarben): Mondnacht-Schleier 1,8 auf 1,05 */ (curStyle > 3.5 ? 0.22 : curStyle > 2.5 ? 0.4 : 1.0);   /* Runde 35 (Prüfer r41: die Zungen über gehaltenen Kristall-Noten kommen aus den Schleiern, 0,7 war noch zu sichtbar): in Kristall fast aus, dafür Sternkreuz im Lichtstern */   /* Runde 34 (Prüfer r40: in Kristall stehen über dem Anschlag orange Flammenzungen 38 bis 46 pt hoch, Referenz Thema 5 zeigt Lichtstern mit feinen Strahlen): Schleier in Kristall leise, Mondnacht behält sie (Referenz Thema 7) */   /* Runde 30 (Prüfer r36: in Mondnacht und Kristall nach Anschlägen keine Energieschleier zu sehen, Spezifikation 7.5): auf den dunklen blauen Bühnen kräftiger */ /* Runde 53 (Prüfer 53, Referenz Thema 4: am Teich-Anschlag Ringe und Glanz, keine Schleierzungen): Teich-Schleier auf 0,4 */ upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
@@ -2019,6 +2035,7 @@ function end(P) {
       nb++;
     }
     M.beam.u.uTime.value = P.time; M.flare.u.uTime.value = P.time;
+    if (CL) for (let j = 0; j < nb; j++) { B.aCol.array[j * 4 + 3] *= 0.45; F.aCol.array[j * 4 + 3] *= 0.35; }
     upd(M.beam, nb, ['aRect', 'aCol']); upd(M.flare, nb, ['aRect', 'aCol']);
     { let ns = 0; const HS = M.hstar.A, WA = M.wet.A, kb = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot, fh = Math.max(0, H - kb), nW = VX.wet && P.tilt && fh > 4 ? nb : 0;   /* 13.12. Folgepaket: Lichtstern beim frischen Anschlag, nasse Lichtbahn im Boden */
       for (let j = 0; j < nb && VX.star && !LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3]; if (age > 0.32) continue; const k = ns * 4, f = Math.exp(-age / 0.1), R = Math.max(30, Math.min(44, P.kw * 1.8)) * (0.7 + 0.3 * f);   /* Radius 30 bis 44 pt, die Strahlen laufen spitz aus, sichtbar etwa 50 bis 80 px */
@@ -2026,22 +2043,22 @@ function end(P) {
         HS.aCol.array[k] = rgb[0] / 255; HS.aCol.array[k + 1] = rgb[1] / 255; HS.aCol.array[k + 2] = rgb[2] / 255; HS.aCol.array[k + 3] = f * (lv >= 3 ? 1 : 0.75) * (P.scene === 'teich' ? 0.6 : 1); ns++; }
       upd(M.hstar, ns, ['aRect', 'aCol']);
       { const CS = M.cstar.A; let nc = 0;   /* 14.12. Kontaktstern je klingendem Ton, genau auf der Linienmitte */
-        for (let j = 0; j < nb && LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nc * 4, fr = Math.exp(-age / 0.14), Rs = P.ls15 === true ? 96 : P.hf15 === true ? 60 : 34, cy = P.keyTop - P.fz * 0.5;
+        for (let j = 0; j < nb && LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nc * 4, fr = Math.exp(-age / 0.14), Rs = CL ? 34 : P.ls15 === true ? 96 : P.hf15 === true ? 60 : 34, cy = P.keyTop - P.fz * 0.5;
           CS.aRect.array[k] = a[0] - Rs; CS.aRect.array[k + 1] = cy - Rs; CS.aRect.array[k + 2] = Rs * 2; CS.aRect.array[k + 3] = Rs * 2;
-          CS.aCol.array[k] = rgb[0] / 255; CS.aCol.array[k + 1] = rgb[1] / 255; CS.aCol.array[k + 2] = rgb[2] / 255; CS.aCol.array[k + 3] = (0.5 + 0.5 * fr) * (lv >= 2 ? 1 : 0.8);
+          CS.aCol.array[k] = rgb[0] / 255; CS.aCol.array[k + 1] = rgb[1] / 255; CS.aCol.array[k + 2] = rgb[2] / 255; CS.aCol.array[k + 3] = (0.5 + 0.5 * fr) * (lv >= 2 ? 1 : 0.8) * (CL ? 0.55 : 1);
           CS.aInfo.array[k] = fr; CS.aInfo.array[k + 1] = ((a[0] * 0.173) % 1 + 1) % 1; CS.aInfo.array[k + 2] = 0; CS.aInfo.array[k + 3] = 0; nc++; }
-        M.cstar.u.uTime.value = P.time; M.cstar.u.uV2.value = P.kv2 === false ? 0 : 1; M.cstar.u.uHF.value = P.hf15 === true ? 1 : 0; M.cstar.u.uSB.value = P.ls15 === true ? 1 : 0; M.cstar.u.uRay.value = P.scene === 'kristall' ? 1.4 : P.scene === 'mondnacht' ? 1.2 : 1.15; upd(M.cstar, nc, ['aRect', 'aCol', 'aInfo']); }
+        M.cstar.u.uTime.value = P.time; M.cstar.u.uV2.value = P.kv2 === false ? 0 : 1; M.cstar.u.uHF.value = P.hf15 === true && !CL ? 1 : 0; M.cstar.u.uSB.value = P.ls15 === true && !CL ? 1 : 0; M.cstar.u.uRay.value = P.scene === 'kristall' ? 1.4 : P.scene === 'mondnacht' ? 1.2 : 1.15; upd(M.cstar, nc, ['aRect', 'aCol', 'aInfo']); }
       for (let j = 0; j < nW; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 1.5;
         WA.aRect.array[k] = a[0] - w / 2; WA.aRect.array[k + 1] = kb; WA.aRect.array[k + 2] = w; WA.aRect.array[k + 3] = fh;
-        WA.aCol.array[k] = rgb[0] / 255; WA.aCol.array[k + 1] = rgb[1] / 255; WA.aCol.array[k + 2] = rgb[2] / 255; WA.aCol.array[k + 3] = (0.75 + 0.5 * Math.exp(-age / 0.25)) * (P.scene === 'teich' ? 0.8 : 1); }
-      M.wet.u.uTime.value = P.time; M.wet.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wet, nW, ['aRect', 'aCol']);
+        WA.aCol.array[k] = rgb[0] / 255; WA.aCol.array[k + 1] = rgb[1] / 255; WA.aCol.array[k + 2] = rgb[2] / 255; WA.aCol.array[k + 3] = (0.75 + 0.5 * Math.exp(-age / 0.25)) * (P.scene === 'teich' ? 0.8 : 1) * (CL ? 0.28 : 1); }
+      M.wet.u.uTime.value = P.time; M.wet.u.uN.value = lv >= 3 && P.art21 !== true ? 1 : 0; upd(M.wet, nW, ['aRect', 'aCol']);
       const WV = M.wetv.A; WV.aRect.array[0] = 0; WV.aRect.array[1] = kb; WV.aRect.array[2] = W; WV.aRect.array[3] = fh; WV.aCol.array[0] = 0.02; WV.aCol.array[1] = 0.015; WV.aCol.array[2] = 0.045; WV.aCol.array[3] = 1;
       M.wetv.u.uTime.value = P.time; M.wetv.u.uV2.value = P.kv2 === false ? 0 : 1; c3(M.wetv.u.uCL.value, P.L || P.ui); c3(M.wetv.u.uCR.value, P.R || P.ui); M.wetv.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wetv, nW > 0 || (VX.wet && P.tilt && fh > 4) ? 1 : 0, ['aRect', 'aCol']); }
     { const KG = M.kglow.A, kb = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot, kh = kb - P.keyTop, rd = FL.refl && lv >= 2 ? P.kw * 9 : 0;   /* Effekte 13.12.: Tastenlicht je klingendem Ton */
       for (let j = 0; j < nb; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 3.4;
         KG.aRect.array[k] = a[0] - w / 2; KG.aRect.array[k + 1] = P.keyTop; KG.aRect.array[k + 2] = w; KG.aRect.array[k + 3] = kh + rd;
         KG.aCol.array[k] = rgb[0] / 255; KG.aCol.array[k + 1] = rgb[1] / 255; KG.aCol.array[k + 2] = rgb[2] / 255; KG.aCol.array[k + 3] = (0.7 + 0.3 * Math.exp(-age / 0.25)) * (lv >= 3 ? 1 : 0.7); }
-      M.kglow.u.uKH.value = kh; M.kglow.u.uGain.value = FXV.halo * (P.scene === 'teich' ? 0.7 : 1); M.kglow.u.uTime.value = P.time;
+      M.kglow.u.uKH.value = kh; M.kglow.u.uGain.value = FXV.halo * (CL ? 0.45 : 1) * (P.scene === 'teich' ? 0.7 : 1); M.kglow.u.uTime.value = P.time;
       M.kglow.u.uTilt.value = P.tilt ? 1 : 0; if (hands && hands.deck && hands.deck.u.uLum) hands.deck.u.uLum.value = FXV.key;
       upd(M.kglow, !P.fx || FXV.halo <= 0 ? 0 : nb, ['aRect', 'aCol']); }
     M.dust.u.uTime.value = P.time; M.dust.u.uStyle.value = SCENES[P.scene] || 0;
@@ -2070,7 +2087,7 @@ function end(P) {
     const hide = [M.bg, M.stars, M.hstar, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow, M.kglow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     if ((P.scene === 'glut' || (LR.on && P.scene !== 'teich')) && !M.bf.skG) hide.push(M.spark);   /* 14.12.: auch in Kristall, Mondnacht und Klassik leuchten die Funken nicht mehr im Leuchten-Durchgang mit; dort verschmolzen die weißen Funkenköpfe am Anschlag zu einem gezackten weißen Fleck über dem Kontaktstern */   /* Runde 59 (eigene Ebenenprüfung, siehe BF_GLUT oben: der Dunst zwischen den Glut-Noten kommt vor allem aus dem Leuchten der Funken, ohne Funken im Leuchten-Durchgang zwischen den Noten etwa 8 L weniger): in Glut zeichnen die Funken nicht mehr in den Leuchten-Durchgang, sie selbst bleiben unverändert (Zahl, Form, Farbe, Flug) */
     hide.forEach((L) => { L.mesh.visible = false; });
-    { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = P.scene === 'glut' ? 0.85 : 1.15; }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
+    { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = (P.scene === 'glut' ? 0.85 : 1.15) * (CL ? 0.5 : 1); }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1; M.spark.u.uBl.value = 1;   /* Runde 51 (eigene Ebenenprüfung mit angehaltener Bildschleife: das Leuchten füllte die flachen Wellenringe zu einer hellen Kuppel, 4 pt über der Linie 48 pt breit um L 210): Wellenringe leuchten nur schwach mit */
     const qb = gtBegin(); bloomComposer.render(); gtEnd(qb, 'b');
     hide.forEach((L) => { L.mesh.visible = true; });
