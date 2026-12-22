@@ -1,5 +1,5 @@
 // Alle Ablaufprüfungen gleichzeitig: node tests/werkbank/tests.js [Teil des Namens]. Eigener Server, freier Port, ohne Grafikarbeit.
-// Schlägt ein Teil fehl, läuft er danach noch einmal allein: erst dann zählt er als Fehler (gleichzeitige Läufe können Zeitgrenzen reißen).
+// Schlägt ein Teil fehl, läuft er danach in Ruhe noch einmal: erst dann zählt er als Fehler (gleichzeitige Läufe können Zeitgrenzen reißen).
 const { spawn } = require('child_process'), http = require('http'), fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '../..'), T = 'tests/technik-22-12/', F = 'tests/fehler-22-12/pruefen.js';
 const APP = path.resolve(process.env.WB_APP || R);   // andere App-Fassung prüfen, zum Beispiel eine absichtlich kaputte
@@ -25,7 +25,7 @@ const P = '{port}', L = [
 if (!L.length) { console.log('Keine Prüfung passt zu ' + process.argv[2]); process.exit(2); }
 // lange Teile zuerst, sonst wartet am Ende alles auf einen einzigen
 const LANG = ['ablauf warten', 'fehler ansicht', 'fehler klar', 'ablauf verweigert', 'funde sechsVerluste']; L.sort((x, y) => LANG.includes(y[0]) - LANG.includes(x[0]));
-const ZUGLEICH = +process.env.WB_ZUGLEICH || 10;
+const ZUGLEICH = +process.env.WB_ZUGLEICH || 8;
 const ART = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', wasm: 'application/wasm' };
 const s = http.createServer((q, r) => { const p = path.join(APP, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(p.startsWith(APP + path.sep) ? p : '', (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': ART[p.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(b); }); });
 const laufend = new Set();
@@ -35,12 +35,14 @@ const lauf = ([name, skript, a, soll]) => new Promise((fertig) => {
   k.stdout.on('data', (d) => { aus += d; }); k.stderr.on('data', (d) => { aus += d; });
   k.on('close', (rc) => { clearTimeout(ende); laufend.delete(k); fertig({ name, aus: aus.trim(), gut: rc === 0 && !/FEHLER/.test(aus) && soll.every((x) => x.test(aus.trim())), s: (Date.now() - t) / 1000 }); });
 });
+for (const x of ['SIGTERM', 'SIGINT']) process.on(x, () => { laufend.forEach((k) => k.kill()); process.exit(1); });
 s.listen(0, '127.0.0.1', async () => {
   const t0 = Date.now(), erg = new Array(L.length), kaputt = () => erg.filter((e) => e && !e.gut).length > 5; let n = 0; // mehr als fünf rote: die App ist grundsätzlich kaputt, sofort aufhören
   await Promise.all(Array.from({ length: ZUGLEICH }, async () => { while (n < L.length) { const i = n++; erg[i] = kaputt() ? { name: L[i][0], aus: 'nicht mehr gestartet', s: 0 } : await lauf(L[i]); if (kaputt()) laufend.forEach((k) => k.kill()); } }));
   const rot = erg.filter((e) => !e.gut).length; // viele rote sind kein Zufall, dann lohnt der zweite Lauf nicht
-  for (let i = 0; i < L.length; i++) if (!erg[i].gut && rot <= 5) { const e = await lauf(L[i]); erg[i] = { ...e, zweit: true }; }
-  for (const e of erg) console.log(`${e.gut ? 'ok    ' : 'FEHLER'} ${e.name} (${e.s.toFixed(0)} s${e.zweit ? ', im zweiten Lauf allein' : ''})` + (e.gut && !process.argv[2] ? '' : '\n  ' + e.aus.split('\n').slice(0, 25).join('\n  ')));
+  const nochmal = rot > 5 ? [] : L.map((_, i) => i).filter((i) => !erg[i].gut);
+  await Promise.all([0, 1].map(async () => { while (nochmal.length) { const i = nochmal.shift(); erg[i] = { ...await lauf(L[i]), zweit: true }; } }));
+  for (const e of erg) console.log(`${e.gut ? 'ok    ' : 'FEHLER'} ${e.name} (${e.s.toFixed(0)} s${e.zweit ? ', im zweiten Lauf' : ''})` + (e.gut && !process.argv[2] ? '' : '\n  ' + e.aus.split('\n').slice(0, 25).join('\n  ')));
   const f = erg.filter((e) => !e.gut).length; const w = erg.filter((e) => e.gut && e.zweit).map((e) => e.name); if (w.length) console.log('Erst im zweiten Lauf gut, bei Wiederholung nachsehen: ' + w.join('; '));
   console.log(`${L.length - f} von ${L.length} gut in ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(f ? 1 : 0);
 });
