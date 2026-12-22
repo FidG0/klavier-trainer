@@ -91,9 +91,31 @@ POSM = {
     'n': ('ol', [[12, 156], [56, 26], [129, 6], [171, 31], [224, 88]], [[56, 276], [103, 206], [146, 201], [181, 201], [216, 211]], [176, 401]),
     'e': ('or', [[12, 158], [53, 23], [118, 6], [151, 29], [194, 74]], [[51, 266], [108, 196], [141, 191], [171, 194], [206, 206]], [166, 411]),
 }
-POS = POSM if PROFIL == 'M' else POSK if PROFIL in ('K', 'L') else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
+# 22.12. (Marvin 21.12. „B aber noch viel besser“, Stil B = Blatt K): Blatt „KT Handblatt P2 Ruhe K plus Posen P 22-12.png“ = Blatt „KT Handblatt Gemini P Posen 22-12.png“
+# (von Claude in Marvins Gemini erzeugt, Eingabe nur Blatt K, Text: vier Klavierposen), oben links ersetzt durch die Hand oben links aus Blatt K (lockere Ruhe; die gemalte
+# Ruhe aus P hatte eingehakte Finger, Prüfer 22.12.). Jede Stellung ist ein Zustand: n Ruhe (oben links, Blatt K), e Lauf (unten rechts, Zeigefinger lang, Rest eingerollt),
+# w Oktave (unten links, am weitesten gespreizt), k Akkord (oben rechts, Daumen und kleiner Finger offen, mittlerer Fächer). Kuppen = oberster Punkt je Finger + 5,
+# Knöchel aus den Fingerzwischenräumen (Mitte zweier Täler) auf der Knöchellinie (etwa 43 % der Höhe), Handgelenk Mitte Oberkante Bündchen. json states: Zustand -> Stellung.
+POSP = {
+    'n': POSK['n'],
+    'e': ('ur', [[6, 140], [64, 6], [148, 46], [212, 62], [264, 111]], [[55, 250], [100, 192], [155, 188], [205, 192], [250, 202]], [206, 353]),
+    'w': ('ul', [[6, 200], [112, 32], [208, 5], [280, 43], [352, 127]], [[83, 268], [132, 205], [204, 200], [264, 205], [316, 215]], [236, 382]),
+    'k': ('or', [[6, 186], [120, 22], [184, 6], [232, 32], [336, 91]], [[90, 257], [129, 197], [189, 192], [248, 197], [300, 207]], [240, 363]),
+}
+
+# 22.12. zweite Runde (Prüfer 22.12. „nicht zeigen“: Ruhe war noch Blatt K mit waagerechtem Daumen, Lauf wirkte wie eine Kralle): Blatt „KT Handblatt Gemini Q Posen 22-12.png“,
+# von Claude in Marvins Gemini erzeugt (gleicher Chat wie P, Text: Stil behalten, Posen genauer). Alle vier aus einem Bild: n Ruhe (oben links, Finger fast gerade,
+# Daumen etwa 30 Grad), k Akkord (oben rechts, gleichmäßig gespreizt), w Oktave (unten links, am weitesten), e Lauf (unten rechts, Zeigefinger lang, Rest gebeugt, lesbar).
+# Punkte mit /tmp-Messung wie bei P (oberster Punkt je Finger + 5, Daumen linkester Punkt + 5, Knöchel auf 43 % der Höhe, Handgelenk Mitte Oberkante Bündchen).
+POSQ = {
+    'n': ('ol', [[5, 155], [90, 23], [144, 5], [195, 35], [251, 92]], [[96, 211], [90, 160], [156, 160], [210, 160], [269, 160]], [209, 367]),
+    'e': ('ur', [[5, 172], [107, 6], [190, 60], [247, 86], [296, 136]], [[105, 234], [107, 188], [193, 188], [256, 188], [314, 188]], [234, 373]),
+    'w': ('ul', [[5, 204], [115, 31], [194, 5], [269, 41], [372, 124]], [[109, 276], [115, 243], [211, 243], [271, 243], [324, 243]], [246, 378]),
+    'k': ('or', [[5, 189], [105, 30], [180, 5], [242, 28], [309, 92]], [[102, 261], [105, 225], [189, 225], [239, 225], [286, 225]], [227, 372]),
+}
+POS = POSQ if PROFIL == 'Q' else POSP if PROFIL == 'P' else POSM if PROFIL == 'M' else POSK if PROFIL in ('K', 'L') else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
 # Blatt V ist kleiner gemalt: auf die Spannweite von Hand D bringen (Daumen- bis Kleinfingerkuppe 255 Bildpunkte in Stellung n), damit RSTW.hw gleich bleibt
-SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K', 'L', 'M') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
+SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K', 'L', 'M', 'P', 'Q') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
 def sh(p): return [round((p[0] + PAD) * SC, 1), round((p[1] + PAD) * SC, 1)]
 def scl(h):
     if SC == 1.0: return h
@@ -121,8 +143,8 @@ inner = np.array(Image.fromarray((inner * 255).astype(np.uint8)).filter(ImageFil
 rim = np.dstack([np.full_like(A, 255)] * 3 + [np.clip(edge * 1.6 + inner * 0.45, 0, 1) * 255]).astype(np.uint8)
 glow = np.array(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(np.float32)
 gl = Image.fromarray(np.dstack([np.full_like(A, 255)] * 3 + [glow]).astype(np.uint8), 'RGBA').resize((X // 2, AH // 2), Image.LANCZOS)
-col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K', 'L', 'M') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
+col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K', 'L', 'M', 'P', 'Q') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
 Image.fromarray(rim, 'RGBA').save(OUT + '-rand.webp', quality=85, method=6)
 gl.save(OUT + '-schein.webp', quality=80, method=6)
-json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg', 'L': 'KT Handblatt Gemini L gemalt 17-12.jpeg', 'M': 'KT Handblatt Gemini M parallel 17-12.jpeg'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS)}, open(OUT + '.json', 'w'), indent=1)
+json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg', 'L': 'KT Handblatt Gemini L gemalt 17-12.jpeg', 'M': 'KT Handblatt Gemini M parallel 17-12.jpeg', 'P': 'KT Handblatt P2 Ruhe K plus Posen P 22-12.png', 'Q': 'KT Handblatt Gemini Q Posen 22-12.png'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS), **({'states': {'r': 'n', 'o': 'w', 'a': 'k', 'l': 'e'}} if PROFIL in ('P', 'Q') else {})}, open(OUT + '.json', 'w'), indent=1)
 print('atlas', X, AH)

@@ -20,3 +20,8 @@ Bilder aus fremden Videos (Vorbild-Videos) liegen nie in diesem Repo.
 haende-t.* (Toon-Fassung von Blatt M, Standard seit 6.6.23, Rückfall-Schalter tn20:false = Blatt M): 20.12.2026 rein rechnerisch aus ref/haende-m.webp mit
 tests/referenz-buehne/toon.py (glätten, 3 Tonstufen, Tuschelinien, Spalten zwischen anliegenden Fingern dunkel gefüllt). haende-t.json = haende-m.json,
 haende-t-schein.webp = haende-m-schein.webp, haende-t-rand.webp = haende-m-rand.webp ohne den Saum um die gefüllten Spalten. Keine neuen Eingabebilder.
+
+haende-q.* (Schalter hp22, Standard aus, 22.12.2026): von Claude in Marvins eigenem Gemini-Konto erzeugt (Marvins Ja 21.12. zur Nutzung seines Browsers).
+Eingabe: Blatt K (KT Handblatt Gemini K 17-12, ebenfalls aus Marvins Gemini) als Stilvorlage und nur Text (vier Klavierposen: Ruhe, Akkord, Oktave, Lauf).
+Quellblatt „KT Handblatt Gemini Q Posen 22-12.png“ liegt im Gehirn unter 50 Medien/Referenzbilder/Klavier Trainer, ausgeschnitten mit
+tests/referenz-buehne/ganz_b.py Profil Q. Keine fremden Bilder, keine Fotos echter Hände. haende-q.json hat zusätzlich states (Zustand -> Stellung).
