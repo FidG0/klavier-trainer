@@ -43,10 +43,10 @@ async function ansicht(b, [w, h]) {
 }
 
 async function noten(b, v) {
-  const p = await seite(b, 384, 782, v ? { frage: '?noten=' + v } : {}); await oeffne(p);
+  const p = await seite(b, 384, 782, v ? {} : { frage: '?noten=0' }); await oeffne(p);
   await warte(p, () => { const M = window.KTStage3D && KTStage3D.dbgM(); return !!(M && M.note); }); await p.waitForTimeout(500);
   const an = await p.evaluate(() => KTStage3D.dbgM().note.mesh.material.fragmentShader.includes('glanz * 0.6'));
-  melde(an === !!v, v ? 'Seidenglas-Noten laufen' : 'Noten-Look ist von Haus aus aus'); melde(!p.fehler.length, `Noten-Look ${v} ohne Skriptfehler`, p.fehler.join(' | ') || 0); await p.context().close();
+  melde(an === !!v, v ? 'Seidenglas ist Standard' : 'alte Noten als Rückfall mit ?noten=0'); melde(!p.fehler.length, `Noten-Look ${v} ohne Skriptfehler`, p.fehler.join(' | ') || 0); await p.context().close();
 }
 
 async function start(b) {
