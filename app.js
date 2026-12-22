@@ -1179,6 +1179,31 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   } else st.shrink = null;
   st.s = clamp(st.s, 0, TW - st.w);
 }
+/* 22.12. cam21 (in neu21, Standard aus): Der Weg der Hände steht im Voraus fest, also auch die Kamerafahrt. Je Zeitpunkt der kleinste Ausschnitt, der beide Hände
+   und die Töne der nächsten 2 Sekunden zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
+   Die Breite ändert sich nur sehr langsam, damit die Hände nicht größer und kleiner werden. Ergebnis hängt nur von der Zeit ab, keine Federn, kein Nachlaufen.
+   Vorher: Für Elise begann mit halb abgeschnittener rechter Hand und geteilter Klaviatur. */
+var CAM21 = { k: null, p: null, h: 0.1, vor: 2.0, min: 19, max: 32 };
+function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
+function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
+function camPlan() {
+  var PL = hands.L && hands.L.tnP, PR = hands.R && hands.R.tnP; if (S.focus !== 'B' || !PL && !PR) return null;
+  if (CAM21.k && CAM21.k[0] === PL && CAM21.k[1] === PR) return CAM21.p;
+  CAM21.k = [PL, PR]; CAM21.p = null; var h = CAM21.h, t0 = 1e9, t1 = -1e9, k, i;
+  [PL, PR].forEach(function (P) { if (P) { t0 = Math.min(t0, P.t0); t1 = Math.max(t1, P.t0 + P.n * P.h); } });
+  var n = Math.ceil((t1 - t0) / h) + 1, lo = new Float64Array(n).fill(1e9), hi = new Float64Array(n).fill(1e9);   /* hi mit umgekehrtem Vorzeichen, damit runMin für beide passt */
+  [PL, PR].forEach(function (P) { if (!P) return; var a = P.sd > 0 ? 3.5 : 3.1, b = P.sd > 0 ? 3.1 : 3.5; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
+  S.notes.forEach(function (m) { var u = wl[m.p], v = -(u + (isBlack[m.p] ? 0.58 : 1)), e = Math.min(n - 1, Math.floor((m.e - t0) / h)); for (k = Math.max(0, Math.floor((m.s - CAM21.vor - t0) / h)); k <= e; k++) { lo[k] = Math.min(lo[k], u - 0.4); hi[k] = Math.min(hi[k], v - 0.4); } });
+  lo = boxAvg(runMin(lo, 15), 5, 3); hi = boxAvg(runMin(hi, 15), 5, 3);
+  var w = new Float64Array(n); for (k = 0; k < n; k++) w[k] = -Math.max(CAM21.min, -hi[k] - lo[k]);
+  w = boxAvg(runMin(w, 60), 20, 3); var mx = 0; for (k = 0; k < n; k++) { w[k] = -w[k]; mx = Math.max(mx, w[k]); }
+  if (mx > CAM21.max) return null;   /* sehr weites Stück: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
+  var s = new Float64Array(n); for (k = 0; k < n; k++) s[k] = clamp((lo[k] - hi[k]) / 2 - w[k] / 2, 0, TW - w[k]);
+  return CAM21.p = { t0: t0, n: n, s: s, w: w };
+}
+function camAt(t) { var P = camPlan(); if (!P) return null; var x = clamp((t - P.t0) / CAM21.h, 1, P.n - 2.001), k = x | 0, f = x - k;
+  function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+  return { s: cr(P.s), w: cr(P.w) }; }
 function autoView(t) {
   /* Planer 17.12. abends (Marvin 19:31 UTC: „zu weit reingezoomt“, mehr Platz zwischen Noten und Rand): mindestens 14 statt 12 weiße Tasten und 2,8 statt 2 Tasten Rand um die Töne. Rückfall vweit:false */
   if (S.set.vweit !== false) { RSTV.nk = 14; RSTV.nkm = 2.8; } else { RSTV.nk = 12; RSTV.nkm = 2; }
@@ -1421,11 +1446,12 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
-  var vt = viewTarget(t), ta, tb, tgap;
+  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && H > W * 1.05 && toonOn() ? camAt(t) : null;
+  var vt = c21 || viewTarget(t), ta, tb, tgap; if (c21) { AV.zb = 0; AV.s = c21.s; AV.w = c21.w; AV.ws = c21.w; AV.split = false; AV.t = t; }
   if (vt.split) { ta = vt.a; tb = vt.b; tgap = 6; }
   else { ta = { s: vt.s, w: vt.w / 2 }; tb = { s: vt.s + vt.w / 2, w: vt.w / 2 }; tgap = 0; }
-  if (!vis.a || vis.a.w == null || vis.b.w == null || dt > 0.3 || Math.abs(ta.s - vis.a.s) > 30 || Math.abs(tb.s - vis.b.s) > 30) {
-    vis.a = { s: ta.s, w: ta.w }; vis.b = { s: tb.s, w: tb.w }; vis.g = tgap;
+  if (c21 || !vis.a || vis.a.w == null || vis.b.w == null || dt > 0.3 || Math.abs(ta.s - vis.a.s) > 30 || Math.abs(tb.s - vis.b.s) > 30) {
+    if (c21 && vis.a) { vis.a.s = ta.s; vis.a.w = ta.w; vis.b.s = tb.s; vis.b.w = tb.w; vis.a.sv = vis.a.wv = vis.b.sv = vis.b.wv = 0; } else { vis.a = { s: ta.s, w: ta.w }; vis.b = { s: tb.s, w: tb.w }; } vis.g = tgap;
   } else {
     /* gleiche Federn für Lage und Breite: liegen die Hälften lückenlos, bleiben sie es auch in der Bewegung */
     spring(vis.a, 's', ta.s, 4, dt); spring(vis.a, 'w', ta.w, 4, dt); spring(vis.b, 's', tb.s, 4, dt); spring(vis.b, 'w', tb.w, 4, dt);
@@ -2729,7 +2755,7 @@ function drawToonHand(h, hk, sd, col, kw, alpha) {
     P = h.tnP = KTToon.plan(A[hk], sd, sn ? sm / sn : 0, RSTG.kh / kw); }
   if (!P) return false;
   var R = KTToon.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
-  var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.05 : 0; R.rim = fx ? 0.35 : 0.2; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.17, 0.13, 0.42];
+  var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.05 : 0; R.rim = fx ? 0.35 : 0.2; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.21, 0.24, 0.34];
   TOONQ.push(R); return true;
 }
 function toonFlush(dpr) {
@@ -3434,6 +3460,18 @@ function uiIv(ts) {
   if (UIP.last) { var d = ts - UIP.last; if (d > 0 && d < 1000) { var a = UIP.d[k] || (UIP.d[k] = []); a.push(d); if (a.length > 3000) a.splice(0, 1000); } }
   UIP.last = ts;
 }
+/* 22.12. uhr21 (in neu21, Standard aus): Die Uhr des Tons tickt am Handy nicht gleichmäßig (der Wert wird gelesen, wann das Skript gerade läuft, und der Tonpuffer rückt in Stufen vor).
+   Fürs Zeichnen läuft darum eine eigene Uhr im Bildtakt mit und wird sanft an den Ton gezogen: jedes Bild gleich weit, höchstens wenige Millisekunden daneben.
+   Üben, Bewerten und Schleifen lesen weiter die echte Tonzeit. */
+var UHR = { t: null, ts: 0 };
+function uhrGlatt(ts) {
+  var m = T(), d = (ts - UHR.ts) / 1000; UHR.ts = ts;
+  if (v.paused || v.seeking || UHR.t == null || d <= 0 || d > 0.25) { UHR.t = m; return m; }
+  var n = UHR.t + d * (v.playbackRate || 1), e = m - n;
+  if (Math.abs(e) > 0.08) n = m;   /* Sprung, Schleife oder echter Hänger: sofort folgen */
+  else n += e * (1 - Math.exp(-d / 0.35));
+  UHR.t = n; return n;
+}
 function tick(ts) {
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; nowS = ts / 1000;
   if (S.demo) { demoT = (ts / 1000) % DEMO_LEN; wake = 10; }
@@ -3461,7 +3499,8 @@ function tick(ts) {
   else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; var GF = PERF.test && PERF.test.gp ? PERF.test.gp.fl : null;
     if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */
     else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
-    frame(dt); if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
+    var UG = !GF && TOV == null && !S.demo && on21('uhr21') ? uhrGlatt(ts) : null; if (UG != null) TOV = UG;
+    frame(dt); if (UG != null) TOV = null; if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
