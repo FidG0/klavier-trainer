@@ -2766,6 +2766,8 @@ var TOONU = /[?&]toon21=1/.test(location.search), TOONQ = [], ART21L = false, AR
 /* 21.12. „neue Messlatte“: neu21 schaltet Hand (toon21), Hochkant-Bühnenbilder (art21) und klare Notenbalken (nt21) zusammen; einzeln geht auch. Alles Standard aus, ?neu21=1 nur für diesen Aufruf */
 var NEU21U = /[?&]neu21=1/.test(location.search);
 function on21(k) { return S.set[k] === true || S.set.neu21 === true || NEU21U; }
+function bspBild() { return on21('karte21') ? 'beispiel/fuer-elise-neu.webp' : 'beispiel/fuer-elise.webp'; }   /* Startbild des Beispiels passend zur Spielansicht */
+if (on21('karte21')) document.documentElement.style.setProperty('--bspb', 'url(' + bspBild() + ')');
 function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToon.Q.st >= 0; }
 function drawToonHand(h, hk, sd, col, kw, alpha) {
   if (!KTToon.ready()) { KTToon.start(); return false; }
@@ -4490,7 +4492,7 @@ function renderLib() {
   var it = L[0], open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   /* 14.12. (Masterprompt Startseite): Für Elise zeigt immer das eigene Kartenbild aus der aktuellen App (große Klaviatur, echte Hände),
      andere Stücke ihr Bühnenbild. Vorher kam bei Für Elise ein kleines Bühnenbild im Thema Glut mit abgeschnittenen Händen. */
-  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (heroOf(it.id) || thumbOf(it.id));
+  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? bspBild() : (heroOf(it.id) || thumbOf(it.id));
   /* 14.12.: Stand = wo man zuletzt war (Teil und Minute), Balken = Stelle im Stück, Play springt dorthin. Ohne gespielte Stelle wie bisher. */
   var rs = resumeOf(it), stars = it.got ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '', sub, pct;
   if (rs && rs.done) { sub = 'Einmal ganz gespielt' + stars; pct = 100; }
@@ -4636,7 +4638,7 @@ function renderLibView() {
   Array.prototype.forEach.call(document.querySelectorAll('#lchips button'), function (b) { b.classList.toggle('on', b.dataset.f === LV.f); b.setAttribute('aria-selected', b.dataset.f === LV.f); });
   /* 14.12. (Masterprompt: leere Liste prüfen): leere Liste ist keine Sackgasse mehr. Oben das eingebaute Beispiel Für Elise als echte Zeile
      (gemeinfrei, sofort spielbar), darunter der Weg zum eigenen Video. */
-  if (!L.length) { box.innerHTML = '<p class="lsec">Zum Ausprobieren</p><div class="srow lbsp" role="button" tabindex="0" aria-label="Beispiel spielen: Für Elise" style="--hg:' + songGlow('') + '"><span class="sth" style="background-image:url(beispiel/fuer-elise.webp)"></span><div class="stx"><b>Für Elise</b><small>Beethoven · Leicht · eingebaut</small></div><div class="sact"><button class="pl" aria-label="Für Elise spielen">' + ICO.playc + '</button></div></div>' +
+  if (!L.length) { box.innerHTML = '<p class="lsec">Zum Ausprobieren</p><div class="srow lbsp" role="button" tabindex="0" aria-label="Beispiel spielen: Für Elise" style="--hg:' + songGlow('') + '"><span class="sth" style="background-image:url(' + bspBild() + ')"></span><div class="stx"><b>Für Elise</b><small>Beethoven · Leicht · eingebaut</small></div><div class="sact"><button class="pl" aria-label="Für Elise spielen">' + ICO.playc + '</button></div></div>' +
     '<div class="lempty"><span class="lglow" aria-hidden="true" style="background-image:url(' + genThumb('Dein erstes Stück', 336, 150) + ')"></span><b>Noch keine eigenen Stücke</b>Importiere ein Video mit fallenden Noten. Es bleibt auf diesem Handy gespeichert.<br><label class="key">' + ICO.plus + 'Neues Video<input type="file" accept="video/*,audio/*" hidden class="lfile"></label></div>';
     box.querySelector('.lbsp').onclick = function () { openBeispiel(); }; box.querySelector('.lbsp').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBeispiel(); } }; }
   else if (!R.length) box.innerHTML = '<div class="lempty"><b>Nichts gefunden</b>' + (q ? 'Kein Stück passt zu „' + esc(LV.q) + '“.<br><button class="ghost lqclr" type="button">Suche löschen</button>' : LV.f === 'fav' ? 'Tippe bei einem Stück auf das Herz, dann erscheint es hier.' : LV.f === 'done' ? 'Hier landen Stücke, bei denen alle Teile geschafft sind.' : 'Hier landen Stücke, die du angefangen hast.') + '</div>';
@@ -4768,7 +4770,7 @@ $('streak').onclick = function () { homeSanft('prog'); };
 $('hsRing').onclick = $('hsRow').onclick = function () { homeSanft('prog'); };
 $('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeSanft('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
-function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
+function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = bspBild(); return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
 /* 14.12. (Masterprompt Referenzniveau, Lieder): Stücke ohne Bild aus dem Video (Tonaufnahmen, Video nicht mehr gespeichert, Bild noch nicht fertig)
    zeigten ein schwarzes Kästchen. Referenz C2 „Lieder“: jedes Stück hat ein leuchtendes Vorschaubild in seiner Farbe. Jetzt malt die App eins:
    kleine Bühne im Thema des Stücks, fallende Noten links und rechts in den Handfarben, Trefferlinie, Klaviatur. Immer gleich je Stück (aus dem Namen),
