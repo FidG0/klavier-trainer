@@ -1,0 +1,11 @@
+// Gleiche Handzuteilung, Fingersatz, Handplaene, Lagen? node gleich.js -> vergleicht 8766 (alt) mit 8765 (neu)
+const open=require('./lib');
+async function run(port){const {b,pg,errs}=await open(port,{song:0,theme:'glut',seed:1,dpr:1});
+const r=await pg.evaluate(async()=>{window.requestAnimationFrame=()=>0;for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[k]=function(){};
+const out={};const mk=(seed,N,hint)=>{let a=seed;const R=()=>{a=a*16807%2147483647;return a/2147483647};const n=[];let t=1;while(n.length<N){const dt=.06+R()*.4,k=1+Math.floor(R()*5);for(let i=0;i<k;i++){const p=28+Math.floor(R()*68);if(n.some(x=>x.s==t&&x.p==p))continue;n.push({s:t,e:t+.1+R()*(R()<.1?6:1),p,a:.8,h:hint?(R()<.3?'':p<60?'L':'R'):'',f:0,hx:false})}t+=dt}return n};
+const sets={elise:()=>KT_SONGS[0].n.map(r=>({s:r[0],e:r[1],p:r[2],a:.8,h:r[3],f:0,hx:false})),prael:()=>KT_SONGS[1].n.map(r=>({s:r[0],e:r[1],p:r[2],a:.8,h:r[3],f:0,hx:false})),eliseOhne:()=>KT_SONGS[0].n.map(r=>({s:r[0],e:r[1],p:r[2],a:.8,h:'',f:0,hx:false})),z1:()=>mk(11,900,0),z2:()=>mk(99,900,1),z3:()=>mk(4242,900,1)};
+for(const k in sets){const K=__kt;K.setNotes(sets[k]());const P=K.plans();const o=out[k]={h:K.S.notes.map(n=>n.h).join(''),f:K.S.notes.map(n=>[n.f,n.hf].join()).join(' '),fix:JSON.stringify(K.S.handFix),P:[P.L,P.R].map(B=>(B||[]).map(b=>[b.P,b.t0,b.t1,b.dep,b.arr])),pose:[]};
+for(let i=0;i<260;i++){K.stepAt(3+i/20,1/20);const H=K.hands();for(const q of ['L','R']){const h=H[q];o.pose.push(h.X||0,h.Y||0,h.a||0,...(h.fg||[]).flatMap(f=>[f.th,f.ln,f.pr]))}if(i%40==0)await new Promise(r=>setTimeout(r,0))}}
+return out});await b.close();return{r,errs}}
+(async()=>{const [A,B]=await Promise.all([run(8766),run(8765)]);console.log('Fehler',A.errs,B.errs);
+for(const k in A.r){const a=A.r[k],b=B.r[k];const d=(x,y)=>{x=x.flat(9);y=y.flat(9);if(x.length!=y.length)return'LAENGE '+x.length+'/'+y.length;let m=0;x.forEach((v,i)=>{m=Math.max(m,Math.abs((v||0)-(y[i]||0)))});return m.toExponential(1)};console.log(k,'Toene',a.h.length,'Hand',a.h===b.h,'Finger',a.f===b.f,'Korrekturen',a.fix===b.fix,JSON.parse(a.fix||'[]').length,'Plan max',d(a.P,b.P),'Lage max',d(a.pose,b.pose))}})();
