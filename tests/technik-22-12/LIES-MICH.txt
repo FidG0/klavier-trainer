@@ -12,3 +12,9 @@ offline.js    Start ohne Netz mit Service Worker
 Bildraten aus dem Container sagen nichts über das Handy.
 ablauf.js     Mikrofon verweigert, Zurück beim Einzählen, Warten auf jeden Ton, Zurück in der Einführung, Offline-Meldung (VPN, Flugmodus)
 onbrace.js wisch.js  Einführung: schnelles Weiter, Wischen
+Flüssigkeit (22.12., zweites Paket):
+uhr.js uhrtest.js     Gleichlauf der Bild-Uhr; Pause, Spulen, Schleife, Tempo, Ende
+takt.js               Bildtakt im Trockenlauf: node takt.js <app.js>
+wechsel.js            längste Bildlücke je Bildschirmwechsel, 4x gedrosselt, optional Name fürs Profil
+film.js film.py filmauf.js auf.py   Bildfolgen der Wechsel und des Öffnens (alt 8766, neu 8765)
+tipp2.js ruhe.js lage.js kamera.js  letzter Tipp gewinnt; Zeichnen im Stillstand; Handlage und Kamera nach dem Vorwärmen
