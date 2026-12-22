@@ -3611,15 +3611,18 @@ function micStart(cb, onFail) {
   if (!window.KTListen || !window.KTSession) { fail('Mithören nicht geladen.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('Dieses Gerät erlaubt hier kein Mikrofon.'); return; }
   /* 13.12. (Prüfer): doppeltes Tippen öffnete zwei Mikrofone, das erste blieb für immer an */
+  var fuerUeb = P.active && P.byMic;
   if (M.on) return; if (M.pend && Date.now() - M.pend < 15000) { toast('Mikrofon wird noch freigegeben …'); return; } M.pend = Date.now();
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function (stream) {
     M.pend = false;
     /* App ist inzwischen im Hintergrund: Mikrofon sofort wieder zu, nicht heimlich mithören */
     if (document.hidden) { stream.getTracks().forEach(function (t) { t.stop(); }); if (P.active && P.byMic) pracStop(); return; }
+    /* 22.12.: Zurück getippt, während das Handy noch nach dem Mikrofon fragte: die Übung ist weg, also auch das Mikrofon wieder zu (blieb vorher an) */
+    if (fuerUeb && !(P.active && P.byMic)) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
     var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), proc = M.ctx.createScriptProcessor(4096, 1, 1), g = M.ctx.createGain(); g.gain.value = 0;
     M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
-    M.wpos = 0; M.total = 0; M.live = -1;
+    M.wpos = 0; M.total = 0; M.live = -1; M.lag = [];
     proc.onaudioprocess = function (e) {
       var x = e.inputBuffer.getChannelData(0), rl = M.ring.length;
       if (MR.on) { MR.chunks.push(Float32Array.from(x)); MR.n += x.length; if (MR.n > M.sr * 90) setTimeout(recStop, 0); }
@@ -3627,6 +3630,7 @@ function micStart(cb, onFail) {
       if (M.live < 0) { var ss = 0; for (var j0 = 0; j0 < x.length; j0 += 4) ss += x[j0] * x[j0]; if (ss / (x.length / 4) > 1e-11) M.live = M.total / M.sr; }
       for (var j = 0; j < x.length; j++) M.ring[(M.wpos + j) % rl] = x[j];
       M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
+      if (M.ctx) M.lag.push(M.ctx.currentTime - M.total / M.sr); if (M.lag.length > 24) M.lag.shift();
       M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); });
     };
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
@@ -3636,6 +3640,7 @@ function micStart(cb, onFail) {
     if (cb) cb(); else { micResync(); toast('Mithören an. Spiel die gezeigten Töne'); }
   }).catch(function (err) {
     M.pend = false;
+    if (fuerUeb && !(P.active && P.byMic)) return;   /* Übung schon verlassen: nicht hinterher noch „Ansehen“ starten */
     if (P.active && P.byMic) { P.byMic = false; pracStop(); }   /* sonst blieb die Übung „an“, obwohl nichts lief */
     var m = (err && err.name) || ''; 
     fail(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar.');
@@ -3878,10 +3883,10 @@ function pracStart(sec, hand, mode, spot) {
   if (S.focus !== hand) setFocus(hand);
   var A = sec >= 0 && SEC[sec] ? SEC[sec].s : 0, B = sec >= 0 && SEC[sec] ? SEC[sec].e : (v.duration || 1e9);
   if (spot) { A = spot.A; B = spot.B; }
-  S.A = A; S.B = B; S.loopOn = mode === 'watch'; renderTimelineLayer();
   var E = S.vevents, k0 = -1, k1 = -1;
   for (var i = 0; i < E.length; i++) if (E[i].t >= A - 0.01 && E[i].t < B) { if (k0 < 0) k0 = i; k1 = i; }
-  if (k0 < 0) { toast(HN[hand] + ' spielt in ' + (spot ? 'dieser Stelle' : secName(sec)) + ' nichts'); return; }
+  if (k0 < 0) { pracStop(); toast(HN[hand] + ' spielt in ' + (spot ? 'dieser Stelle' : secName(sec)) + ' nichts'); return; }
+  S.A = A; S.B = B; S.loopOn = mode === 'watch'; renderTimelineLayer();   /* erst jetzt: sonst blieb die Schleife an, obwohl keine Übung lief */
   P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
   clearTimeout(P.auto); P.auto = null;
@@ -3911,8 +3916,10 @@ function pracStart(sec, hand, mode, spot) {
      Jetzt sofort an den Anfang des Teils, und scheitert das Mikrofon, läuft der Teil zum Mitlesen (Ansehen) mit Hinweis statt Hänger. */
   if (!M.on) {
     P.byMic = true; v.pause(); seekDisp(Math.max(0, A - 0.05)); updateUI();
-    var keepMode = mode;
-    micStart(begin, function (why) {
+    /* über P statt fest gemerkt: wer während der Mikrofon-Frage einen anderen Teil antippt, bekommt danach diesen und nicht den ersten */
+    P.begin = begin;
+    micStart(function () { P.begin(); }, function (why) {
+      var sec = P.sec, hand = P.hand, spot = P.spot, keepMode = P.mode;
       if (P.active) { P.byMic = false; pracStop(); }
       pracStart(sec, hand, 'watch', spot); PS.mode = keepMode; savePS();
       if (/nicht erlaubt/.test(why)) MICP.st = 'denied';
@@ -3972,7 +3979,7 @@ function followTick(L, Ls, tm) {
       /* genauer Zeitpunkt: der letzte Anschlag (10-ms-Raster) kurz vor der Erkennung */
       var on = M.ses.ons, tOn = ta - 0.06;
       for (var q2 = on.length - 1; q2 >= 0; q2--) if (on[q2] <= ta + 0.01 && on[q2] >= ta - 0.16) { tOn = on[q2]; break; }
-      var off = (tv - (tm - tOn + (M.lat || 0.03)) * sp - o.e.t) / sp;   /* Sekunden, + = zu spät */
+      var off = (tv - (tm + micAlter(tm) - tOn + (M.lat || 0.03)) * sp - o.e.t) / sp;   /* Sekunden, + = zu spät */
       P.hit[o.j] = true; P.offs.push(off); flashKeys(o.e.ps, true);
       timingChip(off);
       return false;
@@ -3981,6 +3988,9 @@ function followTick(L, Ls, tm) {
     return true;
   });
 }
+/* Das Mikrofon liefert in Paketen von 85 ms, hakt das Handy, auch später: so alt sind die neuesten Töne gerade. Ohne das galten genaue Anschläge als „zu spät“.
+   Bezug ist das pünktlichste der letzten 24 Pakete (2 Sekunden). */
+function micAlter(tm) { return M.ctx && M.lag.length ? clamp(M.ctx.currentTime - tm - Math.min.apply(null, M.lag), 0, 0.4) : 0; }
 function timingChip(off) {
   var good = Math.abs(off) <= 0.12;
   P.combo = good ? (P.combo || 0) + 1 : 0;
@@ -4112,7 +4122,7 @@ window.ktBack = function () {
   if ($('empty').style.display !== 'none') return false;   /* nicht die berechnete Anzeige: beim Öffnen blendet die Startseite noch 0,28 s aus */
   /* 14.12. (Masterprompt Üben: „Android-Zurück beim Einzählen, Rückkehr zum Lernweg“): Zurück während einer Übung oder beim Einzählen
      beendet die Übung und zeigt den Lernweg. Vorher sprang es mitten aus dem Einzählen auf die Startseite. */
-  if (P.active) { pracStop(); openPractice(); return true; }
+  if (P.active) { pracStop(); v.pause(); openPractice(); return true; }
   heimSanft(); return true;
 };
 function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
@@ -4470,7 +4480,9 @@ function bspWatch() {
 function bspClose() { var t = $('bsptip'); if (t) t.remove(); if (BSP) { BSP.last = null; BSP.pend = null; } }   /* Prüfer 17.12.: wer schließt, verwirft auch den zurückgehaltenen Hinweis (Lied verlassen, Startseite, Zurück) */
 /* 17.12. Paket U (Niveau-Tafel: Hinweis „Drück auf Play“ lag über den Einstellungen, wenn man sie öffnete, während das Beispiel lud):
    Hinweise erscheinen nur, wenn kein Blatt und kein Fenster offen ist. Öffnet sich eins, verschwindet der Hinweis und kommt zurück, sobald es zu ist. */
+function bspMitten() { return P.active || !!(window.KTExport && KTExport.state.busy); }   /* 22.12.: mitten im Üben, beim Einzählen oder bei der Videoaufnahme stört kein Hinweis (er hielt das Video an und fing die Zurück-Taste ab) */
 function bspFrei() {
+  if (bspMitten()) return false;
   var ob = $('onb'); if (ob && !ob.hidden) return false;   /* Planer 17.12.: auch nicht über der Einführung („Einführung erneut“) */
   var ids = ['sheet', 'psheet', 'wsheet', 'xsheet'];
   for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && getComputedStyle(e).display !== 'none') return false; }
@@ -4525,7 +4537,7 @@ function bspTip1() {
   bspTip(1, '#play', true, 'Drück auf Play.', 'Jede Note fällt genau auf ihre Taste. Wenn sie die leuchtende Linie berührt, spielst du sie.', 'Los', function () { BSP.step = 1; play(); });
 }
 v.addEventListener('timeupdate', function () {
-  if (BSP.step !== 1 || v.paused || v.currentTime < 6 || !bspOn() || bspSeen('tipps')) return;
+  if (BSP.step !== 1 || bspMitten() || v.paused || v.currentTime < 6 || !bspOn() || bspSeen('tipps')) return;
   BSP.step = 2; v.pause();
   setTimeout(function () {
     bspTip(2, '#spdc2', true, 'Zu schnell?', 'Tippe hier, dann wird es langsamer. Gerade läuft es mit ' + Math.round((S.speed || 1) * 100) + ' %. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
@@ -4535,7 +4547,7 @@ v.addEventListener('timeupdate', function () {
 });
 /* am Ende des ersten Durchgangs: Sterne und der Weg zum eigenen Video */
 v.addEventListener('ended', function () {
-  if (!bspOn() || bspSeen('ende')) return;
+  if (!bspOn() || bspSeen('ende') || bspMitten()) return;
   bspMark('ende'); bspClose();
   var fw = '', a = 11, R = function () { a = (a * 16807) % 2147483647; return a / 2147483647; }, C = ['#FFD36A', '#C49AFF', '#36BFFF', '#FF943C', '#FFFFFF'];
   for (var i = 0; i < 26; i++) fw += '<i style="--x:' + (R() * 100).toFixed(1) + '%;--y:' + (10 + R() * 40).toFixed(1) + '%;--c:' + C[i % 5] + ';--d:' + (R() * 3).toFixed(2) + 's"></i>';
