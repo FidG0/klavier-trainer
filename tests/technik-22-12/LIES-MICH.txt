@@ -10,3 +10,5 @@ monkey.js     Zufallstipper: node monkey.js 8765 11 384 782 40
 leck.js       Speicherwachstum: node leck.js 8765 4
 offline.js    Start ohne Netz mit Service Worker
 Bildraten aus dem Container sagen nichts über das Handy.
+ablauf.js     Mikrofon verweigert, Zurück beim Einzählen, Warten auf jeden Ton, Zurück in der Einführung, Offline-Meldung (VPN, Flugmodus)
+onbrace.js wisch.js  Einführung: schnelles Weiter, Wischen

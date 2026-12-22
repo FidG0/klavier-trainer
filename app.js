@@ -4824,7 +4824,7 @@ function onbFxOn(i) {
   ONBFX.forEach(function (f, k) { if (f) { if (k === i && !$('onb').hidden) f.start(); else f.stop(); } });
 }
 function onbGo(i, instant) {
-  ONB.i = clamp(i, 0, ONB.n - 1);
+  ONB.i = clamp(i, 0, ONB.n - 1); ONB.go = performance.now() + 900;
   var tr = $('onbtrack'); tr.scrollTo({ left: ONB.i * tr.clientWidth, behavior: instant || document.body.classList.contains('rm') ? 'auto' : 'smooth' });
   onbUI();
 }
@@ -4840,7 +4840,13 @@ function onbUI() {
 }
 (function () {
   var tr = $('onbtrack'), tm = 0;
-  tr.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i !== ONB.i) { ONB.i = i; onbUI(); } }, 80); }, { passive: true });
+  tr.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(sync, 80); }, { passive: true });
+  /* 22.12.: stockt das weiche Blättern nach „Weiter“ kurz, galt vorher wieder die alte Seite, und Zurück schloss dann die ganze Einführung. Wischen mit dem Finger zählt sofort. */
+  tr.addEventListener('pointerdown', function () { ONB.go = 0; }, { passive: true });
+  function sync() {
+    var w = (ONB.go || 0) - performance.now(); if (w > 0) { tm = setTimeout(sync, w); return; }
+    var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i !== ONB.i) { ONB.i = i; onbUI(); }
+  }
 })();
 $('onbnext').onclick = function () { onbGo(ONB.i + 1); };
 if ($('onbprev')) $('onbprev').onclick = function () { if (ONB.i > 0) onbGo(ONB.i - 1); };
