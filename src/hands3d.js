@@ -866,7 +866,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
   show(v) { this.w.visible = this.b.visible = this.star.visible = this.kglow.visible = v; this.mw.visible = this.mb.visible = v && this.refl; this.on = v; }
   set(P, nw, nb, act) {
     const u = this.u, kw = P.kw;
-    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.16; u.uKw.value = kw;
+    u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.30; u.uKw.value = kw;
     u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.3 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;   /* Runde 47 (Prüfer r53: Teich-Boden unruhig, Spaltenstreuung 15,5 gegen Referenz Thema 4 5,0, gewellte Tastenspiegel wie Zickzack-Blitze): Wellen im Teich flacher, Tastenstreifen im Boden halb so stark, Glanzstreifen gerader */
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
     u.uT.value = P.time || 0; u.uV2.value = P.kv2 === false ? 0 : 1;   /* Paket B: neue gedrückte Taste (Schalter kv2, false = wie 6.6.16) */

@@ -1794,9 +1794,10 @@ function frame(dt) {
   else { gW.addColorStop(0, '#FBF6EC'); gW.addColorStop(0.62, '#F1E9DA'); gW.addColorStop(1, '#D3C7B0'); gB.addColorStop(0, '#3A3550'); gB.addColorStop(0.7, '#16132A'); gB.addColorStop(1, '#0B0918'); }
   for (m = FIRST; m <= LAST; m++) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
-    var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
+    var frei = active[m] && active[m]._los != null && t > active[m]._los + 0.05 && weichOn();   /* 22.12.: der Finger ist schon weiter, der Ton klingt nach wie mit Pedal: Taste kommt hoch und leuchtet nur noch leise */
+    var tgt = active[m] && !frei ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
     /* Runde 6 (Video-Messlatte): solange der Ton klingt, leuchtet die Taste voll in der Notenfarbe, auch wenn die Hand schon weiter ist */
-    var gtg = active[m] ? 1 : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
+    var gtg = active[m] ? (frei ? 0.38 : 1) : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
   }
   if (G3) {
     var bkH = keyH * 0.62;
@@ -1954,7 +1955,7 @@ function frame(dt) {
   var hPS = RST ? PSX(W / 2 + 1, keyTop + keyH * 0.35) - W / 2 : 1;   /* Referenz-Bühne: Hände so breit und so weit außen wie die Tasten dort, wo die Finger liegen */
   var HSP = RST && S.set.hspr === true && window.KTRefH;   /* echte Hände (Bild-KI): ziehen die Perspektive selbst ein */
   if (RST && !HSP) { cx.save(); cx.translate(W / 2, 0); cx.scale(hPS, 1); cx.translate(-W / 2, 0); }
-  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU);
+  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) { drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU); weichFlush(dpr); }
   if (RST && !HSP) cx.restore();
   if (handsOn && S.set.hfx && window.KTHandFX) hfxDraw(active, CX, kw, dpr, W, H);   /* 14.12. Licht und Glut um die Hände (kthandfx.js, eigene Schicht über den Händen, Schalter aus bis Marvins Okay) */
   /* 13.12. Oktavzahlen auch durch die Hände lesbar (Blindprüfer: C4 und C5 unter den durchscheinenden Händen nur zu etwa 20 % zu sehen; im Piano-Tutorial deutlich):
@@ -2175,8 +2176,12 @@ var FSPAN = { '12': [-5, -3, 1, 5, 8, 10], '13': [-4, -2, 3, 7, 9, 11], '14': [-
   '23': [1, 1, 1, 2, 3, 5], '24': [1, 1, 3, 4, 5, 7], '25': [2, 2, 5, 6, 8, 10], '34': [1, 1, 1, 2, 2, 4], '35': [1, 1, 3, 4, 5, 7], '45': [1, 1, 1, 2, 3, 5] };
 /* Regelgewichte des Fingersatzes (aus dem Video eines echten Pianisten abgeglichen, siehe tests/) */
 var FP = { same: 4, str: 3, rel1: 2, rel2: 1, imp: 0, impC: 14, oct: 1.5, octC: 5, ffp: 0, ffpC: 0.5, cross: 1.5, crossB: 0, t34: 1, bT1: 0, bT1c: 1, bT5: 1.5, bT5c: 0.5, weak: 0.35, rep: 5.25, rep2: 4, seqW: 3, rest: 0.25, keep: 0, fig: 2, vid: 50 };
-function spanCost(fa, pa, fb, pb, side, seq) {
-  if (fa === fb) return pa === pb ? FP.keep : FP.same + Math.abs(pa - pb) * 0.6;   /* derselbe Finger auf anderem Ton: nur zum Umsetzen */
+/* 22.12. fs22 (gehört zur weichen Hand): drei Dinge, die eine Hand nicht so macht. Zwei lange Finger kreuzen sich nicht (kr: kleiner Finger auf den tieferen Nachbarn des Ringfingers),
+   der Daumen geht bei einem Schritt oder Triller nicht auf Schwarz (dt), und hat die Hand Zeit, setzt sie lieber neu an, als sich zu verrenken (ruhe). */
+var FS22 = { kr: 7, dt: 2.5, ruhe: 0.45, zw: 1, gl: 1, on: false };
+function spanCost(fa, pa, fb, pb, side, seq, gap) {
+  var neu = seq && FS22.on;
+  if (fa === fb) return pa === pb ? FP.keep : (FP.same + Math.abs(pa - pb) * 0.6) * (neu ? 1 - (1 - FS22.ruhe) * clamp((gap - 0.35) / 0.25, 0, 1) : 1);   /* derselbe Finger auf anderem Ton: nur zum Umsetzen */
   var f1 = Math.min(fa, fb), f2 = Math.max(fa, fb), p1 = fa < fb ? pa : pb, p2 = fa < fb ? pb : pa;
   var d = (p2 - p1) * side, T0 = FSPAN['' + f1 + f2], c = 0, sw = seq ? FP.seqW : 0, T = [T0[0] - sw, T0[1] - sw, T0[2], T0[3], T0[4] + sw, T0[5] + sw];
   if (d < T[1]) c += FP.str * (T[1] - d); if (d > T[4]) c += FP.str * (d - T[4]);                         /* Dehnung */
@@ -2186,6 +2191,9 @@ function spanCost(fa, pa, fb, pb, side, seq) {
   /* Fünf-Finger-Lage: benachbarte Tasten mit benachbarten Fingern (Abstand der Finger passt zum Abstand der Tasten) */
   if (d > 0) { var wd = Math.abs(keyU(p2) - keyU(p1)); c += Math.min(2, Math.abs((f2 - f1) - wd) * (seq ? FP.ffp : FP.ffpC)); }
   if (seq && f1 === 1 && d < 0) c += FP.cross + (isBlack[fa === 1 ? pb : pa] && !isBlack[fa === 1 ? pa : pb] ? FP.crossB : 0);   /* Daumen unter- oder übersetzen */
+  if (neu && f1 > 1 && d < 0) c += FS22.kr;
+  if (neu && Math.abs(pa - pb) <= 2 && (fa === 1 && isBlack[pa] && !isBlack[pb] || fb === 1 && isBlack[pb] && !isBlack[pa])) c += FS22.dt;
+  if (neu && d > T0[3] && (f2 === 5 && f1 < 3)) c -= Math.min(d - T0[3], sw) * (f1 === 1 ? FP.rel2 : FP.rel1);   /* nacheinander darf die Hand auch weiter aufgehen (5 2 1 über eine Dezime) */
   if (seq && fa === 3 && fb === 4) c += FP.t34 + (!isBlack[pa] && isBlack[pb] ? 1 : 0);
   return c;
 }
@@ -2223,9 +2231,12 @@ function fingerDP(ev, side) {
       prev.cand.forEach(function (pc, pi) {
         /* jeder neue Ton wird am nächstgelegenen Ton davor gemessen (so zählt im Akkord der passende Finger) */
         var t = 0;
-        s.ps.forEach(function (nb, j) { var bj = 0, bd = 1e9; prev.ps.forEach(function (na, q) { var dd = Math.abs(na.p - nb.p); if (dd < bd) { bd = dd; bj = q; } }); t += spanCost(pc.fs[bj], prev.ps[bj].p, cd.fs[j], nb.p, side, true); });
+        s.ps.forEach(function (nb, j) { var bj = 0, bd = 1e9; prev.ps.forEach(function (na, q) { var dd = Math.abs(na.p - nb.p); if (dd < bd) { bd = dd; bj = q; } }); t += spanCost(pc.fs[bj], prev.ps[bj].p, cd.fs[j], nb.p, side, true, gap); });
         /* derselbe Finger gleich danach auf einer anderen Taste: bei schnellem Spiel macht das kein Pianist */
         if (gap < 0.4) s.ps.forEach(function (nb, j) { prev.ps.forEach(function (na, q) { if (pc.fs[q] === cd.fs[j] && na.p !== nb.p) t += gap < 0.2 ? FP.rep : FP.rep2; }); });
+        /* fs22: auch der vorletzte Ton zählt. Derselbe Finger auf einer entfernten Taste heißt Hüpfen, derselbe Ton mit anderem Finger heißt Umgreifen */
+        var vor = FS22.on && k > 1 && s.e.s - st[k - 2].e.s < 0.8 ? st[k - 2] : null, vc = vor && vor.cand[prev.best[pi].from];
+        if (vc) s.ps.forEach(function (nb, j) { vor.ps.forEach(function (na, q) { if (vc.fs[q] === cd.fs[j]) t += FS22.zw * Math.max(0, Math.abs(na.p - nb.p) - 2); else if (na.p === nb.p) t += FS22.gl; }); });
         t /= s.ps.length;
         var v = prev.best[pi].v + t * w;
         if (v < bv) { bv = v; bi = pi; }
@@ -2253,6 +2264,10 @@ function fingerDP(ev, side) {
       if (tot < 3) return;
       var bf = n.hf; Object.keys(cnt).forEach(function (f) { if (cnt[f] > cnt[bf] || !cnt[bf]) bf = +f; });
       if (bf === n.hf || cnt[bf] < tot * 0.5) return;
+      if (FS22.on) {   /* nur tauschen, wenn es zu den Nachbarn mindestens so gut passt */
+        var um = function (f) { var c = 0; [k - 1, k + 1].forEach(function (q) { var o = st[q]; if (!o || Math.abs(o.e.s - s.e.s) > 0.8) return; o.ps.forEach(function (m) { c += q < k ? spanCost(m.hf, m.p, f, n.p, side, true, s.e.s - o.e.s) : spanCost(f, n.p, m.hf, m.p, side, true, o.e.s - s.e.s); }); }); return c; };
+        if (um(bf) > um(n.hf)) return;
+      }
       if (s.ps.some(function (m, j) { return j !== i && (m.hf === bf || (j < i ? m.hf >= bf : m.hf <= bf)); })) return;
       n.hf = bf;
     });
@@ -2368,7 +2383,7 @@ function planHand(hk) {
   var ev = [];
   /* Töne, die fast gleichzeitig beginnen, sind ein Griff. Ausnahme Glissando: dort ist jeder Ton ein eigener Anschlag. */
   N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06 && !n.gl && !e.n[0].gl) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
-  fingerDP(ev, sd);
+  FS22.on = weichOn(); fingerDP(ev, sd);
   /* Zeiten der Oktavgriffe (Daumen und kleiner Finger, eine Oktave oder mehr): dazwischen bleibt die Hand gespreizt */
   ev.forEach(function (e) {
     var f1 = e.n.filter(function (n) { return n.hf === 1; }), f5 = e.n.filter(function (n) { return n.hf === 5; });
@@ -2425,8 +2440,8 @@ function planHand(hk) {
 }
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
-  var sig = S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
-  if (sig !== HPL.sig) { HPL.sig = sig; HPL.L = planHand('L'); HPL.R = planHand('R'); }
+  var wo = weichOn() ? 'f' : '', sig = wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
+  if (sig !== HPL.sig || HPL.n !== S.notes) { HPL.sig = sig; HPL.n = S.notes;   /* dasselbe Stück neu geöffnet: gleiche Kennung, aber neue Noten ohne Finger */ HPL.nk = (S.fvName || '') + wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
 function planAt(B, t) {
@@ -2774,8 +2789,44 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
 /* 14.12. Echte Hände: fertige Bilder (Blender-Hand, mit lokaler Bild-KI zu echter Haut veredelt, ktrefh.js). Lage aus demselben Handplaner
    wie die gezeichnete Hand: die Mitte der Fingerspitzen von Zeige-, Mittel- und Ringfinger liegt dort, wo die Finger des Planers liegen;
    welche Finger gedrückt sind, wählt das Bild (32 Stellungen), Wechsel mit 70 ms Überblendung */
+/* 22.12. Weiche Hand (Marvin 22.12. 10:50 Berlin: „unflüssig, springen mit den fingern, der hand hin und her … ‚schnallt‘ so auf anstatt entspannt auf und zu zu gehen“):
+   ein gemaltes Bild auf einem Netz mit 15 Gliedern, Weg der Hand für das ganze Stück vorausgeplant (kthandweich.js). Ersetzt den Wechsel zwischen acht fertigen Haltungen.
+   Für alle an. Rückfall auf die gemalte Hand davor: S.set.hw22 = false, für einen Aufruf ?weich=0. Beide Hände werden gesammelt und in weichFlush in einem Zug gezeichnet. */
+var WH_AUS = /[?&]weich=0/.test(location.search), WHQ = [], WHW = 0, WHT = { s: -1, ms: 0 };
+function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
+/* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
+function weichPlan(h, hk, hr) {
+  var PL = handPlans(), P = h.wP, neu = h.wK !== PL.nk || h.wN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12;
+  if (!neu) { if (h.wG) weichMehr(h); return h.wP; }
+  h.wK = PL.nk; h.wN = S.notes; h.wG = null; var A = [], sm = 0, sn = 0;
+  S.notes.forEach(function (n) { if (!n.hf || n.h !== 'L' && n.h !== 'R') return; var u = keyU(n.p); sm += u; sn++; if (n.h === hk) A.push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
+  var q = [A, hk === 'R' ? 1 : -1, sn ? sm / sn : 0, hr]; if (A.length <= 90) return h.wP = KTHandWeich.plan.apply(null, q);
+  h.wQ = q; h.wG = KTHandWeich.planG.apply(null, q); return weichNah(h);
+}
+/* langes Stück: sofort nur die Umgebung der Stelle (oder die nächstliegenden Töne, wenn die Hand gerade lange pausiert), der Rest über die nächsten Bilder */
+function weichNah(h) {
+  var q = h.wQ, A = q[0], t = T(), N = A.filter(function (n) { return n.e > t - 5 && n.s < t + 14; }); h.wA = t - 2; h.wE = t + 9;
+  if (N.length < 2) N = A.slice().sort(function (a, b) { return Math.abs(a.s - t) - Math.abs(b.s - t); }).slice(0, 40);
+  return h.wP = KTHandWeich.plan(N, q[1], q[2], q[3]);
+}
+function weichMehr(h) {
+  var a = performance.now(), t = T(), r, rec = document.body.classList.contains('recfull'); if (WHT.s !== nowS) { WHT.s = nowS; WHT.ms = 0; }
+  while (rec || WHT.ms < 4) { r = h.wG.next(); var b = performance.now(); WHT.ms += b - a; a = b; if (r.done) { h.wG = h.wQ = null; h.wP = r.value; return; } }
+  if (t < h.wA || t > h.wE) weichNah(h); dirty();
+}
+function drawWeichHand(h, hk, sd, col, kw, alpha) {
+  if (!KTHandWeich.ready()) { KTHandWeich.start(); WHW = WHW || performance.now(); if (performance.now() - WHW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
+  WHW = 0; var P = weichPlan(h, hk, RSTG.kh / kw); if (!P) return false;
+  var R = KTHandWeich.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
+  R.hk = hk; R.col = col.rgb || col; R.fx = S.set.fx !== false; R.kb = RSTG.kb; WHQ.push(R); return true;
+}
+function weichFlush(dpr) {
+  if (!WHQ.length) return; var q = WHQ; WHQ = []; if (!KTHandWeich.paint(cx, q, dpr)) return;
+  var tS = T(); q.forEach(function (R) { (RSTG.tips || (RSTG.tips = {}))[R.hk] = R.tips.map(function (p) { return [p[0], p[1] - (HL.y || 0)]; }); (RSTG.tipsH || (RSTG.tipsH = {}))[R.hk] = [nowS, tS]; (RSTG.ext || (RSTG.ext = {}))[R.hk] = null; }); RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = tS;
+}
 function drawSpriteHand(h, hk, sd, col, kw, alpha) {
   if (!h.fg || !RSTG.kh || !RSTG.X) return false;
+  if (weichOn() && drawWeichHand(h, hk, sd, col, kw, alpha)) return true;
   if ((S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
   if (S.set.hpart === 'D' && KTRefH.whole && drawWholeHand(h, hk, sd, col, kw, alpha)) return true;
   if (S.set.hpart === 'D' && KTRefH.whole && KTRefH.whole.Q && !KTRefH.whole.Q.ok && !KTRefH.whole.Q.fail) { ST3.hw = ST3.hw || performance.now(); if (performance.now() - ST3.hw < 1500) { setTimeout(dirty, 200); return true; } }   /* 22.12.: Blatt lädt noch, höchstens 1,5 s keine Hand statt einer anderen, danach die Ersatzhand */
@@ -5414,7 +5465,7 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
 /* Paket U 17.12. (Handy-Messung Planer: Ladebild 20 Bilder pro Sekunde, ein 581-ms-Bild, davon 278 ms Fingergewichte aus ktrefh.js): die Handbilder und ihre Vorarbeit
    erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
-function refHStart() { if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
+function refHStart() { if (weichOn()) KTHandWeich.start(); if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
   /* 22.12.: das Programm der Bühne (950 KB) schon auf der Startseite im Leerlauf laden, nicht erst beim Antippen eines Stücks */
   if (S.set.stage3d && !window.KTStage3D) st3Load(); setTimeout(warmStep, 600); }
 /* 22.12. (Marvin: „extrem flüssig und smooth“): das erste Öffnen eines Stücks hing kurz, weil Bühne, Grafikprogramme und Handteile erst in diesem Moment entstanden.

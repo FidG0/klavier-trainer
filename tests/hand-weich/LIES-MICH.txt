@@ -1,0 +1,7 @@
+Weiche Hand (22.12.2026), Werkzeuge
+netz.py    baut ref/hand-weich.webp und ref/hand-weich.json aus dem gemalten Blatt Q (Marvins Gemini-Bild, liegt im Gehirn, nicht hier). Braucht scipy.
+film.js    node film.js <App-Ordner> <Ausgabe> <Stück 0|1|x> <von> <bis> <Bilder/s> [Einstellungen als JSON] [Adresszusatz] [Pixeldichte]
+           Bilderfolge plus tips.json (Fingerspitzen je Bild). NOPIC=1 misst nur. Stück 0 Für Elise, 1 Präludium, x Tonleiter und Akkorde.
+bahn.js    prüft die geplante Bewegung ohne Browser in 1 bis 2 Sekunden: Tempo, Ruckeln, Treffer je Hand. Notenlisten vorher mit noten.js holen.
+noten.js   schreibt die Noten samt Fingern aus der App nach <Ausgabe>/n.json (Aufruf wie film.js)
+mess.py    vergleicht mehrere tips.json: Weg je Bild, Ruckeln, Sprünge (in Tastenbreiten)
