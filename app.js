@@ -4421,7 +4421,7 @@ function renderLib() {
   var it = L[0], open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   /* 14.12. (Masterprompt Startseite): Für Elise zeigt immer das eigene Kartenbild aus der aktuellen App (große Klaviatur, echte Hände),
      andere Stücke ihr Bühnenbild. Vorher kam bei Für Elise ein kleines Bühnenbild im Thema Glut mit abgeschnittenen Händen. */
-  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (heroOf(it.id) || thumbOf(it.id));
+  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (heroOf(it.id) || thumbOf(it.id) || (GTH.v ? genThumb(it.id, 672, 420) : ''));
   /* 14.12.: Stand = wo man zuletzt war (Teil und Minute), Balken = Stelle im Stück, Play springt dorthin. Ohne gespielte Stelle wie bisher. */
   var rs = resumeOf(it), stars = it.got ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '', sub, pct;
   if (rs && rs.done) { sub = 'Einmal ganz gespielt' + stars; pct = 100; }
@@ -4699,7 +4699,7 @@ $('streak').onclick = function () { homeSanft('prog'); };
 $('hsRing').onclick = $('hsRow').onclick = function () { homeSanft('prog'); };
 $('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeSanft('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
-function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
+function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; if (u.length < 3000 && u.indexOf('data:') === 0) u = ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
 /* 14.12. (Masterprompt Referenzniveau, Lieder): Stücke ohne Bild aus dem Video (Tonaufnahmen, Video nicht mehr gespeichert, Bild noch nicht fertig)
    zeigten ein schwarzes Kästchen. Referenz C2 „Lieder“: jedes Stück hat ein leuchtendes Vorschaubild in seiner Farbe. Jetzt malt die App eins:
    kleine Bühne im Thema des Stücks, fallende Noten links und rechts in den Handfarben, Trefferlinie, Klaviatur. Immer gleich je Stück (aus dem Namen),
@@ -4759,15 +4759,25 @@ function genThumb(id, w0, h0) {
 function captureThumb(url, id) {
   if (!url || !id || thumbOf(id)) return;
   var tv = document.createElement('video'); tv.muted = true; tv.playsInline = true; tv.preload = 'auto'; tv.src = url;
-  tv.onloadedmetadata = function () { tv.currentTime = Math.min(Math.max(1, tv.duration * 0.33), tv.duration - 0.5); };
+  /* 22.12.: Tonaufnahmen haben kein Bild (vorher wurde ein schwarzes Kästchen gespeichert, jetzt malt genThumb eins). Dunkle Stellen im Video überspringen:
+     bis zu vier Stellen ansehen, die erste helle nehmen, sonst die hellste. Ganz schwarze Bilder (unter 3000 Zeichen, siehe thumbOf) zählen nicht. */
+  var at = [0.33, 0.5, 0.2, 0.7], n = 0, best = -1, img = '';
+  var seek = function () { tv.currentTime = Math.min(Math.max(1, tv.duration * at[n]), Math.max(0, tv.duration - 0.5)); };
+  var ende = function () {
+    tv.onseeked = null; tv.removeAttribute('src'); tv.load();
+    if (img.length < 3000) return;
+    try { localStorage.setItem('kt:thumb:' + id, img); } catch (e) { return; }
+    autoTheme(id, img); if ($('empty').style.display !== 'none') renderLib(); if (S.songId === id) updTop();
+  };
+  tv.onloadedmetadata = function () { if (!tv.videoWidth || !isFinite(tv.duration)) { tv.removeAttribute('src'); tv.load(); return; } seek(); };
   tv.onseeked = function () {
     try {
-      var c = document.createElement('canvas'), w = 320, h = Math.round(w * (tv.videoHeight / tv.videoWidth || 0.5625)); c.width = w; c.height = Math.min(h, 240);
-      c.getContext('2d').drawImage(tv, 0, (c.height - h) / 2, w, h);
-      localStorage.setItem('kt:thumb:' + id, c.toDataURL('image/jpeg', 0.72)); autoTheme(id, thumbOf(id));
-      if ($('empty').style.display !== 'none') renderLib();
-    } catch (e) {}
-    tv.removeAttribute('src'); tv.load();
+      var c = document.createElement('canvas'), w = 320, h = Math.round(w * tv.videoHeight / tv.videoWidth); c.width = w; c.height = Math.min(h, 240);
+      var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(tv, 0, (c.height - h) / 2, w, h);
+      var d = g.getImageData(0, 0, w, c.height).data, sum = 0, cnt = 0; for (var i = 0; i < d.length; i += 64) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; cnt++; }
+      if (sum / cnt > best) { best = sum / cnt; img = c.toDataURL('image/jpeg', 0.72); }
+    } catch (e) { ende(); return; }
+    if (best > 22 || ++n >= at.length) ende(); else seek();
   };
 }
 function curSecIdx() { var t = T(); for (var i = 0; i < SEC.length; i++) if (t >= SEC[i].s - 0.05 && t < SEC[i].e) return i; return -1; }
@@ -4863,7 +4873,7 @@ function isFav(id) { return favList().indexOf(id) >= 0; }
 function updTop() {
   var fb = $('favbtn'), th = $('fthumb'), has = !S.demo && !!S.songId;
   if (fb) { fb.style.display = has ? '' : 'none'; fb.classList.toggle('on', has && isFav(S.songId)); fb.title = fb.classList.contains('on') ? 'Favorit (antippen zum Entfernen)' : 'Als Favorit merken'; }
-  if (th) { var u = has ? thumbOf(S.songId) : ''; th.style.backgroundImage = u ? 'url(' + u + ')' : ''; }
+  if (th) { var u = has ? songThumb(S.songId) : ''; th.style.backgroundImage = u ? 'url(' + u + ')' : ''; }
 }
 $('favbtn').onclick = function () {
   var L = favList(), i = L.indexOf(S.songId);

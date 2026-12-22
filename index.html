@@ -2268,6 +2268,10 @@ body.rm #busy .bk-arr{animation:none}
 #bnav{transition:opacity .28s ease-out,display .28s allow-discrete}
 body:not(.home-on) #bnav{opacity:0;pointer-events:none}
 body.rm #empty,body.rm #bnav{transition:none}
+/* 22.12. Nachtprüfung: Liedtitel zwei Zeilen statt „Für Elise (Beeth…“; Lernweg endet unten bündig (vorher blieb unter dem Knopf ein blauer Streifen); sehr schmale Handys: Format- und Mikrofon-Schilder passen in ihre Kästen */
+#v-lib .llist:not(.grid) .srow .stx b{display:-webkit-box!important;white-space:normal;-webkit-line-clamp:2!important;overflow-wrap:anywhere;line-height:1.22}
+#psheet .pgow{margin-bottom:calc(-24px - env(safe-area-inset-bottom))}
+@media (max-width:350px){#xsheet .seg2 button{padding-left:8px!important;padding-right:6px!important;gap:0 6px!important}#xsheet .seg2 button b{font-size:13.5px!important;letter-spacing:0}#psheet .mcards .mtag{padding:3px 5px!important;font-size:9px!important;letter-spacing:0!important;align-self:flex-start;margin-left:-4px;margin-right:-6px}}
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:ease-out}
 @keyframes hInM{from{transform:translateY(10px)}}
