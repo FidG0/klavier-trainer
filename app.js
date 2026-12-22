@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.36';
+var VERSION = '6.6.37';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2791,7 +2791,7 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
    welche Finger gedrückt sind, wählt das Bild (32 Stellungen), Wechsel mit 70 ms Überblendung */
 /* 22.12. Weiche Hand (Marvin 22.12. 10:50 Berlin: „unflüssig, springen mit den fingern, der hand hin und her … ‚schnallt‘ so auf anstatt entspannt auf und zu zu gehen“):
    ein gemaltes Bild auf einem Netz mit 15 Gliedern, Weg der Hand für das ganze Stück vorausgeplant (kthandweich.js). Ersetzt den Wechsel zwischen acht fertigen Haltungen.
-   Für alle an. Rückfall auf die gemalte Hand davor: S.set.hw22 = false, für einen Aufruf ?weich=0. Beide Hände werden gesammelt und in weichFlush in einem Zug gezeichnet. */
+   Für alle an, seit 22.12. 13:15 Berlin schlanker und heller (Marvin 12:11: „wie ‚würste‘“, danach „c mischung“). Rückfall auf die gemalte Hand davor: S.set.hw22 = false, für einen Aufruf ?weich=0. Beide Hände werden gesammelt und in weichFlush in einem Zug gezeichnet. */
 var WH_AUS = /[?&]weich=0/.test(location.search), WHQ = [], WHW = 0, WHT = { s: -1, ms: 0 }, WHF = { x: 1, y: 1, rot: 1, tilt: 1, roll: 1 };
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */

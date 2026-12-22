@@ -27,10 +27,10 @@
     return r; });
   SEG[0].forEach(function (g) { g.L *= 1.1; });   /* Daumen eine Spur länger als gemalt, sonst erreicht er die weiße Taste nur an ihrer Vorderkante */
   /* Richtung eines Glieds: die gemalte Biegung bleibt, der Daumen beugt sich beim Krümmen zur Hand hin */
-  function yawS(f, s, q) { return q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * (f ? 0.8 : 1) + (f ? 0 : (s === 1 ? 0.25 : s === 2 ? 0.55 : 0) * (q.c - CP[0])); }
+  function yawS(f, s, q) { return q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * (f ? 0.8 : 1) - (f && s ? HP.konv * s * (0.35 + q.c) * (q.yaw - 0.02) : 0) + (f ? 0 : (s === 1 ? 0.25 : s === 2 ? 0.55 : 0) * (q.c - CP[0])); }
   function reach(f, c, up) { var S = SEG[f], t = f ? 1 : 0; return S[0].L * Math.cos(A0[t][0] + c * AC[t][0] - up * AU[t][0]) + S[1].L * Math.cos(A0[t][1] + c * AC[t][1] - up * AU[t][1]) + S[2].L * Math.cos(A0[t][2] + c * AC[t][2] - up * AU[t][2]); }   /* ohne Zwischenspeicher: läuft beim Planen hunderttausendfach */
   function reachD(f, c, up) { var S = SEG[f], t = f ? 1 : 0; return -AC[t][0] * S[0].L * Math.sin(A0[t][0] + c * AC[t][0] - up * AU[t][0]) - AC[t][1] * S[1].L * Math.sin(A0[t][1] + c * AC[t][1] - up * AU[t][1]) - AC[t][2] * S[2].L * Math.sin(A0[t][2] + c * AC[t][2] - up * AU[t][2]); }
-  var YAW0 = [-0.64, -0.14, -0.05, 0.03, 0.18], YMIN = [-1.35, -0.66, -0.44, -0.20, -0.02], YMAX = [-0.12, 0.26, 0.30, 0.46, 0.85];
+  var YAW0 = [-0.60, -0.11, -0.04, 0.04, 0.16], YMIN = [-1.35, -0.66, -0.44, -0.20, -0.02], YMAX = [-0.12, 0.26, 0.30, 0.46, 0.85];
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   /* Ziel (x, y in Handkoordinaten, y in Fingerrichtung) -> Fingerstellung {yaw, c, up} */
   function solve(f, x, y, up) { var dx = x - J0[f][0][0], dy = y - J0[f][0][1]; return solveR(f, Math.atan2(dx, dy), Math.sqrt(dx * dx + dy * dy), up || 0); }
@@ -47,7 +47,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 3.0, c0: [0.20, 0.30, 0.27, 0.30, 0.32], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, mitk: 0.42, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: .02, trav: .16, uweg: .07, umax: .5, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
+  var HP = { u: 3.1, konv: 0.55, c0: [0.20, 0.20, 0.15, 0.20, 0.27], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, mitk: 0.42, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: .02, trav: .16, uweg: .07, umax: .5, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 9.3], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -119,7 +119,7 @@
       rand(W, ax, 0.02, 0); rand(W, ay, 0.02, 0); randW(W, rand(W, ao, 0.02, 0.30), 0.02);
       yield; var Wy = W.slice(); smooth(W, [ax], HP.lam); yield; smooth(Wy, [ay, ao], HP.lamY); yield; setTilt(HP.tilt);   /* zwischen den Haeppchen zeichnet pose() und stellt die Neigung um */
       /* Tiefe auf der Taste: die Hand bleibt ruhig, der Finger trifft dort, wo er von ihr aus natuerlich hinkommt (weiss vorn bis knapp zwischen die schwarzen, schwarz auf der Kuppe) */
-      if (it < 5) C.forEach(function (c) { k = K(c.s + 0.03); var q = RT0[c.f], y = (ay[k] * hr + ao[k] - u * (-q[0] * Math.sin(rot[k]) + q[1] * CT * Math.cos(rot[k]))) / hr; c.y += (cl(y, c.bl ? 0.32 : c.f ? (c.mb ? 0.38 : 0.63) : 0.74, c.bl ? 0.46 : 0.86) - c.y) * 0.6; });
+      if (it < 5) C.forEach(function (c) { k = K(c.s + 0.03); var q = RT0[c.f], y = (ay[k] * hr + ao[k] - u * (-q[0] * Math.sin(rot[k]) + q[1] * CT * Math.cos(rot[k]))) / hr; c.y += (cl(y, c.bl ? 0.30 : c.f ? (c.mb ? 0.20 : 0.60) : 0.74, c.bl ? (c.f % 4 ? 0.46 : 0.57) : 0.86) - c.y) * 0.6; });
       if (it === 6) break; if (it === 3) for (i = 0; i < C.length; i++) { drop(C[i]); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
       /* was ein Finger von dieser Bahn aus nicht erreicht, holt die Hand in der naechsten Runde nach */
       for (i = 0; i < C.length; i++) { hol(C[i], i); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
@@ -208,7 +208,7 @@
       C[k * 5] = h1 * A[0] + h2 * m[s][0] + h3 * B[0] + h4 * m[s + 1][0]; C[k * 5 + 1] = h1 * A[1] + h2 * m[s][1] + h3 * B[1] + h4 * m[s + 1][1]; C[k * 5 + 2] = dy / l; C[k * 5 + 3] = -dx / l; C[k * 5 + 4] = (J[s][2] || 0) * (1 - t) + (J[s + 1][2] || 0) * t; }
     return C;
   }
-  var ARM = 0.95;   /* so weit wird der Handrücken unten in den Unterarm verlängert, damit das Handgelenk weich ausläuft */
+  var ARM = 0.35;   /* so weit wird der Handrücken unten in den Unterarm verlängert, damit das Handgelenk weich ausläuft */
   /* Netz vorbereiten: jeder Punkt bekommt je Finger seine Lage (u entlang, v quer) auf der gemalten Mittellinie */
   function prep(m) {
     var n = m.p.length / 2, P = new Float32Array(n * 2), uv = new Float32Array(n * 4), B = [], R = PJ.map(function (q) { return curve(q.map(function (p) { return [(p[0] - 795) / U0, (248 - p[1]) / U0, 0]; })); });
@@ -231,12 +231,12 @@
   var FS = '#version 300 es\nprecision highp float;in vec4 vq;in vec2 vp;in float vs;uniform sampler2D T;uniform vec3 D;uniform vec3 N;uniform vec3 L[5];uniform vec4 A;uniform vec2 Y;uniform vec2 H;uniform float S2;out vec4 o;' +
     'void main(){vec2 t=vq.xy;float fd=1.-smoothstep(Y.x,Y.y,t.y);' +
     'if(D.z>0.){float s=textureLod(T,t,3.5).a*.2;for(int i=0;i<8;i++){float w=float(i)*.785;s+=textureLod(T,t+vec2(cos(w),sin(w))*(i%2==0?.020:.034),3.5).a*.1;}s=smoothstep(.26,.95,s);o=vec4(.10,.03,.09,1.)*(s*D.z*fd*(1.-smoothstep(H.x-S2,H.x+S2*.4,vp.y)));return;}' +
-    'vec4 c=texture(T,t,-.7);' +
+    'vec4 c=texture(T,t,-.7);float dk=1.-smoothstep(.30,.62,dot(c.rgb,vec3(.3,.59,.11))/max(c.a,.01));c.rgb=mix(c.rgb,vec3(.80,.40,.24)*c.a,dk*.55);c.rgb=min(c.rgb*mix(vec3(1.07,1.13,1.10),vec3(1.,.97,.94),smoothstep(.15,.75,t.y)),vec3(c.a));' +
     /* gebeugte Glieder drehen sich vom Licht weg: Schattenton des Blatts mit klarer Kante, wie im Vorbildvideo */
-    'float k=vs-.10*vq.w*vq.w*30.*step(.6,vq.z);float w=fwidth(k)+.02;float sh=smoothstep(H.y-w,H.y+w,k)*smoothstep(.75,1.05,vq.z);c.rgb*=mix(vec3(1.),vec3(.89,.76,.74),sh*.8);' +
-    'c.rgb*=mix(vec3(1.),vec3(.80,.60,.56),smoothstep(Y.x-.26,Y.y,t.y));' +
+    'float k=vs-.10*vq.w*vq.w*30.*step(.6,vq.z);float w=fwidth(k)+.02;float sh=smoothstep(H.y-w,H.y+w,k)*smoothstep(.75,1.05,vq.z);c.rgb*=mix(vec3(1.),vec3(.89,.76,.74),sh*.45);' +
+    'c.rgb*=mix(vec3(1.),vec3(.86,.62,.52),smoothstep(Y.x-.30,Y.y,t.y));' +
     /* Licht der klingenden Noten: stark an der drückenden Kuppe, weich über die Hand, dazu eine Kante nach oben zur Trefferlinie */
-    'float l=0.;for(int i=0;i<5;i++){vec2 d=(vp-L[i].xy)*A.w;l+=L[i].z*(.62*exp(-dot(d,d)*4.)+.38*exp(-dot(d,d)*.45));}l=min(l,1.);' +
+    'float l=0.;for(int i=0;i<5;i++){vec2 d=(vp-L[i].xy)*A.w;l+=L[i].z*(.76*exp(-dot(d,d)*4.)+.24*exp(-dot(d,d)*.45));}l=min(l,1.);' +
     'float r=clamp(c.a-textureLod(T,t+vec2(0.,-.017),2.).a,0.,1.);' +
     'float m=clamp(A.x+A.y*l,0.,1.);c.rgb=c.rgb*mix(vec3(1.),.50+.85*N,m)+N*c.a*(A.z*r*(.35+l)+.16*l*A.y);o=min(c,vec4(c.a))*fd;}';
   function sh(t, s) { var o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error('KTHandWeich ' + g.getShaderInfoLog(o)); return o; }
@@ -265,14 +265,14 @@
     for (f = 0; f < 5; f++) { CX[f] = curve(W.J[f], CX[f]); var p = W.pit[f], s = SEG[f][0].yaw; pc[f] = [p[0], p[1], p[2]]; }
     for (i = 0; i < M.n; i++) {
       var x = M.P[i * 2], y = M.P[i * 2 + 1], L = M.B[i], nb = L.length / 6, px = V[0] * x + V[1] * y, py = V[3] * x + V[4] * y, pz = V[6] * x + V[7] * y, sx = 0, sy = 0, sz = 0, sw = 0, be = 0;
-      for (var b = 0; b < nb; b++) { f = L[b * 4]; var w = L[b * 4 + 1], u = L[b * 4 + 2], q = at(CX[f], u, L[b * 4 + 3], 1), h = q[2], e = nb * 4 + b * 2; q = at(CX[f], u, L[b * 4 + 3], 1 + wz * (h - ZK));
+      for (var b = 0; b < nb; b++) { f = L[b * 4]; var w = L[b * 4 + 1], u = L[b * 4 + 2], q = at(CX[f], u, L[b * 4 + 3], 1), h = q[2], e = nb * 4 + b * 2; q = at(CX[f], u, L[b * 4 + 3], (1 + wz * (h - ZK)) * (1 - (f ? LK.duenn : LK.duenn * 0.5) * ss((u - 0.1) / 1.3) - (f ? LK.spitz : 0) * ss((u - 1) / 2)));
         sx += w * (q[0] + L[e]); sy += w * (q[1] + L[e + 1]); sz += w * h; sw += w; var P = pc[f], a = u < 0.5 ? P[0] : u < 1.5 ? P[0] + (P[1] - P[0]) * (u - 0.5) : u < 2.5 ? P[1] + (P[2] - P[1]) * (u - 1.5) : P[2]; be += w * a; }
       px = px * (1 - sw) + sx; py = py * (1 - sw) + sy; pz = pz * (1 - sw) + sz; var d = i * 4; D[d] = ox + mr * px * k; D[d + 1] = oy - py * k; D[d + 2] = (pz - z0) * k; D[d + 3] = be;
     }
     return W.J.map(function (j) { return [ox + mr * j[3][0] * k, oy - j[3][1] * k]; });
   }
   /* Stellschrauben des Aussehens: per Breite der Finger mit der Höhe, sx/sy/sa Schattenwurf, amb/lit/rim Notenlicht, y0/y1 Auslaufen am Handgelenk, bk ab welcher Beugung der Schattenton kommt */
-  var LK = { dpr: 2.3, per: 0.16, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.40, amb: 0.17, lit: 1.15, rim: 0.85, y0: 0.76, y1: 0.97, bk: 0.95 };
+  var LK = { dpr: 2.3, per: 0.08, duenn: 0.10, spitz: 0.08, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.30, amb: 0.05, lit: 0.95, rim: 0.85, y0: 0.74, y1: 0.95, bk: 0.95 };
   function paint(cx, L, dpr) {
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
     var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; if (cv.width !== mw * L.length || cv.height !== mh) { cv.width = mw * L.length; cv.height = mh; }
