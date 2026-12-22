@@ -1,0 +1,10 @@
+// Lange Stuecke: Rechenzeit beim Oeffnen und schlimmste Bilder. node load.js port noten
+const open=require('./lib');const [,,port,N]=process.argv;
+(async()=>{const {b,c,pg,errs}=await open(port,{song:1,theme:'glut',seed:1,dpr:1});
+await pg.evaluate(()=>{for(const P of [WebGL2RenderingContext.prototype])for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])P[k]=function(){};window.requestAnimationFrame=()=>0;});
+const cdp=await c.newCDPSession(pg);await cdp.send('Profiler.enable');await cdp.send('Profiler.start');
+const r=await pg.evaluate(async N=>{let a=7;const R=()=>{a=a*16807%2147483647;return a/2147483647};const n=[];let t=1;while(n.length<N){const dt=.12+R()*.3;const base=40+Math.floor(R()*12),hi=62+Math.floor(R()*22);if(R()<.6)n.push({s:t,e:t+.4+R(),p:base,a:.8,h:'L',f:0,hx:false});if(R()<.3)n.push({s:t,e:t+.5,p:base+7,a:.8,h:'L',f:0,hx:false});n.push({s:t,e:t+.3,p:hi,a:.8,h:'R',f:0,hx:false});if(R()<.4)n.push({s:t,e:t+.3,p:hi+4,a:.8,h:'R',f:0,hx:false});if(R()<.2)n.push({s:t,e:t+.3,p:hi+12,a:.8,h:'R',f:0,hx:false});t+=dt}
+const o={noten:n.length,dauer:Math.round(t)};let q=performance.now();__kt.setNotes(n);o.setNotes=Math.round(performance.now()-q);q=performance.now();__kt.stepAt(5,1/60);o.erstesBild=Math.round(performance.now()-q);
+const T=[];for(let i=0;i<400;i++){q=performance.now();__kt.stepAt(30+i/60,1/60);T.push(performance.now()-q);if(i%50==0)await new Promise(r=>setTimeout(r,0))}T.sort((x,y)=>x-y);o.med=+T[200].toFixed(1);o.p95=+T[380].toFixed(1);o.max=+T[399].toFixed(1);return o},+N);
+const {profile}=await cdp.send('Profiler.stop');const self={},id={};profile.nodes.forEach(n=>id[n.id]=n);profile.samples.forEach((s,i)=>{const n=id[s].callFrame;const k=n.functionName+' '+n.url.split('/').pop()+':'+(n.lineNumber+1);self[k]=(self[k]||0)+profile.timeDeltas[i]/1000});
+console.log(JSON.stringify(r),errs);Object.entries(self).sort((a,b)=>b[1]-a[1]).slice(0,10).forEach(([k,v])=>console.log(Math.round(v)+'ms',k));await b.close()})();
