@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.29';
+var VERSION = '6.6.30';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -5245,9 +5245,10 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 syncStageUI();
 /* Paket B 17.12.: nahe Kamera (Standard aus, an erst nach Marvins Okay) */
 var KGL_DEF = true;   /* Paket B Runde 6 (17.12.): Kristall-Noten als klares Glas; Standard an, weil Blindrunde 5 besser war (2 von 2 frischen Prüfern, Material 62,5 statt 50 %); aus = Bild von 6.6.17 */
-/* 22.12. Seidenglas-Noten (nb22), von Marvin gewählt, aus bis zu seinem Okay zum Einschalten. Zum Ansehen für einen Aufruf: ?noten=1 */
-var NB_URL = /[?&]noten=1\b/.test(location.search);
-function nbOn() { return NB_URL || S.set.nb22 === true; }
+/* 22.12. Seidenglas-Noten (nb22): von Marvin gewählt und am 22.12. für alle eingeschaltet (6.6.30). Rückfall auf die alten Noten: nb22 = false, für einen Aufruf ?noten=0 */
+var NB_AUS = /[?&]noten=0\b/.test(location.search);
+function nbOn() { return !NB_AUS && S.set.nb22 !== false; }
+if (nbOn() && $('tNT2')) $('tNT2').parentNode.style.display = 'none';   /* „Kurze Noten kürzer“ wirkt nur bei den alten Noten, Seidenglas zeigt immer die echte Länge */
 function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true; }
 (function () { var el = $('tKGl'); if (!el) return; var sy = function () { el.classList.toggle('on', kglOn()); }; el.onclick = function () { S.set.kgl = !kglOn(); saveSettings(); sy(); dirty(); }; sy(); })();
 (function () { var el = $('tCNah'); if (!el) return; var sy = function () { el.classList.toggle('on', S.set.cnah === true); }; el.onclick = function () { S.set.cnah = S.set.cnah !== true; AV.near = false; AV.nearT = null; saveSettings(); sy(); dirty(); }; sy(); })();
