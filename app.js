@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.34';
+var VERSION = '6.6.35';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -5476,7 +5476,8 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
 /* Paket U 17.12. (Handy-Messung Planer: Ladebild 20 Bilder pro Sekunde, ein 581-ms-Bild, davon 278 ms Fingergewichte aus ktrefh.js): die Handbilder und ihre Vorarbeit
    erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
-function refHStart() { if (weichOn()) KTHandWeich.start(); if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
+function refHStart() { if (weichOn()) KTHandWeich.start();   /* das Blatt der Hand davor lädt nur noch, wenn die weiche Hand auf diesem Gerät nicht geht (drawWholeHand) */
+  else if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
   /* 22.12.: das Programm der Bühne (950 KB) schon auf der Startseite im Leerlauf laden, nicht erst beim Antippen eines Stücks */
   if (S.set.stage3d && !window.KTStage3D) st3Load(); setTimeout(warmStep, 600); }
 /* 22.12. (Marvin: „extrem flüssig und smooth“): das erste Öffnen eines Stücks hing kurz, weil Bühne, Grafikprogramme und Handteile erst in diesem Moment entstanden.
@@ -5486,7 +5487,7 @@ var WARM = { i: 0, tap: 0, n: 0, on: false };
 function warmStep() {
   if (WARM.i > 5 || !S.set.stage3d || ST3.fail || /[?&]warm=0\b/.test(location.search)) return;
   if (!S.demo || !v.paused || PERF.test) return;   /* schon in einem Stück: dort zeichnet die Hauptschleife selbst */
-  var Q = window.KTRefH && KTRefH.whole && S.set.hpart === 'D' ? KTRefH.whole.Q : null;
+  var Q = weichOn() ? { ok: KTHandWeich.ready() } : window.KTRefH && KTRefH.whole && S.set.hpart === 'D' ? KTRefH.whole.Q : null;
   if (document.hidden || !stageCovered() || $('sheet').style.display === 'block' || !$('isheet').hidden || !$('asheet').hidden || !$('cdlg').hidden || document.getElementById('splash') || !$('onb').hidden || performance.now() - WARM.tap < 900 || !window.KTStage3D || (Q && !Q.ok && !Q.fail)) { if (++WARM.n < 400) setTimeout(warmStep, 300); return; }
   var h = S.set.hands, vis0 = Object.assign({}, vis), t0 = performance.now(), tk = THM.key, L0 = libList()[0], k1 = L0 ? themeKeyFor(L0.id) : 'glut';
   if (!KTT.THEMES[k1]) k1 = tk;
