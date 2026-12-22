@@ -1186,22 +1186,22 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
 var CAM21 = { k: null, p: null, h: 0.1, vor: 2.0, min: 19, max: 32 };
 function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
 function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
-function camPlan() {
+function camPlan(q) {
   var PL = hands.L && hands.L.tnP, PR = hands.R && hands.R.tnP; if (S.focus !== 'B' || !PL && !PR) return null;
-  if (CAM21.k && CAM21.k[0] === PL && CAM21.k[1] === PR) return CAM21.p;
-  CAM21.k = [PL, PR]; CAM21.p = null; var h = CAM21.h, t0 = 1e9, t1 = -1e9, k, i;
+  if (CAM21.k && CAM21.k[0] === PL && CAM21.k[1] === PR && CAM21.k[2] === q) return CAM21.p;
+  CAM21.k = [PL, PR, q]; CAM21.p = null; var h = CAM21.h, t0 = 1e9, t1 = -1e9, k, i;
   [PL, PR].forEach(function (P) { if (P) { t0 = Math.min(t0, P.t0); t1 = Math.max(t1, P.t0 + P.n * P.h); } });
   var n = Math.ceil((t1 - t0) / h) + 1, lo = new Float64Array(n).fill(1e9), hi = new Float64Array(n).fill(1e9);   /* hi mit umgekehrtem Vorzeichen, damit runMin für beide passt */
   [PL, PR].forEach(function (P) { if (!P) return; var a = P.sd > 0 ? 3.5 : 3.1, b = P.sd > 0 ? 3.1 : 3.5; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
   S.notes.forEach(function (m) { var u = wl[m.p], v = -(u + (isBlack[m.p] ? 0.58 : 1)), e = Math.min(n - 1, Math.floor((m.e - t0) / h)); for (k = Math.max(0, Math.floor((m.s - CAM21.vor - t0) / h)); k <= e; k++) { lo[k] = Math.min(lo[k], u - 0.4); hi[k] = Math.min(hi[k], v - 0.4); } });
   lo = boxAvg(runMin(lo, 15), 5, 3); hi = boxAvg(runMin(hi, 15), 5, 3);
-  var w = new Float64Array(n); for (k = 0; k < n; k++) w[k] = -Math.max(CAM21.min, -hi[k] - lo[k]);
+  var w = new Float64Array(n); for (k = 0; k < n; k++) w[k] = -Math.max(q ? 35 : CAM21.min, -hi[k] - lo[k]);
   w = boxAvg(runMin(w, 60), 20, 3); var mx = 0; for (k = 0; k < n; k++) { w[k] = -w[k]; mx = Math.max(mx, w[k]); }
-  if (mx > CAM21.max) return null;   /* sehr weites Stück: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
+  if (mx > (q ? TW : CAM21.max)) return null;   /* sehr weites Stück: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
   var s = new Float64Array(n); for (k = 0; k < n; k++) s[k] = clamp((lo[k] - hi[k]) / 2 - w[k] / 2, 0, TW - w[k]);
   return CAM21.p = { t0: t0, n: n, s: s, w: w };
 }
-function camAt(t) { var P = camPlan(); if (!P) return null; var x = clamp((t - P.t0) / CAM21.h, 1, P.n - 2.001), k = x | 0, f = x - k;
+function camAt(t, q) { var P = camPlan(!!q); if (!P) return null; var x = clamp((t - P.t0) / CAM21.h, 1, P.n - 2.001), k = x | 0, f = x - k;
   function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
   return { s: cr(P.s), w: cr(P.w) }; }
 function autoView(t) {
@@ -1446,7 +1446,7 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
-  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && H > W * 0.55 && toonOn() ? camAt(t) : null;
+  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && toonOn() ? camAt(t, H < W * 0.55) : null;   /* quer: weiter weg, sonst schneidet der Rand die Hände ab und die Noten haben kaum Platz */
   var vt = c21 || viewTarget(t), ta, tb, tgap; if (c21) { AV.zb = 0; AV.s = c21.s; AV.w = c21.w; AV.ws = c21.w; AV.split = false; AV.t = t; }
   if (vt.split) { ta = vt.a; tb = vt.b; tgap = 6; }
   else { ta = { s: vt.s, w: vt.w / 2 }; tb = { s: vt.s + vt.w / 2, w: vt.w / 2 }; tgap = 0; }
@@ -1471,6 +1471,7 @@ function frame(dt) {
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
   var HV = H + FBAR.x;   /* volle Leiste: Grenzen wie ohne Leiste, nur der Himmel ist kürzer */
   var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && !vpOn() && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  if (RST && c21 && H < W * 0.55) keyH = Math.min(keyH, HV * 0.41);   /* neu21 quer: mehr Platz zum Fallen */
   if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, HV * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, HV * 0.55 - keyH)); }
   if (RST && vpOn()) hz = Math.max(30, Math.round(HV * VP20.fz));   /* VP20: Boden wie im Video 27 % der Höhe, die Trefferlinie liegt dann bei gut 55 % */   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
