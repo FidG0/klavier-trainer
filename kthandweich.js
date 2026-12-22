@@ -27,7 +27,8 @@
     return r; });
   SEG[0].forEach(function (g) { g.L *= 1.1; });   /* Daumen eine Spur länger als gemalt, sonst erreicht er die weiße Taste nur an ihrer Vorderkante */
   /* Richtung eines Glieds: die gemalte Biegung bleibt, der Daumen beugt sich beim Krümmen zur Hand hin */
-  function yawS(f, s, q) { return q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * (f ? 0.8 : 1) - (f && s ? HP.konv * s * (0.35 + q.c) * (q.yaw - 0.02) : 0) + (f ? 0 : (s === 1 ? 0.25 : s === 2 ? 0.55 : 0) * (q.c - CP[0])); }
+  var BIEG = [0, 0.055, 0.015, -0.03, -0.075];   /* leichte Biegung der Finger zur Handmitte, je Finger FEST: Knochen biegen sich nicht. Als sie von Winkel und Krümmung abhing, wirkten die Finger „wabbelig“ (Marvin 22.12. 13:15) */
+  function yawS(f, s, q) { return q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * (f ? 0.8 : 1) + s * BIEG[f] + (f ? 0 : (s === 1 ? 0.25 : s === 2 ? 0.55 : 0) * (q.c - CP[0])); }
   function reach(f, c, up) { var S = SEG[f], t = f ? 1 : 0; return S[0].L * Math.cos(A0[t][0] + c * AC[t][0] - up * AU[t][0]) + S[1].L * Math.cos(A0[t][1] + c * AC[t][1] - up * AU[t][1]) + S[2].L * Math.cos(A0[t][2] + c * AC[t][2] - up * AU[t][2]); }   /* ohne Zwischenspeicher: läuft beim Planen hunderttausendfach */
   function reachD(f, c, up) { var S = SEG[f], t = f ? 1 : 0; return -AC[t][0] * S[0].L * Math.sin(A0[t][0] + c * AC[t][0] - up * AU[t][0]) - AC[t][1] * S[1].L * Math.sin(A0[t][1] + c * AC[t][1] - up * AU[t][1]) - AC[t][2] * S[2].L * Math.sin(A0[t][2] + c * AC[t][2] - up * AU[t][2]); }
   var YAW0 = [-0.60, -0.11, -0.04, 0.04, 0.16], YMIN = [-1.35, -0.66, -0.44, -0.20, -0.02], YMAX = [-0.12, 0.26, 0.30, 0.46, 0.85];
@@ -47,7 +48,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 3.1, konv: 0.55, c0: [0.20, 0.20, 0.15, 0.20, 0.27], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, mitk: 0.42, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: .02, trav: .16, uweg: .07, umax: .5, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
+  var HP = { u: 3.1, atm: 0.010, falt: 0.15, quer: 0.20, eng: 0.10, c0: [0.20, 0.20, 0.15, 0.20, 0.27], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.45, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0.25, druck: 0.20, dip: 0.24, nick: 0.03, roll: 0.04, weich: .024, trav: .16, uweg: .07, umax: .5, cap: 8, hold: 0.60, out: 1.5, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 9.3], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -108,7 +109,9 @@
     function hol(c, ci) { var mxx = 0, myy = 0, m = 0; [c.s, Math.min(c.e, c.s + 0.1), (c.s + c.e) / 2, c.e].forEach(function (t) { k = K(t); var cr = Math.cos(rot[k]), sr = Math.sin(rot[k]), A = (c.u - ax[k]) * sd / u, b = (ao[k] + (ay[k] - c.y) * hr) / u, q = pin(c.f, [A * cr - b * sr, (A * sr + b * cr) / CT], 0, 0), ex = q[2], ey = q[3] * CT; mxx += sd * u * (ex * cr + ey * sr); myy += -u * (-ex * sr + ey * cr); m++; });
         res[ci][2] = Math.min(HP.cap, res[ci][2] * (1 + 3 * Math.min(1, Math.hypot(mxx, myy) / m))); res[ci][0] = cl(res[ci][0] + mxx / m * 1.2, -3, 3); res[ci][1] = cl(res[ci][1] + myy / m * 0.4, -0.4, 0.4); }
     function drop(c) {   /* lange gehaltene Toene, die von der Bahn aus nicht mehr zu greifen sind, laesst der Finger los (Pedal), statt sich zu verrenken */
-      for (var t = Math.max(c.s + 0.12, 0); t < c.e; t += 0.05) { k = K(t); var cr = Math.cos(rot[k]), sr = Math.sin(rot[k]), A = (c.u - ax[k]) * sd / u, b = (ao[k] + (ay[k] - c.y) * hr) / u, q = pin(c.f, [A * cr - b * sr, (A * sr + b * cr) / CT], 0, 0); if (Math.hypot(q[2], q[3]) * u > HP.los) { c.e = Math.max(c.s + 0.08, t - 0.04); break; } } }
+      var c0 = null, y0 = 0; for (var t = Math.max(c.s + 0.05, 0); t < c.e; t += 0.05) { k = K(t); var cr = Math.cos(rot[k]), sr = Math.sin(rot[k]), A = (c.u - ax[k]) * sd / u, b = (ao[k] + (ay[k] - c.y) * hr) / u, q = pin(c.f, [A * cr - b * sr, (A * sr + b * cr) / CT], 0, 0); var hc = solveP(c.f, q, 0).c; if (c0 === null) { c0 = hc; y0 = q[0]; if (t < c.s + 0.1) continue; }
+        /* oder die Hand ist schon weiter und der Finger müsste sich zusammenfalten oder querstellen: loslassen, sonst schnellt er danach heraus. Die Taste leuchtet weiter */
+        if (Math.hypot(q[2], q[3]) * u > HP.los || hc - c0 > HP.falt || Math.abs(q[0] - y0) > HP.quer) { c.e = Math.max(c.s + 0.08, t - 0.04); break; } } }
     for (var it = 0; it < 7; it++) {
       W = new Float64Array(n); ax = new Float64Array(n); ay = new Float64Array(n); ao = new Float64Array(n);
       C.forEach(function (c, ci) { var a = K(c.s - 0.04), b = K(c.e), q = RT0[c.f], z = res[ci];
@@ -120,6 +123,8 @@
       yield; var Wy = W.slice(); smooth(W, [ax], HP.lam); yield; smooth(Wy, [ay, ao], HP.lamY); yield; setTilt(HP.tilt);   /* zwischen den Haeppchen zeichnet pose() und stellt die Neigung um */
       /* Tiefe auf der Taste: die Hand bleibt ruhig, der Finger trifft dort, wo er von ihr aus natuerlich hinkommt (weiss vorn bis knapp zwischen die schwarzen, schwarz auf der Kuppe) */
       if (it < 5) C.forEach(function (c) { k = K(c.s + 0.03); var q = RT0[c.f], y = (ay[k] * hr + ao[k] - u * (-q[0] * Math.sin(rot[k]) + q[1] * CT * Math.cos(rot[k]))) / hr; c.y += (cl(y, c.bl ? 0.30 : c.f ? (c.mb ? 0.20 : 0.60) : 0.74, c.bl ? (c.f % 4 ? 0.46 : 0.57) : 0.86) - c.y) * 0.6; });
+      /* dieselbe Taste gleich noch einmal: an derselben Stelle, sonst rutscht der Finger auf ihr hin und her */
+      if (it < 5) F.forEach(function (L) { for (i = 1; i < L.length; i++) if (L[i].u === L[i - 1].u && L[i].s - L[i - 1].e < 1) L[i].y = L[i - 1].y = (L[i].y + L[i - 1].y) / 2; });
       if (it === 6) break; if (it === 3) for (i = 0; i < C.length; i++) { drop(C[i]); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
       /* was ein Finger von dieser Bahn aus nicht erreicht, holt die Hand in der naechsten Runde nach */
       for (i = 0; i < C.length; i++) { hol(C[i], i); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
@@ -162,7 +167,7 @@
       var c = TA[f][0], d = TA[f][1], gap = TA[f][2], n1 = f > 1 ? f - 1 : -1, n2 = f > 0 && f < 4 ? f + 1 : -1, nl = Math.max(n1 > 0 ? LF[n1] : 0, n2 > 0 ? LF[n2] : 0), ne = Math.max(n1 > 0 ? E[n1] : 0, n2 > 0 ? E[n2] : 0);
       var free = 1 - E[f], up = HP.lift * (f ? 1 : 0.8) * Math.max(LF[f], HP.mit * nl * free) + free * (f ? 0.05 * ten : 0.03 * ten) - 0.03 * ne * free, eb = HP.druck * E[f] * (f ? 1 : 0.5);
       /* freie Haltung: ruhiger Bogen, liegt ueber den Tasten */
-      var g = restTip(f, HP.c0[f] + (f ? 0.03 * ten + 0.03 * ne : 0.04 * ten) + 0.014 * idle * Math.sin(tw * 1.3 + f * 0.9)); g[0] -= cl(0.008 * vx, -0.10, 0.10);
+      var g = restTip(f, HP.c0[f] + (f ? 0.03 * ten + 0.03 * ne : 0.04 * ten) + HP.atm * idle * Math.sin(tw * 1.3 + f * 0.9));
       var gp = pol(f, g[0], g[1]), px = gp[0], py = gp[1], q, a = 0, b = 0;
       if (c) a = 1 - ss((t - c.e) / Math.min(0.60, Math.max(0.07, gap * 0.95)));
       if (d) { var Tn = Math.min(0.60, Math.max(0.06, gap)); b = ss((t - d.s + Tn) / (Tn * 0.95)); }
@@ -174,7 +179,7 @@
     /* freie Finger beugen sich mit den spielenden mit, sonst stehen sie bei engen Griffen lang und starr daneben */
     var es = 0, ec = 0; for (f = 1; f < 5; f++) { es += E[f]; ec += E[f] * O[f].c; } if (es > 0.01) for (f = 1; f < 5; f++) { var mk = ec / es - O[f].c; if (mk > 0) O[f].c += HP.mitk * Math.min(1, es) * fr[f] * mk; }
     /* freie Finger weichen gedrueckten aus */
-    for (var z2 = 0; z2 < 2; z2++) for (f = 1; f < 4; f++) { var lack = 0.17 - (O[f + 1].yaw - O[f].yaw); if (lack > 0) { lack *= Math.min(1, 1.5 * Math.max(fr[f], fr[f + 1])); O[f].yaw -= lack * fr[f] / (fr[f] + fr[f + 1]); O[f + 1].yaw += lack * fr[f + 1] / (fr[f] + fr[f + 1]); } }
+    for (var z2 = 0; z2 < 2; z2++) for (f = 1; f < 4; f++) { var lack = HP.eng - (O[f + 1].yaw - O[f].yaw); if (lack > 0) { lack *= Math.min(1, 1.5 * Math.max(fr[f], fr[f + 1])); O[f].yaw -= lack * fr[f] / (fr[f] + fr[f + 1]); O[f + 1].yaw += lack * fr[f + 1] / (fr[f] + fr[f + 1]); } }
     /* Daumen und Zeigefinger behalten Luft; es weicht, wer gerade frei ist */
     var ld = 0.34 - (O[1].yaw - O[0].yaw); if (ld > 0) { ld *= Math.min(1, 1.5 * Math.max(fr[0], fr[1])); O[0].yaw -= ld * fr[0] / (fr[0] + fr[1]); O[1].yaw += ld * 0.6 * fr[1] / (fr[0] + fr[1]); }
     return { P: O, pr: pr, gl: gl, x: x, y: y, k: u, rot: rt, tilt: tl, roll: rl, mir: sd < 0 };
@@ -211,9 +216,9 @@
   var ARM = 0.35;   /* so weit wird der Handrücken unten in den Unterarm verlängert, damit das Handgelenk weich ausläuft */
   /* Netz vorbereiten: jeder Punkt bekommt je Finger seine Lage (u entlang, v quer) auf der gemalten Mittellinie */
   function prep(m) {
-    var n = m.p.length / 2, P = new Float32Array(n * 2), uv = new Float32Array(n * 4), B = [], R = PJ.map(function (q) { return curve(q.map(function (p) { return [(p[0] - 795) / U0, (248 - p[1]) / U0, 0]; })); });
+    var n = m.p.length / 2, P = new Float32Array(n * 2), uv = new Float32Array(n * 4), AZ = new Float32Array(n), B = [], R = PJ.map(function (q) { return curve(q.map(function (p) { return [(p[0] - 795) / U0, (248 - p[1]) / U0, 0]; })); });
     for (var i = 0; i < n; i++) {
-      var ax = m.p[i * 2], ay = m.p[i * 2 + 1], x = (ax + m.x0 - 795) / U0, y = (248 - ay - m.y0) / U0, b = m.b[i], best = 0, uf = 0, vf = 0, L = []; P[i * 2] = x; P[i * 2 + 1] = (y - ARM * Math.pow(Math.max(0, ay / m.h - 0.68) / 0.32, 1.6)) / Math.cos(TILT);
+      var ax = m.p[i * 2], ay = m.p[i * 2 + 1], x = (ax + m.x0 - 795) / U0, y = (248 - ay - m.y0) / U0, b = m.b[i], best = 0, uf = 0, vf = 0, L = []; P[i * 2] = x; AZ[i] = Math.pow(Math.max(0, ay / m.h - 0.68) / 0.32, 1.6) / Math.cos(TILT); P[i * 2 + 1] = y / Math.cos(TILT);
       for (var k = 0; k < b.length; k += 2) { var f = b[k], C = R[f], bd = 1e9, bu = 0, bv = 0;
         for (var j = 0; j < NS; j++) { var o = j * 5, sx = C[o + 5] - C[o], sy = C[o + 6] - C[o + 1], l2 = sx * sx + sy * sy, t = ((x - C[o]) * sx + (y - C[o + 1]) * sy) / l2; if (j) t = Math.max(0, t); if (j < NS - 1) t = Math.min(1, t);
           var qx = x - C[o] - sx * t, qy = y - C[o + 1] - sy * t, d = qx * qx + qy * qy; if (d < bd) { bd = d; bu = (j + t) / NS * 3; bv = Math.sqrt(d) * (qx * sy - qy * sx >= 0 ? 1 : -1); } }
@@ -222,7 +227,7 @@
     }
     /* kleiner Rest zwischen gemaltem Ort und Mittellinie bleibt erhalten, so ist die gemalte Haltung bildgenau */
     B.forEach(function (L, i) { for (var k = 0, e = L.length; k < e; k += 4) { var q = at(R[L[k]], L[k + 2], L[k + 3], 1); L.push(P[i * 2] - q[0], (248 - m.p[i * 2 + 1] - m.y0) / U0 - q[1]); } });
-    return { n: n, P: P, uv: uv, B: B, t: new Uint16Array(m.t), nt: m.t.length, w: m.w, h: m.h, R: R };
+    return { n: n, P: P, AZ: AZ, uv: uv, B: B, t: new Uint16Array(m.t), nt: m.t.length, w: m.w, h: m.h, R: R };
   }
   var AT = [0, 0, 0];
   function at(C, u, v, ws) { var k = u / 3 * NS, i = k < 0 ? 0 : k >= NS ? NS - 1 : k | 0, t = k - i, o = i * 5, nx = C[o + 2], ny = C[o + 3], e = t < 0 ? 0 : t > 1 ? 1 : t; nx += (C[o + 7] - nx) * e; ny += (C[o + 8] - ny) * e;
@@ -260,11 +265,13 @@
   /* Höhe der Tastenebene in Handeinheiten: dort liegen die Kuppen der ruhigen Hand */
   var ZK = (function () { var j = joints({ P: [0, 1, 2, 3, 4].map(function (f) { return { yaw: YAW0[f], c: HP.c0[f], up: 0 }; }) }).J, s = 0; for (var f = 1; f < 5; f++) s += j[f][3][2] / 4; return s; })();
   /* Netz einer Hand biegen: schreibt x, y (Punkte der Fläche), Höhe, Beugung nach D */
+  /* liegt die Hand weit in den Tasten, wächst der Unterarm mit: sie läuft immer erst vor der Klaviatur aus, nie mitten auf den Tasten */
+  function armLen(h) { var d = h.kb == null ? 0 : (h.kb - h.y) / h.k - 0.05; return ARM + 1.05 * (d <= 0 ? 0 : d < 1 ? d * d * (3 - 2 * d) : 1); }
   function skin(o, k, ox, oy) {
     var W = joints(o), V = W.V, mr = o.mir ? -1 : 1, f, i, z0 = o.z0 == null ? ZK : o.z0, pc = [], wz = LK.per;
     for (f = 0; f < 5; f++) { CX[f] = curve(W.J[f], CX[f]); var p = W.pit[f], s = SEG[f][0].yaw; pc[f] = [p[0], p[1], p[2]]; }
     for (i = 0; i < M.n; i++) {
-      var x = M.P[i * 2], y = M.P[i * 2 + 1], L = M.B[i], nb = L.length / 6, px = V[0] * x + V[1] * y, py = V[3] * x + V[4] * y, pz = V[6] * x + V[7] * y, sx = 0, sy = 0, sz = 0, sw = 0, be = 0;
+      var x = M.P[i * 2], y = M.P[i * 2 + 1] - o.arm * M.AZ[i], L = M.B[i], nb = L.length / 6, px = V[0] * x + V[1] * y, py = V[3] * x + V[4] * y, pz = V[6] * x + V[7] * y, sx = 0, sy = 0, sz = 0, sw = 0, be = 0;
       for (var b = 0; b < nb; b++) { f = L[b * 4]; var w = L[b * 4 + 1], u = L[b * 4 + 2], q = at(CX[f], u, L[b * 4 + 3], 1), h = q[2], e = nb * 4 + b * 2; q = at(CX[f], u, L[b * 4 + 3], (1 + wz * (h - ZK)) * (1 - (f ? LK.duenn : LK.duenn * 0.5) * ss((u - 0.1) / 1.3) - (f ? LK.spitz : 0) * ss((u - 1) / 2)));
         sx += w * (q[0] + L[e]); sy += w * (q[1] + L[e + 1]); sz += w * h; sw += w; var P = pc[f], a = u < 0.5 ? P[0] : u < 1.5 ? P[0] + (P[1] - P[0]) * (u - 0.5) : u < 2.5 ? P[1] + (P[2] - P[1]) * (u - 1.5) : P[2]; be += w * a; }
       px = px * (1 - sw) + sx; py = py * (1 - sw) + sy; pz = pz * (1 - sw) + sz; var d = i * 4; D[d] = ox + mr * px * k; D[d + 1] = oy - py * k; D[d + 2] = (pz - z0) * k; D[d + 3] = be;
@@ -276,9 +283,10 @@
   function paint(cx, L, dpr) {
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
     var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; if (cv.width !== mw * L.length || cv.height !== mh) { cv.width = mw * L.length; cv.height = mh; }
-    g.clearColor(0, 0, 0, 0); g.viewport(0, 0, cv.width, mh); g.disable(g.SCISSOR_TEST); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pr); g.uniform2f(U.Y, LK.y0, LK.y1); g.bindBuffer(g.ARRAY_BUFFER, vb);
+    g.clearColor(0, 0, 0, 0); g.viewport(0, 0, cv.width, mh); g.disable(g.SCISSOR_TEST); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pr); g.bindBuffer(g.ARRAY_BUFFER, vb);
     var ap = g.getAttribLocation(pr, 'p'), az = g.getAttribLocation(pr, 'z'); g.enableVertexAttribArray(ap); g.enableVertexAttribArray(az);
     L.forEach(function (h, i) {
+      h.arm = armLen(h); var ae = (h.arm - ARM) / 1.05; g.uniform2f(U.Y, LK.y0 + 0.13 * ae, LK.y1 + 0.03 * ae);
       var k = h.k * dpr, ox = mw * 0.5, oy = mh * 0.42, T = skin(h, k, ox, oy), off = i * D.byteLength, c = h.col || [255, 255, 255], ll = [], f;
       g.bufferSubData(g.ARRAY_BUFFER, off, D); g.vertexAttribPointer(ap, 2, g.FLOAT, false, 16, off); g.vertexAttribPointer(az, 2, g.FLOAT, false, 16, off + 8); g.enable(g.SCISSOR_TEST); g.scissor(mw * i, 0, mw, mh);
       g.uniform4f(U.S, 2 / (mw * L.length), 2 / mh, 2 * i / L.length, LK.sk / k); g.uniform3f(U.N, c[0] / 255, c[1] / 255, c[2] / 255); g.uniform4f(U.A, h.fx ? LK.amb : 0, h.fx ? LK.lit : 0, h.fx ? LK.rim : 0, 1 / (k * 0.62)); g.uniform1f(U.S2, k * 0.12); g.uniform2f(U.H, (h.kb == null ? 1e6 : (h.kb - h.y) * dpr + oy), LK.bk);
