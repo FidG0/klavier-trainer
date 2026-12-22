@@ -2415,7 +2415,7 @@ function planHand(hk) {
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
   var sig = (on21('fs22') ? 'f' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
-  if (sig !== HPL.sig) { HPL.sig = sig; HPL.nk = (S.fvName || '') + (on21('fs22') ? 'f' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
+  if (sig !== HPL.sig || HPL.n !== S.notes) { HPL.sig = sig; HPL.n = S.notes;   /* dasselbe Stück neu geöffnet: gleiche Kennung, aber neue Noten ohne Finger */ HPL.nk = (S.fvName || '') + (on21('fs22') ? 'f' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
 function planAt(B, t) {
@@ -2777,14 +2777,23 @@ function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToo
 function toonPlan(h, hk, hr) {
   var PL = handPlans(), P = h.tnP, neu = h.tnK !== PL.nk || h.tnN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12;
   if (!neu) { if (h.tnG) toonMore(h); return h.tnP; }
-  h.tnK = PL.nk; h.tnN = S.notes; h.tnG = null; var A = [], sm = 0, sn = 0, sd = hk === 'R' ? 1 : -1, t = T();
+  h.tnK = PL.nk; h.tnN = S.notes; h.tnG = null; var A = [], sm = 0, sn = 0;
   S.notes.forEach(function (n) { if (!n.hf || n.h !== 'L' && n.h !== 'R') return; var u = keyU(n.p); sm += u; sn++; if (n.h === hk) A.push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
-  var mid = sn ? sm / sn : 0, near = A.length > 90 ? A.filter(function (n) { return n.e > t - 5 && n.s < t + 14; }) : A;
-  /* langes Stück: sofort nur die Umgebung der Stelle, der Rest in kleinen Häppchen über die nächsten Bilder */
-  if (near.length && near.length < A.length * 0.7) { h.tnA = t - 2; h.tnE = t + 9; h.tnG = KTToon.planG(A, sd, mid, hr); return h.tnP = KTToon.plan(near, sd, mid, hr); }
-  return h.tnP = KTToon.plan(A, sd, mid, hr);
+  var q = [A, hk === 'R' ? 1 : -1, sn ? sm / sn : 0, hr]; if (A.length <= 90) return h.tnP = KTToon.plan.apply(null, q);
+  h.tnQ = q; h.tnG = KTToon.planG.apply(null, q); return toonNah(h);
 }
-function toonMore(h) { var t = T(), a = performance.now(), r; do r = h.tnG.next(); while (!r.done && (t < h.tnA || t > h.tnE || document.body.classList.contains('recfull') || performance.now() - a < 4)); if (r.done) { h.tnG = null; h.tnP = r.value; } else dirty(); }
+/* langes Stück: sofort nur die Umgebung der Stelle (oder die nächstliegenden Töne, wenn die Hand gerade lange pausiert), der Rest in kleinen Häppchen über die nächsten Bilder */
+function toonNah(h) {
+  var q = h.tnQ, A = q[0], t = T(), N = A.filter(function (n) { return n.e > t - 5 && n.s < t + 14; }); h.tnA = t - 2; h.tnE = t + 9;
+  if (N.length < 2) N = A.slice().sort(function (a, b) { return Math.abs(a.s - t) - Math.abs(b.s - t); }).slice(0, 40);
+  return h.tnP = KTToon.plan(N, q[1], q[2], q[3]);
+}
+var TOONT = { s: -1, ms: 0 };   /* gemeinsame Rechenzeit beider Hände je Bild */
+function toonMore(h) {
+  var a = performance.now(), t = T(), r, rec = document.body.classList.contains('recfull'); if (TOONT.s !== nowS) { TOONT.s = nowS; TOONT.ms = 0; }
+  while (rec || TOONT.ms < 4) { r = h.tnG.next(); var b = performance.now(); TOONT.ms += b - a; a = b; if (r.done) { h.tnG = h.tnQ = null; h.tnP = r.value; return; } }
+  if (t < h.tnA || t > h.tnE) toonNah(h); dirty();
+}
 function drawToonHand(h, hk, sd, col, kw, alpha) {
   if (!KTToon.ready()) { KTToon.start(); TOONW = TOONW || performance.now(); if (performance.now() - TOONW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
   TOONW = 0; var P = toonPlan(h, hk, RSTG.kh / kw);
