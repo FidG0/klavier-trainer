@@ -2759,6 +2759,7 @@ var HHL = hshCopy(HH17); HHL.base = 'ref/haende-l'; HHL.tintT = { glut: 0.42, kr
 function hhMn() { return S.set.hhM !== false && THM.key === 'mondnacht'; }   /* Blindrunde 5 (17.12.): L schlägt D in Mondnacht bei allen drei Prüfern, Glut und Kristall nicht. Deshalb L nur in Mondnacht als Standard, Rückfall hhM:false */
 var HHM = hshCopy(HHL); HHM.base = 'ref/haende-m';   /* Runde 6 (17.12. abends, Marvin: Finger gerader, wie eine echte Hand): Blatt M, lange fast gerade parallele Finger. Blindrunde 21 (17.12.): M vor 6.6.20 in Glut und Kristall, gleich in Mondnacht, darum Standard in allen Themen. Rückfall hhN:false */
 var HHT = hshCopy(HHM); HHT.base = 'ref/haende-t';   /* 20.12. (Marvin 18.12. 05:39 UTC: „Finger bzw Hand bisschen mehr toon artig“): Blatt T = Blatt M als Toon (tests/referenz-buehne/toon.py: glatte Flächen, 3 Tonstufen, warme Kontur, Falten als Tuschelinien), gleiche Form und Knöchel. Rückfall tn20:false = Blatt M */
+var HP22L = { kristall: { r: [70, 150, 255], g: ['60,150,255', '130,200,255', '190,225,255'] }, mondnacht: { r: [110, 130, 255], g: ['90,120,255', '150,175,255', '205,215,255'] } };   /* Randlicht und Kuppenglut in den kühlen Themen blau, Thema Glut bleibt orange (Referenz) */
 var HHP = hshCopy(HH17); HHP.base = 'ref/haende-q'; HHP.tilt = 0;   /* 22.12. (Marvin 21.12. „B aber noch viel besser“): Stil B = Blatt K, jetzt mit vier gemalten Posen (Blatt P aus Marvins Gemini: Ruhe, Lauf, Oktave, Akkord). hp22: Stellung nach Zustand (PS21), Standard AUS bis Marvins Okay zum Bild */
 function hhCfg() { return S.set.hp22 === true ? HHP : S.set.hhN !== false ? (S.set.tn20 !== false ? HHT : HHM) : S.set.hhL === true || (S.set.hh17 !== true && hhMn()) ? HHL : HH17; }
 var HSH = { keys: ['fl', 'sy', 'hw', 'ty', 'tilt', 'fan', 'lift', 'prD', 'tintC', 'tintT', 'lum', 'shd', 'cs'], bak: null, on: false, cfg: null };
@@ -2821,6 +2822,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   /* 21.12. PS21 (Chef-Auftrag 21.12., Marvins Kritik 17.12. 21:52 „spreizen sich kaum und bewegen sich kaum“): Ruhe, Oktave, Akkord und Lauf bekommen
      klar verschiedene Handposen wie im Referenzbild (ktrefh.js wpose). Schalter ps21, Standard aus bis Marvins Okay zum Bild. */
   if ((S.set.ps21 === true || S.set.hp22 === true) && PO.fj) PO.ps = true;   /* HP22 braucht die Zustände aus PS21 */
+  if (S.set.hp22 === true && S.set.hp22w === true && HP22L[THM.key]) { PO.rc = HP22L[THM.key].r; PO.rcg = HP22L[THM.key].g; }
   if (S.set.hp22 === true && PO.fj) PO.psH = true;   /* nur mit Zuständen im geladenen Blatt (ktrefh wholeDraw) */
   if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && (HSH.cfg === HHM || HSH.cfg === HHT) ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
   if (fa20 && PO.s > 0) for (var jf = 0; jf < 5; jf++) F[jf].dx *= sc / PO.s * (S.set.faK || 1);   /* FA20: dx war in Blattpunkten bei Größe sc gerechnet, hm3 und vweit ändern die Größe danach (Kuppen außen lagen sonst bis 0,4 Tasten daneben) */

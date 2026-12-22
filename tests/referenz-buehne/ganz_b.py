@@ -11,37 +11,48 @@ from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-im = np.array(Image.open(SRC).convert('RGB')).astype(np.float32)
-H, W, _ = im.shape
-bg = np.median(np.concatenate([im[:12, :12].reshape(-1, 3), im[-12:, -12:].reshape(-1, 3), im[:12, -12:].reshape(-1, 3)]), 0)
-d = np.sqrt(((im - bg) ** 2).sum(-1))
-m = nd.binary_opening(d > 9, iterations=1)
-hl, hn_ = nd.label(~m); hs = nd.sum(~m, hl, range(1, hn_ + 1))
-for i, v in enumerate(hs):
-    if v < (20 if sys.argv[3:4] == ['M'] else 300): m[hl == i + 1] = True   # Blatt M: Lücken zwischen den Fingern sind klein, aber echter Grund
-lab, n = nd.label(m); sz = nd.sum(m, lab, range(1, n + 1))
 PAD = 4
-hands = {}
+hands, box = {}, {}
 def mk_soft(mk): return np.clip(nd.gaussian_filter(nd.binary_dilation(mk, iterations=1).astype(np.float32), 0.7) * 1.4, 0, 1)
-for l in [i + 1 for i in np.argsort(sz)[::-1][:4]]:
-    mk = lab == l; ys, xs = np.where(mk)
-    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
-    # dunkles Bündchen liegt nah am Blattgrund und franst aus: im unteren Viertel jede Zeile von links bis rechts füllen
-    for yy in range(int(y0 + 0.75 * (y1 - y0)), y1 + 1):
-        r = np.where(mk[yy])[0]
-        if len(r): mk[yy, r.min():r.max() + 1] = True
-    a = np.clip((d - 6) / 12, 0, 1) * nd.binary_dilation(mk, iterations=2)
-    a = np.where(nd.binary_erosion(mk, iterations=2), 1.0, a) * mk_soft(mk)
-    a[int(y0 + 0.75 * (y1 - y0)):y1 + 1] = np.where(mk[int(y0 + 0.75 * (y1 - y0)):y1 + 1], np.maximum(a[int(y0 + 0.75 * (y1 - y0)):y1 + 1], 1.0 * nd.binary_erosion(mk, iterations=2)[int(y0 + 0.75 * (y1 - y0)):y1 + 1]), a[int(y0 + 0.75 * (y1 - y0)):y1 + 1])
-    rgb = np.where(a[..., None] > 0.02, (im - bg * (1 - a[..., None])) / np.maximum(a[..., None], 0.02), 0)
-    sl = (slice(max(0, y0 - PAD), y1 + PAD + 1), slice(max(0, x0 - PAD), x1 + PAD + 1))
-    key = ('o' if ys.mean() < H / 2 else 'u') + ('l' if xs.mean() < W / 2 else 'r')
-    hands[key] = np.dstack([np.clip(rgb, 0, 255), a * 255])[sl]
+def schneide(src, vor):
+    im = np.array(Image.open(src).convert('RGB')).astype(np.float32)
+    H, W, _ = im.shape
+    bg = np.median(np.concatenate([im[:12, :12].reshape(-1, 3), im[-12:, -12:].reshape(-1, 3), im[:12, -12:].reshape(-1, 3)]), 0)
+    d = np.sqrt(((im - bg) ** 2).sum(-1))
+    m = nd.binary_opening(d > 9, iterations=1)
+    hl, hn_ = nd.label(~m); hs = nd.sum(~m, hl, range(1, hn_ + 1))
+    for i, v in enumerate(hs):
+        if v < (20 if sys.argv[3:4] in (['M'], ['R']) else 300): m[hl == i + 1] = True   # Blatt M: Lücken zwischen den Fingern sind klein, aber echter Grund
+    lab, n = nd.label(m); sz = nd.sum(m, lab, range(1, n + 1))
+    for l in [i + 1 for i in np.argsort(sz)[::-1][:4]]:
+        mk = lab == l; ys, xs = np.where(mk)
+        y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+        # dunkles Bündchen liegt nah am Blattgrund und franst aus: im unteren Viertel jede Zeile von links bis rechts füllen
+        for yy in range(int(y0 + 0.75 * (y1 - y0)), y1 + 1):
+            r = np.where(mk[yy])[0]
+            if len(r): mk[yy, r.min():r.max() + 1] = True
+        a = np.clip((d - 6) / 12, 0, 1) * nd.binary_dilation(mk, iterations=2)
+        a = np.where(nd.binary_erosion(mk, iterations=2), 1.0, a) * mk_soft(mk)
+        a[int(y0 + 0.75 * (y1 - y0)):y1 + 1] = np.where(mk[int(y0 + 0.75 * (y1 - y0)):y1 + 1], np.maximum(a[int(y0 + 0.75 * (y1 - y0)):y1 + 1], 1.0 * nd.binary_erosion(mk, iterations=2)[int(y0 + 0.75 * (y1 - y0)):y1 + 1]), a[int(y0 + 0.75 * (y1 - y0)):y1 + 1])
+        rgb = np.where(a[..., None] > 0.02, (im - bg * (1 - a[..., None])) / np.maximum(a[..., None], 0.02), 0)
+        sl = (slice(max(0, y0 - PAD), y1 + PAD + 1), slice(max(0, x0 - PAD), x1 + PAD + 1))
+        key = ('o' if ys.mean() < H / 2 else 'u') + ('l' if xs.mean() < W / 2 else 'r')
+        if sys.argv[3:4] == ['R']:   # weißer Saum weg (sah auf dunklen Tasten wie ausgeschnitten aus): am Rand liegt nur die dunkle Kontur über Weiß, also Deckung aus dem Anteil Kontur, Farbe reine Kontur
+            OLF = np.array([104., 48., 38.]); rand = nd.binary_dilation(~mk, iterations=3) & (d > 4); ant = np.clip(((bg - im) / (bg - OLF)).max(-1), 0, 1)
+            dunkel = nd.binary_erosion(mk, iterations=1) & (im.sum(-1) < 330)
+            aussen = rand & ~nd.binary_dilation(~nd.binary_dilation(dunkel, iterations=1) & mk & ~nd.binary_dilation(~mk, iterations=4), iterations=1)
+            aussen |= nd.binary_dilation(im.min(-1) > 215, iterations=2) & (im.min(-1) > 120)   # winzige weiße Reste zwischen fast anliegenden Fingern
+            a = np.where(aussen, np.minimum(a, ant), a); rgb = np.where((aussen & (ant < 0.97))[..., None], OLF, rgb)
+        box[vor + key] = (x0, y0)
+        hands[vor + key] = np.dstack([np.clip(rgb, 0, 255), a * 255])[sl]
+# mehrere Blätter durch Komma getrennt (Profil R): das zweite bekommt die Vorsilbe 2
+for bi, bp in enumerate(SRC.split(',')): schneide(bp, '' if bi == 0 else str(bi + 1))
 
 # Stellungen, Punkte im Ausschnitt ohne Rand (gemessen am Blatt, +PAD beim Schreiben): Kuppen (oberster Punkt des gebeugten Fingers,
 # dort liegt er auf der Taste) Daumen..kleiner Finger, Grundknöchel, Handgelenk (Mitte Oberkante Bündchen).
 # n normal (oben links), e eng (oben rechts), w Oktave mit abgespreiztem Daumen und kleinem Finger (unten links), k stärker gebeugt (unten rechts)
 PROFIL = sys.argv[3] if len(sys.argv) > 3 else 'V'
+if PROFIL not in 'BVHIJKLMPR': sys.exit('unbekanntes Profil ' + PROFIL)
 POSB = {
     'n': ('ol', [[25, 102], [112, 6], [172, 8], [236, 36], [285, 80]], [[55, 215], [122, 110], [185, 105], [232, 125], [272, 165]], [175, 294]),
     'e': ('or', [[24, 102], [70, 20], [120, 4], [175, 12], [225, 38]], [[50, 215], [90, 105], [145, 95], [192, 105], [228, 125]], [160, 290]),
@@ -103,19 +114,26 @@ POSP = {
     'k': ('or', [[6, 186], [120, 22], [184, 6], [232, 32], [336, 91]], [[90, 257], [129, 197], [189, 192], [248, 197], [300, 207]], [240, 363]),
 }
 
-# 22.12. zweite Runde (Prüfer 22.12. „nicht zeigen“: Ruhe war noch Blatt K mit waagerechtem Daumen, Lauf wirkte wie eine Kralle): Blatt „KT Handblatt Gemini Q Posen 22-12.png“,
-# von Claude in Marvins Gemini erzeugt (gleicher Chat wie P, Text: Stil behalten, Posen genauer). Alle vier aus einem Bild: n Ruhe (oben links, Finger fast gerade,
-# Daumen etwa 30 Grad), k Akkord (oben rechts, gleichmäßig gespreizt), w Oktave (unten links, am weitesten), e Lauf (unten rechts, Zeigefinger lang, Rest gebeugt, lesbar).
-# Punkte mit /tmp-Messung wie bei P (oberster Punkt je Finger + 5, Daumen linkester Punkt + 5, Knöchel auf 43 % der Höhe, Handgelenk Mitte Oberkante Bündchen).
-POSQ = {
-    'n': ('ol', [[5, 155], [90, 23], [144, 5], [195, 35], [251, 92]], [[96, 211], [90, 160], [156, 160], [210, 160], [269, 160]], [209, 367]),
-    'e': ('ur', [[5, 172], [107, 6], [190, 60], [247, 86], [296, 136]], [[105, 234], [107, 188], [193, 188], [256, 188], [314, 188]], [234, 373]),
-    'w': ('ul', [[5, 204], [115, 31], [194, 5], [269, 41], [372, 124]], [[109, 276], [115, 243], [211, 243], [271, 243], [324, 243]], [246, 378]),
-    'k': ('or', [[5, 189], [105, 30], [180, 5], [242, 28], [309, 92]], [[102, 261], [105, 225], [189, 225], [239, 225], [286, 225]], [227, 372]),
-}
-POS = POSQ if PROFIL == 'Q' else POSP if PROFIL == 'P' else POSM if PROFIL == 'M' else POSK if PROFIL in ('K', 'L') else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
+# 22.12. (Marvin 21.12. „B aber noch viel besser“, 22.12. 02:56 „noch besser“): zwei Blätter, von Claude in Marvins Gemini erzeugt (gleicher Chat wie P):
+# „KT Handblatt Gemini Q Posen 22-12.png“ (Ruhe, Oktave, Lauf Zeigefinger) und „KT Handblatt Gemini R Laufposen 22-12.png“ (breiter Akkord, Lauf mit langem Mittel-, Ring-,
+# kleinem Finger). Handfläche und Ärmel liegen in beiden Blättern auf denselben Bildpunkten, darum wechseln nur die Finger. Punkte hier in Blattkoordinaten (abs_):
+# Kuppen am obersten Punkt, Knöchel Mitte zwischen den zwei Tälern neben dem Finger und etwa 12 Punkte darunter (liegen im Finger, sonst reißt die Zerlegung an der Wurzel).
+def abs_(key, tips, kn, wr):
+    x0, y0 = box[key]; return (key, [[a - x0, b - y0] for a, b in tips], [[a - x0, b - y0] for a, b in kn], [wr[0] - x0, wr[1] - y0])
+if PROFIL == 'R':
+    POSR = {
+        'n': abs_('ol', [[111, 209], [194, 77], [249, 60], [299, 90], [355, 147]], [[172, 318], [224, 235], [277, 228], [325, 238], [362, 250]], [313, 418]),
+        'e': abs_('ur', [[599, 732], [697, 565], [781, 620], [838, 646], [887, 697]], [[686, 832], [738, 742], [794, 736], [846, 742], [882, 760]], [825, 931]),
+        'w': abs_('ul', [[70, 759], [173, 583], [256, 561], [331, 596], [434, 679]], [[165, 838], [222, 742], [277, 736], [330, 744], [365, 768]], [308, 931]),
+        'k': abs_('2ol', [[76, 245], [180, 76], [267, 51], [351, 80], [432, 165]], [[167, 325], [224, 232], [279, 226], [331, 236], [364, 256]], [313, 418]),
+        'c': abs_('or', [[604, 240], [697, 77], [772, 53], [834, 75], [901, 140]], [[680, 322], [731, 235], [784, 228], [833, 236], [868, 250]], [820, 418]),
+        'm': abs_('2or', [[599, 238], [706, 132], [772, 53], [829, 139], [871, 185]], [[680, 322], [731, 235], [784, 228], [833, 236], [869, 250]], [820, 418]),
+        'g': abs_('2ul', [[103, 737], [196, 639], [263, 620], [346, 585], [371, 695]], [[170, 832], [222, 742], [277, 736], [328, 744], [362, 766]], [308, 931]),
+        'p': abs_('2ur', [[599, 732], [711, 637], [781, 619], [846, 645], [934, 650]], [[686, 832], [738, 742], [794, 736], [845, 742], [883, 762]], [825, 931]),
+    }
+POS = POSR if PROFIL == 'R' else POSP if PROFIL == 'P' else POSM if PROFIL == 'M' else POSK if PROFIL in ('K', 'L') else POSV if PROFIL == 'V' else POSH if PROFIL == 'H' else POSI if PROFIL == 'I' else POSJ if PROFIL == 'J' else POSB
 # Blatt V ist kleiner gemalt: auf die Spannweite von Hand D bringen (Daumen- bis Kleinfingerkuppe 255 Bildpunkte in Stellung n), damit RSTW.hw gleich bleibt
-SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K', 'L', 'M', 'P', 'Q') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
+SC = 1.0 if PROFIL not in ('V', 'H', 'I', 'J', 'K', 'L', 'M', 'P', 'R') else 255.0 / (POS['n'][1][4][0] - POS['n'][1][0][0])
 def sh(p): return [round((p[0] + PAD) * SC, 1), round((p[1] + PAD) * SC, 1)]
 def scl(h):
     if SC == 1.0: return h
@@ -143,8 +161,8 @@ inner = np.array(Image.fromarray((inner * 255).astype(np.uint8)).filter(ImageFil
 rim = np.dstack([np.full_like(A, 255)] * 3 + [np.clip(edge * 1.6 + inner * 0.45, 0, 1) * 255]).astype(np.uint8)
 glow = np.array(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(np.float32)
 gl = Image.fromarray(np.dstack([np.full_like(A, 255)] * 3 + [glow]).astype(np.uint8), 'RGBA').resize((X // 2, AH // 2), Image.LANCZOS)
-col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K', 'L', 'M', 'P', 'Q') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
+col.save(OUT + '.webp', quality=80 if PROFIL in ('I', 'J', 'K', 'L', 'M', 'P', 'R') else 90, method=6)   # Prüfer 17.12.: Qualität 80 spart ein Viertel, Abweichung im Mittel unter 2 Stufen
 Image.fromarray(rim, 'RGBA').save(OUT + '-rand.webp', quality=85, method=6)
 gl.save(OUT + '-schein.webp', quality=80, method=6)
-json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg', 'L': 'KT Handblatt Gemini L gemalt 17-12.jpeg', 'M': 'KT Handblatt Gemini M parallel 17-12.jpeg', 'P': 'KT Handblatt P2 Ruhe K plus Posen P 22-12.png', 'Q': 'KT Handblatt Gemini Q Posen 22-12.png'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS), **({'states': {'r': 'n', 'o': 'w', 'a': 'k', 'l': 'e'}} if PROFIL in ('P', 'Q') else {})}, open(OUT + '.json', 'w'), indent=1)
+json.dump({'v': 2, 'src': {'V': 'KT Handblatt Figma Vorbild 17-12.png', 'H': 'KT Handblatt Figma H Cartoon 17-12.png', 'I': 'KT Handblatt Figma I Lang 17-12.png', 'J': 'KT Handblatt Marvin J 17-12.png', 'K': 'KT Handblatt Gemini K 17-12.jpeg', 'L': 'KT Handblatt Gemini L gemalt 17-12.jpeg', 'M': 'KT Handblatt Gemini M parallel 17-12.jpeg', 'P': 'KT Handblatt P2 Ruhe K plus Posen P 22-12.png', 'R': 'KT Handblatt Gemini Q Posen 22-12.png + KT Handblatt Gemini R Laufposen 22-12.png'}.get(PROFIL, 'KT Handblatt Figma B 17-12.png'), 'poses': meta, 'order': list(POS), **({'states': {'r': 'n', 'o': 'w', 'a': 'k', 'l': 'e'}} if PROFIL in ('P', 'R') else {}), **({'offen': ['c', 'k'], 'lauf': [None, 'e', 'm', 'g', 'p']} if PROFIL == 'R' else {})}, open(OUT + '.json', 'w'), indent=1)
 print('atlas', X, AH)

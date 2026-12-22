@@ -24,4 +24,5 @@ haende-t-schein.webp = haende-m-schein.webp, haende-t-rand.webp = haende-m-rand.
 haende-q.* (Schalter hp22, Standard aus, 22.12.2026): von Claude in Marvins eigenem Gemini-Konto erzeugt (Marvins Ja 21.12. zur Nutzung seines Browsers).
 Eingabe: Blatt K (KT Handblatt Gemini K 17-12, ebenfalls aus Marvins Gemini) als Stilvorlage und nur Text (vier Klavierposen: Ruhe, Akkord, Oktave, Lauf).
 Quellblatt „KT Handblatt Gemini Q Posen 22-12.png“ liegt im Gehirn unter 50 Medien/Referenzbilder/Klavier Trainer, ausgeschnitten mit
-tests/referenz-buehne/ganz_b.py Profil Q. Keine fremden Bilder, keine Fotos echter Hände. haende-q.json hat zusätzlich states (Zustand -> Stellung).
+tests/referenz-buehne/ganz_b.py. Seit der Nacht 22.12. kommt ein zweites Blatt dazu, „KT Handblatt Gemini R Laufposen 22-12.png“ (Laufhaltungen für
+Mittel-, Ring- und kleinen Finger und ein weiter Akkord, im selben Gemini-Chat gemalt, Handfläche deckungsgleich). Bauen: ganz_b.py "<Q>,<R>" ../../ref/haende-q R. Keine fremden Bilder, keine Fotos echter Hände. haende-q.json hat zusätzlich states (Zustand -> Stellung), offen (Akkordposen von schmal nach weit) und lauf (Finger -> Stellung).
