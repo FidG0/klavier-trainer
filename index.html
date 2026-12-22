@@ -2335,10 +2335,10 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     FX = KTFX.make(fxCv, 'splash', { loading: !fxKb, art: fxArt, mk: { left: mr.left, top: mr.top, width: mr.width, height: mr.height } }, { full: true }); FX.start(); SIV.fx = FX.worker ? 'nebenher' : 'auf der Seite';
   }
   if (fxOn && window.KTFX) try { spFx(); } catch (e) {}
-  /* 22.12. Kurzer Start (Wert start22 in den gespeicherten Einstellungen, noch ohne Knopf und aus bis Marvins Okay, zum Ansehen ?start=kurz): die App ist meist nach unter einer Sekunde bereit,
+  /* 22.12. Kurzer Start (an seit 22.12., Marvins Karte „Ja, kurzer Start“; Rückfall: start22 = false in den gespeicherten Einstellungen oder ?start=lang): die App ist meist nach unter einer Sekunde bereit,
      das Ladebild lief trotzdem fest 4,7 s. Kurz heißt: wer die App schon kennt, sieht das Zeichen einmal ganz und ist dann da. Die Ladeliste kommt nur noch, wenn wirklich geladen wird.
      Der allererste Start bleibt lang. */
-  var KURZ = false; try { KURZ = !!localStorage.getItem('kt:onb') && (/[?&]start=kurz\b/.test(location.search) || JSON.parse(localStorage.getItem('kt:settings:v3') || '{}').start22 === true); } catch (e) {}
+  var KURZ = false; try { KURZ = !!localStorage.getItem('kt:onb') && !/[?&]start=lang\b/.test(location.search) && (/[?&]start=kurz\b/.test(location.search) || (JSON.parse(localStorage.getItem('kt:settings:v3') || '{}') || {}).start22 !== false); } catch (e) {}
   var loader = null, shownAt = 0, disp = 0, PACE = 2100, showT = setTimeout(showLoad, warm ? 100000 : 1700);   /* Rückmeldung 10.12.: Laden nicht wegflackern lassen */
   function showLoad() {
     if (failed || !sp.parentNode || sp.classList.contains('sp-out')) return;

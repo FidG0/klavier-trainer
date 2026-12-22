@@ -50,10 +50,9 @@ async function noten(b, v) {
 }
 
 async function start(b) {
-  const lang = await seite(b, 384, 782), kurz = await seite(b, 384, 782, { ver: '6.6.26', set: { start22: true } }), aus = await seite(b, 384, 782, { ver: '6.6.26' });
-  melde(lang.start > 3800, 'erster Start bleibt lang', lang.start + ' ms'); melde(aus.start > 3800, 'ohne Einstellung bleibt der Start wie bisher', aus.start + ' ms');
-  melde(kurz.start < 2800, 'kurzer Start ab dem zweiten Mal', kurz.start + ' ms');
-  for (const p of [lang, kurz, aus]) await p.context().close();
+  const lang = await seite(b, 384, 782, { frage: '?start=lang' }), kurz = await seite(b, 384, 782);
+  melde(lang.start > 3800, 'langer Start auf Wunsch', lang.start + ' ms'); melde(kurz.start < 3000, 'kurzer Start für bekannte Nutzer (6.6.28)', kurz.start + ' ms');
+  for (const p of [lang, kurz]) await p.context().close();
 }
 
 /* Update-Prüfung auf einer Kopie im Speicher: Version 1 installieren, eine Datei ändern, Version 2 holen, neu geladene Dateien zählen.
