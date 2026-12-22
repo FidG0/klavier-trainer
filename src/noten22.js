@@ -26,11 +26,11 @@ void main(){
   float hoch = clamp(yb / max(1.0, vS.y), 0.0, 1.0);
   /* unten kräftig, nach oben durchscheinend, Glanzband links, heller Fuß */
   float glanz = smoothstep(-0.8, -0.58, nx) * (1.0 - smoothstep(-0.4, -0.05, nx));
-  g = col * mix(1.15, 0.7, smoothstep(-0.1, 1.0, nx)) * mix(1.1, 0.72, hoch);
+  g = col * mix(1.15, 0.7, smoothstep(-0.1, 1.0, nx)) * mix(1.1, mix(0.72, 0.86, uCl), hoch);
   g = mix(g, mix(ton, weiss, 0.7), glanz * 0.6 * smoothstep(1.0, 8.0, vP.y) * smoothstep(9.0, 20.0, yb));
   g = mix(g, mix(ton, weiss, 0.5 + 0.2 * see), rand * mix(0.7, 0.95, see) * mix(1.0, 0.55, hoch));
   g = mix(g, mix(ton, weiss, 0.7) * 1.15, exp(-yb / 2.2));
-  al = mix(1.0, 0.55, smoothstep(0.25, 1.0, hoch) * (1.0 - rand * 0.6) * (1.0 - on) * smoothstep(20.0, 60.0, vS.y));
+  al = mix(1.0, mix(0.55, 0.74, uCl), smoothstep(0.25, 1.0, hoch) * (1.0 - rand * 0.6) * (1.0 - on) * smoothstep(20.0, 60.0, vS.y));
   g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * mix(0.45 + 0.4 * fuss, 0.14 + 0.3 * exp(-yb / 70.0) + 0.42 * fuss, uCl));   /* klingend: die ganze Note hellt auf */
   if (pat > 0.5 && pat < 1.5) g *= mix(1.0, 0.5, step(0.5, fract((vP.x + vP.y) / 7.0)));   /* Farbschwach-Modus: Streifen links, Punkte rechts */
   if (pat > 1.5) { vec2 q = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.24, 0.16, length(q)) * 0.7); }

@@ -1446,7 +1446,7 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
-  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && H > W * 1.05 && toonOn() ? camAt(t) : null;
+  var c21 = on21('cam21') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && H > W * 0.55 && toonOn() ? camAt(t) : null;
   var vt = c21 || viewTarget(t), ta, tb, tgap; if (c21) { AV.zb = 0; AV.s = c21.s; AV.w = c21.w; AV.ws = c21.w; AV.split = false; AV.t = t; }
   if (vt.split) { ta = vt.a; tb = vt.b; tgap = 6; }
   else { ta = { s: vt.s, w: vt.w / 2 }; tb = { s: vt.s + vt.w / 2, w: vt.w / 2 }; tgap = 0; }
@@ -1603,10 +1603,10 @@ function frame(dt) {
         else if (S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * 5, platz - h - 3), col.rgb, 0.55 * clamp((yB - h) / 60, 0, 1));
         if (!on && S.set.names) {   /* Name unten in der Note, nie über ihren Rand; zu flache Noten bleiben ohne Namen, die Taste trägt ihn auch */
           var li = n.p % 12, fs = Math.min(clamp(w0 * (blk ? 0.86 : on21('nt21') ? 0.84 : 0.74), 9, 18), h - 2), lw = KTStage3D.labelWidth(li, fs), vx0 = Math.max(0, x0), vx1 = Math.min(W, x0 + ww);
-          var ueber = blk && on21('nt21') && h > 11;   /* 22.12. (wie im Vorbildvideo): Cis, Dis, Fis, Gis, B stehen lesbar dran und dürfen über die schmale Note ragen */
-          if (ueber) { fs = clamp(w0 * 1.02, 9.5, 13); lw = KTStage3D.labelWidth(li, fs); vx0 = Math.max(0, x0 + ww / 2 - lw); vx1 = Math.min(W, x0 + ww / 2 + lw); }
+          var ueber = blk && on21('nt21') && h > 13;   /* 22.12. (wie im Vorbildvideo): Cis, Dis, Fis, Gis, B stehen lesbar dran und dürfen über die schmale Note ragen */
+          if (ueber) { fs = Math.min(clamp(w0 * 1.02, 9.5, 13), h * 0.6); lw = KTStage3D.labelWidth(li, fs); vx0 = Math.max(0, x0 + ww / 2 - lw); vx1 = Math.min(W, x0 + ww / 2 + lw); }
           else if (lw > ww - 2) { fs *= (ww - 2) / lw; lw = ww - 2; }
-          if (fs >= 6.5 && vx1 - vx0 > lw && yB > fs) KTStage3D.label(li, clamp(x0 + ww / 2, vx0 + lw / 2, vx1 - lw / 2), yB - Math.min(5, (h - fs * 0.72) / 2), fs, [255, 255, 255], clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
+          if (fs >= 6.5 && vx1 - vx0 > lw && yB > fs) KTStage3D.label(li, clamp(x0 + ww / 2, vx0 + lw / 2, vx1 - lw / 2), yB - Math.min(5, (h - fs * 0.72) / 2), fs, [255, 255, 255], clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], ueber ? 0.95 : 0.8));
         }
       });
     } else bars.forEach(function (n) {
@@ -2411,7 +2411,7 @@ function planHand(hk) {
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
   var sig = (on21('fs22') ? 'f' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
-  if (sig !== HPL.sig) { HPL.sig = sig; HPL.L = planHand('L'); HPL.R = planHand('R'); }
+  if (sig !== HPL.sig) { HPL.sig = sig; HPL.nk = (S.fvName || '') + (on21('fs22') ? 'f' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
 function planAt(B, t) {
@@ -2768,8 +2768,9 @@ function on21(k) { return S.set[k] === true || S.set.neu21 === true || NEU21U; }
 function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToon.Q.st >= 0; }
 function drawToonHand(h, hk, sd, col, kw, alpha) {
   if (!KTToon.ready()) { KTToon.start(); return false; }
-  var PL = handPlans(), P = h.tnP; if (h.tnK !== PL) { h.tnK = PL; var A = { L: [], R: [] }, sm = 0, sn = 0; S.notes.forEach(function (n) { if (!n.hf || !A[n.h]) return; var u = keyU(n.p); sm += u; sn++; A[n.h].push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
-    P = h.tnP = KTToon.plan(A[hk], sd, sn ? sm / sn : 0, RSTG.kh / kw); }
+  var PL = handPlans(), P = h.tnP, hr = RSTG.kh / kw;   /* neu rechnen bei neuen Noten, anderem Fingersatz oder deutlich anderer Tastenform. PL selbst ist immer dasselbe Objekt, daran erkennt man kein neues Lied */
+  if (h.tnK !== PL.nk || h.tnN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12) { h.tnK = PL.nk; h.tnN = S.notes; var A = { L: [], R: [] }, sm = 0, sn = 0; S.notes.forEach(function (n) { if (!n.hf || !A[n.h]) return; var u = keyU(n.p); sm += u; sn++; A[n.h].push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
+    P = h.tnP = KTToon.plan(A[hk], sd, sn ? sm / sn : 0, hr); }
   if (!P) return false;
   var R = KTToon.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
   var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.05 : 0; R.rim = fx ? 0.35 : 0.2; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.21, 0.24, 0.34];
