@@ -1602,8 +1602,10 @@ function frame(dt) {
         if (on) nowAct[n.p] = n;
         else if (S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * 5, platz - h - 3), col.rgb, 0.55 * clamp((yB - h) / 60, 0, 1));
         if (!on && S.set.names) {   /* Name unten in der Note, nie über ihren Rand; zu flache Noten bleiben ohne Namen, die Taste trägt ihn auch */
-          var li = n.p % 12, fs = Math.min(clamp(w0 * (blk ? 0.86 : 0.74), 9, 18), h - 2), lw = KTStage3D.labelWidth(li, fs), vx0 = Math.max(0, x0), vx1 = Math.min(W, x0 + ww);
-          if (lw > ww - 2) { fs *= (ww - 2) / lw; lw = ww - 2; }
+          var li = n.p % 12, fs = Math.min(clamp(w0 * (blk ? 0.86 : on21('nt21') ? 0.84 : 0.74), 9, 18), h - 2), lw = KTStage3D.labelWidth(li, fs), vx0 = Math.max(0, x0), vx1 = Math.min(W, x0 + ww);
+          var ueber = blk && on21('nt21') && h > 11;   /* 22.12. (wie im Vorbildvideo): Cis, Dis, Fis, Gis, B stehen lesbar dran und dürfen über die schmale Note ragen */
+          if (ueber) { fs = clamp(w0 * 1.02, 9.5, 13); lw = KTStage3D.labelWidth(li, fs); vx0 = Math.max(0, x0 + ww / 2 - lw); vx1 = Math.min(W, x0 + ww / 2 + lw); }
+          else if (lw > ww - 2) { fs *= (ww - 2) / lw; lw = ww - 2; }
           if (fs >= 6.5 && vx1 - vx0 > lw && yB > fs) KTStage3D.label(li, clamp(x0 + ww / 2, vx0 + lw / 2, vx1 - lw / 2), yB - Math.min(5, (h - fs * 0.72) / 2), fs, [255, 255, 255], clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
         }
       });
@@ -1762,9 +1764,10 @@ function frame(dt) {
   else { gW.addColorStop(0, '#FBF6EC'); gW.addColorStop(0.62, '#F1E9DA'); gW.addColorStop(1, '#D3C7B0'); gB.addColorStop(0, '#3A3550'); gB.addColorStop(0.7, '#16132A'); gB.addColorStop(1, '#0B0918'); }
   for (m = FIRST; m <= LAST; m++) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
-    var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
+    var frei = active[m] && active[m]._los != null && t > active[m]._los + 0.05 && toonOn();   /* 22.12. neu21: der Finger ist schon weiter, der Ton klingt nach wie mit Pedal: Taste kommt hoch und leuchtet nur noch leise */
+    var tgt = active[m] && !frei ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
     /* Runde 6 (Video-Messlatte): solange der Ton klingt, leuchtet die Taste voll in der Notenfarbe, auch wenn die Hand schon weiter ist */
-    var gtg = active[m] ? 1 : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
+    var gtg = active[m] ? (frei ? 0.38 : 1) : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
   }
   if (G3) {
     var bkH = keyH * 0.62;
@@ -2765,7 +2768,7 @@ function on21(k) { return S.set[k] === true || S.set.neu21 === true || NEU21U; }
 function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToon.Q.st >= 0; }
 function drawToonHand(h, hk, sd, col, kw, alpha) {
   if (!KTToon.ready()) { KTToon.start(); return false; }
-  var PL = handPlans(), P = h.tnP; if (h.tnK !== PL) { h.tnK = PL; var A = { L: [], R: [] }, sm = 0, sn = 0; S.notes.forEach(function (n) { if (!n.hf || !A[n.h]) return; var u = keyU(n.p); sm += u; sn++; A[n.h].push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1 }); });
+  var PL = handPlans(), P = h.tnP; if (h.tnK !== PL) { h.tnK = PL; var A = { L: [], R: [] }, sm = 0, sn = 0; S.notes.forEach(function (n) { if (!n.hf || !A[n.h]) return; var u = keyU(n.p); sm += u; sn++; A[n.h].push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
     P = h.tnP = KTToon.plan(A[hk], sd, sn ? sm / sn : 0, RSTG.kh / kw); }
   if (!P) return false;
   var R = KTToon.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });

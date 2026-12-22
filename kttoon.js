@@ -9,7 +9,7 @@
     [[0.306, -0.061, 0.005], [0.413, 0.382, -0.169], [0.472, 0.738, -0.362], [0.558, 1.09, -0.613]],
     [[0.606, -0.176, -0.067], [0.714, 0.106, -0.218], [0.78, 0.307, -0.364], [0.872, 0.564, -0.546]]];
   /* Laenge je Glied (Comic: Finger etwas laenger und schlanker als im Modell) */
-  var K = { len: [1.08, 1.22, 1.20, 1.22, 1.28], slim: 0.004, tilt: 0.30, ol: 1.15, troll: 0.55 };
+  var K = { len: [1.05, 1.12, 1.10, 1.12, 1.18], slim: -0.010, tilt: 0.30, ol: 1.15, troll: 0.55 };
   var SEG = J0.map(function (q, f) { var r = []; for (var s = 0; s < 3; s++) { var d = [q[s + 1][0] - q[s][0], q[s + 1][1] - q[s][1], q[s + 1][2] - q[s][2]], h = Math.hypot(d[0], d[1]); r.push({ L: Math.hypot(h, d[2]) * K.len[f], yaw: Math.atan2(d[0], d[1]), pit: Math.atan2(-d[2], h) }); } return r; });
   function mul(a, b) { var r = new Array(9); for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return r; }
   function mv(a, v) { return [a[0] * v[0] + a[1] * v[1] + a[2] * v[2], a[3] * v[0] + a[4] * v[1] + a[5] * v[2], a[6] * v[0] + a[7] * v[1] + a[8] * v[2]]; }
@@ -53,17 +53,17 @@
   }
   var VS = 'attribute vec3 p;attribute vec3 n;attribute vec3 q;attribute vec4 b;attribute vec4 w;uniform vec4 B[48];uniform mat3 V;uniform vec4 S;uniform vec2 T;uniform float O,M,Z;uniform float E[5],HZ[5];uniform vec3 D;uniform float HA;varying float ve;varying float vf;varying vec3 vn;varying vec3 vq;varying vec3 vp;varying float vh;' +
     'void main(){vec3 r=vec3(0.),m=vec3(0.);float pb=0.;vec4 P=vec4(p,1.);for(int i=0;i<4;i++){float k=i==0?b.x:i==1?b.y:i==2?b.z:b.w;float g=i==0?w.x:i==1?w.y:i==2?w.z:w.w;int a=int(k+.5)*3;if(a==0)pb+=g;vec4 x=B[a],y=B[a+1],z=B[a+2];r+=g*vec3(dot(x,P),dot(y,P),dot(z,P));m+=g*vec3(dot(x.xyz,n),dot(y.xyz,n),dot(z.xyz,n));}' +
-    'm=normalize(m);float fg=step(.5,b.x);r-=m*(Z-.028*step(b.x,3.5))*fg;r.x+=(r.x-.06)*pb*(.17*smoothstep(-.15,-.95,r.y)+.95*max(0.,-r.y-.78));vp=r;vec3 rl=r;r=V*r;vh=mix(rl.y,r.y*1.05,.7);m=V*m;vec2 e=r.xy*S.xy+S.zw;vec2 mm=normalize(m.xy+1e-5);e+=mm*O*T*smoothstep(-.2,.35,length(m.xy));e.x*=M;vn=m;vq=q;float fi=floor((b.x-.5)/3.);vf=fi;ve=0.;float pl=HA;for(int i=0;i<5;i++)if(b.x>.5&&abs(fi-float(i))<.5){ve=E[i];pl=mix(HA,HZ[i],clamp((q.x-.15)*.6,0.,1.));}if(D.z>0.){float hh=max(0.,r.z-pl)+.05;e.x+=D.x*hh/M*S.x;e.y+=D.y*hh*S.y;}gl_Position=vec4(e,D.z>0.?.99:-r.z*.18+(O>0.?.012:0.),1.);}';
+    'm=normalize(m);float fg=step(.5,b.x);r-=m*(Z-.028*step(b.x,3.5)+.022*smoothstep(1.3,2.9,q.x)*step(3.5,b.x))*fg;r.x+=(r.x-.06)*pb*(.17*smoothstep(-.15,-.95,r.y)+.95*max(0.,-r.y-.78));vp=r;vec3 rl=r;r=V*r;vh=mix(rl.y,r.y*1.05,.7);m=V*m;vec2 e=r.xy*S.xy+S.zw;vec2 mm=normalize(m.xy+1e-5);e+=mm*O*T*smoothstep(-.2,.35,length(m.xy));e.x*=M;vn=m;vq=q;float fi=floor((b.x-.5)/3.);vf=fi;ve=0.;float pl=HA;for(int i=0;i<5;i++)if(b.x>.5&&abs(fi-float(i))<.5){ve=E[i];pl=mix(HA,HZ[i],clamp((q.x-.15)*.6,0.,1.));}if(D.z>0.){float hh=max(0.,r.z-pl)+.05;e.x+=D.x*hh/M*S.x;e.y+=D.y*hh*S.y;}gl_Position=vec4(e,D.z>0.?.99:-r.z*.18+(O>0.?.012:0.),1.);}';
   var FS = '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec3 vn;varying vec3 vq;varying vec3 vp;varying float vh;varying float ve;varying float vf;uniform float O;uniform vec3 D;uniform vec3 C0,C1,C2,CL,CR,NC;uniform vec3 L;uniform vec4 G;uniform vec2 F;uniform float R;uniform vec3 X;uniform float W;uniform vec2 KN[4];' +
     'vec3 CI=vec3(.52,.33,.29);float ln(float d,float w){float a=fwidth(d);return 1.-smoothstep(w,w+a*1.3,abs(d));}' +
     'void main(){float a=smoothstep(F.x,F.y,vh);if(a<.004)discard;if(D.z>0.){gl_FragColor=vec4(0.02,0.,0.05,1.)*(D.z*a);gl_FragColor.a=D.z*a;return;}if(O>0.){gl_FragColor=vec4(CL*a,a);return;}' +
-    'vec3 n=normalize(vn);float d=dot(n,L);float fd=fwidth(d)+.028;float s1=smoothstep(X.x-fd,X.x+fd,d),s2=smoothstep(X.y-fd,X.y+fd,d);vec3 c=mix(C2,C1,s2);c=mix(c,C0,s1);' +
+    'vec3 n=normalize(vn);float d=dot(n,L);float fd=fwidth(d)+.034;float s1=smoothstep(X.x-fd,X.x+fd,d),s2=smoothstep(X.y-fd,X.y+fd,d);vec3 c=mix(C2,C1,s2);c=mix(c,C0,s1);' +
     'float u=vq.x,x=vq.y,t=vq.z;if(t>-.1){float ar=1.-x*x;' +
-    'float k1=ln(u-1.+.06*ar,.006)*smoothstep(.8,.35,abs(x)),k2=ln(u-1.12-.05*ar,.010)*smoothstep(.55,.2,abs(x)),k3=ln(u-2.+.06*ar,.006)*smoothstep(.75,.3,abs(x));c=mix(c,CI,.6*max(k1*smoothstep(.5,.2,abs(x+.15)),k3*.35));' +
+    'float k1=ln(u-1.+.06*ar,.006)*smoothstep(.8,.35,abs(x)),k2=ln(u-1.12-.05*ar,.010)*smoothstep(.55,.2,abs(x)),k3=ln(u-2.+.06*ar,.006)*smoothstep(.75,.3,abs(x));c=mix(c,CI,.42*max(k1*smoothstep(.45,.15,abs(x+.12)),k3*.25));' +
     /* Nagel: helle Platte mit feiner Kante */
-    'vec2 nq=vec2(x/.62,(u-2.80)/.27);float nd=pow(pow(abs(nq.x),2.6)+pow(abs(nq.y),2.6),.385);float na=fwidth(nd);if(t>.15){c=mix(c,NC,(1.-smoothstep(1.-na,1.,nd))*mix(.38,.8,step(vf,.5)));c=mix(c,CL,.55*(1.-smoothstep(.0,na*1.4,abs(nd-1.)))*smoothstep(1.4,-.2,nq.y));}' +
+    'vec2 nq=vec2(x/.62,(u-2.80)/.27);float nd=pow(pow(abs(nq.x),2.6)+pow(abs(nq.y),2.6),.385);float na=fwidth(nd);if(t>.15){c=mix(c,NC,(1.-smoothstep(1.-na,1.,nd))*mix(.22,.7,step(vf,.5)));c=mix(c,CL,mix(.30,.5,step(vf,.5))*(1.-smoothstep(.0,na*1.4,abs(nd-1.)))*smoothstep(1.4,-.2,nq.y));}' +
     /* Stil B: kurze Tuschestriche auf den Knoecheln des Handrueckens, dazu ein weicher Halbschatten */
-    '}for(int i=0;i<4;i++){vec2 o=vp.xy-KN[i];float l=smoothstep(.125,.03,abs(o.x+.02));if(vn.z>.2){float yy=o.y-.30+o.x*o.x*2.2-o.x*.22;c=mix(c,CI,.75*l*(1.-smoothstep(.008*l,.008*l+fwidth(yy)*1.2,abs(yy)))*step(.01,l));}}float rl=smoothstep(.42,.75,1.-n.z)*smoothstep(-.1,.5,dot(n.xy,L.xy));c=mix(c,CR,rl*R);float gl=ve*G.a*smoothstep(1.2,2.7,vq.x);c=mix(c,min(vec3(1.),G.rgb*.55+.55),gl*.75);c=mix(c,c*(.72+.5*G.rgb),W);gl_FragColor=vec4(c*a,a);}';
+    '}for(int i=0;i<4;i++){vec2 o=vp.xy-KN[i];float l=smoothstep(.125,.03,abs(o.x+.02));if(vn.z>.2){float yy=o.y-.30+o.x*o.x*2.2-o.x*.22;c=mix(c,CI,.75*l*(1.-smoothstep(.008*l,.008*l+fwidth(yy)*1.2,abs(yy)))*step(.01,l));}}float rl=smoothstep(.42,.75,1.-n.z)*smoothstep(-.1,.5,dot(n.xy,L.xy));c=mix(c,CR,rl*R);float gl=ve*G.a*smoothstep(1.2,2.7,vq.x);c=mix(c,min(vec3(1.),G.rgb*.55+.55),gl*.42);c=mix(c,c*(.72+.5*G.rgb),W);gl_FragColor=vec4(c*a,a);}';
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
   function sh(t, s) { var o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error('KTToon ' + g.getShaderInfoLog(o)); return o; }
   function init(buf) {
@@ -83,7 +83,7 @@
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); Q.st = 0; g = null; });
   }
   function start(src) { if (Q.st) return; Q.st = 1; fetch(src || 'ref/hand-toon.bin').then(function (r) { if (!r.ok) throw new Error('hand-toon ' + r.status); return r.arrayBuffer(); }).then(function (b) { init(b); Q.st = 2; }).catch(function (e) { Q.st = -1; Q.err = String(e); }); }
-  var DEF = { c0: [250, 226, 192], c1: [226, 188, 164], c2: [196, 150, 138], cl: [74, 48, 46], cr: [255, 248, 236], nc: [255, 226, 210] };
+  var DEF = { c0: [248, 223, 190], c1: [216, 177, 163], c2: [186, 143, 136], cl: [74, 48, 46], cr: [255, 248, 236], nc: [255, 226, 210] };
   function v3(l, c) { g.uniform3f(l, c[0] / 255, c[1] / 255, c[2] / 255); }
   /* o: { w, h Flaeche in Pixeln, k Pixel je Einheit, ox, oy Ort des Mittelfingerknoechels in der Flaeche, P fuenf Fingerstellungen, rot, roll, tilt, mir, Farben } */
   function size(w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); }
@@ -133,9 +133,9 @@
   function plan(N, sd, mid, hr) {
     var C = [], F = [[], [], [], [], []], i, j, f, k, u = HP.u; setTilt(HP.tilt);
     /* Anschlagpunkte im natuerlichen Bogen der Hand: Daumen vorn, Mittelfinger am tiefsten in den Tasten. So muss die Hand zwischen den Fingern nicht vor und zurueck */
-    var ry = RT0.map(function (q) { return q[1] * CT * u / hr; }), YWH = ry.map(function (v) { return cl(0.60 + ry[2] - v, 0.60, 0.92); }), YBL = ry.map(function (v) { return cl(0.38 + (ry[2] - v) * 0.5, 0.38, 0.56); });
+    var ry = RT0.map(function (q) { return q[1] * CT * u / hr; }), YWH = ry.map(function (v) { return cl(0.45 + ry[2] - v, 0.45, 0.82); }), YBL = ry.map(function (v) { return cl(0.31 + (ry[2] - v) * 0.5, 0.31, 0.52); });
     N.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (n) {
-      var c = { s: n.s, e: Math.max(n.e, n.s + 0.06), u: n.u, bl: n.bl, f: n.f, y: n.bl ? YBL[n.f] : YWH[n.f] };
+      var c = { s: n.s, e: Math.max(n.e, n.s + 0.06), u: n.u, bl: n.bl, f: n.f, y: n.bl ? YBL[n.f] : YWH[n.f], o: n.o };
       for (i = C.length - 1; i >= 0 && i > C.length - 14; i--) { var o = C[i]; if (o.e <= c.s) continue;
         if (o.f === c.f) { if (c.s - o.s < 0.03) { c = null; break; } o.e = Math.max(o.s + 0.04, Math.min(o.e, c.s - Math.min(0.09, (c.s - o.s) * 0.45))); continue; }
         var lo = Math.min(o.f, c.f), hi = Math.max(o.f, c.f), far = Math.abs(o.u - c.u) > SPAN[lo][hi], cross = lo > 0 && (o.u - c.u) * (o.f - c.f) * sd < 0;
@@ -184,6 +184,7 @@
     C.forEach(function (c) { var a = K(c.s - 0.22), b = K(c.s + 0.45); for (k = a; k <= b; k++) { var t = k * h + t0 - c.s, v = t < -0.05 ? -0.55 * Math.sin(Math.PI * ss((t + 0.22) / 0.17) * 0.5) : t < 0.05 ? -0.55 + 1.55 * ss((t + 0.05) / 0.1) : 1 - ss((t - 0.05) / 0.4); if (Math.abs(v) > Math.abs(dip[k]) || v > 0 && dip[k] < 0 && t > -0.02) dip[k] = v; } for (k = K(c.s - 0.15); k <= K(c.e); k++) ten[k] = 1; for (k = K(c.s - 0.06); k <= K(Math.min(c.e, c.s + 0.5)); k++) { rol[k] += (c.f - 2) / 2; rw[k]++; } });
     for (k = 0; k < n; k++) if (rw[k]) rol[k] /= rw[k];
     [[dip, 2, 2], [ten, 9, 3], [rol, 4, 3]].forEach(function (q) { for (var z = 0; z < q[2]; z++) { var s = 0, A = q[0], o = new Float32Array(A), m = 2 * q[1] + 1; for (k = -q[1]; k < n; k++) { s += k + q[1] < n ? o[k + q[1]] : 0; s -= k - q[1] - 1 >= 0 ? o[k - q[1] - 1] : 0; if (k >= 0) A[k] = s / m; } } });
+    C.forEach(function (c) { if (c.o) c.o._los = c.e; });   /* wann der Finger wirklich loslaesst, fuer das Tastenlicht */
     return { t0: t0, n: n, h: h, X: ax, Y: ay, O: ao, R: rot, dip: dip, ten: ten, rol: rol, F: F, sd: sd };
   }
   function lin(P, A, t) { var x = cl((t - P.t0) / P.h, 0, P.n - 1.001), k = x | 0; return A[k] + (A[k + 1] - A[k]) * (x - k); }

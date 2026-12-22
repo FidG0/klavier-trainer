@@ -4656,6 +4656,7 @@ uniform float uBloom, uFogY, uFx, uStyle;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying vec4 vInfo;
 float rund(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 `,If=Pf+`
+uniform float uCl;   /* neu21: schmale Noten so hell wie die breiten, klingende behalten Farbe und Glas, das Licht steigt vom Anschlag hoch */
 void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
   float d = rund(c, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5)), aa = clamp(0.5 - d, 0.0, 1.0);
@@ -4665,7 +4666,7 @@ void main(){
   vec3 weiss = vec3(1.0, 0.98, 0.94), ton = vCol, col, g; float al = 1.0;
   float see = (uStyle > 0.5 && uStyle < 1.5 && vCol.b > vCol.r) ? 1.0 : 0.0;   /* Mondnacht: blaue Noten heben sich vom blauen Wasser ab (t\xFCrkis, hellere Kante) */
   ton = mix(vCol, vec3(0.36, 0.9, 1.0), 0.6 * see);
-  col = ton * mix(1.0, 0.66, blk);
+  col = ton * mix(1.0, mix(0.66, 0.9, uCl), blk);
   float rand = smoothstep(-2.4, -0.9, d);
   if (uBloom > 0.5) {                          /* Leuchten-Durchgang: nur wenig, sonst flie\xDFen Nachbarn zusammen */
     gl_FragColor = vec4(vCol * (0.16 + 0.12 * fuss) * (1.0 + 1.6 * on) * uFx * aa, aa); return;
@@ -4678,15 +4679,16 @@ void main(){
   g = mix(g, mix(ton, weiss, 0.5 + 0.2 * see), rand * mix(0.7, 0.95, see) * mix(1.0, 0.55, hoch));
   g = mix(g, mix(ton, weiss, 0.7) * 1.15, exp(-yb / 2.2));
   al = mix(1.0, 0.55, smoothstep(0.25, 1.0, hoch) * (1.0 - rand * 0.6) * (1.0 - on) * smoothstep(20.0, 60.0, vS.y));
-  g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * (0.45 + 0.4 * fuss));   /* klingend: die ganze Note hellt auf */
+  g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * mix(0.45 + 0.4 * fuss, 0.14 + 0.3 * exp(-yb / 70.0) + 0.42 * fuss, uCl));   /* klingend: die ganze Note hellt auf */
   if (pat > 0.5 && pat < 1.5) g *= mix(1.0, 0.5, step(0.5, fract((vP.x + vP.y) / 7.0)));   /* Farbschwach-Modus: Streifen links, Punkte rechts */
   if (pat > 1.5) { vec2 q = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.24, 0.16, length(q)) * 0.7); }
   al *= 1.0 - 0.35 * clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0);
   gl_FragColor = vec4(g * aa * al, aa * al);
 }`,kf=Pf+`
+uniform float uCl;
 void main(){
   vec2 hs = vS * 0.5; float d = rund(vP - hs, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5));
-  if (d <= 0.0 || uBloom > 0.5) discard;
+  if (d <= -0.6 * uCl || uBloom > 0.5) discard; d = max(d, 0.0);   /* neu21: Schein reicht bis unter die Kante, sonst bleibt am runden Eck eine dunkle Naht */
   float a = (exp(-d / 2.4) * 0.42 + exp(-d / 9.0) * 0.24) * (1.0 + 0.8 * vInfo.y) * uFx * smoothstep(28.0, 12.0, d);
   gl_FragColor = vec4(vCol * a, 0.0);
 }`;var He={note:1536,key:96,grid:160,label:1600,arc:64,veil:16,spark:600},Un=30,Kf=["C","Cis","D","Dis","E","F","Fis","G","Gis","A","B","H"],Pr=Kf.concat(["C0","C1","C2","C3","C4","C5","C6","C7","C8"]),Il={klassik:0,mondnacht:1,glut:2,teich:3,kristall:4},Ff={klassik:[1,.9,1,[.72,.8,1]],mondnacht:[.55,.8,0,[.8,.86,1]],glut:[.12,.9,0,[1,.8,.6]],teich:[.35,.7,0,[.8,1,.9]],kristall:[.7,.85,0,[.86,.76,1]]},$u=[1,.85,.5,.18,.06],qf=[1,.75,.2,.04,0],lt=null,Bi,ui,Cn,Di,zn,Ca,Ul=!1,rn=1,Dn=1,Ra=1,Xf=!1,Nf=0,W={},Ze={note:0,key:0,grid:0,label:0,labelS:0,arc:0,veil:0,tail:0},Yf=new Float32Array(Pr.length),jf=new Float32Array(Pr.length),Zf=!1,yt=null,hi=`

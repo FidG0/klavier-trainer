@@ -8,6 +8,7 @@ varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying 
 float rund(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 `;
 export const FRAG_NB = KOPF + `
+uniform float uCl;   /* neu21: schmale Noten so hell wie die breiten, klingende behalten Farbe und Glas, das Licht steigt vom Anschlag hoch */
 void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
   float d = rund(c, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5)), aa = clamp(0.5 - d, 0.0, 1.0);
@@ -17,7 +18,7 @@ void main(){
   vec3 weiss = vec3(1.0, 0.98, 0.94), ton = vCol, col, g; float al = 1.0;
   float see = (uStyle > 0.5 && uStyle < 1.5 && vCol.b > vCol.r) ? 1.0 : 0.0;   /* Mondnacht: blaue Noten heben sich vom blauen Wasser ab (türkis, hellere Kante) */
   ton = mix(vCol, vec3(0.36, 0.9, 1.0), 0.6 * see);
-  col = ton * mix(1.0, 0.66, blk);
+  col = ton * mix(1.0, mix(0.66, 0.9, uCl), blk);
   float rand = smoothstep(-2.4, -0.9, d);
   if (uBloom > 0.5) {                          /* Leuchten-Durchgang: nur wenig, sonst fließen Nachbarn zusammen */
     gl_FragColor = vec4(vCol * (0.16 + 0.12 * fuss) * (1.0 + 1.6 * on) * uFx * aa, aa); return;
@@ -30,16 +31,17 @@ void main(){
   g = mix(g, mix(ton, weiss, 0.5 + 0.2 * see), rand * mix(0.7, 0.95, see) * mix(1.0, 0.55, hoch));
   g = mix(g, mix(ton, weiss, 0.7) * 1.15, exp(-yb / 2.2));
   al = mix(1.0, 0.55, smoothstep(0.25, 1.0, hoch) * (1.0 - rand * 0.6) * (1.0 - on) * smoothstep(20.0, 60.0, vS.y));
-  g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * (0.45 + 0.4 * fuss));   /* klingend: die ganze Note hellt auf */
+  g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * mix(0.45 + 0.4 * fuss, 0.14 + 0.3 * exp(-yb / 70.0) + 0.42 * fuss, uCl));   /* klingend: die ganze Note hellt auf */
   if (pat > 0.5 && pat < 1.5) g *= mix(1.0, 0.5, step(0.5, fract((vP.x + vP.y) / 7.0)));   /* Farbschwach-Modus: Streifen links, Punkte rechts */
   if (pat > 1.5) { vec2 q = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.24, 0.16, length(q)) * 0.7); }
   al *= 1.0 - 0.35 * clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0);
   gl_FragColor = vec4(g * aa * al, aa * al);
 }`;
 export const FRAG_NB_SCHEIN = KOPF + `
+uniform float uCl;
 void main(){
   vec2 hs = vS * 0.5; float d = rund(vP - hs, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5));
-  if (d <= 0.0 || uBloom > 0.5) discard;
+  if (d <= -0.6 * uCl || uBloom > 0.5) discard; d = max(d, 0.0);   /* neu21: Schein reicht bis unter die Kante, sonst bleibt am runden Eck eine dunkle Naht */
   float a = (exp(-d / 2.4) * 0.42 + exp(-d / 9.0) * 0.24) * (1.0 + 0.8 * vInfo.y) * uFx * smoothstep(28.0, 12.0, d);
   gl_FragColor = vec4(vCol * a, 0.0);
 }`;
