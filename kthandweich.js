@@ -47,7 +47,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 3.0, c0: [0.20, 0.30, 0.27, 0.30, 0.32], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, mitk: 0.42, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: 0.016, trav: 0.06, uweg: 0.05, umax: 0.36, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
+  var HP = { u: 3.0, c0: [0.20, 0.30, 0.27, 0.30, 0.32], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, mitk: 0.42, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: .02, trav: .16, uweg: .07, umax: .5, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 9.3], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -164,8 +164,8 @@
       /* freie Haltung: ruhiger Bogen, liegt ueber den Tasten */
       var g = restTip(f, HP.c0[f] + (f ? 0.03 * ten + 0.03 * ne : 0.04 * ten) + 0.014 * idle * Math.sin(tw * 1.3 + f * 0.9)); g[0] -= cl(0.008 * vx, -0.10, 0.10);
       var gp = pol(f, g[0], g[1]), px = gp[0], py = gp[1], q, a = 0, b = 0;
-      if (c) a = 1 - ss((t - c.e) / Math.min(0.42, Math.max(0.07, gap * 0.8)));
-      if (d) { var Tn = Math.min(0.42, Math.max(0.06, gap)); b = ss((t - d.s + Tn) / (Tn * 0.88)); }
+      if (c) a = 1 - ss((t - c.e) / Math.min(0.60, Math.max(0.07, gap * 0.95)));
+      if (d) { var Tn = Math.min(0.60, Math.max(0.06, gap)); b = ss((t - d.s + Tn) / (Tn * 0.95)); }
       if (a > 0) { q = pin(f, toLocal(i.SX(c.u), i.kt + i.kh * c.y), -eb, rl); px += (q[0] - px) * a; py += (q[1] - py) * a; }
       if (b > 0) { q = pin(f, toLocal(i.SX(d.u), i.kt + i.kh * d.y), -eb, rl); px += (q[0] - px) * b; py += (q[1] - py) * b; }
       py -= LF[f] * HP.back * HP.lift * (1 - E[f]);
