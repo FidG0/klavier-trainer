@@ -486,7 +486,7 @@
      Akkord gleichmäßig offen, Lauf ein langer spielender Finger und die Nachbarn eingerollt. Zustand aus den gedrückten Fingern (Druck über 0,3), jeder Zustand
      ein Gewicht mit Feder (weicher Übergang), daraus Zusatzwinkel je Finger um den Grundknöchel (o.aim) und Länge je Finger (o.pl). Gedrückte Finger werden nicht
      gedreht (bleiben auf ihrer Taste). Winkel positiv = Kuppe nach rechts im Blatt (rechte Hand: zum kleinen Finger). Schalter ps21, Standard aus. */
-  var PS21 = { k: 11, kL: 16, kl: 40, okS: 1.25, gap: 0.17, rotK: 0.6, stC: 80, paK: 0.35, still: false, rotP: 0.9, csP: 0.35, hyst: 0.15, lR: 5, lW: 0.6, hold: 0.3, aE: 0.4, caM: 0.3, kFp: 20, kLn: 24, relW: 0.2, gapM: 34, bA: 0.12, bB: 0.55, wDx: 18, fitH: 5, lH: 0.45, lU: 0.76, dwL: 0.1, rimC: [255, 104, 24], rimA: 0.45, wsA: 230, wsC: [0.6, 0.36, 0.32], sxA: 0.9, fA: 0.2,
+  var PS21 = { k: 11, kL: 16, kl: 40, okS: 1.25, gap: 0.17, rotK: 0.6, stC: 80, paK: 0.35, still: false, rotP: 0.9, csP: 0.35, hyst: 0.15, lR: 5, lW: 0.6, hold: 0.3, aE: 0.4, caM: 0.3, kFp: 20, kLn: 24, relW: 0.2, gapM: 34, bA: 0.12, bB: 0.55, wDx: 18, fitH: 5, lH: 0.45, lU: 0.76, dwL: 0.1, rimC: [255, 104, 24], rimA: 0.45, wsA: 230, wsC: [0.68, 0.45, 0.4], sxA: 0.9, fA: 0.2,
     r: { a: [-0.16, -0.1, -0.01, 0.09, 0.18], l: [0.98, 0.93, 0.92, 0.93, 0.95] },
     o: { a: [-0.3, -0.24, -0.05, 0.16, 0.3], l: [1.12, 1.12, 1.13, 1.12, 1.14] },
     a: { a: [-0.3, -0.26, 0, 0.2, 0.3], l: [1, 1, 1, 1, 1], lF: 0.95 },
