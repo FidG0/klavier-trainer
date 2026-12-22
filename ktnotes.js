@@ -111,5 +111,41 @@
     r.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
     return r;
   }
-  G.KTNotes = { extract: extract, K: K };
+  /* 22.12.2026 (Klavier-KI, ktki.js): Noten aus Anschlag (O) und Klang (F) je 32 ms. Der Anschlag ist ein kurzer Buckel über 2 bis 4 Bilder.
+     Sein Schwerpunkt ergibt die Zeit genauer als das 32-ms-Raster (Streuung 5 bis 9 ms statt 16). Fällt der Buckel zwischendrin unter 70 % der
+     Spitze und steigt wieder, sind es zwei Anschläge (Tonwiederholung). Werte an 36 Aufnahmen mit zwei verschiedenen Klavieren eingestellt.
+     hi: ab dieser Sicherheit zählt ein Anschlag. */
+  var KIH = 512 / 16000, KIOFF = -0.018;
+  function extractKi(raw, hi) {
+    var O = raw.O, F = raw.F, n = raw.n, out = [], lo = Math.min(0.1, hi * 0.6), dip = 0.7, ft = 0.8;
+    for (var k = 0; k < K; k++) {
+      var st = [], i = 0;
+      var close = function (a, b, m) {   /* Buckel von a bis b (einschließlich), Spitze bei m */
+        var v = O[m * K + k]; if (v < hi) return;
+        var sw = 0, sx = 0; for (var q = Math.max(a, m - 2); q <= Math.min(b, m + 2); q++) { var w = O[q * K + k]; sw += w; sx += w * q; }
+        st.push({ t: sx / sw, m: m, v: v });
+      };
+      while (i < n) {
+        if (!(O[i * K + k] > lo)) { i++; continue; }
+        var a = i, m = i, peak = O[i * K + k], low = peak;
+        for (i++; i < n && O[i * K + k] > lo; i++) {
+          var u = O[i * K + k];
+          if (low < dip * peak && u > low / dip && u > hi) { close(a, i - 1, m); a = m = i; peak = low = u; }
+          else if (u > peak && low >= dip * peak) { peak = low = u; m = i; }
+          else if (u > peak) { peak = low = u; m = i; }
+          else if (u < low) low = u;
+        }
+        close(a, i - 1, m);
+      }
+      for (var j = 0; j < st.length; j++) {
+        var S = st[j], N = st[j + 1], lim = N ? N.m : n, e = S.m + 1, s0 = Math.max(0, S.t * KIH + KIOFF);
+        while (e < lim && F[e * K + k] > ft) e++;
+        var en = e * KIH + KIOFF; if (N) en = Math.min(en, N.t * KIH + KIOFF - 0.01);
+        out.push({ s: s0, e: Math.max(en, s0 + 0.05), p: k + MIDI0, a: Math.min(1, 0.4 + 0.6 * S.v) });
+      }
+    }
+    out.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+    return out;
+  }
+  G.KTNotes = { extract: extract, extractKi: extractKi, K: K };
 })(typeof self !== 'undefined' ? self : this);

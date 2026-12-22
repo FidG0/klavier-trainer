@@ -56,7 +56,7 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
   const cal = KV.calibrate(frames);
   const out = { video: path.basename(video), modus };
   if (!cal.ok) { out.fehler = 'Kalibrierung: ' + cal.why; console.log(JSON.stringify(out)); return; }
-  out.cal = { base: cal.base, ww: +cal.ww.toFixed(2), kt: cal.kt, nKeys: cal.keys.length, full: cal.full, lo: cal.keys[0].m, hi: cal.keys[cal.keys.length - 1].m };
+  out.cal = { view: cal.view ? (cal.view.top ? 'Rand ' : '') + (cal.view.hell ? 'hell ' : '') + (cal.view.hohl ? 'Rahmen' : '') : '', base: cal.base, ww: +cal.ww.toFixed(2), kt: cal.kt, nKeys: cal.keys.length, full: cal.full, lo: cal.keys[0].m, hi: cal.keys[cal.keys.length - 1].m };
   const ex = new KV.Extractor(cal), R = rng(11);
   const step = () => modus === 'alle' ? 1 : modus === 'langsam' ? 3 + (R() < 0.5 ? 1 : 0) : 2 + (R() < 0.45 ? 1 : 0);
   let next = 0, idx = 0;
@@ -88,7 +88,7 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
   let T = JSON.parse(fs.readFileSync(wahr, 'utf8'));
   const side = video.replace(/\.mp4$/, '.json');
   let gleich = false;
-  if (fs.existsSync(side)) { const sj = JSON.parse(fs.readFileSync(side, 'utf8')); T = T.filter(n => n[2] >= sj.lo && n[2] <= sj.hi); gleich = sj.farben_gleich; }
+  if (fs.existsSync(side)) { const sj = JSON.parse(fs.readFileSync(side, 'utf8')); T = T.filter(n => n[2] >= sj.lo && n[2] <= sj.hi); gleich = sj.farben_gleich; if (sj.vorspann) T = T.map(n => [n[0] + sj.vorspann, n[1] + sj.vorspann, n[2], n[3], n[4]]); }
   /* Zuordnung: je Wahrheitston höchstens ein Treffer, nächster Anschlag zuerst */
   const tol = 0.05, usedE = new Set(), pairs = [];
   const cand = [];
@@ -117,5 +117,7 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
     const ok = pairs.filter(([i, j]) => byKey.get(notes[j].s.toFixed(4) + ':' + notes[j].p) === T[i][3]).length; out.handApp = +(100 * ok / Math.max(1, tp)).toFixed(1); }
   out.gleicheFarbe = gleich;   /* bei gleicher Farbe zählt nur, dass das Video keine falsche Trennung vorgibt (handOhne hoch ist richtig) */
   { const ok = pairs.filter(([i, j]) => notes[j].h === T[i][3]).length, ohne = pairs.filter(([i, j]) => !notes[j].h).length; out.hand = +(100 * ok / Math.max(1, tp)).toFixed(1); out.handOhne = ohne; }
+  /* für die Abstimmung der Hand-Zuordnung: erkannte Töne mit richtiger Hand und Hinweis aus dem Video ablegen */
+  if (process.env.KT_HAND) fs.writeFileSync(path.join(process.env.KT_HAND, path.basename(video, '.mp4') + '.json'), JSON.stringify({ art: out.handMode, n: pairs.map(([i, j]) => [notes[j].s, notes[j].e, notes[j].p, T[i][3], notes[j].h || '']) }));
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ video: path.basename(video), fehler: String(e && e.stack || e).slice(0, 300) })); });

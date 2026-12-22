@@ -17,11 +17,128 @@
   (function () { var w = 0; for (var m = 21; m <= 108; m++) if (!isB(m)) { WIDX[m] = w; WMIDI.push(m); w++; } })();
 
   /* ---------- Kalibrierung: Tastatur finden, Tasten vermessen ---------- */
+  function medianImage(L, n) {
+    var F = L.length, M = new Uint8Array(n), buf = new Array(F);
+    for (var i = 0; i < n; i++) { for (var f = 0; f < F; f++) buf[f] = L[f][i]; buf.sort(function (a, b) { return a - b; }); M[i] = buf[F >> 1]; }
+    return M;
+  }
+  /* 22.12.2026: Drei häufige Videoarten fielen bisher durch: Querformat-Video mitten in einem Hochkant-Bild mit Text darüber (TikTok, Reels),
+     heller Hintergrund, Blöcke nur als Rahmen. Statt die ganze Erkennung umzubauen, wird das Bild vorher in die gewohnte Form gebracht
+     (view): oben und unten abgeschnitten, Hintergrund abgezogen, Rahmen gefüllt. Was schon ohne das lesbar ist und dunklen Grund hat, wird nicht zugeschnitten. */
   function calibrate(frames, opt) {
     opt = opt || {};
-    var W = frames[0].width, H = frames[0].height, n = W * H, F = frames.length, L = frames.map(lumMap);
-    var M = new Uint8Array(n), buf = new Array(F);
-    for (var i = 0; i < n; i++) { for (var f = 0; f < F; f++) buf[f] = L[f][i]; buf.sort(function (a, b) { return a - b; }); M[i] = buf[F >> 1]; }
+    var W = frames[0].width, H = frames[0].height, M = medianImage(frames.map(lumMap), W * H), z = zone(M, W, H);
+    var tries = [{}], cal = null, first = null;
+    if (z) {
+      var norm = z.top === 0 && z.bot === H, hell = lightBg(frames, z);
+      if (!norm || hell) {
+        var vw = { top: norm ? 0 : z.top, bot: norm ? H : z.bot, hell: hell, kt: z.kt - (norm ? 0 : z.top), kb: z.kb - (norm ? 0 : z.top) };
+        /* heller Hintergrund ist eindeutig: zuerst so. Ein Rand nicht (Querlinie oder Titelleiste sieht genauso aus und der Zuschnitt nähme die
+           halbe Fallfläche weg): zuerst wie immer, Zuschnitt nur, wenn das scheitert */
+        tries = hell ? [vw, {}] : [{}, vw];
+      } else tries.push({ top: 0, bot: H, kt: z.kt, kb: z.kb });
+    }
+    for (var i = 0; i < tries.length; i++) {
+      var o = tries[i], fs = o.bot ? frames.map(function (f) { return view(o, f); }) : frames;
+      cal = calib0(fs, o.bot ? { kt: o.kt, kb: o.kb } : opt); first = first || cal;
+      if (cal.ok) {
+        cal.view = o.bot && (o.top || o.bot < H || o.hell) ? o : null;
+        if (hollow(fs, cal)) { cal.view = cal.view || { top: 0, bot: H }; cal.view.hohl = cal.blkW1; cal.view.th = cal.th; cal.view.y1 = cal.kt; }
+        return cal;
+      }
+    }
+    return first;
+  }
+  /* Tastatur unabhängig von Bildhöhe und Hintergrund suchen: ein Band aus Zeilen mit vielen schmalen dunklen Lücken in Hellem (schwarze Tasten),
+     darunter weiter hell. Dazu die Grenzen des eigentlichen Videos, falls es in einem größeren Bild sitzt. */
+  function zone(M, W, H) {
+    var y, x, rows = [];
+    for (y = 0; y < H; y++) {
+      var h = new Uint32Array(256), s = 0, p90 = 0; for (x = 0; x < W; x++) h[M[y * W + x]]++;
+      for (p90 = 255; p90 > 0; p90--) { s += h[p90]; if (s >= W * 0.1) break; }
+      var th = Math.max(40, p90 * 0.5), br = 0, tr = 0, st = -1;
+      for (x = 0; x <= W; x++) { var on = x < W && M[y * W + x] > th; if (on) br++; else if (st < 0) st = x; if (on && st >= 0) { var g = x - st; if (st > 0 && g >= 2 && g <= W / 20) tr++; st = -1; } }
+      rows.push({ ok: p90 > 90 && br > W * 0.3 && br < W * 0.88 && tr >= 9, hell: p90 > 90 && br > W * 0.6 });
+    }
+    var best = null, cur = null;
+    for (y = 0; y <= H; y++) { if (y < H && rows[y].ok) { if (!cur) cur = { a: y, b: y }; cur.b = y; } else if (cur && (y === H || y - cur.b > 2)) { if (!best || cur.b - cur.a > best.b - best.a) best = cur; cur = null; } }
+    if (!best || best.b - best.a < 10) return null;
+    var bh = best.b - best.a + 1, kt = best.a, kb = best.b;
+    while (kb + 1 < H && kb - kt < bh * 2 && rows[kb + 1].hell) kb++;
+    /* waagerechte Kante über fast die ganze Breite: Rand des eingesetzten Videos */
+    function edge(y) { var c = 0; for (var x = 0; x < W; x += 2) if (Math.abs(M[y * W + x] - M[(y - 1) * W + x]) > 5) c++; return c > W / 2 * 0.8; }
+    var top = 0, bot = H;
+    for (y = Math.round(kt - bh * 1.5); y > 1; y--) if (edge(y)) { top = y; break; }
+    if (top && kt - top < bh * 1.5) top = 0;
+    /* unten nur abschneiden, wenn auch oben ein Rand ist (gefilmte Klaviere haben unter den Tasten Holz und Hände) */
+    if (top) bot = Math.min(H, kb + 2);
+    return { kt: kt, kb: kb, top: top, bot: bot };
+  }
+  /* heller Hintergrund in der Fallfläche: Farbe zurückgeben, sonst null */
+  function lightBg(frames, z) {
+    var c = [[], [], []], hit = 0, all = 0, W = frames[0].width, y0 = z.top + Math.round((z.kt - z.top) * 0.12), y1 = z.top + Math.round((z.kt - z.top) * 0.85);
+    frames.forEach(function (f) { for (var y = y0; y < y1; y += 5) for (var x = 0; x < W; x += 5) { var j = (y * W + x) * 4; for (var q = 0; q < 3; q++) c[q].push(f.data[j + q]); } });
+    var m = c.map(med); if (Math.min(m[0], m[1], m[2]) < 135) return null;
+    for (var i = 0; i < c[0].length; i++) { all++; if (Math.abs(c[0][i] - m[0]) + Math.abs(c[1][i] - m[1]) + Math.abs(c[2][i] - m[2]) < 75) hit++; }
+    return hit > all * 0.6 ? m : null;
+  }
+  /* Bild in die gewohnte Form bringen */
+  function view(o, fr) {
+    var W = fr.width, H = o.bot - o.top, src = fr.data.subarray(o.top * W * 4, o.bot * W * 4);
+    if (!o.hell && !o.hohl) return { data: src, width: W, height: H };
+    var d = new Uint8ClampedArray(src), x, y, j;
+    if (o.hell) {
+      /* Abstand zum Hintergrund wird Helligkeit, der Farbton des Blocks bleibt */
+      var a = o.hell, E = o.kt - 1; for (j = 0; j < E * W * 4; j += 4) {
+        var R = d[j], Gg = d[j + 1], B = d[j + 2], df = Math.max(Math.abs(R - a[0]), Math.abs(Gg - a[1]), Math.abs(B - a[2])), mx = Math.max(R, Gg, B, 1), k = df < 40 ? 0 : Math.min(255, df * 1.7) / mx;
+        d[j] = R * k; d[j + 1] = Gg * k; d[j + 2] = B * k;
+      }
+      /* dunkle, fast farblose Umrandung bekommt die Farbe des Blocks daneben: sonst bleibt von schmalen Blöcken (schwarze Tasten) zu wenig
+         Farbe übrig und sie fallen als Schrift oder Funken heraus */
+      var c0 = new Uint8ClampedArray(d.subarray(0, Math.max(0, E) * W * 4)), sat = function (q) { return Math.max(c0[q], c0[q + 1], c0[q + 2]) - Math.min(c0[q], c0[q + 1], c0[q + 2]); };
+      for (y = 0; y < E; y++) for (x = 0; x < W; x++) {
+        j = (y * W + x) * 4; if (!(c0[j] || c0[j + 1] || c0[j + 2])) continue;
+        var best = sat(j), bj = -1;
+        for (var e = -2; e <= 2; e++) { if (x + e < 0 || x + e >= W) continue; var q2 = j + e * 4, sv = sat(q2); if (sv > best * 1.6 && sv > 60) { best = sv; bj = q2; } }
+        if (bj >= 0) { d[j] = c0[bj]; d[j + 1] = c0[bj + 1]; d[j + 2] = c0[bj + 2]; }
+      }
+    }
+    if (o.hohl) {
+      /* zwei schmale helle Striche im Abstand einer Blockbreite sind linker und rechter Rand: dazwischen füllen */
+      var lim = o.hohl * 1.25, thin = o.hohl * 0.45;
+      for (y = 0; y < o.y1; y++) {
+        var ls = -1, le = -1, st = -1, b = y * W * 4;
+        for (x = 0; x <= W; x++) {
+          var on = false; if (x < W) { j = b + x * 4; on = Math.max(d[j], d[j + 1], d[j + 2]) > o.th; }
+          if (on && st < 0) st = x;
+          else if (!on && st >= 0) {
+            if (x - st > thin) ls = -1;
+            else if (ls >= 0 && x - ls <= lim && x - ls >= o.hohl * 0.35) { var jm = b + ((st + x - 1) >> 1) * 4, r0 = d[jm], g0 = d[jm + 1], b0 = d[jm + 2]; for (var q = le; q < st; q++) { j = b + q * 4; d[j] = r0; d[j + 1] = g0; d[j + 2] = b0; } ls = -1; }
+            else { ls = st; le = x; }
+            st = -1;
+          }
+        }
+      }
+    }
+    return { data: d, width: W, height: H };
+  }
+  /* Blöcke nur als Rahmen? Dann bestehen die meisten Zeilen eines Blocks aus zwei schmalen Strichen statt einem breiten Streifen */
+  function hollow(frames, c) {
+    var pair = 0, full = 0, W = c.W;
+    frames.forEach(function (f) {
+      var d = f.data; for (var y = c.y0; y < c.y1; y += 3) {
+        var st = -1, last = -1; for (var x = 0; x <= W; x++) {
+          var on = false; if (x < W) { var j = (y * W + x) * 4; on = Math.max(d[j], d[j + 1], d[j + 2]) > c.th; }
+          if (on && st < 0) st = x;
+          else if (!on && st >= 0) { var w = x - st; if (w > c.ww * 0.45) { full++; last = -1; } else if (last >= 0 && x - last > c.ww * 0.35 && x - last < c.ww * 1.3) { pair++; last = -1; } else last = st; st = -1; }
+        }
+      }
+    });
+    return pair > 60 && pair > full * 1.5;
+  }
+  function calib0(frames, opt) {
+    opt = opt || {};
+    var W = frames[0].width, H = frames[0].height, n = W * H, F = frames.length, L = frames.map(lumMap), i, f, M = medianImage(L, n);
     /* Zeilen, die nach Tastatur aussehen: viel Helles, viele Hell-Dunkel-Wechsel */
     var rowInfo = [];
     for (var y = 0; y < H; y++) {
@@ -36,7 +153,8 @@
       else if (cur && y - cur.b > 3) { if (!best || cur.b - cur.a > best.b - best.a) best = cur; cur = null; }
     }
     if (cur && (!best || cur.b - cur.a > best.b - best.a)) best = cur;
-    if (!best || best.b - best.a < H * 0.06) return { ok: false, why: 'keine Tastatur gefunden' };
+    if (opt.kt != null) best = { a: opt.kt, b: opt.kb };
+    if (!best || (opt.kt == null && best.b - best.a < H * 0.06)) return { ok: false, why: 'keine Tastatur gefunden' };
     var kt = best.a, kb = best.b, keyH = kb - kt + 1;
     /* Schwarze Tasten: dunkle Lücken in einer Zeile im oberen Drittel der Tasten */
     var cands = [];
@@ -198,6 +316,7 @@
     return Math.abs(vb) <= 1;
   };
   Extractor.prototype.add = function (t, fr) {
+    if (this.c.view) fr = view(this.c.view, fr);
     if (!this.kbVisible(fr)) { this.skipped = (this.skipped || 0) + 1; (this.skipT = this.skipT || []).push(t); return; }
     if (this.tFirst == null) this.tFirst = t; this.tLast = t;
     var c = this.c, W = c.W, d = fr.data, ks = c.keys, nk = ks.length, th = c.th, ww = c.ww;

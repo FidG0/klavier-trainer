@@ -12,6 +12,10 @@ Stile (decken typische Lernvideos ab):
   gefilmt    854x480 wie ein gefilmtes Klavier mit Falling Notes darüber (13.12., nach Marvins Video Old Doll): eine Farbe (lila),
              Blöcke breiter als die Taste, weißer Rauch um die Blöcke über der Tastatur, Tastenlicht und Gesamthelligkeit schwanken,
              echte Hände (dunkel, unter lila Licht lila überstrahlt) mit Fingern auf den Tasten und Armen darunter, crf 30
+  hell       1280x720, heller Hintergrund, kräftige Blöcke mit dunklem Rand (22.12.)
+  schrift    1280x720, Vorspann mit Titel ohne Tastatur (3 s), Notennamen auf den Blöcken, Wasserzeichen in der Fallfläche
+  umriss     1280x720, Blöcke nur als leuchtender Rahmen, innen fast durchsichtig
+  reel       720x1280, Querformat-Video mittig in einem Hochkant-Bild, darüber und darunter unscharfer Hintergrund und Text (TikTok, Reels)
 
 Aufruf (im App-Ordner):  python3 tests/erkennung/video_rendern.py <testsatz-ordner> [stil,stil] [stück,stück]
 Ausgabe: <testsatz-ordner>/<stück>__video-<stil>.mp4
@@ -54,7 +58,31 @@ STILE = {
     'tutorial': dict(W=854, H=480, lo=36, hi=96, keyH=0.2, v=0.165, bg=(10, 9, 8), kb_unten=0.3,
                      farbe={'L': (125, 60, 215), 'R': (125, 60, 215)}, kante=False, glow=False, rund=0, funken=False, crf=30, fps=30,
                      haende=True, licht=True, bloecke=False),
+    'hell': dict(W=1280, H=720, lo=21, hi=108, keyH=0.17, v=0.4, bg=(222, 226, 232),
+                 farbe={'L': (235, 120, 40), 'R': (40, 110, 220)}, kante=False, rand=(30, 30, 40), glow=False, rund=0, funken=False, crf=23, fps=30),
+    'schrift': dict(W=1280, H=720, lo=21, hi=108, keyH=0.17, v=0.4, bg=(14, 14, 20),
+                    farbe={'L': (225, 70, 80), 'R': (70, 190, 120)}, kante=False, glow=False, rund=4, funken=False, crf=25, fps=30, vorspann=3.0, namen=True),
+    'umriss': dict(W=1280, H=720, lo=21, hi=108, keyH=0.17, v=0.4, bg=(6, 6, 14),
+                   farbe={'L': (60, 220, 230), 'R': (240, 90, 220)}, kante=False, hohl=True, glow=True, rund=0, funken=True, crf=25, fps=30),
+    'reel': dict(W=720, H=404, lo=21, hi=108, keyH=0.19, v=0.4, bg=(12, 12, 18),
+                 farbe={'L': (90, 200, 80), 'R': (70, 130, 235)}, kante=False, glow=False, rund=0, funken=False, crf=26, fps=30, rahmen=(720, 1280)),
 }
+
+# 3x5-Punktschrift für Notennamen und Titel (keine fremde Schrift)
+PUNKT = {'A': '757 5', 'B': '65656', 'C': '74447', 'D': '65556', 'E': '74647', 'F': '74644', 'G': '74557', '#': '57575', 'K': '55655', 'L': '44447',
+         'I': '72227', 'V': '55552', 'R': '75655', 'T': '72222', 'O': '75557', 'N': '57755', ' ': '00000'}
+PUNKT['A'] = '75755'
+NAMEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+
+def schreibe(img, text, x, y, g, farbe):
+    for ch in text:
+        for r, z in enumerate(PUNKT[ch]):
+            for c in range(3):
+                if int(z) >> (2 - c) & 1:
+                    y0, x0 = max(0, y + r * g), max(0, x + c * g)
+                    img[y0:max(0, y + (r + 1) * g), x0:max(0, x + (c + 1) * g)] = farbe
+        x += 4 * g
 
 
 def zeichne_stueck(noten, stil, ton, ziel):
@@ -154,14 +182,27 @@ def zeichne_stueck(noten, stil, ton, ziel):
     rauch = []
     rng = np.random.default_rng(7)
     funken = []
-    cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', str(fps), '-i', '-',
-           '-i', ton, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', str(S['crf']), '-pix_fmt', 'yuv420p',
+    vor = S.get('vorspann', 0)
+    aW, aH = S.get('rahmen', (W, H))
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (aW, aH), '-r', str(fps), '-i', '-',
+           '-i', ton, '-af', 'adelay=%d:all=1' % int(vor * 1000), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', str(S['crf']), '-pix_fmt', 'yuv420p',
            '-c:a', 'aac', '-b:a', '128k', '-shortest', ziel]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     sicht = [n for n in noten if n[2] in K]
+    if vor:
+        titel = np.zeros((H, W, 3), np.uint8); titel[:] = (28, 24, 40)
+        schreibe(titel, 'KLAVIER', W // 2 - 14 * 16, H // 2 - 40, 16, (240, 240, 240))
+        for fi in range(int(vor * fps)):
+            pr.stdin.write(titel.tobytes())
+    if 'rahmen' in S:
+        aussen = np.zeros((aH, aW, 3), np.uint8)
+        aussen[:] = (np.sin(np.linspace(0, 5, aH))[:, None, None] * 12 + np.array((46, 34, 58))).astype(np.uint8)
+        schreibe(aussen, 'KLAVIER TITEL', 90, 250, 10, (250, 250, 250)); schreibe(aussen, 'TEIL', 260, 960, 9, (250, 220, 90))
     for fi in range(nfr):
         t = fi / fps
         img = bg.copy()
+        if S.get('namen'):
+            schreibe(img, 'KLAVIER', W - 260, 40, 8, (60, 60, 72))
         gedrueckt = {}
         # Blöcke: erst Leuchten, dann Körper; weiße zuerst, schwarze darüber
         aktiv = [n for n in sicht if n[0] - t < kt / v + 0.05 and n[1] > t]
@@ -198,6 +239,10 @@ def zeichne_stueck(noten, stil, ton, ziel):
             if S['kante']:
                 hell = np.clip(col + 90, 0, 255)
                 blk[:, :2] = hell; blk[:, -2:] = hell; blk[:2] = hell; blk[-2:] = hell
+            if S.get('rand'):
+                blk[:, :2] = S['rand']; blk[:, -2:] = S['rand']; blk[:2] = S['rand']; blk[-2:] = S['rand']
+            if S.get('hohl') and y1 - y0 > 7 and c - a > 7:
+                blk[3:-3, 3:-3] = np.array(S['bg']) + col // 6
             r = S['rund']
             if r and y1 - y0 > 2 * r and c - a > 2 * r:
                 yy, xx = np.mgrid[0:r, 0:r]
@@ -207,6 +252,9 @@ def zeichne_stueck(noten, stil, ton, ziel):
                     m2 = aus[::1 if sy.start == 0 else -1, ::1 if sx.start == 0 else -1]
                     blk[sy, sx][m2] = ecke[sy, sx][m2]
             img[y0:y1, a:c] = np.clip(blk, 0, 255).astype(np.uint8)
+            if S.get('namen') and y1 - y0 > 16 and c - a > 8:
+                g = max(1, (c - a) // 9)
+                schreibe(img, NAMEN[p % 12], a + 2, y1 - 5 * g - 3, g, (255, 255, 255))
             if S.get('rauch') and yb > kt * 0.55 and rng.random() < 0.7:
                 for _ in range(2):
                     rauch.append([x + rng.uniform(-w * 0.9, w * 0.9), rng.uniform(max(kt * 0.55, yt), yb + 4), rng.uniform(-8, 8), rng.uniform(-14, 4), 0.7])
@@ -241,6 +289,8 @@ def zeichne_stueck(noten, stil, ton, ziel):
         img[kt:kt + kh] = tasten(gedrueckt)
         if S.get('haende'):
             haende(img, t, gedrueckt)
+        if 'rahmen' in S:
+            y = (aH - H) // 2; aussen[y:y + H] = img; img = aussen
         pr.stdin.write(img.tobytes())
     pr.stdin.close(); pr.wait()
 
@@ -254,7 +304,7 @@ def main():
         for st in stile:
             ziel = os.path.join(ordner, sid + '__video-' + st + '.mp4')
             with open(ziel[:-4] + '.json', 'w') as f:
-                json.dump({'lo': STILE[st]['lo'], 'hi': STILE[st]['hi'], 'farben_gleich': STILE[st]['farbe']['L'] == STILE[st]['farbe']['R']}, f)
+                json.dump({'lo': STILE[st]['lo'], 'hi': STILE[st]['hi'], 'vorspann': STILE[st].get('vorspann', 0), 'farben_gleich': STILE[st]['farbe']['L'] == STILE[st]['farbe']['R']}, f)
             zeichne_stueck(noten, st, os.path.join(ordner, sid + '__sauber.m4a'), ziel)
             print(sid, st, '->', ziel, flush=True)
 

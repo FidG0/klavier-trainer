@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.33';
+var VERSION = '6.6.34';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -279,14 +279,27 @@ function openFileGo(f) {
    den Hinweis „Neu analysieren“ übersehen (verschwand nach Sekunden) und sah weiter die alten Noten: ältere Stücke werden jetzt beim Öffnen
    einmal von selbst neu erkannt; „Abbrechen“ behält die alten Noten. */
 var ERK_VER = { v: 4, t: 3 };
+/* 22.12.: Klavier-KI (ktki.js, klavier-ki.bin) statt der allgemeinen Tonerkennung. Gemessen an 36 Aufnahmen mit zwei verschiedenen Klavieren:
+   Töne 87,9 auf 96,9 %, Old Doll nur aus dem Ton 83 auf 94 %. Seit 22.12. an (Marvins Ja per Karte). Rückfall: S.set.ki22 = false, für einen Aufruf ?ki=0.
+   Stand der Erkennung mit der Klavier-KI: t4. Klappt sie auf einem Gerät nicht, rechnet die bisherige weiter und der Bericht nennt den Grund. */
+var KI_Q = (/[?&]ki=([01])/.exec(location.search) || [])[1];
+function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 !== false; }
+/* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist (erkAlt) */
+function kiAus(msg) {
+  if (!S.diag) return; S.diag.kiaus = String(msg || '').slice(0, 120);
+  if (/fetch|network|importScripts/i.test(S.diag.kiaus)) S.diag.kinetz = 1;
+}
+/* Ältere Stücke behalten ihre Noten (Marvins Ja vom 22.12. gilt für neue Importe), „Neu analysieren“ nutzt die neue Erkennung. Von selbst
+   neu erkannt wird nur, was mit eingeschalteter Klavier-KI ohne Netz importiert wurde. */
 function erkAlt() {
   if (S.demo || S.presetRev || !S.notes.length) return false;
   var m = /^([vt])(\d+)$/.exec(S.erk || '');
+  if (m && m[1] === 't' && kiOn() && +m[2] === ERK_VER.t && S.diag && S.diag.kinetz) return navigator.onLine !== false;
   return !m || +m[2] < ERK_VER[m[1]];
 }
 function erkHinweis() {
   if (!erkAlt() || !S.file) return false;
-  var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t;
+  var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '');
   try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
   var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
   setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; reanalyzeNow(); } }, 1200);
@@ -299,7 +312,7 @@ var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: S.notes.map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B, hk: S.hki ? 1 : 0
   });
   try { localStorage.setItem(S.key, js); }
   catch (e) {
@@ -329,7 +342,7 @@ function loadSong() {
     /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
-    S.presetRev = d.pr || null; S.erk = d.ev || null; S.diag = d.dg || null;
+    S.presetRev = d.pr || null; S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk;
     S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; });
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
@@ -374,7 +387,7 @@ function findPreset(dur) {
    (gleiches Ergebnis, Sekundenbruchteile), Abbrechen beendet den Strang sofort. Ohne Hintergrund-Strang (sehr alte Geräte) alter Weg. */
 var BPW = { w: null };
 function bpStop() { if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
-function bpRun(pcm, th, onP, onBk) {
+function bpRun(pcm, th, onP, onBk, onKi) {
   return new Promise(function (res, rej) {
     var w; try { w = new Worker('ktbpw.js'); } catch (e) { rej({ noWorker: true, e: e }); return; }
     bpStop(); BPW.w = w; var started = false, si = 0;
@@ -383,13 +396,14 @@ function bpRun(pcm, th, onP, onBk) {
       var m = ev.data || {};
       if (m.t === 'loaded') started = true;
       else if (m.t === 'bk') onBk(m.id);
+      else if (m.t === 'kilad' || m.t === 'kiaus') onKi && onKi(m.t, m.msg);
       else if (m.t === 'p') onP(m.p);
       else if (m.t === 'ls') { try { if (m.v == null) localStorage.removeItem(m.k); else localStorage.setItem(m.k, m.v); } catch (e) {} }
-      else if (m.t === 'done') { bpStop(); res({ raw: { F: m.F, O: m.O, n: m.n, backend: m.backend }, notes: m.notes, backend: m.backend }); }
+      else if (m.t === 'done') { bpStop(); res({ raw: { F: m.F, O: m.O, n: m.n, ki: m.ki || 0, backend: m.backend }, notes: m.notes, backend: m.backend }); }
       else if (m.t === 'err') { bpStop(); rej(started && !/Tonerkennung nicht m/.test(m.msg) ? impErr(m.mem ? 'speicher' : 'ki', m.msg) : { noWorker: true, e: m.msg }); }
     };
     w.onerror = function (e) { e.preventDefault && e.preventDefault(); bpStop(); rej(started ? impErr('ki', (e && e.message) || 'Worker') : { noWorker: true, e: e && e.message }); };
-    w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th });
+    w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan });
   });
 }
 function impErr(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
@@ -415,7 +429,7 @@ function bspLoad(f) {
 }
 function analyze() {
   var f = S.file; if (!f) return;
-  S.vidHands = null; S.vidHandsOk = false;
+  S.vidHands = null; S.vidHandsOk = false; S.scan = null; S.hHint = null;
   S.diag = { app: VERSION, ev: null, weg: null, t0: Date.now(), geraet: diagGeraet() };
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
   bkReset(); busy(true, isVideoFile(f) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Datei wird gelesen …', 0.02);
@@ -433,7 +447,8 @@ function analyze() {
       if (!isVideoFile(S.file)) return buf;
       /* Falling-Notes-Video? Dann Noten direkt aus den Bildern lesen */
       return scanVideo(buf).then(function (r) {
-        if (r && r.notes.length >= 30) { S.scan = r; return null; }
+        alive();
+        if (r && r.notes.length >= 30) { S.scan = r; return kiOn() && cutKeys(r) ? buf : null; }
         if (r && S.diag && !S.diag.grund) S.diag.grund = r.why === 'keine Bewegung' || !r.notes.length ? 'Tastatur gefunden, aber keine fallenden Noten (gefilmtes Klavier)' : 'nur ' + r.notes.length + ' fallende Noten gelesen';
         /* 13.12.: kein Falling-Notes-Video, aber Tastatur erkannt (gefilmtes Klavier, Tutorial): Töne kommen aus der Tonerkennung,
            die Hände aus dem Video (buildFromRaw) */
@@ -453,7 +468,13 @@ function analyze() {
       busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : ''), 0.2 + 0.72 * p);
     }, onBk = function (id) { S.backend = id; if (isAlive()) busy(true, null, 'KI-Modell wird gestartet …'); };
     busy(true, null, 'KI-Modell wird geladen …', 0.18);
-    return bpRun(pcm, null, prog, onBk).catch(function (e) {
+    return bpRun(pcm, null, prog, onBk, function (was, msg) {
+      if (!isAlive()) return;
+      if (was === 'kilad') { busy(true, null, 'Klavier-KI wird geladen (beim ersten Mal 11 MB) …', 0.19); return; }
+      tP = 0; kiAus(msg);
+    }).catch(function (e) {
+      /* Noten stehen schon aus dem Video fest, nur der Rand aus der Tonspur fehlt: ohne ihn weiter */
+      if (S.scan && isAlive()) { kiAus(e && (e.message || e.e) || e); return null; }
       if (!e || !e.noWorker) throw e;
       alive();
       /* kein Hintergrund-Strang möglich: alter Weg im Vordergrund (friert bei langen Stücken, geht aber) */
@@ -467,11 +488,12 @@ function analyze() {
     });
   }).then(function (res) {
     alive(); pcm = null;
-    if (!res && S.scan) {
+    if (S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
-      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v;
+      if (res && res.raw && res.raw.ki) { var nOut = addCut(sc, res.raw); } if (S.diag && kiOn()) S.diag.rand = nOut || 0;
+      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands;
       diagEnd('video', sc.hands === 'video' ? 'aus dem Video' : sc.hands === 'color' ? 'nach Farbe' : 'nach Logik');
-      finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : ''));
+      finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : '') + (nOut ? ', ' + nOut + ' außerhalb des Bildes ergänzt' : ''));
       return 'done';
     }
     if (!res && S.preset) {
@@ -481,7 +503,7 @@ function analyze() {
       /* 14.12. (Startseite): wer während des Ladens schon zurück zur Startseite ist, bekommt den Hinweis nicht mehr als Blase über die Karten */
       if (!document.body.classList.contains('home-on')) toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : S.notes.length + ' Töne geladen, Noten geprüft'); S.presetUpd = false; return 'done';
     }
-    S.raw = res.raw; S.backend = res.backend;
+    S.raw = res.raw; S.backend = res.backend; if (S.diag) S.diag.ki = res.raw.ki ? 'Klavier-KI' : 'allgemeine Tonerkennung';
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
     return new Promise(function (r) { setTimeout(r, 30); });
   }).then(function (r) {
@@ -528,7 +550,7 @@ function diagKurz(D) {
 }
 function diagText(D) {
   if (!D) return 'Kein Bericht: Dieses Stück wurde mit einer älteren Fassung erkannt. Einmal „Neu analysieren“ tippen.';
-  var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
+  var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', ki: 'Tonerkennung', kiaus: 'Klavier-KI lief nicht, weil', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
   var o = []; for (var k in D) if (D[k] != null && D[k] !== '') o.push((L[k] || k) + ': ' + (k === 'weg' ? WEG_TXT[D[k]] || D[k] : Array.isArray(D[k]) ? D[k].join(' bis ') : D[k]));
   return 'Klavier Trainer ' + VERSION + ', Erkennungsbericht „' + songName() + '“\n' + o.join('\n');
 }
@@ -659,6 +681,24 @@ function scanVideo(buf) {
     vid.src = url;
   });
 }
+/* 22.12.2026: Zeigt das Video nur einen Ausschnitt der Tastatur (Hochformat, herangezoomt), fehlten alle Töne außerhalb des Bildes. Mit der
+   Klavier-KI kommen sie aus der Tonspur dazu. Grenzen des Bildes als [tiefster, höchster] Ton, null = ganze Klaviatur sichtbar. */
+function cutKeys(r) {
+  var c = r.cal; if (!c || c.full || !c.keys || !c.keys.length) return null;
+  var ps = c.keys.map(function (k) { return k.m; }), sh = r.shift || 0;
+  return [Math.min.apply(null, ps) + sh, Math.max.apply(null, ps) + sh];
+}
+function addCut(sc, raw) {
+  var B = cutKeys(sc); if (!B) return 0;
+  var V = sc.notes, add = window.KTNotes.extractKi(raw, 0.5).filter(function (n) {
+    if (n.p >= B[0] && n.p <= B[1]) return false;
+    /* Oberton eines sichtbaren Tons (Oktave, Duodezime, Doppeloktave) nur, wenn der Anschlag sehr sicher ist */
+    return n.a > 0.94 || !V.some(function (v) { var d = n.p - v.p; return (d === 12 || d === 19 || d === 24) && Math.abs(v.s - n.s) < 0.06; });
+  });
+  add.forEach(function (n) { V.push({ s: n.s, e: n.e, p: n.p, h: null }); });
+  V.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+  return add.length;
+}
 function dedupe(notes, win) {
   var by = {};
   notes.forEach(function (n) { (by[n.p] = by[n.p] || []).push(n); });
@@ -677,8 +717,11 @@ function buildFromRaw() {
   var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
-  S.erk = 't' + ERK_VER.t;
+  if (S.raw.ki) { S.notes = window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = 't4'; }
+  else {
+    S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
+    S.erk = 't' + ERK_VER.t;
+  }
   if (S.vidHands) { try { var hm = S.vidHands.handsForNotes(S.notes); S.vidHandsOk = !!(hm && hm.mode === 'video'); } catch (e) { S.vidHandsOk = false; } }
   finishNotes(true); saveSong();
 }
@@ -731,9 +774,26 @@ function finishNotes(fresh) {
   /* 13.12.2026: Ohne Hinweis aus dem Video kannte splitHands die Zuteilung von assignHands nicht und warf sie weg. Auf richtigen Tönen
      gemessen: Präludium 87 auf 47 % richtige Hand, enges Stück 83 auf 62 %. Jetzt dient die Zuteilung von assignHands als schwacher Hinweis. */
   var noHint = !S.notes.some(function (n) { return n.h0; });
-  if (noHint) S.notes.forEach(function (n) { n.hv = n.h; });
-  if (!S.demo && splitHands()) needF = true;
-  if (noHint) S.notes.forEach(function (n) { delete n.hv; });
+  /* 22.12.2026: Hand-KI (ktlr.js, gleicher Schalter wie die Klavier-KI). Gemessen an 147 echten Klavierstücken fremder Komponisten:
+     richtige Hand 89 auf 93,5 %, enges Stück 81 auf 96 %. Farben oder Hände aus dem Video zählen als Hinweis mit. hki steht im Speicher,
+     damit splitHands die Zuteilung beim nächsten Öffnen nicht wieder umwirft. */
+  var hint = S.hHint; S.hHint = null;
+  if (fresh) S.hki = false;
+  if (fresh && !S.demo && !S.presetRev && kiOn() && window.KTHandKi) {
+    try {
+      /* zwei Handfarben, die im Großen zur Spielweise passen: Farbe gilt fest (auch bei überkreuzten Händen), die KI füllt nur Lücken */
+      var hin = S.notes.filter(function (n) { return n.h0; }), fest = false;
+      if (hint === 'color' && hin.length > 20) { window.KTHandKi.assign(S.notes, 0); fest = hin.filter(function (n) { return n.h === n.h0; }).length > hin.length * 0.7; }
+      window.KTHandKi.assign(S.notes, hint === 'color' ? 3 : 2);
+      if (fest) hin.forEach(function (n) { n.h = n.h0; n.hx = true; });
+      S.hki = true; needF = true;
+    } catch (e) { S.hki = false; if (window.console) console.warn('Hand-KI:', e); }
+  }
+  if (!S.hki) {
+    if (noHint) S.notes.forEach(function (n) { n.hv = n.h; });
+    if (!S.demo && splitHands()) needF = true;
+    if (noHint) S.notes.forEach(function (n) { delete n.hv; });
+  }
   var fx = fixHands(); if (fx) needF = true;
   /* mit dem Originalvideo geprüft (echte Hände des Pianisten): diese Zuteilung steht fest */
   S.notes.forEach(function (n) { if (n.hx && n.h0 && n.h !== n.h0) { n.h = n.h0; needF = true; } });

@@ -16,7 +16,7 @@ const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Objec
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(appDir, 'ktnotes.js'), 'utf8').replace(/typeof self !== 'undefined' \? self : this/, 'this'), ctx);
 const extra = (appSrc.match(/\nvar BP_POST = [^\n]*/) || [''])[0];
-vm.runInContext('var window = { KTNotes: KTNotes }; var S = {}; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
+vm.runInContext('var window = { KTNotes: KTNotes }; var S = {}, ERK_VER = { v: 0, t: 0 }; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
 /* gleiche Hand-Schritte wie finishNotes */
 vm.runInContext(`function runApp(raw, backend, sens) {
   S = { raw: raw, demo: false, backend: backend, set: { sens: sens }, notes: [] };
@@ -74,11 +74,11 @@ files.forEach(f => {
   const r = JSON.parse(fs.readFileSync(path.join(rohDir, f)));
   const id = f.split('__')[0], T = JSON.parse(fs.readFileSync(path.join(wahrDir, id + '.json')));
   if (!r.F) { console.log(f, 'keine Rohdaten'); return; }
-  const raw = { F: dec(r.F), O: dec(r.O), n: r.n, backend: r.backend };
+  const raw = { F: dec(r.F), O: dec(r.O), n: r.n, ki: r.ki || 0, backend: r.backend };
   const D = ctx.runApp(raw, r.backend, 50);
   const e = evalOne(T, D);
   /* Gegenprobe: in der App angezeigte Töne */
-  const app = r.notes.map(x => ({ s: x[0], e: x[1], p: x[2], h: x[3] })), ea = evalOne(T, app);
+  const app = (r.notes || []).map(x => ({ s: x[0], e: x[1], p: x[2], h: x[3] })), ea = evalOne(T, app);
   rows.push([f.replace('.json', ''), e, ea]);
   sum.F += e.F; sum.hand += e.hand; sum.P += e.P; sum.R += e.R; sum.off += e.off; sum.n++;
 });
