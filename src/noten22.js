@@ -43,5 +43,6 @@ void main(){
   vec2 hs = vS * 0.5; float d = rund(vP - hs, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5));
   if (d <= -0.6 * uCl || uBloom > 0.5) discard; d = max(d, 0.0);   /* neu21: Schein reicht bis unter die Kante, sonst bleibt am runden Eck eine dunkle Naht */
   float a = (exp(-d / 2.4) * 0.42 + exp(-d / 9.0) * 0.24) * (1.0 + 0.8 * vInfo.y) * uFx * smoothstep(28.0, 12.0, d);
+  a += uCl * vInfo.y * (0.30 * exp(-d / 5.0) + 0.20 * exp(-d / 13.0)) * uFx * smoothstep(28.0, 10.0, d);   /* neu21: klingende Noten strahlen weich und breit wie im Video */
   gl_FragColor = vec4(vCol * a, 0.0);
 }`;
