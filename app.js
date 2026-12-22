@@ -4699,7 +4699,7 @@ $('streak').onclick = function () { homeSanft('prog'); };
 $('hsRing').onclick = $('hsRow').onclick = function () { homeSanft('prog'); };
 $('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeSanft('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
-function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; if (u.length < 3000 && u.indexOf('data:') === 0) u = ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
+function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; if (u.length < 2000 && u.indexOf('data:') === 0) u = ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
 /* 14.12. (Masterprompt Referenzniveau, Lieder): Stücke ohne Bild aus dem Video (Tonaufnahmen, Video nicht mehr gespeichert, Bild noch nicht fertig)
    zeigten ein schwarzes Kästchen. Referenz C2 „Lieder“: jedes Stück hat ein leuchtendes Vorschaubild in seiner Farbe. Jetzt malt die App eins:
    kleine Bühne im Thema des Stücks, fallende Noten links und rechts in den Handfarben, Trefferlinie, Klaviatur. Immer gleich je Stück (aus dem Namen),
@@ -4760,15 +4760,16 @@ function captureThumb(url, id) {
   if (!url || !id || thumbOf(id)) return;
   var tv = document.createElement('video'); tv.muted = true; tv.playsInline = true; tv.preload = 'auto'; tv.src = url;
   /* 22.12.: Tonaufnahmen haben kein Bild (vorher wurde ein schwarzes Kästchen gespeichert, jetzt malt genThumb eins). Dunkle Stellen im Video überspringen:
-     bis zu vier Stellen ansehen, die erste helle nehmen, sonst die hellste. Ganz schwarze Bilder (unter 3000 Zeichen, siehe thumbOf) zählen nicht. */
+     bis zu vier Stellen ansehen, die erste helle nehmen, sonst die hellste. Ganz schwarze Bilder (einfarbig = unter 2000 Zeichen, siehe thumbOf) zählen nicht. */
   var at = [0.33, 0.5, 0.2, 0.7], n = 0, best = -1, img = '';
   var seek = function () { tv.currentTime = Math.min(Math.max(1, tv.duration * at[n]), Math.max(0, tv.duration - 0.5)); };
   var ende = function () {
-    tv.onseeked = null; tv.removeAttribute('src'); tv.load();
-    if (img.length < 3000) return;
+    tv.onseeked = tv.onerror = null; tv.removeAttribute('src'); tv.load();
+    if (img.length < 2000) return;
     try { localStorage.setItem('kt:thumb:' + id, img); } catch (e) { return; }
     autoTheme(id, img); if ($('empty').style.display !== 'none') renderLib(); if (S.songId === id) updTop();
   };
+  tv.onerror = function () { if (n) ende(); };
   tv.onloadedmetadata = function () { if (!tv.videoWidth || !isFinite(tv.duration)) { tv.removeAttribute('src'); tv.load(); return; } seek(); };
   tv.onseeked = function () {
     try {
