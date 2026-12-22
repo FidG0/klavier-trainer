@@ -2332,7 +2332,7 @@ body.rm #busy .bk-arr{animation:none}
     FX = KTFX.make(fxCv, 'splash', { loading: !fxKb, art: fxArt, mk: { left: mr.left, top: mr.top, width: mr.width, height: mr.height } }, { full: true }); FX.start(); SIV.fx = FX.worker ? 'nebenher' : 'auf der Seite';
   }
   if (fxOn && window.KTFX) try { spFx(); } catch (e) {}
-  /* 22.12. Kurzer Start (Schalter start22 in den Einstellungen, Standard aus bis Marvins Okay, zum Ansehen ?start=kurz): die App ist meist nach unter einer Sekunde bereit,
+  /* 22.12. Kurzer Start (Wert start22 in den gespeicherten Einstellungen, noch ohne Knopf und aus bis Marvins Okay, zum Ansehen ?start=kurz): die App ist meist nach unter einer Sekunde bereit,
      das Ladebild lief trotzdem fest 4,7 s. Kurz heißt: wer die App schon kennt, sieht das Zeichen einmal ganz und ist dann da. Die Ladeliste kommt nur noch, wenn wirklich geladen wird.
      Der allererste Start bleibt lang. */
   var KURZ = false; try { KURZ = !!localStorage.getItem('kt:onb') && (/[?&]start=kurz\b/.test(location.search) || JSON.parse(localStorage.getItem('kt:settings:v3') || '{}').start22 === true); } catch (e) {}
@@ -2404,8 +2404,8 @@ body.rm #busy .bk-arr{animation:none}
       opt = opt || {};
       var minT = RM ? 0 : warm ? 1100 : KURZ && !shownAt ? 1700 : 1700 + PACE + 450, wait = Math.max(0, minT - (performance.now() - t0));
       if (shownAt && !RM) wait = Math.max(wait, (1 - disp) / 0.08 * 90 + 450);   /* Ladeliste erst zu Ende abhaken lassen */   /* kalt: Zeichen, dann Laden bis 100 %, kurz stehen lassen */
-      var outT = 0, out = function () { if (!outT) return; clearTimeout(outT); outT = 0; exit(opt); };
-      sp.addEventListener('pointerdown', function () { if (spn) spn.classList.add('fin'); if (FX) FX.set({ fin: true }); out(); }, { once: true });   /* 22.12.: Antippen überspringt das Ladebild, sobald die App bereit ist (setzte vorher nur einen Wert, den niemand mehr las) */
+      var outT = 0, out = function () { if (!outT) return; clearTimeout(outT); clearTimeout(showT); outT = 0; exit(opt); };
+      sp.addEventListener('click', function () { if (spn) spn.classList.add('fin'); if (FX) FX.set({ fin: true }); out(); }, { once: true });   /* 22.12.: Antippen überspringt das Ladebild, sobald die App bereit ist (setzte vorher nur einen Wert, den niemand mehr las). click statt pointerdown, sonst trifft derselbe Tipp den Knopf darunter */
       setTimeout(function () { if (spn) spn.classList.add('fin'); if (FX) FX.set({ fin: true }); }, Math.max(0, wait - 320));   /* 14.12.: keine neuen Ladenoten mehr kurz vor dem Übergang */
       outT = setTimeout(out, wait);
     }

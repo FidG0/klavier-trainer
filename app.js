@@ -669,7 +669,7 @@ function fixHands() {
   function span(l) { var lo = 1e9, hi = -1; l.forEach(function (m) { if (m.p < lo) lo = m.p; if (m.p > hi) hi = m.p; }); return l.length ? hi - lo : 0; }
   /* 22.12.: held suchte für jeden Ton ab dem Liedanfang (12.000 Töne: 4,6 s Stillstand beim Öffnen). pe[j] = spätestes Ende aller Töne bis j,
      davor klingt nichts mehr nach, also dort anfangen. Gleiches Ergebnis, gleiche Reihenfolge. */
-  var pe = new Float64Array(nn), at = new Map(); for (var pj = 0; pj < nn; pj++) { pe[pj] = pj ? Math.max(pe[pj - 1], N[pj].e) : N[pj].e; at.set(N[pj], pj); }
+  var pe = new Float64Array(nn), at = new Map(); for (var pj = 0; pj < nn; pj++) { pe[pj] = Math.max(pj ? pe[pj - 1] : 0, N[pj].e || 0); at.set(N[pj], pj); }
   function held(h, n) { var r = [], x = n.s + 0.04, lo = 0, hi = nn; while (lo < hi) { var c = (lo + hi) >> 1; if (pe[c] > x) hi = c; else lo = c + 1; } for (var j = lo; j < nn; j++) { var m = N[j]; if (m.s > n.e - 0.04) break; if (m !== n && m.h === h && m.e > x) r.push(m); } return r; }
   function lastOf(h, n, ex) { for (var j = at.get(n) - 1; j >= 0; j--) { var m = N[j]; if (m.h === h && m.s < n.s - 0.02 && m !== ex) return m; if (n.s - m.s > 1.2) break; } return null; }
   for (var pass = 0; pass < 3; pass++) {
@@ -1122,7 +1122,7 @@ tl.onpointerup = tl.onpointercancel = function () { drag = false; if (!v.paused)
 var HZB = [0.75, 40, 0.17, 0.35];   /* Platz unter den Tasten für die Handgelenke: Anteil der Tastenhöhe, mindestens, höchstens, Beginn des Ausblendens */
 var NEON = true;   /* Neon-Aussehen (Standard) oder klassisch */
 var AUR = { c: null, t: -9, fx: null };
-var vis = { s: 14, w: 20 }, followC = 34, autoLo = 14, autoHi = 34;
+var vis = { s: 14, w: 20 }, followC = 34;
 var hands = { L: { cx: null, dy: 0, tips: [] }, R: { cx: null, dy: 0, tips: [] } };
 ['L', 'R'].forEach(function (k) { for (var i = 0; i < 5; i++) hands[k].tips.push({ x: null, y: null, on: false, note: null }); });
 var pa = [], glowA = [], padHand = [], flashT = [], parts = [], prevT = 0, lastTs = 0, nowS = 0;
@@ -1903,9 +1903,6 @@ function heroSnap(G3, keyTop, keyBot, t) {
 }
 
 /* ============ Hände (schlicht: Handballen + Finger als Linien zum Ton) ============ */
-var KN = [-1.7, -0.95, -0.2, 0.55, 1.25];   /* Knöchel-Positionen in Tastenbreiten (rechte Hand) */
-var KY = [0.9, 0.0, -0.1, 0.1, 0.55];
-var FL = [2.3, 3.0, 3.3, 3.0, 2.3];
 /* ============ Hände: aus dem Referenzbild ausgeschnitten, als Skelett bewegt ============
    Handrücken + 5 Finger (Daumen bis kleiner Finger). Jeder Finger dreht sich um seinen Knöchel
    und wird beim Krümmen nur kürzer (Draufsicht), nie länger als echt. */
@@ -1968,7 +1965,6 @@ function buildHand(st) {
 }
 var HAND = buildHand(HSTY);
 function Y0s(sd) { return HAND.Y0 + (sd < 0 ? HAND.yL : 0); }   /* Ruhetiefe; die linke Hand liegt etwas weiter vorn */
-function keyLenK() { return 4.7; }               /* Tastenlänge in Tastenbreiten (wird beim Zeichnen gesetzt) */
 var HKL = 4.7;
 /* wo auf einer Taste ein Finger landen darf (y von der Vorderkante): weiße vorn, schwarze auf ihrem vorderen Teil */
 function keyYR(p, i) {
@@ -2686,7 +2682,7 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
   if (!h.fg || !RSTG.kh || !RSTG.X) return false;
   if ((S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
   if (S.set.hpart === 'D' && KTRefH.whole && drawWholeHand(h, hk, sd, col, kw, alpha)) return true;
-  if (S.set.hpart === 'D' && KTRefH.whole && KTRefH.whole.Q && !KTRefH.whole.Q.fail) return true;   /* 22.12.: Blatt lädt noch, kurz keine Hand statt einer anderen */
+  if (S.set.hpart === 'D' && KTRefH.whole && KTRefH.whole.Q && !KTRefH.whole.Q.ok && !KTRefH.whole.Q.fail) { ST3.hw = ST3.hw || performance.now(); if (performance.now() - ST3.hw < 1500) { setTimeout(dirty, 200); return true; } }   /* 22.12.: Blatt lädt noch, höchstens 1,5 s keine Hand statt einer anderen, danach die Ersatzhand */
   var mask = 0, sx = 0;
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i]; if (f.pr > 0.45) mask |= 1 << i; if (i >= 1 && i <= 3) sx += (m[0] + Math.sin(f.th) * f.ln) / 3; }
   if (h.spM !== mask) { h.spP = h.spM == null ? mask : h.spM; h.spM = mask; h.spT = nowS; }
@@ -3129,33 +3125,38 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
   });
 }
 
-function hcx0() { return 0; }
-
 /* ============ Hauptschleife ============ */
 /* ============ Neue Bühne (Phase 2): Grafikchip-Ebene unter der 2D-Zeichenfläche ============ */
 var ST3 = { relax: { thumb: 0, d: [0, 0, 0, 0, 0], k: [0.97, 0.9, 0.9, 0.9, 0.92], pr: [0, 0, 0, 0, 0] }, hm: { L: [1, 0, 0, 1, 0, 0], R: [1, 0, 0, 1, 0, 0] }, cv: null, ok: false, fail: false, on: false, lvl: 3, held: {}, slow: 0, P: { act: Array.from({ length: 16 }, function () { return [0, 0, 0, [0, 0, 0], 0, 0]; }), actN: 0,
   white: [[247, 243, 255], [236, 230, 250], [207, 195, 240], [182, 166, 234]], black: [[58, 48, 96], [21, 15, 46], [10, 7, 24]] } };
+/* Programm der Bühne holen. Beim Vorladen auf der Startseite (still) bleibt ein Netzaussetzer ohne Folgen; braucht ein Stück die Bühne, gibt es drei Versuche. */
+function st3Load() {
+  if (ST3.loading || performance.now() < (ST3.again || 0)) return;
+  ST3.loading = true;
+  var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
+  sc.onload = function () { if (window.KTStage3D) dirty(); else sc.onerror(); };
+  sc.onerror = function () {
+    ST3.loading = false; sc.remove(); if (!ST3.want) return;
+    ST3.tries = (ST3.tries || 0) + 1;
+    if (ST3.tries < 3) { ST3.again = performance.now() + 2000 * ST3.tries; setTimeout(dirty, 2000 * ST3.tries + 50); return; }
+    ST3.fail = true; toast('Die Effekt-Bühne konnte nicht geladen werden, die einfache Ansicht übernimmt');
+  };
+  document.head.appendChild(sc);
+}
+/* Meldung nach Grafikverlust: erst nach 3 sichtbaren Sekunden ohne Rückkehr */
+function st3GoneMsg() { clearTimeout(ST3.goneT); ST3.goneT = setTimeout(function () { if (!ST3.gone) return; if (document.hidden) return st3GoneMsg(); toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); }, 3000); }
 function st3Ready() {
   if (ST3.fail) return false;
-  if (!window.KTStage3D) {
-    /* erst laden, wenn jemand die neue Bühne einschaltet: der Start bleibt so schnell wie bisher */
-    if (!ST3.loading) {
-      ST3.loading = true;
-      var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
-      sc.onload = function () { dirty(); };
-      sc.onerror = function () { ST3.fail = true; toast('Die Effekt-Bühne konnte nicht geladen werden, die einfache Ansicht übernimmt'); };
-      document.head.appendChild(sc);
-    }
-    return false;
-  }
+  if (!window.KTStage3D) { ST3.want = true; st3Load(); return false; }
   if (!ST3.cv) {
     ST3.cv = document.createElement('canvas'); ST3.cv.id = 'stage3d';
     ST3.cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     cv.parentNode.insertBefore(ST3.cv, cv);
-    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = ST3.gone = true; ST3.cv.style.display = 'none'; clearTimeout(ST3.goneT); ST3.goneT = setTimeout(function () { if (ST3.gone) toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); }, 3000); dirty(); });
+    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = ST3.gone = true; ST3.cv.style.display = 'none'; var T = performance.now(); ST3.lost = (ST3.lost || []).filter(function (x) { return T - x < 60000; }).concat(T); st3GoneMsg(); dirty(); });
     /* 22.12.: Android nimmt der App im Hintergrund den Grafikspeicher weg. Vorher blieb danach bis zum Neustart die flache Bühne. Der Browser meldet die Rückgabe,
-       three.js lädt Bilder und Programme selbst neu, die Bühne macht einfach weiter. Meldung nur, wenn nach 3 s nichts zurückkam. */
-    ST3.cv.addEventListener('webglcontextrestored', function () { ST3.gone = false; clearTimeout(ST3.goneT); ST3.fail = false; dirty(); setTimeout(dirty, 120); });
+       three.js lädt Bilder und Programme selbst neu, die Bühne macht einfach weiter. Meldung nur, wenn nach 3 s nichts zurückkam.
+       Drei Verluste in einer Minute heißt: das Handy schafft die Bühne gerade nicht, dann bleibt die einfache Ansicht. */
+    ST3.cv.addEventListener('webglcontextrestored', function () { if (ST3.lost && ST3.lost.length > 2) return; ST3.gone = false; clearTimeout(ST3.goneT); ST3.fail = false; dirty(); setTimeout(dirty, 120); });
     ST3.ok = KTStage3D.init(ST3.cv);
     if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
   }
@@ -3608,7 +3609,7 @@ $('sThemeSong').onchange = function () {
   try { if (this.value) localStorage.setItem('kt:theme:' + S.songId, this.value); else localStorage.removeItem('kt:theme:' + S.songId); } catch (e) {}
   applyTheme(false);
 };
-$('t3d').onclick = function () { S.set.stage3d = !S.set.stage3d; this.classList.toggle('on', S.set.stage3d); saveSettings(); if (S.set.stage3d) ST3.fail = false; dirty(); };
+$('t3d').onclick = function () { S.set.stage3d = !S.set.stage3d; this.classList.toggle('on', S.set.stage3d); saveSettings(); if (S.set.stage3d) { ST3.fail = !!ST3.gone; ST3.tries = 0; ST3.again = 0; } dirty(); };
 $('t3dh').onclick = function () { S.set.hand3d = S.set.hand3d === false; this.classList.toggle('on', S.set.hand3d !== false); saveSettings(); dirty(); };
 $('tcb').onclick = function () { S.set.cb = !S.set.cb; this.classList.toggle('on', S.set.cb); saveSettings(); dirty(); };
 $('sFxq').onchange = function () { S.set.fxq = +this.value || 0; if (!S.set.fxq) ST3.lvl = 3; saveSettings(); dirty(); };
@@ -4227,8 +4228,6 @@ function libRemove(id) {
   libPurge(id);   /* 12.12.: Noten, Fortschritt, Bilder und Video mit entfernen (vorher blieben Noten und Bilder liegen) */
   renderLib();
 }
-var REM = true;
-function remindOnce() { /* keine Erinnerungen mit Druck mehr (RESONANCE: keine Verlustwarnungen) */ }
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 function hexRgb(h) { h = String(h || '#A478FF').replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(','); }
 function songGlow(id) { var T = KTT.THEMES[themeKeyFor(id)] || {}; return hexRgb(T.ui || '#A478FF'); }
@@ -4366,7 +4365,6 @@ function renderLib() {
    Große Startkarte öffnet Für Elise ohne eigenes Video (gemeinfrei, Ton selbst erzeugt, Tonliste aus songs.js).
    Beim ersten Mal drei kurze Hinweise (Play, Tempo, Hände) und am Ende eine Karte, die zum eigenen Video führt. Jeder Hinweis nur einmal. */
 var BSP_FILE = 'Beispiel - Für Elise (Beethoven).m4a', BSP = { busy: false, step: 0, last: null, poll: 0 };
-var BSP_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bspsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0C4"/><stop offset=".55" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9F45"/></linearGradient></defs><path fill="url(#bspsg)" stroke="#FFF6DA" stroke-width=".6" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
 var BSP_STAR_O = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="rgba(255,210,122,.10)" stroke="#FFD27A" stroke-width="1.2" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
 function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; } catch (e) { return true; } }
 function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
@@ -5202,7 +5200,7 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
    erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
 function refHStart() { if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
   /* 22.12.: das Programm der Bühne (950 KB) schon auf der Startseite im Leerlauf laden, nicht erst beim Antippen eines Stücks */
-  if (S.set.stage3d && !window.KTStage3D && !ST3.loading) st3Ready(); }
+  if (S.set.stage3d && !window.KTStage3D) st3Load(); }
 (function refHLater() { if (document.getElementById('splash')) { setTimeout(refHLater, 250); return; } if (window.requestIdleCallback) requestIdleCallback(refHStart, { timeout: 2500 }); else setTimeout(refHStart, 600); })();
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 /* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, seit 6.6.18 Standard an (Rückfall: Schalter in den Einstellungen). An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
