@@ -3182,7 +3182,7 @@ function st3Load() {
 /* Meldung nach Grafikverlust: erst nach 3 sichtbaren Sekunden ohne Rückkehr */
 function st3GoneMsg() { clearTimeout(ST3.goneT); ST3.goneT = setTimeout(function () { if (!ST3.gone) return; if (document.hidden) return st3GoneMsg(); toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); }, 3000); }
 function st3Ready() {
-  if (ST3.fail) return false;
+  if (ST3.fail) { if (ST3.stumm && !WARM.on && !stageCov) { ST3.stumm = false; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); } return false; }
   if (!window.KTStage3D) { ST3.want = true; st3Load(); return false; }
   if (!ST3.cv) {
     ST3.cv = document.createElement('canvas'); ST3.cv.id = 'stage3d';
@@ -3194,8 +3194,8 @@ function st3Ready() {
        Drei Verluste in einer Minute heißt: das Handy schafft die Bühne gerade nicht, dann bleibt die einfache Ansicht. */
     ST3.cv.addEventListener('webglcontextrestored', function () { if (ST3.lost && ST3.lost.length > 2) return; ST3.gone = false; clearTimeout(ST3.goneT); ST3.fail = false; dirty(); setTimeout(dirty, 120); });
     ST3.ok = KTStage3D.init(ST3.cv);
-    try { if (ST3.ok) KTStage3D.dbgP().R.debug.checkShaderErrors = false; } catch (e) {}   /* 22.12.: die Fehlerabfrage je Grafikprogramm zwingt zum Warten auf den Übersetzer, nur beim Entwickeln nützlich */
-    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
+    try { if (ST3.ok && !/[?&]dbg=1\b/.test(location.search)) KTStage3D.dbgP().R.debug.checkShaderErrors = false; } catch (e) {}   /* 22.12.: die Fehlerabfrage je Grafikprogramm zwingt zum Warten auf den Übersetzer, nur beim Entwickeln nützlich */
+    if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; if (WARM.on) ST3.stumm = true; else toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
   }
   if (KTStage3D.lost()) { ST3.fail = ST3.gone = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
   ST3.cv.style.display = 'block';
@@ -3414,28 +3414,34 @@ function uiIv(ts) {
 /* 22.12. (Marvin: „extrem flüssig und smooth“): Uhr für das Bild. Die Zeit des Videos kommt in ungleichen Stufen (sie hängt am Ton und wird irgendwo im Bild abgelesen),
    im Test lag jeder Schritt im Mittel 7,6 ms neben dem Bildtakt, bei 120 Bildern fast ein ganzes Bild. Noten, Kamera und Hände zitterten so mit.
    Jetzt läuft die Anzeige im Takt des Bildschirms und wird nur sanft an die Videozeit gezogen. Spielen, Bewerten und Anhalten rechnen weiter mit der echten Zeit. ?uhr=0 schaltet ab. */
-var UHR = { t: null, ts: 0, raw: -1, run: false, off: /[?&]uhr=0\b/.test(location.search) };
+var UHR = { t: null, ts: 0, neu: 0, raw: -1, run: false, off: /[?&]uhr=0\b/.test(location.search) };
 function uhrStep(ts) {
   var raw = v.currentTime, dt = (ts - UHR.ts) / 1000, sp = v.playbackRate || 1; UHR.ts = ts;
   if (v.paused || v.seeking || v.ended) { UHR.t = raw; UHR.raw = raw; UHR.run = false; return; }
   if (!UHR.run) { UHR.t = raw; UHR.run = UHR.raw >= 0 && raw > UHR.raw && raw - UHR.raw < 0.2; UHR.raw = raw; return; }   /* nach Play steht das Video kurz, bis der Ton da ist */
+  if (raw !== UHR.raw) UHR.neu = ts; else if (ts - UHR.neu > 60) return;   /* Video stockt: Bild steht mit */
   UHR.raw = raw;
   var soll = raw - clamp((performance.now() - ts) / 1000, 0, 0.05) * sp, neu = UHR.t + dt * sp, d = soll - neu;   /* soll: Videozeit zum Beginn dieses Bildes */
   if (!(dt > 0) || dt > 0.25 || Math.abs(d) > 0.1) { UHR.t = soll; return; }   /* Sprung, Schleife oder langer Hänger: sofort mitgehen */
   UHR.t = Math.max(UHR.t, neu + d * (1 - Math.exp(-dt * (3 + 120 * Math.abs(d)))));   /* nie rückwärts */
 }
 /* 22.12.: gleichmäßiger Bildtakt. Schafft das Handy seine 120 Bilder nur manchmal, wechseln 8 und 17 ms ab, und das sieht unruhiger aus als feste 60.
-   Fehlt beim Spielen in 2 Sekunden mehr als jedes fünfte Bild, wird jedes zweite gezeichnet, bis das Stück angehalten wird. Bei 60-Hz-Anzeige passiert nichts. ?takt=0 schaltet ab. */
-var TAKT = { iv: [], halb: false, base: 0, last: 0, prev: 0, off: /[?&]takt=0\b/.test(location.search) };
+   Fehlt beim Spielen zweimal hintereinander (je 180 Bilder) mehr als jedes fünfte Bild, wird jedes zweite gezeichnet. Nach 12 s darf es wieder 120 versuchen, klappt es nicht, wird die Pause doppelt so lang.
+   Die erste Sekunde nach Play zählt nicht. Bei 60 und 90 Hz passiert nichts. ?takt=0 schaltet ab. */
+var TAKT = { iv: [], halb: false, base: 0, last: 0, prev: 0, von: 0, bad: 0, ab: 0, warte: 12000, off: /[?&]takt=0\b/.test(location.search) };
 function taktSkip(ts, laeuft) {
-  var d = ts - TAKT.prev; TAKT.prev = ts;
-  if (!laeuft || TAKT.off) { TAKT.iv.length = 0; TAKT.halb = false; TAKT.last = ts; return false; }
-  if (TAKT.halb) { if (ts - TAKT.last < TAKT.base * 1.5) return true; TAKT.last = ts; return false; }
-  TAKT.last = ts;
-  if (d > 0 && d < 100) TAKT.iv.push(d);
-  if (TAKT.iv.length >= 180) {
-    var a = TAKT.iv.slice().sort(function (x, y) { return x - y; }), b = a[18], n = a.filter(function (x) { return x > b * 1.5; }).length / a.length;
-    TAKT.iv.length = 0; if (b < 11.5 && n > 0.2) { TAKT.halb = true; TAKT.base = b; }
+  var d = ts - TAKT.prev, K = TAKT; K.prev = ts;
+  if (!laeuft || K.off) { K.iv.length = 0; K.halb = false; K.bad = 0; K.warte = 12000; K.von = K.last = ts; return false; }
+  if (K.halb) {
+    if (ts - K.ab > K.warte) { K.halb = false; K.bad = 1; K.warte = Math.min(K.warte * 2, 120000); K.iv.length = 0; }
+    else { if (ts - K.last < K.base * 1.5) return true; K.last = ts; return false; }
+  }
+  K.last = ts;
+  if (d > 0 && d < 100 && ts - K.von > 1000) K.iv.push(d);
+  if (K.iv.length >= 180) {
+    var a = K.iv.slice().sort(function (x, y) { return x - y; }), b = a[18], n = a.filter(function (x) { return x > b * 1.5; }).length / a.length;
+    K.iv.length = 0; K.bad = b < 9.5 && n > 0.2 ? K.bad + 1 : 0;
+    if (K.bad > 1) { K.halb = true; K.base = b; K.ab = ts; }
   }
   return false;
 }
@@ -4662,7 +4668,13 @@ function sanft(f) {
     ['home', 'lib', 'prog'].forEach(function (k) { $('v-' + k).classList.remove('h-enter'); }); de.classList.remove('vt'); }, 600); };   /* erst h-enter weg, sonst fängt das alte Einblenden mit leerem Bild von vorn an */ de.classList.add('vt');
   try { var t = document.startViewTransition(f); t.ready.catch(function () {}); t.finished.then(zu, zu); } catch (e) { zu(); f(); }
 }
-function homeSanft(v) { if (v === 'prac' || v === HV) homeView(v); else sanft(function () { homeView(v); }); }
+var HZIEL = null;   /* gewünschte Ansicht, solange die Überblendung noch nicht gewechselt hat: der letzte Tipp gewinnt */
+function homeSanft(v) {
+  if (v === 'prac') { homeView(v); return; }
+  if (HZIEL) { HZIEL = v; return; }
+  if (v === HV) { homeView(v); return; }
+  HZIEL = v; sanft(function () { var z = HZIEL; HZIEL = null; homeView(z); });
+}
 function heimSanft() { if (!v.paused) v.pause(); sanft(showHome); }
 function homeView(v) {
   if (v === 'prac') { pracFromHome(); return; }
@@ -5304,20 +5316,20 @@ function refHStart() { if (S.set.hspr === true && window.KTRefH) { if (S.set.hpa
   if (S.set.stage3d && !window.KTStage3D) st3Load(); setTimeout(warmStep, 600); }
 /* 22.12. (Marvin: „extrem flüssig und smooth“): das erste Öffnen eines Stücks hing kurz, weil Bühne, Grafikprogramme und Handteile erst in diesem Moment entstanden.
    Jetzt in kleinen Schritten vorher auf der Startseite, unsichtbar hinter ihr und nur, wenn gerade niemand tippt. Wer schneller ist als das Vorwärmen, öffnet wie bisher. */
-var WARM = { i: 0, tap: 0, n: 0 };
+var WARM = { i: 0, tap: 0, n: 0, on: false };
 ['pointerdown', 'scroll', 'wheel', 'touchmove'].forEach(function (e) { window.addEventListener(e, function () { WARM.tap = performance.now(); }, { passive: true, capture: true }); });
 function warmStep() {
   if (WARM.i > 5 || !S.set.stage3d || ST3.fail || /[?&]warm=0\b/.test(location.search)) return;
   if (!S.demo || !v.paused || PERF.test) return;   /* schon in einem Stück: dort zeichnet die Hauptschleife selbst */
   var Q = window.KTRefH && KTRefH.whole && S.set.hpart === 'D' ? KTRefH.whole.Q : null;
-  if (document.hidden || !stageCovered() || document.getElementById('splash') || !$('onb').hidden || performance.now() - WARM.tap < 900 || !window.KTStage3D || (Q && !Q.ok && !Q.fail)) { if (++WARM.n < 400) setTimeout(warmStep, 300); return; }
-  var h = S.set.hands, t0 = performance.now(), tk = THM.key, L0 = libList()[0], k1 = L0 ? themeKeyFor(L0.id) : 'glut';
+  if (document.hidden || !stageCovered() || $('sheet').style.display === 'block' || !$('isheet').hidden || !$('asheet').hidden || !$('cdlg').hidden || document.getElementById('splash') || !$('onb').hidden || performance.now() - WARM.tap < 900 || !window.KTStage3D || (Q && !Q.ok && !Q.fail)) { if (++WARM.n < 400) setTimeout(warmStep, 300); return; }
+  var h = S.set.hands, vis0 = Object.assign({}, vis), t0 = performance.now(), tk = THM.key, L0 = libList()[0], k1 = L0 ? themeKeyFor(L0.id) : 'glut';
   if (!KTT.THEMES[k1]) k1 = tk;
   try {
-    THM.key = k1; setCols(themeColors(k1));   /* gleich in den Farben des Stücks, das am wahrscheinlichsten als Nächstes aufgeht (zuletzt gespielt, sonst das Beispiel) */
+    WARM.on = true; THM.key = k1; setCols(themeColors(k1));   /* gleich in den Farben des Stücks, das am wahrscheinlichsten als Nächstes aufgeht (zuletzt gespielt, sonst das Beispiel) */
     if (WARM.i === 0) { if (st3Ready()) st3Hide(); }
     else { if (WARM.i === 1) S.set.hands = false; frame(0.016); st3Hide(); }
-  } catch (e) { WARM.i = 99; } finally { S.set.hands = h; TOV = null; THM.key = tk; setCols(THM.cur || themeColors(tk)); }
+  } catch (e) { WARM.i = 99; } finally { WARM.on = false; HL.force = true; for (var vk in vis) if (!(vk in vis0)) delete vis[vk]; Object.assign(vis, vis0); S.set.hands = h; TOV = null; THM.key = tk; setCols(THM.cur || themeColors(tk)); }
   (WARM.ms = WARM.ms || []).push(Math.round(performance.now() - t0)); WARM.i++;
   setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warmStep, { timeout: 1500 }); else warmStep(); }, 250);
 }

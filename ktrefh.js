@@ -243,7 +243,7 @@
   /* fd 2 (mit Ärmel): nur das harte Bündchen aus dem Handbogen weich ausblenden, der Ärmel liegt darunter */
   /* Gegenprüfung 16.12.: Farbspeicher begrenzt (jede Farbe ist ein ganzes Sammelbild, Themenwechsel mischt Farben), zuletzt benutzte bleiben */
   var WTK = [];
-  function wput(k, c) { WQ.tint[k] = c; WTK.push(k); if (WTK.length > 18) delete WQ.tint[WTK.shift()]; return c; }
+  function wput(k, c) { WQ.tint[k] = c; if (k.indexOf('gleich') < 0) WTK.push(k); if (WTK.length > 18) delete WQ.tint[WTK.shift()]; return c; }
   function wfade(c, fd) {
     var g = c.getContext('2d'), M = WQ.meta, a0 = fd === 2 ? 22 : 70, a1 = fd === 2 ? 18 : 10; if (!M) return; g.save(); g.globalCompositeOperation = 'destination-out';
     for (var p in M.poses) { var P = M.poses[p], sx = c.width / WQ.img.width, wy = (P.y + P.wrist[1]) * sx, gr = g.createLinearGradient(0, wy - a0 * sx, 0, wy + a1 * sx);

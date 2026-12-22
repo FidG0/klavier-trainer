@@ -2265,7 +2265,9 @@ body.rm #busy .bk-arr{animation:none}
 /* 22.12. sanfte Wechsel: Startseite blendet über der fertigen Bühne aus, die übrigen Wechsel blenden ineinander (sanft() in app.js) */
 #empty{transition:opacity .28s ease-out,display .28s allow-discrete}
 #empty[style*="display: none"]{opacity:0;pointer-events:none}
-body.rm #empty{transition:none}
+#bnav{transition:opacity .28s ease-out,display .28s allow-discrete}
+body:not(.home-on) #bnav{opacity:0;pointer-events:none}
+body.rm #empty,body.rm #bnav{transition:none}
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:ease-out}
 @keyframes hInM{from{transform:translateY(10px)}}
