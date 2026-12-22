@@ -422,7 +422,7 @@ function bspLoad(f) {
   songsP = songsP || loadScript('songs.js').catch(function () { songsP = null; });
   songsP.then(function () {
     if (S.file !== f) return;
-    var p = (window.KT_SONGS || []).filter(function (x) { return x.id === 'fuer-elise'; })[0];
+    var sm = window.KTSammlung && KTSammlung.ausId(f.name), pid = sm ? sm.id : 'fuer-elise', p = (window.KT_SONGS || []).filter(function (x) { return x.id === pid; })[0];
     if (!p) { analyze(); return; }
     usePreset(p); finishNotes(true); saveSong(); dirty();
   });
@@ -1921,7 +1921,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.ps = RST ? RSTV.ps : 0; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.kgl = kglOn(); P3.nb22 = nbOn(); P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
-    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
+    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.glut22 = smOn(); P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -4435,7 +4435,7 @@ function libTouch() {
   var dur = S.notes.length ? S.notes[S.notes.length - 1].e - S.notes[0].s : 0, hits = { L: [], R: [] };
   S.notes.forEach(function (n) { var a = hits[n.h === 'L' ? 'L' : 'R'], t = a[a.length - 1]; if (t == null || n.s - t > 0.04) a.push(n.s); });
   var nps = dur > 0 ? Math.max(hits.L.length, hits.R.length) / dur : 0, pid = String(S.presetRev || '').split(':')[0];
-  it.diff = PRESET_DIFF[pid] || (nps < 2 ? 1 : nps < 4 ? 2 : 3);
+  it.diff = PRESET_DIFF[pid] || (window.KTSammlung && KTSammlung.stufen[pid]) || (nps < 2 ? 1 : nps < 4 ? 2 : 3);
   it.t = Date.now(); it.name = songName() || it.name; it.got = got; it.tot = SEC.length * STEPS.length * 3; it.secs = secs; it.cur = SEC.length ? firstOpenStep().sec : 0;
   /* 14.12. Startseite „Weiterüben“ (Masterprompt): Stelle, Länge und Teilgrenzen merken. Vorher zeigte die Karte nur den ersten offenen
      Lernschritt („Teil 1 von 4“), auch wenn man bis Teil 3 gespielt hatte, und Play fing vorn an. Nur echte Werte aus der Wiedergabe. */
@@ -4561,7 +4561,8 @@ function renderHWeek(L) {
   w.setAttribute('aria-label', 'Letzte 7 Tage: ' + sum + ' Minuten, an ' + n + ' von 7 Tagen geübt');
   w.hidden = false;
 }
-function renderLib() {
+function renderLib() { renderLibX(); if (window.KTSammlung) KTSammlung.startseite(); }
+function renderLibX() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length); renderHHead();
   $('welcome').style.display = L.length ? 'none' : '';
@@ -4573,7 +4574,7 @@ function renderLib() {
   var it = L[0], open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   /* 14.12. (Masterprompt Startseite): Für Elise zeigt immer das eigene Kartenbild aus der aktuellen App (große Klaviatur, echte Hände),
      andere Stücke ihr Bühnenbild. Vorher kam bei Für Elise ein kleines Bühnenbild im Thema Glut mit abgeschnittenen Händen. */
-  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (heroOf(it.id) || thumbOf(it.id) || (GTH.v ? genThumb(it.id, 672, 420) : ''));
+  var th = String(it.id).indexOf('Beispiel - Für Elise') === 0 ? 'beispiel/fuer-elise.webp' : (window.KTSammlung && KTSammlung.ausId(it.id) ? thumbOf(it.id) : heroOf(it.id) || thumbOf(it.id) || (GTH.v ? genThumb(it.id, 672, 420) : ''));
   /* 14.12.: Stand = wo man zuletzt war (Teil und Minute), Balken = Stelle im Stück, Play springt dorthin. Ohne gespielte Stelle wie bisher. */
   var rs = resumeOf(it), stars = it.got ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '', sub, pct;
   if (rs && rs.done) { sub = 'Einmal ganz gespielt' + stars; pct = 100; }
@@ -4586,7 +4587,7 @@ function renderLib() {
   box.querySelector('.hero').onclick = function () { if (rs && !open) RESTORE = { id: it.id, t: rs.t }; goSong(it.id); };
   var rest = L.slice(1, 4);
   $('recent').innerHTML = rest.length ? '<div class="shead"><h4>Deine Stücke</h4>' + (L.length > 4 ? '<button id="recall">Alle ' + L.length + ' anzeigen</button>' : '') + '</div><div class="rrow">' + rest.map(function (x) { return songRow(x, false); }).join('') + '</div>' : '';   /* 14.12.: Hülle .rrow, damit Variante A die Stücke als Kacheln nebeneinander zeigt; ohne A bleibt es eine Liste */
-  bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeSanft('lib'); };
+  bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { if (window.KTSammlung) KTSammlung.tab('m'); homeSanft('lib'); };
   renderLibView();
 }
 
@@ -4706,7 +4707,8 @@ v.addEventListener('ended', function () {
 var LV = { f: 'all', q: '', sort: 'recent', grid: false };
 try { var _lv = JSON.parse(localStorage.getItem('kt:lv') || 'null'); if (_lv) { LV.sort = _lv.sort || 'recent'; LV.grid = !!_lv.grid; } } catch (e) {}
 function saveLV() { try { localStorage.setItem('kt:lv', JSON.stringify({ sort: LV.sort, grid: LV.grid })); } catch (e) {} }
-function renderLibView() {
+function renderLibView() { renderLibViewX(); if (window.KTSammlung) KTSammlung.lieder(); }
+function renderLibViewX() {
   var L = libList(), FV = favList(), q = LV.q.trim().toLowerCase(), box = $('llist');
   var R = L.filter(function (x) {
     if (q && String(x.name).toLowerCase().indexOf(q) < 0) return false;
@@ -4788,7 +4790,8 @@ function confirmDlg(title, text, yes, fn) {
 }
 $('cdlg').onclick = function (e) { if (e.target === this) this.hidden = true; };
 /* ---------- Fortschritt ---------- */
-function renderProg() {
+function renderProg() { renderProgX(); if (window.KTSammlung) KTSammlung.fortschritt(); }
+function renderProgX() {
   var d = getDays(), W = weekMins(), goal = getGoal(), tot = 0, days = 0, wk = 0, mx = goal, best = 0, run = 0, ls = libStats();
   Object.keys(d).sort().forEach(function (k) { tot += d[k]; if (d[k] >= 60) { days++; } });
   /* längste Serie: nur als neutrale Zahl */
@@ -4810,6 +4813,16 @@ function renderProg() {
     '<div class="gcard pg-goal"><h4>' + ICO.target + 'Tagesziel</h4><div class="wgoal">' + [5, 10, 15, 20, 30].map(function (g) { return '<button data-g="' + g + '"' + (g === goal ? ' class="on"' : '') + '>' + g + ' min</button>'; }).join('') + '</div><p class="wsheet-note">Ein Vorschlag für dich, kein Muss. Die Zeit zählt, während ein Stück läuft oder die App auf deinen Ton wartet.</p></div>';
   Array.prototype.forEach.call(document.querySelectorAll('#pgbody .wgoal button'), function (b) { b.onclick = function () { try { localStorage.setItem('kt:goal', this.dataset.g); } catch (e) {} renderProg(); $('streak').innerHTML = weekHTML(); }; });
 }
+/* ---------- Sammlung und Erfolge (ktsammlung.js) ----------
+   sm22: Standard aus, bis Marvin die Bilder gesehen hat. Für einen Aufruf ?sammlung=1 (an) oder 0 (aus). */
+var SM_Q = (/[?&]sammlung=([01])/.exec(location.search) || [])[1];
+function smOn() { return SM_Q ? SM_Q === '1' : S.set.sm22 === true; }
+document.documentElement.classList.toggle('kt-sm22', smOn());   /* größere Tippflächen, einheitliche Überschriften, ruhiger Glut-Grund (CSS in ktsammlung.js) */
+if (window.KTSammlung) KTSammlung.start({
+  an: smOn, bsp: BSP_FILE, ico: ICO, lib: libList, days: getDays, key: dayKey, goal: getGoal, toast: toast, go: function (id) { goSong(id); }, elise: function () { openBeispiel(); }, view: function (x) { homeSanft(x); },
+  stand: function () { return (S.songId || '') + '|' + BK.gen; },
+  open: function (f, name) { S.nameOverride = name; BSP.own = true; try { openFileGo(f); } finally { BSP.own = false; } }
+});
 /* ---------- Bereiche der Startseite ---------- */
 var HV = 'home';
 /* 22.12. (Marvin: „extrem flüssig und smooth“): Bildschirme blenden ineinander statt kurz leer zu sein. Vorher verschwand der alte Inhalt sofort, und der neue kam erst nach und nach.
@@ -4853,7 +4866,7 @@ $('streak').onclick = function () { homeSanft('prog'); };
 $('hsRing').onclick = $('hsRow').onclick = function () { homeSanft('prog'); };
 $('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeSanft('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
-function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; if (u.length < 2000 && u.indexOf('data:') === 0) u = ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
+function thumbOf(id) { var u = '', sm = window.KTSammlung && KTSammlung.ausId(id); if (sm) return KTSammlung.bild(sm);   /* 22.12.: Stücke der Sammlung haben ein festes Titelbild */ try { u = localStorage.getItem('kt:thumb:' + id) || ''; if (u.length < 2000 && u.indexOf('data:') === 0) u = ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
 /* 14.12. (Masterprompt Referenzniveau, Lieder): Stücke ohne Bild aus dem Video (Tonaufnahmen, Video nicht mehr gespeichert, Bild noch nicht fertig)
    zeigten ein schwarzes Kästchen. Referenz C2 „Lieder“: jedes Stück hat ein leuchtendes Vorschaubild in seiner Farbe. Jetzt malt die App eins:
    kleine Bühne im Thema des Stücks, fallende Noten links und rechts in den Handfarben, Trefferlinie, Klaviatur. Immer gleich je Stück (aus dem Namen),
@@ -4963,7 +4976,7 @@ function showHome() {
   closeSongLayers();
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
-  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false);
+  $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false); if (window.KTSammlung) KTSammlung.pruefen();
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
 /* Erststart: ein kleines Klavier spielt die Demo, damit man sofort sieht, worum es geht */
