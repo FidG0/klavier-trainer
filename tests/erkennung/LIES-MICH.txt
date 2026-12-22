@@ -31,3 +31,13 @@ Ergebnis 13.12. (eigene Videos, Mittel über 5 Stücke):
    klassisch, hoch, einfarbig unverändert (99,4 / 99,4 / 99,2 % Töne)
    tutorial  Hände 95,5 -> 96,9 % (eng 81 -> 89 %), ein Video mit dauernd still liegenden Händen kalibriert nicht
 Fremde Videos (z. B. Old Doll) nie ins Repo; nur lokal messen.
+
+Klavier-KI, Hand-KI und neue Videoarten (22.12.2026)
+1. Zweites Klavier für den Testsatz: python3 tests/erkennung/testset.py <ordner> - <ordner mit Proben>   (Quelle im Kopf der Datei)
+2. Klavier-KI roh aus dem Browser:   node tests/erkennung/ki_roh.js   (Aufruf im Kopf), danach ton_messen.js wie oben
+3. Neue Videoarten hell, umriss, reel (Querformat mitten im Hochkant-Bild), schrift:  video_rendern.py <ordner> hell,umriss,reel,schrift
+4. Hand-KI lernen, prüfen, einbauen: tests/erkennung/hand_ki.py (Aufrufe im Kopf). Gewichte der Klavier-KI: ki_gewichte.py
+5. Handdaten aus Videos ablegen:     KT_HAND=<ordner> node tests/erkennung/video_messen.js ...
+In der App zum Vergleich: ?ki=1 an, ?ki=0 aus (Einstellung ki22, Standard aus).
+Ergebnis (Container): Töne nur aus dem Ton 87 bis 89 -> 97 %, Old Doll nur Ton 83 -> 94 %; richtige Hand an 147 fremden Stücken 89,2 -> 93,5 %;
+   helle Videos und Reels vorher gar nicht lesbar -> 98 bis 99 % Töne, Umriss-Videos 69 -> 96 %. Alte Videoarten und Old Doll (98,7 %) unverändert.

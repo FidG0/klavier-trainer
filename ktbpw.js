@@ -1,7 +1,9 @@
 /* Klavier Trainer: Tonerkennung im Hintergrund-Rechenstrang (12.12.2026, Import härten).
    Vorher lief die KI im Vordergrund und die App stand bei langen Stücken minutenlang still, „Abbrechen“ ging nicht.
    Hier läuft dieselbe KI (bp.bundle.js, Basic Pitch) in einem eigenen Strang. Abbrechen beendet den Strang sofort.
-   Nachrichten: rein {cmd:'run', pcm, start, fail, th}; raus {t:'bk'|'p'|'ls'|'done'|'err'}. */
+   Nachrichten: rein {cmd:'run', pcm, start, fail, th, ki, nurKi}; raus {t:'bk'|'p'|'ls'|'done'|'err'|'kilad'|'kiaus'}.
+   22.12.2026: Mit ki:true rechnet zuerst die Klavier-KI (ktki.js). Klappt sie nicht (Datei nicht ladbar, Rechenfehler), meldet 'kiaus' den Grund
+   und die bisherige Erkennung übernimmt (mit nurKi:true stattdessen Fehler, dann stehen die Noten schon aus dem Video fest). */
 self.window = self;
 var START = 0, KEYS = {};
 self.localStorage = {
@@ -17,6 +19,23 @@ function load() {
   });
   return ready;
 }
+/* Klavier-KI: gleiche Reihenfolge der Rechenwege wie BP.transcribe (schneller Rechenweg, sonst Grafikchip) */
+async function kiRun(m, onP) {
+  postMessage({ t: 'kilad' });
+  importScripts('ktki.js');
+  var r = await fetch('klavier-ki.bin'); if (!r.ok) throw new Error('klavier-ki.bin: ' + r.status);
+  var ab = await r.arrayBuffer(), tf = self.BP.tf, ways = START > 0 ? ['webgl', 'wasm'] : ['wasm', 'webgl'], last = null;
+  for (var i = 0; i < ways.length; i++) {
+    try {
+      if (!await tf.setBackend(ways[i])) throw new Error('nicht verfügbar');
+      await tf.ready();
+      postMessage({ t: 'bk', id: ways[i] === 'wasm' ? 'wasm' : 'gpu' });
+      var raw = await self.KTKi.run(tf, ab, m.pcm, onP); raw.backend = ways[i] === 'wasm' ? 'wasm' : 'gpu';
+      return raw;
+    } catch (e) { last = e; if (self.console) console.warn('Klavier-KI ' + ways[i], e); }
+  }
+  throw last;
+}
 onmessage = function (ev) {
   var m = ev.data || {};
   if (m.cmd !== 'run') return;
@@ -25,7 +44,12 @@ onmessage = function (ev) {
     postMessage({ t: 'loaded' });
     var K = 88, parts = [], n = 0, lastP = -1;
     function pack(rows) { var a = new Float32Array(rows.length * K); for (var i = 0; i < rows.length; i++) a.set(rows[i], i * K); return a; }
-    return self.BP.transcribe(m.pcm, {}, function (p) {
+    function prog(p) { if (p < lastP || p - lastP >= 0.005 || p >= 1) { lastP = p; postMessage({ t: 'p', p: p }); } }
+    if (m.ki) return kiRun(m, prog).then(function (raw) {
+      postMessage({ t: 'done', F: raw.F, O: raw.O, n: raw.n, ki: 1, backend: raw.backend, notes: null }, [raw.F.buffer, raw.O.buffer]);
+    }, function (e) { if (m.nurKi) throw e; postMessage({ t: 'kiaus', msg: String(e && e.message || e) }); return alt(); });
+    return alt();
+    function alt() { lastP = -1; return self.BP.transcribe(m.pcm, {}, function (p) {
       if (p - lastP >= 0.005 || p >= 1) { lastP = p; postMessage({ t: 'p', p: p }); }
     }, function (id) { postMessage({ t: 'bk', id: id }); }).then(function (res) {
       /* Zeilen sammeln und packen (spart viel Speicher gegenüber Listen von Zahlen) */
@@ -33,6 +57,6 @@ onmessage = function (ev) {
       var raw = { F: F, O: O, n: n, backend: res.backend };
       var notes = m.th ? self.KTNotes.extract(raw, m.th) : null;
       postMessage({ t: 'done', F: F, O: O, n: n, backend: res.backend, notes: notes }, [F.buffer, O.buffer]);
-    });
+    }); }
   }).catch(function (e) { postMessage({ t: 'err', msg: String(e && e.message || e), mem: /allocation|memory|RangeError/i.test(String(e && (e.message || e.name) || e)) }); });
 };
