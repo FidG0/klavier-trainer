@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.28';
+var VERSION = '6.6.29';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1573,7 +1573,7 @@ function frame(dt) {
         if (h < 1.5) { if (on) nowAct[n.p] = n; return; }
         KTStage3D.note(x0, yB - h, ww, h, col.rgb, blk, on, false, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
         if (on) nowAct[n.p] = n;
-        else if (NB !== 2 && S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * (NB === 3 ? 5 : 3), platz - h - 3), col.rgb, (NB === 3 ? 0.55 : 0.32) * clamp((yB - h) / 60, 0, 1));
+        else if (S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * 5, platz - h - 3), col.rgb, 0.55 * clamp((yB - h) / 60, 0, 1));
         if (!on && S.set.names) {   /* Name unten in der Note, nie über ihren Rand; zu flache Noten bleiben ohne Namen, die Taste trägt ihn auch */
           var li = n.p % 12, fs = Math.min(clamp(w0 * (blk ? 0.86 : 0.74), 9, 18), h - 2), lw = KTStage3D.labelWidth(li, fs), vx0 = Math.max(0, x0), vx1 = Math.min(W, x0 + ww);
           if (lw > ww - 2) { fs *= (ww - 2) / lw; lw = ww - 2; }
@@ -5245,9 +5245,9 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 syncStageUI();
 /* Paket B 17.12.: nahe Kamera (Standard aus, an erst nach Marvins Okay) */
 var KGL_DEF = true;   /* Paket B Runde 6 (17.12.): Kristall-Noten als klares Glas; Standard an, weil Blindrunde 5 besser war (2 von 2 frischen Prüfern, Material 62,5 statt 50 %); aus = Bild von 6.6.17 */
-/* 22.12. Klare Noten: 0 aus (Standard), 1 Klarer Balken, 2 Lichtröhre, 3 Seidenglas. Zum Ansehen für einen Aufruf: ?noten=1 */
-var NB_URL = /[?&]noten=([0-3])\b/.exec(location.search);
-function nbOn() { return NB_URL ? +NB_URL[1] : Math.max(0, Math.min(3, +S.set.nb22 || 0)); }
+/* 22.12. Seidenglas-Noten (nb22), von Marvin gewählt, aus bis zu seinem Okay zum Einschalten. Zum Ansehen für einen Aufruf: ?noten=1 */
+var NB_URL = /[?&]noten=1\b/.test(location.search);
+function nbOn() { return NB_URL || S.set.nb22 === true; }
 function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true; }
 (function () { var el = $('tKGl'); if (!el) return; var sy = function () { el.classList.toggle('on', kglOn()); }; el.onclick = function () { S.set.kgl = !kglOn(); saveSettings(); sy(); dirty(); }; sy(); })();
 (function () { var el = $('tCNah'); if (!el) return; var sy = function () { el.classList.toggle('on', S.set.cnah === true); }; el.onclick = function () { S.set.cnah = S.set.cnah !== true; AV.near = false; AV.nearT = null; saveSettings(); sy(); dirty(); }; sy(); })();
