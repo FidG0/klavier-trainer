@@ -2792,7 +2792,7 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
 /* 22.12. Weiche Hand (Marvin 22.12. 10:50 Berlin: „unflüssig, springen mit den fingern, der hand hin und her … ‚schnallt‘ so auf anstatt entspannt auf und zu zu gehen“):
    ein gemaltes Bild auf einem Netz mit 15 Gliedern, Weg der Hand für das ganze Stück vorausgeplant (kthandweich.js). Ersetzt den Wechsel zwischen acht fertigen Haltungen.
    Für alle an. Rückfall auf die gemalte Hand davor: S.set.hw22 = false, für einen Aufruf ?weich=0. Beide Hände werden gesammelt und in weichFlush in einem Zug gezeichnet. */
-var WH_AUS = /[?&]weich=0/.test(location.search), WHQ = [], WHW = 0, WHT = { s: -1, ms: 0 };
+var WH_AUS = /[?&]weich=0/.test(location.search), WHQ = [], WHW = 0, WHT = { s: -1, ms: 0 }, WHF = { x: 1, y: 1, rot: 1, tilt: 1, roll: 1 };
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {
@@ -2818,7 +2818,18 @@ function drawWeichHand(h, hk, sd, col, kw, alpha) {
   if (!KTHandWeich.ready()) { KTHandWeich.start(); WHW = WHW || performance.now(); if (performance.now() - WHW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
   WHW = 0; var P = weichPlan(h, hk, RSTG.kh / kw); if (!P) return false;
   var R = KTHandWeich.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
-  R.hk = hk; R.col = col.rgb || col; R.fx = S.set.fx !== false; R.kb = RSTG.kb; WHQ.push(R); return true;
+  weichUeber(h, R, P, kw); R.hk = hk; R.col = col.rgb || col; R.fx = S.set.fx !== false; R.kb = RSTG.kb; WHQ.push(R); return true;
+}
+/* Spulen, Wiederholen oder eine neu gerechnete Bahn: die Hand gleitet in 0,35 s hinüber, statt umzuspringen */
+function weichUeber(h, R, P, kw) {
+  var t = T(), l = h.wV, k, f = 0;
+  if (l && l.n === S.notes && nowS - l.now < 0.3 && nowS >= l.now && Math.abs(l.kw / kw - 1) < 0.05 && (l.P !== P || Math.abs(t - l.t) > 0.25)) {
+    h.wO = { now: l.now, d: {}, q: R.P.map(function (p, i) { return { yaw: l.R.P[i].yaw - p.yaw, c: l.R.P[i].c - p.c, up: l.R.P[i].up - p.up }; }) };
+    for (k in WHF) h.wO.d[k] = l.R[k] - R[k];
+  }
+  if (h.wO) { f = 1 - clamp((nowS - h.wO.now) / 0.35, 0, 1); f = f * f * (3 - 2 * f); if (f <= 0 || nowS < h.wO.now) h.wO = null; }
+  if (h.wO) { for (k in WHF) R[k] += h.wO.d[k] * f; R.P.forEach(function (p, i) { var q = h.wO.q[i]; p.yaw += q.yaw * f; p.c += q.c * f; p.up += q.up * f; }); }
+  h.wV = { R: R, P: P, t: t, now: nowS, n: S.notes, kw: kw };
 }
 function weichFlush(dpr) {
   if (!WHQ.length) return; var q = WHQ; WHQ = []; if (!KTHandWeich.paint(cx, q, dpr)) return;
