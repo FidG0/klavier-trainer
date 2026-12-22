@@ -47,7 +47,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 3.0, c0: [0.20, 0.30, 0.27, 0.30, 0.32], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: 0.016, trav: 0.032, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
+  var HP = { u: 3.0, c0: [0.20, 0.30, 0.27, 0.30, 0.32], rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.52, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.40, druck: 0.20, dip: 0.24, nick: 0.06, roll: 0.10, weich: 0.016, trav: 0.06, uweg: 0.05, umax: 0.36, cap: 8, hold: 0.60, out: 3, los: 0.5, lam: 8000, lamY: 90000, hz: 60 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 8.4], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -93,7 +93,7 @@
     for (i = 0; i < C.length; i++) for (j = i - 1; j >= 0 && j > i - 10; j--) { var o = C[j], c = C[i], D = Math.abs(an(o) - an(c)) - 1.0; if (D <= 0 || c.s - o.s < 0.03 || o.f !== c.f && Math.abs(o.u - c.u) <= SPAN[Math.min(o.f, c.f)][Math.max(o.f, c.f)] && (o.u - c.u) * (o.f - c.f) * sd > 0) continue; var ne = 0.05 + D * HP.trav; if (c.s - o.e < ne) o.e = Math.max(o.s + Math.min(0.11, (c.s - o.s) * 0.5), c.s - ne); }
     C.forEach(function (c) { F[c.f].push(c); });
     /* kurz vor dem naechsten Ton desselben Fingers rechtzeitig weg, damit der Weg zu schaffen ist */
-    F.forEach(function (L) { for (i = 0; i < L.length - 1; i++) { var a = L[i], b = L[i + 1], need = Math.min(0.17, 0.06 + 0.022 * Math.abs(a.u - b.u)); if (b.s - a.e < need) a.e = Math.max(a.s + Math.min(0.09, (b.s - a.s) * 0.5), b.s - need); } });
+    F.forEach(function (L) { for (i = 0; i < L.length - 1; i++) { var a = L[i], b = L[i + 1], need = Math.min(HP.umax, 0.06 + HP.uweg * Math.abs(a.u - b.u)); if (b.s - a.e < need) a.e = Math.max(a.s + Math.min(0.09, (b.s - a.s) * 0.5), b.s - need); } });
     var h = 1 / HP.hz, t0 = C[0].s - 2, t1 = 0; C.forEach(function (c) { t1 = Math.max(t1, c.e); }); t1 += 2; var n = Math.ceil((t1 - t0) / h) + 1;
     function K(t) { return cl(Math.round((t - t0) / h), 0, n - 1); }
     /* Drehung: Unterarm kommt aus der Koerpermitte, dazu dreht das Handgelenk zum spielenden Finger */
