@@ -2268,6 +2268,11 @@ body.rm #busy .bk-arr{animation:none}
 #bnav{transition:opacity .28s ease-out,display .28s allow-discrete}
 body:not(.home-on) #bnav{opacity:0;pointer-events:none}
 body.rm #empty,body.rm #bnav{transition:none}
+/* 22.12. Nachtprüfung: Liedtitel zwei Zeilen statt „Für Elise (Beeth…“; Lernweg endet unten bündig (vorher blieb unter dem Knopf ein blauer Streifen); sehr schmale Handys: Format- und Mikrofon-Schilder passen in ihre Kästen */
+#v-lib .llist:not(.grid) .srow .stx b{display:-webkit-box!important;white-space:normal;-webkit-line-clamp:2!important;overflow-wrap:anywhere;line-height:1.22}
+#psheet .pgow{margin-bottom:calc(-24px - env(safe-area-inset-bottom))}
+#rowsich[hidden]{display:none!important}.sichb{display:flex;flex-direction:column;gap:8px;flex:none}#rowsich .sichb .mini{font:600 14px/1.2 var(--ui)!important;color:#fff!important;display:grid;place-items:center;position:relative;margin:0;cursor:pointer;overflow:hidden}.sichb input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+@media (max-width:350px){#v-lib .llist:not(.grid) .srow .sth{width:58px!important;min-width:0!important;flex:none!important}#v-lib .llist:not(.grid) .srow{gap:8px!important;padding-left:8px!important;padding-right:10px!important}#v-lib .llist:not(.grid) .srow .stx b{font-size:15px!important}#xsheet .seg2 button{padding-left:8px!important;padding-right:6px!important;gap:0 6px!important}#xsheet .seg2 button b{font-size:13.5px!important;letter-spacing:0}#psheet .mcards .mtag{padding:3px 5px!important;font-size:9px!important;letter-spacing:0!important;align-self:flex-start;margin-left:-4px;margin-right:-6px}}
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:ease-out}
 @keyframes hInM{from{transform:translateY(10px)}}
@@ -2882,6 +2887,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div class="spg" data-pg="about" data-t="Über die App" hidden>
   <div class="sgrp">
     <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>
+    <div class="set" id="rowsich" hidden><label>Lieder sichern<small id="sichinfo">Noten, Sterne und Übungszeit als Datei, zum Beispiel für ein neues Handy. Videos sind nicht dabei.</small></label><span class="sichb"><button class="mini" id="sichgo">Sichern</button><label class="mini" role="button" tabindex="0">Zurückholen<input type="file" id="sichin" accept=".json,application/json" aria-label="Sicherung zurückholen"></label></span></div>
     <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
     <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
     <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
@@ -2948,5 +2954,6 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>
+<script src="ktsicherung.js"></script>
 </body>
 </html>

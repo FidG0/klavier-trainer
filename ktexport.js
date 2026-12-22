@@ -42,7 +42,7 @@ function refresh() {
   $('xgo').textContent = (blocked || !ok) ? 'Privat aufnehmen' : 'Aufnahme starten';
   var tip = (X.fmt === 'land' && window.innerHeight > window.innerWidth) ? 'Für Querformat das Handy quer halten, sonst wird das Bild unscharf. ' : '';
   /* 14.12.: kürzer, der Satz zum Ton stand fast gleich auch im Haken-Text */
-  $('xinfo').textContent = tip + 'Spielt das Stück einmal ganz durch. ' + (isMobile() ? 'Bildschirm dabei anlassen.' : 'Im Vollbild (F11) am schärfsten.');
+  $('xinfo').textContent = tip + 'Spielt das Stück einmal ganz durch' + (S.speed && S.speed !== 1 ? ', im eingestellten Tempo von ' + Math.round(S.speed * 100) + ' %. ' : '. ') + (isMobile() ? 'Bildschirm dabei anlassen.' : 'Im Vollbild (F11) am schärfsten.');
 }
 function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); preview(); }
 function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }
@@ -113,76 +113,88 @@ function start() {
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
   /* 14.12.: Zurück oder Abbrechen schon beim Laden des Klavierklangs: es ist noch nichts aufgenommen, also einfach sauber beenden */
-  var loadStop = false; X.stop = function () { loadStop = true; };
+  var loadStop = false, restore = null; X.stop = function () { loadStop = true; };
   ensureAudio(function (f) { $('xprog').textContent = 'Klavierklang wird geladen … ' + Math.round(f * 100) + ' %'; }).then(function () {
     if (loadStop) { X.stop = null; X.busy = false; refresh(); $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; return; }
     var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
-    var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, oldFocus = S.focus, oldMuted = v.muted;
+    var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, sp = v.playbackRate || 1;
+    /* 22.12.: eine eingeschaltete Schleife ließ die Aufnahme nie enden, Üben und Schritt-Modus halten das Video an: alles ruht während der Aufnahme */
+    if (K.pracStop) K.pracStop();
+    var oldFocus = S.focus, oldMuted = v.muted, oldLoop = S.loopOn, oldStep = S.stepOn; S.loopOn = false; S.stepOn = false; S.stopAt = null;
+    restore = function () { doneFlag = true; clearInterval(tick); S.loopOn = oldLoop; S.stepOn = oldStep; K.setFocus(oldFocus); v.muted = oldMuted; v.removeEventListener('playing', go); window.removeEventListener('resize', turn); document.removeEventListener('visibilitychange', hide); v.removeEventListener('pause', hold); v.removeEventListener('playing', cont); X.actx.resume(); };
     K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
     var mob = isMobile(), dur = tE - tS, strong = (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 8) >= 6, fps = (!mob || strong) ? 60 : 30, stream = ec.captureStream(fps);
     /* 13.12.: Die Aufnahme zeigt dieselbe 3D-Bühne wie die App (Thema, Neigung, Noten mit Oktavzahl, Hände). Bühne und Hand-Ebene rechnen nur während der Aufnahme
        in Videoauflösung (Bühnenbreite im Video durch Bühnenbreite am Bildschirm), sonst würde ein Handybild von 768 Pixeln auf 1080 hochgezogen und unscharf.
        Schwächere Handys (30 Bilder pro Sekunde) nehmen drei Viertel davon, damit es flüssig bleibt. */
-    var sr0 = $('stagewrap').getBoundingClientRect(), xpr = Math.max(1, Math.min(6, W / Math.max(1, sr0.width) * (fps === 30 ? 0.75 : 1)));
-    if (K.stagePr) K.stagePr(xpr); X.fps = fps; X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+    var sharp = function () { var w0 = $('stagewrap').getBoundingClientRect().width; if (K.stagePr) K.stagePr(Math.max(1, Math.min(6, W / Math.max(1, w0) * (fps === 30 ? 0.75 : 1)))); };
+    var turn = function () { if (!doneFlag) { recLayout(true); sharp(); } };   /* Handy gedreht: Bühne wieder ins Fenster einpassen, das Video behält sein Format */
+    sharp(); X.fps = fps; X.dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
     var mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: fps === 30 ? 8e6 : mob ? 12e6 : (land ? 14e6 : 12e6), audioBitsPerSecond: 192000 } : {}), chunks = [];
     X.ext = /mp4/.test(mime) ? 'mp4' : 'webm';
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-    var stopReq = false, ni = 0, base = null, raf = 0, tick = 0, t0 = 0, doneFlag = false;
-    var tt = title(), credit = window.KTPiano.CREDIT;
+    var stopReq = false, ni = 0, base = null, raf = 0, tick = 0, doneFlag = false, held = false, tryT = 0, plan = [], backT = 0, contT = 0;
     var lastD = 0, minGap = 1000 / fps - 3;
     function draw(force) {
       var now = performance.now(); if (!force && now - lastD < minGap) return; lastD = now;   /* auf 120-Hz-Bildschirmen nur jedes zweite Bild, die Aufnahme hat höchstens 60 */
-      var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1B1740'); bg.addColorStop(1, '#0E0C24'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-      var top = SLOT[X.fmt].top, bot = SLOT[X.fmt].bot, aw = W, ah = H - top - bot;
-      var Ls = K.layers ? K.layers() : null, par = cv.parentNode, pr = par.getBoundingClientRect(), bx = pr.left + par.clientLeft, by = pr.top + par.clientTop, bw = par.clientWidth || pr.width, bh = par.clientHeight || pr.height;
-      if (Ls && bw > 0 && bh > 0) {
-        /* alle Ebenen der Bühne an ihrer Stelle übereinander: 3D-Bühne (Grafikchip), Trennfuge, 2D-Ebene mit Händen, Funken und Hinweisen */
-        var k = Math.min(aw / bw, ah / bh), ox = (W - bw * k) / 2, oy = top + (ah - bh * k) / 2;
-        for (var li = 0; li < Ls.length; li++) {
-          var el = Ls[li]; if (!el || !el.width || !el.height || el.style.display === 'none') continue;
-          var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
-          g.drawImage(el, ox + (r.left - bx) * k, oy + (r.top - by) * k, r.width * k, r.height * k);
-        }
-      } else {
-      var sc = Math.min(aw / cv.width, ah / cv.height), dw = cv.width * sc, dh = cv.height * sc;
-      g.drawImage(cv, (W - dw) / 2, top + (ah - dh) / 2, dw, dh);
-      }
-      g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
-      g.font = '600 ' + (land ? 46 : 62) + 'px "Playfair", Georgia, serif';
-      var tx = land ? 48 : W / 2, ty = land ? top / 2 : top / 2 - 20, shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…'; g.fillText(shown, tx, ty);
-      if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
-      g.fillStyle = '#ACA5CC'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
-      if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText('Klavierklang: Salamander Grand Piano,', W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
+      compose(g, W, H, 1, land);
     }
-    function schedule() {
+    function schedule(slack) {
       var K2 = C(), now = X.actx.currentTime;
-      if (base == null) return;
-      base = now - (K2.T() - tS);
+      if (doneFlag) return;
+      if (base == null || held) {
+        if (stopReq) { finish(); return; }
+        if (document.hidden) return;
+        /* nur neu anstoßen, wenn das Video wirklich steht: sonst würde der Anlauf bei langsamem Tempo immer wieder abgebrochen */
+        if (v.paused) { if (Date.now() - tryT > 900) { tryT = Date.now(); if (held) K.seekDisp(Math.max(0, backT - 0.8 * sp)); los(); } }
+        else if (held) cont();
+        return;
+      }
+      base = now - (K2.T() - tS) / sp;   /* 22.12.: Tempo eingerechnet, vorher lag der Klavierton bei 50 % bis zu 0,8 s daneben */
+      plan = plan.filter(function (x) { return x.t > now; });
       while (ni < notes.length) {
-        var n = notes[ni], at = base + (n.s - tS);
+        var n = notes[ni], at = base + (n.s - tS) / sp;
         if (at > now + 1.6) break;
-        if (at >= now - 0.02) X.piano.note(n.p, Math.max(at, now + 0.01), base + (n.e - tS), n.a > 0 && n.a <= 1 ? n.a : 0.8);
+        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, s: X.piano.note(n.p, Math.max(at, now + 0.01), base + (n.e - tS) / sp, n.a > 0 && n.a <= 1 ? n.a : 0.8) });
         ni++;
       }
-      $('xtime').textContent = 'Aufnahme ' + fmtT(K2.T() - tS) + ' / ' + fmtT(tE - tS);
+      $('xtime').textContent = 'Aufnahme ' + fmtT((K2.T() - tS) / sp) + ' / ' + fmtT((tE - tS) / sp);
       if (!doneFlag && (stopReq || K2.T() >= tE || v.ended)) finish();
     }
+    /* 22.12.: App-Wechsel, Anruf oder Sperrbildschirm halten das Video an. Früher hing die Aufnahme danach für immer. Jetzt pausieren Bild, Ton und Aufnahme zusammen
+       und laufen an derselben Stelle weiter, sobald die App wieder vorn ist. */
+    /* schon vorgeplante, noch nicht erklungene Töne zurücknehmen (geplant wird 1,6 s voraus): sonst klingen sie nach dem Anhalten weiter */
+    function unplan() { var now = X.actx.currentTime; plan.forEach(function (x) { if (x.t > now) { try { x.s.stop(0); } catch (e) {} ni = Math.min(ni, x.i); } }); plan = []; }
+    function hold() {
+      if (held || doneFlag || base == null || v.ended || K.T() >= tE) return;
+      held = true; tryT = document.hidden ? 0 : Date.now(); backT = K.T(); unplan(); X.actx.suspend(); try { if (rec.state === 'recording') rec.pause(); } catch (e) {}
+      $('xtime').textContent = 'Aufnahme pausiert';
+    }
+    function cont() {
+      if (!held || doneFlag || v.paused) return;
+      if (document.hidden) { v.pause(); return; }
+      if (K.T() < backT - 0.005) { clearTimeout(contT); contT = setTimeout(cont, 8); return; }   /* 0,8 s Anlauf ohne Aufnahme: das Video springt beim Weiterspielen bis zu 0,5 s vor, sonst fehlten Töne */
+      held = false; X.actx.resume(); try { if (rec.state === 'paused') rec.resume(); } catch (e) {} awake(true); schedule((K.T() - backT) / sp + 0.05);   /* kein Ton an der Nahtstelle geht verloren, auch wenn das Handy beim Zurückkommen kurz hakt */
+    }
+    function go() { v.removeEventListener('playing', go); base = X.actx.currentTime - (K.T() - tS) / sp; if (document.hidden) hide(); }
+    /* Abspielen verweigert (nicht nur unterbrochen): ehrlich melden statt ewig „Aufnahme startet“ */
+    function los() { var q = v.play(); if (q && q.catch) q.catch(function (e) { if (e && e.name === 'NotAllowedError' && !doneFlag) { X.fehler = 'Das Handy hat das Abspielen gesperrt. Tippe nochmal auf „Aufnahme starten“.'; X.cancel = base == null; stopReq = true; } }); }
+    function hide() { if (document.hidden) { hold(); if (held && !v.paused) v.pause(); } else tryT = 0; }
     function finish() {
-      doneFlag = true; clearInterval(tick); v.pause();
+      doneFlag = true; clearInterval(tick); v.pause(); unplan();
       setTimeout(function () { if (rec.state !== 'inactive') rec.stop(); else rec.onstop(); }, 900);   /* vor dem Start der Aufnahme beendet: nichts zu stoppen */
     }
     rec.onstop = function () {
-      cancelAnimationFrame(raf); X.stop = null; if (K.post) K.post(null); if (K.stagePr) K.stagePr(0); $('xstop').style.display = 'none';
+      cancelAnimationFrame(raf); X.stop = null; restore(); if (K.post) K.post(null); if (K.stagePr) K.stagePr(0); $('xstop').style.display = 'none';
       if (!chunks.length) X.cancel = true;   /* noch nichts aufgenommen: wie Abbrechen, statt ein leeres Video anzubieten */
       if (X.cancel) {
-        chunks = []; recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; X.cancel = false; K.seekDisp(tS); K.dirty();
-        $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; $('xprog').classList.remove('err'); openSheet();
+        chunks = []; recLayout(false); awake(false); X.busy = false; X.cancel = false; K.seekDisp(tS); K.dirty();
+        $('xprog').textContent = X.fehler || 'Aufnahme abgebrochen, nichts gespeichert.'; $('xprog').classList.toggle('err', !!X.fehler); X.fehler = ''; openSheet();
         if (X.blob) { $('xprev').style.display = 'block'; $('xres').style.display = 'flex'; }   /* eine frühere Aufnahme bleibt speicherbar */
         return;
       }
       var blob = new Blob(chunks, { type: mime || 'video/webm' }); X.blob = blob; if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob);
-      recLayout(false); awake(false); K.setFocus(oldFocus); v.muted = oldMuted; X.busy = false; K.seekDisp(tS); K.dirty();
+      recLayout(false); awake(false); X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
       $('xprog').classList.remove('err');
       $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB).' : 'Fertig (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).') + ' Tippe auf „Speichern“, dann liegt das Video ' + (isNative() ? 'in deiner Galerie.' : 'in deinen Downloads.');
@@ -198,12 +210,11 @@ function start() {
     setTimeout(function () { if (doneFlag) return; if (K.post) { K.post(draw); K.dirty(); } else loop(); rec.start(1000); }, 500);
     setTimeout(function () {
       if (doneFlag) return;
-      var p = v.play(); if (p && p.catch) p.catch(function () {});
-      var go = function () { v.removeEventListener('playing', go); base = X.actx.currentTime - (K.T() - tS); tick = setInterval(schedule, 120); };
-      v.addEventListener('playing', go);
+      v.addEventListener('playing', go); tick = setInterval(function () { schedule(); }, 120); tryT = Date.now(); los();
     }, 1300);
+    window.addEventListener('resize', turn); document.addEventListener('visibilitychange', hide); v.addEventListener('pause', hold); v.addEventListener('playing', cont);
   }).catch(function (e) {
-    X.stop = null; if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
+    X.stop = null; if (restore) restore(); if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
     /* 14.12.: Fehler mit nächster Aktion statt nur Technik */
     var m = String(e && e.message || e || ''), net = /fetch|network|laden|load/i.test(m);
     $('xprog').classList.add('err');
@@ -212,37 +223,41 @@ function start() {
   });
 }
 
-function viaNative(action) {
-  if (!isNative() || !X.blob) return false;
-  var nm = fileName(), mime = (X.blob.type || 'video/webm').split(';')[0], N = window.KTNative;
+/* Datei an die Android-Hülle geben (Video und Sicherung). sag(text) zeigt den Stand dort, wo die Person gerade ist */
+var NSAG = null;
+function nativ(blob, nm, action, sag) {
+  if (!isNative()) return false;
+  var N = window.KTNative, mime = (blob.type || 'application/octet-stream').split(';')[0], schade = 'Das hat nicht geklappt. Versuch es nochmal.'; NSAG = sag;
   if (N.fileBegin) {   /* neue App-Hülle: in Stücken, ohne Größengrenze */
-    if (!N.fileBegin(nm, mime)) { C().toast('Das hat nicht geklappt'); return true; }
-    var step = 786432, pos = 0, total = X.blob.size;
-    $('xprog').textContent = action === 'save' ? 'Wird gespeichert …' : 'Wird vorbereitet …';
+    if (!N.fileBegin(nm, mime)) { sag(schade); return true; }
+    var step = 786432, pos = 0, total = blob.size, tut = action === 'save' ? 'Wird gespeichert … ' : 'Wird vorbereitet … ';
+    sag(tut);
     (function next() {
       if (pos >= total) { N.fileEnd(action); return; }
-      var fr = new FileReader();
+      var fr = new FileReader(); fr.onerror = function () { sag(schade); };
       fr.onload = function () {
         var r = String(fr.result);
-        if (!N.fileChunk(r.slice(r.indexOf('base64,') + 7))) { $('xprog').textContent = 'Das hat nicht geklappt.'; return; }
-        pos += step; $('xprog').textContent = (action === 'save' ? 'Wird gespeichert … ' : 'Wird vorbereitet … ') + Math.min(100, Math.round(pos / total * 100)) + ' %';
+        if (!N.fileChunk(r.slice(r.indexOf('base64,') + 7))) { sag(schade); return; }
+        pos += step; sag(tut + Math.min(100, Math.round(pos / total * 100)) + ' %');
         setTimeout(next, 0);
       };
-      fr.readAsDataURL(X.blob.slice(pos, pos + step));
+      fr.readAsDataURL(blob.slice(pos, pos + step));
     })();
     return true;
   }
-  /* ältere App-Hülle: alles auf einmal, nur für kleinere Videos */
-  if (X.blob.size > 40e6) { C().toast('Bitte die App neu installieren, dann klappt das auch bei großen Videos'); return true; }
-  var fr = new FileReader();
+  /* ältere App-Hülle: alles auf einmal, nur für kleinere Dateien */
+  if (blob.size > 40e6) { C().toast('Bitte die App neu installieren, dann klappt das auch bei großen Videos'); return true; }
+  var fr = new FileReader(); fr.onerror = function () { sag(schade); };
   fr.onload = function () { try { var r = String(fr.result); N.shareFile(r.slice(r.indexOf('base64,') + 7), nm, mime); } catch (e) { C().toast('Teilen ging nicht'); } };
-  fr.readAsDataURL(X.blob); return true;
+  fr.readAsDataURL(blob); return true;
 }
+function xsag(t) { $('xprog').textContent = t; }
+function viaNative(action) { return !!X.blob && nativ(X.blob, fileName(), action, xsag); }
 window.KTNativeDone = function (what, info) {
-  var p = $('xprog');
-  if (what === 'gespeichert') { p.textContent = info === 'teilen' ? 'Wähle im Menü, wo es hin soll.' : 'Gespeichert in ' + info + ' (in der Galerie zu finden).'; C().toast('Video gespeichert'); }
-  else if (what === 'geteilt') p.textContent = 'Fertig.';
-  else { p.textContent = 'Das hat nicht geklappt: ' + info; }
+  var sag = NSAG || xsag, vid = sag === xsag;
+  if (what === 'gespeichert') { sag(info === 'teilen' ? 'Wähle im Menü, wo es hin soll.' : 'Gespeichert in ' + info + (vid ? ' (in der Galerie zu finden).' : '.')); if (vid) C().toast('Video gespeichert'); }
+  else if (what === 'geteilt') sag('Fertig.');
+  else sag('Das hat nicht geklappt: ' + info);
 };
 function save() {
   if (!X.blob || viaNative('save')) return; var a = document.createElement('a'); a.href = X.url; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
@@ -264,7 +279,7 @@ function init() {
   $('xok').onchange = refresh;
   Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.touched = true; setFmt(this.dataset.f); refresh(); }; });
   $('xgo').onclick = function () { $('xprog').classList.remove('err'); start(); }; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
-  window.KTExport = { start: start, refresh: refresh, state: X, open: openSheet, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
+  window.KTExport = { start: start, refresh: refresh, state: X, open: openSheet, nativ: nativ, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
