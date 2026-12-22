@@ -1,0 +1,11 @@
+// Speicherwachstum: node leck.js port runden
+const open=require('./lib');const [,,port,n]=process.argv;
+(async()=>{const {chromium}=require('playwright');
+const {b,c,pg,errs}=await open(port,{dpr:1,song:null});
+await pg.evaluate(()=>{window.__cv=[];const o=document.createElement.bind(document);document.createElement=(t,x)=>{const e=o(t,x);if(String(t).toLowerCase()=='canvas')__cv.push(new WeakRef(e));return e};window.__tx=0;const P=WebGL2RenderingContext.prototype;for(const k of['Texture','Buffer','Program','Framebuffer']){const a=P['create'+k],d=P['delete'+k];P['create'+k]=function(){window['__n'+k]=(window['__n'+k]||0)+1;return a.call(this)};P['delete'+k]=function(x){if(x)window['__n'+k]=(window['__n'+k]||0)-1;return d.call(this,x)}}for(const k of['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])P[k]=function(){}});
+await pg.evaluate(()=>new Promise(r=>{const s=document.createElement('script');s.src='songs.js';s.onload=r;document.head.appendChild(s)}));
+const cdp=await c.newCDPSession(pg);await cdp.send('HeapProfiler.enable');await cdp.send('Performance.enable');
+const m=async l=>{for(let i=0;i<2;i++)await cdp.send('HeapProfiler.collectGarbage');const p=Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x=>[x.name,x.value]));const w=await pg.evaluate(()=>{const L=__cv.map(x=>x.deref()).filter(Boolean);return{cv:L.length,cvMB:Math.round(L.reduce((a,e)=>a+e.width*e.height*4,0)/1e6),tex:window.__nTexture,buf:window.__nBuffer,prog:window.__nProgram,fb:window.__nFramebuffer}});console.log(l,JSON.stringify({heapMB:+(p.JSHeapUsedSize/1e6).toFixed(1),nodes:p.Nodes,listener:p.JSEventListeners,...w}))};
+await m('start');
+for(let r=0;r<+n;r++){await pg.evaluate(async r=>{const K=__kt,T=['glut','kristall','mondnacht','teich','klassik'];for(const th of T){K.S.demo=false;K.setNotes(KT_SONGS[r%KT_SONGS.length].n.map(q=>({s:q[0],e:q[1],p:q[2],a:.8,h:q[3],f:0,hx:false})));K.set3d(1);K.setTheme(th);document.body.classList.remove('home-on');for(let i=0;i<25;i++){K.stepAt(5+r+i/15,1/30);if(i%5==0)await new Promise(q=>setTimeout(q,10))}K.ui.showHome();await new Promise(q=>setTimeout(q,60))}},r);if(r%2==1||r==0)await m('runde '+(r+1))}
+console.log(errs);await b.close()})();

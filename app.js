@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.26';
+var VERSION = '6.6.27';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -192,7 +192,7 @@ var S = {
   set: { sens: 50, fall: 2.2, hands: true, handStyle: 'ref', fing: false, names: true, fx: true, ghost: false, video: false, width: 'auto', sync: 0, cam: true, split: true, bloom: true, part: true, veil: true, refl: true, bgm: true, rm: 'auto', micfb: true, nameStyle: 'de', speed0: 1 }
 };
 var SKEY = 'kt:settings:v3';
-try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
+try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss && typeof ss === 'object' && !Array.isArray(ss)) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
 S.set.fing = false;
 var NTV = { mhL: 5.5, mh: 3.4, gap: 6, fw: 0.9, fm: 0.82, mh2: 2.4, mhL2: 3.0, ww2: 1.0 };   /* Paket B 17.12. (nt2, an; Niveau-Tafel: Noten gedrängt und überlappend): kurze Töne kürzer (Referenz Thema 3 und 5 etwa 1,5 bis 3 Notenbreiten), weiße Noten 1,0 Tastenbreiten (0,92 war dem Blindprüfer zu dünn), damit Nachbarn eine Lücke behalten */   /* 15.12. Noten wie im Vorbild (nt15): Mindesthöhe in Notenbreiten, Abstand zur nächsten Note derselben Taste (pt), Buchstabe höchstens/mindestens so breit */
 var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, nkm: 2, nkx: 18, nkm2: 0.5, nkx2: 22, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
@@ -688,8 +688,11 @@ function buildFromRaw() {
 function fixHands() {
   var N = S.notes, nn = N.length, changed = [];
   function span(l) { var lo = 1e9, hi = -1; l.forEach(function (m) { if (m.p < lo) lo = m.p; if (m.p > hi) hi = m.p; }); return l.length ? hi - lo : 0; }
-  function held(h, n) { var r = []; for (var j = 0; j < nn; j++) { var m = N[j]; if (m.s > n.e - 0.04) break; if (m !== n && m.h === h && m.e > n.s + 0.04) r.push(m); } return r; }
-  function lastOf(h, n, ex) { for (var j = N.indexOf(n) - 1; j >= 0; j--) { var m = N[j]; if (m.h === h && m.s < n.s - 0.02 && m !== ex) return m; if (n.s - m.s > 1.2) break; } return null; }
+  /* 22.12.: held suchte für jeden Ton ab dem Liedanfang (12.000 Töne: 4,6 s Stillstand beim Öffnen). pe[j] = spätestes Ende aller Töne bis j,
+     davor klingt nichts mehr nach, also dort anfangen. Gleiches Ergebnis, gleiche Reihenfolge. */
+  var pe = new Float64Array(nn), at = new Map(); for (var pj = 0; pj < nn; pj++) { pe[pj] = Math.max(pj ? pe[pj - 1] : 0, N[pj].e || 0); at.set(N[pj], pj); }
+  function held(h, n) { var r = [], x = n.s + 0.04, lo = 0, hi = nn; while (lo < hi) { var c = (lo + hi) >> 1; if (pe[c] > x) hi = c; else lo = c + 1; } for (var j = lo; j < nn; j++) { var m = N[j]; if (m.s > n.e - 0.04) break; if (m !== n && m.h === h && m.e > x) r.push(m); } return r; }
+  function lastOf(h, n, ex) { for (var j = at.get(n) - 1; j >= 0; j--) { var m = N[j]; if (m.h === h && m.s < n.s - 0.02 && m !== ex) return m; if (n.s - m.s > 1.2) break; } return null; }
   for (var pass = 0; pass < 3; pass++) {
     var moved = 0;
     for (var i = 0; i < nn; i++) {
@@ -1140,7 +1143,7 @@ tl.onpointerup = tl.onpointercancel = function () { drag = false; if (!v.paused)
 var HZB = [0.75, 40, 0.17, 0.35];   /* Platz unter den Tasten für die Handgelenke: Anteil der Tastenhöhe, mindestens, höchstens, Beginn des Ausblendens */
 var NEON = true;   /* Neon-Aussehen (Standard) oder klassisch */
 var AUR = { c: null, t: -9, fx: null };
-var vis = { s: 14, w: 20 }, followC = 34, autoLo = 14, autoHi = 34;
+var vis = { s: 14, w: 20 }, followC = 34;
 var hands = { L: { cx: null, dy: 0, tips: [] }, R: { cx: null, dy: 0, tips: [] } };
 ['L', 'R'].forEach(function (k) { for (var i = 0; i < 5; i++) hands[k].tips.push({ x: null, y: null, on: false, note: null }); });
 var pa = [], glowA = [], padHand = [], flashT = [], parts = [], prevT = 0, lastTs = 0, nowS = 0;
@@ -1946,9 +1949,6 @@ function heroSnap(G3, keyTop, keyBot, t) {
 }
 
 /* ============ Hände (schlicht: Handballen + Finger als Linien zum Ton) ============ */
-var KN = [-1.7, -0.95, -0.2, 0.55, 1.25];   /* Knöchel-Positionen in Tastenbreiten (rechte Hand) */
-var KY = [0.9, 0.0, -0.1, 0.1, 0.55];
-var FL = [2.3, 3.0, 3.3, 3.0, 2.3];
 /* ============ Hände: aus dem Referenzbild ausgeschnitten, als Skelett bewegt ============
    Handrücken + 5 Finger (Daumen bis kleiner Finger). Jeder Finger dreht sich um seinen Knöchel
    und wird beim Krümmen nur kürzer (Draufsicht), nie länger als echt. */
@@ -2027,17 +2027,23 @@ function keyXat(g, y) { return g.xb != null && y > HKL * 0.38 - 0.05 ? g.xb : g.
 /* Punkt der Handfläche (rechte-Hand-Koordinaten) in die Welt: Lage X, Y, Drehung a, Seite sd (1 rechts, -1 links) */
 function h2w(px, py, X, Y, a, sd) { var c = Math.cos(a + HAND.a0), s = Math.sin(a + HAND.a0); return [X + sd * (px * c - py * s), Y + px * s + py * c]; }
 /* Finger i zielt auf Taste bei x, y aus [ya, yb]: beste Richtung, Länge und der Rest, der fehlt (in Tasten) */
-function fingerTo(i, tx, ya, yb, X, Y, a, sd, yPref, txb) {
-  var c = Math.cos(a + HAND.a0), s = Math.sin(a + HAND.a0), m = HAND.mcp[i], best = null, w0 = HKL * 0.38 - 0.05;
-  var ys = [ya, (ya + yb) / 2, yb]; if (yPref != null) ys.push(clamp(yPref, ya, yb));
-  for (var k = 0; k < ys.length; k++) {
-    var dx = ((txb != null && ys[k] > w0 ? txb : tx) - X) * sd, dy = ys[k] - Y, px = dx * c + dy * s, py = -dx * s + dy * c;
-    var vx = px - m[0], vy = py - m[1], th = clamp(Math.atan2(vx, vy), HAND.thA[i], HAND.thB[i]);
-    var ln = clamp(Math.hypot(vx, vy), HAND.cA[i] * HAND.L[i], HAND.cB[i] * HAND.L[i]);
-    var ex = m[0] + Math.sin(th) * ln - px, ey = m[1] + Math.cos(th) * ln - py, r = Math.hypot(ex, ey);
-    if (!best || r < best.r - 1e-6) best = { r: r, th: th, ln: ln, y: ys[k] };
+/* 22.12.: läuft in der Lagesuche bis zu 2.500 Mal je Ziel. Ohne Zwischenfelder und Objekte je Kandidat (vorher 238 KB Speichermüll je Bild), gleiche Rechnung.
+   Das Ergebnis steht in FT und gilt bis zum nächsten Aufruf, fingerTo gibt wie bisher ein eigenes Objekt zurück. */
+var FT = { r: 0, th: 0, ln: 0, y: 0 };
+function fingerCalc(i, tx, ya, yb, X, Y, c, s, sd, yPref, txb) {
+  var m = HAND.mcp[i], w0 = HKL * 0.38 - 0.05, tA = HAND.thA[i], tB = HAND.thB[i], lA = HAND.cA[i] * HAND.L[i], lB = HAND.cB[i] * HAND.L[i], n = yPref != null ? 4 : 3, has = false;
+  for (var k = 0; k < n; k++) {
+    var y = k === 0 ? ya : k === 1 ? (ya + yb) / 2 : k === 2 ? yb : clamp(yPref, ya, yb);
+    var dx = ((txb != null && y > w0 ? txb : tx) - X) * sd, dy = y - Y, px = dx * c + dy * s, py = -dx * s + dy * c;
+    var vx = px - m[0], vy = py - m[1], th = clamp(Math.atan2(vx, vy), tA, tB);
+    var ln = clamp(Math.sqrt(vx * vx + vy * vy), lA, lB);
+    var ex = m[0] + Math.sin(th) * ln - px, ey = m[1] + Math.cos(th) * ln - py, r = Math.sqrt(ex * ex + ey * ey);
+    if (!has || r < FT.r - 1e-6) { has = true; FT.r = r; FT.th = th; FT.ln = ln; FT.y = y; }
   }
-  return best;
+}
+function fingerTo(i, tx, ya, yb, X, Y, a, sd, yPref, txb) {
+  fingerCalc(i, tx, ya, yb, X, Y, Math.cos(a + HAND.a0), Math.sin(a + HAND.a0), sd, yPref, txb);
+  return { r: FT.r, th: FT.th, ln: FT.ln, y: FT.y };
 }
 /* Handlage für eine Gruppe von Zielen: die Hand rutscht ein Stück, schiebt sich vor oder zurück und dreht im Handgelenk,
    bis alle Finger ihre Tasten erreichen. Kleine Vorliebe für die geplante Lage und die Ruhehaltung. */
@@ -2047,14 +2053,27 @@ var HGY = [-0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],   /* um die Ruhela
 var SHD = null;   /* Höhenschatten (Richtung, Weite in Tastenbreiten) aus: getestet, wirkte wie ein Doppelbild */
 var KDEV = 6, NOX = 0.9;   /* NOX: Mindestabstand benachbarter Finger (Anteil der Fingerbreite) */
 function fdev(i, f) { var dth = f.th - HAND.th0[i], pref = HAND.c0[i] + (1 - HAND.c0[i]) * Math.min(1, Math.abs(dth) / 0.35), dl = f.ln / HAND.L[i] - pref; return KDEV * (dth * dth * (i === 0 ? 0.35 : i === 4 && dth > 0 ? 0.45 : 1) + 0.6 * dl * dl); }   /* kleiner Finger spreizt sich leicht ab, wie beim Daumen */
+/* Kosten einer Handstellung. Alle Anteile sind positiv: sobald sie den besten Stand erreichen, kann die Stellung nicht mehr gewinnen (Abbruch, Ergebnis Infinity).
+   PMX: größter Rest eines Pflichttons der zuletzt fertig gerechneten Stellung */
+var PMX = 0;
+function poseCost(tg, X, Y, a, c, s, sd, base, lim) {
+  var cost = base, mx = 0;
+  for (var j = 0; j < tg.length; j++) {
+    if (cost >= lim) return Infinity;
+    var g = tg[j]; fingerCalc(g.i, g.x, g.ya, g.yb, X, Y, c, s, sd, null, g.xb);
+    var r = FT.r; cost += g.w * (40 * r * r + (r > 0.2 ? 120 * (r - 0.2) * (r - 0.2) : 0) + fdev(g.i, FT)); if (g.w >= 1 && r > mx) mx = r;
+  }
+  PMX = mx; return cost;
+}
 function poseFor(tg, Xp, sd, dxr, full, aPrev) {
-  var best = null, steps = full ? 9 : 5;
+  var best = null, steps = full ? 9 : 5, bc = Infinity, Y0 = Y0s(sd), CA = [], SA0 = [], ia;
+  for (ia = 0; ia < HGA.length; ia++) { CA[ia] = Math.cos(HGA[ia] + HAND.a0); SA0[ia] = Math.sin(HGA[ia] + HAND.a0); }
   for (var ix = 0; ix < steps; ix++) {
     var X = Xp + (steps > 1 ? (ix / (steps - 1) - 0.5) * 2 * dxr : 0);
-    for (var iy = 0; iy < HGY.length; iy++) for (var ia = 0; ia < HGA.length; ia++) {
-      var Y0 = Y0s(sd), Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
-      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0) + fdev(g.i, f)); if (g.w >= 1 && f.r > mx) mx = f.r; }
-      if (!best || cost < best.cost) best = { X: X, Y: Y, a: a, cost: cost, mx: mx };
+    for (var iy = 0; iy < HGY.length; iy++) for (ia = 0; ia < HGA.length; ia++) {
+      var Y = Y0 + HGY[iy] * HAND.s, a = HGA[ia], base = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y0) * (Y - Y0) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0);
+      var cost = poseCost(tg, X, Y, a, CA[ia], SA0[ia], sd, base, bc);
+      if (!best || cost < bc) { bc = cost; best = { X: X, Y: Y, a: a, cost: cost, mx: PMX }; }
     }
   }
   /* Feinsuche um die beste grobe Stellung: das Raster ist grob (0,3 Handgrößen, 0,06 rad); weite Griffe auf schwarzen Tasten
@@ -2062,9 +2081,9 @@ function poseFor(tg, Xp, sd, dxr, full, aPrev) {
   if (full && best && best.mx > 0.05) {
     var Y00 = Y0s(sd);
     var ev2 = function (X, Y, a) {
-      var cost = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y00) * (Y - Y00) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0), mx = 0;
-      for (var j = 0; j < tg.length; j++) { var g = tg[j], f = fingerTo(g.i, g.x, g.ya, g.yb, X, Y, a, sd, null, g.xb); cost += g.w * (40 * f.r * f.r + (f.r > 0.2 ? 120 * (f.r - 0.2) * (f.r - 0.2) : 0) + fdev(g.i, f)); if (g.w >= 1 && f.r > mx) mx = f.r; }
-      return { X: X, Y: Y, a: a, cost: cost, mx: mx };
+      var base = 0.6 * (X - Xp) * (X - Xp) + 0.5 * (Y - Y00) * (Y - Y00) + KROT * a * a + (aPrev != null ? KA * (a - aPrev) * (a - aPrev) : 0);
+      var cost = poseCost(tg, X, Y, a, Math.cos(a + HAND.a0), Math.sin(a + HAND.a0), sd, base, best.cost);
+      return { X: X, Y: Y, a: a, cost: cost, mx: PMX };
     };
     var SX = [0.16, 0.08, 0.04], SY = [0.15, 0.07, 0.035], SA = [0.06, 0.03, 0.015];
     for (var rd = 0; rd < 3; rd++) {
@@ -2251,11 +2270,11 @@ function splitHands() {
 }
 function restTip(i) { var m = HAND.mcp[i], l = HAND.c0[i] * HAND.L[i]; return [m[0] + Math.sin(HAND.th0[i]) * l, m[1] + Math.cos(HAND.th0[i]) * l]; }
 /* Erreicht die Hand bei Lage X alle Töne dieses Anschlags? (irgendeine Tiefe und Drehung genügt) */
-var PGY = [-0.5, 0, 0.5, 1, 1.4, 1.8, 2.1], PGA = [-0.2, 0, 0.2];   /* um die Ruhelage, mal Handgröße */
+var PGY = [0.5, 0, 1, -0.5, 1.4, 1.8, 2.1], PGA = [0, -0.2, 0.2];   /* 22.12.: wahrscheinlichste Lage zuerst, es genügt eine */   /* um die Ruhelage, mal Handgröße */
 function evOK(e, X, sd, tol) {
   for (var iy = 0; iy < PGY.length; iy++) for (var ia = 0; ia < PGA.length; ia++) {
     var ok = true;
-    for (var j = 0; j < e.n.length && ok; j++) { var n = e.n[j], yr = keyYR(n.p, n.hf - 1); if (fingerTo(n.hf - 1, keyU(n.p), yr[0], yr[1], X, Y0s(sd) + PGY[iy] * HAND.s, PGA[ia], sd, null, keyXb(n.p)).r > tol) ok = false; }
+    for (var j = 0; j < e.n.length && ok; j++) { var n = e.n[j], yr = keyYR(n.p, n.hf - 1); fingerCalc(n.hf - 1, keyU(n.p), yr[0], yr[1], X, Y0s(sd) + PGY[iy] * HAND.s, Math.cos(PGA[ia] + HAND.a0), Math.sin(PGA[ia] + HAND.a0), sd, null, keyXb(n.p)); if (FT.r > tol) ok = false; }
     if (ok) return true;
   }
   return false;
@@ -2699,6 +2718,7 @@ function drawSpriteHand(h, hk, sd, col, kw, alpha) {
   if (!h.fg || !RSTG.kh || !RSTG.X) return false;
   if ((S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') && KTRefH.parts && drawPartHand(h, hk, sd, col, kw, alpha)) return true;
   if (S.set.hpart === 'D' && KTRefH.whole && drawWholeHand(h, hk, sd, col, kw, alpha)) return true;
+  if (S.set.hpart === 'D' && KTRefH.whole && KTRefH.whole.Q && !KTRefH.whole.Q.ok && !KTRefH.whole.Q.fail) { ST3.hw = ST3.hw || performance.now(); if (performance.now() - ST3.hw < 1500) { setTimeout(dirty, 200); return true; } }   /* 22.12.: Blatt lädt noch, höchstens 1,5 s keine Hand statt einer anderen, danach die Ersatzhand */
   var mask = 0, sx = 0;
   for (var i = 0; i < 5; i++) { var f = h.fg[i], m = HAND.mcp[i]; if (f.pr > 0.45) mask |= 1 << i; if (i >= 1 && i <= 3) sx += (m[0] + Math.sin(f.th) * f.ln) / 3; }
   if (h.spM !== mask) { h.spP = h.spM == null ? mask : h.spM; h.spM = mask; h.spT = nowS; }
@@ -3021,7 +3041,7 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
       if (RSTW.lift) { if (!(fg.up >= 0)) { fg.up = 0; fg.upv = 0; } spring(fg, 'up', g && !g.on && g.n && g.n.s != null ? clamp(1 - (g.n.s - t - 0.06) / 0.22, 0, 1) : 0, 30, dt); } else fg.up = 0;   /* 17.12. Paket H: Anflug, der Finger hebt sich in den 0,28 s vor seinem Ton, nur mit lift (Hand H) und weich (Prüfer: sonst Sprung beim Tonbeginn) */
       tips.push(tp);
       if (window.__hd && g) { var rX = fingerTo(i, g.x, g.ya, g.yb, ps.P + offT, Yd, h.a, sd, null, g.xb).r, rY = fingerTo(i, g.x, g.ya, g.yb, h.X, so.Y, h.a, sd, null, g.xb).r, rA = fingerTo(i, g.x, g.ya, g.yb, h.X, Yd, so.a, sd, null, g.xb).r, rS = fingerTo(i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb).r; }
-      dbg.push([+fg.th.toFixed(3), +(fg.ln / HAND.L[i]).toFixed(3), g ? g.n.p : 0, g && g.on ? 1 : 0, HXU(tp[0], hk), keyBot - tp[1] * kw, g ? HXU(keyXat(g, tp[1]), hk) : 0, +r.toFixed(2), g && g.on && r >= 0.45 ? 1 : 0, +fg.th.toFixed(3), HAND.thB[i], g && window.__hd ? [+rX.toFixed(2), +rY.toFixed(2), +rA.toFixed(2), +rS.toFixed(2), +(Xp - ps.P).toFixed(2)] : 0]);
+      if (window.__hd) dbg.push([+fg.th.toFixed(3), +(fg.ln / HAND.L[i]).toFixed(3), g ? g.n.p : 0, g && g.on ? 1 : 0, HXU(tp[0], hk), keyBot - tp[1] * kw, g ? HXU(keyXat(g, tp[1]), hk) : 0, +r.toFixed(2), g && g.on && r >= 0.45 ? 1 : 0, +fg.th.toFixed(3), HAND.thB[i], g && window.__hd ? [+rX.toFixed(2), +rY.toFixed(2), +rA.toFixed(2), +rS.toFixed(2), +(Xp - ps.P).toFixed(2)] : 0]);
     }
     /* Finger können nicht übereinander liegen: Zeige- bis kleiner Finger halten zum Nachbarn Abstand, der freie Finger weicht aus */
     for (var it2 = 0; it2 < 2; it2++) for (var j = 1; j < 4; j++) {
@@ -3141,33 +3161,42 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
   });
 }
 
-
 /* ============ Hauptschleife ============ */
 /* ============ Neue Bühne (Phase 2): Grafikchip-Ebene unter der 2D-Zeichenfläche ============ */
 var ST3 = { relax: { thumb: 0, d: [0, 0, 0, 0, 0], k: [0.97, 0.9, 0.9, 0.9, 0.92], pr: [0, 0, 0, 0, 0] }, hm: { L: [1, 0, 0, 1, 0, 0], R: [1, 0, 0, 1, 0, 0] }, cv: null, ok: false, fail: false, on: false, lvl: 3, held: {}, slow: 0, P: { act: Array.from({ length: 16 }, function () { return [0, 0, 0, [0, 0, 0], 0, 0]; }), actN: 0,
   white: [[247, 243, 255], [236, 230, 250], [207, 195, 240], [182, 166, 234]], black: [[58, 48, 96], [21, 15, 46], [10, 7, 24]] } };
+/* Programm der Bühne holen. Beim Vorladen auf der Startseite (still) bleibt ein Netzaussetzer ohne Folgen; braucht ein Stück die Bühne, gibt es drei Versuche. */
+function st3Load() {
+  if (ST3.loading || performance.now() < (ST3.again || 0)) return;
+  ST3.loading = true;
+  var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
+  sc.onload = function () { if (window.KTStage3D) dirty(); else sc.onerror(); };
+  sc.onerror = function () {
+    ST3.loading = false; sc.remove(); if (!ST3.want) return;
+    ST3.tries = (ST3.tries || 0) + 1;
+    if (ST3.tries < 3) { ST3.again = performance.now() + 2000 * ST3.tries; setTimeout(dirty, 2000 * ST3.tries + 50); return; }
+    ST3.fail = true; toast('Die Effekt-Bühne konnte nicht geladen werden, die einfache Ansicht übernimmt');
+  };
+  document.head.appendChild(sc);
+}
+/* Meldung nach Grafikverlust: erst nach 3 sichtbaren Sekunden ohne Rückkehr */
+function st3GoneMsg() { clearTimeout(ST3.goneT); ST3.goneT = setTimeout(function () { if (!ST3.gone) return; if (document.hidden) return st3GoneMsg(); toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); }, 3000); }
 function st3Ready() {
   if (ST3.fail) return false;
-  if (!window.KTStage3D) {
-    /* erst laden, wenn jemand die neue Bühne einschaltet: der Start bleibt so schnell wie bisher */
-    if (!ST3.loading) {
-      ST3.loading = true;
-      var sc = document.createElement('script'); sc.src = 'ktstage3d.js';
-      sc.onload = function () { dirty(); };
-      sc.onerror = function () { ST3.fail = true; toast('Die Effekt-Bühne konnte nicht geladen werden, die einfache Ansicht übernimmt'); };
-      document.head.appendChild(sc);
-    }
-    return false;
-  }
+  if (!window.KTStage3D) { ST3.want = true; st3Load(); return false; }
   if (!ST3.cv) {
     ST3.cv = document.createElement('canvas'); ST3.cv.id = 'stage3d';
     ST3.cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     cv.parentNode.insertBefore(ST3.cv, cv);
-    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = true; ST3.cv.style.display = 'none'; toast('Grafik kurz gestört, die einfache Ansicht übernimmt'); dirty(); });
+    ST3.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ST3.fail = ST3.gone = true; ST3.cv.style.display = 'none'; var T = performance.now(); ST3.lost = (ST3.lost || []).filter(function (x) { return T - x < 60000; }).concat(T); st3GoneMsg(); dirty(); });
+    /* 22.12.: Android nimmt der App im Hintergrund den Grafikspeicher weg. Vorher blieb danach bis zum Neustart die flache Bühne. Der Browser meldet die Rückgabe,
+       three.js lädt Bilder und Programme selbst neu, die Bühne macht einfach weiter. Meldung nur, wenn nach 3 s nichts zurückkam.
+       Drei Verluste in einer Minute heißt: das Handy schafft die Bühne gerade nicht, dann bleibt die einfache Ansicht. */
+    ST3.cv.addEventListener('webglcontextrestored', function () { if (ST3.lost && ST3.lost.length > 2) return; ST3.gone = false; clearTimeout(ST3.goneT); ST3.fail = false; dirty(); setTimeout(dirty, 120); });
     ST3.ok = KTStage3D.init(ST3.cv);
     if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
   }
-  if (KTStage3D.lost()) { ST3.fail = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
+  if (KTStage3D.lost()) { ST3.fail = ST3.gone = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
   ST3.cv.style.display = 'block';
   return true;
 }
@@ -3616,7 +3645,7 @@ $('sThemeSong').onchange = function () {
   try { if (this.value) localStorage.setItem('kt:theme:' + S.songId, this.value); else localStorage.removeItem('kt:theme:' + S.songId); } catch (e) {}
   applyTheme(false);
 };
-$('t3d').onclick = function () { S.set.stage3d = !S.set.stage3d; this.classList.toggle('on', S.set.stage3d); saveSettings(); if (S.set.stage3d) ST3.fail = false; dirty(); };
+$('t3d').onclick = function () { S.set.stage3d = !S.set.stage3d; this.classList.toggle('on', S.set.stage3d); saveSettings(); if (S.set.stage3d) { ST3.fail = !!ST3.gone; ST3.tries = 0; ST3.again = 0; } dirty(); };
 $('t3dh').onclick = function () { S.set.hand3d = S.set.hand3d === false; this.classList.toggle('on', S.set.hand3d !== false); saveSettings(); dirty(); };
 $('tcb').onclick = function () { S.set.cb = !S.set.cb; this.classList.toggle('on', S.set.cb); saveSettings(); dirty(); };
 $('sFxq').onchange = function () { S.set.fxq = +this.value || 0; if (!S.set.fxq) ST3.lvl = 3; saveSettings(); dirty(); };
@@ -3662,7 +3691,7 @@ $('upd').onclick = function () {
 /* ============ Üben: Abschnitte, Lernweg, Warten mit Musik, Mitspielen mit Punkten, Metronom ============ */
 var P = { active: false, mode: 'wait', sec: -1, hand: 'B', ev: [], k0: 0, k1: 0, bad: {}, hit: {}, offs: [], flowTo: null, flowK: -1, nextK: 0, open: [], byMic: false, endT: 0, auto: null };
 var PS = { mode: 'wait', flow: true, auto: true, count: true, metro: false, music: false };
-try { var _ps = JSON.parse(localStorage.getItem('kt:pset') || 'null'); if (_ps) for (var _k in _ps) PS[_k] = _ps[_k]; } catch (e) {}
+try { var _ps = JSON.parse(localStorage.getItem('kt:pset') || 'null'); if (_ps && typeof _ps === 'object' && !Array.isArray(_ps)) for (var _k in _ps) PS[_k] = _ps[_k]; } catch (e) {}
 function savePS() { try { localStorage.setItem('kt:pset', JSON.stringify(PS)); } catch (e) {} }
 var SEC = [];
 /* Abschnitte: an natürlichen Pausen trennen, etwa 8 bis 16 Sekunden lang */
@@ -3691,7 +3720,7 @@ function buildSections() {
 }
 /* Fortschritt je Stück: Sterne je Abschnitt und Hand */
 function progKey() { return 'kt:prog:' + (S.songId || S.key || 'x'); }
-function getProg() { try { var p = JSON.parse(localStorage.getItem(progKey()) || 'null'); if (p && p.n === SEC.length) return p; } catch (e) {} return { n: SEC.length, st: {} }; }
+function getProg() { try { var p = JSON.parse(localStorage.getItem(progKey()) || 'null'); if (p && p.n === SEC.length && p.st && typeof p.st === 'object') return p; } catch (e) {} return { n: SEC.length, st: {} }; }
 var PROGV = 0;
 function setStars(sec, hand, stars) {
   PROGV++;
@@ -4128,7 +4157,11 @@ Array.prototype.forEach.call(document.querySelectorAll('#pmodes button'), functi
 /* ---- Übungszeit und Serie ---- */
 var PT = { acc: 0, last: 0 };
 function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-function getDays() { try { return JSON.parse(localStorage.getItem('kt:days') || '{}'); } catch (e) { return {}; } }
+/* 22.12.: gespeicherte Werte mit falscher Form (null, Zahl, Liste mit Lücken) ließen die App beim Start für immer im Fehlerbild hängen. Lesen prüft jetzt die Form,
+   unbrauchbare Einträge werden übergangen, nichts wird gelöscht. */
+function readObj(k) { try { var o = JSON.parse(localStorage.getItem(k) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } }
+function readArr(k) { try { var a = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function getDays() { return readObj('kt:days') || {}; }
 function practiceClock(dt) {
   var active = !S.demo && (!v.paused || (M.on && P.active));
   if (!active) return;
@@ -4175,7 +4208,7 @@ function libDB() {
     r.onerror = function () { rej(r.error); };
   });
 }
-function libList() { try { return JSON.parse(localStorage.getItem('kt:lib') || '[]'); } catch (e) { return []; } }
+function libList() { return readArr('kt:lib').filter(function (x) { return x && typeof x === 'object' && typeof x.id === 'string' && x.id; }); }
 function libSave(L) {
   /* höchstens 30 Stücke; was hinten herausfällt, wird ganz entfernt (vorher blieben Videos unsichtbar im Speicher liegen) */
   if (L.length > 30) { var fv = favList(); L.slice(30).forEach(function (x) { if (fv.indexOf(x.id) < 0) libPurge(x.id); }); }
@@ -4231,7 +4264,6 @@ function libRemove(id) {
   libPurge(id);   /* 12.12.: Noten, Fortschritt, Bilder und Video mit entfernen (vorher blieben Noten und Bilder liegen) */
   renderLib();
 }
-var REM = true;
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 function hexRgb(h) { h = String(h || '#A478FF').replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(','); }
 function songGlow(id) { var T = KTT.THEMES[themeKeyFor(id)] || {}; return hexRgb(T.ui || '#A478FF'); }
@@ -4372,7 +4404,6 @@ function renderLib() {
    Große Startkarte öffnet Für Elise ohne eigenes Video (gemeinfrei, Ton selbst erzeugt, Tonliste aus songs.js).
    Beim ersten Mal drei kurze Hinweise (Play, Tempo, Hände) und am Ende eine Karte, die zum eigenen Video führt. Jeder Hinweis nur einmal. */
 var BSP_FILE = 'Beispiel - Für Elise (Beethoven).m4a', BSP = { busy: false, step: 0, last: null, poll: 0 };
-var BSP_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bspsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0C4"/><stop offset=".55" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9F45"/></linearGradient></defs><path fill="url(#bspsg)" stroke="#FFF6DA" stroke-width=".6" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
 var BSP_STAR_O = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="rgba(255,210,122,.10)" stroke="#FFD27A" stroke-width="1.2" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>';
 function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; } catch (e) { return true; } }
 function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
@@ -4771,7 +4802,7 @@ requestAnimationFrame(tick);
 
 /* ============ Aussehen, Favoriten, Vollbild, Vorschaubild oben ============ */
 function applyLook() { NEON = S.set.look !== 'classic'; document.body.classList.toggle('neon', NEON); dirty(); }
-function favList() { try { return JSON.parse(localStorage.getItem('kt:fav') || '[]'); } catch (e) { return []; } }
+function favList() { return readArr('kt:fav').filter(function (x) { return typeof x === 'string'; }); }
 function isFav(id) { return favList().indexOf(id) >= 0; }
 function updTop() {
   var fb = $('favbtn'), th = $('fthumb'), has = !S.demo && !!S.songId;
@@ -4840,7 +4871,7 @@ function onbFxOn(i) {
   ONBFX.forEach(function (f, k) { if (f) { if (k === i && !$('onb').hidden) f.start(); else f.stop(); } });
 }
 function onbGo(i, instant) {
-  ONB.i = clamp(i, 0, ONB.n - 1);
+  ONB.i = clamp(i, 0, ONB.n - 1); ONB.go = performance.now() + 900;
   var tr = $('onbtrack'); tr.scrollTo({ left: ONB.i * tr.clientWidth, behavior: instant || document.body.classList.contains('rm') ? 'auto' : 'smooth' });
   onbUI();
 }
@@ -4856,7 +4887,13 @@ function onbUI() {
 }
 (function () {
   var tr = $('onbtrack'), tm = 0;
-  tr.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i !== ONB.i) { ONB.i = i; onbUI(); } }, 80); }, { passive: true });
+  tr.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(sync, 80); }, { passive: true });
+  /* 22.12.: stockt das weiche Blättern nach „Weiter“ kurz, galt vorher wieder die alte Seite, und Zurück schloss dann die ganze Einführung. Wischen mit dem Finger zählt sofort. */
+  tr.addEventListener('pointerdown', function () { ONB.go = 0; }, { passive: true });
+  function sync() {
+    var w = (ONB.go || 0) - performance.now(); if (w > 0) { tm = setTimeout(sync, w); return; }
+    var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i !== ONB.i) { ONB.i = i; onbUI(); }
+  }
 })();
 $('onbnext').onclick = function () { onbGo(ONB.i + 1); };
 if ($('onbprev')) $('onbprev').onclick = function () { if (ONB.i > 0) onbGo(ONB.i - 1); };
@@ -5217,7 +5254,9 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
 /* 14.12. Referenz-Bühne (große Klaviatur in Perspektive): Schalter Standard aus, an nur nach Marvins Okay */
 /* Paket U 17.12. (Handy-Messung Planer: Ladebild 20 Bilder pro Sekunde, ein 581-ms-Bild, davon 278 ms Fingergewichte aus ktrefh.js): die Handbilder und ihre Vorarbeit
    erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
-function refHStart() { if (S.set.hspr === true && window.KTRefH) { KTRefH.start(); if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); } }
+function refHStart() { if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
+  /* 22.12.: das Programm der Bühne (950 KB) schon auf der Startseite im Leerlauf laden, nicht erst beim Antippen eines Stücks */
+  if (S.set.stage3d && !window.KTStage3D) st3Load(); }
 (function refHLater() { if (document.getElementById('splash')) { setTimeout(refHLater, 250); return; } if (window.requestIdleCallback) requestIdleCallback(refHStart, { timeout: 2500 }); else setTimeout(refHStart, 600); })();
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 /* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, seit 6.6.18 Standard an (Rückfall: Schalter in den Einstellungen). An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
@@ -5363,10 +5402,10 @@ netCheck();
     prevVer = localStorage.getItem('kt:ver'); localStorage.setItem('kt:ver', VERSION);
     hasData = libList().length > 0 || !!localStorage.getItem(SKEY) || !!localStorage.getItem('kt:days');
     onbSeen = !!localStorage.getItem('kt:onb') || hasData; if (onbSeen) localStorage.setItem('kt:onb', '1');
-    lv = JSON.parse(localStorage.getItem('kt:lastView') || 'null');
+    lv = readObj('kt:lastView');
     /* 12.12.: Import wurde unterbrochen (Seite abgestürzt oder App beendet): nicht automatisch wieder öffnen, sonst droht eine Absturzschleife */
     if (/[?&]neustart=1/.test(location.search)) lv = null;   /* nach Absturz der Seite nichts automatisch wieder öffnen */
-    var imp = JSON.parse(localStorage.getItem('kt:importing') || 'null');
+    var imp = readObj('kt:importing');
     if (imp && imp.id) {
       localStorage.removeItem('kt:importing');
       var hasN = false; try { var dd = JSON.parse(localStorage.getItem('kt:song:v7:' + imp.id) || 'null'); hasN = !!(dd && dd.n && dd.n.length); } catch (e2) {}

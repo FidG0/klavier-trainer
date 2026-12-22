@@ -13,7 +13,7 @@ with sync_playwright() as p:
     ok('Splash weg', pg.evaluate("!document.getElementById('splash')"))
     pg.set_input_files('#file2', V); pg.wait_for_timeout(800)
     ok('Vorschau offen', pg.evaluate("!document.getElementById('isheet').hidden"))
-    pg.fill('#iname', 'Testlied Eins'); pg.click('#igo'); pg.wait_for_timeout(1500)
+    pg.fill('#iname', 'Testlied Eins'); pg.click('#igo'); pg.wait_for_timeout(350)
     ok('Analyse läuft mit Schritten', pg.evaluate("document.getElementById('busy').style.display==='flex' && document.querySelectorAll('#bksteps li').length>0"), pg.evaluate("document.getElementById('bksteps').innerText.replace(/\\n/g,' | ')"))
     pg.wait_for_timeout(1000)
     bx = pg.evaluate("(function(){var r=document.getElementById('busycancel').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]})()")

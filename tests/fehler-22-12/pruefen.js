@@ -96,7 +96,7 @@ async function dazwischen(b) {
     while (!window.KTNotes || !window.KTAudio) await warte(20);
     KTNotes.extract = () => Array.from({ length: 40 }, (_, i) => ({ s: i * 0.5, e: i * 0.5 + 0.4, p: 40 + i % 5, a: 0.9 })); KTAudio.read = async () => ({ pcm: new Float32Array(441000), dur: 20 });
     const fremd = () => __kt.openFile(new File([new Uint8Array(1000)], 'Fremd.mp3', { type: 'audio/mpeg' }), true), lied = () => Object.keys(localStorage).filter((k) => /^kt:song:/.test(k)).map((k) => k.split(':')[3] + '=' + JSON.parse(localStorage[k]).n.length).join(' ');
-    document.getElementById('bsp').click(); await warte(500); fremd(); await warte(8000); const eins = __kt.S.file.name + ' ' + __kt.S.notes.length + ' | ' + lied();
+    document.getElementById('bsp').click(); await warte(500); fremd(); for (let i = 0; i < 125 && !(__kt.S.notes.length && document.getElementById('busy').style.display !== 'flex'); i++) await warte(200); await warte(3500); const eins = __kt.S.file.name + ' ' + __kt.S.notes.length + ' | ' + lied();
     return eins;
   });
   melde(/^Fremd\.mp3 40 \| Fremd\.mp3=40$/.test(r), 'Import während das Beispiel lädt: jedes Stück behält seine Töne', r); await c.close();
