@@ -4814,9 +4814,9 @@ function renderProgX() {
   Array.prototype.forEach.call(document.querySelectorAll('#pgbody .wgoal button'), function (b) { b.onclick = function () { try { localStorage.setItem('kt:goal', this.dataset.g); } catch (e) {} renderProg(); $('streak').innerHTML = weekHTML(); }; });
 }
 /* ---------- Sammlung und Erfolge (ktsammlung.js) ----------
-   sm22: Standard aus, bis Marvin die Bilder gesehen hat. Für einen Aufruf ?sammlung=1 (an) oder 0 (aus). */
+   sm22: Standard an seit 6.6.39 (Marvins Karte 22.12. 19:09 Berlin). Rückweg S.set.sm22 = false. Für einen Aufruf ?sammlung=1 (an) oder 0 (aus). */
 var SM_Q = (/[?&]sammlung=([01])/.exec(location.search) || [])[1];
-function smOn() { return SM_Q ? SM_Q === '1' : S.set.sm22 === true; }
+function smOn() { return SM_Q ? SM_Q === '1' : S.set.sm22 !== false; }
 document.documentElement.classList.toggle('kt-sm22', smOn());   /* größere Tippflächen, einheitliche Überschriften, ruhiger Glut-Grund (CSS in ktsammlung.js) */
 if (window.KTSammlung) KTSammlung.start({
   an: smOn, bsp: BSP_FILE, ico: ICO, lib: libList, days: getDays, key: dayKey, goal: getGoal, toast: toast, go: function (id) { goSong(id); }, elise: function () { openBeispiel(); }, view: function (x) { homeSanft(x); },

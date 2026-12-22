@@ -1,7 +1,7 @@
 /* Klavier Trainer: Lieder-Sammlung und Erfolge (22.12.2026, Marvin: „mache alles in der app usw 10 mal besser“).
    Sammlung: eingebaute gemeinfreie Stücke, Noten selbst gesetzt und vertont (tests/beispiel-lieder/sammlung.py), Titelbilder selbst gerechnet (tests/titelbilder).
    Ton und Bild werden erst beim Öffnen geladen und bleiben danach offline da. Erfolge: nur aus echten Werten (Übungszeit, Sterne, Stücke), nichts wird gekauft oder verloren.
-   Schalter: S.set.sm22 (Standard aus), für einen Aufruf ?sammlung=1 oder 0. app.js reicht über start() herein, was hier gebraucht wird. */
+   Schalter: S.set.sm22 (Standard an), für einen Aufruf ?sammlung=1 oder 0. app.js reicht über start() herein, was hier gebraucht wird. */
 (function () {
 'use strict';
 var A = null, VOR = 'Sammlung - ';
