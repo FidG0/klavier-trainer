@@ -3194,6 +3194,7 @@ function st3Ready() {
        Drei Verluste in einer Minute heißt: das Handy schafft die Bühne gerade nicht, dann bleibt die einfache Ansicht. */
     ST3.cv.addEventListener('webglcontextrestored', function () { if (ST3.lost && ST3.lost.length > 2) return; ST3.gone = false; clearTimeout(ST3.goneT); ST3.fail = false; dirty(); setTimeout(dirty, 120); });
     ST3.ok = KTStage3D.init(ST3.cv);
+    try { if (ST3.ok) KTStage3D.dbgP().R.debug.checkShaderErrors = false; } catch (e) {}   /* 22.12.: die Fehlerabfrage je Grafikprogramm zwingt zum Warten auf den Übersetzer, nur beim Entwickeln nützlich */
     if (!ST3.ok) { ST3.fail = true; ST3.cv.style.display = 'none'; toast('Dieses Gerät kann die Effekt-Bühne nicht zeichnen, die einfache Ansicht bleibt'); return false; }
   }
   if (KTStage3D.lost()) { ST3.fail = ST3.gone = true; ST3.cv.style.display = 'none'; return false; }   /* verlorener Grafikchip-Zugang: alte Bühne */
@@ -3410,8 +3411,38 @@ function uiIv(ts) {
   if (UIP.last) { var d = ts - UIP.last; if (d > 0 && d < 1000) { var a = UIP.d[k] || (UIP.d[k] = []); a.push(d); if (a.length > 3000) a.splice(0, 1000); } }
   UIP.last = ts;
 }
+/* 22.12. (Marvin: „extrem flüssig und smooth“): Uhr für das Bild. Die Zeit des Videos kommt in ungleichen Stufen (sie hängt am Ton und wird irgendwo im Bild abgelesen),
+   im Test lag jeder Schritt im Mittel 7,6 ms neben dem Bildtakt, bei 120 Bildern fast ein ganzes Bild. Noten, Kamera und Hände zitterten so mit.
+   Jetzt läuft die Anzeige im Takt des Bildschirms und wird nur sanft an die Videozeit gezogen. Spielen, Bewerten und Anhalten rechnen weiter mit der echten Zeit. ?uhr=0 schaltet ab. */
+var UHR = { t: null, ts: 0, raw: -1, run: false, off: /[?&]uhr=0\b/.test(location.search) };
+function uhrStep(ts) {
+  var raw = v.currentTime, dt = (ts - UHR.ts) / 1000, sp = v.playbackRate || 1; UHR.ts = ts;
+  if (v.paused || v.seeking || v.ended) { UHR.t = raw; UHR.raw = raw; UHR.run = false; return; }
+  if (!UHR.run) { UHR.t = raw; UHR.run = UHR.raw >= 0 && raw > UHR.raw && raw - UHR.raw < 0.2; UHR.raw = raw; return; }   /* nach Play steht das Video kurz, bis der Ton da ist */
+  UHR.raw = raw;
+  var soll = raw - clamp((performance.now() - ts) / 1000, 0, 0.05) * sp, neu = UHR.t + dt * sp, d = soll - neu;   /* soll: Videozeit zum Beginn dieses Bildes */
+  if (!(dt > 0) || dt > 0.25 || Math.abs(d) > 0.1) { UHR.t = soll; return; }   /* Sprung, Schleife oder langer Hänger: sofort mitgehen */
+  UHR.t = Math.max(UHR.t, neu + d * (1 - Math.exp(-dt * (3 + 120 * Math.abs(d)))));   /* nie rückwärts */
+}
+/* 22.12.: gleichmäßiger Bildtakt. Schafft das Handy seine 120 Bilder nur manchmal, wechseln 8 und 17 ms ab, und das sieht unruhiger aus als feste 60.
+   Fehlt beim Spielen in 2 Sekunden mehr als jedes fünfte Bild, wird jedes zweite gezeichnet, bis das Stück angehalten wird. Bei 60-Hz-Anzeige passiert nichts. ?takt=0 schaltet ab. */
+var TAKT = { iv: [], halb: false, base: 0, last: 0, prev: 0, off: /[?&]takt=0\b/.test(location.search) };
+function taktSkip(ts, laeuft) {
+  var d = ts - TAKT.prev; TAKT.prev = ts;
+  if (!laeuft || TAKT.off) { TAKT.iv.length = 0; TAKT.halb = false; TAKT.last = ts; return false; }
+  if (TAKT.halb) { if (ts - TAKT.last < TAKT.base * 1.5) return true; TAKT.last = ts; return false; }
+  TAKT.last = ts;
+  if (d > 0 && d < 100) TAKT.iv.push(d);
+  if (TAKT.iv.length >= 180) {
+    var a = TAKT.iv.slice().sort(function (x, y) { return x - y; }), b = a[18], n = a.filter(function (x) { return x > b * 1.5; }).length / a.length;
+    TAKT.iv.length = 0; if (b < 11.5 && n > 0.2) { TAKT.halb = true; TAKT.base = b; }
+  }
+  return false;
+}
 function tick(ts) {
+  if (taktSkip(ts, !S.demo && !v.paused && !PERF.test && !stageCov)) { requestAnimationFrame(tick); return; }
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; nowS = ts / 1000;
+  uhrStep(ts);
   if (S.demo) { demoT = (ts / 1000) % DEMO_LEN; wake = 10; }
   else if (!v.paused) {
     var tt = T();
@@ -3437,7 +3468,8 @@ function tick(ts) {
   else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; var GF = PERF.test && PERF.test.gp ? PERF.test.gp.fl : null;
     if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */
     else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
-    frame(dt); if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
+    var uh = TOV == null && !S.demo && !v.paused && !UHR.off && UHR.t != null; if (uh) TOV = UHR.t + S.set.sync / 1000;
+    frame(dt); if (uh) TOV = null; if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
   requestAnimationFrame(tick);
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
@@ -4071,11 +4103,11 @@ window.ktBack = function () {
   if (vis1('psheet')) { $('psheet').style.display = 'none'; return true; }
   if (document.querySelector('.micdeny')) { document.querySelector('.micdeny .mdno').click(); return true; }
   if (document.querySelector('.smenu')) { document.querySelector('.smenu .cl').click(); return true; }
-  if (vis1('empty')) return false;
+  if ($('empty').style.display !== 'none') return false;   /* nicht die berechnete Anzeige: beim Öffnen blendet die Startseite noch 0,28 s aus */
   /* 14.12. (Masterprompt Üben: „Android-Zurück beim Einzählen, Rückkehr zum Lernweg“): Zurück während einer Übung oder beim Einzählen
      beendet die Übung und zeigt den Lernweg. Vorher sprang es mitten aus dem Einzählen auf die Startseite. */
   if (P.active) { pracStop(); openPractice(); return true; }
-  showHome(); return true;
+  heimSanft(); return true;
 };
 function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
 $('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode, P.spot); };
@@ -4396,7 +4428,7 @@ function renderLib() {
   box.querySelector('.hero').onclick = function () { if (rs && !open) RESTORE = { id: it.id, t: rs.t }; goSong(it.id); };
   var rest = L.slice(1, 4);
   $('recent').innerHTML = rest.length ? '<div class="shead"><h4>Deine Stücke</h4>' + (L.length > 4 ? '<button id="recall">Alle ' + L.length + ' anzeigen</button>' : '') + '</div><div class="rrow">' + rest.map(function (x) { return songRow(x, false); }).join('') + '</div>' : '';   /* 14.12.: Hülle .rrow, damit Variante A die Stücke als Kacheln nebeneinander zeigt; ohne A bleibt es eine Liste */
-  bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeView('lib'); };
+  bindRows($('recent')); var ra = $('recall'); if (ra) ra.onclick = function () { homeSanft('lib'); };
   renderLibView();
 }
 
@@ -4620,6 +4652,18 @@ function renderProg() {
 }
 /* ---------- Bereiche der Startseite ---------- */
 var HV = 'home';
+/* 22.12. (Marvin: „extrem flüssig und smooth“): Bildschirme blenden ineinander statt kurz leer zu sein. Vorher verschwand der alte Inhalt sofort, und der neue kam erst nach und nach.
+   Kann der Browser das nicht (vor Chrome 111) oder sind Bewegungen abgeschaltet, wechselt es wie bisher. */
+var SANFT = 0;
+function sanft(f) {
+  var b = document.body.classList, de = document.documentElement;
+  if (!document.startViewTransition || b.contains('rm') || document.hidden || b.contains('ui-cover') || /[?&]sanft=0\b/.test(location.search)) { f(); return; }
+  var id = ++SANFT, zu = function () { setTimeout(function () { if (id !== SANFT) return;
+    ['home', 'lib', 'prog'].forEach(function (k) { $('v-' + k).classList.remove('h-enter'); }); de.classList.remove('vt'); }, 600); };   /* erst h-enter weg, sonst fängt das alte Einblenden mit leerem Bild von vorn an */ de.classList.add('vt');
+  try { var t = document.startViewTransition(f); t.ready.catch(function () {}); t.finished.then(zu, zu); } catch (e) { zu(); f(); }
+}
+function homeSanft(v) { if (v === 'prac' || v === HV) homeView(v); else sanft(function () { homeView(v); }); }
+function heimSanft() { if (!v.paused) v.pause(); sanft(showHome); }
 function homeView(v) {
   if (v === 'prac') { pracFromHome(); return; }
   HV = v; ['home', 'lib', 'prog'].forEach(function (k) { $('v-' + k).hidden = k !== v; });
@@ -4636,12 +4680,12 @@ function pracFromHome() {
   goSong(id); var n = 0;
   (function wait() { if (S.songId === id && S.notes.length && $('busy').style.display === 'none') { openPractice(); return; } if (++n < 60) setTimeout(wait, 300); })();
 }
-Array.prototype.forEach.call(document.querySelectorAll('#bnav button'), function (b) { b.onclick = function () { if (this.dataset.v === 'set') { $('setbtn').click(); return; } homeView(this.dataset.v); }; });
-$('qlib').onclick = function () { homeView('lib'); }; $('qprog').onclick = function () { homeView('prog'); }; $('qprac').onclick = function () { homeView('prac'); };
-$('hprog').onclick = function () { homeView('prog'); };
-$('streak').onclick = function () { homeView('prog'); };
-$('hsRing').onclick = $('hsRow').onclick = function () { homeView('prog'); };
-$('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeView('prog'); } };
+Array.prototype.forEach.call(document.querySelectorAll('#bnav button'), function (b) { b.onclick = function () { if (this.dataset.v === 'set') { $('setbtn').click(); return; } homeSanft(this.dataset.v); }; });
+$('qlib').onclick = function () { homeSanft('lib'); }; $('qprog').onclick = function () { homeSanft('prog'); }; $('qprac').onclick = function () { homeSanft('prac'); };
+$('hprog').onclick = function () { homeSanft('prog'); };
+$('streak').onclick = function () { homeSanft('prog'); };
+$('hsRing').onclick = $('hsRow').onclick = function () { homeSanft('prog'); };
+$('streak').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); homeSanft('prog'); } };
 $('file3').onchange = function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 function thumbOf(id) { var u = ''; try { u = localStorage.getItem('kt:thumb:' + id) || ''; } catch (e) {} if (!u && id && String(id).indexOf('Beispiel - Für Elise') === 0) u = 'beispiel/fuer-elise.webp'; return u; }   /* 13.12.: Für Elise ist nur Ton, darum vorher schwarzes Vorschaubild */
 /* 14.12. (Masterprompt Referenzniveau, Lieder): Stücke ohne Bild aus dem Video (Tonaufnahmen, Video nicht mehr gespeichert, Bild noch nicht fertig)
@@ -4791,7 +4835,7 @@ function drawDemo() {
   Object.keys(act).forEach(function (p) { var cx2 = X(+p) + Wd(+p) / 2, r = kw * 2.2, rg = g.createRadialGradient(cx2, keyTop, 0, cx2, keyTop, r); rg.addColorStop(0, rgba(COLS[act[p]].rgb, 0.55)); rg.addColorStop(1, rgba(COLS[act[p]].rgb, 0)); g.fillStyle = rg; g.fillRect(cx2 - r, keyTop - r, r * 2, r * 1.5); });
   g.globalCompositeOperation = 'source-over';
 }
-$('homebtn').onclick = showHome;
+$('homebtn').onclick = heimSanft;
 $('secbar').onclick = function (e) { var s = e.target.dataset && e.target.dataset.s; if (s == null || !SEC[+s]) return; if (P.active) pracStop(); seekDisp(SEC[+s].s); updateSub(); };
 $('hset').onclick = function () { $('setbtn').click(); };
 
@@ -5257,7 +5301,26 @@ function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true
    erst nach dem Ladebild im Leerlauf anstoßen, nicht während der Ladeanimation. Bis zum ersten Lied ist reichlich Zeit (Startseite oder Einführung liegen dazwischen). */
 function refHStart() { if (S.set.hspr === true && window.KTRefH) { if (S.set.hpart !== 'D') KTRefH.start(); /* 22.12.: das alte Sammelbild (344 KB, 32 Stellungen) braucht Hand D nur, wenn ihr Blatt fehlt */ if (S.set.hpart === 'A' || S.set.hpart === 'B' || S.set.hpart === 'C') KTRefH.parts.start(S.set.hpart); if (S.set.hpart === 'D' && KTRefH.whole) KTRefH.whole.start(); }
   /* 22.12.: das Programm der Bühne (950 KB) schon auf der Startseite im Leerlauf laden, nicht erst beim Antippen eines Stücks */
-  if (S.set.stage3d && !window.KTStage3D) st3Load(); }
+  if (S.set.stage3d && !window.KTStage3D) st3Load(); setTimeout(warmStep, 600); }
+/* 22.12. (Marvin: „extrem flüssig und smooth“): das erste Öffnen eines Stücks hing kurz, weil Bühne, Grafikprogramme und Handteile erst in diesem Moment entstanden.
+   Jetzt in kleinen Schritten vorher auf der Startseite, unsichtbar hinter ihr und nur, wenn gerade niemand tippt. Wer schneller ist als das Vorwärmen, öffnet wie bisher. */
+var WARM = { i: 0, tap: 0, n: 0 };
+['pointerdown', 'scroll', 'wheel', 'touchmove'].forEach(function (e) { window.addEventListener(e, function () { WARM.tap = performance.now(); }, { passive: true, capture: true }); });
+function warmStep() {
+  if (WARM.i > 5 || !S.set.stage3d || ST3.fail || /[?&]warm=0\b/.test(location.search)) return;
+  if (!S.demo || !v.paused || PERF.test) return;   /* schon in einem Stück: dort zeichnet die Hauptschleife selbst */
+  var Q = window.KTRefH && KTRefH.whole && S.set.hpart === 'D' ? KTRefH.whole.Q : null;
+  if (document.hidden || !stageCovered() || document.getElementById('splash') || !$('onb').hidden || performance.now() - WARM.tap < 900 || !window.KTStage3D || (Q && !Q.ok && !Q.fail)) { if (++WARM.n < 400) setTimeout(warmStep, 300); return; }
+  var h = S.set.hands, t0 = performance.now(), tk = THM.key, L0 = libList()[0], k1 = L0 ? themeKeyFor(L0.id) : 'glut';
+  if (!KTT.THEMES[k1]) k1 = tk;
+  try {
+    THM.key = k1; setCols(themeColors(k1));   /* gleich in den Farben des Stücks, das am wahrscheinlichsten als Nächstes aufgeht (zuletzt gespielt, sonst das Beispiel) */
+    if (WARM.i === 0) { if (st3Ready()) st3Hide(); }
+    else { if (WARM.i === 1) S.set.hands = false; frame(0.016); st3Hide(); }
+  } catch (e) { WARM.i = 99; } finally { S.set.hands = h; TOV = null; THM.key = tk; setCols(THM.cur || themeColors(tk)); }
+  (WARM.ms = WARM.ms || []).push(Math.round(performance.now() - t0)); WARM.i++;
+  setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warmStep, { timeout: 1500 }); else warmStep(); }, 250);
+}
 (function refHLater() { if (document.getElementById('splash')) { setTimeout(refHLater, 250); return; } if (window.requestIdleCallback) requestIdleCallback(refHStart, { timeout: 2500 }); else setTimeout(refHStart, 600); })();
 (function () { var el = $('tHSpr'); if (!el) return; el.classList.toggle('on', S.set.hspr === true); el.onclick = function () { S.set.hspr = S.set.hspr !== true; saveSettings(); el.classList.toggle('on', S.set.hspr); if (S.set.hspr && window.KTRefH) KTRefH.start(); dirty(); }; })();   /* echte Hände: Bilder früh laden, sonst zeigt der erste Takt die gezeichnete Hand */
 /* Paket U 17.12. (Planer, Blindset 9: die Referenz hat volle Leisten): Schalter „Volle Bedienleiste“, seit 6.6.18 Standard an (Rückfall: Schalter in den Einstellungen). An: Tempo-Reihe, A-B-Schleife, Beenden und Beschriftungen
@@ -5269,7 +5332,7 @@ function fbMeasure() { var r3 = document.querySelector('#controls .row3'); FBAR.
 function applyFullbar() { FBAR.on = S.set.fullbar !== false; document.body.classList.toggle('fullbar', FBAR.on); var el = $('tFullbar'); if (el) el.classList.toggle('on', FBAR.on); fbMeasure(); if (typeof AV !== 'undefined') AV.s = null; }
 window.addEventListener('resize', function () { fbMeasure(); });
 (function () { applyFullbar(); var el = $('tFullbar'); if (el) el.onclick = function () { S.set.fullbar = S.set.fullbar === false; saveSettings(); applyFullbar(); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); };
-  var eb = $('endbtn'); if (eb) eb.onclick = function () { showHome(); }; })();
+  var eb = $('endbtn'); if (eb) eb.onclick = heimSanft; })();
 (function () { var el = $('tRStage'); if (!el) return; el.classList.toggle('on', S.set.rstage === true); el.onclick = function () { S.set.rstage = S.set.rstage !== true; saveSettings(); el.classList.toggle('on', S.set.rstage); AV.s = null; dirty(); }; })();
 $('sRM').onchange = function () { S.set.rm = this.value; saveSettings(); applyRM(); dirty(); };
 $('sNameStyle').onchange = function () { S.set.nameStyle = this.value; saveSettings(); applyNameStyle(); renderTimelineLayer(); dirty(); };
@@ -5457,7 +5520,7 @@ window.__hzb = HZB;
 window.KTCore = { songName: songName, S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty,
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
-window.__kt = { applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
+window.__kt = { warm: WARM, takt: TAKT, taktSkip: taktSkip, uhr: function () { return UHR.off || UHR.t == null ? v.currentTime : UHR.t; }, applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
 })();
 
 /* Regler zeigen ihren Füllstand (für die leuchtende Spur in den Einstellungen) */

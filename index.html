@@ -2262,6 +2262,14 @@ body.rm #busy .bk-arr{animation:none}
 #pmodes button[data-m="wait"] span[data-i]{filter:drop-shadow(0 0 6px rgba(185,140,255,.9))}
 /* 22.12.: Lichtsaum der Startseite ragt 40 px über den Rand, dadurch ließ sich die ganze Seite seitlich verschieben und blieb schief stehen */
 #empty{overflow-x:hidden}
+/* 22.12. sanfte Wechsel: Startseite blendet über der fertigen Bühne aus, die übrigen Wechsel blenden ineinander (sanft() in app.js) */
+#empty{transition:opacity .28s ease-out,display .28s allow-discrete}
+#empty[style*="display: none"]{opacity:0;pointer-events:none}
+body.rm #empty{transition:none}
+::view-transition{pointer-events:none}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:ease-out}
+@keyframes hInM{from{transform:translateY(10px)}}
+html.vt .h-enter>*{animation-name:hInM}
 /* 22.12.: Abspielknopf bleibt rund (Querformat und kleine Handys drückten ihn zum Oval) */
 body .trans .rb.play{flex:none!important;aspect-ratio:1}
 </style>

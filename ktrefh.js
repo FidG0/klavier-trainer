@@ -250,8 +250,10 @@
       gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(P.x * sx, wy - a0 * sx, P.w * sx, P.h * sx); }
     g.restore();
   }
+  /* 22.12.: glatte Haut ohne Einfärbung (sm 3, tint 0) sieht in jeder Notenfarbe gleich aus: ein Blatt für beide Hände und alle Themen statt eins je Farbe */
+  function wsc(col, k, sm) { return sm === 3 && !k ? 'gleich' : col.join(','); }
   function wskin(col, k, dk, sm, fd) {
-    var key = 'skin' + col.join(',') + ':' + k + ':' + dk + ':' + (sm || 1) + (fd ? ':f' + fd : ''); if (WQ.tint[key]) return WQ.tint[key];
+    var key = 'skin' + wsc(col, k, sm) + ':' + k + ':' + dk + ':' + (sm || 1) + (fd ? ':f' + fd : ''); if (WQ.tint[key]) return WQ.tint[key];
     var c = document.createElement('canvas'); c.width = WQ.img.width; c.height = WQ.img.height;
     var g = c.getContext('2d'); g.drawImage(WQ.img, 0, 0);
     try {
@@ -364,7 +366,7 @@
     return (WPT[K0] = out);
   }
   /* GL17: Teile (Haut und Saum) einer Stellung für die aktuelle Farbe schon da? Sonst im Leerlauf anlegen, eine Stellung je Aufruf */
-  function wkeys(o) { var fd = o.lum || o.sm === 3 ? 1 : o.slv ? 2 : 0; return { fd: fd, skK: 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK: 'rim:' + o.col.join(',') + (fd ? ':f' + fd : '') }; }
+  function wkeys(o) { var fd = o.lum || o.sm === 3 ? 1 : o.slv ? 2 : 0; return { fd: fd, skK: 'skin:' + wsc(o.col, o.tint, o.sm) + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK: 'rim:' + o.col.join(',') + (fd ? ':f' + fd : '') }; }
   /* Prüfer 17.12.: eine gemeinsame Warteschlange, je Leerlauf nur EIN Satz (Haut + Saum), sonst stockt das erste Bild nach Start oder Themenwechsel */
   var WQU = [], WQB = false, WLS = {};   /* WLS: zuletzt fertig angelegte Teile je Stellung (Haut/Saum), Ersatz bis die Teile der neuen Farbe fertig sind */
   function wqrun() {
@@ -613,7 +615,7 @@
     var fd = o.lum || o.sm === 3 ? 1 : o.slv ? 2 : 0, skinC = wskin(o.col, o.tint || 0, o.dk || 1, o.sm || 1, fd), a = o.a == null ? 1 : o.a;
     function one(p, al, top, sa) {
       var P = M.poses[p], G = WFA[p], RR = wR(p, o), R = RR.R, mv = RR.mv || !!(o.aim && o.aim.some(function (a) { return Math.abs(a) > 0.004; })); sa = sa == null ? al : sa;
-      var skK = 'skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' + fd : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
+      var skK = 'skin:' + wsc(o.col, o.tint, o.sm) + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : ''), rmK = 'rim:' + o.col.join(',') + (fd ? ':f' + fd : ''), rmI = o.rim > 0 ? wtint('rim', o.col, fd) : null;
       /* Haut und Saum immer als Paar anlegen (sonst Geisterkontur des alten Fingers); neue Teile höchstens alle 120 ms je Hand, solange die feste Hand */
       var alt = null;   /* GL17: fehlen die Teile der jetzigen Farbe, die zuletzt fertigen derselben Stellung nehmen (Farbwechsel läuft ohnehin über), die Warteschlange baut die neuen */
       if (gl && mv && G && WOK && !wready(p, o, true)) { var aS = WPT[WLS[p + ':s']], aR = WPT[WLS[p + ':r']]; if (aS && (!rmI || aR)) alt = { s: aS, r: aR }; }
@@ -636,7 +638,7 @@
             cx.globalAlpha = sa * o.cs; cx.fillStyle = cg; cx.save(); cx.translate(ct[0], ct[1] + 4); cx.scale(1, 0.7); cx.translate(-ct[0], -ct[1] - 4); cx.fillRect(ct[0] - 44, ct[1] - 40, 88, 88); cx.restore(); } }
         /* 16.12. Schein folgt den Fingern (Marvin/Koordinator: Schein bewegt sich nicht mit): aus der gerade gezeichneten Hand in einer kleinen Fläche
            (ein Achtel), Farbe der Note, groß gezogen weich wie vorher das feste Scheinbild. Solange die Teile fehlen, das feste Bild */
-        var PTg = (o.gf && mv) ? (WPT[p + ':skin:' + o.col.join(',') + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] || (alt && alt.s)) : null;
+        var PTg = (o.gf && mv) ? (WPT[p + ':skin:' + wsc(o.col, o.tint, o.sm) + ':' + (o.tint || 0) + ':' + (o.dk || 1) + ':' + (o.sm || 1) + (fd ? ':f' + fd : '')] || (alt && alt.s)) : null;
         var gc = null; if (o.glow > 0 && PTg) { gc = wglow(PTg, P, G, R, o.gcol || o.col, fn);   /* VP20 Stufe 3: Schein in warmem Hautlicht statt Notenfarbe */ if (o.shd > 0) { cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = al * o.shd; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; var gW = gc.lw || gc.width, gH = gc.lh || gc.height, dw = gW * 8 * 1.06, dh = gH * 8 * 1.06; wgi(cx, wdark(gc), -WGM + 14 - (dw - gW * 8) / 2, -WGM + 22 - (dh - gH * 8) / 2, dw, dh); } cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; wgi(cx, gc, -WGM, -WGM, (gc.lw || gc.width) * 8, (gc.lh || gc.height) * 8); cx.globalAlpha = al * o.glow * 0.35; wgi(cx, gc, -WGM - 24, -WGM - 24, (gc.lw || gc.width) * 8 + 48, (gc.lh || gc.height) * 8 + 48); cx.globalCompositeOperation = 'source-over'; }
         else if (o.glow > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = al * o.glow; cx.drawImage(wtint('glow', o.col, fd), P.x / 2, P.y / 2, P.w / 2, P.h / 2, -16, -16, P.w + 32, P.h + 32); cx.globalCompositeOperation = 'source-over'; }
         /* eine Schicht (Haut oder Saum): ohne Bewegung wie bisher in einem Zug, sonst Handfläche und Finger in der Hilfsfläche zusammensetzen */
