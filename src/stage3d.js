@@ -12,6 +12,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Hands3D, COS, KZ } from './hands3d.js';
+import { FRAG_NB, FRAG_NB_SCHEIN } from './noten22.js';
 
 const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 600 };   /* Runde 59b (Koordinator nach Runde 59: Nachher dünner, die Obergrenze 300 verdrängte in Glut die Fächer): höchstens 600 Funken */   /* höchstens 300 Funken (Masterprompt 10.2) */
 const GLOW = 30;                       /* Rand um jede Note für ihren Schein, in Pixeln */
@@ -1715,13 +1716,31 @@ function grid(x, y, w, h, a) {
 }
 let NT = false;   /* 15.12. Noten wie im Vorbild (nt15) */
 let HFS = false, LSC = false, SBF = false, FSC = false;   /* FSC: Feinschliff 15.12. vormittags (fs15) */   /* 15.12. ls15: Noten als lange Lichtsäulen */   /* 15.12. hf15: Anschlag je Thema (Kristall weiße, Mondnacht blauweiße Funken) */
+/* 22.12. Klare Noten (nb22): eigene Programme, erst beim ersten Einschalten gebaut. Aus = die Programme von vorher, unverändert */
+let NB = 0, nbMat = null;
+function nbSet(k) {
+  if (k === NB) return; NB = k;
+  if (!nbMat) {
+    const mk = (frag, pad, extra) => { const m = new ShaderMaterial(Object.assign({ vertexShader: VERT_NOTE, fragmentShader: frag, uniforms: Object.assign({}, M.note.u, { uNB: { value: 1 }, uPad: { value: pad } }), transparent: true, depthTest: false, depthWrite: false, side: DoubleSide }, extra)); m.premultipliedAlpha = true; return m; };
+    nbMat = { alt: [M.note.mesh.material, M.noteGlow.mesh.material], neu: [mk(FRAG_NB, 1), mk(FRAG_NB_SCHEIN, GLOW, { blending: AdditiveBlending })] };
+  }
+  const s = k ? nbMat.neu : nbMat.alt;
+  M.note.mesh.material = s[0]; M.noteGlow.mesh.material = s[1];
+  if (k) s.forEach((m) => { m.uniforms.uNB.value = k; });
+}
+/* Lichtspur über einer klaren Note, höchstens so lang wie der freie Platz bis zur nächsten Note derselben Taste */
+function spur(x, y, w, L, rgb, a) {
+  if (N.tail >= CAP.note || L < 4) return;
+  const k = N.tail++ * 4, T = M.tail.A, r = T.aRect.array, c = T.aCol.array;
+  r[k] = x; r[k + 1] = y - L; r[k + 2] = w; r[k + 3] = L; c[k] = rgb[0] / 255; c[k + 1] = rgb[1] / 255; c[k + 2] = rgb[2] / 255; c[k + 3] = a;
+}
 function note(x, y, w, h, rgb, black, on, near, len, pat) {
   if (N.note >= CAP.note) return;
   const i = N.note++, A = M.note.A, r = A.aRect.array, c = A.aCol.array, f = A.aInfo.array;
   r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h;
   c[i * 3] = rgb[0] / 255; c[i * 3 + 1] = rgb[1] / 255; c[i * 3 + 2] = rgb[2] / 255;
   f[i * 4] = (black ? 1 : 0) + 2 * (pat || 0); f[i * 4 + 1] = on ? 1 : 0; f[i * 4 + 2] = near ? 1 : 0; f[i * 4 + 3] = len + (x * 0.0137) % 1;
-  if (!on && N.tail < CAP.note) {   /* Lichtspur über der Note, oben im Nebel unsichtbar */
+  if (!on && !NB && N.tail < CAP.note) {   /* Lichtspur über der Note, oben im Nebel unsichtbar */
     const L = w * (NT ? (LSC ? 14 : 10.5) : (VX.col ? 6.5 : 3.6)), fy = M.note.u.uFogY.value || 0, k = N.tail * 4, T = M.tail.A, ta = (NT ? (LSC ? 1.0 : NSA.on ? 1.1 : 0.85) : (VX.col ? 0.72 : 0.5)) * Math.min(1, Math.max(0, (y - fy) / L));   /* 13.12. Folgepaket: längere, hellere Lichtspur */
     const ov = NT ? Math.min(h * 0.45, w * 1.2) : 0;   /* 15.12. nt15: Spur reicht in den oberen, durchsichtigen Teil der Note */
     if (ta > 0.01) { T.aRect.array[k] = x - w * 0.3; T.aRect.array[k + 1] = y - L; T.aRect.array[k + 2] = w * 1.6; T.aRect.array[k + 3] = L + 2 + ov;
@@ -1976,7 +1995,7 @@ function end(P) {
     M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
     setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
   { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uV2.value = P.kv2 === false ? 0 : 1; nu.uKG.value = P.kgl === true ? 1 : 0; nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
+  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uV2.value = P.kv2 === false ? 0 : 1; nu.uKG.value = P.kgl === true ? 1 : 0; nbSet(P.nb22 || 0); nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']); upd(M.labelS, N.labelS, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
@@ -2108,4 +2127,4 @@ function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, labelS, labelWidthS, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { spur, fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, labelS, labelWidthS, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };

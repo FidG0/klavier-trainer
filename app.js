@@ -1550,7 +1550,25 @@ function frame(dt) {
        Die Mindesthöhe endet vor der nächsten Note derselben Taste, damit sich nichts überlappt. */
     var NT15 = RSTON && S.set.nt15 === true, NT2 = NT15 && S.set.nt2 !== false, nxS = {};
     if (NT15) bars.slice().sort(function (a, b) { return b.s - a.s; }).forEach(function (n) { n._nx = nxS[n.p]; nxS[n.p] = n.s; });
-    bars.forEach(function (n) {
+    var NB = nbOn();
+    if (NB) {   /* 22.12. Klare Noten: Höhe = echte Dauer, immer eine Lücke zur nächsten Note derselben Taste, schwarze Tasten liegen oben */
+      var nxN = {};
+      bars.sort(function (a, b) { return b.s - a.s; }).forEach(function (n) { n._nx = nxN[n.p]; nxN[n.p] = n.s; });
+      bars.sort(function (a, b) { return isBlack[a.p] - isBlack[b.p] || a.s - b.s; }).forEach(function (n) {
+        var blk = isBlack[n.p], w0 = Wd(n.p), ww = w0 * (blk ? 0.98 : 0.94), x0 = X(n.p) + (w0 - ww) / 2, pt = keyTop / fall, col = COLS[n.h];
+        var on = n.s <= t + 0.01 && n.e >= t, yB = keyTop - Math.max(0, n.s - t) * pt - 1, platz = n._nx != null ? (n._nx - Math.max(n.s, t)) * pt - 3 : 1e9;
+        var h = on ? (n.e - t) * pt : n.e < t ? 0 : Math.min(Math.max((n.e - n.s) * pt - 1.5, ww * 0.95), platz);
+        if (h < 1.5) { if (on) nowAct[n.p] = n; return; }
+        KTStage3D.note(x0, yB - h, ww, h, col.rgb, blk, on, false, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
+        if (on) nowAct[n.p] = n;
+        else if (NB !== 2 && S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * (NB === 3 ? 5 : 3), platz - h - 3), col.rgb, (NB === 3 ? 0.55 : 0.32) * clamp((yB - h) / 60, 0, 1));
+        if (!on && S.set.names) {   /* Name unten in der Note, nie über ihren Rand; zu flache Noten bleiben ohne Namen, die Taste trägt ihn auch */
+          var li = n.p % 12, fs = Math.min(clamp(w0 * (blk ? 0.86 : 0.74), 9, 18), h - 2), lw = KTStage3D.labelWidth(li, fs), vx0 = Math.max(0, x0), vx1 = Math.min(W, x0 + ww);
+          if (lw > ww - 2) { fs *= (ww - 2) / lw; lw = ww - 2; }
+          if (fs >= 6.5 && vx1 - vx0 > lw && yB > fs) KTStage3D.label(li, clamp(x0 + ww / 2, vx0 + lw / 2, vx1 - lw / 2), yB - Math.min(5, (h - fs * 0.72) / 2), fs, [255, 255, 255], clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
+        }
+      });
+    } else bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
       var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.98 : Wd(n.p) * (NT2 ? NTV.ww2 : 1.04), col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* 6.5.0: Referenzbild misst sichtbar 1,0 bis 1,1 Tastenbreiten (der Saum frisst etwas) */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(-ww * 2.5, keyTop - (n.e - t) / fall * keyTop);   /* Runde 22 (Prüfer r28: lange Noten endeten alle mit einer Kappe knapp unter der Bühnenkante und wirkten, als begännen sie gleich hoch): oben über den Rand hinaus zeichnen, die Note läuft aus dem Bild */
@@ -1829,7 +1847,7 @@ function frame(dt) {
     /* Werte für die neue Bühne: alles in festen Objekten, kein neuer Speicher pro Bild */
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.ps = RST ? RSTV.ps : 0; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
-    P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.kgl = kglOn(); P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
+    P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.kgl = kglOn(); P3.nb22 = nbOn(); P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
     P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
@@ -1984,7 +2002,6 @@ function buildHand(st) {
 }
 var HAND = buildHand(HSTY);
 function Y0s(sd) { return HAND.Y0 + (sd < 0 ? HAND.yL : 0); }   /* Ruhetiefe; die linke Hand liegt etwas weiter vorn */
-function keyLenK() { return 4.7; }               /* Tastenlänge in Tastenbreiten (wird beim Zeichnen gesetzt) */
 var HKL = 4.7;
 /* wo auf einer Taste ein Finger landen darf (y von der Vorderkante): weiße vorn, schwarze auf ihrem vorderen Teil */
 function keyYR(p, i) {
@@ -2430,16 +2447,6 @@ function pwBuild(rot) {
   }
   cells.forEach(function (q) { var xa = q[0], ya = q[1], xb = xa + sx, yb = ya + sy; tri([xa, ya], [xb, ya], [xb, yb]); tri([xa, ya], [xb, yb], [xa, yb]); });
   return cv;
-}
-function drawPalm(A, rot) {
-  var pm = HM.palm;
-  if (Math.abs(rot) < 0.004) { A.drawImage(HIMG, pm.ax, 0, pm.w, pm.h, pm.off[0] - HA[0], pm.off[1] - HA[1], pm.w, pm.h); return; }
-  var q = Math.round(rot / 0.008), cv = PW.cache[q];
-  if (!cv) {
-    cv = PW.cache[q] = pwBuild(q * 0.008); PW.keys.push(q);
-    if (PW.keys.length > 18) delete PW.cache[PW.keys.shift()];   /* nur die letzten Stellungen behalten (Speicher) */
-  }
-  A.drawImage(cv, PW.bx - HA[0], PW.by - HA[1]);
 }
 function drawPhotoHand(h, hk, sd, col, kw, keyBot, W, H, dpr, HXU, Yd, alpha) {
   var U = kw * HAND.s / HKEY, sc, A, B;   /* die 2D-Zeichenfläche wird nur vorbereitet, wenn sie gebraucht wird */
@@ -3125,7 +3132,6 @@ function drawHands(t, dt, W, H, kw, hu0, keyTop, keyH, keyBot, up, nextN, CX, dp
   });
 }
 
-function hcx0() { return 0; }
 
 /* ============ Hauptschleife ============ */
 /* ============ Neue Bühne (Phase 2): Grafikchip-Ebene unter der 2D-Zeichenfläche ============ */
@@ -4217,7 +4223,6 @@ function libRemove(id) {
   renderLib();
 }
 var REM = true;
-function remindOnce() { /* keine Erinnerungen mit Druck mehr (RESONANCE: keine Verlustwarnungen) */ }
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 function hexRgb(h) { h = String(h || '#A478FF').replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(','); }
 function songGlow(id) { var T = KTT.THEMES[themeKeyFor(id)] || {}; return hexRgb(T.ui || '#A478FF'); }
@@ -5191,6 +5196,9 @@ function syncStageUI() { [['tCZoom', 'czoom'], ['tOctN', 'octn'], ['tStars', 'st
 syncStageUI();
 /* Paket B 17.12.: nahe Kamera (Standard aus, an erst nach Marvins Okay) */
 var KGL_DEF = true;   /* Paket B Runde 6 (17.12.): Kristall-Noten als klares Glas; Standard an, weil Blindrunde 5 besser war (2 von 2 frischen Prüfern, Material 62,5 statt 50 %); aus = Bild von 6.6.17 */
+/* 22.12. Klare Noten: 0 aus (Standard), 1 Klarer Balken, 2 Lichtröhre, 3 Seidenglas. Zum Ansehen für einen Aufruf: ?noten=1 */
+var NB_URL = /[?&]noten=([0-3])\b/.exec(location.search);
+function nbOn() { return NB_URL ? +NB_URL[1] : Math.max(0, Math.min(3, +S.set.nb22 || 0)); }
 function kglOn() { return S.set.kgl === undefined ? KGL_DEF : S.set.kgl === true; }
 (function () { var el = $('tKGl'); if (!el) return; var sy = function () { el.classList.toggle('on', kglOn()); }; el.onclick = function () { S.set.kgl = !kglOn(); saveSettings(); sy(); dirty(); }; sy(); })();
 (function () { var el = $('tCNah'); if (!el) return; var sy = function () { el.classList.toggle('on', S.set.cnah === true); }; el.onclick = function () { S.set.cnah = S.set.cnah !== true; AV.near = false; AV.nearT = null; saveSettings(); sy(); dirty(); }; sy(); })();

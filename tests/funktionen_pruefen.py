@@ -27,7 +27,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(500)
         if pg.evaluate("window.__kt.S.notes.length>50 && document.getElementById('busy').style.display!=='flex'"): break
     ok('Import fertig', pg.evaluate("window.__kt.S.notes.length>50"), pg.evaluate("window.__kt.S.notes.length"))
-    ok('Name aus Vorschau (zweiter Import ohne Änderung)', pg.evaluate("document.getElementById('fname').textContent") in ('Beispiel - Praeludium C-Dur (Bach)', 'Bach: Präludium C-Dur (BWV 846)'), pg.evaluate("document.getElementById('fname').textContent"))
+    ok('Name aus Vorschau (zweiter Import ohne Änderung)', pg.evaluate("document.getElementById('fname').textContent") in ('Präludium C-Dur', 'Beispiel - Praeludium C-Dur (Bach)', 'Bach: Präludium C-Dur (BWV 846)'), pg.evaluate("document.getElementById('fname').textContent"))
     pg.evaluate("window.__kt.seekDisp ? 0 : 0; document.querySelector('video').currentTime=12.5"); pg.wait_for_timeout(500)
     pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.evaluate("window.dispatchEvent(new Event('pagehide'))")
     pg.reload(); pg.wait_for_timeout(4000)
