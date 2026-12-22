@@ -47,10 +47,10 @@ function einspielen(d) {
   if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung vom Klavier Trainer.');
   var L = lib(), da = Object.create(null), neu = 0, besser = 0, aus = 0, voll = false; L.forEach(function (x) { da[x.id] = x; });
   var put = function (k, w) { try { localStorage.setItem(k, w); return true; } catch (e) { voll = true; return false; } };
-  d.lieder.slice(0, 60).map(lied).filter(Boolean).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
+  d.lieder.slice(0, 100).map(lied).filter(Boolean).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
     var sk = 'kt:song:v7:' + x.id, pk = 'kt:prog:' + x.id, alt = da[x.id];
     if (!alt) {
-      if (L.length >= 30 || !wertOk('kt:song:v7:', d.daten[sk]) || !put(sk, d.daten[sk])) { aus++; return; }
+      if (L.length >= 60 || !wertOk('kt:song:v7:', d.daten[sk]) || !put(sk, d.daten[sk])) { aus++; return; }
       L.push(x); da[x.id] = x; neu++;
     }
     var m = wertOk('kt:prog:', d.daten[pk]) ? sterne(get(pk), d.daten[pk]) : null;
@@ -79,7 +79,7 @@ function holen(f) {
     var r; try { r = einspielen(obj(String(fr.result))); } catch (e) { sagen(/Sicherung/.test(e.message) ? e.message : 'Die Sicherung ist beschädigt und wurde nicht ganz übernommen.'); return; }
     window.KTCore.libNeu();
     var t = [r.neu ? r.neu + (r.neu === 1 ? ' Lied' : ' Lieder') + ' zurückgeholt' : '', r.besser ? r.besser + '-mal bessere Sterne übernommen' : ''].filter(Boolean).join(', ') || (r.aus ? 'Nichts Neues übernommen' : 'Alles war schon da');
-    sagen(t + '.' + (r.neu ? ' Wähle das Video beim Öffnen einmal neu aus, die Noten sind schon da.' : '') + (r.aus ? ' ' + r.aus + (r.aus === 1 ? ' Lied fehlt' : ' Lieder fehlen') + ', weil höchstens 30 Platz haben oder die Noten dazu nicht in der Datei sind.' : '') + (r.voll ? ' Der Speicher ist voll, ein Teil fehlt.' : ''));
+    sagen(t + '.' + (r.neu ? ' Wähle das Video beim Öffnen einmal neu aus, die Noten sind schon da.' : '') + (r.aus ? ' ' + r.aus + (r.aus === 1 ? ' Lied fehlt' : ' Lieder fehlen') + ', weil höchstens 60 Platz haben oder die Noten dazu nicht in der Datei sind.' : '') + (r.voll ? ' Der Speicher ist voll, ein Teil fehlt.' : ''));
   };
   fr.readAsText(f);
 }

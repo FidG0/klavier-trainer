@@ -23,4 +23,5 @@ aufn.js       Videoaufnahme: node aufn.js 8765 normal|langsam|lahm|schleife|schr
 ueben.js      Üben bis zum Ergebnis: genau, spaet, langsam, stumm, warten, ansehen, frage (Zurück bei der Mikrofon-Frage), leer
 import.js vorschau.js tour.js   Import mit Störungen, Vorschaubilder, Rundgang: node tour.js 8765 384 782 1
 sichtest.js sichtest2.js        Lieder sichern und zurückholen (?sich=1), Randfälle, Android-Brücke
+biblio.js     Volle Bibliothek, Umbenennen, Löschen: node biblio.js 8765 (Exit 1 bei Fehler)
 pruefen.js in fehler-22-12 meldet 2 Update-Fehler, solange tests/sw_liste.py nach einer Änderung nicht gelaufen ist. Bei der Freigabe laufen lassen, dann grün.

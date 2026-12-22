@@ -4257,16 +4257,26 @@ function libDB() {
   });
 }
 function libList() { return readArr('kt:lib').filter(function (x) { return x && typeof x === 'object' && typeof x.id === 'string' && x.id; }); }
+/* 22.12.: Beim 31. Stück verschwand bisher das zuerst importierte still, samt Noten und Sternen, auch wenn es jeden Tag geübt wurde; Favoriten fielen aus der Liste.
+   Jetzt: 60 Stücke in der Liste. Ab 30 gespeicherten Videos macht das am längsten nicht geöffnete Platz, seine Noten und Sterne bleiben („Video fehlt“, einmal neu wählen).
+   Erst über 60 fällt das am längsten nicht geöffnete Stück ganz heraus. Favoriten und das offene Stück sind immer sicher. */
+var LIBMAX = 60, VIDMAX = 30;
 function libSave(L) {
-  /* höchstens 30 Stücke; was hinten herausfällt, wird ganz entfernt (vorher blieben Videos unsichtbar im Speicher liegen) */
-  if (L.length > 30) { var fv = favList(); L.slice(30).forEach(function (x) { if (fv.indexOf(x.id) < 0) libPurge(x.id); }); }
-  try { localStorage.setItem('kt:lib', JSON.stringify(L.slice(0, 30))); } catch (e) { storeFull(e); }
+  var fv = favList(), alt = function (L) { return L.filter(function (x) { return x.id !== S.songId && fv.indexOf(x.id) < 0; }).sort(function (a, b) { return (a.t || 0) - (b.t || 0); }); }, weg = [];
+  if (L.length > LIBMAX) { weg = alt(L).slice(0, L.length - LIBMAX); L = L.filter(function (x) { return weg.indexOf(x) < 0; }); }
+  var mv = L.filter(function (x) { return x.saved; }), ohne = mv.length > VIDMAX ? alt(mv).slice(0, mv.length - VIDMAX) : [];
+  ohne.forEach(function (x) { x.saved = false; });
+  try { localStorage.setItem('kt:lib', JSON.stringify(L)); } catch (e) { storeFull(e); return; }   /* erst wenn die Liste sicher steht, wird Platz gemacht */
+  weg.forEach(function (x) { libPurge(x.id); }); ohne.forEach(function (x) { vidPurge(x.id); });
+  if (weg.length) toast('Höchstens ' + LIBMAX + ' Stücke: „' + weg[0].name + '“ wurde entfernt, du hast es am längsten nicht geöffnet.');
+  else if (ohne.length) toast('Platz gemacht: Das Video von „' + ohne[0].name + '“ ist weg, Noten und Sterne bleiben.');
 }
+function vidPurge(id) { libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {}); }
 /* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
 function libPurge(id) {
   if (!id) return;
   try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kt:') === 0 && k !== 'kt:lib' && k.slice(-id.length - 1) === ':' + id) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
-  libDB().then(function (db) { db.transaction('v', 'readwrite').objectStore('v').delete(id); }).catch(function () {});
+  vidPurge(id);
 }
 function libAdd(file) {
   var id = S.songId, L0 = libList(), L = L0.filter(function (x) { return x.id !== id; });
@@ -4637,7 +4647,7 @@ function songMenu(id) {
     goSong(id); var n = 0;
     (function wait() { if (S.songId === id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(go, 200); return; } if (++n < 80) setTimeout(wait, 250); })();
   };
-  el.querySelector('.dl').onclick = function () { close(); confirmDlg('„' + it.name + '“ löschen?', 'Das Video wird von diesem Handy entfernt. Importierst du es später wieder, sind Noten und Sterne wieder da.', 'Löschen', function () { libRemove(id); toast('Stück gelöscht'); }); };
+  el.querySelector('.dl').onclick = function () { close(); confirmDlg('„' + it.name + '“ löschen?', 'Video, Noten und Sterne werden von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.', 'Löschen', function () { libRemove(id); toast('Stück gelöscht'); }); };
 }
 function confirmDlg(title, text, yes, fn) {
   $('ctitle').textContent = title; $('ctext').textContent = text; $('cyes').textContent = yes; $('cdlg').hidden = false; $('cyes').focus();
