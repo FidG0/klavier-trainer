@@ -2689,10 +2689,11 @@ function on21(k) { return S.set[k] === true || S.set.neu21 === true || NEU21U; }
 function toonOn() { return (on21('toon21') || TOONU) && !!window.KTToon && KTToon.Q.st >= 0; }
 function drawToonHand(h, hk, sd, col, kw, alpha) {
   if (!KTToon.ready()) { KTToon.start(); return false; }
-  var tS = T(), dt = h.tnT == null ? 0 : clamp(nowS - h.tnT, 0, 0.1), rs = h.tn == null || Math.abs(tS - h.tnS) > 0.5; h.tnT = nowS; h.tnS = tS;
-  var tg = (h.tg || []).map(function (g) { return g ? { x: RSTG.X(g.x, hk), bl: isBlack[g.n.p], on: g.on, in: g.n.s - tS } : null; }); while (tg.length < 5) tg.push(null);
-  var R = KTToon.hand(h.tn || (h.tn = {}), { X: RSTG.X(h.X, hk), W: RSTG.W, kw: kw, kt: RSTG.kt, kh: RSTG.kh, sd: sd, dt: dt, reset: rs, tg: tg });
-  var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.10 : 0; R.rim = fx ? 0.85 : 0.4; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.10, -0.10, 0.34];
+  var PL = handPlans(), P = h.tnP; if (h.tnK !== PL) { h.tnK = PL; var A = { L: [], R: [] }, sm = 0, sn = 0; S.notes.forEach(function (n) { if (!n.hf || !A[n.h]) return; var u = keyU(n.p); sm += u; sn++; A[n.h].push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1 }); });
+    P = h.tnP = KTToon.plan(A[hk], sd, sn ? sm / sn : 0, RSTG.kh / kw); }
+  if (!P) return false;
+  var R = KTToon.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
+  var c = col.rgb || col, fx = S.set.fx !== false; R.hk = hk; R.gcol = c; R.glow = fx ? 1 : 0; R.wash = fx ? 0.05 : 0; R.rim = fx ? 0.35 : 0.2; if (fx) R.cr = mixc([255, 250, 240], c, 0.35); R.sh = [0.17, 0.13, 0.42];
   TOONQ.push(R); return true;
 }
 function toonFlush(dpr) {
