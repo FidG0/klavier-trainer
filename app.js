@@ -1794,10 +1794,10 @@ function frame(dt) {
   else { gW.addColorStop(0, '#FBF6EC'); gW.addColorStop(0.62, '#F1E9DA'); gW.addColorStop(1, '#D3C7B0'); gB.addColorStop(0, '#3A3550'); gB.addColorStop(0.7, '#16132A'); gB.addColorStop(1, '#0B0918'); }
   for (m = FIRST; m <= LAST; m++) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
-    var frei = active[m] && active[m]._los != null && t > active[m]._los + 0.05 && weichOn();   /* 22.12.: der Finger ist schon weiter, der Ton klingt nach wie mit Pedal: Taste kommt hoch und leuchtet nur noch leise */
-    var tgt = active[m] && !frei ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
+    var frei = active[m] && active[m]._los != null && t > active[m]._los + 0.05 && !P.active && S.set.hands && weichOn();   /* 22.12.: der Finger ist schon weiter, der Ton klingt nach wie mit Pedal: die Taste leuchtet etwas leiser weiter (nicht beim Üben) */
+    var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
     /* Runde 6 (Video-Messlatte): solange der Ton klingt, leuchtet die Taste voll in der Notenfarbe, auch wenn die Hand schon weiter ist */
-    var gtg = active[m] ? (frei ? 0.38 : 1) : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
+    var gtg = active[m] ? (frei ? 0.72 : 1) : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
   }
   if (G3) {
     var bkH = keyH * 0.62;
@@ -2817,7 +2817,7 @@ function weichMehr(h) {
 function drawWeichHand(h, hk, sd, col, kw, alpha) {
   if (!KTHandWeich.ready()) { KTHandWeich.start(); WHW = WHW || performance.now(); if (performance.now() - WHW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
   WHW = 0; var P = weichPlan(h, hk, RSTG.kh / kw); if (!P) return false;
-  var R = KTHandWeich.hand(P, { t: T(), kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
+  var R = KTHandWeich.hand(P, { t: T(), w: nowS, kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
   weichUeber(h, R, P, kw); R.hk = hk; R.col = col.rgb || col; R.fx = S.set.fx !== false; R.kb = RSTG.kb; WHQ.push(R); return true;
 }
 /* Spulen, Wiederholen oder eine neu gerechnete Bahn: die Hand gleitet in 0,35 s hinüber, statt umzuspringen */
