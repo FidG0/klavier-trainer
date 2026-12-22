@@ -251,6 +251,8 @@ function openFile(f, direct) {
 }
 function openFileGo(f) {
   closeSongLayers();
+  /* 22.12. (Gegenprüfung): ein noch laufender Import endet hier immer. Sonst schrieb er seine Töne in das Stück, das inzwischen offen ist, und speicherte sie dort */
+  BK.gen++; bpStop(); S.scan = S.preset = null; busy(false); impMarkOff();
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
@@ -1553,11 +1555,18 @@ function frame(dt) {
     var NB = nbOn();
     if (NB) {   /* 22.12. Klare Noten: Höhe = echte Dauer, immer eine Lücke zur nächsten Note derselben Taste, schwarze Tasten liegen oben */
       var nxN = {};
-      bars.sort(function (a, b) { return b.s - a.s; }).forEach(function (n) { n._nx = nxN[n.p]; nxN[n.p] = n.s; });
+      /* gleichzeitig dieselbe Taste (beide Hände): nur die längste zeichnen, sonst nähmen sie sich gegenseitig den Platz */
+      bars.sort(function (a, b) { return b.s - a.s || b.e - a.e; }).forEach(function (n) {
+        var m = nxN[n.p]; n._dop = false;
+        if (m && m.s - n.s < 0.03) { if (m.e >= n.e) { n._dop = true; return; } m._dop = true; n._nx = m._nx; } else n._nx = m ? m.s : null;
+        nxN[n.p] = n;
+      });
       bars.sort(function (a, b) { return isBlack[a.p] - isBlack[b.p] || a.s - b.s; }).forEach(function (n) {
+        if (n._dop) return;
         var blk = isBlack[n.p], w0 = Wd(n.p), ww = w0 * (blk ? 0.98 : 0.94), x0 = X(n.p) + (w0 - ww) / 2, pt = keyTop / fall, col = COLS[n.h];
-        var on = n.s <= t + 0.01 && n.e >= t, yB = keyTop - Math.max(0, n.s - t) * pt - 1, platz = n._nx != null ? (n._nx - Math.max(n.s, t)) * pt - 3 : 1e9;
-        var h = on ? (n.e - t) * pt : n.e < t ? 0 : Math.min(Math.max((n.e - n.s) * pt - 1.5, ww * 0.95), platz);
+        var on = n.s <= t + 0.01 && n.e >= t, yB = keyTop - Math.max(0, n.s - t) * pt - 1, platz = n._nx != null ? (n._nx - n.s) * pt - 3 : 1e9;
+        var hv = Math.min(Math.max((n.e - n.s) * pt - 1.5, ww * 0.95), platz), ende = n.s + Math.max(0.01, Math.min(n.e - n.s, platz / pt));   /* volle Höhe, sichtbares Ende */
+        var h = on ? hv * clamp((ende - t) / (ende - n.s), 0, 1) : n.e < t ? 0 : hv;   /* klingend gleichmäßig kürzer, ohne Sprung beim Anschlag */
         if (h < 1.5) { if (on) nowAct[n.p] = n; return; }
         KTStage3D.note(x0, yB - h, ww, h, col.rgb, blk, on, false, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
         if (on) nowAct[n.p] = n;
@@ -4269,7 +4278,7 @@ function libSorted() { return libList().slice().sort(function (a, b) { return (b
 function songRow(x, full) {
   var th = songThumb(x.id), fv = isFav(x.id);
   return '<div class="srow' + (x.saved ? '' : ' miss') + '" data-id="' + encodeURIComponent(x.id) + '" style="--hg:' + songGlow(x.id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span>' +
-    '<div class="stx"><b>' + esc(shortName(x.name)) + '</b><small>' + esc((composerOf(x.name) ? composerOf(x.name) + ' · ' : '') + songMeta(x)) + '</small>' + (x.tot ? '<div class="sbar"><i style="width:' + songPct(x) + '%"></i></div>' : '') + '</div>' +
+    '<div class="stx"><b>' + esc(shortName(x.name)) + '</b><small>' + esc([composerOf(x.name), zusatzOf(x.name), songMeta(x)].filter(Boolean).join(' · ')) + '</small>' + (x.tot ? '<div class="sbar"><i style="width:' + songPct(x) + '%"></i></div>' : '') + '</div>' +
     '<div class="sact"><button class="fav' + (fv ? ' on' : '') + '" aria-label="' + (fv ? 'Favorit entfernen' : 'Als Favorit merken') + '" aria-pressed="' + fv + '">' + ICO.heart + '</button>' + (full ? '<button class="more" aria-label="Mehr zu diesem Stück">' + ICO.more + '</button>' : '') + '<button class="pl" aria-label="' + esc(x.name) + ' öffnen">' + ICO.playc + '</button></div></div>';
 }
 function bindRows(box) {
@@ -4309,7 +4318,9 @@ function resumeOf(it) {
   return { t: Math.max(0, t - 1), part: p, n: n, frac: Math.min(1, t / dur), done: false };
 }
 function composerOf(nm) { var sn = shortName(nm); return sn !== nm ? String(nm).split(':')[0] : ''; }
-function shortName(nm) { var m = /^[^:]{2,40}:\s*(.+?)(?:\s*\([^)]*\))?$/.exec(nm || ''); return m ? m[1] : nm; }
+/* Zusatz in Klammern (Op. 9 Nr. 2): steht in der Liste in der Unterzeile, damit sich gleichnamige Stücke unterscheiden */
+function zusatzOf(nm) { var m = composerOf(nm) && /\(([^)]*)\)$/.exec(nm); return m ? m[1] : ''; }
+function shortName(nm) { var m = /^[^:\d]{2,40}:\s*(.+?)(?:\s*\([^)]*\))?$/.exec(nm || ''); return m ? m[1] : nm; }
 function goSong(id) { if (!S.demo && S.songId === id) { $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync(); applyTheme(true); dirty(); return; } libOpen(id); }
 /* 14.12. Startseite A (Marvin 22:59 UTC: „A in noch schöner und ausgefüllter“): unter „Neues Video“ war ein Drittel leer.
    „Letzte 7 Tage“: Minuten je Tag aus kt:days als leuchtende Säulen, nur echte Werte, kein zweites Tagesziel (das steht oben).
@@ -4367,8 +4378,9 @@ function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; 
 function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
 function bspOn() { return !!S.songId && S.songId.indexOf(BSP_FILE + ':') === 0 && !P.active && !S.demo; }
 function openBeispiel() {
-  if (BSP.busy) return; BSP.busy = true; var card = $('bsp'); card.classList.add('ld');
+  if (BSP.busy) return; BSP.busy = true; var card = $('bsp'), vorher = S.file, gen = BK.gen; card.classList.add('ld');
   fetch('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+    if (S.file !== vorher || BK.gen !== gen) return;   /* inzwischen ein anderes Stück geöffnet oder importiert: nicht dazwischenfunken */
     var f = new File([b], BSP_FILE, { type: 'audio/mp4' });
     S.nameOverride = 'Für Elise'; BSP.step = 0; BSP.own = true; try { openFileGo(f); } finally { BSP.own = false; } bspWatch();
   }).catch(function () { toast('Für das Beispiel braucht die App einmal kurz Internet.'); }).then(function () { BSP.busy = false; card.classList.remove('ld'); });
