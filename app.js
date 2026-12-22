@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.31';
+var VERSION = '6.6.32';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -280,28 +280,26 @@ function openFileGo(f) {
    einmal von selbst neu erkannt; „Abbrechen“ behält die alten Noten. */
 var ERK_VER = { v: 4, t: 3 };
 /* 22.12.: Klavier-KI (ktki.js, klavier-ki.bin) statt der allgemeinen Tonerkennung. Gemessen an 36 Aufnahmen mit zwei verschiedenen Klavieren:
-   Töne 87,9 auf 96,9 %, Old Doll nur aus dem Ton 83 auf 94 %. Schalter aus, bis Marvin sie freigibt: S.set.ki22 = true, für einen Aufruf ?ki=1 oder ?ki=0.
+   Töne 87,9 auf 96,9 %, Old Doll nur aus dem Ton 83 auf 94 %. Seit 22.12. an (Marvins Ja per Karte). Rückfall: S.set.ki22 = false, für einen Aufruf ?ki=0.
    Stand der Erkennung mit der Klavier-KI: t4. Klappt sie auf einem Gerät nicht, rechnet die bisherige weiter und der Bericht nennt den Grund. */
 var KI_Q = (/[?&]ki=([01])/.exec(location.search) || [])[1];
-function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 === true; }
-function erkSoll(w) { return w === 't' && kiOn() ? 4 : ERK_VER[w]; }
-/* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist */
+function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 !== false; }
+/* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist (erkAlt) */
 function kiAus(msg) {
   if (!S.diag) return; S.diag.kiaus = String(msg || '').slice(0, 120);
   if (/fetch|network|importScripts/i.test(S.diag.kiaus)) S.diag.kinetz = 1;
 }
+/* Ältere Stücke behalten ihre Noten (Marvins Ja vom 22.12. gilt für neue Importe), „Neu analysieren“ nutzt die neue Erkennung. Von selbst
+   neu erkannt wird nur, was mit eingeschalteter Klavier-KI ohne Netz importiert wurde. */
 function erkAlt() {
   if (S.demo || S.presetRev || !S.notes.length) return false;
   var m = /^([vt])(\d+)$/.exec(S.erk || '');
-  /* Klavier-KI ging auf diesem Gerät nicht: nicht bei jedem Öffnen neu versuchen, „Neu analysieren“ geht weiter von Hand */
-  if (m && m[1] === 't' && +m[2] === ERK_VER.t && S.diag && S.diag.kiaus && !(S.diag.kinetz && navigator.onLine !== false)) return false;
-  /* Ausschnitt der Tastatur, noch ohne die Töne außerhalb des Bildes gelesen */
-  if (m && m[1] === 'v' && kiOn() && S.diag && S.diag.rand === undefined && !S.diag.kiaus && /^\d+ Tasten$/.test(S.diag.tastatur || '') && parseInt(S.diag.tastatur, 10) < 85) return true;
-  return !m || +m[2] < erkSoll(m[1]);
+  if (m && m[1] === 't' && kiOn() && +m[2] === ERK_VER.t && S.diag && S.diag.kinetz) return navigator.onLine !== false;
+  return !m || +m[2] < ERK_VER[m[1]];
 }
 function erkHinweis() {
   if (!erkAlt() || !S.file) return false;
-  var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + erkSoll('t');
+  var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '');
   try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
   var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
   setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; reanalyzeNow(); } }, 1200);
@@ -2876,9 +2874,14 @@ var HHL = hshCopy(HH17); HHL.base = 'ref/haende-l'; HHL.tintT = { glut: 0.42, kr
 function hhMn() { return S.set.hhM !== false && THM.key === 'mondnacht'; }   /* Blindrunde 5 (17.12.): L schlägt D in Mondnacht bei allen drei Prüfern, Glut und Kristall nicht. Deshalb L nur in Mondnacht als Standard, Rückfall hhM:false */
 var HHM = hshCopy(HHL); HHM.base = 'ref/haende-m';   /* Runde 6 (17.12. abends, Marvin: Finger gerader, wie eine echte Hand): Blatt M, lange fast gerade parallele Finger. Blindrunde 21 (17.12.): M vor 6.6.20 in Glut und Kristall, gleich in Mondnacht, darum Standard in allen Themen. Rückfall hhN:false */
 var HHT = hshCopy(HHM); HHT.base = 'ref/haende-t';   /* 20.12. (Marvin 18.12. 05:39 UTC: „Finger bzw Hand bisschen mehr toon artig“): Blatt T = Blatt M als Toon (tests/referenz-buehne/toon.py: glatte Flächen, 3 Tonstufen, warme Kontur, Falten als Tuschelinien), gleiche Form und Knöchel. Rückfall tn20:false = Blatt M */
-function hhCfg() { return S.set.hhN !== false ? (S.set.tn20 !== false ? HHT : HHM) : S.set.hhL === true || (S.set.hh17 !== true && hhMn()) ? HHL : HH17; }
+var HP22L = { kristall: { r: [70, 150, 255], g: ['60,150,255', '130,200,255', '190,225,255'] }, mondnacht: { r: [110, 130, 255], g: ['90,120,255', '150,175,255', '205,215,255'] } };   /* Randlicht und Kuppenglut in den kühlen Themen blau, Thema Glut bleibt orange (Referenz) */
+var HHP = hshCopy(HH17); HHP.base = 'ref/haende-q'; HHP.tilt = 0;   /* 22.12. (Marvin 21.12. „B aber noch viel besser“, 22.12. „noch besser“): Stil B = Blatt K mit neun gemalten Haltungen (Blatt Q und R aus Marvins Gemini), die Stellung folgt dem Spielzustand (PS21) */
+/* Seit 22.12. für alle an (Marvin per Karte 10:32 Berlin: „Gemalte Hand live schalten“). Rückfall auf die Hand davor (Blatt T): hp22 = false, für einen Aufruf ?hand=0. Nur die blasse Haut: hp22w = false */
+var HP_AUS = /[?&]hand=0\b/.test(location.search);
+function hpOn() { return !HP_AUS && S.set.hp22 !== false; }
+function hhCfg() { return hpOn() ? HHP : S.set.hhN !== false ? (S.set.tn20 !== false ? HHT : HHM) : S.set.hhL === true || (S.set.hh17 !== true && hhMn()) ? HHL : HH17; }
 var HSH = { keys: ['fl', 'sy', 'hw', 'ty', 'tilt', 'fan', 'lift', 'prD', 'tintC', 'tintT', 'lum', 'shd', 'cs'], bak: null, on: false, cfg: null };
-function hh17() { return (S.set.hh17 === true || S.set.hhN !== false || hhMn()) && S.set.hd2 !== false && !(window.KTRefH && KTRefH.whole && KTRefH.whole.Q && KTRefH.whole.Q.fb === hhCfg().base); }
+function hh17() { return (hpOn() || S.set.hh17 === true || S.set.hhN !== false || hhMn()) && S.set.hd2 !== false && !(window.KTRefH && KTRefH.whole && KTRefH.whole.Q && KTRefH.whole.Q.fb === hhCfg().base); }
 function applyHandSheet(on) {
   if (!HSH.bak) { HSH.bak = {}; HSH.keys.forEach(function (k) { HSH.bak[k] = hshCopy(RSTW[k]); }); }
   var C = hhCfg(); HSH.keys.forEach(function (k) { if (on) RSTW[k] = hshCopy(C[k]); else if (HSH.bak[k] === undefined) delete RSTW[k]; else RSTW[k] = hshCopy(HSH.bak[k]); });
@@ -2910,7 +2913,7 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
   var cold = rgb[2] > rgb[0] + 20, tC = cold && RSTW.tintC[THM.key] != null;   /* 15.12. kalte Notenfarbe: Haut bleibt warm, das Blau sitzt im Saum (Prüfer: blaue Hand grau-lila und milchig) */
   var PO = { x: xs, y: ty, s: sc, sy: RSTW.sy, mir: sd < 0, col: rgb, a: 1, rim: fx ? (tC ? RSTW.rimC : RSTW.rim) : 0, glow: fx ? (tC ? RSTW.glC : RSTW.gl) : 0, tint: fx ? (tC ? RSTW.tintC[THM.key] : RSTW.tintT[THM.key] != null ? RSTW.tintT[THM.key] : RSTW.tint) : 0, dk: RSTW.dk,
     rot: RSTW.tilt - clamp((h.a || 0) * RSTW.rot, -0.3, 0.3), f: F, st: h.wd || (h.wd = {}), t: nowS, dt: dt, fing: S.set.wfing !== false, gl: gl,
-    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: RSTW.sm || 1, gcol: RSTW.gcol || null, sglo: fx && RSTW.sglo ? RSTW.sglo : 0, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
+    fl: RSTW.fl || 1, fit2: !!RSTW.fit2, sm: hpOn() && S.set.hp22w !== false && RSTW.sm === 3 ? 5 : RSTW.sm || 1,   /* HP22 Variante warme Haut (Prüfer 22.12.: Hand fast so hell wie die weißen Tasten), hp22w = false: wie vorher */ gcol: RSTW.gcol || null, sglo: fx && RSTW.sglo ? RSTW.sglo : 0, gf: !!RSTW.gf, slv: !!RSTW.slv, slx: RSTW.slx, slc: RSTW.slv ? slvCol() : null, lum: fx && RSTW.lum ? RSTW.lum[THM.key] || 0 : 0, fan: RSTW.fan || null, lift: RSTW.lift || 0, prD: RSTW.prD || 0, shd: fx && RSTW.shd ? RSTW.shd[THM.key] || 0 : 0, cs: fx && RSTW.cs ? RSTW.cs : 0 };   /* 16.12. wfing: Finger bewegen sich einzeln (Marvin verlangt), false = feste Hand wie 6.6.13 */
   /* Planer 17.12. abends (Marvin 19:31 UTC: Finger zu gebeugt, Hand soll sich dreidimensional bewegen, hoch, runter, vor, zurück, gleitend): Schalter hm3, Rückfall hm3:false.
      Fährt die Hand seitlich, hebt sich das Handgelenk und kommt der Kamera etwas näher (größer, Handrücken stärker verkürzt) und neigt sich in die Fahrtrichtung;
      beim Anschlag senkt sie sich und streckt sich nach vorn; in Ruhe atmet sie leicht. Finger 8 % länger (weniger gekrümmt). */
@@ -2934,6 +2937,11 @@ function drawWholeHand(h, hk, sd, col, kw, alpha) {
     /* 20.12. FA20 (Marvin 04:31 UTC: Finger spreizen zu wenig, erreichen die Tasten nicht): jeder Finger dreht sich auf seine Taste, Gelenke beugen kräftiger, Anflug höher. Rückfall fa20:false = 6.6.23 */
     if (fa20) { PO.aimOn = true; PO.big = true; }
   }
+  /* 21.12. PS21 (Chef-Auftrag 21.12., Marvins Kritik 17.12. 21:52 „spreizen sich kaum und bewegen sich kaum“): Ruhe, Oktave, Akkord und Lauf bekommen
+     klar verschiedene Handposen wie im Referenzbild (ktrefh.js wpose). Schalter ps21, Standard aus bis Marvins Okay zum Bild. */
+  if ((S.set.ps21 === true || hpOn()) && PO.fj) PO.ps = true;   /* HP22 braucht die Zustände aus PS21 */
+  if (hpOn() && S.set.hp22w !== false && HP22L[THM.key]) { PO.rc = HP22L[THM.key].r; PO.rcg = HP22L[THM.key].g; }
+  if (hpOn() && PO.fj) PO.psH = true;   /* nur mit Zuständen im geladenen Blatt (ktrefh wholeDraw) */
   if (S.set.vweit !== false && ST3.on) PO.s *= S.set.vweitH || (HSH.on && (HSH.cfg === HHM || HSH.cfg === HHT) ? 0.97 : 1.06);   /* Blindrunde 22 (17.12.): Blatt M wirkt zu groß, 0,97 nie schlechter, im Mittel +1 */   /* Planer 17.12.: bei weiterer Ansicht die Hand nur halb so stark verkleinern (Prüfer: kleinere Hände wirkten schwächer) */
   if (fa20 && PO.s > 0) for (var jf = 0; jf < 5; jf++) F[jf].dx *= sc / PO.s * (S.set.faK || 1);   /* FA20: dx war in Blattpunkten bei Größe sc gerechnet, hm3 und vweit ändern die Größe danach (Kuppen außen lagen sonst bis 0,4 Tasten daneben) */
   var ok = Wh.draw(cx, PO);
