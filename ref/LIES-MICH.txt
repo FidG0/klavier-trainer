@@ -20,3 +20,8 @@ Bilder aus fremden Videos (Vorbild-Videos) liegen nie in diesem Repo.
 haende-t.* (Toon-Fassung von Blatt M, Standard seit 6.6.23, Rückfall-Schalter tn20:false = Blatt M): 20.12.2026 rein rechnerisch aus ref/haende-m.webp mit
 tests/referenz-buehne/toon.py (glätten, 3 Tonstufen, Tuschelinien, Spalten zwischen anliegenden Fingern dunkel gefüllt). haende-t.json = haende-m.json,
 haende-t-schein.webp = haende-m-schein.webp, haende-t-rand.webp = haende-m-rand.webp ohne den Saum um die gefüllten Spalten. Keine neuen Eingabebilder.
+
+hand-toon.bin (Gelenkhand, 21.12.2026, Schalter toon21 oder neu21, Standard aus): Netz einer MakeHuman-Grundhand (MakeHuman-Ausgaben und Grundnetz sind CC0),
+mit tests/hand-toon/mk.py verkleinert, geglättet und um Fingerkoordinaten für Fugen und Nägel ergänzt. Gezeichnet wird live von kttoon.js (eigene Zellschattierung,
+Kontur, Fugen). Keine Bilder, keine Fotos, keine Teile aus fremden Videos.
+bg/glut_h.webp ist rein gerechnet (tests/buehne-hochkant/mk.py), bg/mondnacht_h.webp und bg/kristall_h.webp sind Hochkant-Fassungen der eigenen Bilder mondnacht_ki und kristall.
