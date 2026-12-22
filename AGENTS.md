@@ -7,6 +7,8 @@ Du arbeitest als zweiter Entwickler und Prüfer neben Claude. Der Inhaber gibt A
 ## Feste Grenzen
 - Nur eigene Zweige `codex/kt-<thema>`, nur Entwurfs-PRs. Nie auf `main` pushen, nie zusammenführen.
 - `VERSION` in `app.js` und `kt-vNNN` in `sw.js` nie ändern. Das macht nur der Koordinator.
+- Bei jeder Freigabe nach dem Hochzählen `python3 tests/sw_liste.py` laufen lassen: danach lädt ein Update nur geänderte Dateien. Vergessen ist nicht schlimm, dann lädt es wie früher alles.
+- Bühne neu bauen (`ktstage3d.js`): in einem leeren Ordner `npm i three@0.187.0 esbuild`, `src/*.js` hineinkopieren, `npx esbuild stage3d.js --bundle --minify --format=iife --outfile=<Repo>/ktstage3d.js`. Unverändert gebaut ist die Datei Byte für Byte gleich.
 - Nur umsetzen, was als Auftrag gegeben wurde. Alles andere als Vorschlag in die PR-Beschreibung.
 - Neue sichtbare Dinge erst als Bild mit Varianten zeigen, neue Schalter bleiben aus.
 - Keine fremden Videos, Bilder daraus oder fremde Lieder ins Repo, keine Fotos von echten Händen. Testmaterial nur aus `tests/beispiel-lieder/erzeugen.py`.
