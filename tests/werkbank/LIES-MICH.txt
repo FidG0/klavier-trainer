@@ -1,0 +1,26 @@
+Werkbank: Probebilder, Prüfungen und Freigabe, jeweils ein Befehl. Node mit Playwright, Python mit Pillow und NumPy.
+
+1. Probebilder
+   node tests/werkbank/bild.js --themen glut,kristall,mondnacht --zeit 12,40,75 --gegen origin/main
+   Ergebnis: eine Tafel (Pfad steht in der letzten Zeile) und je Bild eine Zahl, wie viel sich geändert hat und wo.
+   Ein Dienst hält Server, Browser und fertig geladene Seiten offen. Nach jeder gespeicherten Änderung lädt er von selbst neu,
+   deshalb dauert der nächste Aufruf wenige Sekunden. Bilder fester Git-Stände werden nur einmal berechnet.
+     --themen a,b      Themen              --zeit 12,40     Sekunden im Stück         --stueck 1     Nummer in songs.js
+     --gegen STAND     Git-Stände links (origin/main, Zweig, Commit, auch mehrere)   --stand STAND  statt des Arbeitsordners
+     --set '{"x":1}'   Einstellungen im Spiel      --url '?x=1'   Adresszusatz        --speicher '{"kt:x":"1"}'  Browserspeicher
+     --js 'Code'       läuft nach dem Laden (auch Dateipfad)   --seite   Startseite statt Spiel, mit --js auch andere Ansichten
+     --quer            Querformat           --groesse 320x568      --dpr 2.81        volle Handy-Schärfe für das letzte Bild
+     --ausschnitt x,y,b,h  in CSS-Pixeln    --ref bild.png   Referenz daneben         --aus datei.png    --breite 1900
+     --frisch          nichts aus dem Zwischenspeicher       --voll   jeden Zwischenschritt zeichnen (Gegenprobe, langsam)
+   node tests/werkbank/bild.js --stopp       Dienst beenden (geht sonst nach 45 Minuten Ruhe von selbst aus)
+   Warum schnell: vor jedem Bild spielt die App 68 Zwischenschritte. Gerechnet werden alle, gezeichnet wird nur der letzte.
+   Die Uhr steht still und der Zufall ist fest, derselbe Stand gibt also dasselbe Bild. Bildraten misst man damit nicht.
+   Hintergrund und Kamera laufen über eine --zeit-Liste weiter. Mit --einzeln beginnt jeder Zeitpunkt in einer frischen Seite.
+
+2. Prüfungen
+   node tests/werkbank/tests.js              alle Abläufe gleichzeitig          node tests/werkbank/tests.js warten   nur passende
+   Rot heißt: eine erwartete Zeile fehlt (Liste oben in tests.js). WB_APP=<Ordner> prüft eine andere Fassung der App.
+   schnell.js nimmt dabei den Prüfskripten die Grafikarbeit ab. Bildvergleiche aus tests/technik-22-12 laufen weiter einzeln.
+
+3. Freigabe
+   python3 tests/werkbank/live.py            zeigt die zwei Befehle. "schalten" nur mit ausdrücklicher Freigabe des Eigentümers.
