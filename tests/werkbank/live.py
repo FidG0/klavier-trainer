@@ -46,6 +46,11 @@ FEST = {'app.js': [r"(?m)^var VERSION = '.*$"], 'sw.js': [r"(?m)^var V = 'kt-v.*
 def liste(sw): return re.findall(r"'([^']+)'", re.search(r'(?m)^var CORE = .*$', sw).group(0))
 
 
+def hoeher(wir, die):
+    """Bewusster Sprung im Zweig, etwa von 6.6 auf 6.7? Der bleibt stehen."""
+    n = [[int(z) for z in re.search(V, x)[2].strip('.').split('.')] for x in (wir, die)]; return n[0] > n[1]
+
+
 def main_holen(quelle='origin/main'):
     """main in den Zweig holen. Die Zeilen, an denen sich jede Freigabe beißt (Version, Fingerabdrücke, Dateiliste), löst der Befehl selbst."""
     if not subprocess.run(['git', 'merge-base', '--is-ancestor', quelle, 'HEAD']).returncode: return
@@ -58,14 +63,15 @@ def main_holen(quelle='origin/main'):
     with tempfile.TemporaryDirectory() as t:
         for d in [d for d in streit if d in FEST]:     # noch einmal, nachdem diese Zeilen auf allen drei Seiten wie main lauten
             for m in FEST[d]:
-                neu = re.search(m, drei[d][2])
+                neu = re.search(m, drei[d][0 if 'VERSION' in m and hoeher(drei[d][0], drei[d][2]) else 2])
                 if neu: drei[d] = [re.sub(m, lambda _: neu.group(0), x, count=1) for x in drei[d]]
             for i, x in enumerate(drei[d]): schreib(f'{t}/{i}', x)
             e = subprocess.run(['git', 'merge-file', '-p', *(f'{t}/{i}' for i in range(3))], capture_output=True)
             schreib(d, e.stdout.decode('utf-8'))
             if e.returncode == 0: lauf('git', 'add', d); streit.remove(d)
-    if 'sw.js' not in streit: schreib('sw.js', re.sub(r'(?m)^var CORE = .*$', lambda _: 'var CORE = [' + ', '.join(f"'{f}'" for f in core) + '];', lies('sw.js'), count=1)); lauf('git', 'add', 'sw.js')
-    if streit: sys.exit('ABBRUCH: echte Konflikte, von Hand lösen, git add und git commit, dann wieder "fertig": ' + ', '.join(streit) + ('. Dateiliste in sw.js soll sein: ' + str(core) if 'sw.js' in streit else ''))
+    schreib('sw.js', re.sub(r'(?m)^var CORE = .*$', lambda _: 'var CORE = [' + ', '.join(f"'{f}'" for f in core) + '];', lies('sw.js'), count=1))
+    if 'sw.js' not in streit: lauf('git', 'add', 'sw.js')
+    if streit: sys.exit('ABBRUCH: echte Konflikte, von Hand lösen, git add und git commit, dann wieder "fertig": ' + ', '.join(streit))
     lauf('git', 'commit', '-q', '-m', 'main eingearbeitet'); print('main eingearbeitet, keine Konflikte')
 
 
@@ -82,7 +88,7 @@ def fertig():
     alt = stand(lauf('git', 'show', 'origin/main:app.js'), lauf('git', 'show', 'origin/main:sw.js')); app, sw = lies('app.js'), lies('sw.js')
     if not gleich and ZAHL(stand(app, sw)) <= ZAHL(alt):   # sonst wurde in dieser PR schon gezählt
         ma, ms = lauf('git', 'show', 'origin/main:app.js'), lauf('git', 'show', 'origin/main:sw.js')
-        app = re.sub(V, lambda _: (lambda m: m[1] + m[2] + str(int(m[3]) + 1) + m[4])(re.search(V, ma)), app, count=1)
+        if not hoeher(app, ma): app = re.sub(V, lambda _: (lambda m: m[1] + m[2] + str(int(m[3]) + 1) + m[4])(re.search(V, ma)), app, count=1)
         sw = re.sub(K, lambda _: (lambda m: m[1] + str(int(m[2]) + 1) + m[3])(re.search(K, ms)), sw, count=1); schreib('app.js', app); schreib('sw.js', sw)
     lauf(sys.executable, 'tests/sw_liste.py')   # immer: sonst behält das Update auf dem Handy eine alte Datei
     v, k = stand(lies('app.js'), lies('sw.js')); print(f'Version {v} ({k}), vorher {alt[0]} ({alt[1]})')

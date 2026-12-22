@@ -34,7 +34,7 @@ async function dienst() {
     const auftrag = { staende, breite: +a.breite || 1900, stueck: grund.stueck };
     if (a.bewegung) auftrag.spitzen = await Promise.all(staende.map(async (s) => (await hol(s, { mess: { ...von(a.bewegung === true ? '0-30' : a.bewegung), bps: 60 } })).spitzen));
     if (a.film) {
-      const f = { ...von(a.film), bps: +a.bps || 12, form: a.ausschnitt ? a.ausschnitt.split(',').map(Number) : a.voll || a.quer || a.groesse ? null : [0, 150, 384, 420] }, teile = Math.max(1, Math.min(3, Math.floor(4 / staende.length)));
+      const f = { ...von(a.film), bps: [5, 6, 10, 12, 15, 20, 30, 60].reduce((x, y) => Math.abs(y - (+a.bps || 12)) < Math.abs(x - (+a.bps || 12)) ? y : x), form: a.ausschnitt ? a.ausschnitt.split(',').map(Number) : a.voll || a.quer || a.groesse ? null : [0, 150, 384, 420] }, teile = Math.max(1, Math.min(3, Math.floor(4 / staende.length)));
       auftrag.film = await Promise.all(staende.map(async (s) => (await Promise.all(Array.from({ length: teile }, (_, teil) => hol(s, { film: { ...f, teil, teile } })))).flatMap((r) => r.bilder).sort((x, y) => x.k - y.k)));
       auftrag.bps = f.bps; auftrag.aus = path.resolve(a.aus && a.aus !== true ? a.aus.replace(/\.\w+$/, '') : `${LAGER}/film-${process.pid}`);
     }

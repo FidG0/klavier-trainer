@@ -26,8 +26,11 @@ Werkbank: Code finden, Probebilder, Film und Bewegung, Prüfungen und Freigabe, 
    node tests/werkbank/bild.js --bewegung 0-20 --gegen origin/main     nur Zahlen, wenige Sekunden: Sprünge, Tempo, Ruck, Öffnen der Hand,
                                              Treffer (liegt eine Kuppe auf der Taste), Druck (bewegt sich der Finger sichtbar beim Anschlag), schlimmste Stellen
    node tests/werkbank/bild.js --film 6-8 --bps 15 --gegen origin/main  Bogen aller Bilder und Video alt neben neu, am besten um eine der schlimmsten Stellen
+                                             --bps 60 zeigt auch Sprünge, die nur ein Bild dauern
      --stueck x        Tonleiter und Akkorde, beide Hände, der härteste Fall          --voll oder --ausschnitt   anderer Bildausschnitt als die Hände
-   Sprünge und Ruck dürfen gegen origin/main nicht steigen, Treffer und Druck nicht sinken. Die Zahlen ersetzen das Ansehen nicht.
+   Mit --gegen steht am Ende ein Urteil: "nichts schlechter" oder was genau schlechter wurde. Das gehört in jede Abgabe an den Händen.
+   Film und Zahlen rechnen dieselben Schritte (1/60 s, 4 s Vorlauf). Gemessen werden die Fingerspitzen, nicht der Handrücken, und bei
+   gleichmäßigem Takt: Ruckler eines langsamen Handys zeigt das nicht. python3 tests/werkbank/bewegung.py --selbsttest prüft die Messung selbst.
 
 2. Prüfungen
    node tests/werkbank/tests.js              alle Abläufe gleichzeitig          node tests/werkbank/tests.js warten   nur passende

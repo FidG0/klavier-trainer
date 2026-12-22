@@ -132,25 +132,26 @@ function geaendert() {
 for (const e of fs.readdirSync(REPO, { withFileTypes: true })) if (e.isDirectory() && !RAUS.test(e.name)) fs.watch(path.join(REPO, e.name), { recursive: true }, geaendert);
 fs.watch(REPO, (_, n) => { if (n && !RAUS.test(n)) geaendert(); });
 
-/* Bewegung: alle Schritte rechnen, nichts zeichnen, je Bild die Fingerspitzen notieren. Läuft im Browser der App. */
+/* Bewegung und Film rechnen immer in Schritten von 1/60 s mit demselben Vorlauf, sonst zeigt der Film etwas anderes als die Zahlen messen. */
+const TAKT = 60, VORLAUF = 4;
+function anlauf([von, takt, vorlauf]) { const K = window.__kt; K.S.demo = true; Math.__seed(7); try { KTStage3D.clear(); } catch (e) { /* ohne 3D-Bühne */ } for (let k = vorlauf * takt; k > 0; k--) K.stepAt(von - k / takt, 1 / takt); }
+/* Alle Schritte rechnen, nichts zeichnen, je Bild die Fingerspitzen notieren. Läuft im Browser der App. */
 function spitzen({ von, bis, bps }) {
-  const K = window.__kt, G = K.RSTG, dt = 1 / bps, aus = []; K.S.demo = true; Math.__seed(7); try { KTStage3D.clear(); } catch (e) { /* ohne 3D-Bühne */ }
-  for (let t = von - 1.5; t < von; t += dt) K.stepAt(t, dt);
-  const r = (h) => h && h.map((p) => [+(p[0]).toFixed(2), +(p[1]).toFixed(2)]);
-  for (let k = 0; von + k * dt < bis; k++) { const t = von + k * dt; K.stepAt(t, dt); aus.push({ t: +t.toFixed(4), L: r(G.tips && G.tips.L), R: r(G.tips && G.tips.R), kw: G.W / K.vis.w, s: K.vis.s }); }
+  const K = window.__kt, G = K.RSTG, aus = [], alt = {};
+  const r = (h) => { const m = G.tipsH && G.tipsH[h] && G.tipsH[h][0], neu = m != null && m !== alt[h]; alt[h] = m; return neu && G.tips[h] ? G.tips[h].map((p) => [+p[0].toFixed(2), +(p[1] + (G.hly || 0)).toFixed(2)]) : null; }; // nicht gezeichnete Hand: alte Werte zählen nicht
+  for (let k = 0; von + k / bps < bis - 1e-6; k++) { const t = von + k / bps; K.stepAt(t, 1 / bps); aus.push({ t: +t.toFixed(4), L: r('L'), R: r('R'), kw: G.W / K.vis.w, s: K.vis.s, oben: G.kt, unten: G.kb }); }
   K.S.demo = false;
-  return { bps, bilder: aus, noten: K.S.notes.filter((n) => n.s >= von && n.s < bis).map((n) => ({ s: n.s, p: n.p, h: n.h, f: n.f })) };
+  return { bps, bilder: aus, noten: K.S.notes.filter((n) => n.s >= von && n.s < bis).map((n) => ({ s: n.s, p: n.p, h: n.h, f: n.hf || n.f })) };
 }
-/* Film: jede Seite rechnet alle Bilder, zeichnet aber nur jedes n-te. So teilen sich mehrere Browser einen Film, und er ist Bild für Bild derselbe. */
+/* Film: jede Seite rechnet alle Schritte, zeichnet aber nur jedes n-te Bild. So teilen sich mehrere Browser einen Film, und er ist Bild für Bild derselbe. */
 async function film(st, o, s) {
-  const { von, bis, bps, teil, teile, form } = o.film, n = Math.ceil((bis - von) * bps - 1e-6), ziele = [];
-  await s.pg.evaluate((von) => { const K = window.__kt; K.S.demo = true; Math.__seed(7); try { KTStage3D.clear(); } catch (e) { /* ohne 3D-Bühne */ } for (let k = 0; k < 52; k++) K.stepAt(von - 3.5 + k / 15, 1 / 15); }, von);
+  const { von, bis, bps, teil, teile, form } = o.film, n = Math.ceil((bis - von) * bps - 1e-6), je = TAKT / bps, ziele = [];
   for (let k = 0; k < n; k++) {
-    const mein = k % teile === teil;
-    await s.pg.evaluate(([t, dt, mein]) => { window.__mal = mein; window.__kt.stepAt(t, dt); window.__mal = false; }, [von + k / bps, 1 / bps, mein]);
-    if (!mein) continue;
+    if (k % teile !== teil) { await s.pg.evaluate(([t, je, takt]) => { for (let i = 0; i < je; i++) window.__kt.stepAt(t + i / takt, 1 / takt); }, [von + k / bps, je, TAKT]); continue; }
+    await s.pg.evaluate(([t, takt]) => { window.__mal = true; window.__kt.stepAt(t, 1 / takt); window.__mal = false; }, [von + k / bps, TAKT]);
     const datei = path.join(LAGER, 'bilder', sha(JSON.stringify([WERKZEUG, st.id, { ...o, frisch: 0, film: { ...o.film, teil: 0 } }, k])) + '.jpg');
     await s.pg.screenshot({ path: datei, type: 'jpeg', quality: 92, animations: 'disabled', ...(form ? { clip: { x: form[0], y: form[1], width: form[2], height: form[3] } } : {}) }); ziele.push({ t: von + k / bps, k, datei });
+    await s.pg.evaluate(([t, je, takt]) => { for (let i = 1; i < je; i++) window.__kt.stepAt(t + i / takt, 1 / takt); }, [von + k / bps, je, TAKT]);
   }
   return ziele;
 }
@@ -163,6 +164,7 @@ async function mach(standName, o) {
     const grund = { ...o }; delete grund.film; delete grund.mess; grund.zeit = [0]; // dieselbe vorgeladene Seite wie für Bilder
     const s = await nimm(st, grund);
     try {
+      await s.pg.evaluate(anlauf, [(o.film || o.mess).von, TAKT, VORLAUF]);
       const r = { stand: st.id, bilder: o.film ? await film(st, o, s) : [], fehler: s.fehler, ...(o.mess ? { spitzen: await s.pg.evaluate(spitzen, o.mess) } : {}) };
       if (arbeit && kennung() !== st.id) r.fehler.push('Datei während der Aufnahme geändert, bitte noch einmal aufrufen');
       if (!r.fehler.length) fs.writeFileSync(merker, JSON.stringify(r));

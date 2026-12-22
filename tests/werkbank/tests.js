@@ -27,12 +27,12 @@ if (!L.length) { console.log('Keine Prüfung passt zu ' + WAHL); process.exit(2)
 /* Schon einmal grün mit genau diesem Inhalt? Dann nicht noch einmal. Versionszeilen zählen nicht mit, sie ändern keinen Ablauf. --neu erzwingt den Lauf. */
 const MERK = path.join(require('os').tmpdir(), 'werkbank-gruen.json');
 function inhalt() {
-  const h = require('crypto').createHash('sha256').update(JSON.stringify(process.versions));
+  const h = require('crypto').createHash('sha256').update(JSON.stringify([process.versions, require('playwright').chromium.executablePath()]));
   (function lauf(d, oben) {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (e.name.startsWith('.') || (oben && /^(node_modules|android|docs)$/.test(e.name))) continue;
       const p = path.join(d, e.name); if (e.isDirectory()) { lauf(p); continue; } if (!e.isFile()) continue;
-      let b = fs.readFileSync(p); if (oben && /^(app|sw)\.js$/.test(e.name)) b = b.toString('utf8').replace(/^var (VERSION|V|REV) = .*$/gm, '');
+      let b = fs.readFileSync(p); if (oben && /^(app|sw)\.js$/.test(e.name)) b = b.toString('utf8').replace(/^var VERSION = '\d+\.\d+\.\d+';/m, '').replace(/^var V = 'kt-v\d+';/m, '').replace(/^var REV = (\{.*\});$/m, (z, j) => { try { JSON.parse(j); return ''; } catch (e) { return z; } }); // nur heile Zeilen, eine kaputte zählt
       h.update(path.relative(APP, p) + '\0').update(b);
     }
   })(APP, true);
@@ -64,6 +64,6 @@ s.listen(0, '127.0.0.1', async () => {
   await Promise.all([0, 1].map(async () => { while (nochmal.length) { const i = nochmal.shift(); erg[i] = { ...await lauf(L[i]), zweit: true }; } }));
   for (const e of erg) console.log(`${e.gut ? 'ok    ' : 'FEHLER'} ${e.name} (${e.s.toFixed(0)} s${e.zweit ? ', im zweiten Lauf' : ''})` + (e.gut && !WAHL ? '' : '\n  ' + e.aus.split('\n').slice(0, 25).join('\n  ')));
   const f = erg.filter((e) => !e.gut).length; const w = erg.filter((e) => e.gut && e.zweit).map((e) => e.name); if (w.length) console.log('Erst im zweiten Lauf gut, bei Wiederholung nachsehen: ' + w.join('; '));
-  console.log(`${L.length - f} von ${L.length} gut in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${ZUGLEICH} zugleich`); if (ganz && !f && inhalt() === vorher) { let m = {}; try { m = JSON.parse(fs.readFileSync(MERK, 'utf8')); } catch (e) { /* neu */ } m[vorher] = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }); fs.writeFileSync(MERK, JSON.stringify(Object.fromEntries(Object.entries(m).slice(-50)))); }
+  console.log(`${L.length - f} von ${L.length} gut in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${ZUGLEICH} zugleich`); if (ganz && !f && !w.length && inhalt() === vorher) { let m = {}; try { m = JSON.parse(fs.readFileSync(MERK, 'utf8')); } catch (e) { /* neu */ } m[vorher] = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }); fs.writeFileSync(MERK, JSON.stringify(Object.fromEntries(Object.entries(m).slice(-50)))); }
   process.exit(f ? 1 : 0);
 });

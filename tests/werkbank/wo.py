@@ -12,7 +12,7 @@ if not arg: sys.exit(__doc__)
 git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True, errors='replace').stdout
 lies = lambda d: git('show', 'origin/main:' + d) if MAIN else open(d, encoding='utf-8', errors='replace').read()
 DATEIEN = [d for d in git('ls-files').split('\n') if '/' not in d and re.search(r'\.(js|css|html)$', d) and not re.search(r'\.min\.|songs\.js$', d)]
-KOPF = re.compile(r"(?:async\s+)?function\s*\*?\s*([\w$]+)\s*\(|(?<![\w$.])([\w$][\w$.]*)\s*[=:]\s*(?:async\s*)?(?:function\s*\*?\s*[\w$]*\s*\(|\([^()]*\)\s*=>\s*\{|[\w$]+\s*=>\s*\{)")
+KOPF = re.compile(r"""(?:async\s+)?function\s*\*?\s*([\w$]+)\s*\(|(?<![\w$.])((?:[\w$]+\(\s*['"][^'"\n]*['"]\s*\)\.)?[\w$][\w$.]*)\s*[=:]\s*(?:async\s*)?(?:function\s*\*?\s*[\w$]*\s*\(|\([^()]*\)\s*=>\s*\{|[\w$]+\s*=>\s*\{)""")
 
 
 def leer(q):
@@ -64,13 +64,13 @@ def ende(q, auf):
     return len(q)
 
 
-def funktionen(q):
+def funktionen(q, t):
     aus = []
     for m in KOPF.finditer(q):
         if m.end() and q[m.end() - 1] == '(': k = ende(q, m.end() - 1); auf = q.find('{', k)
         else: auf = m.end() - 1
         if auf < 0 or q[k if q[m.end() - 1] == '(' else auf:auf].strip(): continue
-        name = m.group(1) or m.group(2)
+        g = 1 if m.group(1) else 2; name = t[m.start(g):m.end(g)]      # aus dem echten Text, in q sind Zeichenketten leer
         if name not in ('if', 'for', 'while', 'switch', 'return'): aus.append((m.start(), ende(q, auf), name))
     return aus
 
@@ -78,17 +78,27 @@ def funktionen(q):
 kurz = lambda z, b=400: z if ALLES or len(z) <= b else z[:b] + f' … (+{len(z) - b} Zeichen)'
 quell = {}
 def hol(d):
-    if d not in quell: t = lies(d); quell[d] = (t, *([(l := leer(t)), funktionen(l)] if d.endswith('.js') else [t, []]))
+    if d not in quell:
+        t = lies(d)
+        if d.endswith('.js'): l = leer(t)
+        elif d.endswith('.html'):      # nur der eingebettete Code, der Rest leer, damit die Zeilen stimmen
+            l, bis = '', 0
+            for m in re.finditer(r'(<script(?![^>]*\ssrc=)[^>]*>)(.*?)</script>', t, re.S): l += re.sub(r'[^\n]', ' ', t[bis:m.start(2)]) + leer(m[2]); bis = m.end(2)
+            l += re.sub(r'[^\n]', ' ', t[bis:])
+        else: l = re.sub(r'[^\n]', ' ', t)
+        quell[d] = (t, l, funktionen(l, t))
     return quell[d]
 zeile = lambda t, p: t.count('\n', 0, p) + 1
 
+fehlt = [d for d in arg[1:] if not (d in DATEIEN if MAIN else os.path.exists(d))]
+if fehlt: sys.exit('Gibt es hier nicht: ' + ', '.join(fehlt))
 if m := re.fullmatch(r'([\w./-]+):(\d+)(?:-(\d+))?', arg[0]):
     z = lies(m[1]).split('\n'); v = int(m[2])
     for i in range(v, min(len(z), int(m[3] or v)) + 1): print(f'{i}: {kurz(z[i - 1])}')
 elif arg[0].startswith('='):
     name, n = arg[0][1:], 0
     for d in arg[1:] or DATEIEN:
-        if not d.endswith('.js') or name.split('.')[-1] not in lies(d): continue
+        if name.split('.')[-1] not in lies(d): continue
         t, l, F = hol(d); treff = [f for f in F if f[2] == name or f[2].endswith('.' + name)]
         if not treff: treff = [(m.start(), ende(l, m.end() - 1), name) for m in re.finditer(r'(?<![\w$.])' + re.escape(name) + r'\s*=\s*[{\[(]', l)]
         for a, b, _ in treff: n += 1; a = max(t.rfind('\n', 0, a) + 1, a - 60) if not t[t.rfind('\n', 0, a) + 1:a].strip() else a; print(f'--- {d}:{zeile(t, a)} bis {zeile(t, b)}, {b - a} Zeichen\n{t[a:b]}')
@@ -101,16 +111,18 @@ elif arg[0] in DATEIEN:
 else:
     try: r = re.compile(arg[0], re.I)
     except re.error: r = re.compile(re.escape(arg[0]), re.I)
-    summe = 0; grenze = 10 ** 9 if ALLES else 40
+    summe = gezeigt = 0; grenze = 10 ** 9 if ALLES else 40
     for d in arg[1:] or DATEIEN:
-        t = lies(d); letzte = -999
-        if not r.search(t): continue
-        F = hol(d)[2]
+        t = lies(d); reihen = []       # nahe Treffer in derselben Zeile werden eine Reihe
         for m in r.finditer(t):
-            if m.start() - letzte < 80: continue
-            letzte = m.start(); summe += 1
-            if summe > grenze: continue
-            um = [f for f in F if f[0] <= m.start() < f[1]]; f = min(um, key=lambda f: f[1] - f[0])[2] if um else '-'
-            a, b = max(t.rfind('\n', 0, m.start()) + 1, m.start() - 60), t.find('\n', m.end()); b = min(len(t) if b < 0 else b, m.end() + 100)
-            print(f'{d}:{zeile(t, m.start())} [{f}] {t[a:b].strip()}')
-    print(f'{summe} Stellen' + (f', {grenze} gezeigt. Genauer suchen, Datei angeben oder --alles' if summe > grenze else ''))
+            summe += 1
+            if reihen and m.start() - reihen[-1][1] < 100 and '\n' not in t[reihen[-1][0]:m.start()]: reihen[-1][1:] = [m.end(), reihen[-1][2] + 1]
+            else: reihen.append([m.start(), m.end(), 1])
+        F = hol(d)[2] if reihen else []
+        for p, e, k in reihen:
+            gezeigt += 1
+            if gezeigt > grenze: continue
+            um = [f for f in F if f[0] <= p < f[1]]; f = min(um, key=lambda f: f[1] - f[0])[2] if um else '-'
+            a, b = max(t.rfind('\n', 0, p) + 1, p - 60), t.find('\n', e); b = min(len(t) if b < 0 else b, max(e, min(e, p + 200)) + 60)
+            print(f'{d}:{zeile(t, p)} [{f}]{f" {k}x" if k > 1 else ""} {kurz(t[a:b].strip(), 320)}')
+    print(f'{summe} Treffer in {gezeigt} Reihen' + (f', {grenze} gezeigt. Genauer suchen, Datei angeben oder --alles' if gezeigt > grenze else ''))
