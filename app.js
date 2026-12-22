@@ -2143,8 +2143,12 @@ var FSPAN = { '12': [-5, -3, 1, 5, 8, 10], '13': [-4, -2, 3, 7, 9, 11], '14': [-
   '23': [1, 1, 1, 2, 3, 5], '24': [1, 1, 3, 4, 5, 7], '25': [2, 2, 5, 6, 8, 10], '34': [1, 1, 1, 2, 2, 4], '35': [1, 1, 3, 4, 5, 7], '45': [1, 1, 1, 2, 3, 5] };
 /* Regelgewichte des Fingersatzes (aus dem Video eines echten Pianisten abgeglichen, siehe tests/) */
 var FP = { same: 4, str: 3, rel1: 2, rel2: 1, imp: 0, impC: 14, oct: 1.5, octC: 5, ffp: 0, ffpC: 0.5, cross: 1.5, crossB: 0, t34: 1, bT1: 0, bT1c: 1, bT5: 1.5, bT5c: 0.5, weak: 0.35, rep: 5.25, rep2: 4, seqW: 3, rest: 0.25, keep: 0, fig: 2, vid: 50 };
-function spanCost(fa, pa, fb, pb, side, seq) {
-  if (fa === fb) return pa === pb ? FP.keep : FP.same + Math.abs(pa - pb) * 0.6;   /* derselbe Finger auf anderem Ton: nur zum Umsetzen */
+/* 22.12. fs22 (in neu21, Standard aus): drei Dinge, die eine Hand nicht so macht. Zwei lange Finger kreuzen sich nicht (kr: kleiner Finger auf den tieferen Nachbarn des Ringfingers),
+   der Daumen geht bei einem Schritt oder Triller nicht auf Schwarz (dt), und hat die Hand Zeit, setzt sie lieber neu an, als sich zu verrenken (ruhe). */
+var FS22 = { kr: 7, dt: 2.5, ruhe: 0.45, zw: 1, gl: 1, on: false };
+function spanCost(fa, pa, fb, pb, side, seq, gap) {
+  var neu = seq && FS22.on;
+  if (fa === fb) return pa === pb ? FP.keep : (FP.same + Math.abs(pa - pb) * 0.6) * (neu ? 1 - (1 - FS22.ruhe) * clamp((gap - 0.35) / 0.25, 0, 1) : 1);   /* derselbe Finger auf anderem Ton: nur zum Umsetzen */
   var f1 = Math.min(fa, fb), f2 = Math.max(fa, fb), p1 = fa < fb ? pa : pb, p2 = fa < fb ? pb : pa;
   var d = (p2 - p1) * side, T0 = FSPAN['' + f1 + f2], c = 0, sw = seq ? FP.seqW : 0, T = [T0[0] - sw, T0[1] - sw, T0[2], T0[3], T0[4] + sw, T0[5] + sw];
   if (d < T[1]) c += FP.str * (T[1] - d); if (d > T[4]) c += FP.str * (d - T[4]);                         /* Dehnung */
@@ -2154,6 +2158,9 @@ function spanCost(fa, pa, fb, pb, side, seq) {
   /* Fünf-Finger-Lage: benachbarte Tasten mit benachbarten Fingern (Abstand der Finger passt zum Abstand der Tasten) */
   if (d > 0) { var wd = Math.abs(keyU(p2) - keyU(p1)); c += Math.min(2, Math.abs((f2 - f1) - wd) * (seq ? FP.ffp : FP.ffpC)); }
   if (seq && f1 === 1 && d < 0) c += FP.cross + (isBlack[fa === 1 ? pb : pa] && !isBlack[fa === 1 ? pa : pb] ? FP.crossB : 0);   /* Daumen unter- oder übersetzen */
+  if (neu && f1 > 1 && d < 0) c += FS22.kr;
+  if (neu && Math.abs(pa - pb) <= 2 && (fa === 1 && isBlack[pa] && !isBlack[pb] || fb === 1 && isBlack[pb] && !isBlack[pa])) c += FS22.dt;
+  if (neu && d > T0[3] && (f2 === 5 && f1 < 3)) c -= Math.min(d - T0[3], sw) * (f1 === 1 ? FP.rel2 : FP.rel1);   /* nacheinander darf die Hand auch weiter aufgehen (5 2 1 über eine Dezime) */
   if (seq && fa === 3 && fb === 4) c += FP.t34 + (!isBlack[pa] && isBlack[pb] ? 1 : 0);
   return c;
 }
@@ -2191,9 +2198,12 @@ function fingerDP(ev, side) {
       prev.cand.forEach(function (pc, pi) {
         /* jeder neue Ton wird am nächstgelegenen Ton davor gemessen (so zählt im Akkord der passende Finger) */
         var t = 0;
-        s.ps.forEach(function (nb, j) { var bj = 0, bd = 1e9; prev.ps.forEach(function (na, q) { var dd = Math.abs(na.p - nb.p); if (dd < bd) { bd = dd; bj = q; } }); t += spanCost(pc.fs[bj], prev.ps[bj].p, cd.fs[j], nb.p, side, true); });
+        s.ps.forEach(function (nb, j) { var bj = 0, bd = 1e9; prev.ps.forEach(function (na, q) { var dd = Math.abs(na.p - nb.p); if (dd < bd) { bd = dd; bj = q; } }); t += spanCost(pc.fs[bj], prev.ps[bj].p, cd.fs[j], nb.p, side, true, gap); });
         /* derselbe Finger gleich danach auf einer anderen Taste: bei schnellem Spiel macht das kein Pianist */
         if (gap < 0.4) s.ps.forEach(function (nb, j) { prev.ps.forEach(function (na, q) { if (pc.fs[q] === cd.fs[j] && na.p !== nb.p) t += gap < 0.2 ? FP.rep : FP.rep2; }); });
+        /* fs22: auch der vorletzte Ton zählt. Derselbe Finger auf einer entfernten Taste heißt Hüpfen, derselbe Ton mit anderem Finger heißt Umgreifen */
+        var vor = FS22.on && k > 1 && s.e.s - st[k - 2].e.s < 0.8 ? st[k - 2] : null, vc = vor && vor.cand[prev.best[pi].from];
+        if (vc) s.ps.forEach(function (nb, j) { vor.ps.forEach(function (na, q) { if (vc.fs[q] === cd.fs[j]) t += FS22.zw * Math.max(0, Math.abs(na.p - nb.p) - 2); else if (na.p === nb.p) t += FS22.gl; }); });
         t /= s.ps.length;
         var v = prev.best[pi].v + t * w;
         if (v < bv) { bv = v; bi = pi; }
@@ -2221,6 +2231,10 @@ function fingerDP(ev, side) {
       if (tot < 3) return;
       var bf = n.hf; Object.keys(cnt).forEach(function (f) { if (cnt[f] > cnt[bf] || !cnt[bf]) bf = +f; });
       if (bf === n.hf || cnt[bf] < tot * 0.5) return;
+      if (FS22.on) {   /* nur tauschen, wenn es zu den Nachbarn mindestens so gut passt */
+        var um = function (f) { var c = 0; [k - 1, k + 1].forEach(function (q) { var o = st[q]; if (!o || Math.abs(o.e.s - s.e.s) > 0.8) return; o.ps.forEach(function (m) { c += q < k ? spanCost(m.hf, m.p, f, n.p, side, true, s.e.s - o.e.s) : spanCost(f, n.p, m.hf, m.p, side, true, o.e.s - s.e.s); }); }); return c; };
+        if (um(bf) > um(n.hf)) return;
+      }
       if (s.ps.some(function (m, j) { return j !== i && (m.hf === bf || (j < i ? m.hf >= bf : m.hf <= bf)); })) return;
       n.hf = bf;
     });
@@ -2336,7 +2350,7 @@ function planHand(hk) {
   var ev = [];
   /* Töne, die fast gleichzeitig beginnen, sind ein Griff. Ausnahme Glissando: dort ist jeder Ton ein eigener Anschlag. */
   N.forEach(function (n) { var e = ev[ev.length - 1]; if (e && n.s - e.s < 0.06 && !n.gl && !e.n[0].gl) e.n.push(n); else ev.push({ s: n.s, n: [n] }); });
-  fingerDP(ev, sd);
+  FS22.on = on21('fs22'); fingerDP(ev, sd);
   /* Zeiten der Oktavgriffe (Daumen und kleiner Finger, eine Oktave oder mehr): dazwischen bleibt die Hand gespreizt */
   ev.forEach(function (e) {
     var f1 = e.n.filter(function (n) { return n.hf === 1; }), f5 = e.n.filter(function (n) { return n.hf === 5; });
@@ -2393,7 +2407,7 @@ function planHand(hk) {
 }
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
-  var sig = S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
+  var sig = (on21('fs22') ? 'f' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
   if (sig !== HPL.sig) { HPL.sig = sig; HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
