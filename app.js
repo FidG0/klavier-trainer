@@ -3714,9 +3714,9 @@ function micResync() {
 }
 function micTick() {
   if (!M.on || !M.an) return;
+  if (MIT23 && P.active && P.mode === 'play') { followNeu(M.total / M.sr); return; }   /* Mitspielen: eigene, genauere Auswertung je Anschlag, spart hier auch das große Spektrum 16 Mal je Sekunde */
   var N = 16384, win = new Float32Array(N), rl = M.ring.length, st = (M.wpos - N + rl * 2) % rl;
   for (var j = 0; j < N; j++) win[j] = M.ring[(st + j) % rl];
-  if (MIT23 && P.active && P.mode === 'play') { followNeu(M.total / M.sr); return; }   /* Mitspielen: eigene, genauere Auswertung je Anschlag, spart hier auch das große Spektrum 16 Mal je Sekunde */
   var t = M.total / M.sr, L = M.an.run(win).L, Ls = Float32Array.from(M.an2.run(win.subarray(N - 4096)).L);
   if (L.rms != null) { var mb = $('micbar'); if (mb) mb.style.setProperty('--lv', clamp((L.rms + 62) / 40, 0.12, 1).toFixed(2)); }
   /* Verlauf immer mitschreiben: so erkennt die App, ob ein Ton neu angeschlagen wurde */
@@ -3819,7 +3819,8 @@ function micStart(cb, onFail) {
       M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
       if (M.ctx) M.lag.push(M.ctx.currentTime - M.total / M.sr); if (M.lag.length > 24) M.lag.shift();
       if (MIT23 && P.active && P.mode === 'play') { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length); M.fo.feed(x); }
-      else { M.fo = null; M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); }); }
+      else { if (M.fo) { M.fo = null; M.od = new window.KTOnset(M.sr); M.od.pos = M.total - x.length; }   /* beim Mitspielen stand seine Uhr still */
+        M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); }); }
     };
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
     if (M.ctx.state === 'suspended') M.ctx.resume();
@@ -4076,7 +4077,7 @@ function pracStart(sec, hand, mode, spot) {
   if (k0 < 0) { pracStop(); toast(HN[hand] + ' spielt in ' + (spot ? 'dieser Stelle' : secName(sec)) + ' nichts'); return; }
   S.A = A; S.B = B; S.loopOn = mode === 'watch'; renderTimelineLayer();   /* erst jetzt: sonst blieb die Schleife an, obwohl keine Übung lief */
   P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
-  clearTimeout(P.ausT); P.aus = null;
+  clearTimeout(P.ausT); P.aus = null; P.halt = null;
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
   clearTimeout(P.auto); P.auto = null;
   $('pracbtn').classList.add('on'); updateUI();
@@ -4184,10 +4185,13 @@ function micStueck(ende, n) {   /* die letzten n Mikrofonwerte bis zur Mikrofonz
   for (var i = i0; i < z; i++) w[i - a] = M.ring[(((M.wpos - (M.total - i)) % rl) + rl) % rl];
   return w;
 }
+/* Anhalten mitten im Mitspielen: Anschläge kurz davor sind noch unterwegs und zählen trotzdem */
+function pracHalt() { P.halt = P.active && P.mode === 'play' && !P.aus && !MET.cnt && M.on && M.ctx ? { t: T(), c: M.ctx.currentTime } : null; }
 function followNeu(tm) {
   var sp = S.speed || 1, E = P.ev, fo = M.fo, on, j;
   /* am Ende des Teils steht das Video schon, die letzten Anschläge sind aber noch unterwegs: Zeit läuft gedacht weiter (pracEnde) */
-  var tv = P.aus ? P.aus.t + (M.ctx.currentTime - P.aus.c) * sp : T(), zaehlt = !MET.cnt && (P.aus || !v.paused);
+  if (P.halt && (!v.paused || MET.cnt || M.ctx.currentTime - P.halt.c > 0.6)) P.halt = null;
+  var st = P.aus || P.halt, tv = st ? st.t + (M.ctx.currentTime - st.c) * sp : T(), zaehlt = !MET.cnt && (st || !v.paused);
   function same(a, b) { return a.ps.some(function (p) { return b.ps.indexOf(p) >= 0; }); }
   /* Fenster je Ton: höchstens bis zur Mitte zum vorigen und nächsten gleichen Ton */
   function win(j) {
@@ -4201,6 +4205,7 @@ function followNeu(tm) {
     /* Einzählen, Pause, Mikro fährt hoch, oder das Handy hing so lange, dass der Ton davor nicht mehr im Puffer liegt */
     if (!zaehlt || M.live < 0 || on < M.live + 0.3 || on - 0.1 < (M.total - M.ring.length) / M.sr) continue;
     var vt = tv - (tm + micAlter(tm) - on + (M.lat || 0.03)) * sp, c = [], ps = [], nah = null;
+    if (P.halt && vt > P.halt.t + 0.05 * sp) continue;   /* erst nach dem Anhalten gespielt */
     for (j = 0; j < E.length && E[j].t < vt + 1; j++) {
       if (E[j].t < vt - 1) continue;
       if (!nah || Math.abs(E[j].t - vt) < Math.abs(nah.t - vt)) nah = E[j];
@@ -4210,6 +4215,7 @@ function followNeu(tm) {
     var neu = fo.strike(micStueck, on, ps, Math.abs(nah.t - vt) < 0.3 * sp ? nah.ps : []);
     c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
   }
+  if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
   for (j = 0; j < E.length && win(j).w0 <= tv; j++) {
     var e = E[j]; if (P.hit[j] || P.bad[j]) continue;
     if (e.ps.every(function (p) { return e.got[p] != null; })) {
@@ -4225,7 +4231,7 @@ function pracEnde() {
   if (P.aus) return;
   function fertig() { P.aus = null; if (!P.active || P.mode !== 'play') return; for (var j = 0; j < P.ev.length; j++) if (!P.hit[j]) P.bad[j] = true; P.open = []; pracFinish(); }
   if (!MIT23 || !M.on || !M.ctx) { fertig(); return; }
-  P.aus = { t: T(), c: M.ctx.currentTime }; clearTimeout(P.ausT); P.ausT = setTimeout(fertig, 420);
+  P.aus = { t: T(), c: M.ctx.currentTime }; clearTimeout(P.ausT); P.ausT = setTimeout(fertig, 600);
 }
 /* Das Mikrofon liefert in Paketen von 85 ms, hakt das Handy, auch später: so alt sind die neuesten Töne gerade. Ohne das galten genaue Anschläge als „zu spät“.
    Bezug ist das pünktlichste der letzten 24 Pakete (2 Sekunden). */
@@ -4253,6 +4259,7 @@ function pracTick() {
 }
 /* 13.12. (Prüfer): beim „Ganzen Stück“ ist B die Videolänge. Die erreicht currentTime erst, wenn das Video endet und damit schon pausiert:
    Schleife und Ergebnis kamen dann nie. Darum hier am Ende nachholen. */
+v.addEventListener('pause', pracHalt);
 v.addEventListener('ended', function () {
   if (S.loopOn && S.A != null && !(P.active && P.mode === 'play')) { seekDisp(S.A); var p0 = v.play(); if (p0 && p0.catch) p0.catch(function () {}); return; }
   if (P.active && P.mode === 'play') pracEnde();

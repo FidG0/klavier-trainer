@@ -230,8 +230,8 @@ var V = root.KTVerify, D = root.KTDetect;
 var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 function nm(p) { return NAMES[p % 12] + (Math.floor(p / 12) - 1); }
 /* Anschlag-Erkennung: Spektralfluss (log-Betrag, 1024er Fenster, 10-ms-Schritt) */
-function OnsetDetector(sr, th) {
-  this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 1.8;
+function OnsetDetector(sr, th, kappe) {   /* kappe: ein einzelner Knall (Klopfen) hebt die Schwelle höchstens auf dieses Vielfache des Üblichen, sonst wäre die App danach 0,6 s fast taub */
+  this.kappe = kappe || 0; this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 1.8;
   this.buf = new Float32Array(this.N); this.fill = 0; this.t = 0; this.prev = null; this.fl = []; this.last = -9; this.lvl = [];
   this.w = new Float32Array(this.N); for (var i = 0; i < this.N; i++) this.w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (this.N - 1));
   this.re = new Float32Array(this.N); this.im = new Float32Array(this.N);
@@ -251,10 +251,11 @@ OnsetDetector.prototype.feed = function (x) {
       var flux = 0; if (this.prev) for (j = 0; j < cur.length; j++) { var d = cur[j] - this.prev[j]; if (d > 0) flux += d; }
       this.prev = cur; this.fl.push(flux); this.lvl.push(e); if (this.fl.length > 120) { this.fl.shift(); this.lvl.shift(); }
       var n = this.fl.length; if (n < 20) continue;
-      var f = this.fl, mean = 0; for (j = n - 60 > 0 ? n - 60 : 0; j < n - 3; j++) mean += f[j]; mean /= (n - 3 - (n - 60 > 0 ? n - 60 : 0));
+      var f = this.fl, roh = f, mean = 0; if (this.kappe) { var fs = f.slice(n - 60 > 0 ? n - 60 : 0, n - 3).sort(function (a, b) { return a - b; }), gr = this.kappe * (fs[Math.floor(fs.length * 0.75)] + 1); f = f.map(function (y) { return Math.min(y, gr); }); }
+      for (j = n - 60 > 0 ? n - 60 : 0; j < n - 3; j++) mean += f[j]; mean /= (n - 3 - (n - 60 > 0 ? n - 60 : 0));
       var sd = 0; for (j = n - 60 > 0 ? n - 60 : 0; j < n - 3; j++) sd += (f[j] - mean) * (f[j] - mean); sd = Math.sqrt(sd / (n - 3 - (n - 60 > 0 ? n - 60 : 0)));
       /* Spitze bei n-2 (eine Stelle Verzögerung) */
-      var c = f[n - 2];
+      f = roh; var c = f[n - 2];
       if (c > f[n - 3] && c >= f[n - 1] && c > mean + this.th * Math.max(sd, mean * 0.15 + 1) && this.t - this.last > 0.07 && this.lvl[n - 2] > 3e-5) { this.last = this.t; out.push(this.t - 0.03); }
     }
   }
@@ -416,8 +417,8 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: -2, nb2: 8, mask: 3, pre: 0.012, th: 1.1, reif: 0.02 }, o || {});
-  this.an = new root.KTListen.Analyzer(sr, N); this.od = new root.KTOnset(sr, this.o.th); this.ons = [];
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02 }, o || {});
+  this.an = new root.KTListen.Analyzer(sr, N); this.od = new root.KTOnset(sr, this.o.th, this.o.kappe); this.ons = [];
   this.od.pos = ab || 0;   /* ab: so viele Mikrofonwerte liefen schon, damit beide dieselbe Uhr haben */
 }
 /* x: neues Mikrofon-Paket, jeder Anschlag kommt in die Liste */
@@ -448,12 +449,29 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   var o = this.o, d = N / this.sr, B = this.spek(get(on - o.pre, N)), A = this.spek(get(on + o.reif + d, N)), mx = -200, fl = Math.max(A.floor, -130), i;
   for (i = 0; i < 88; i++) mx = Math.max(mx, A[i * 4]);
   function lev(p, h) { return A[p * 4 + h]; } function rise(p, h) { return A[p * 4 + h] - Math.max(B[p * 4 + h], fl); }
+  /* Klopfen und Klatschen verteilen sich glatt über alle Höhen, ein Ton ragt oberhalb von 300 Hz immer spitz heraus (gemessen: 4 bis 14 dB gegen über 21 dB) */
+  var neu = new Float32Array(88), mn = -200, sp = -99;
+  for (i = 0; i < 88; i++) { neu[i] = 10 * Math.log10(Math.max(1e-14, Math.pow(10, Math.max(A[i * 4], fl) / 10) - Math.pow(10, Math.max(B[i * 4], fl) / 10))); mn = Math.max(mn, neu[i]); }
+  for (i = 0; i < 88; i++) neu[i] = Math.max(neu[i], mn - 40);
+  for (i = 42; i < 84; i++) if (neu[i] > mn - 35) sp = Math.max(sp, neu[i] - neu.slice(i - 6, Math.min(88, i + 7)).sort()[6]);
+  if (sp < o.spitz) return ps.map(function () { return 0; });
   var OFF = [0, 12, 19, 24], OB = [12, 19, 24, 28, 31, 36];
   function erklaert(m) { return OB.some(function (d) { return ps.indexOf(m - d) >= 0; }); }   /* Oberton eines gefragten Tons */
   /* ist in diesem Anschlag ein anderer, nicht gefragter Ton neu? Dann gilt für nachklingende Töne die strenge Regel */
   var fremd = false;
   for (i = 24; i < 80 && !fremd; i++) { if (ps.indexOf(i + 21) >= 0 || ps.indexOf(i + 20) >= 0 || ps.indexOf(i + 22) >= 0 || erklaert(i + 21)) continue; if (lev(i, 0) > mx - o.fl && rise(i, 0) > o.fr && lev(i, 0) > lev(i - 1, 0) && lev(i, 0) > lev(i + 1, 0)) fremd = true; }
-  function lose(m) { var p = m - 21, r = -99, hn = fein(m); for (var h = 0; h < 4; h++) if (lev(p, h) > mx - o.rel && lev(p, h) > fl + o.snr) r = Math.max(r, rise(p, h) - (h > hn ? 1.5 * (h - hn) : 0)); return r; }
+  /* q ist gerade neu dazugekommen und kein Teilton eines jetzt erwarteten Tons */
+  function neuFremd(q, ab) { var p = q - 21; return p >= 0 && p < 88 && nah.indexOf(q) < 0 && !OB.some(function (d) { return nah.indexOf(q - d) >= 0; }) && rise(p, 0) > o.rise && lev(p, 0) > ab && (p < 1 || lev(p, 0) >= lev(p - 1, 0)) && (p > 86 || lev(p, 0) >= lev(p + 1, 0)); }
+  function lose(m) {
+    /* Grundton und dritter Teilton: die Oktave darüber hat beide nicht. Die Quinte darüber hat den dritten, zeigt sich aber selbst */
+    var p = m - 21, r = -99, hn = fein(m);
+    for (var h = 0; h < 3; h += 2) if (lev(p, h) > mx - o.rel && lev(p, h) > fl + o.snr && !(h && neuFremd(m + 7, lev(p, 2) - 12))) r = Math.max(r, rise(p, h) - (h > hn ? 1.5 * (h - hn) : 0));
+    /* die Oktave darunter bringt den Grundton mit, verrät sich aber durch sich selbst und ihren dritten Teilton (Quinte über dem gefragten Ton) */
+    var l1 = Math.max(lev(p, 0), lev(p, 1)), ab = m < 57 ? o.oktb : o.okt2;
+    if (neuFremd(m - 12, l1 - ab) && neuFremd(m + 7, l1 - o.okt2 - 6)) return -99;
+    /* klingt dort noch etwas Lautes nach, sind Grundton und dritter Teilton zugedeckt: dann darf der zweite oder vierte es zeigen */
+    if (r < o.rise && Math.max(rise(p, 0), rise(p, 2)) > o.sink) for (h = 1; h < 4; h += 2) { var n1 = p + OFF[h] < 88 ? neu[p + OFF[h]] : -200; if (lev(p, h) > mx - o.rel && lev(p, h) > fl + o.snr && B[p * 4] > n1 - o.verd0 && B[p * 4 + 2] > n1 - o.verd2) r = Math.max(r, rise(p, h) - (h > hn ? 1.5 * (h - hn) : 0)); }
+    return r; }
   function steig(m) {
     /* Grundton und dritter Teilton entscheiden (die Oktaven klingen auch ohne diese Taste). Ein Teilton zählt nicht, wenn ein anderer gerade neuer Ton genau dort auch einen hat */
     var p = m - 21, r = -99, hn = fein(m);
