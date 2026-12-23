@@ -19,3 +19,5 @@ Benötigt: Python 3, Playwright mit Chromium, ffmpeg, numpy.
    python3 haende_auswerten.py messung.json     (gedehnte Finger, Töne ohne Finger, Sprünge)
    python3 oktaven_auswerten.py messung.json    (Fingersatz 1-5 bei Oktaven, beide Kuppen auf der Taste)
 3. Spielansicht als Bild:        python3 spielansicht_echtes_stueck.py <ausgabe.png> 20,40
+
+mitspielen/mitspielen.js   Mitspielen mit Mikrofon ohne Browser und ohne Mikrofon: spielt alle eingebauten Stücke mit den Klaviertönen der App in die Auswertung. node tests/mitspielen/mitspielen.js, alte Fassung mit --alt, Handy-Klang mit --raum, halbes Tempo mit --tempo 0.5. Rund eine Minute, rot unter 95 %.
