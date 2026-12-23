@@ -966,7 +966,7 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`;
 const FRAG_NREFL = `
-uniform float uKB, uTime, uOn, uFade, uWob;
+uniform float uKB, uTime, uOn, uFade, uWob, uCl;
 varying vec2 vP; varying vec2 vS; varying vec2 vScr; varying vec3 vCol; varying float vOn;
 ${NOISE}
 void main(){
@@ -986,7 +986,8 @@ void main(){
   float a = (m * (0.25 + 0.25 * core) + 0.9 * thin) * fade * streak * (0.6 + 0.6 * vOn) * 1.4;
   a *= mix(0.5, 1.0, vOn) * smoothstep(-2.0, min(vS.y, 14.0), vP.y);   /* Runde 37 (Prüfer r43: Video spiegelt die Noten, App nur Tastenflecken): auch fallende Noten spiegeln deutlicher */
     /* Runde 35 (Prüfer r41: Spiegelreflexe wie eckige Klötzchen mit harter Oberkante, auch unter nicht klingenden Tasten; Referenz Thema 3 schmale, auslaufende Streifen): nur klingende Töne spiegeln kräftig, oben weich eingeblendet */   /* Runde 17 (Prüfer r23: Spiegelzone ohne erkennbare Noten, Video etwa 25 bis 35 % Deckkraft): kräftiger und schärfer */
-  gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.08 + 0.35 * vOn * thin) * a, 0.0);
+  if (uCl > 0.5) a = (1.0 - smoothstep(-1.0 - 1.5 * t, 1.0 + 1.5 * t, sd)) * (1.9 + 0.7 * vOn) * exp(-t * 0.62) * smoothstep(0.0, 5.0, d) * smoothstep(0.0, min(vS.y * 0.6, 26.0), vS.y - vP.y);   /* klar23: matte, weiche Spiegelung der Balken wie im Video, kein Laserstrich */
+  gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.08 + 0.35 * vOn * thin * (1.0 - uCl)) * a, 0.0);
 }`;
 
 /* ---------- Notennamen mit dunkler Kontur aus dem Schrift-Sammelbild ---------- */
@@ -1483,7 +1484,7 @@ void main(){
    wetv: ein Schleier, der die gespiegelten Tasten nach unten weich abdunkelt (glänzender, tiefer Boden statt harter Streifen);
    wet: je klingendem Ton eine lange, senkrecht verschmierte Lichtbahn in Notenfarbe mit hellem Kern, leicht gebrochen wie auf nassem Lack ---------- */
 const FRAG_WETV = `
-uniform float uTime, uN, uV2; uniform vec3 uCL, uCR;
+uniform float uTime, uN, uV2, uCl; uniform vec3 uCL, uCR;
 varying vec2 vP; varying vec2 vS; varying vec4 vCol;
 ${NOISE}
 void main(){
@@ -1491,6 +1492,7 @@ void main(){
   float a = (0.25 + 0.45 * smoothstep(0.0, 1.0, y)) * vCol.a;
   float sh = uN > 0.5 ? noise(vec2(vP.x * 0.05, vP.y * 0.5 - uTime * 0.6)) : 0.5;
   vec3 glint = vec3(1.0) * exp(-vP.y / 1.2) * 0.1 * (0.6 + 0.8 * sh);   /* feine Glanzkante, wo der Boden an die Tasten stößt */
+  if (uCl > 0.5) { a = vCol.a * (0.58 + 0.2 * smoothstep(0.0, 0.5, y)); gl_FragColor = vec4(mix(uCL, uCR, smoothstep(0.3, 0.7, vP.x / max(1.0, vS.x))) * 0.03 * (1.0 - y) + glint * vCol.a * 0.6, a); return; }   /* klar23: Boden fast schwarz wie im Video, nur die Balken spiegeln matt */
   if (uV2 > 0.5) {   /* Blindset 9 (17.12.): Spiegelzone unter der Klaviatur leer und dunkel; Referenz 3, 5, 7: nasser Boden mit warmem und kühlem Schimmer der Bühne */
     float xs = vP.x / max(1.0, vS.x), sw = 0.65 + 0.35 * noise(vec2(xs * 9.0, y * 2.0 + uTime * 0.1));
     vec3 shn = mix(uCL, uCR, smoothstep(0.3, 0.7, xs)) * (0.32 * (1.0 - 0.5 * y) * sw);
@@ -1643,7 +1645,7 @@ function init(canvas) {
   const gm = new ShaderMaterial({ vertexShader: VERT_NOTE, fragmentShader: FRAG_NOTE, uniforms: M.note.u, defines: { GLOW: 1 }, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   gm.premultipliedAlpha = true;   /* Runde 6: ohne das wurde der Schein mit Deckkraft 0 addiert und war unsichtbar */
   const glowMesh = new Mesh(M.note.g, gm); glowMesh.frustumCulled = false; glowMesh.renderOrder = 1.5; scene.add(glowMesh); M.noteGlow = { mesh: glowMesh };
-  const ur = { uKT: { value: 0 }, uKB: { value: 0 }, uSq: { value: 0.6 }, uPadR: { value: 10 }, uTime: { value: 0 }, uOn: { value: 0 }, uFade: { value: 50 }, uWob: { value: 1 } };
+  const ur = { uKT: { value: 0 }, uKB: { value: 0 }, uSq: { value: 0.6 }, uPadR: { value: 10 }, uTime: { value: 0 }, uOn: { value: 0 }, uFade: { value: 50 }, uCl: { value: 0 }, uWob: { value: 1 } };
   const rm = new ShaderMaterial({ vertexShader: VERT_NREFL, fragmentShader: FRAG_NREFL, uniforms: ur, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   rm.premultipliedAlpha = true;
   const reflMesh = new Mesh(M.note.g, rm); reflMesh.frustumCulled = false; reflMesh.renderOrder = 0.5; scene.add(reflMesh); M.nrefl = { mesh: reflMesh, u: ur };
@@ -1663,7 +1665,7 @@ function init(canvas) {
   layer('flare', 16, [['aRect', 4], ['aCol', 4]], VERT_FLARE, FRAG_FLARE, { uPad: { value: 0 }, uRay: { value: 1 }, uTime: { value: 0 }, uHalo: { value: 0.6 } }, 8.5, null, { blending: AdditiveBlending });
   layer('hstar', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_HSTAR, { uPad: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* 13.12. Folgepaket */
   layer('cstar', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_CSTAR, { uPad: { value: 0 }, uTime: { value: 0 }, uRay: { value: 1 }, uHF: { value: 0 }, uSB: { value: 0 }, uFS: { value: 0 }, uV2: { value: 0 } }, 2.95, labelScene, { blending: AdditiveBlending });   /* 14.12. Kontaktstern, unter den Buchstaben (3) */
-  layer('wetv', 1, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WETV, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 }, uV2: { value: 0 }, uCL: { value: new Float32Array([1, 0.5, 0.2]) }, uCR: { value: new Float32Array([0.3, 0.5, 1]) } }, 2.4, labelScene);   /* nach der Klaviatur und ihrem Spiegelbild, vor den Schildern */
+  layer('wetv', 1, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WETV, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 }, uCl: { value: 0 }, uV2: { value: 0 }, uCL: { value: new Float32Array([1, 0.5, 0.2]) }, uCR: { value: new Float32Array([0.3, 0.5, 1]) } }, 2.4, labelScene);   /* nach der Klaviatur und ihrem Spiegelbild, vor den Schildern */
   layer('wet', 16, [['aRect', 4], ['aCol', 4]], VERT_BEAM, FRAG_WET, { uPad: { value: 0 }, uTime: { value: 0 }, uN: { value: 0 } }, 2.45, labelScene, { blending: AdditiveBlending });
   layer('dust', 16, [['aRect', 4], ['aCol', 4], ['aInfo', 4]], VERT_DUST, FRAG_DUST, { uPad: { value: 0 }, uTime: { value: 0 }, uStyle: { value: 0 } }, 8.6, null, { blending: AdditiveBlending });   /* Runde 46: Funkenstaub */
   layer('spark', CAP.spark, [['aP', 4], ['aV', 4], ['aCol', 4]], VERT_SPARK, FRAG_SPARK, { uBl: { value: 0 }, uKS: { value: 0 } }, 9, null, { blending: AdditiveBlending });
@@ -1809,6 +1811,7 @@ function spawn(x, y, vx, vy, life, sz, kind, rgb, grav, drag, heat) {
 }
 /* Anschlag: Kontaktblitz, Stern, Funken nach oben, Ring auf der Linie. lvl: 1 sparsam, 2 mittel, 3 hoch */
 /* Musik: tiefe Töne breite, langsame Impulse; hohe Töne feine, schnelle Funken; e: Stärke der Stelle 0..1; big: Schlussakkord */
+let RUHIG = false;   /* klar23: halb so viele Funken, Hände und Noten stehen vorn */
 let curStyle = 0;   /* zuletzt gezeichnetes Thema (für die Funkenfarbe) */
 function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   if (!ok || !lvl) return;
@@ -1829,7 +1832,7 @@ function hit(x, y, rgb, kw, lvl, low, e, high, big) {
   const gl = curStyle > 1.5 && curStyle < 2.5, HOT = [[255, 179, 71], [255, 214, 140], [255, 230, 160]];   /* Runde 29 (Prüfer r35, Referenz Thema 3: in Glut etwa 40 heiße orangegelbe Funken je Anschlag für beide Hände, App rosa Dunst mit etwa 10 Punkten): Glut-Funken heiß und dichter */
   const spz = (curStyle > 0.5 && curStyle < 1.5) || (curStyle > 2.5 && curStyle < 3.5) ? 1.35 : 1;   /* Runde 44 (Prüfer r50: Hochpassfläche der Funken Mondnacht 68, Teich 83 pt², Referenz Thema 7 102 bis 229, Thema 4 119 bis 176; mehr Funken je Anschlag änderten nichts, der Vorrat ist bei 300 gedeckelt und verdrängt nur ältere): Funken in Mondnacht und Teich gut ein Drittel größer */
   const mnF = curStyle > 0.5 && curStyle < 1.5, thF = curStyle > 2.5 && curStyle < 3.5, spF = mnF ? 0.55 : (gl || thF) ? 0.8 : 1;   /* Runde 45 (Prüfer r51): Mondnacht langsam wie Glitzerstaub, Glut und Teich etwas langsamer */
-  const base = (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1);
+  const base = (lvl >= 3 ? 1 : lvl === 2 ? 0.5 : 0.25) * (0.55 + 0.7 * en) * (low ? 0.6 : high ? 1.3 : 1) * (big ? 3 : 1) * (RUHIG ? 0.5 : 1);
   /* Runde 50 (Prüfer r56: Funken zu matt; Zahl passt, Glut 90 bis 114 gegen Thema 3 88, aber Funken mit Spitze L über 200 zwischen 8 und 60 pt über der Linie Glut Median 11 gegen 44, Mondnacht 13 gegen Thema 6/7 91/123, Kristall 18 gegen Thema 5 32; Vorschlag weniger matte Glimmpunkte, dafür beim Anschlag ein Fächer mit weißem Kopf):
      ein Fächer heißer Funken mit weißglühendem Kopf und farbigem Schweif; sie werden gebremst und bleiben so 10 bis 60 pt über der Linie, statt aus dem Bild zu fliegen. Die matten Funken sind auf ein Viertel bis die Hälfte reduziert (Glut 36 statt etwa 119, Mondnacht 26 statt 109, Teich 34 statt 76, Kristall 18 statt 54 je Anschlag auf höchster Stufe), die Obergrenze 300 bleibt. */
   const nH = Math.round(base * (gl ? 100 : mnF ? 34 : thF ? 12 : 10)), nM = Math.round(base * (gl ? 8 : mnF ? 6 : thF ? 4 : 2));   /* Runde 57 (Prüfer 56 A8: Kristall 23 Funken je Treffer gegen Referenz Thema 5 14 bis 16): Kristall 15/3 auf 10/2 */   /* Runde 54 (Prüfer 54 A5: Lichtpunkte je Treffer ±30 pt, 6 bis 60 pt über der Linie: Glut 19 gegen Referenz Thema 3 40 bis 55, Mondnacht 18 gegen Thema 7 42, Kristall 13 gegen Thema 5 14 bis 24): mehr, aber feinere Funken, weiter am Treffer gebündelt; Teich unverändert */   /* Runde 53 (Prüfer 53: Video 62 %, „die App zerfasert in Kleinteile“; eigene Zählung kleiner heller Einzelflecken über der Linie): Funken gebündelt, Glut 60/36 auf 24/6, Mondnacht 80/26 auf 16/0, Teich 38/34 auf 12/4, Kristall 38/18 auf 12/2; dafür größer und kürzer, keine Wolke bis hoch über die Linie */
@@ -1849,7 +1852,7 @@ function hit(x, y, rgb, kw, lvl, low, e, high, big) {
     spawn(x, y - 1, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.3, (1.2 + Math.random() * 0.8) * sc, 0, rgb, 160); }
   if (lvl >= 3) for (let i = 0; i < 1; i++) spawn(x + (Math.random() - 0.5) * kw * 2.2, y - Math.random() * kw * 1.5, (Math.random() - 0.5) * 36, -30 - Math.random() * 60, 1.0 + Math.random() * 1.2, (1.2 + Math.random() * 1.6) * sc, 2, gl && Math.random() < 0.7 ? HOT[i % 3] : rgb, -12);   /* Runde 50 (Prüfer r56: weniger matte Glimmpunkte): 5 statt 11 bis 12 schwebende Lichtpunkte je Anschlag */   /* Runde 39 (Prüfer r45: Funkendichte 22 bis 80 pt über der Linie in Teich 1,57 auf 1,16 %, Mondnacht 1,40 auf 1,12 % gesunken, weil die Funken seit Runde 38 kurze Punkte sind): außerhalb von Glut mehr schwebende Lichtpunkte */   /* Runde 38 (Referenz Thema 3: dichtes Feld kleiner Glutpunkte schwebt bis etwa 80 pt über dem Anschlag) */
   if (VX.star && lvl >= 2) {   /* 13.12. Folgepaket (Blindprüfer: 25 bis 40 Funken, die hoch fliegen und nach 300 bis 600 ms verlöschen): Funkenregen aus dem Anschlag, auf mittlerer Stufe halb so viele */
-    const nr = Math.round((lvl >= 3 ? 30 : 14) * (0.7 + 0.5 * en) * (big ? 1.5 : 1) * (gl ? 0.5 : 1));
+    const nr = Math.round((lvl >= 3 ? 30 : 14) * (0.7 + 0.5 * en) * (big ? 1.5 : 1) * (gl ? 0.5 : 1) * (RUHIG ? 0.35 : 1));
     for (let i = 0; i < nr; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4, sp = 200 + Math.random() * 180;
       const id = spawn(x + (Math.random() - 0.5) * kw * 0.5, y - 1, Math.cos(a) * sp, Math.sin(a) * sp, 0.35 + Math.random() * 0.3, (1.0 + Math.random() * 0.6) * Math.max(sc, 0.8), 0, gl ? HOT[i % 3] : rgb, 160, 2.6, 0.9); if (id >= 0 && i % 2 === 0) SP.sk[id] = 1; }   /* Runde 2 (Blindprüfer: Funken winzig, kaum steigend): etwas größer, höher, jeder zweite als Strich */
   }
@@ -1999,14 +2002,15 @@ function end(P) {
     su.uTint.value[0] = SK[3][0]; su.uTint.value[1] = SK[3][1]; su.uTint.value[2] = SK[3][2]; c3(su.uL.value, P.L || P.ui); c3(su.uR.value, P.R || P.ui);
     M.line.u.uNoFl.value = on && sc === 'klassik' ? 1 : 0;
     setRect(M.stars, 0, 0, W, P.keyTop); M.stars.g.instanceCount = on && (SK[0] > 0 || SK[1] > 0) ? 1 : 0; }
-  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * 0.55); }
-  M.keyW.u.uLum.value = FXV.key; const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uV2.value = P.kv2 === false ? 0 : 1; nu.uKG.value = P.kgl === true ? 1 : 0; nbSet(P.nb22 === true); nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
+  { const ur = M.nrefl.u; ur.uKT.value = P.keyTop; ur.uKB.value = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot; ur.uWob.value = P.scene === 'teich' ? 0.45 : P.scene === 'mondnacht' ? 0.3 : 0.15; ur.uTime.value = u.uTime.value; ur.uOn.value = lv >= 2 && FL.refl ? 1 : 0; ur.uCl.value = P.klar23 === true ? 1 : 0; M.nrefl.mesh.material.visible = ur.uOn.value > 0.5;   /* Paket B: ohne Spiegelung verwirft das Programm jeden Bildpunkt, dann gar nicht erst zeichnen */ ur.uSq.value = P.klar23 === true ? 0.62 : 0.42;   /* Runde 51 (Prüfer r57: Spiegelung der Szene mit Noten): Noten spiegeln sich schon ab etwa 60 statt 43 pt über der Linie */ ur.uFade.value = Math.max(30, (P.keyBot - P.keyTop) * (P.klar23 === true ? 0.8 : 0.55)); }
+  const CL = P.klar23 === true, CLB = CL && P.klarBlitz === true; RUHIG = CL && !CLB;   /* klarBlitz: gleicher dunkler Boden, aber kräftiger Blitz und alle Funken beim Anschlag */   /* 23.12. klare Bühne aus App-PR 79 (dort nt21), ohne deren Noten: die bleiben Seidenglas (Marvin 22.12. 01:31) */
+  M.keyW.u.uLum.value = FXV.key * (CL ? 0.7 : 1); const nu = M.note.u; nu.uSoft.value = FXV.soft; nu.uV2.value = P.kv2 === false ? 0 : 1; nu.uKG.value = P.kgl === true ? 1 : 0; nbSet(P.nb22 === true); nu.uNG.value = VX.col ? 1 : 0; nu.uTime.value = P.time; nu.uFx.value = P.fx ? 1 : 0; nu.uStyle.value = SCENES[P.scene] || 0; curStyle = nu.uStyle.value; nu.uFogY.value = P.fogY || 0; nu.uLR.value = LR.on ? 1 : 0; NT = P.nt15 === true; HFS = P.hf15 === true; SBF = P.ls15 === true; LSC = NT && P.ls15 === true && P.scene !== 'glut';   /* Glut-Vorbild (Thema 3) hat kurze runde Noten */ M.tail.u.uLS.value = LSC ? 1 : 0; nu.uLS.value = LSC ? 1 : 0; nu.uSB.value = SBF ? 1 : 0; FSC = P.fs15 === true; M.spark.u.uKS.value = FSC && SBF && P.scene === 'kristall' ? 1 : 0; nu.uFS.value = FSC ? 1 : 0; M.cstar.u.uFS.value = FSC ? 1 : 0; nu.uNT.value = NT ? 1 : 0; M.tail.u.uNT.value = NT ? 1 : 0; nsFor(P.scene, P.nsArt === true, nu);
   upd(M.note, N.note, ['aRect', 'aCol', 'aInfo']); upd(M.tail, lv >= 2 ? N.tail : 0, ['aRect', 'aCol']);
   upd(M.label, N.label, ['aRect', 'aUv', 'aCol', 'aOut']); upd(M.labelS, N.labelS, ['aRect', 'aUv', 'aCol', 'aOut']);
   upd(M.arc, N.arc, ['aRect', 'aCol']); upd(M.badge, N.badge, ['aRect', 'aCol']);
   M.veil.u.uTime.value = P.time; M.veil.u.uGain.value = curStyle > 0.5 && curStyle < 1.5 ? 1.05 :   /* Runde 53 (Prüfer r59: weniger Schleier, wo er nur Matsch macht; Mondnacht-Fugen lachsfarben): Mondnacht-Schleier 1,8 auf 1,05 */ (curStyle > 3.5 ? 0.22 : curStyle > 2.5 ? 0.4 : 1.0);   /* Runde 35 (Prüfer r41: die Zungen über gehaltenen Kristall-Noten kommen aus den Schleiern, 0,7 war noch zu sichtbar): in Kristall fast aus, dafür Sternkreuz im Lichtstern */   /* Runde 34 (Prüfer r40: in Kristall stehen über dem Anschlag orange Flammenzungen 38 bis 46 pt hoch, Referenz Thema 5 zeigt Lichtstern mit feinen Strahlen): Schleier in Kristall leise, Mondnacht behält sie (Referenz Thema 7) */   /* Runde 30 (Prüfer r36: in Mondnacht und Kristall nach Anschlägen keine Energieschleier zu sehen, Spezifikation 7.5): auf den dunklen blauen Bühnen kräftiger */ /* Runde 53 (Prüfer 53, Referenz Thema 4: am Teich-Anschlag Ringe und Glanz, keine Schleierzungen): Teich-Schleier auf 0,4 */ upd(M.veil, lv >= 2 && FL.veil ? N.veil : 0, ['aRect', 'aCol', 'aInfo']);
   const uk = M.keyW.u;
-  c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]);
+  c3(uk.uW0.value, P.white[0]); c3(uk.uW1.value, P.white[1]); c3(uk.uW2.value, P.white[2]); c3(uk.uW3.value, P.white[3]); if (CL) [uk.uW0, uk.uW1, uk.uW2, uk.uW3].forEach(q => { const w = q.value, l = w[0] * 0.3 + w[1] * 0.59 + w[2] * 0.11; for (let i = 0; i < 3; i++) w[i] = Math.min(1, (l + (w[i] - l) * 0.45) * 1.17); });   /* klar23: Tasten neutral hell wie im Video, nur ein Hauch Themenfarbe */
   c3(uk.uB0.value, P.black[0]); c3(uk.uB1.value, P.black[1]); c3(uk.uB2.value, P.black[2]);
   upd(M.keyW, NK.w, ['aRect', 'aK', 'aCol']); upd(M.keyB, NK.b, ['aRect', 'aK', 'aCol']);
   setRect(M.shade, 0, P.keyTop, W, P.keyH * 0.16);
@@ -2043,6 +2047,7 @@ function end(P) {
       nb++;
     }
     M.beam.u.uTime.value = P.time; M.flare.u.uTime.value = P.time;
+    if (CL) for (let j = 0; j < nb; j++) { B.aCol.array[j * 4 + 3] *= CLB ? 0.7 : 0.45; F.aCol.array[j * 4 + 3] *= CLB ? 0.9 : 0.6; }
     upd(M.beam, nb, ['aRect', 'aCol']); upd(M.flare, nb, ['aRect', 'aCol']);
     { let ns = 0; const HS = M.hstar.A, WA = M.wet.A, kb = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot, fh = Math.max(0, H - kb), nW = VX.wet && P.tilt && fh > 4 ? nb : 0;   /* 13.12. Folgepaket: Lichtstern beim frischen Anschlag, nasse Lichtbahn im Boden */
       for (let j = 0; j < nb && VX.star && !LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3]; if (age > 0.32) continue; const k = ns * 4, f = Math.exp(-age / 0.1), R = Math.max(30, Math.min(44, P.kw * 1.8)) * (0.7 + 0.3 * f);   /* Radius 30 bis 44 pt, die Strahlen laufen spitz aus, sichtbar etwa 50 bis 80 px */
@@ -2050,22 +2055,22 @@ function end(P) {
         HS.aCol.array[k] = rgb[0] / 255; HS.aCol.array[k + 1] = rgb[1] / 255; HS.aCol.array[k + 2] = rgb[2] / 255; HS.aCol.array[k + 3] = f * (lv >= 3 ? 1 : 0.75) * (P.scene === 'teich' ? 0.6 : 1); ns++; }
       upd(M.hstar, ns, ['aRect', 'aCol']);
       { const CS = M.cstar.A; let nc = 0;   /* 14.12. Kontaktstern je klingendem Ton, genau auf der Linienmitte */
-        for (let j = 0; j < nb && LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nc * 4, fr = Math.exp(-age / 0.14), Rs = P.ls15 === true ? 96 : P.hf15 === true ? 60 : 34, cy = P.keyTop - P.fz * 0.5;
+        for (let j = 0; j < nb && LR.on; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = nc * 4, fr = Math.exp(-age / 0.14), Rs = CL ? (CLB ? 70 : 34) : P.ls15 === true ? 96 : P.hf15 === true ? 60 : 34, cy = P.keyTop - P.fz * 0.5;
           CS.aRect.array[k] = a[0] - Rs; CS.aRect.array[k + 1] = cy - Rs; CS.aRect.array[k + 2] = Rs * 2; CS.aRect.array[k + 3] = Rs * 2;
-          CS.aCol.array[k] = rgb[0] / 255; CS.aCol.array[k + 1] = rgb[1] / 255; CS.aCol.array[k + 2] = rgb[2] / 255; CS.aCol.array[k + 3] = (0.5 + 0.5 * fr) * (lv >= 2 ? 1 : 0.8);
+          CS.aCol.array[k] = rgb[0] / 255; CS.aCol.array[k + 1] = rgb[1] / 255; CS.aCol.array[k + 2] = rgb[2] / 255; CS.aCol.array[k + 3] = (0.5 + 0.5 * fr) * (lv >= 2 ? 1 : 0.8) * (CL && !CLB ? 0.8 : 1);
           CS.aInfo.array[k] = fr; CS.aInfo.array[k + 1] = ((a[0] * 0.173) % 1 + 1) % 1; CS.aInfo.array[k + 2] = 0; CS.aInfo.array[k + 3] = 0; nc++; }
-        M.cstar.u.uTime.value = P.time; M.cstar.u.uV2.value = P.kv2 === false ? 0 : 1; M.cstar.u.uHF.value = P.hf15 === true ? 1 : 0; M.cstar.u.uSB.value = P.ls15 === true ? 1 : 0; M.cstar.u.uRay.value = P.scene === 'kristall' ? 1.4 : P.scene === 'mondnacht' ? 1.2 : 1.15; upd(M.cstar, nc, ['aRect', 'aCol', 'aInfo']); }
+        M.cstar.u.uTime.value = P.time; M.cstar.u.uV2.value = P.kv2 === false ? 0 : 1; M.cstar.u.uHF.value = P.hf15 === true && (!CL || CLB) ? 1 : 0; M.cstar.u.uSB.value = P.ls15 === true && (!CL || CLB) ? 1 : 0; M.cstar.u.uRay.value = P.scene === 'kristall' ? 1.4 : P.scene === 'mondnacht' ? 1.2 : 1.15; upd(M.cstar, nc, ['aRect', 'aCol', 'aInfo']); }
       for (let j = 0; j < nW; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 1.5;
         WA.aRect.array[k] = a[0] - w / 2; WA.aRect.array[k + 1] = kb; WA.aRect.array[k + 2] = w; WA.aRect.array[k + 3] = fh;
-        WA.aCol.array[k] = rgb[0] / 255; WA.aCol.array[k + 1] = rgb[1] / 255; WA.aCol.array[k + 2] = rgb[2] / 255; WA.aCol.array[k + 3] = (0.75 + 0.5 * Math.exp(-age / 0.25)) * (P.scene === 'teich' ? 0.8 : 1); }
-      M.wet.u.uTime.value = P.time; M.wet.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wet, nW, ['aRect', 'aCol']);
+        WA.aCol.array[k] = rgb[0] / 255; WA.aCol.array[k + 1] = rgb[1] / 255; WA.aCol.array[k + 2] = rgb[2] / 255; WA.aCol.array[k + 3] = (0.75 + 0.5 * Math.exp(-age / 0.25)) * (P.scene === 'teich' ? 0.8 : 1) * (CL ? (CLB ? 0.3 : 0.12) : 1); }
+      M.wet.u.uTime.value = P.time; M.wet.u.uN.value = lv >= 3 && !CL ? 1 : 0; upd(M.wet, nW, ['aRect', 'aCol']);
       const WV = M.wetv.A; WV.aRect.array[0] = 0; WV.aRect.array[1] = kb; WV.aRect.array[2] = W; WV.aRect.array[3] = fh; WV.aCol.array[0] = 0.02; WV.aCol.array[1] = 0.015; WV.aCol.array[2] = 0.045; WV.aCol.array[3] = 1;
-      M.wetv.u.uTime.value = P.time; M.wetv.u.uV2.value = P.kv2 === false ? 0 : 1; c3(M.wetv.u.uCL.value, P.L || P.ui); c3(M.wetv.u.uCR.value, P.R || P.ui); M.wetv.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wetv, nW > 0 || (VX.wet && P.tilt && fh > 4) ? 1 : 0, ['aRect', 'aCol']); }
+      M.wetv.u.uTime.value = P.time; M.wetv.u.uCl.value = CL ? 1 : 0; M.wetv.u.uV2.value = P.kv2 === false ? 0 : 1; c3(M.wetv.u.uCL.value, P.L || P.ui); c3(M.wetv.u.uCR.value, P.R || P.ui); M.wetv.u.uN.value = lv >= 3 ? 1 : 0; upd(M.wetv, nW > 0 || (VX.wet && P.tilt && fh > 4) ? 1 : 0, ['aRect', 'aCol']); }
     { const KG = M.kglow.A, kb = P.tilt ? P.keyBot + P.kw * KZ * COS : P.keyBot, kh = kb - P.keyTop, rd = FL.refl && lv >= 2 ? P.kw * 9 : 0;   /* Effekte 13.12.: Tastenlicht je klingendem Ton */
       for (let j = 0; j < nb; j++) { const a = P.act[j], age = a[4] || 0, rgb = a[3], k = j * 4, w = P.kw * 3.4;
         KG.aRect.array[k] = a[0] - w / 2; KG.aRect.array[k + 1] = P.keyTop; KG.aRect.array[k + 2] = w; KG.aRect.array[k + 3] = kh + rd;
         KG.aCol.array[k] = rgb[0] / 255; KG.aCol.array[k + 1] = rgb[1] / 255; KG.aCol.array[k + 2] = rgb[2] / 255; KG.aCol.array[k + 3] = (0.7 + 0.3 * Math.exp(-age / 0.25)) * (lv >= 3 ? 1 : 0.7); }
-      M.kglow.u.uKH.value = kh; M.kglow.u.uGain.value = FXV.halo * (P.scene === 'teich' ? 0.7 : 1); M.kglow.u.uTime.value = P.time;
+      M.kglow.u.uKH.value = kh; M.kglow.u.uGain.value = FXV.halo * (CL ? (CLB ? 0.6 : 0.45) : 1) * (P.scene === 'teich' ? 0.7 : 1); M.kglow.u.uTime.value = P.time;
       M.kglow.u.uTilt.value = P.tilt ? 1 : 0; if (hands && hands.deck && hands.deck.u.uLum) hands.deck.u.uLum.value = FXV.key;
       upd(M.kglow, !P.fx || FXV.halo <= 0 ? 0 : nb, ['aRect', 'aCol']); }
     M.dust.u.uTime.value = P.time; M.dust.u.uStyle.value = SCENES[P.scene] || 0;
@@ -2094,7 +2099,7 @@ function end(P) {
     const hide = [M.bg, M.stars, M.hstar, M.grid, M.shade, M.line, M.nrefl, M.flare, M.tail, M.dust, M.noteGlow, M.kglow];   /* Paket B 12.12. (Leistung, Aussehen gleich): der Notenschein verwirft im Leuchten-Durchgang jeden Bildpunkt (uBloom), er lief dort trotzdem über alle Ränder */   /* Runde 46: der Staub bleibt scharf, im Bloom verschmolzen die Punkte zu Flecken */   /* Runde 7 (Prüfer r11): der Anschlagstern im Leuchten-Durchgang gab einen blassen Nebelkelch über 95 pt; er zeichnet seinen Schein jetzt selbst */   /* Runde 6: gedrückte Tasten strahlen jetzt auch flach (im Leuchten-Durchgang zeichnen sie nur ihr Leuchten) */   /* 6.5.0: die Trefferlinie hat ihren eigenen Lichthof; im Bloom würde sie die ganze untere Bühne überstrahlen (Referenz: 10 pt über der Linie #A65432) */
     if ((P.scene === 'glut' || (LR.on && P.scene !== 'teich')) && !M.bf.skG) hide.push(M.spark);   /* 14.12.: auch in Kristall, Mondnacht und Klassik leuchten die Funken nicht mehr im Leuchten-Durchgang mit; dort verschmolzen die weißen Funkenköpfe am Anschlag zu einem gezackten weißen Fleck über dem Kontaktstern */   /* Runde 59 (eigene Ebenenprüfung, siehe BF_GLUT oben: der Dunst zwischen den Glut-Noten kommt vor allem aus dem Leuchten der Funken, ohne Funken im Leuchten-Durchgang zwischen den Noten etwa 8 L weniger): in Glut zeichnen die Funken nicht mehr in den Leuchten-Durchgang, sie selbst bleiben unverändert (Zahl, Form, Farbe, Flug) */
     hide.forEach((L) => { L.mesh.visible = false; });
-    { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = P.scene === 'glut' ? 0.85 : 1.15; }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
+    { const bfv = bloom.compositeMaterial.uniforms.bloomFactors.value, bfs = P.scene === 'glut' ? BF_GLUT : BF_STD; for (let q = 0; q < 5; q++) bfv[q] = bfs[q]; M.mix.uniforms.uK.value = (P.scene === 'glut' ? 0.85 : 1.15) * (CL ? (CLB ? 0.75 : 0.5) : 1); }   /* Runde 59: Leuchtstufen je Thema (siehe BF_GLUT oben); in Glut das Leuchten insgesamt etwa ein Viertel leiser (1,15 auf 0,85; eigene Prüfung am angehaltenen Bild: Band 0 bis 40 pt satt-hell 14,5 auf 12,9 %, Notenspalten 45 auf 42 gegen Referenz Thema 3 33) */
     M.note.u.uBloom.value = 1; M.keyW.u.uBloom.value = 1; M.spark.u.uBl.value = 1;   /* Runde 51 (eigene Ebenenprüfung mit angehaltener Bildschleife: das Leuchten füllte die flachen Wellenringe zu einer hellen Kuppel, 4 pt über der Linie 48 pt breit um L 210): Wellenringe leuchten nur schwach mit */
     const qb = gtBegin(); bloomComposer.render(); gtEnd(qb, 'b');
     hide.forEach((L) => { L.mesh.visible = true; });
