@@ -6,7 +6,7 @@
 //   Linie     wie weit die Trefferlinie insgesamt wandert (Punkte) und wie schnell höchstens (Punkte je Sekunde)
 //   Kuppe     Anteil der Bilder mit einer Fingerkuppe außerhalb    Hand   dasselbe mit 1 Taste Rand für den Handrücken
 //   Note      Anteil der Bilder, in denen eine schon sichtbare Note (nächste 2,2 Sekunden) nicht ganz im Bild liegt
-const [stuecke = '0,1', zeit = '0-30', gegen = 'origin/main', url = '?neu23=1', groesse = '384x782'] = process.argv.slice(2);
+const [stuecke = '0,1', zeit = '0-30', gegen = 'origin/main', url = '', groesse = '384x782'] = process.argv.slice(2);
 const [von, bis] = zeit.split('-').map(Number), [b, h] = groesse.split('x').map(Number), PORT = +process.env.WB_PORT || 20000 + parseInt(require('crypto').createHash('sha256').update(require('path').resolve(__dirname, '../..')).digest('hex').slice(0, 6), 16) % 20000;
 const WL = []; for (let p = 0, w = 0; p < 128; p++) { const s = [1, 3, 6, 8, 10].includes(p % 12); WL[p] = p < 21 ? 0 : s ? w - 0.29 : w; if (p >= 21 && !s) w++; }
 const hol = async (stand, stueck) => {

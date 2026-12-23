@@ -1238,7 +1238,7 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   } else st.shrink = null;
   st.s = clamp(st.s, 0, TW - st.w);
 }
-/* 23.12. cam23, geplante Kamera aus App-PR 79 (Standard aus, ansehen ?cam23=1 oder ?neu23=1): Der Weg der Hände steht im Voraus fest, also auch die Kamerafahrt. Je Zeitpunkt der kleinste Ausschnitt, der beide Hände
+/* 23.12. cam23, geplante Kamera aus App-PR 79 (an, Rückfall ?cam23=0 oder ?neu23=0): Der Weg der Hände steht im Voraus fest, also auch die Kamerafahrt. Je Zeitpunkt der kleinste Ausschnitt, der beide Hände
    und alle schon sichtbaren Noten zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
    Die Breite ändert sich nur sehr langsam, damit die Hände nicht größer und kleiner werden. Ergebnis hängt nur von der Zeit ab, keine Federn, kein Nachlaufen.
    Vorher: Für Elise begann mit halb abgeschnittener rechter Hand und geteilter Klaviatur. */
@@ -1965,7 +1965,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.ps = RST ? RSTV.ps : 0; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.kgl = kglOn(); P3.nb22 = nbOn(); P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
-    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.buehne22 = smOn(); P3.klar23 = on23('klar23') || on23('blitz23'); P3.klarBlitz = N23Q.blitz23 === true || S.set.blitz23 === true; if (P3.klar23 !== KL23.an || P3.klar23 && P3.scene !== KL23.th) klarRand(P3.klar23, P3.scene); P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
+    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.buehne22 = smOn(); P3.klar23 = on23('klar23'); P3.klarBlitz = N23Q.blitz23 === true || S.set.blitz23 === true; if (P3.klar23 !== KL23.an || P3.klar23 && P3.scene !== KL23.th) klarRand(P3.klar23, P3.scene); P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -2837,16 +2837,16 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
    ein gemaltes Bild auf einem Netz mit 15 Gliedern, Weg der Hand für das ganze Stück vorausgeplant (kthandweich.js). Ersetzt den Wechsel zwischen acht fertigen Haltungen.
    Für alle an, seit 22.12. 13:15 Berlin schlanker und heller (Marvin 12:11: „wie ‚würste‘“, danach „c mischung“). Rückfall auf die gemalte Hand davor: S.set.hw22 = false, für einen Aufruf ?weich=0. Beide Hände werden gesammelt und in weichFlush in einem Zug gezeichnet. */
 var WH_AUS = /[?&]weich=0/.test(location.search), WHQ = [], WHW = 0, WHT = { s: -1, ms: 0 }, WHF = { x: 1, y: 1, rot: 1, tilt: 1, roll: 1 };
-/* 23.12. geplante Kamera (cam23) und klare, dunkle Bühne (klar23) aus App-PR 79, jetzt mit der gemalten Hand. Standard aus, neu23 schaltet beide.
-   Für einen Aufruf ?neu23=1, ?cam23=1 oder ?klar23=1. blitz23 dazu: klare Bühne mit kräftigem Blitz beim Anschlag (?neu23=1&blitz23=1) */
-var N23U = (/[?&](neu23|cam23|klar23|blitz23)=1/g), N23Q = {}; location.search.replace(N23U, function (_, k) { N23Q[k] = true; });
+/* 23.12. geplante Kamera (cam23) und klare, dunkle Bühne (klar23) aus App-PR 79, jetzt mit der gemalten Hand. Für alle an seit 6.6.40 (Marvins Karte 23.12. 23:12 Berlin: „A, ruhig, live schalten“).
+   Rückfall auf 6.6.39: S.set.neu23 = false (einzeln cam23, klar23), für einen Aufruf ?neu23=0, ?cam23=0 oder ?klar23=0. blitz23 bleibt aus: Variante B mit kräftigem Blitz beim Anschlag, nur zum Ansehen mit ?blitz23=1 */
+var N23Q = {}; location.search.replace(/[?&](neu23|cam23|klar23|blitz23)=([01])/g, function (_, k, w) { N23Q[k] = w === '1'; });
 /* klar23: die Verläufe über und unter der Bühne in der dunklen Farbe des Themas statt immer violett */
 var KL23 = { an: false, th: '' };
 function klarRand(an, th) {
   KL23.an = an; KL23.th = th; var el = document.documentElement, f = an ? { glut: '7,3,3', mondnacht: '4,7,18', kristall: '13,8,26', teich: '9,12,18', klassik: '6,5,12' }[th] : '';
   el.classList.toggle('kt-klar23', an); ['--swT', '--swB'].forEach(function (k) { if (f) el.style.setProperty(k, f); else el.style.removeProperty(k); });
 }
-function on23(k) { return S.set[k] === true || S.set.neu23 === true || N23Q[k] === true || N23Q.neu23 === true; }
+function on23(k) { return N23Q[k] != null ? N23Q[k] : N23Q.neu23 != null ? N23Q.neu23 : S.set[k] !== false && S.set.neu23 !== false; }
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {
