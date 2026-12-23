@@ -42,3 +42,6 @@ Werkbank: Code finden, Probebilder, Film und Bewegung, Prüfungen und Freigabe, 
 3. Freigabe
    python3 tests/werkbank/live.py            zeigt die zwei Befehle. "schalten" nur mit ausdrücklicher Freigabe des Eigentümers.
    "fertig" holt den Hauptstand selbst in den Zweig. Versionszeilen und Dateiliste löst es allein, echte Konflikte nennt es und bricht ab.
+
+4. Kamerafahrt messen
+   node tests/kamera/kamera.js 0,3,14 2-22            je Stück live gegen neu: Zoom, Fahrt, Ruck, Fingerkuppen und Noten außerhalb des Bilds (vorher einmal bild.js aufrufen, das startet den Dienst)

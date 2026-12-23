@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.39';
+var VERSION = '6.6.40';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1238,6 +1238,44 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   } else st.shrink = null;
   st.s = clamp(st.s, 0, TW - st.w);
 }
+/* 23.12. cam23, geplante Kamera aus App-PR 79 (an, Rückfall ?cam23=0 oder ?neu23=0): Der Weg der Hände steht im Voraus fest, also auch die Kamerafahrt. Je Zeitpunkt der kleinste Ausschnitt, der beide Hände
+   und alle schon sichtbaren Noten zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
+   Die Breite ändert sich nur sehr langsam, damit die Hände nicht größer und kleiner werden. Ergebnis hängt nur von der Zeit ab, keine Federn, kein Nachlaufen.
+   Vorher: Für Elise begann mit halb abgeschnittener rechter Hand und geteilter Klaviatur. */
+var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 36, rand: 3.6, weit: false };   /* rand: Tasten von der Handmitte bis zum Bildrand. max: mehr Tasten zeigt sie nicht, nur solche Stellen nimmt der alte Weg mit Teilung */
+function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
+function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
+function camPlan(q) {
+  var PL = hands.L && hands.L.wP, PR = hands.R && hands.R.wP; if (S.focus !== 'B' || !PL && !PR) return null;
+  if (CAM23.k && CAM23.k[0] === PL && CAM23.k[1] === PR && CAM23.k[2] === q && CAM23.k[3] === S.set.fall) return CAM23.p;
+  CAM23.k = [PL, PR, q, S.set.fall]; CAM23.p = null; var vor = Math.max(2, (S.set.fall || 2.2) + 0.2);   /* alle Noten, die schon zu sehen sind */ var h = CAM23.h, t0 = 1e9, t1 = -1e9, k, i;
+  [PL, PR].forEach(function (P) { if (P) { t0 = Math.min(t0, P.t0); t1 = Math.max(t1, P.t0 + P.n * P.h); } });
+  var n = Math.ceil((t1 - t0) / h) + 1, lo = new Float64Array(n).fill(1e9), hi = new Float64Array(n).fill(1e9);   /* hi mit umgekehrtem Vorzeichen, damit runMin für beide passt */
+  [PL, PR].forEach(function (P) { if (!P) return; var a = CAM23.rand, b = CAM23.rand; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
+  S.notes.forEach(function (m) { var u = wl[m.p], v = -(u + (isBlack[m.p] ? 0.58 : 1)), e = Math.min(n - 1, Math.floor((m.e - t0) / h)); for (k = Math.max(0, Math.floor((m.s - vor - t0) / h)); k <= e; k++) { lo[k] = Math.min(lo[k], u - 0.4); hi[k] = Math.min(hi[k], v - 0.4); } });
+  lo = boxAvg(runMin(lo, 15), 5, 3); hi = boxAvg(runMin(hi, 15), 5, 3);
+  var w = new Float64Array(n); for (k = 0; k < n; k++) w[k] = -Math.max(q ? 35 : CAM23.min, -hi[k] - lo[k]);
+  w = boxAvg(runMin(w, 60), 20, 3); for (k = 0; k < n; k++) w[k] = -w[k];
+  var s = new Float64Array(n); for (k = 0; k < n; k++) s[k] = clamp((lo[k] - hi[k]) / 2 - w[k] / 2, 0, TW - w[k]);
+  return CAM23.p = { t0: t0, n: n, s: s, w: w };
+}
+function camAt(t, q) { var P = camPlan(!!q); if (!P) return null; var x = clamp((t - P.t0) / CAM23.h, 1, P.n - 2.001), k = x | 0, f = x - k;
+  function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+  var w = cr(P.w), mx = q ? TW : CAM23.max; CAM23.weit = w > (CAM23.weit ? mx - 1.5 : mx); return CAM23.weit ? null : { s: cr(P.s), w: w }; }   /* sehr weite Stelle: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
+/* Beide Bahnen vor der Kamera rechnen, sonst zeigt das erste Bild eines Lieds noch den alten Ausschnitt */
+function weichCam(t, q) {
+  var hr = q ? 6.4 : 6.9; ['L', 'R'].forEach(function (k) { var h = hands[k]; if (h) weichPlan(h, k, h.wP ? h.wP.hr : hr); });   /* 6,9 hoch und 6,4 quer: Tastenlänge durch Breite, gemessen; sonst wird die Bahn beim ersten Bild doppelt gerechnet */
+  return camAt(t, q);
+}
+/* Ausschnitt setzen. Die Bahn ist schon weich, darum keine Feder dahinter. Wird gespult, die Bahn ersetzt (langes Stück fertig gerechnet) oder kommt die Kamera
+   vom alten Weg zurück (eine Hand geübt, Hände aus, sehr weite Stelle), gleitet er in 0,5 s vom sichtbaren Ausschnitt hinüber. Neues Stück: sofort richtig */
+function camSetz(c, ta, tb, t) {
+  var l = CAM23.l, a = vis.a, b = vis.b, o = CAM23.o, f = 0;
+  if (CAM23.n !== S.notes) o = null; else if (!l || l.p !== CAM23.p || Math.abs(t - l.t) > 0.25) o = { now: nowS, as: a.s - ta.s, aw: a.w - ta.w, bs: b.s - tb.s, bw: b.w - tb.w, g: vis.g || 0 };
+  if (o) { f = 1 - clamp((nowS - o.now) / 0.5, 0, 1); f = f * f * (3 - 2 * f); if (f > 0) dirty(); else o = null; }
+  a.s = ta.s + (o ? o.as * f : 0); a.w = ta.w + (o ? o.aw * f : 0); b.s = tb.s + (o ? o.bs * f : 0); b.w = tb.w + (o ? o.bw * f : 0); vis.g = o ? o.g * f : 0;
+  a.sv = a.wv = b.sv = b.wv = vis.gv = 0; CAM23.o = o; CAM23.l = { p: CAM23.p, t: t };
+}
 function autoView(t) {
   /* Planer 17.12. abends (Marvin 19:31 UTC: „zu weit reingezoomt“, mehr Platz zwischen Noten und Rand): mindestens 14 statt 12 weiße Tasten und 2,8 statt 2 Tasten Rand um die Töne. Rückfall vweit:false */
   if (S.set.vweit !== false) { RSTV.nk = 14; RSTV.nkm = 2.8; } else { RSTV.nk = 12; RSTV.nkm = 2; }
@@ -1480,16 +1518,21 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
-  var vt = viewTarget(t), ta, tb, tgap;
+  var c23 = on23('cam23') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && weichOn() ? weichCam(t, H < W * 0.55) : null;   /* quer: weiter weg, sonst schneidet der Rand die Hände ab */
+  if (c23) { AV.zb = 0; AV.s = c23.s; AV.w = c23.w; AV.ws = c23.w; AV.split = false; AV.t = t; }
+  var vt = c23 || viewTarget(t), ta, tb, tgap;
   if (vt.split) { ta = vt.a; tb = vt.b; tgap = 6; }
   else { ta = { s: vt.s, w: vt.w / 2 }; tb = { s: vt.s + vt.w / 2, w: vt.w / 2 }; tgap = 0; }
-  if (!vis.a || vis.a.w == null || vis.b.w == null || dt > 0.3 || Math.abs(ta.s - vis.a.s) > 30 || Math.abs(tb.s - vis.b.s) > 30) {
+  if (!c23) CAM23.l = CAM23.o = null;
+  if (c23 && vis.a && vis.a.w != null && vis.b.w != null) camSetz(c23, ta, tb, t);
+  else if (!vis.a || vis.a.w == null || vis.b.w == null || dt > 0.3 || Math.abs(ta.s - vis.a.s) > 30 || Math.abs(tb.s - vis.b.s) > 30) {
     vis.a = { s: ta.s, w: ta.w }; vis.b = { s: tb.s, w: tb.w }; vis.g = tgap;
   } else {
     /* gleiche Federn für Lage und Breite: liegen die Hälften lückenlos, bleiben sie es auch in der Bewegung */
     spring(vis.a, 's', ta.s, 4, dt); spring(vis.a, 'w', ta.w, 4, dt); spring(vis.b, 's', tb.s, 4, dt); spring(vis.b, 'w', tb.w, 4, dt);
     spring(vis, 'g', tgap, 5, dt); vis.g = clamp(vis.g, 0, 6);
   }
+  CAM23.n = S.notes;
   vis.split = vis.g > 1 || vis.b.s - (vis.a.s + vis.a.w) > 0.2;
   vis.s = vis.a.s; vis.w = vis.b.s + vis.b.w - vis.a.s;
   var GAP = vis.g, start = vis.a.s, nW = Math.max(1, vis.a.w + vis.b.w), kw = (W - GAP) / nW;
@@ -1504,6 +1547,7 @@ function frame(dt) {
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
   var HV = H + FBAR.x;   /* volle Leiste: Grenzen wie ohne Leiste, nur der Himmel ist kürzer */
   var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && !vpOn() && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  if (RST && c23 && H < W * 0.55) keyH = Math.min(keyH, HV * 0.41);   /* cam23 quer: mehr Platz zum Fallen */
   if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, HV * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, HV * 0.55 - keyH)); }
   if (RST && vpOn()) hz = Math.max(30, Math.round(HV * VP20.fz));   /* VP20: Boden wie im Video 27 % der Höhe, die Trefferlinie liegt dann bei gut 55 % */   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
@@ -1515,7 +1559,7 @@ function frame(dt) {
   /* Neue Bühne (Phase 2): Hintergrund, Raster, Noten, Tasten und Trefferlinie zeichnet der Grafikchip, die 2D-Ebene darüber nur noch Hände, Funken und Hinweise */
   var G3 = S.set.stage3d && st3Ready();   /* 13.12.: auch in der Videoaufnahme (vorher schaltete body.recfull hier auf die flache Bühne) */
   ST3.on = !!G3; ST3.cx = CX; ST3.kt = keyTop; ST3.kw = kw;
-  if (G3) { KTStage3D.begin(); st3Level(dt); } else st3Hide();
+  if (G3) { KTStage3D.begin(); st3Level(dt); } else { st3Hide(); if (KL23.an) klarRand(false, ''); }
   if (hlFit(G3, keyTop, kw)) { d = sizeCanvas(cv, HL.pr, HL.xpr); dpr = d.dpr; if (HL.y) HL.y = H - d.h; cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); }   /* die tatsächliche Oberkante nach dem Layout (auf 1/64 Punkt gerundet), damit nichts um Bruchteile verrutscht */
 
   /* Hintergrund */
@@ -1921,7 +1965,7 @@ function frame(dt) {
     var P3 = ST3.P, nA = 0;
     P3.W = W; P3.H = H; P3.pr = dpr; P3.keyTop = keyTop; P3.keyBot = keyBot; P3.keyH = keyH; P3.kw = kw; P3.ps = RST ? RSTV.ps : 0; P3.c4 = vis.split ? null : (wl[60] - vis.a.s) * kw;   /* Runde 11: Lage der Tasten für ihr Spiegelbild im Boden (geteilte Klaviatur: keins) */ P3.fz = fz; P3.fx = !!S.set.fx; P3.time = nowS;
     P3.tilt = S.set.tilt !== false; P3.kv2 = S.set.kv2 !== false; P3.kgl = kglOn(); P3.nb22 = nbOn(); P3.scene = THM.key; P3.L = COLS.L.rgb; P3.R = COLS.R.rgb; P3.sp = THM.sp || THM.ui; P3.fxl = S.set.fx ? ST3.lvl : 0; P3.bloom = S.set.bloom !== false; P3.part = S.set.part !== false; P3.veil = S.set.veil !== false; P3.refl = S.set.refl !== false; P3.bgm = S.set.bgm !== false; P3.rm = RMON; P3.fogY = fall > 2.2 ? keyTop * (1 - 2 / fall) : 0; ST3.en = ST3.en == null ? 0.5 : ST3.en + (envAt(t) - ST3.en) * (1 - Math.exp(-dt * 4)); P3.energy = ST3.en;
-    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.buehne22 = smOn(); P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
+    P3.vcol = S.set.vcol !== false; P3.vstar = S.set.vstar !== false; P3.vwet = S.set.vwet !== false; P3.lr14 = S.set.lr14 !== false; P3.bgvG = +S.set.bgvG || 0; P3.bgvM = +S.set.bgvM || 0; P3.bgvK = +S.set.bgvK || 0; P3.bgArt = S.set.bgArt === true; P3.buehne22 = smOn(); P3.klar23 = on23('klar23'); P3.klarBlitz = N23Q.blitz23 === true || S.set.blitz23 === true; if (P3.klar23 !== KL23.an || P3.klar23 && P3.scene !== KL23.th) klarRand(P3.klar23, P3.scene); P3.nt15 = S.set.nt15 === true; P3.ls15 = S.set.ls15 === true; P3.fs15 = S.set.fs15 === true; P3.nsArt = S.set.nsArt === true; P3.hf15 = S.set.hf15 === true;   /* 14.12. Licht der Spielansicht auf Referenzniveau (Kontaktstern, Glasnoten, Facetten, Mondnacht-Tiefe), interner Rückfall, kein neuer Schalter */   /* 13.12. Folgepaket: Notensäulen, Lichtstern mit Funkenregen, nasse Spiegelung (je Schalter, alle aus = wie PR 35) */
     P3.stars = S.set.stars !== false;   /* 13.12.: Sternenhimmel und schwebende Lichtteilchen (Schalter „Sternenhimmel“) */
     if (ST3.thUi !== THM.ui || ST3.thBg !== THM.bg) {   /* Themenfarben nur neu mischen, wenn sie sich ändern */
       ST3.thUi = THM.ui; ST3.thBg = THM.bg;
@@ -2793,6 +2837,16 @@ function hfxDraw(active, CX, kw, dpr, W, H) {
    ein gemaltes Bild auf einem Netz mit 15 Gliedern, Weg der Hand für das ganze Stück vorausgeplant (kthandweich.js). Ersetzt den Wechsel zwischen acht fertigen Haltungen.
    Für alle an, seit 22.12. 13:15 Berlin schlanker und heller (Marvin 12:11: „wie ‚würste‘“, danach „c mischung“). Rückfall auf die gemalte Hand davor: S.set.hw22 = false, für einen Aufruf ?weich=0. Beide Hände werden gesammelt und in weichFlush in einem Zug gezeichnet. */
 var WH_AUS = /[?&]weich=0/.test(location.search), WHQ = [], WHW = 0, WHT = { s: -1, ms: 0 }, WHF = { x: 1, y: 1, rot: 1, tilt: 1, roll: 1 };
+/* 23.12. geplante Kamera (cam23) und klare, dunkle Bühne (klar23) aus App-PR 79, jetzt mit der gemalten Hand. Für alle an seit 6.6.40 (Marvins Karte 23.12. 23:12 Berlin: „A, ruhig, live schalten“).
+   Rückfall auf 6.6.39: S.set.neu23 = false (einzeln cam23, klar23), für einen Aufruf ?neu23=0, ?cam23=0 oder ?klar23=0. blitz23 bleibt aus: Variante B mit kräftigem Blitz beim Anschlag, nur zum Ansehen mit ?blitz23=1 */
+var N23Q = {}; location.search.replace(/[?&](neu23|cam23|klar23|blitz23)=([01])/g, function (_, k, w) { N23Q[k] = w === '1'; });
+/* klar23: die Verläufe über und unter der Bühne in der dunklen Farbe des Themas statt immer violett */
+var KL23 = { an: false, th: '' };
+function klarRand(an, th) {
+  KL23.an = an; KL23.th = th; var el = document.documentElement, f = an ? { glut: '7,3,3', mondnacht: '4,7,18', kristall: '13,8,26', teich: '9,12,18', klassik: '6,5,12' }[th] : '';
+  el.classList.toggle('kt-klar23', an); ['--swT', '--swB'].forEach(function (k) { if (f) el.style.setProperty(k, f); else el.style.removeProperty(k); });
+}
+function on23(k) { return N23Q[k] != null ? N23Q[k] : N23Q.neu23 != null ? N23Q.neu23 : S.set[k] !== false && S.set.neu23 !== false; }
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {
@@ -5064,7 +5118,7 @@ $('fsbtn').onclick = function () {
 (function () {
   var tm = null;
   function re() { setTimeout(function () { renderTimelineLayer(); dirty(); }, 60); }
-  function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
+  function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}html.kt-klar23 body.vpclean{background:rgb(var(--swT,9,6,20))!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
   function upd() {
     clearTimeout(tm);
     if (vpLv() >= 2) css();
