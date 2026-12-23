@@ -711,8 +711,9 @@ void main(){
 }`;
 const FRAG_KEY3 = `
 uniform vec3 uW0, uW1, uW2, uB0, uB1, uB2, uLine, uFr0, uFr1, uBv;
-uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW, uLum, uT, uV2; uniform vec3 uLt, uRt;
+uniform vec4 uAct[16]; uniform vec3 uActCol[16]; uniform int uActN; uniform float uKw, uFront, uMirA, uW, uLum, uT, uV2, uCl; uniform vec3 uLt, uRt;
 varying vec3 vN; varying vec3 vQ; varying vec3 vON; varying vec4 vK; varying vec3 vCol; varying float vX; varying float vMy;
+vec3 sc2(vec3 v){ float m = max(v.r, max(v.g, v.b)); return clamp(m - (m - v) * 1.15, 0.0, 1.0); }
 void main(){
 #ifdef MIRROR
   if (vMy < uFront) discard;   /* Spiegelbild nur auf dem Boden, nicht hinter den Tasten */
@@ -781,11 +782,18 @@ void main(){
     halo += uActCol[j] * exp(-dx * dx * 0.7) * clamp(uAct[j].z, 0.0, 1.2);
     tw += uActCol[j] * exp(-dx * dx * 0.42) * clamp(uAct[j].z, 0.0, 1.2);
   }
-  halo *= 1.0 + 3.5 * uLum;   /* Effekte 13.12. (Masterprompt 10.1: Lichthof auf benachbarten Tasten, vorher kaum zu sehen) */
+  halo *= (1.0 + 3.5 * uLum) * (1.0 - 0.72 * uCl); tw *= 1.0 - 0.8 * uCl;   /* Effekte 13.12. (Masterprompt 10.1: Lichthof auf benachbarten Tasten, vorher kaum zu sehen) */
   if (blk < 0.5) { float tm = max(tw.r, max(tw.g, tw.b)); vec3 tt = clamp(tw / max(0.01, tm), 0.0, 1.0); tt = clamp(1.0 - (1.0 - tt) * 1.25, 0.0, 1.0); float tk = min(tm, 1.0) * 0.62 * (topF + 0.6 * frontF) * (1.0 - pr) * (0.5 + 0.5 * smoothstep(0.0, 0.95, vQ.y)); c = mix(c, c * tt, tk); c += halo * 0.05 * (topF + 0.5 * frontF) * (1.0 - pr); }   /* Runde 47 (eigener Vergleich mit Referenz Thema 3, 5, 6, 7 an der Trefferlinie: das Licht der gedrückten Taste färbt die Nachbartasten etwa anderthalb Tasten weit in seiner Farbe; satt-helle Pixel 0 bis 60 pt unter der Linie Referenz 20 bis 36 %, App 0 bis 11 %): Elfenbein nimmt den Farbton an, statt nur aufgehellt zu werden (Aufhellen blieb auf Weiß unsichtbar) */
   else c += halo * 0.22 * exp(-pow((vQ.y - 0.16) / 0.08, 2.0)) * (topF + 0.5 * frontF) * (1.0 - pr);
   if (uV2 > 0.5) { float hm = max(halo.r, max(halo.g, halo.b)), hk = min(hm, 1.0) * (0.75 * smoothstep(0.1, 1.0, vQ.y) * topF + 0.45 * frontF) * (1.0 - 0.6 * pr); vec3 hc = clamp(halo / max(0.01, hm), 0.0, 1.0);
     c = mix(c, c * mix(vec3(1.0), hc, 0.75) * 1.1, hk) + halo * 0.22 * (smoothstep(0.3, 1.0, vQ.y) * topF + 0.4 * frontF) * (blk > 0.5 ? 0.6 : 1.0) * (1.0 - 0.6 * pr); }   /* Blindmessung Runde 2 (größter Hebel: Taste glüht nicht, kein Einschlag): Lichthof in Notenfarbe über Taste und Nachbarn, an der Linie am stärksten; liegt auch in der Spiegelung */
+  if (uCl > 0.5) {   /* 23.12. klar23, aus App-PR 79 (Video Perfect Pair): matte, ruhige Tasten, damit Haende und Noten vorn stehen; gedrueckt satt und flach in Notenfarbe, kein Laserstrich */
+    if (blk < 0.5) {
+      float lw = dot(c, vec3(0.33, 0.5, 0.17)); vec3 mt = mix(vec3(lw), c, 0.45) * 0.94;
+      vec3 fc = mix(sc2(vCol), vec3(1.0), 0.10 + 0.16 * smoothstep(0.55, 1.0, vQ.y) + 0.25 * fl) * (0.90 + 0.10 * smoothstep(0.0, 0.12, ex));
+      c = mix(mt, fc * topF + fc * 0.62 * frontF + fc * 0.45 * max(0.0, side), pr);
+    } else c = mix(c, mix(vCol * 0.78, vec3(1.0), 0.06 + 0.25 * fl) * (topF * (0.82 + 0.18 * vQ.y) + 0.6 * frontF + 0.4 * max(0.0, side)), pr * 0.96);
+  }
 #ifdef MIRROR
   float fd = clamp(1.0 - (vMy - uFront) / (uKw * (uV2 > 0.5 ? 6.5 : 4.5)), 0.0, 1.0);   /* Paket B: Spiegelung reicht tiefer in den leeren Boden (Blindmessung Runde 2) */
   float mA = uV2 > 0.5 ? max(uMirA, 0.34) : uMirA, fq = uV2 > 0.5 ? fd * sqrt(fd) : fd * fd;   /* Blindset 9 (17.12.): Spiegelzone unter der Klaviatur wirkte leer und dunkel; Referenz 3, 5, 7: glänzender Boden mit deutlichem Spiegelbild der Tasten */
@@ -822,7 +830,7 @@ class Deck {
   constructor(scene) {
     this.scene = scene; this.on = false; this.hb = 8;
     const box = new BoxGeometry(1, 1, 1);
-    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 }, uPs: { value: 0 }, uT: { value: 0 }, uV2: { value: 1 },
+    const u = { uKeyTop: { value: 0 }, uS: { value: SIN }, uC: { value: COS }, uZw: { value: 10 }, uHb: { value: 8 }, uDp: { value: 3 }, uKw: { value: 20 }, uFront: { value: 0 }, uMirA: { value: 0.1 }, uWob: { value: 1 }, uH: { value: 800 }, uW: { value: 400 }, uLt: { value: [1, 0.6, 0.3] }, uRt: { value: [1, 0.4, 0.7] }, uLum: { value: 1 }, uPs: { value: 0 }, uT: { value: 0 }, uV2: { value: 1 }, uCl: { value: 0 },
       uAct: { value: new Float32Array(64) }, uActCol: { value: new Float32Array(48) }, uActN: { value: 0 },
       uW0: { value: [1, 1, 1] }, uW1: { value: [1, 1, 1] }, uW2: { value: [1, 1, 1] }, uB0: { value: [0, 0, 0] }, uB1: { value: [0, 0, 0] }, uB2: { value: [0, 0, 0] }, uLine: { value: [1, 1, 1] }, uFr0: { value: [0.6, 0.41, 0.35] }, uFr1: { value: [0.89, 0.85, 0.81] }, uBv: { value: [0.14, 0.15, 0.2] } };
     this.u = u;
@@ -869,7 +877,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     u.uKeyTop.value = P.keyTop; u.uZw.value = kw * KZ; this.hb = kw * 0.5; u.uHb.value = this.hb; u.uDp.value = kw * 0.30; u.uKw.value = kw;
     u.uFront.value = P.keyBot + kw * KZ * COS; u.uWob.value = P.scene === 'teich' ? 0.3 : P.scene === 'mondnacht' ? 0.3 : 0.1; u.uH.value = P.H; u.uW.value = P.W;   /* Runde 47 (Prüfer r53: Teich-Boden unruhig, Spaltenstreuung 15,5 gegen Referenz Thema 4 5,0, gewellte Tastenspiegel wie Zickzack-Blitze): Wellen im Teich flacher, Tastenstreifen im Boden halb so stark, Glanzstreifen gerader */
     this.ku.uS.value = SIN; this.ku.uLen.value = P.keyH;
-    u.uT.value = P.time || 0; u.uV2.value = P.kv2 === false ? 0 : 1;   /* Paket B: neue gedrückte Taste (Schalter kv2, false = wie 6.6.16) */
+    u.uT.value = P.time || 0; u.uV2.value = P.kv2 === false ? 0 : 1; const CLN = P.klar23 === true; u.uCl.value = CLN ? 1 : 0;   /* Paket B: neue gedrückte Taste (Schalter kv2, false = wie 6.6.16) */
     u.uPs.value = P.ps || 0; for (const o of [this.ku, this.su]) { o.uPs.value = u.uPs.value; o.uKT.value = P.keyTop; o.uKF.value = u.uFront.value; }
     const c = (a, v) => { a[0] = v[0] / 255; a[1] = v[1] / 255; a[2] = v[2] / 255; };
     /* Materialien aus dem Masterprompt 9.2: Elfenbein #F4F1EC zu #D9D4CC, Klavierlack #0E0D12 */
@@ -899,7 +907,7 @@ void main(){ float a = (exp(-vQ.x * vQ.x * 9.0) * 0.9 + exp(-vQ.x * vQ.x * 2.2) 
     for (let j = 0; j < Math.min(16, P.actN || 0); j++) {
       const a = P.act[j], blk = a[5] ? 1 : 0, k = ng * 4, age = a[4] || 0;
       GS[k] = a[0]; GS[k + 1] = P.keyTop + P.keyH * 0.62; GS[k + 2] = (blk ? this.hb : 0) + 0.8; GS[k + 3] = kw * 1.6;
-      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (0.55 + 0.75 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5);   /* Runde 14: weniger aufaddiert, sonst wird die Handfarbe weiß */   /* Runde 6: kräftiger wie im Video */
+      GC[k] = a[3][0] / 255; GC[k + 1] = a[3][1] / 255; GC[k + 2] = a[3][2] / 255; GC[k + 3] = (0.55 + 0.75 * Math.exp(-age / 0.15)) * (P.fx ? 1 : 0.5) * (CLN ? 0.12 : 1);   /* Runde 14: weniger aufaddiert, sonst wird die Handfarbe weiß */   /* Runde 6: kräftiger wie im Video */
       ng++;
     }
     this.kglow.geometry.instanceCount = ng; this.gS.needsUpdate = true; this.gC.needsUpdate = true;
