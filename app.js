@@ -1239,39 +1239,42 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   st.s = clamp(st.s, 0, TW - st.w);
 }
 /* 23.12. cam23, geplante Kamera aus App-PR 79 (Standard aus, ansehen ?cam23=1 oder ?neu23=1): Der Weg der Hände steht im Voraus fest, also auch die Kamerafahrt. Je Zeitpunkt der kleinste Ausschnitt, der beide Hände
-   und die Töne der nächsten 2 Sekunden zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
+   und alle schon sichtbaren Noten zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
    Die Breite ändert sich nur sehr langsam, damit die Hände nicht größer und kleiner werden. Ergebnis hängt nur von der Zeit ab, keine Federn, kein Nachlaufen.
    Vorher: Für Elise begann mit halb abgeschnittener rechter Hand und geteilter Klaviatur. */
-var CAM23 = { k: null, p: null, h: 0.1, vor: 2.0, min: 19, max: 36 };   /* max 36 statt 32 (23.12.): der Bergkönig braucht einmal 32,6 und fiel sonst ganz auf den alten Weg zurück */
+var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 36, rand: 3.6, weit: false };   /* rand: Tasten von der Handmitte bis zum Bildrand. max: mehr Tasten zeigt sie nicht, nur solche Stellen nimmt der alte Weg mit Teilung */
 function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
 function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
 function camPlan(q) {
   var PL = hands.L && hands.L.wP, PR = hands.R && hands.R.wP; if (S.focus !== 'B' || !PL && !PR) return null;
-  if (CAM23.k && CAM23.k[0] === PL && CAM23.k[1] === PR && CAM23.k[2] === q) return CAM23.p;
-  CAM23.k = [PL, PR, q]; CAM23.p = null; var h = CAM23.h, t0 = 1e9, t1 = -1e9, k, i;
+  if (CAM23.k && CAM23.k[0] === PL && CAM23.k[1] === PR && CAM23.k[2] === q && CAM23.k[3] === S.set.fall) return CAM23.p;
+  CAM23.k = [PL, PR, q, S.set.fall]; CAM23.p = null; var vor = Math.max(2, (S.set.fall || 2.2) + 0.2);   /* alle Noten, die schon zu sehen sind */ var h = CAM23.h, t0 = 1e9, t1 = -1e9, k, i;
   [PL, PR].forEach(function (P) { if (P) { t0 = Math.min(t0, P.t0); t1 = Math.max(t1, P.t0 + P.n * P.h); } });
   var n = Math.ceil((t1 - t0) / h) + 1, lo = new Float64Array(n).fill(1e9), hi = new Float64Array(n).fill(1e9);   /* hi mit umgekehrtem Vorzeichen, damit runMin für beide passt */
-  [PL, PR].forEach(function (P) { if (!P) return; var a = P.sd > 0 ? 3.5 : 3.1, b = P.sd > 0 ? 3.1 : 3.5; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
-  S.notes.forEach(function (m) { var u = wl[m.p], v = -(u + (isBlack[m.p] ? 0.58 : 1)), e = Math.min(n - 1, Math.floor((m.e - t0) / h)); for (k = Math.max(0, Math.floor((m.s - CAM23.vor - t0) / h)); k <= e; k++) { lo[k] = Math.min(lo[k], u - 0.4); hi[k] = Math.min(hi[k], v - 0.4); } });
+  [PL, PR].forEach(function (P) { if (!P) return; var a = CAM23.rand, b = CAM23.rand; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
+  S.notes.forEach(function (m) { var u = wl[m.p], v = -(u + (isBlack[m.p] ? 0.58 : 1)), e = Math.min(n - 1, Math.floor((m.e - t0) / h)); for (k = Math.max(0, Math.floor((m.s - vor - t0) / h)); k <= e; k++) { lo[k] = Math.min(lo[k], u - 0.4); hi[k] = Math.min(hi[k], v - 0.4); } });
   lo = boxAvg(runMin(lo, 15), 5, 3); hi = boxAvg(runMin(hi, 15), 5, 3);
   var w = new Float64Array(n); for (k = 0; k < n; k++) w[k] = -Math.max(q ? 35 : CAM23.min, -hi[k] - lo[k]);
-  w = boxAvg(runMin(w, 60), 20, 3); var mx = 0; for (k = 0; k < n; k++) { w[k] = -w[k]; mx = Math.max(mx, w[k]); }
-  if (mx > (q ? TW : CAM23.max)) return null;   /* sehr weites Stück: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
+  w = boxAvg(runMin(w, 60), 20, 3); for (k = 0; k < n; k++) w[k] = -w[k];
   var s = new Float64Array(n); for (k = 0; k < n; k++) s[k] = clamp((lo[k] - hi[k]) / 2 - w[k] / 2, 0, TW - w[k]);
   return CAM23.p = { t0: t0, n: n, s: s, w: w };
 }
 function camAt(t, q) { var P = camPlan(!!q); if (!P) return null; var x = clamp((t - P.t0) / CAM23.h, 1, P.n - 2.001), k = x | 0, f = x - k;
   function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
-  return { s: cr(P.s), w: cr(P.w) }; }
-/* Beide Bahnen vor der Kamera rechnen, sonst zeigt das erste Bild eines Lieds noch den alten Ausschnitt.
-   Wird die Bahn ersetzt (langes Stück fertig gerechnet) oder gespult, gleitet der Ausschnitt in 0,5 s hinüber */
+  var w = cr(P.w), mx = q ? TW : CAM23.max; CAM23.weit = w > (CAM23.weit ? mx - 1.5 : mx); return CAM23.weit ? null : { s: cr(P.s), w: w }; }   /* sehr weite Stelle: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
+/* Beide Bahnen vor der Kamera rechnen, sonst zeigt das erste Bild eines Lieds noch den alten Ausschnitt */
 function weichCam(t, q) {
   var hr = q ? 6.4 : 6.9; ['L', 'R'].forEach(function (k) { var h = hands[k]; if (h) weichPlan(h, k, h.wP ? h.wP.hr : hr); });   /* 6,9 hoch und 6,4 quer: Tastenlänge durch Breite, gemessen; sonst wird die Bahn beim ersten Bild doppelt gerechnet */
-  var c = camAt(t, q), l = CAM23.l, f; if (!c) { CAM23.l = null; return null; }
-  if (l && l.n === S.notes && nowS >= l.now && nowS - l.now < 0.3 && (l.p !== CAM23.p || Math.abs(t - l.t) > 0.25)) CAM23.o = { now: l.now, s: l.s - c.s, w: l.w - c.w };
-  else if (!l || l.n !== S.notes) CAM23.o = null;
-  if (CAM23.o) { f = 1 - clamp((nowS - CAM23.o.now) / 0.5, 0, 1); f = f * f * (3 - 2 * f); if (f > 0) { c.w += CAM23.o.w * f; c.s = clamp(c.s + CAM23.o.s * f, 0, Math.max(0, TW - c.w)); dirty(); } else CAM23.o = null; }
-  CAM23.l = { n: S.notes, p: CAM23.p, t: t, now: nowS, s: c.s, w: c.w }; return c;
+  return camAt(t, q);
+}
+/* Ausschnitt setzen. Die Bahn ist schon weich, darum keine Feder dahinter. Wird gespult, die Bahn ersetzt (langes Stück fertig gerechnet) oder kommt die Kamera
+   vom alten Weg zurück (eine Hand geübt, Hände aus, sehr weite Stelle), gleitet er in 0,5 s vom sichtbaren Ausschnitt hinüber. Neues Stück: sofort richtig */
+function camSetz(c, ta, tb, t) {
+  var l = CAM23.l, a = vis.a, b = vis.b, o = CAM23.o, f = 0;
+  if (CAM23.n !== S.notes) o = null; else if (!l || l.p !== CAM23.p || Math.abs(t - l.t) > 0.25) o = { now: nowS, as: a.s - ta.s, aw: a.w - ta.w, bs: b.s - tb.s, bw: b.w - tb.w, g: vis.g || 0 };
+  if (o) { f = 1 - clamp((nowS - o.now) / 0.5, 0, 1); f = f * f * (3 - 2 * f); if (f > 0) dirty(); else o = null; }
+  a.s = ta.s + (o ? o.as * f : 0); a.w = ta.w + (o ? o.aw * f : 0); b.s = tb.s + (o ? o.bs * f : 0); b.w = tb.w + (o ? o.bw * f : 0); vis.g = o ? o.g * f : 0;
+  a.sv = a.wv = b.sv = b.wv = vis.gv = 0; CAM23.o = o; CAM23.l = { p: CAM23.p, t: t };
 }
 function autoView(t) {
   /* Planer 17.12. abends (Marvin 19:31 UTC: „zu weit reingezoomt“, mehr Platz zwischen Noten und Rand): mindestens 14 statt 12 weiße Tasten und 2,8 statt 2 Tasten Rand um die Töne. Rückfall vweit:false */
@@ -1520,7 +1523,8 @@ function frame(dt) {
   var vt = c23 || viewTarget(t), ta, tb, tgap;
   if (vt.split) { ta = vt.a; tb = vt.b; tgap = 6; }
   else { ta = { s: vt.s, w: vt.w / 2 }; tb = { s: vt.s + vt.w / 2, w: vt.w / 2 }; tgap = 0; }
-  if (c23 && vis.a) { vis.a.s = ta.s; vis.a.w = ta.w; vis.b.s = tb.s; vis.b.w = tb.w; vis.a.sv = vis.a.wv = vis.b.sv = vis.b.wv = 0; vis.g = tgap; }   /* der Weg ist schon weich, keine Feder dahinter */
+  if (!c23) CAM23.l = CAM23.o = null;
+  if (c23 && vis.a && vis.a.w != null && vis.b.w != null) camSetz(c23, ta, tb, t);
   else if (!vis.a || vis.a.w == null || vis.b.w == null || dt > 0.3 || Math.abs(ta.s - vis.a.s) > 30 || Math.abs(tb.s - vis.b.s) > 30) {
     vis.a = { s: ta.s, w: ta.w }; vis.b = { s: tb.s, w: tb.w }; vis.g = tgap;
   } else {
@@ -1528,6 +1532,7 @@ function frame(dt) {
     spring(vis.a, 's', ta.s, 4, dt); spring(vis.a, 'w', ta.w, 4, dt); spring(vis.b, 's', tb.s, 4, dt); spring(vis.b, 'w', tb.w, 4, dt);
     spring(vis, 'g', tgap, 5, dt); vis.g = clamp(vis.g, 0, 6);
   }
+  CAM23.n = S.notes;
   vis.split = vis.g > 1 || vis.b.s - (vis.a.s + vis.a.w) > 0.2;
   vis.s = vis.a.s; vis.w = vis.b.s + vis.b.w - vis.a.s;
   var GAP = vis.g, start = vis.a.s, nW = Math.max(1, vis.a.w + vis.b.w), kw = (W - GAP) / nW;
@@ -1554,7 +1559,7 @@ function frame(dt) {
   /* Neue Bühne (Phase 2): Hintergrund, Raster, Noten, Tasten und Trefferlinie zeichnet der Grafikchip, die 2D-Ebene darüber nur noch Hände, Funken und Hinweise */
   var G3 = S.set.stage3d && st3Ready();   /* 13.12.: auch in der Videoaufnahme (vorher schaltete body.recfull hier auf die flache Bühne) */
   ST3.on = !!G3; ST3.cx = CX; ST3.kt = keyTop; ST3.kw = kw;
-  if (G3) { KTStage3D.begin(); st3Level(dt); } else st3Hide();
+  if (G3) { KTStage3D.begin(); st3Level(dt); } else { st3Hide(); if (KL23.an) klarRand(false, ''); }
   if (hlFit(G3, keyTop, kw)) { d = sizeCanvas(cv, HL.pr, HL.xpr); dpr = d.dpr; if (HL.y) HL.y = H - d.h; cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); }   /* die tatsächliche Oberkante nach dem Layout (auf 1/64 Punkt gerundet), damit nichts um Bruchteile verrutscht */
 
   /* Hintergrund */

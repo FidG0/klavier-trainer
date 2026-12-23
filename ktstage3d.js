@@ -4615,7 +4615,7 @@ void main(){
       float lw = dot(c, vec3(0.33, 0.5, 0.17)); vec3 mt = mix(vec3(lw), c, 0.45) * 0.94;
       vec3 fc = mix(sc2(vCol), vec3(1.0), 0.10 + 0.16 * smoothstep(0.55, 1.0, vQ.y) + 0.25 * fl) * (0.90 + 0.10 * smoothstep(0.0, 0.12, ex));
       c = mix(mt, fc * topF + fc * 0.62 * frontF + fc * 0.45 * max(0.0, side), pr);
-    } else c = mix(c, mix(vCol * 0.78, vec3(1.0), 0.06 + 0.25 * fl) * (topF * (0.82 + 0.18 * vQ.y) + 0.6 * frontF + 0.4 * max(0.0, side)), pr * 0.96);
+    } else c = mix(c, mix(vCol, vec3(1.0), 0.06 + 0.25 * fl) * (topF * (0.82 + 0.18 * vQ.y) + 0.6 * frontF + 0.4 * max(0.0, side)), pr * 0.96);
   }
 #ifdef MIRROR
   float fd = clamp(1.0 - (vMy - uFront) / (uKw * (uV2 > 0.5 ? 6.5 : 4.5)), 0.0, 1.0);   /* Paket B: Spiegelung reicht tiefer in den leeren Boden (Blindmessung Runde 2) */
