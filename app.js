@@ -3795,6 +3795,8 @@ function recStop() {
   };
   function dl() { var u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(u); el.remove(); }, 4000); toast('Gespeichert: ' + name); }
 }
+/* 24.12.2026: Hör-KI (kthoer.js) entscheidet, welche Tasten wirklich gedrückt wurden. Rückfall auf die festen Regeln: ?hoer=0 */
+var HOER = !/[?&]hoer=0/.test(location.search);
 /* 24.12.2026 (Marvin: „schneller, also quasi richtige Geschwindigkeit“): ein neues Paket vom Mikrofon. Ausgewertet wird sofort, nicht erst beim nächsten Durchgang */
 function micPaket(x) {
   var rl = M.ring.length;
@@ -3805,7 +3807,7 @@ function micPaket(x) {
   M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
   if (M.ctx) M.lag.push(M.ctx.currentTime - M.total / M.sr); while (M.lag.length > 2 * M.sr / x.length) M.lag.shift();
   var spielt = MIT23 && P.active && P.mode === 'play';
-  if (spielt || FLUSS) { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length); M.fo.feed(x); } else M.fo = null;
+  if (spielt || FLUSS) { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length, HOER ? null : { ohneKi: true }); M.fo.feed(x); } else M.fo = null;
   if (spielt) { M.odAus = true; followNeu(M.total / M.sr); return; }
   if (M.odAus) { M.odAus = false; M.od = new window.KTOnset(M.sr); M.od.pos = M.total - x.length; }   /* beim Mitspielen stand seine Uhr still */
   M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); });
@@ -4180,7 +4182,7 @@ function flussAus() { var F = M.fl; if (!F) return; if (F.an) { v.muted = false;
 function flussEnde() { return P.active ? P.k1 : S.vevents.length - 1; }
 function flussHoert(o, E) {   /* rein: gehört zu wenig vom neuen Klang zu diesen Tasten, redet jemand oder eine andere Taste kam dazu. gleit: ein Klavierton steht still, eine Stimme gleitet. Sonst: welche Töne aus E wurden bei Anschlag o gespielt? streng: Beweis wie für einen fremden Ton */
   var spaet = M.fl.last == null || o.t - M.fl.last > (S.vevents[M.i].t - S.vevents[Math.max(0, M.i - 1)].t) / (S.speed || 1) * 1.3 + 0.2;   /* nur wer nicht im Takt ist, muss das beweisen */
-  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
+  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { M.fo.takt = false; o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
 }
 /* spielte der Lautsprecher gerade selbst einen der gesuchten Töne oder einen, der dieselben Obertöne hat? Dann ist der Anschlag kein Beweis */
 function flussEcho(on, E) {
@@ -4337,7 +4339,7 @@ function micStueck(ende, n) {   /* die letzten n Mikrofonwerte bis zur Mikrofonz
 /* Anhalten mitten im Mitspielen: Anschläge kurz davor sind noch unterwegs und zählen trotzdem */
 function pracHalt() { P.halt = P.active && P.mode === 'play' && !P.aus && !MET.cnt && M.on && M.ctx ? { t: T(), c: M.ctx.currentTime } : null; }
 function followNeu(tm) {
-  var sp = S.speed || 1, E = P.ev, fo = M.fo, on, j;
+  var sp = S.speed || 1, E = P.ev, fo = M.fo, on, j; fo.takt = true;
   /* am Ende des Teils steht das Video schon, die letzten Anschläge sind aber noch unterwegs: Zeit läuft gedacht weiter (pracEnde) */
   if (P.halt && (!v.paused || MET.cnt || M.ctx.currentTime - P.halt.c > 0.6)) P.halt = null;
   var st = P.aus || P.halt, tv = st ? st.t + (M.ctx.currentTime - st.c) * sp : T(), zaehlt = !MET.cnt && (st || !v.paused);

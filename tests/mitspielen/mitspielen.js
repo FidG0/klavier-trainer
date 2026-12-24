@@ -6,7 +6,7 @@
 //   falsch einen Halbton daneben, oktave eine Oktave daneben, quinte eine Quinte daneben, akkord ein Ton des Griffs fehlt, klopfen nur ein dumpfer Schlag statt Ton,
 //   pause hält 0,12 s nach jedem fünften Griff für eine Sekunde an
 // Braucht ffmpeg. Vier Rechenkerne: rund 2,5 Minuten für alles, --modi grenzt ein. Simulation, kein echtes Handy.
-const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, ton, klopf, griffe, rnd, saat, lieder } = require('./klang.js'), A = process.argv.slice(2);
+const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, ton, klopf, griffe, rnd, saat, lieder, netz } = require('./klang.js'), A = process.argv.slice(2);
 const hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ? A[A.indexOf('--' + n) + 1] : d;
 const ALT = hat('alt'), RAUM = hat('raum'), TEMPO = +wert('tempo', 1), PAKET = +wert('paket', ALT ? 4096 : 1024), MODI = wert('modi', 'genau,mensch,luecken,falsch,oktave,quinte,akkord,klopfen,pause').split(',');
 /* so viel nicht oder falsch Gespieltes darf höchstens zählen. Null geht nicht: spielt man daneben, trifft man oft den Nachbarton, der gleich danach dran ist.
@@ -15,7 +15,7 @@ const GRENZE = { luecken: 0.12, falsch: 0.42, oktave: 0.4, quinte: 0.3, akkord: 
 const LIEDER = lieder(), GRUND = LIEDER.filter((s) => !/\d$/.test(s.id) || global.KT_SONGS.includes(s));
 
 function kind(ids) {
-  require(R + '/ktlisten.js'); const app = fs.readFileSync(R + '/app.js', 'utf8');
+  netz(); require(R + '/ktlisten.js'); const app = fs.readFileSync(R + '/app.js', 'utf8');
   const teil = (von, bis) => { const i = app.indexOf(von), j = app.indexOf(bis, i); if (i < 0 || j < 0) throw new Error('app.js: ' + von + ' nicht gefunden'); return app.slice(i, j); };
   const code = ALT ? teil('function followTick(', '/* 23.12.2026: neue Auswertung').trim() + ';followTick' : teil('function micStueck(', '/* Ende beim Mitspielen').trim() + ';followNeu.halt = pracHalt;followNeu';
   const STATT = { falsch: 1, oktave: 12, quinte: 7 }; const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -36,7 +36,7 @@ function kind(ids) {
     const M = { sr: SR, on: true, ctx: { get currentTime() { return jetzt; } }, lag: [], ring: new Float32Array(65536), wpos: 0, total: 0, live: 0 }, P = { active: true, mode: 'play', ev: ev.map((e) => ({ t: e.t, ps: e.ps })), open: [], nextK: 0, hit: {}, bad: {}, offs: [] };
     const micAlter = (tm) => M.lag.length ? clamp(jetzt - tm - Math.min.apply(null, M.lag), 0, 0.4) : 0;
     const pruef = eval(code); let erg = {}, stand = -1, L, Ls;
-    M.fo = ALT ? null : new KTFollow(SR, 0); if (M.fo && process.env.KT_O) Object.assign(M.fo.o, JSON.parse(process.env.KT_O)); M.od = new KTOnset(SR); M.ses = new KTSession(); if (ALT) { M.an = new KTListen.Analyzer(SR, 16384); M.an2 = new KTListen.Analyzer(SR, 4096); }
+    M.fo = ALT ? null : new KTFollow(SR, 0, process.env.KT_O ? JSON.parse(process.env.KT_O) : null);  M.od = new KTOnset(SR); M.ses = new KTSession(); if (ALT) { M.an = new KTListen.Analyzer(SR, 16384); M.an2 = new KTListen.Analyzer(SR, 4096); }
     const spur = []; let naechst = 0;
     for (let i = 1; i * 0.005 < dauer; i++) {
       jetzt = i * 0.005; const steht = HALT.some((h, i) => jetzt > h + i && jetzt < h + i + 1); if (steht !== v.paused) { v.paused = steht; if (steht && pruef.halt) pruef.halt(); }

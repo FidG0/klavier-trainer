@@ -417,8 +417,12 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3 }, o || {});
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiFrist: 1, kiTh: 0.6 }, o || {});
+  /* mit Hör-KI darf die Anschlag-Suche viel empfindlicher sein: Fehlalarme sortiert das Netz aus */
+  this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(17); this.stN = 0;
+  if (this.hoer) this.o.th = this.o.kiTh;
   this.an = new root.KTListen.Analyzer(sr, N); this.od = new root.KTOnset(sr, this.o.th, this.o.kappe, this.o.ruhe); this.ons = [];
+  if (this.hoer && gelernt) this.stimmung(gelernt);
   this.kr = []; this.ref = [];   /* Wucht der letzten Anschläge, und die der sicher erkannten */
   this.letzt = {};   /* wann jede Taste zuletzt sicher zu hören war */
   this.od.pos = ab || 0;   /* ab: so viele Mikrofonwerte liefen schon, damit beide dieselbe Uhr haben */
@@ -529,6 +533,14 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   var ph = [], H = N >> 1;
   for (var b = 0; b < 3; b++) { var cr = 0, ci = 0, w = 2 * Math.PI * gf / this.sr; for (i = 0; i < H; i++) { var j = b * (H >> 1) + i, x = Aw[j] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / H)); cr += x * Math.cos(w * j); ci -= x * Math.sin(w * j); } ph.push(Math.atan2(ci, cr)); }
   var d2 = ph[2] - 2 * ph[1] + ph[0]; d2 -= 2 * Math.PI * Math.round(d2 / (2 * Math.PI)); this.gleit = Math.abs(d2) * this.sr / (Math.PI * H);
+  /* 24.12.2026: letztes Wort hat die Hör-KI (kthoer.js). Die Regeln oben bleiben als Sperre gegen Stimmen und Klopfen und als Rückfall.
+     kiWieder: klang dieselbe Taste gerade erst, muss das Netz sicherer sein, sonst zählt das Nachklingen als neuer Anschlag.
+     Beim Mitspielen (takt) schützt schon das Zeitfenster davor, da würde es nur echte Wiederholungen kosten */
+  if (this.hoer) {
+    var ho = this.hoer, hn = ho.N, KB = ho.spek(get(on - o.pre, hn)), vor = Float32Array.from(ho.mag), KA = ho.spek(get(on + o.reif + hn / this.sr, hn)), W = ho.frage(KA, KB, ps);
+    if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor));
+    var takt = this.takt; da = ps.map(function (m, k) { return W[k] > (nah.indexOf(m) < 0 ? o.kiFern : !takt && on - letzt[m] < o.kiFrist ? o.kiWieder : o.kiNah) ? Math.max(0.1, da[k]) : 0; });
+  }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });
   /* rein: wie viel vom neu dazugekommenen Klang (80 bis 3000 Hz) auf den Teiltönen der gefragten Töne liegt. Eine Stimme bringt eine eigene Obertonreihe mit, die nur zufällig einen gefragten Ton trifft */
   var ja = 0, alles = 1e-12, ganz = 1e-12;
@@ -539,6 +551,15 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   this.rein = alles < 0.35 * ganz && ps.some(function (m) { return on - alt[m] < 0.5; }) ? 1 : ja / alles;   /* dieselbe Taste schnell noch einmal: es kommt kaum Neues dazu, daraus lässt sich nichts ablesen */
   return this.rein < o.rein ? ps.map(function () { return 0; }) : da;
 };
+/* Verstimmtes Klavier lernen: Steht es einen Viertelton tief, fand die App sonst fast nichts. Über die letzten rund zehn Anschläge zählt, bei welcher Verstimmung die
+   gefragten Tasten am besten zum Gehörten passen. Erst nach vier Anschlägen und nur bei klarem Vorsprung. Bleibt gemerkt, bis die App neu startet */
+var gelernt = 0;
+Follow.prototype.stimmen = function (s) {
+  if (!s) return; var S = this.st, i, b = 0; for (i = 0; i < 17; i++) { S[i] = S[i] * 0.9 + s[i]; if (S[i] > S[b]) b = i; }
+  var jetzt = Math.round(this.hoer.cent / 10) + 8; if (++this.stN < 4 || Math.abs(b - jetzt) < 2 || S[b] < 1.25 * S[jetzt]) return;
+  this.stimmung((b - 8) * 10);
+};
+Follow.prototype.stimmung = function (cent) { gelernt = cent; this.hoer.stimme(cent); this.an.build(cent); };
 root.KTFollow = Follow;
 if (typeof module !== 'undefined') module.exports = Follow;
 })(typeof window !== 'undefined' ? window : globalThis);

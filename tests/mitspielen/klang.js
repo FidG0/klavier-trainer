@@ -2,8 +2,18 @@
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const R = path.resolve(process.env.WB_APP || path.join(__dirname, '../..')), SR = 48000;
 global.window = global;
+/* KT_KLAVIER=<Ordner>: fremdes Klavier statt der App-Töne. Darin je Probe <Midi>_<Stärke 0 bis 2>.f32, 48000 Hz, mono, Einsatz am Anfang (bauen: hoer_ki.py proben) */
+const FREMD = process.env.KT_KLAVIER, STIMM = (+process.env.KT_CENT || 0) / 100;   /* KT_CENT=-30: das ganze Klavier ist so viele Cent verstimmt */
+ let LAGEN;
 let B, K, seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, saat = (n) => { seed = n; };
+function fremd() {
+  LAGEN = {}; const alle = [];
+  for (const n of fs.readdirSync(FREMD)) { const m = /^(\d+)_(\d)\.f32$/.exec(n); if (!m) continue; const b = fs.readFileSync(path.join(FREMD, n)), x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); let g = 0; for (const y of x) g = Math.max(g, Math.abs(y)); alle.push(g); (LAGEN[m[2]] = LAGEN[m[2]] || {})[m[1]] = x; }
+  const g = 0.28 / alle.sort((a, b) => a - b)[alle.length >> 1]; for (const l in LAGEN) for (const p in LAGEN[l]) LAGEN[l][p] = LAGEN[l][p].map((y) => y * g);
+  return LAGEN[Object.keys(LAGEN)[0]];
+}
 function klang() {   /* piano/*.mp3 einmal in rohe Werte wandeln */
+  if (FREMD) return fremd();
   const d = path.join(os.tmpdir(), 'kt-mitspielen'); fs.mkdirSync(d, { recursive: true }); const B = {};
   for (const n of fs.readdirSync(R + '/piano').filter((x) => x.endsWith('.mp3'))) {
     const z = path.join(d, n + '.f32'); if (!fs.existsSync(z)) { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', R + '/piano/' + n, '-ac', '1', '-ar', String(SR), '-t', '5', '-f', 'f32le', z + '.neu']); fs.renameSync(z + '.neu', z); }
@@ -21,7 +31,8 @@ function raumNeu() {
 }
 function ton(out, p, t, te, vel) {
   if (!B) { B = klang(); K = Object.keys(B).map(Number); }
-  let b = K[0]; K.forEach((k) => { if (Math.abs(k - p) < Math.abs(b - p)) b = k; }); const s = B[b], r = Math.pow(2, (p - b) / 12), i0 = Math.round(t * SR), hold = Math.max(te, t + 0.12), n = Math.min((hold - t + 0.6) * SR, s.length / r - 2) | 0;
+  let Q = B, KQ = K; if (LAGEN) { const l = Object.keys(LAGEN); Q = LAGEN[l[Math.min(l.length - 1, Math.max(0, (vel - 0.35) / 0.3 * l.length | 0))]]; KQ = Object.keys(Q).map(Number); }
+  let b = KQ[0]; KQ.forEach((k) => { if (Math.abs(k - p) < Math.abs(b - p)) b = k; }); const s = Q[b], r = Math.pow(2, (p - b + STIMM) / 12), i0 = Math.round(t * SR), hold = Math.max(te, t + 0.12), n = Math.min((hold - t + 0.6) * SR, s.length / r - 2) | 0;
   for (let i = 0; i < n; i++) { const x = i * r, j = x | 0, f = x - j, tt = t + i / SR; if (i0 + i >= 0 && i0 + i < out.length) out[i0 + i] += (s[j] * (1 - f) + s[j + 1] * f) * vel * (tt > hold ? Math.exp(-(tt - hold) / 0.07) : 1); }
 }
 /* Knöchel auf Holz: kurzes Rauschen, tief gefiltert, dazu ein dumpfer Ton */
@@ -42,5 +53,7 @@ function schnell(ms) {
   lege('melodieMitBass', (i, t) => { t([72, 74, 76, 77, 79, 77, 76, 74][i % 8], 'R', 1); if (i % 4 === 0) { t([48, 53, 55, 48][(i >> 2) % 4], 'L', 4); t([55, 60, 62, 55][(i >> 2) % 4], 'L', 4); } });
   return aus;
 }
+/* Hör-KI dazuladen, falls die geprüfte Fassung eine hat. KT_HOER=0 prüft die festen Regeln allein */
+const netz = () => { if (process.env.KT_HOER !== '0' && fs.existsSync(R + '/kthoer.js')) require(R + '/kthoer.js'); };
 const lieder = () => { if (!global.KT_SONGS) require(R + '/songs.js'); return global.KT_SONGS.concat(...[60, 80, 100, 125, 150, 200].map(schnell)); };
-module.exports = { R, SR, klang, raumNeu, ton, klopf, silbe, griffe, rnd, saat, lieder };
+module.exports = { R, SR, klang, raumNeu, ton, klopf, silbe, griffe, rnd, saat, lieder, netz };
