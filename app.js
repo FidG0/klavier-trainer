@@ -1005,7 +1005,7 @@ $('repeat').onclick = function () {
   var t0 = (S.A != null && S.B != null && S.B > S.A) ? S.A : Math.max(0, (E.length ? E[0].t : 0) - 1);
   if (M.on) { M.ok = 0; M.bad = 0; M.fails = 0; }
   seekDisp(t0); dirty();
-  if (was) play(); else if (M.on) setTimeout(micResync, 60);
+  if (M.on && FLUSS) { if (was) v.pause(); M.i = -1; setTimeout(micResync, 60); } else if (was) play(); else if (M.on) setTimeout(micResync, 60);
   toast('Von vorne');
 };
 $('stepmode').onclick = function () { S.stepOn = !S.stepOn; armStop(); updateUI(); toast(S.stepOn ? 'Warten an: stoppt nach jedem Ton, du tippst auf Play' : 'Warten aus'); };
@@ -3705,7 +3705,7 @@ function micTarget(k, prevK) {
 function armStopOff() { S.stopAt = null; }
 function micDone() { micShow([], null, 'good', 'Alle Töne geschafft', 'Geschafft!'); toast('Geschafft! ' + M.ok + ' Töne richtig, ' + M.bad + ' Fehlversuche'); M.i = S.vevents.length; }
 function micResync() {
-  if (!M.on) return;
+  if (!M.on || P.active && P.fin) return;
   if (P.active && (P.mode === 'play' || P.flowTo != null)) return;
   var i = evIdx(T()), E = S.vevents, k = (i >= 0 && Math.abs(E[i].t - T()) < 0.06) ? i : i + 1;
   k = Math.min(k, E.length - 1);
@@ -3813,19 +3813,19 @@ function micPaket(x) {
 }
 /* Pakete zu 1024 Werten (21 ms statt 85) aus einem eigenen Ton-Strang: hakt das Bild, geht dort kein Ton verloren. Kann das Gerät das nicht, wie bisher */
 function micQuelle(ctx, src, g) {
-  var fertig = false;
+  var weg = 0, node = null;   /* 1: Ton-Strang liefert, 2: alter Weg läuft */
   function alt() {
-    if (fertig || M.ctx !== ctx) return; fertig = true;
+    if (weg || M.ctx !== ctx) return; weg = 2; if (node) { node.port.onmessage = null; try { src.disconnect(node); node.disconnect(); } catch (e) {} }
     var proc = ctx.createScriptProcessor(FLUSS ? 2048 : 4096, 1, 1); proc.onaudioprocess = function (e) { if (M.ctx === ctx) micPaket(e.inputBuffer.getChannelData(0)); };
     src.connect(proc); proc.connect(g); M.proc = proc;
   }
   if (!FLUSS || !ctx.audioWorklet || !window.AudioWorkletNode) { alt(); return; }
   var url = URL.createObjectURL(new Blob(["registerProcessor('kt-mikro',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0}process(i){const c=i[0]&&i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===1024){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(1024);this.n=0}}return true}})"], { type: 'text/javascript' }));
-  setTimeout(alt, 1500);   /* antwortet der Ton-Strang nicht, nimmt die App den alten Weg */
+  setTimeout(alt, 1500);   /* kommt bis dahin kein Paket, nimmt die App den alten Weg */
   ctx.audioWorklet.addModule(url).then(function () {
-    URL.revokeObjectURL(url); if (fertig || M.ctx !== ctx) return;
-    var node = new window.AudioWorkletNode(ctx, 'kt-mikro', { numberOfInputs: 1, numberOfOutputs: 1 }); fertig = true;
-    node.port.onmessage = function (e) { if (M.ctx === ctx) micPaket(e.data); };
+    URL.revokeObjectURL(url); if (weg || M.ctx !== ctx) return;
+    node = new window.AudioWorkletNode(ctx, 'kt-mikro', { numberOfInputs: 1, numberOfOutputs: 1 });
+    node.port.onmessage = function (e) { if (weg === 2 || M.ctx !== ctx) return; weg = 1; micPaket(e.data); };
     src.connect(node); node.connect(g); M.proc = node;
   }).catch(alt);
 }
@@ -3864,7 +3864,7 @@ function micStart(cb, onFail) {
 function micStop() {
   if (MR.on) recStop();
   if (P.active) { P.byMic = false; pracStop(); }
-  flussAus(); M.on = false; clearInterval(M.timer);
+  if (M.fl && M.fl.bis != null) v.pause(); flussAus(); M.on = false; clearInterval(M.timer);
   try { if (M.proc) M.proc.disconnect(); if (M.stream) M.stream.getTracks().forEach(function (t) { t.stop(); }); if (M.ctx) M.ctx.close(); } catch (e) {}
   M.proc = null; M.stream = null; M.ctx = null; M.an = null;
   $('micbar').style.display = 'none'; $('micbtn').classList.remove('on'); applyFocusUI(); updateUI(); setTimeout(awakeSync, 0);
@@ -4060,7 +4060,7 @@ function countIn(cb) {
   CNT.t.push(setTimeout(function () { if (my !== CNT.id) return; CNT.t = []; el.style.display = 'none'; MET.cnt = false; if (document.hidden || !P.active) return; cb(); }, (0.15 + 4 * pr) * 1000));
 }
 function metroTick() {
-  var on = (PS.metro && !v.paused) || false;
+  var on = (PS.metro && !v.paused && !(FLUSS && M.on && !(P.active && P.mode === 'play'))) || false;   /* beim Warten bestimmt der Spieler das Tempo, und das Mikrofon hielte die Klicks für Anschläge */
   if (!on) { MET.last = T(); return; }
   var g = beatGrid(), sp = S.speed || 1, tv = T(), c = metCtx();
   if (tv < MET.last - 0.05 || tv - MET.last > 1) MET.last = tv;
@@ -4175,7 +4175,7 @@ function pracOnWrong(k) { if (P.active && P.mode === 'wait') P.bad[k] = true; }
    leise: Wer im Fluss spielt, hört nur sein Klavier. Wer zweimal lange überlegt, hört das Stück wie bisher bis kurz vor den nächsten Ton. Rückfall ?fluss=0 */
 var FLUSS = !/[?&]fluss=0/.test(location.search);
 /* an: Lautstärke und Tempo des Videos sind verstellt, last: Mikrofonzeit des letzten richtigen Tons (null: nicht im Fluss), k: seine Nummer, ons: noch offene Anschläge, bis: hier hält das Video, wart: seit wann es wartet, lang: wie oft hintereinander lange überlegt, eilig: gespielt, während der Lautsprecher noch klang, laut: wann das Stück aus dem Lautsprecher kam, seit: ab hier zählen Anschläge nach einer Denkpause, zwei: ein einzelner Ton, der schon einmal passte, fast: wie oft ein Griff bis auf einen Ton passte */
-function flussNeu() { return { last: null, k: -1, ons: [], bis: null, wart: 0, lang: 0, eilig: false, leise: true, laut: null, seit: M.total / M.sr, zwei: null, fast: null }; }
+function flussNeu() { return { last: null, k: -1, ons: [], bis: null, wart: 0, lang: 0, eilig: false, leise: true, laut: null, selbst: false, seit: M.total / M.sr, zwei: null, fast: null }; }
 function flussAus() { var F = M.fl; if (!F) return; if (F.an) { v.muted = false; if (v.playbackRate !== (S.speed || 1)) v.playbackRate = S.speed || 1; } M.fl = flussNeu(); }
 function flussEnde() { return P.active ? P.k1 : S.vevents.length - 1; }
 function flussHoert(o, E) {   /* rein: gehört zu wenig vom neuen Klang zu diesen Tasten, redet jemand oder eine andere Taste kam dazu. gleit: ein Klavierton steht still, eine Stimme gleitet. Sonst: welche Töne aus E wurden bei Anschlag o gespielt? streng: Beweis wie für einen fremden Ton */
@@ -4262,7 +4262,9 @@ function flussWeiter(k, tm) {
   var F = M.fl, E = S.vevents, sp = S.speed || 1;
   /* zweimal hintereinander lange überlegt: Musik zwischen den Tönen wie bisher. Sonst bleibt das Stück stumm, damit das Mikrofon nur das Klavier hört */
   F.lang = F.wart && performance.now() - F.wart > 1500 && !F.eilig ? F.lang + 1 : 0; F.wart = 0; F.eilig = false; F.leise = !(F.lang > 1 && P.active && PS.flow);
-  if (k >= flussEnde()) { F.bis = null; M.adv = true; M.E = []; if (P.active) setTimeout(pracFinish, 380); else { v.pause(); micDone(); } return; }
+  if (k >= flussEnde()) { F.bis = null; M.adv = true; M.E = []; if (P.active) setTimeout(pracFinish, 380); else { flussAus(); M.fl.halt = !v.paused; v.pause(); micDone(); } return; }
+  /* freies Mithören in einer Schleife: nach dem letzten Ton vor B geht es beim ersten ab A weiter */
+  if (!P.active && S.loopOn && S.A != null && S.B > S.A && E[k + 1].t >= S.B) { for (var a = 0; a < E.length && E[a].t < S.A - 0.01;) a++; flussAus(); M.fl.halt = !v.paused; v.pause(); micTarget(a, null); return; }
   M.i = k + 1; M.E = evPitches(k + 1); M.prevE = evPitches(k); M.fails = 0; M.adv = false; M.deaf = 0;
   M.ses.setTarget(M.E, tm, M.prevE); recLog('target', { k: k + 1, E: M.E, fluss: 1 });
   micShow(M.E, null, 'good', 'Spiele die leuchtenden Tasten');
@@ -4271,16 +4273,22 @@ function flussWeiter(k, tm) {
   F.bis = E[k + 1].t; if (F.leise ? d > 0.4 || d < -0.4 : v.paused && Math.abs(d) > 0.4) seekDisp(da);
   var rate = F.leise ? sp * clamp(1 + d, 1, 1.4) : sp; if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
   F.an = true; v.muted = F.leise; if (F.leise) F.laut = null; else F.laut = { mt: tm, vt: T(), bis: 1e9 };
-  if (v.paused) { if (T() >= F.bis + (F.leise ? 0 : -0.2 * sp)) { flussHalt(); return; } var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+  if (v.paused) { if (T() >= F.bis + (F.leise ? 0 : -0.2 * sp)) { flussHalt(); return; } F.selbst = true; var p = v.play(); if (p && p.catch) p.catch(function () {}); }
 }
-/* Video ist beim nächsten Ton, der fehlt noch: stehen bleiben. Leise mit 0,1 s Kulanz, weil die Erkennung selbst rund 0,13 s braucht */
-function flussUhr() { var F = M.fl; if (F && F.bis != null && !v.paused && T() >= F.bis + (F.leise ? 0.1 : -0.2) * (S.speed || 1)) flussHalt(); }
+/* Video ist beim nächsten Ton, der fehlt noch: stehen bleiben. Leise mit 0,2 s Kulanz, weil die Erkennung selbst rund 0,13 s braucht */
+function flussUhr() { var F = M.fl; if (F && F.bis != null && !v.paused && T() >= F.bis + (F.leise ? 0.2 : -0.2) * (S.speed || 1)) flussHalt(); }
 function flussHalt() {
   var F = M.fl, tm = M.total / M.sr; F.bis = null; F.halt = true; F.wart = performance.now(); if (F.laut) F.laut.bis = tm + micAlter(tm);
   if (!v.paused) v.pause(); else F.halt = false; v.playbackRate = S.speed || 1; seekDisp(S.vevents[M.i].t + 0.015); M.ses.setTarget(M.E, tm, M.prevE);
   if (!F.leise) M.deaf = performance.now() + 550;   /* nur für KTSession: der Lautsprecher klingt nach */
   updateUI();
 }
+/* Play vom Spieler, nicht von der App: mit Ton, und in der Übung hält das Video weiter beim nächsten Ton */
+v.addEventListener('play', function () {
+  var F = M.on && FLUSS && M.fl; if (!F || P.active && P.mode !== 'wait') return; if (F.selbst) { F.selbst = false; return; }
+  var e = S.vevents[M.i], sp = S.speed || 1; F.leise = false; v.muted = false; F.laut = { mt: M.total / M.sr, vt: T(), bis: 1e9 };
+  if (P.active && e && M.E.length && T() < e.t - 0.25 * sp) { F.an = true; F.bis = e.t; }
+});
 /* Pause-Ereignis des Videos: eigenes Anhalten ist schon erledigt, tippt der Spieler auf Pause, endet der Fluss */
 function flussPause() { var F = M.fl; if (!F) return false; if (F.halt) { F.halt = false; return true; } if (F.bis != null) { M.adv = false; flussAus(); } return false; }
 /* Mitspielen: jedes Ereignis hat ein Zeitfenster; getroffen, wenn alle Töne darin neu angeschlagen werden */
