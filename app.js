@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.40';
+var VERSION = '6.6.41';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -3677,7 +3677,7 @@ window.addEventListener('orientationchange', function () { setTimeout(function (
 
 
 /* ============ Mithören: ich höre dir zu, sage was falsch war und springe weiter ============ */
-var M = { on: false, ctx: null, stream: null, proc: null, ring: new Float32Array(32768), wpos: 0, total: 0, sr: 44100, an: null, od: null, ses: null, timer: null, i: 0, ok: 0, bad: 0, E: [], hide: 0 };
+var M = { on: false, ctx: null, stream: null, proc: null, ring: new Float32Array(65536), wpos: 0, total: 0, sr: 44100, an: null, od: null, ses: null, timer: null, i: 0, ok: 0, bad: 0, E: [], hide: 0 };
 function evPitches(k) {
   var ev = S.vevents[k]; if (!ev) return [];
   var ps = []; ev.idx.forEach(function (i) { var p = S.vnotes[i].p; if (ps.indexOf(p) < 0) ps.push(p); });
@@ -3714,6 +3714,7 @@ function micResync() {
 }
 function micTick() {
   if (!M.on || !M.an) return;
+  if (MIT23 && P.active && P.mode === 'play') { followNeu(M.total / M.sr); return; }   /* Mitspielen: eigene, genauere Auswertung je Anschlag, spart hier auch das große Spektrum 16 Mal je Sekunde */
   var N = 16384, win = new Float32Array(N), rl = M.ring.length, st = (M.wpos - N + rl * 2) % rl;
   for (var j = 0; j < N; j++) win[j] = M.ring[(st + j) % rl];
   var t = M.total / M.sr, L = M.an.run(win).L, Ls = Float32Array.from(M.an2.run(win.subarray(N - 4096)).L);
@@ -3808,7 +3809,7 @@ function micStart(cb, onFail) {
     var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), proc = M.ctx.createScriptProcessor(4096, 1, 1), g = M.ctx.createGain(); g.gain.value = 0;
     M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
-    M.wpos = 0; M.total = 0; M.live = -1; M.lag = [];
+    M.wpos = 0; M.total = 0; M.live = -1; M.lag = []; M.fo = null;
     proc.onaudioprocess = function (e) {
       var x = e.inputBuffer.getChannelData(0), rl = M.ring.length;
       if (MR.on) { MR.chunks.push(Float32Array.from(x)); MR.n += x.length; if (MR.n > M.sr * 90) setTimeout(recStop, 0); }
@@ -3817,7 +3818,9 @@ function micStart(cb, onFail) {
       for (var j = 0; j < x.length; j++) M.ring[(M.wpos + j) % rl] = x[j];
       M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
       if (M.ctx) M.lag.push(M.ctx.currentTime - M.total / M.sr); if (M.lag.length > 24) M.lag.shift();
-      M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); });
+      if (MIT23 && P.active && P.mode === 'play') { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length); M.fo.feed(x); }
+      else { if (M.fo) { M.fo = null; M.od = new window.KTOnset(M.sr); M.od.pos = M.total - x.length; }   /* beim Mitspielen stand seine Uhr still */
+        M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); }); }
     };
     src.connect(proc); proc.connect(g); g.connect(M.ctx.destination); M.proc = proc;
     if (M.ctx.state === 'suspended') M.ctx.resume();
@@ -4074,6 +4077,7 @@ function pracStart(sec, hand, mode, spot) {
   if (k0 < 0) { pracStop(); toast(HN[hand] + ' spielt in ' + (spot ? 'dieser Stelle' : secName(sec)) + ' nichts'); return; }
   S.A = A; S.B = B; S.loopOn = mode === 'watch'; renderTimelineLayer();   /* erst jetzt: sonst blieb die Schleife an, obwohl keine Übung lief */
   P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
+  clearTimeout(P.ausT); P.aus = null; P.halt = null;
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
   clearTimeout(P.auto); P.auto = null;
   $('pracbtn').classList.add('on'); updateUI();
@@ -4116,7 +4120,7 @@ function pracStart(sec, hand, mode, spot) {
 function pracStop() {
   if (!P.active) return;
   countInStop();
-  P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null;
+  P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null; clearTimeout(P.ausT); P.aus = null;
   v.muted = false; S.loopOn = false; hideRes(); $('pracbtn').classList.remove('on');
   if (P.byMic && M.on) micStop(); P.byMic = false;
   updateUI(); renderTimelineLayer();
@@ -4174,6 +4178,61 @@ function followTick(L, Ls, tm) {
     return true;
   });
 }
+/* 23.12.2026: neue Auswertung beim Mitspielen (KTFollow in ktlisten.js), Rückfall ?mit=alt. Jeder Anschlag wird einmal bewertet und gehört zum zeitlich nächsten passenden Ton. */
+var MIT23 = !/[?&]mit=alt/.test(location.search);
+function micStueck(ende, n) {   /* die letzten n Mikrofonwerte bis zur Mikrofonzeit ende */
+  var w = new Float32Array(n), rl = M.ring.length, z = Math.min(M.total, Math.round(ende * M.sr)), a = z - n, i0 = Math.max(0, M.total - rl, a);
+  for (var i = i0; i < z; i++) w[i - a] = M.ring[(((M.wpos - (M.total - i)) % rl) + rl) % rl];
+  return w;
+}
+/* Anhalten mitten im Mitspielen: Anschläge kurz davor sind noch unterwegs und zählen trotzdem */
+function pracHalt() { P.halt = P.active && P.mode === 'play' && !P.aus && !MET.cnt && M.on && M.ctx ? { t: T(), c: M.ctx.currentTime } : null; }
+function followNeu(tm) {
+  var sp = S.speed || 1, E = P.ev, fo = M.fo, on, j;
+  /* am Ende des Teils steht das Video schon, die letzten Anschläge sind aber noch unterwegs: Zeit läuft gedacht weiter (pracEnde) */
+  if (P.halt && (!v.paused || MET.cnt || M.ctx.currentTime - P.halt.c > 0.6)) P.halt = null;
+  var st = P.aus || P.halt, tv = st ? st.t + (M.ctx.currentTime - st.c) * sp : T(), zaehlt = !MET.cnt && (st || !v.paused);
+  function same(a, b) { return a.ps.some(function (p) { return b.ps.indexOf(p) >= 0; }); }
+  /* Fenster je Ton: höchstens bis zur Mitte zum vorigen und nächsten gleichen Ton */
+  function win(j) {
+    var e = E[j]; if (e.w0 != null) return e;
+    var lo = e.t - 0.24 * sp, hi = e.t + 0.42 * sp, i;
+    for (i = j - 1; i >= 0 && E[i].t > lo - 0.5; i--) if (same(e, E[i])) { lo = Math.max(lo, (e.t + E[i].t) / 2); break; }
+    for (i = j + 1; i < E.length && E[i].t < hi + 0.5; i++) if (same(e, E[i])) { hi = Math.min(hi, Math.max(e.t + 0.06 * sp, (e.t + E[i].t) / 2)); break; }
+    e.w0 = lo; e.w1 = hi; e.got = {}; return e;
+  }
+  while (fo && (on = fo.next(tm)) != null) {
+    /* Einzählen, Pause, Mikro fährt hoch, oder das Handy hing so lange, dass der Ton davor nicht mehr im Puffer liegt */
+    if (!zaehlt || M.live < 0 || on < M.live + 0.3 || on - 0.1 < (M.total - M.ring.length) / M.sr) continue;
+    var vt = tv - (tm + micAlter(tm) - on + (M.lat || 0.03)) * sp, c = [], ps = [], nah = null;
+    if (P.halt && vt > P.halt.t + 0.05 * sp) continue;   /* erst nach dem Anhalten gespielt */
+    for (j = 0; j < E.length && E[j].t < vt + 1; j++) {
+      if (E[j].t < vt - 1) continue;
+      if (!nah || Math.abs(E[j].t - vt) < Math.abs(nah.t - vt)) nah = E[j];
+      if (!P.hit[j] && !P.bad[j] && win(j).w0 <= vt && E[j].w1 >= vt) { c.push(E[j]); E[j].ps.forEach(function (p) { if (ps.indexOf(p) < 0) ps.push(p); }); }
+    }
+    if (!c.length) continue;
+    var neu = fo.strike(micStueck, on, ps, Math.abs(nah.t - vt) < 0.3 * sp ? nah.ps : []);
+    c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
+  }
+  if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
+  for (j = 0; j < E.length && win(j).w0 <= tv; j++) {
+    var e = E[j]; if (P.hit[j] || P.bad[j]) continue;
+    if (e.ps.every(function (p) { return e.got[p] != null; })) {
+      var off = (Math.min.apply(null, e.ps.map(function (p) { return e.got[p]; })) - e.t) / sp;   /* Sekunden, + = zu spät */
+      if (off < -0.12 && tv < e.t + 0.25 * sp) continue;   /* zu früh erst melden, wenn kein besserer Anschlag mehr kommt */
+      P.hit[j] = true; P.offs.push(off); flashKeys(e.ps, true); timingChip(off);
+    } else if (tv > e.w1 + 0.28 * sp) { P.bad[j] = true; flashKeys(e.ps, false, 0.6); }
+  }
+  P.nextK = j;
+}
+/* Ende beim Mitspielen: kurz weiterhören, sonst fehlte der letzte Ton im Ergebnis */
+function pracEnde() {
+  if (P.aus) return;
+  function fertig() { P.aus = null; if (!P.active || P.mode !== 'play') return; for (var j = 0; j < P.ev.length; j++) if (!P.hit[j]) P.bad[j] = true; P.open = []; pracFinish(); }
+  if (!MIT23 || !M.on || !M.ctx) { fertig(); return; }
+  P.aus = { t: T(), c: M.ctx.currentTime }; clearTimeout(P.ausT); P.ausT = setTimeout(fertig, 600);
+}
 /* Das Mikrofon liefert in Paketen von 85 ms, hakt das Handy, auch später: so alt sind die neuesten Töne gerade. Ohne das galten genaue Anschläge als „zu spät“.
    Bezug ist das pünktlichste der letzten 24 Pakete (2 Sekunden). */
 function micAlter(tm) { return M.ctx && M.lag.length ? clamp(M.ctx.currentTime - tm - Math.min.apply(null, M.lag), 0, 0.4) : 0; }
@@ -4195,14 +4254,15 @@ function pracTick() {
   if (!P.active) return;
   if (P.flowTo != null && !v.paused && T() >= P.flowTo) { var k = P.flowK; P.flowTo = null; v.pause(); seekDisp(S.vevents[k].t + 0.015); micTarget(k, k - 1); }
   if (P.mode === 'play' && !v.paused && T() >= S.B - 0.02 && P.nextK >= P.ev.length) {
-    v.pause(); P.open.forEach(function (o) { P.bad[o.j] = true; }); P.open = []; pracFinish();
+    v.pause(); pracEnde();
   }
 }
 /* 13.12. (Prüfer): beim „Ganzen Stück“ ist B die Videolänge. Die erreicht currentTime erst, wenn das Video endet und damit schon pausiert:
    Schleife und Ergebnis kamen dann nie. Darum hier am Ende nachholen. */
+v.addEventListener('pause', pracHalt);
 v.addEventListener('ended', function () {
   if (S.loopOn && S.A != null && !(P.active && P.mode === 'play')) { seekDisp(S.A); var p0 = v.play(); if (p0 && p0.catch) p0.catch(function () {}); return; }
-  if (P.active && P.mode === 'play') { P.open.forEach(function (o) { P.bad[o.j] = true; }); P.open = []; pracFinish(); }
+  if (P.active && P.mode === 'play') pracEnde();
 });
 function pracFinish() {
   if (!P.active || P.fin) return; P.fin = true;   /* 13.12.: Videoende und letzte Bildprüfung riefen es sonst zweimal */
@@ -4295,6 +4355,7 @@ window.ktBack = function () {
   /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
   if (!$('onb').hidden) { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } return true; }
   if ($('bspend')) { $('bspend').remove(); return true; }
+  if ($('bsptip') && P.active) bspClose();   /* 23.12.: läuft schon eine Übung, beendet Zurück die Übung und nicht nur einen übrig gebliebenen Hinweis */
   if ($('bsptip')) { bspMark('tipps'); BSP.step = 9; bspClose(); return true; }   /* Zurück schließt nur, spielt nicht ab */
   if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
   if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
