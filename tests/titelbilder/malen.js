@@ -1,10 +1,13 @@
 /* Titelbilder der Lieder-Sammlung rechnen: node tests/titelbilder/malen.js <Ausgabeordner> [Name ...]     Ergebnis je Bild 640 x 480 webp */
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const N = ['ode', 'entchen', 'jakob', 'weihnachtsmann', 'jingle', 'stille-nacht', 'tannenbaum', 'amazing', 'menuett', 'kanon', 'greensleeves', 'mondschein', 'gymnopedie', 'bergkoenig', 'fuer-elise'];
+/* 24.12.: die ganzen Stücke der Sammlung, Szenen ab Nummer 100 in szenen_stuecke.glsl */
+const N2 = ['clair-de-lune', 'nocturne-9-2', 'gnossienne-1', 'traeumerei', 'arabesque-1', 'tuerkischer-marsch', 'air', 'prelude-e', 'regentropfen', 'praeludium', 'gymnopedie-3', 'consolation-3', 'pathetique-2', 'fremde-laender', 'schubert-ges', 'intermezzo', 'prelude-a', 'fantaisie', 'rach-cis', 'revolution',
+  'minutenwalzer', 'entertainer', 'maple-leaf', 'walzer-h', 'troldhaugen', 'ungarische-melodie', 'burg-arabesque', 'burg-candeur', 'burg-innocence', 'burg-ballade', 'holzsoldaten', 'brahms-walzer', 'fantasie-d', 'kv331-thema', 'invention-13', 'invention-8', 'moment-musical', 'prelude-c', 'solace', 'brindisi'];
 (async () => {
-  const [, , ziel, ...nur] = process.argv, src = fs.readFileSync(path.join(__dirname, 'szenen.glsl'), 'utf8'); fs.mkdirSync(ziel, { recursive: true });
+  const [, , ziel, ...nur] = process.argv, lies = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), a = lies('szenen.glsl').split('vec3 bild(vec2 p){'), src = a[0] + lies('szenen_stuecke.glsl') + 'vec3 bild(vec2 p){if(S>99)return bild2(p);' + a[1]; fs.mkdirSync(ziel, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage();
-  for (const [i, n] of N.entries()) {
+  for (const [i, n] of N.map((n, i) => [i, n]).concat(N2.map((n, i) => [100 + i, n]))) {
     if (nur.length && !nur.includes(n)) continue;
     const u = await pg.evaluate(([src, i, W, H]) => {
       const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const g = c.getContext('webgl2', { preserveDrawingBuffer: true });

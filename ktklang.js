@@ -1,0 +1,73 @@
+/* Klavier Trainer: eigener Klavierklang beim Abspielen (24.12.2026). Gebraucht, wenn zu den Noten keine passende Aufnahme gehört:
+   eine andere Schwierigkeitsstufe als die Aufnahme und die Stücke der Sammlung, die nur aus Noten bestehen (rund 10 KB statt 3 MB je Stück).
+   Die Zeit gibt weiter das Video-Element vor. Hier werden die Töne kurz vorher an die Tonuhr des Handys übergeben, Tempo und Sprünge laufen mit.
+   Klang: Salamander Grand Piano aus piano/ (ktpiano.js), einmal geladen, danach offline. app.js meldet sich über start() an. */
+(function (root) {
+'use strict';
+var K = null, C = null, P = null, laden = null, L = [], N = null, E = null, i = 0, basis = null, rate = 1, uhr = 0, warte = null, ohne = false;
+var VOR = 0.24;   /* so weit im Voraus (Sekunden) werden Töne übergeben */
+
+function bereit() { return !!(P && P.ready); }
+function holen() {
+  if (laden) return laden;
+  var AC = root.AudioContext || root.webkitAudioContext; if (!AC || !root.KTPiano) return Promise.reject(new Error('kein Ton'));
+  try { C = C || new AC(); P = P || new root.KTPiano.Piano(C); } catch (e) { return Promise.reject(e); }
+  laden = P.load('piano/'); laden.catch(function () { laden = null; }); return laden;
+}
+function verzug() { return Math.min(0.3, (C.outputLatency || C.baseLatency || 0)); }
+
+/* Pedal: es hält alles, bis der Bass wechselt. Ergebnis je Ton: wann er wirklich verklingt */
+function enden(n, ped) {
+  var W = [], vor = -1, tz = -9;
+  if (ped) n.forEach(function (x) { if (x.h !== 'L' || x.p > 55) return; if (x.s - tz < 0.04) return; if (x.p % 12 !== vor || x.s - tz > 2.5) { if (vor < 0 || x.s - tz > 0.45) { W.push(x.s); vor = x.p % 12; tz = x.s; } } });
+  var k = 0; return n.map(function (x) {
+    if (!W.length) return x.e;
+    while (k > 0 && W[k - 1] > x.e) k--; while (k < W.length && W[k] <= x.e + 0.02) k++;
+    return Math.min(x.e + 2.6, Math.max(x.e, k < W.length ? W[k] : x.e + 1.5));
+  });
+}
+function still(nurKuenftige) {
+  if (!C) { L = []; return; } var t = C.currentTime;
+  L = L.filter(function (x) { if (x.bis < t) return false; if (nurKuenftige && x.at <= t) return true; try { x.s.still(t); } catch (e) {} return false; });
+}
+function neu() { still(false); basis = null; N = null; }
+function takt() {
+  if (!K) return; var v = K.v;
+  if (!K.an() || v.paused || v.ended) { if (L.length || basis != null) neu(); return; }
+  if (!bereit() || v.seeking || v.readyState < 2) { if (basis != null) neu(); return; }
+  if (N !== K.noten()) { still(false); N = K.noten(); E = enden(N, K.ped()); basis = null; }
+  var now = C.currentTime, r = v.playbackRate || 1, t = K.T(), b = now - t / r;
+  if (basis == null || r !== rate || Math.abs(b - basis) > 0.07) {
+    still(basis != null && r === rate); basis = b; rate = r; var lo = 0, hi = N.length; while (lo < hi) { var m = (lo + hi) >> 1; if (N[m].s < t - 0.012) lo = m + 1; else hi = m; } i = lo;
+  } else basis += (b - basis) * 0.06;
+  var vz = verzug(), weit = document.hidden ? 1.6 : VOR;
+  while (i < N.length && basis + N[i].s / r - vz < now + weit) {
+    var n = N[i], at = Math.max(now + 0.004, basis + n.s / r - vz), te = at + (E[i] - n.s) / r, s = P.note(n.p, at, te, n.a > 0 && n.a <= 1 ? n.a : 0.7);
+    if (s) L.push({ s: s, at: at, bis: Math.max(te, at + 0.5) + 0.7 }); i++;
+  }
+  if (L.length > 90) L = L.filter(function (x) { return x.bis > now; });
+}
+function los() {
+  if (!K.an()) return;
+  if (!bereit()) {
+    if (ohne) { holen().then(function () { ohne = false; K.ton(); if (!K.v.paused) los(); }, function () {}); return; }
+    /* erstes Mal: kurz warten, bis das Klavier da ist, statt stumm loszulaufen. Weiter geht es nur, wenn noch dasselbe Stück offen und zu sehen ist */
+    K.v.pause(); K.sagen('Das Klavier wird geladen …'); if (warte && warte === K.stueck()) return;
+    var w = warte = K.stueck(), weiter = function () { var gut = warte === w && K.stueck() === w && K.da(); if (warte === w) warte = null; if (gut && K.an()) { var p = K.v.play(); if (p && p.catch) p.catch(function () {}); } };
+    var zeit = new Promise(function (r, nein) { setTimeout(nein, 25000); });
+    Promise.race([holen(), zeit]).then(weiter, function () { if (warte !== w) return; ohne = true; K.ton(); K.sagen('Der Klavierklang braucht beim ersten Mal kurz Internet. Es läuft ohne ihn weiter.'); weiter(); });
+    return;
+  }
+  ohne = false;
+  if (C.state !== 'running') C.resume(); clearInterval(uhr); uhr = setInterval(takt, 40); takt();
+}
+function halt() { clearInterval(uhr); uhr = 0; neu(); }
+root.KTKlang = {
+  start: function (o) { K = o; var v = o.v; v.addEventListener('play', los); v.addEventListener('pause', halt); v.addEventListener('ended', halt); v.addEventListener('seeking', neu); v.addEventListener('ratechange', takt); },
+  /* nach einem Wechsel von Stufe, Stück oder Stummschaltung */
+  neu: function () { neu(); if (K && K.an()) { holen().catch(function () {}); if (!K.v.paused) los(); } },
+  /* schon beim Antippen eines Stücks laden, dann ist der Klang beim ersten Abspielen da */
+  holen: function () { holen().catch(function () {}); }, ohne: function () { return ohne; },
+  enden: enden, bereit: bereit, stand: function () { return { an: !!(K && K.an()), bereit: bereit(), aktiv: L.length, i: i, zustand: C && C.state }; }
+};
+})(window);
