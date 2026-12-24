@@ -21,3 +21,4 @@ Benötigt: Python 3, Playwright mit Chromium, ffmpeg, numpy.
 3. Spielansicht als Bild:        python3 spielansicht_echtes_stueck.py <ausgabe.png> 20,40
 
 mitspielen/mitspielen.js   Mitspielen mit Mikrofon ohne Browser und ohne Mikrofon: spielt alle eingebauten Stücke mit den Klaviertönen der App in die Auswertung. node tests/mitspielen/mitspielen.js, alte Fassung mit --alt, Handy-Klang mit --raum, halbes Tempo mit --tempo 0.5. Auch falsche Oktaven, Quinten, fehlende Akkordtöne, Klopfen und Pausen. Rund 2,5 Minuten (--modi genau,oktave grenzt ein), rot unter 95 % oder wenn zu viel Falsches zählt.
+mitspielen/warten.js       dasselbe für „Warten auf jeden Ton“: ein gedachter Spieler spielt im Originaltempo, ungenau, langsam, falsch, klopft oder redet dazwischen. Schnelle Läufe mit --lieder schnell125 (Abstand der Töne in ms, auch bei mitspielen.js), alte Fassung mit --alt
