@@ -230,8 +230,8 @@ var V = root.KTVerify, D = root.KTDetect;
 var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 function nm(p) { return NAMES[p % 12] + (Math.floor(p / 12) - 1); }
 /* Anschlag-Erkennung: Spektralfluss (log-Betrag, 1024er Fenster, 10-ms-Schritt) */
-function OnsetDetector(sr, th, kappe) {   /* kappe: ein einzelner Knall (Klopfen) hebt die Schwelle höchstens auf dieses Vielfache des Üblichen, sonst wäre die App danach 0,6 s fast taub */
-  this.kappe = kappe || 0; this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 1.8;
+function OnsetDetector(sr, th, kappe, ruhe) {   /* kappe: ein einzelner Knall (Klopfen) hebt die Schwelle höchstens auf dieses Vielfache des Üblichen, sonst wäre die App danach 0,6 s fast taub */
+  this.ruhe = ruhe || 0.07; this.kappe = kappe || 0; this.sr = sr; this.hop = Math.round(sr * 0.01); this.N = 1024; this.th = th || 1.8;
   this.buf = new Float32Array(this.N); this.fill = 0; this.t = 0; this.prev = null; this.fl = []; this.last = -9; this.lvl = [];
   this.w = new Float32Array(this.N); for (var i = 0; i < this.N; i++) this.w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (this.N - 1));
   this.re = new Float32Array(this.N); this.im = new Float32Array(this.N);
@@ -256,7 +256,7 @@ OnsetDetector.prototype.feed = function (x) {
       var sd = 0; for (j = n - 60 > 0 ? n - 60 : 0; j < n - 3; j++) sd += (f[j] - mean) * (f[j] - mean); sd = Math.sqrt(sd / (n - 3 - (n - 60 > 0 ? n - 60 : 0)));
       /* Spitze bei n-2 (eine Stelle Verzögerung) */
       f = roh; var c = f[n - 2];
-      if (c > f[n - 3] && c >= f[n - 1] && c > mean + this.th * Math.max(sd, mean * 0.15 + 1) && this.t - this.last > 0.07 && this.lvl[n - 2] > 3e-5) { this.last = this.t; out.push(this.t - 0.03); }
+      if (c > f[n - 3] && c >= f[n - 1] && c > mean + this.th * Math.max(sd, mean * 0.15 + 1) && this.t - this.last > this.ruhe && this.lvl[n - 2] > 3e-5) { this.last = this.t; this.kraft = c - mean; out.push(this.t - 0.03); }
     }
   }
   return out;
@@ -417,12 +417,16 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02 }, o || {});
-  this.an = new root.KTListen.Analyzer(sr, N); this.od = new root.KTOnset(sr, this.o.th, this.o.kappe); this.ons = [];
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3 }, o || {});
+  this.an = new root.KTListen.Analyzer(sr, N); this.od = new root.KTOnset(sr, this.o.th, this.o.kappe, this.o.ruhe); this.ons = [];
+  this.kr = []; this.ref = [];   /* Wucht der letzten Anschläge, und die der sicher erkannten */
+  this.letzt = {};   /* wann jede Taste zuletzt sicher zu hören war */
   this.od.pos = ab || 0;   /* ab: so viele Mikrofonwerte liefen schon, damit beide dieselbe Uhr haben */
 }
 /* x: neues Mikrofon-Paket, jeder Anschlag kommt in die Liste */
-Follow.prototype.feed = function (x) { var s = this; this.od.feed(x).forEach(function (t) { s.ons.push(t); }); };
+Follow.prototype.feed = function (x) { var s = this; this.od.feed(x).forEach(function (t) { s.ons.push(t); s.kr.push([t, s.od.kraft]); if (s.kr.length > 60) s.kr.shift(); }); };
+/* Wucht eines Anschlags im Vergleich zu den letzten sicheren. Ausklingen und Schwebungen melden sich auch, aber meist mit einem Zehntel davon (gemessen: 90 % unter 0,23, echte zu 95 % über 0,3) */
+Follow.prototype.wucht = function (on) { var a = this.kr.filter(function (k) { return k[0] === on; })[0], b = this.ref.slice().sort(function (x, y) { return x - y; }); return a && b.length > 2 ? a[1] / b[b.length >> 1] : 1; };
 /* nächster Anschlag, dessen Klang schon ganz im Puffer liegt */
 Follow.prototype.next = function (tm) { return this.ons.length && this.ons[0] + this.o.reif + N / this.sr <= tm ? this.ons.shift() : null; };
 /* Pegel der Teiltöne 1 bis 4 je Halbton, in dB, ohne Bezug auf den Rauschteppich (der springt zwischen zwei Fenstern) */
@@ -446,7 +450,7 @@ Follow.prototype.spek = function (x) {
 };
 /* get(ende): die letzten N Werte bis zur Mikrofonzeit ende (Sekunden). ps: gefragte Töne, nah: davon die, die gerade dran sind. Antwort: welche davon wurden bei on neu angeschlagen */
 Follow.prototype.strike = function (get, on, ps, nah) {
-  var o = this.o, d = N / this.sr, B = this.spek(get(on - o.pre, N)), A = this.spek(get(on + o.reif + d, N)), mx = -200, fl = Math.max(A.floor, -130), i;
+  var letzt = this.letzt, o = this.o, d = N / this.sr, an = this.an, B = this.spek(get(on - o.pre, N)), Bm = Float32Array.from(an.mag), schwach = this.wucht(on) < o.leise, Aw = get(on + o.reif + d, N), A = this.spek(Aw), mx = -200, fl = Math.max(A.floor, -130), i;
   for (i = 0; i < 88; i++) mx = Math.max(mx, A[i * 4]);
   function lev(p, h) { return A[p * 4 + h]; } function rise(p, h) { return A[p * 4 + h] - Math.max(B[p * 4 + h], fl); }
   /* Klopfen und Klatschen verteilen sich glatt über alle Höhen, ein Ton ragt oberhalb von 300 Hz immer spitz heraus (gemessen: 4 bis 14 dB gegen über 21 dB) */
@@ -454,7 +458,12 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   for (i = 0; i < 88; i++) { neu[i] = 10 * Math.log10(Math.max(1e-14, Math.pow(10, Math.max(A[i * 4], fl) / 10) - Math.pow(10, Math.max(B[i * 4], fl) / 10))); mn = Math.max(mn, neu[i]); }
   for (i = 0; i < 88; i++) neu[i] = Math.max(neu[i], mn - 40);
   for (i = 42; i < 84; i++) if (neu[i] > mn - 35) sp = Math.max(sp, neu[i] - neu.slice(i - 6, Math.min(88, i + 7)).sort()[6]);
-  if (sp < o.spitz) return ps.map(function () { return 0; });
+  if (sp < o.spitz) {
+    /* tiefe Griffe haben oben oft keine Spitze (vor allem in Oktaven). Sie klingen aber weiter, ein Klopfen ist nach 0,08 s weg */
+    var tief = nah.some(function (m) { return m < 60 && Math.max(rise(m - 21, 0), rise(m - 21, 1)) > 15; }), e1 = 0, e2 = 0, z = Math.round(0.025 * this.sr);
+    for (i = 0; i < z; i++) { e1 += Aw[i] * Aw[i]; e2 += Aw[N - 1 - i] * Aw[N - 1 - i]; }
+    if (!tief || e2 < o.halt * e1) return ps.map(function () { return 0; });
+  }
   var OFF = [0, 12, 19, 24], OB = [12, 19, 24, 28, 31, 36];
   function erklaert(m) { return OB.some(function (d) { return ps.indexOf(m - d) >= 0; }); }   /* Oberton eines gefragten Tons */
   /* ist in diesem Anschlag ein anderer, nicht gefragter Ton neu? Dann gilt für nachklingende Töne die strenge Regel */
@@ -480,19 +489,55 @@ Follow.prototype.strike = function (get, on, ps, nah) {
       if (!zu) r = Math.max(r, rise(p, h) - (h > hn ? 1.5 * (h - hn) : 0)); }
     return r; }
   function fein(m) { return Math.min(3, Math.max(0, Math.ceil(o.fein / root.KTListen.hz(m)) - 1)); }   /* erster Teilton, bei dem das Fenster Halbtöne trennt */
+  /* dieselbe Taste schnell noch einmal: der Ton klingt noch fast voll, lauter wird kaum etwas (gemessen bei 8 Anschlägen je Sekunde: -5 bis +4 dB).
+     Dann zählt der Anschlag selbst, wenn der Ton der lauteste ist und sonst nichts Neues dazukam. Eine andere Taste oder die Oktave verrät sich durch einen Teilton, der stark steigt */
+  function nochmal(m) {
+    var p = m - 21, h, mxr = -99; if (nah.indexOf(m) < 0 || !(on - letzt[m] < o.nochmalT) || B[p * 4] < mx - 12 || Math.max(lev(p, 0), lev(p, 1), lev(p, 2)) < mx - 2) return false;
+    for (h = 0; h < 4; h++) if (lev(p, h) > mx - 30) mxr = Math.max(mxr, rise(p, h)); if (mxr < o.nochmal || mxr > o.nochmalH) return false;
+    for (i = 12; i < 84; i++) if (i !== p && rise(i, 0) > 6 && lev(i, 0) > mx - 26 && lev(i, 0) > lev(i - 1, 0) && lev(i, 0) > lev(i + 1, 0)) return false;
+    return true; }
   var RS = ps.map(function (m) { return nah.indexOf(m) >= 0 ? lose(m) : steig(m); });   /* der jetzt erwartete Ton darf sich an jedem Teilton zeigen, ein früherer oder späterer braucht den klaren Beweis */
   var neuDa = RS.some(function (r) { return r > 8; });
-  return ps.map(function (m, k) {
+  /* liegt das Neue wirklich auf dieser Taste? In der Tiefe verschmelzen Nachbartasten im Spektrum, die Spitze selbst sitzt aber genau: gemessen wird sie an bis zu sechs Teiltönen */
+  function daneben(m) {
+    var f = root.KTListen.hz(m) * Math.pow(2, an.tune / 1200), gut = 0, weg = 0;
+    for (var h = 1; h <= 6; h++) {
+      var fc = f * h / an.bin, i0 = Math.floor(fc * 0.925), i1 = Math.ceil(fc * 1.08), kb = -1, mb = 0, x;
+      if (i1 - i0 < 5 || i1 > N / 2 - 3) continue;   /* ein Halbton muss mindestens einen Messpunkt breit sein */
+      if (ps.some(function (q) { if (q === m) return false; for (var g = 1; g < 17; g++) if (Math.abs(12 * Math.log(root.KTListen.hz(q) * g / (root.KTListen.hz(m) * h)) / Math.LN2) < 2.2) return true; return false; })) continue;   /* dort liegt auch ein anderer gefragter Ton */
+      for (x = i0; x <= i1; x++) { var dz = an.mag[x] - Bm[x]; if (dz > mb) { mb = dz; kb = x; } }
+      if (kb <= i0 || kb >= i1 || mb < Math.pow(10, (mx - 26) / 20) || an.mag[kb] < 2 * Bm[kb]) continue;
+      var a = Math.log(an.mag[kb - 1] + 1e-9), b = Math.log(an.mag[kb] + 1e-9), c = Math.log(an.mag[kb + 1] + 1e-9), den = a - 2 * b + c, ce = 1200 * Math.log((kb + (den < 0 ? 0.5 * (a - c) / den : 0)) / fc) / Math.LN2;
+      if (Math.abs(ce) > o.cent) weg += mb; else gut += mb;
+    }
+    return weg > o.wegF * gut; }
+  var da = ps.map(function (m, k) {
+    if (schwach && on - letzt[m] < 1.5) return 0;   /* zu schwach für einen neuen Anschlag derselben Taste */
     var p = m - 21, r = RS[k], q, hn = fein(m);
     var need = !fremd && nah.indexOf(m) >= 0 && lev(p, 0) > mx - o.fl ? (neuDa ? o.wieder : o.solo) : m < o.low ? o.riseL : o.rise;
-    if (r < need) return 0;
+    if (r < need) return nochmal(m) ? 0.1 : 0;
     /* Nachbartaste lauter geworden: dann war es die, nicht diese */
     for (var dn = -1; dn <= 1; dn += 2) { q = p + dn; if (q < 0 || q > 87 || erklaert(q + 21)) continue; var gef = ps.indexOf(q + 21) >= 0 ? o.nb2 : o.nb, h1 = hn > 2 ? 2 : hn + 1;
       if (lev(q, hn) > lev(p, hn) + gef && rise(q, hn) > 3 && lev(q, h1) > lev(p, h1) + gef) return 0; }
     /* eine Oktave tiefer frisch angeschlagen und nicht gefragt: Oberton */
     q = p - 12; if (q >= 0 && ps.indexOf(m - 12) < 0 && !erklaert(m - 12) && rise(q, 0) > o.rise && lev(q, 0) > lev(p, 0) + o.oct && lev(q, 2) > lev(p, 0) - o.dr && rise(q, 2) > o.rise) return 0;
-    return Math.max(0.1, r);
+    return daneben(m) ? 0 : Math.max(0.1, r);
   });
+  if (nah.length && nah.every(function (m) { return da[ps.indexOf(m)]; })) { var kr = this.kr.filter(function (z) { return z[0] === on; })[0]; if (kr) { this.ref.push(kr[1]); if (this.ref.length > 9) this.ref.shift(); } }
+  /* gleit: um wie viele Hertz wandert der lauteste gefragte Teilton zwischen zwei Schritten von 21 ms? Ein Klavierton steht, eine Sprechstimme gleitet */
+  var gl = -999, gf = 0; ps.forEach(function (m) { for (var h = 0; h < 3; h++) if (lev(m - 21, h) > gl) { gl = lev(m - 21, h); gf = root.KTListen.hz(m) * Math.pow(2, an.tune / 1200) * (h + 1); } });
+  var ph = [], H = N >> 1;
+  for (var b = 0; b < 3; b++) { var cr = 0, ci = 0, w = 2 * Math.PI * gf / this.sr; for (i = 0; i < H; i++) { var j = b * (H >> 1) + i, x = Aw[j] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / H)); cr += x * Math.cos(w * j); ci -= x * Math.sin(w * j); } ph.push(Math.atan2(ci, cr)); }
+  var d2 = ph[2] - 2 * ph[1] + ph[0]; d2 -= 2 * Math.PI * Math.round(d2 / (2 * Math.PI)); this.gleit = Math.abs(d2) * this.sr / (Math.PI * H);
+  var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });
+  /* rein: wie viel vom neu dazugekommenen Klang (80 bis 3000 Hz) auf den Teiltönen der gefragten Töne liegt. Eine Stimme bringt eine eigene Obertonreihe mit, die nur zufällig einen gefragten Ton trifft */
+  var ja = 0, alles = 1e-12, ganz = 1e-12;
+  for (i = Math.round(80 / an.bin); i < 3000 / an.bin; i++) {
+    ganz += an.mag[i] * an.mag[i]; var e = an.mag[i] * an.mag[i] - 2 * Bm[i] * Bm[i]; if (e <= 0) continue; alles += e;
+    if (ps.some(function (m) { var f = root.KTListen.hz(m) / an.bin, h = Math.max(1, Math.round(i / f)); return Math.abs(i - h * f) < Math.max(2.5, 0.035 * h * f); })) ja += e;
+  }
+  this.rein = alles < 0.35 * ganz && ps.some(function (m) { return on - alt[m] < 0.5; }) ? 1 : ja / alles;   /* dieselbe Taste schnell noch einmal: es kommt kaum Neues dazu, daraus lässt sich nichts ablesen */
+  return this.rein < o.rein ? ps.map(function () { return 0; }) : da;
 };
 root.KTFollow = Follow;
 if (typeof module !== 'undefined') module.exports = Follow;
