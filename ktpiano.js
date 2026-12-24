@@ -35,6 +35,8 @@ Piano.prototype.note = function (m, t, te, vel) {
   var hold = Math.max(te, t + 0.5), rel = 0.28 + (m < 48 ? 0.25 : 0);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + 0.004); g.gain.setValueAtTime(amp, hold); g.gain.exponentialRampToValueAtTime(0.0008, hold + rel);
   s.connect(lp); lp.connect(g); g.connect(this.bus); s.start(t); s.stop(hold + rel + 0.05);
+  /* sofort dämpfen (Pause, Sprung, andere Stufe) */
+  s.still = function (at) { if (at <= t) { s.stop(0); return; } if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(at); else g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0.0001, at, 0.06); s.stop(at + 0.4); };
   return s;
 };
 root.KTPiano = { Piano: Piano, CREDIT: CREDIT };

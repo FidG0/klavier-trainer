@@ -1,0 +1,21 @@
+/* Funde der Gegenprüfung vom 24.12.2026 (langsames Netz, Wechsel mitten im Laden): node tests/stufen/funde.js   (WB_APP=<Ordner> prüft eine andere Fassung) */
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const APP = process.env.WB_APP || path.join(__dirname, '../..'), TY = { js: 'text/javascript', html: 'text/html', json: 'application/json', webp: 'image/webp', mp3: 'audio/mpeg', m4a: 'audio/mp4', wasm: 'application/wasm' };
+let rot = 0; const ok = (t, w, x) => { console.log((w ? 'ok   ' : 'ROT  ') + t + (x !== undefined ? '  ' + x : '')); if (!w) rot++; };
+(async () => {
+  const srv = http.createServer((q, a) => { const f = path.join(APP, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'Content-Type': TY[f.split('.').pop()] || 'application/octet-stream' }); a.end(d); }); }).listen(0);
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), cx = await b.newContext({ viewport: { width: 384, height: 782 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await cx.newPage(), F = [], U = 'http://localhost:' + srv.address().port + '/', w = ms => p.waitForTimeout(ms);
+  p.on('pageerror', e => F.push(String(e))); await p.addInitScript(() => { try { localStorage.setItem('kt:onb', '1'); } catch (e) {} });
+  const da = id => p.waitForFunction(i => { const S = KTCore.S; return (S.songId || '').indexOf('Sammlung - ' + i + '.') === 0 && S.notes.length; }, id, { timeout: 15000 });
+  await p.goto(U); await w(2500); 
+  /* Funde der Gegenprüfung */
+  const st = () => p.evaluate(() => ({ id: KTCore.S.songId, st: KTCore.S.stufe, n: KTCore.S.notes.length, k: KTKlang.stand(), pause: document.querySelector('#v').paused, home: document.body.classList.contains('home-on') }));
+  let langsam = true; await p.route('**/piano/**', async r => { if (langsam) await w(8000); r.continue().catch(() => {}); }); await p.route('**/s-ode.json', async r => { await w(1500); r.continue().catch(() => {}); });
+  await p.evaluate(() => KTSammlung.oeffnen('prelude-a', 1)); await da('prelude-a'); await p.evaluate(() => { const v = document.querySelector('#v'); v.play().catch(() => {}); setTimeout(() => v.play().catch(() => {}), 300); }); await w(900); let s = await st(); ok('Klavier lädt noch: zweiter Tipp läuft nicht stumm los', s.pause && !s.k.bereit, JSON.stringify(s));
+  await p.evaluate(() => document.querySelector('#homebtn').click()); await p.waitForFunction(() => KTKlang.stand().bereit, null, { timeout: 20000 }); await w(500); s = await st(); ok('Auf der Startseite startet nichts von selbst', s.home && s.pause); langsam = false;
+  await p.evaluate(() => KTSammlung.oeffnen('ode', 2)); await da('ode'); await p.evaluate(() => { KTCore.S.s3 = null; KTCore.stufe(3); KTSammlung.oeffnen('entchen'); }); await da('entchen'); const n0 = (await st()).n; await w(1800); s = await st(); ok('Spät geladene Stufe landet nicht im nächsten Lied', s.n === n0 && s.st === 2, s.n + ' Töne');
+  await p.evaluate(() => KTSammlung.oeffnen('prelude-a', 1)); await da('prelude-a'); await p.evaluate(() => { KTCore.ton(true); document.querySelector('#v').play().catch(() => {}); }); await w(500); await p.evaluate(() => KTCore.ton(false)); await w(700); s = await st(); ok('Stumm gestartet, laut gestellt: Klavier kommt', !s.pause && s.k.aktiv > 0);
+  await p.evaluate(() => KTCore.stufe(3)); await w(700); s = await st(); ok('Stufe beim Spielen wechseln: läuft weiter', !s.pause && s.k.aktiv > 0 && s.st === 3);
+  await p.evaluate(() => { document.querySelector('#v').pause(); const id = KTCore.S.songId; localStorage.setItem('kt:prog:s1:' + id, JSON.stringify({ n: 5, st: { '0L': 3, '0R': 3, '0B': 3 } })); KTCore.stufe(2); }); s = await p.evaluate(() => JSON.parse(localStorage.getItem('kt:lib')).filter(x => x.id === KTCore.S.songId)[0].got); ok('Sterne bleiben beim Stufenwechsel stehen', s === 9, s);
+  ok('keine Fehler', !F.length, F.slice(0, 4).join(' | ')); console.log(rot ? rot + ' rot' : 'alles grün'); await b.close(); process.exit(rot ? 1 : 0);
+})().catch(e => { console.error('ABBRUCH', String(e).slice(0, 700)); process.exit(2); });

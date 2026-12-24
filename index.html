@@ -2461,10 +2461,22 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 })();
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFAC52"/><stop offset=".55" stop-color="#A478FF"/><stop offset="1" stop-color="#43BAFF"/></linearGradient></defs></svg>
+<style id="kt-stufen">
+/* 24.12.2026 Schwierigkeitsstufen: Knopf im Spiel, Auswahlblatt, Reihe im Übungsblatt */
+.stf-p{display:inline-flex;align-items:flex-end;gap:2.5px;height:12px;flex:none}.stf-p i{width:4px;border-radius:2px;background:rgba(255,255,255,.24)}.stf-p i:nth-child(1){height:5px}.stf-p i:nth-child(2){height:8.500px}.stf-p i:nth-child(3){height:12px}
+.stf-p.p1 i:nth-child(1){background:#7FE3B0}.stf-p.p2 i:nth-child(-n+2){background:#FFC25A}.stf-p.p3 i{background:#FF7F9E}
+.fzeile{display:flex;align-items:center;gap:5px;min-width:0}.ttl .fzeile #fsub{flex:1 1 auto;min-width:0;overflow:hidden!important;text-overflow:ellipsis!important}
+#stufebtn{display:inline-flex;flex:none;align-items:center;gap:4px;height:22px;padding:0 7px 0 5px;border:0;border-radius:8px;color:#F2EEF6;font:600 12px/1 var(--ui);background:rgba(167,139,250,.2);box-shadow:inset 0 0 0 1px rgba(190,165,255,.42);position:relative;white-space:nowrap}#stufebtn b{font:inherit;margin:0;overflow:visible}#stufebtn .stf-p{display:inline-flex!important;overflow:visible!important;transform:scale(.82);transform-origin:50% 60%}#stufebtn::after{content:"";position:absolute;inset:-8px -8px -12px}
+.stfblatt{z-index:60!important}.stfblatt .p{animation:stfauf .26s cubic-bezier(.2,.9,.3,1)}@keyframes stfauf{from{transform:translateY(60px);opacity:0}}.rm .stfblatt .p{animation:none}
+.stfblatt .smhead{display:flex;align-items:center;gap:14px;margin:4px 0 8px}.stfblatt .smhead .sth{flex:none;width:92px;height:69px;border-radius:14px;background:#0d0b1d center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.45)}.stfblatt .smhead h3{font:600 20px/1.2 var(--ui)!important;color:#F6F2FA}.stfblatt .smhead small{display:block;margin-top:4px;font-size:14px;color:#ABA4C2}
+.stf-l{display:flex;flex-direction:column;gap:10px}.stf-k{display:flex;align-items:center;gap:16px;width:100%;padding:14px 16px;border:0;border-radius:18px;text-align:left;color:#F2EEF6;font-family:var(--ui);background:linear-gradient(180deg,#221A3C,#1A1430);box-shadow:inset 0 0 0 1px rgba(167,139,250,.24),inset 0 1px 0 rgba(255,255,255,.06);transition:transform .14s}.stf-k:active{transform:scale(.98)}
+.stf-k.on{background:linear-gradient(180deg,#4A2796,#321A6C);box-shadow:inset 0 0 0 1.5px #A98BFF,0 6px 22px rgba(110,60,230,.35)}.stf-k .stf-p{transform:scale(1.9);transform-origin:50% 50%;margin:0 8px 0 10px}.stf-k b{display:block;font-size:17px;font-weight:600}.stf-k small{display:block;margin-top:2px;font-size:13.5px;line-height:1.35;color:#C3BCD8}.stf-k em{display:block;min-height:17px;margin-top:3px;font:500 12.500px/17px var(--ui);color:#A79ECB;font-variant-numeric:tabular-nums}.stf-k em:empty{display:none}.stf-k.on em{color:#D5C8FF}
+#pstufen{display:flex;gap:4px;margin:10px 0 4px;padding:4px;border-radius:16px;background:#141126;box-shadow:inset 0 0 0 1px #2C2650}#pstufen button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:0;border-radius:12px;background:none;color:#ABA4C2;font:600 14px var(--ui)}#pstufen button.on{color:#fff;background:linear-gradient(180deg,#7C3BEB,#5A21BE);box-shadow:0 2px 14px rgba(124,59,235,.5),inset 0 1px 0 rgba(255,255,255,.25)}
+</style>
 <div id="app">
   <header class="top">
     <button class="ib" id="homebtn" title="Zur Startseite" aria-label="Zur Startseite" data-i="back"></button>
-    <span id="fthumb" aria-hidden="true"></span><div class="ttl"><b id="fname">Klavier Trainer</b><span id="fsub"></span></div>
+    <span id="fthumb" aria-hidden="true"></span><div class="ttl"><b id="fname">Klavier Trainer</b><div class="fzeile"><button id="stufebtn" type="button" title="Schwierigkeit" style="display:none"></button><span id="fsub"></span></div></div>
     <div class="acts">
       <button class="ib" id="favbtn" title="Als Favorit merken" aria-label="Als Favorit merken" data-i="heart" style="display:none"></button>
       <button class="ib" id="pracbtn" title="Üben" aria-label="Üben" data-i="target" style="display:none"></button>
@@ -2971,6 +2983,8 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktaudio.js"></script>
 <script src="ktnotes.js"></script>
 <script src="ktlr.js"></script>
+<script src="ktstufen.js"></script>
+<script src="ktklang.js"></script>
 <script src="ktsammlung.js"></script>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
