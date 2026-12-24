@@ -543,6 +543,7 @@ Follow.prototype.strike = function (get, on, ps, nah) {
       if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor));
     }
     var W = ho.frage(kl.nach, kl.vor, ps);
+    this.sicher = Math.min.apply(null, W);   /* wie sicher sich das Netz beim unsichersten gefragten Ton ist */
     var takt = this.takt; da = ps.map(function (m, k) { return W[k] > (nah.indexOf(m) < 0 ? o.kiFern : !takt && on - letzt[m] < o.kiFrist ? o.kiWieder : o.kiNah) ? Math.max(0.1, da[k]) : 0; });
   }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });

@@ -4276,7 +4276,7 @@ function flussAus() { var F = M.fl; if (!F) return; if (F.an) { tonAus(false); i
 function flussEnde() { return P.active ? P.k1 : S.vevents.length - 1; }
 function flussHoert(o, E) {   /* rein: gehört zu wenig vom neuen Klang zu diesen Tasten, redet jemand oder eine andere Taste kam dazu. gleit: ein Klavierton steht still, eine Stimme gleitet. Sonst: welche Töne aus E wurden bei Anschlag o gespielt? streng: Beweis wie für einen fremden Ton */
   var spaet = M.fl.last == null || o.t - M.fl.last > (S.vevents[M.i].t - S.vevents[Math.max(0, M.i - 1)].t) / (S.speed || 1) * 1.3 + 0.2;   /* nur wer nicht im Takt ist, muss das beweisen */
-  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { M.fo.takt = false; o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
+  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { M.fo.takt = false; o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); if (!streng) o.si = M.fo.sicher; o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
 }
 /* spielte der Lautsprecher gerade selbst einen der gesuchten Töne oder einen, der dieselben Obertöne hat? Dann ist der Anschlag kein Beweis */
 function flussEcho(on, E) {
@@ -4293,7 +4293,7 @@ function flussTick(tm) {
   for (var n = 0; n < 6 && flussSchritt(tm); n++);
 }
 /* Nach einer Denkpause entscheidet KTSession. Überhört sie etwas, blieb die App bisher stehen, egal wie oft man den Griff spielte. Ein ganzer Akkord reicht darum sofort
-   (so klingt keine Stimme und kein Klopfen), ein einzelner Ton, wenn er beim zweiten Mal wieder passt */
+   (so klingt keine Stimme und kein Klopfen), ein einzelner Ton, wenn sich die Hör-KI sehr sicher ist (24.12., vorher musste man den ersten Ton oft zweimal spielen) oder er beim zweiten Mal wieder passt */
 function flussWieder(tm) {
   var F = M.fl, k = M.i, ps = M.E; if (M.adv || !ps.length || k > flussEnde() || !v.paused) return;
   for (var i = 0; i < F.ons.length; i++) {
@@ -4304,7 +4304,7 @@ function flussWieder(tm) {
     if (fehlt === 1 && ps.length > 1) { if (!F.fast || F.fast.k !== k) F.fast = { k: k, n: 0 }; if (++F.fast.n > 2) { F.fast = null; flussOk(k, o.t, true, tm); return; } }
     if (fehlt) continue;
     var akkord = ps.some(function (p) { return (p - ps[0]) % 12 !== 0; });
-    if (akkord || F.zwei && F.zwei.k === k && o.t - F.zwei.t > 0.25 && o.t - F.zwei.t < 6) { F.zwei = null; flussOk(k, o.t, true, tm); return; }
+    if (akkord || M.fo.hoer && o.si > 4 || F.zwei && F.zwei.k === k && o.t - F.zwei.t > 0.25 && o.t - F.zwei.t < 6) { F.zwei = null; flussOk(k, o.t, true, tm); return; }
     if (!F.zwei || F.zwei.k !== k || o.t - F.zwei.t >= 6) F.zwei = { k: k, t: o.t };
   }
 }

@@ -1,7 +1,8 @@
 /* Klavier Trainer: Hör-KI fürs Mikrofon (24.12.2026). Kleines eigenes Netz, beantwortet für einen Anschlag: Wurde diese Taste gerade neu gedrückt?
    Es sieht den Klang von 26 Halbtönen unter bis 43 über der Taste, 85 ms direkt vor und 85 ms direkt nach dem Anschlag. So trennt es die Oktave
    vom Oberton, was feste Regeln nicht schafften. Genutzt von KTFollow (ktlisten.js), Rückfall ?hoer=0.
-   Gelernt mit tests/mitspielen/hoer_ki.py an selbst gemischten Klängen dreier frei nutzbarer Klaviere (LIZENZ-HoerKI.txt).
+   Gelernt mit tests/mitspielen/hoer_ki.py an selbst gemischten Klängen dreier frei nutzbarer Klaviere und erfundener Keyboards (LIZENZ-HoerKI.txt).
+   Gemessen am fremden Klavier (Simulation): richtig 96 -> 99 %, Halbton daneben gezählt 12 -> 2 %, Oktave daneben 30 -> 16 %.
    Die Zeile mit KT_HOER unten schreibt das Lernskript. */
 (function (root) {
 'use strict';
