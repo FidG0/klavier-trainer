@@ -727,7 +727,7 @@ function buildFromRaw() {
   var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = 't4'; }
+  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? 't5' : 't4'; }
   else {
     S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
     S.erk = 't' + ERK_VER.t;
@@ -3891,7 +3891,7 @@ function recStop() {
 var HOER = !/[?&]hoer=0/.test(location.search);
 /* 24.12.2026 (Marvin: „schneller, also quasi richtige Geschwindigkeit“): ein neues Paket vom Mikrofon. Ausgewertet wird sofort, nicht erst beim nächsten Durchgang */
 function micPaket(x) {
-  /* 24.12.2026: Mikrofone mit 96000 Werten je Sekunde (viele PCs) auf 48000 bringen. Die Auswertung sah dort sonst nur halb so lange hin: 91 statt 95 von 100 richtig gewertet */
+  /* 24.12.2026: Mikrofone mit 96000 Werten je Sekunde (viele PCs) auf 48000 bringen. Die Auswertung sah dort sonst nur halb so lange hin: 91 statt 95 von 100 richtig gewertet. Gilt auch mit ?hoer=0 */
   if (M.teil > 1) { var tl = M.teil, hx = new Float32Array(x.length / tl | 0); for (var h = 0; h < hx.length; h++) { var hs = 0; for (var h2 = 0; h2 < tl; h2++) hs += x[h * tl + h2]; hx[h] = hs / tl; } x = hx; }
   var rl = M.ring.length;
   if (MR.on) { MR.chunks.push(Float32Array.from(x)); MR.n += x.length; if (MR.n > M.sr * 90) setTimeout(recStop, 0); }

@@ -2,7 +2,8 @@
 
 Klaviere (Quellen und Lizenzen in LIZENZ-HoerKI.txt), Ordner <quellen>:
   iowa/  Piano.<pp|mf|ff>.<Ton>.aiff von theremin.music.uiowa.edu     akai/  „FF C4.ogg“ … (Splendid Grand Piano)
-  kw/    samples/*.wav aus UprightPianoKW-SFZ (freepats.zenvoid.org). Dieses Klavier lernt das Netz NIE, es ist die ehrliche Prüfung.
+  kw/    samples/*.wav aus UprightPianoKW-SFZ (freepats.zenvoid.org). Dieses Klavier lernt das Netz NIE, es ist die Prüfung.
+         Achtung: danach wurde zwischen mehreren Fassungen gewählt, und die Teststimme ähnelt der Lernstimme. Die Zahlen sind darum eher etwas zu gut.
 Ablauf (torch und numpy nötig, <arbeit> braucht rund 2 GB):
   python3 hoer_ki.py proben <quellen> <arbeit>                     Proben gleich zuschneiden: <arbeit>/bank/<klavier>/<midi>_<stärke>.f32
   python3 hoer_ki.py szenen <arbeit> pruef kw 8000 4 900           Prüfszenen am fremden Klavier

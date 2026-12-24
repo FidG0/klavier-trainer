@@ -419,7 +419,7 @@ var N = 4096;
 function Follow(sr, ab, o) {
   this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiFrist: 1, kiTh: 0.6 }, o || {});
   /* mit Hör-KI darf die Anschlag-Suche viel empfindlicher sein: Fehlalarme sortiert das Netz aus */
-  this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(17); this.stN = 0;
+  this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(45); this.stT = []; this.stF = [];
   if (this.hoer) this.o.th = this.o.kiTh;
   this.an = new root.KTListen.Analyzer(sr, N); this.od = new root.KTOnset(sr, this.o.th, this.o.kappe, this.o.ruhe); this.ons = [];
   if (this.hoer && gelernt) this.stimmung(gelernt);
@@ -540,7 +540,7 @@ Follow.prototype.strike = function (get, on, ps, nah) {
     var ho = this.hoer, hn = ho.N, kl = this.klang;
     if (!kl || kl.on !== on || kl.cent !== ho.cent) {   /* derselbe Anschlag wird beim Warten für mehrere Töne gefragt: Spektren nur einmal rechnen */
       kl = this.klang = { on: on, cent: ho.cent, vor: ho.spek(get(on - o.pre, hn)) }; var vor = Float32Array.from(ho.mag); kl.nach = ho.spek(get(on + o.reif + hn / this.sr, hn));
-      if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor));
+      if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor), nah);
     }
     var W = ho.frage(kl.nach, kl.vor, ps);
     this.sicher = Math.min.apply(null, W);   /* wie sicher sich das Netz beim unsichersten gefragten Ton ist */
@@ -557,12 +557,17 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   return this.rein < o.rein ? ps.map(function () { return 0; }) : da;
 };
 /* Verstimmtes Klavier lernen: Steht es einen Viertelton tief, fand die App sonst fast nichts. Über die letzten rund zehn Anschläge zählt, bei welcher Verstimmung die
-   gefragten Tasten am besten zum Gehörten passen. Erst nach vier Anschlägen und nur bei klarem Vorsprung. Bleibt gemerkt, bis die App neu startet */
+   gefragten Tasten am besten zum Gehörten passen. Erst nach vier Anschlägen auf drei verschiedenen Griffen, nur bei klarem Vorsprung und nur,
+   wenn kaum ein Anschlag nach einer ganz anderen Taste klang: wer dauernd einen Halbton daneben spielt, soll der App nichts Falsches beibringen. Bleibt gemerkt, bis die App neu startet */
 var gelernt = 0;
-Follow.prototype.stimmen = function (s) {
-  if (!s) return; var S = this.st, i, b = 0; for (i = 0; i < 17; i++) { S[i] = S[i] * 0.9 + s[i]; if (S[i] > S[b]) b = i; }
-  var jetzt = Math.round(this.hoer.cent / 10) + 8; if (++this.stN < 4 || Math.abs(b - jetzt) < 2 || S[b] < 1.25 * S[jetzt]) return;
-  this.stimmung((b - 8) * 10);
+Follow.prototype.stimmen = function (s, ps) {
+  if (!s) return; var S = this.st, T = this.stT, i, b = 0, e = 0; for (i = 0; i < 45; i++) if (s[i] > s[e]) e = i;
+  var F = this.stF, fremd = Math.abs(e - 22) > 7; F.push(fremd ? 1 : 0); if (F.length > 10) F.shift();
+  if (fremd) return;   /* mehr als 70 Cent daneben: das war eine andere Taste, kein verstimmtes Klavier */
+  for (i = 0; i < 45; i++) { S[i] = S[i] * 0.9 + s[i]; if (S[i] > S[b]) b = i; }
+  T.push(ps.join()); if (T.length > 10) T.shift(); var arten = T.filter(function (x, k) { return T.indexOf(x) === k; }).length;   /* dreimal dieselbe falsche Taste ist kein Beweis */
+  var jetzt = Math.round(this.hoer.cent / 10) + 22; if (T.length < 4 || arten < 3 || F.reduce(function (a, x) { return a + x; }, 0) > 0.3 * F.length || Math.abs(b - 22) > 7 || Math.abs(b - jetzt) < 2 || S[b] < 1.25 * S[jetzt]) return;
+  this.stimmung((b - 22) * 10);
 };
 Follow.prototype.stimmung = function (cent) { gelernt = cent; this.hoer.stimme(cent); this.an.build(cent); };
 root.KTFollow = Follow;

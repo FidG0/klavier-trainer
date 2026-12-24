@@ -4,7 +4,7 @@
 //   KT_O='{"solo":1}' davor probiert andere Werte aus KTFollow aus
 //   Modi: genau auf den Schlag, mensch bis 60 ms daneben, luecken jeder fünfte Griff fehlt, jeder fünfte Griff ist
 //   falsch einen Halbton daneben, oktave eine Oktave daneben, quinte eine Quinte daneben, akkord ein Ton des Griffs fehlt, klopfen nur ein dumpfer Schlag statt Ton,
-//   pause hält 0,12 s nach jedem fünften Griff für eine Sekunde an
+//   daneben alles einen Halbton zu hoch, daneben2 zwei (nur auf Wunsch: daraus darf die App kein verstimmtes Klavier lernen), pause hält 0,12 s nach jedem fünften Griff für eine Sekunde an
 //   Davor möglich: KT_HOER=0 ohne Hör-KI, KT_KLAVIER=<Ordner> anderes Klavier (Dateien <Taste>_<Stärke>.f32, Mono, 48 kHz), KT_CENT=-50 verstimmt, KT_SR=44100 andere Abtastrate
 //   Immer auch an einem Klavier messen, von dem die Hör-KI nichts gelernt hat (Upright Piano KW, siehe LIZENZ-HoerKI.txt), sonst sind die Zahlen geschönt
 // Braucht ffmpeg. Vier Rechenkerne: rund 2,5 Minuten für alles, --modi grenzt ein. Simulation, kein echtes Handy.
@@ -13,22 +13,22 @@ const hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ?
 const ALT = hat('alt'), RAUM = hat('raum'), TEMPO = +wert('tempo', 1), PAKET = +wert('paket', ALT ? 4096 : 1024), MODI = wert('modi', 'genau,mensch,luecken,falsch,oktave,quinte,akkord,klopfen,pause').split(',');
 /* so viel nicht oder falsch Gespieltes darf höchstens zählen. Null geht nicht: spielt man daneben, trifft man oft den Nachbarton, der gleich danach dran ist.
    Offene Schwäche akkord: fehlt der obere Ton und liegt genau auf einem Oberton des Basses (etwa C und das C zwei Oktaven höher), ist er kaum zu unterscheiden. Eine strengere Regel kostete 2 bis 4 % der richtigen Griffe */
-const GRENZE = { luecken: 0.12, falsch: 0.42, oktave: 0.4, quinte: 0.3, akkord: 0.45, klopfen: 0.17 };
+const GRENZE = { luecken: 0.12, falsch: 0.42, oktave: 0.4, quinte: 0.3, akkord: 0.45, klopfen: 0.17, daneben: 0.3, daneben2: 0.3 };
 const LIEDER = lieder(), GRUND = LIEDER.filter((s) => !/\d$/.test(s.id) || global.KT_SONGS.includes(s));
 
 function kind(ids) {
   netz(); require(R + '/ktlisten.js'); const app = fs.readFileSync(R + '/app.js', 'utf8');
   const teil = (von, bis) => { const i = app.indexOf(von), j = app.indexOf(bis, i); if (i < 0 || j < 0) throw new Error('app.js: ' + von + ' nicht gefunden'); return app.slice(i, j); };
   const code = ALT ? teil('function followTick(', '/* 23.12.2026: neue Auswertung').trim() + ';followTick' : teil('function micStueck(', '/* Ende beim Mitspielen').trim() + ';followNeu.halt = pracHalt;followNeu';
-  const STATT = { falsch: 1, oktave: 12, quinte: 7 }; const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const STATT = { daneben: 1, daneben2: 2, falsch: 1, oktave: 12, quinte: 7 }; const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   for (const id of ids) for (const hand of ['R', 'L', 'B']) for (const modus of MODI) {
     saat(7); const ev = griffe(LIEDER.find((s) => s.id === id).n.filter((n) => hand === 'B' || n[3] === hand).map((n) => n.slice())).filter((e) => e.t < 32); if (ev.length < 4) continue;
     /* uhr: Zeit im Stück in echte Zeit, um die Pausen verschoben */
     const HALT = modus === 'pause' ? ev.filter((e, i) => i % 5 === 4).map((e) => e.t / TEMPO + 0.12) : [], uhr = (t) => t / TEMPO + HALT.filter((h) => h < t / TEMPO).length;
     const dauer = uhr(ev[ev.length - 1].t + 2), out = new Float32Array(dauer * SR | 0);
     ev.forEach((e, i) => {
-      e.off = modus === 'mensch' ? (rnd() - 0.5) * 0.12 : 0; e.weg = !['genau', 'mensch', 'pause'].includes(modus) && i > 0 && rnd() < 0.2 && (modus !== 'akkord' || e.ps.length > 1);
-      const dp = e.weg && STATT[modus] ? (rnd() < 0.5 ? 1 : -1) * STATT[modus] : 0, ohne = e.weg && modus === 'akkord' ? e.ps[rnd() * e.ps.length | 0] : -1;
+      e.off = modus === 'mensch' ? (rnd() - 0.5) * 0.12 : 0; e.weg = !['genau', 'mensch', 'pause'].includes(modus) && (/^daneben/.test(modus) || i > 0 && rnd() < 0.2) && (modus !== 'akkord' || e.ps.length > 1);
+      const dp = e.weg && STATT[modus] ? (/^daneben/.test(modus) || rnd() < 0.5 ? 1 : -1) * STATT[modus] : 0, ohne = e.weg && modus === 'akkord' ? e.ps[rnd() * e.ps.length | 0] : -1;
       if (e.weg && modus === 'klopfen') klopf(out, uhr(e.t));
       if (!e.weg || dp || ohne > 0) e.ns.filter((n) => n[2] !== ohne).forEach((n) => ton(out, n[2] + dp, uhr(e.t) + e.off, uhr(e.t) + (n[1] - e.t) / TEMPO + e.off, 0.35 + 0.3 * rnd()));
     });
@@ -59,6 +59,6 @@ else (async () => {
   klang(); const wahl = wert('lieder', '') ? LIEDER.map((s) => s.id).filter((id) => wert('lieder', '').split(',').some((w) => w === id || w === 'schnell' + id.replace(/^\D+/, ''))) : GRUND.map((s) => s.id), offen = wahl.slice(), S = {}; let kaputt = 0;
   await Promise.all([0, 1, 2, 3].map(async () => { while (offen.length) { const id = offen.shift(); await new Promise((f) => { let a = ''; const k = spawn(process.execPath, [__filename, ...A], { env: { ...process.env, KT_KIND: id }, stdio: ['ignore', 'pipe', 'inherit'] }); k.stdout.on('data', (d) => { a += d; }); k.on('close', (rc) => { if (rc) kaputt++; a.split('\n').filter(Boolean).map((l) => JSON.parse(l)).forEach((z) => { const s = S[z.modus] = S[z.modus] || { soll: 0, da: 0, schief: 0, weg: 0, geist: 0, spur: [] }; for (const q in s) if (q === 'spur') s.spur.push(...z.spur); else s[q] += z[q]; if (hat('stellen') && z.st.length) console.log(z.id, z.hand, z.modus, z.st.join(' ')); }); f(); }); }); } }));
   const p = (a, b) => b ? (100 * a / b).toFixed(1) + ' %' : '-'; let gut = !kaputt;
-  for (const m of MODI) { const s = S[m]; if (!s) { gut = false; continue; } const r = (s.da - s.schief) / s.soll; if (r < 0.95 || s.weg && s.geist / s.weg > GRENZE[m]) gut = false; console.log(`${m.padEnd(8)} ${s.soll} Griffe richtig gespielt: ${p(s.da - s.schief, s.soll)} richtig gewertet, ${p(s.schief, s.soll)} falsche Zeit, ${p(s.soll - s.da, s.soll)} überhört` + (s.weg ? ` | ${s.weg} ${m === 'luecken' || m === 'klopfen' ? 'nicht' : 'falsch'} gespielt: ${p(s.geist, s.weg)} trotzdem gezählt` : '') + ` | Antwort nach ${s.spur.sort((a, b) => a - b)[s.spur.length >> 1]} ms, neun von zehn unter ${s.spur[s.spur.length * 0.9 | 0]} ms`); }
+  for (const m of MODI) { const s = S[m]; if (!s) { gut = false; continue; } const r = s.soll ? (s.da - s.schief) / s.soll : 1; if (r < 0.95 || s.weg && s.geist / s.weg > GRENZE[m]) gut = false; console.log(`${m.padEnd(8)} ${s.soll} Griffe richtig gespielt: ${p(s.da - s.schief, s.soll)} richtig gewertet, ${p(s.schief, s.soll)} falsche Zeit, ${p(s.soll - s.da, s.soll)} überhört` + (s.weg ? ` | ${s.weg} ${m === 'luecken' || m === 'klopfen' ? 'nicht' : 'falsch'} gespielt: ${p(s.geist, s.weg)} trotzdem gezählt` : '') + ` | Antwort nach ${s.spur.sort((a, b) => a - b)[s.spur.length >> 1]} ms, neun von zehn unter ${s.spur[s.spur.length * 0.9 | 0]} ms`); }
   console.log(gut ? 'gut (mindestens 95 % richtig gewertet, falsch gespielte unter der Grenze)' : 'FEHLER: zu wenig richtig gewertet oder zu viel Falsches gezählt'); process.exit(gut ? 0 : 1);
 })();

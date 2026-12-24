@@ -45,3 +45,4 @@ Ergebnis (Container): Töne nur aus dem Ton 87 bis 89 -> 97 %, Old Doll nur Ton 
 Sortier-Netz gegen Geistertöne (24.12.2026)
 1. Lernen und einbauen: tests/erkennung/sortier_ki.py mit sortier_kandidaten.js (Aufrufe im Kopf). Vergleich ohne Netz: KT_SORT=0 vor ton_messen.js, in der App ?sort=0
 Ergebnis (fremdes Klavier, nur Ton): Testsatz 95,0 -> 96,1 %, freie Pedalstücke 90,1 -> 91,5 %, Old Doll praktisch gleich (93,5 -> 93,6 %).
+Testsatz und Lernstücke kommen aus demselben Erzeuger, die freien Pedalstücke sind die ehrlichere Zahl. Weder echtes Klavier noch Handy.

@@ -22,15 +22,15 @@ Hoer.prototype.stimme = function (cent) {
   var sr = this.sr, Z = this.Z, w = Math.pow(2, 1 / 72); this.cent = cent; this.f = new Float32Array(NG); this.b0 = new Int32Array(NG); this.b1 = new Int32Array(NG);
   for (var i = 0; i < NG; i++) { var f = 440 * Math.pow(2, (i / 3 + G0 - 69 + cent / 100) / 12) / sr * Z, da = f * w * sr / Z < 10000 && f * w < Z / 2 - 1; this.f[i] = da ? f : -1; this.b0[i] = Math.ceil(f / w); this.b1[i] = Math.floor(f * w); }
 };
-/* Wie gut passen die gefragten Tasten zu welcher Verstimmung (-80 bis 80 Cent in Zehnerschritten)? Gemessen am neuen Klang der Teiltöne zwischen 350 und 3000 Hz.
+/* Wie gut passen die gefragten Tasten zu welcher Verstimmung (-220 bis 220 Cent in Zehnerschritten, damit auch die falsche Nachbartaste auffällt)? Gemessen am neuen Klang der Teiltöne zwischen 350 und 3000 Hz.
    vor: Spektrum vor dem Anschlag, das danach liegt noch in mag */
 Hoer.prototype.verstimmt = function (ps, vor) {
-  var s = new Float32Array(17), n = 0, me = this, mx = 0, i;
+  var s = new Float32Array(45), n = 0, me = this, mx = 0, i;
   for (i = Math.round(200 / this.sr * this.Z); i < 3000 / this.sr * this.Z; i++) mx = Math.max(mx, this.mag[i] - vor[i]);
   ps.forEach(function (m) { for (var h = 1; h < 9; h++) {
-    var f = root.KTListen.hz(m) * h, v = new Float32Array(17), g = 0; if (f < 350 || f > 3000) continue;
-    for (var c = 0; c < 17; c++) { var x = f * Math.pow(2, (c - 8) / 120) / me.sr * me.Z, j = Math.floor(x), z = x - j; v[c] = Math.max(0, (me.mag[j] - vor[j]) * (1 - z) + (me.mag[j + 1] - vor[j + 1]) * z); if (v[c] > g) g = v[c]; }
-    if (g < 0.05 * mx) continue; var w = Math.sqrt(g / mx); n += w; for (c = 0; c < 17; c++) s[c] += w * v[c] / g;
+    var f = root.KTListen.hz(m) * h, v = new Float32Array(45), g = 0; if (f < 350 || f > 3000) continue;
+    for (var c = 0; c < 45; c++) { var x = f * Math.pow(2, (c - 22) / 120) / me.sr * me.Z, j = Math.floor(x), z = x - j; v[c] = Math.max(0, (me.mag[j] - vor[j]) * (1 - z) + (me.mag[j + 1] - vor[j + 1]) * z); if (v[c] > g) g = v[c]; }
+    if (g < 0.05 * mx) continue; var w = Math.sqrt(g / mx); n += w; for (c = 0; c < 45; c++) s[c] += w * v[c] / g;
   } });
   return n ? s.map(function (x) { return x / n; }) : null;
 };
