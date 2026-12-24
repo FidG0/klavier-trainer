@@ -19,7 +19,7 @@ function lauf(id, hand, modus) {
   const E = griffe(eigene.map((n) => [n.s, n.e, n.p, n.h])).filter((e) => e.t < DAUER); if (E.length < 6) return null;
   const vnotes = [], vevents = E.map((e) => ({ t: e.t, idx: e.ps.map((p) => { vnotes.push({ p }); return vnotes.length - 1; }) }));
   let jetzt = 0, pausen = 0, lautAb = 0, lautT = 0; const box = new Float32Array(SR * 400), uhren = [], out = new Float32Array(SR * 400), hall = hat('raum') ? raumNeu() : null, fertig = { da: false }, spiel = [];
-  const setTimeout = (f, ms) => { uhren.push({ t: jetzt + ms / 1000, f }); }, performance = { now: () => jetzt * 1000 }, document = { hidden: false }, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), window = global, FLUSS = !ALT, MIT23 = true, location = { search: '' }, HOER = true;
+  const setTimeout = (f, ms) => { uhren.push({ t: jetzt + ms / 1000, f }); }, performance = { now: () => jetzt * 1000 }, document = { hidden: false }, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), window = global, FLUSS = !ALT, MIT23 = true, tonAus = (m) => { v.muted = !!m; }, location = { search: '' }, HOER = true;
   const S = { speed: TEMPO, vevents, vnotes, notes: noten, set: { sync: 0 }, demo: false }, MET = {}, MR = { on: false }, PS = { flow: true }, hoerer = {};
   /* Video: läuft 50 ms nach play() los, das Pause-Ereignis kommt etwas später */
   const v = { paused: true, starts: 0, muted: false, rate: TEMPO, basis: 0, ab: 0, get currentTime() { return this.paused ? this.basis : this.basis + Math.max(0, jetzt - this.ab) * this.rate; }, set currentTime(t) { this.basis = t; this.ab = Math.max(this.ab, jetzt); }, get playbackRate() { return this.rate; }, set playbackRate(r) { this.basis = this.currentTime; this.ab = Math.max(this.ab, jetzt); this.rate = r; },
