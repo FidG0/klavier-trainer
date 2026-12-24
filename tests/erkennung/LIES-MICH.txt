@@ -41,3 +41,8 @@ Klavier-KI, Hand-KI und neue Videoarten (22.12.2026)
 In der App zum Vergleich: ?ki=1 an, ?ki=0 aus (Einstellung ki22, Standard an seit 22.12.).
 Ergebnis (Container): Töne nur aus dem Ton 87 bis 89 -> 97 %, Old Doll nur Ton 83 -> 94 %; richtige Hand an 147 fremden Stücken 89,2 -> 93,5 %;
    helle Videos und Reels vorher gar nicht lesbar -> 98 bis 99 % Töne, Umriss-Videos 69 -> 96 %. Alte Videoarten und Old Doll (98,7 %) unverändert.
+
+Sortier-Netz gegen Geistertöne (24.12.2026)
+1. Lernen und einbauen: tests/erkennung/sortier_ki.py mit sortier_kandidaten.js (Aufrufe im Kopf). Vergleich ohne Netz: KT_SORT=0 vor ton_messen.js, in der App ?sort=0
+Ergebnis (fremdes Klavier, nur Ton): Testsatz 95,0 -> 96,1 %, freie Pedalstücke 90,1 -> 91,5 %, Old Doll praktisch gleich (93,5 -> 93,6 %).
+Testsatz und Lernstücke kommen aus demselben Erzeuger, die freien Pedalstücke sind die ehrlichere Zahl. Weder echtes Klavier noch Handy.

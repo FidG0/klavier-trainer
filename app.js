@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.43';
+var VERSION = '6.6.44';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -696,9 +696,11 @@ function cutKeys(r) {
   var ps = c.keys.map(function (k) { return k.m; }), sh = r.shift || 0;
   return [Math.min.apply(null, ps) + sh, Math.max.apply(null, ps) + sh];
 }
+/* 24.12.2026: Sortier-Netz gegen Geistertöne (ktnotes.js, extractSort). Rückfall: ?sort=0 */
+var SORT24 = !/[?&]sort=0/.test(location.search);
 function addCut(sc, raw) {
   var B = cutKeys(sc); if (!B) return 0;
-  var V = sc.notes, add = window.KTNotes.extractKi(raw, 0.5).filter(function (n) {
+  var V = sc.notes, add = (SORT24 ? window.KTNotes.extractSort(raw, 0.5) : window.KTNotes.extractKi(raw, 0.5)).filter(function (n) {
     if (n.p >= B[0] && n.p <= B[1]) return false;
     /* Oberton eines sichtbaren Tons (Oktave, Duodezime, Doppeloktave) nur, wenn der Anschlag sehr sicher ist */
     return n.a > 0.94 || !V.some(function (v) { var d = n.p - v.p; return (d === 12 || d === 19 || d === 24) && Math.abs(v.s - n.s) < 0.06; });
@@ -725,7 +727,7 @@ function buildFromRaw() {
   var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  if (S.raw.ki) { S.notes = window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = 't4'; }
+  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? 't5' : 't4'; }
   else {
     S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
     S.erk = 't' + ERK_VER.t;
@@ -3885,8 +3887,12 @@ function recStop() {
   };
   function dl() { var u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(u); el.remove(); }, 4000); toast('Gespeichert: ' + name); }
 }
+/* 24.12.2026: Hör-KI (kthoer.js) entscheidet, welche Tasten wirklich gedrückt wurden. Rückfall auf die festen Regeln: ?hoer=0 */
+var HOER = !/[?&]hoer=0/.test(location.search);
 /* 24.12.2026 (Marvin: „schneller, also quasi richtige Geschwindigkeit“): ein neues Paket vom Mikrofon. Ausgewertet wird sofort, nicht erst beim nächsten Durchgang */
 function micPaket(x) {
+  /* 24.12.2026: Mikrofone mit 96000 Werten je Sekunde (viele PCs) auf 48000 bringen. Die Auswertung sah dort sonst nur halb so lange hin: 91 statt 95 von 100 richtig gewertet. Gilt auch mit ?hoer=0 */
+  if (M.teil > 1) { var tl = M.teil, hx = new Float32Array(x.length / tl | 0); for (var h = 0; h < hx.length; h++) { var hs = 0; for (var h2 = 0; h2 < tl; h2++) hs += x[h * tl + h2]; hx[h] = hs / tl; } x = hx; }
   var rl = M.ring.length;
   if (MR.on) { MR.chunks.push(Float32Array.from(x)); MR.n += x.length; if (MR.n > M.sr * 90) setTimeout(recStop, 0); }
   /* viele Handys liefern anfangs Stille: erst ab echtem Signal zählt die Zeit zum Einschwingen */
@@ -3895,7 +3901,7 @@ function micPaket(x) {
   M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
   if (M.ctx) M.lag.push(M.ctx.currentTime - M.total / M.sr); while (M.lag.length > 2 * M.sr / x.length) M.lag.shift();
   var spielt = MIT23 && P.active && P.mode === 'play';
-  if (spielt || FLUSS) { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length); M.fo.feed(x); } else M.fo = null;
+  if (spielt || FLUSS) { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length, HOER ? null : { ohneKi: true }); M.fo.feed(x); } else M.fo = null;
   if (spielt) { M.odAus = true; followNeu(M.total / M.sr); return; }
   if (M.odAus) { M.odAus = false; M.od = new window.KTOnset(M.sr); M.od.pos = M.total - x.length; }   /* beim Mitspielen stand seine Uhr still */
   M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); });
@@ -3934,7 +3940,7 @@ function micStart(cb, onFail) {
     if (document.hidden) { stream.getTracks().forEach(function (t) { t.stop(); }); if (P.active && P.byMic) pracStop(); return; }
     /* 22.12.: Zurück getippt, während das Handy noch nach dem Mikrofon fragte: die Übung ist weg, also auch das Mikrofon wieder zu (blieb vorher an) */
     if (fuerUeb && !(P.active && P.byMic)) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-    var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
+    var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.teil = Math.max(1, Math.floor(M.ctx.sampleRate / 44000)); M.sr = M.ctx.sampleRate / M.teil; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), g = M.ctx.createGain(); g.gain.value = 0;
     M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
     M.wpos = 0; M.total = 0; M.live = -1; M.lag = []; M.fo = null; M.ts = -1; M.fl = flussNeu();
@@ -4270,7 +4276,7 @@ function flussAus() { var F = M.fl; if (!F) return; if (F.an) { tonAus(false); i
 function flussEnde() { return P.active ? P.k1 : S.vevents.length - 1; }
 function flussHoert(o, E) {   /* rein: gehört zu wenig vom neuen Klang zu diesen Tasten, redet jemand oder eine andere Taste kam dazu. gleit: ein Klavierton steht still, eine Stimme gleitet. Sonst: welche Töne aus E wurden bei Anschlag o gespielt? streng: Beweis wie für einen fremden Ton */
   var spaet = M.fl.last == null || o.t - M.fl.last > (S.vevents[M.i].t - S.vevents[Math.max(0, M.i - 1)].t) / (S.speed || 1) * 1.3 + 0.2;   /* nur wer nicht im Takt ist, muss das beweisen */
-  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
+  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { M.fo.takt = false; o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); if (!streng) o.si = M.fo.sicher; o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
 }
 /* spielte der Lautsprecher gerade selbst einen der gesuchten Töne oder einen, der dieselben Obertöne hat? Dann ist der Anschlag kein Beweis */
 function flussEcho(on, E) {
@@ -4287,7 +4293,7 @@ function flussTick(tm) {
   for (var n = 0; n < 6 && flussSchritt(tm); n++);
 }
 /* Nach einer Denkpause entscheidet KTSession. Überhört sie etwas, blieb die App bisher stehen, egal wie oft man den Griff spielte. Ein ganzer Akkord reicht darum sofort
-   (so klingt keine Stimme und kein Klopfen), ein einzelner Ton, wenn er beim zweiten Mal wieder passt */
+   (so klingt keine Stimme und kein Klopfen), ein einzelner Ton, wenn sich die Hör-KI sehr sicher ist (24.12., vorher musste man den ersten Ton oft zweimal spielen) oder er beim zweiten Mal wieder passt */
 function flussWieder(tm) {
   var F = M.fl, k = M.i, ps = M.E; if (M.adv || !ps.length || k > flussEnde() || !v.paused) return;
   for (var i = 0; i < F.ons.length; i++) {
@@ -4298,7 +4304,7 @@ function flussWieder(tm) {
     if (fehlt === 1 && ps.length > 1) { if (!F.fast || F.fast.k !== k) F.fast = { k: k, n: 0 }; if (++F.fast.n > 2) { F.fast = null; flussOk(k, o.t, true, tm); return; } }
     if (fehlt) continue;
     var akkord = ps.some(function (p) { return (p - ps[0]) % 12 !== 0; });
-    if (akkord || F.zwei && F.zwei.k === k && o.t - F.zwei.t > 0.25 && o.t - F.zwei.t < 6) { F.zwei = null; flussOk(k, o.t, true, tm); return; }
+    if (akkord || M.fo.hoer && o.si > 4 || F.zwei && F.zwei.k === k && o.t - F.zwei.t > 0.25 && o.t - F.zwei.t < 6) { F.zwei = null; flussOk(k, o.t, true, tm); return; }
     if (!F.zwei || F.zwei.k !== k || o.t - F.zwei.t >= 6) F.zwei = { k: k, t: o.t };
   }
 }
@@ -4427,7 +4433,7 @@ function micStueck(ende, n) {   /* die letzten n Mikrofonwerte bis zur Mikrofonz
 /* Anhalten mitten im Mitspielen: Anschläge kurz davor sind noch unterwegs und zählen trotzdem */
 function pracHalt() { P.halt = P.active && P.mode === 'play' && !P.aus && !MET.cnt && M.on && M.ctx ? { t: T(), c: M.ctx.currentTime } : null; }
 function followNeu(tm) {
-  var sp = S.speed || 1, E = P.ev, fo = M.fo, on, j;
+  var sp = S.speed || 1, E = P.ev, fo = M.fo, on, j; fo.takt = true;
   /* am Ende des Teils steht das Video schon, die letzten Anschläge sind aber noch unterwegs: Zeit läuft gedacht weiter (pracEnde) */
   if (P.halt && (!v.paused || MET.cnt || M.ctx.currentTime - P.halt.c > 0.6)) P.halt = null;
   var st = P.aus || P.halt, tv = st ? st.t + (M.ctx.currentTime - st.c) * sp : T(), zaehlt = !MET.cnt && (st || !v.paused);
