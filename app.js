@@ -688,9 +688,11 @@ function cutKeys(r) {
   var ps = c.keys.map(function (k) { return k.m; }), sh = r.shift || 0;
   return [Math.min.apply(null, ps) + sh, Math.max.apply(null, ps) + sh];
 }
+/* 24.12.2026: Sortier-Netz gegen Geistertöne (ktnotes.js, extractSort). Rückfall: ?sort=0 */
+var SORT24 = !/[?&]sort=0/.test(location.search);
 function addCut(sc, raw) {
   var B = cutKeys(sc); if (!B) return 0;
-  var V = sc.notes, add = window.KTNotes.extractKi(raw, 0.5).filter(function (n) {
+  var V = sc.notes, add = (SORT24 ? window.KTNotes.extractSort(raw, 0.5) : window.KTNotes.extractKi(raw, 0.5)).filter(function (n) {
     if (n.p >= B[0] && n.p <= B[1]) return false;
     /* Oberton eines sichtbaren Tons (Oktave, Duodezime, Doppeloktave) nur, wenn der Anschlag sehr sicher ist */
     return n.a > 0.94 || !V.some(function (v) { var d = n.p - v.p; return (d === 12 || d === 19 || d === 24) && Math.abs(v.s - n.s) < 0.06; });
@@ -717,7 +719,7 @@ function buildFromRaw() {
   var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  if (S.raw.ki) { S.notes = window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = 't4'; }
+  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = 't4'; }
   else {
     S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
     S.erk = 't' + ERK_VER.t;
@@ -3799,6 +3801,8 @@ function recStop() {
 var HOER = !/[?&]hoer=0/.test(location.search);
 /* 24.12.2026 (Marvin: „schneller, also quasi richtige Geschwindigkeit“): ein neues Paket vom Mikrofon. Ausgewertet wird sofort, nicht erst beim nächsten Durchgang */
 function micPaket(x) {
+  /* 24.12.2026: Mikrofone mit 96000 Werten je Sekunde (viele PCs) auf 48000 bringen. Die Auswertung sah dort sonst nur halb so lange hin: 91 statt 95 von 100 richtig gewertet */
+  if (M.teil > 1) { var tl = M.teil, hx = new Float32Array(x.length / tl | 0); for (var h = 0; h < hx.length; h++) { var hs = 0; for (var h2 = 0; h2 < tl; h2++) hs += x[h * tl + h2]; hx[h] = hs / tl; } x = hx; }
   var rl = M.ring.length;
   if (MR.on) { MR.chunks.push(Float32Array.from(x)); MR.n += x.length; if (MR.n > M.sr * 90) setTimeout(recStop, 0); }
   /* viele Handys liefern anfangs Stille: erst ab echtem Signal zählt die Zeit zum Einschwingen */
@@ -3846,7 +3850,7 @@ function micStart(cb, onFail) {
     if (document.hidden) { stream.getTracks().forEach(function (t) { t.stop(); }); if (P.active && P.byMic) pracStop(); return; }
     /* 22.12.: Zurück getippt, während das Handy noch nach dem Mikrofon fragte: die Übung ist weg, also auch das Mikrofon wieder zu (blieb vorher an) */
     if (fuerUeb && !(P.active && P.byMic)) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-    var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.sr = M.ctx.sampleRate; M.stream = stream;
+    var AC = window.AudioContext || window.webkitAudioContext; M.ctx = new AC(); M.teil = Math.max(1, Math.floor(M.ctx.sampleRate / 44000)); M.sr = M.ctx.sampleRate / M.teil; M.stream = stream;
     var src = M.ctx.createMediaStreamSource(stream), g = M.ctx.createGain(); g.gain.value = 0;
     M.an = new window.KTListen.Analyzer(M.sr, 16384); M.an2 = new window.KTListen.Analyzer(M.sr, 4096); M.od = new window.KTOnset(M.sr); M.ses = new window.KTSession();
     M.wpos = 0; M.total = 0; M.live = -1; M.lag = []; M.fo = null; M.ts = -1; M.fl = flussNeu();

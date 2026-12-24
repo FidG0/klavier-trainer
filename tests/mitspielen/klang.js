@@ -1,6 +1,6 @@
 // Klang für die Mikrofon-Prüfungen in diesem Ordner: echte Klaviertöne der App, Hall wie im Zimmer, Klopfen, schnelle Übungsstücke. Braucht ffmpeg.
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
-const R = path.resolve(process.env.WB_APP || path.join(__dirname, '../..')), SR = 48000;
+const R = path.resolve(process.env.WB_APP || path.join(__dirname, '../..')), SR = +process.env.KT_SR || 48000;   /* KT_SR=44100 oder 96000: so schnell tastet das Mikrofon ab */
 global.window = global;
 /* KT_KLAVIER=<Ordner>: fremdes Klavier statt der App-Töne. Darin je Probe <Midi>_<Stärke 0 bis 2>.f32, 48000 Hz, mono, Einsatz am Anfang (bauen: hoer_ki.py proben) */
 const FREMD = process.env.KT_KLAVIER, STIMM = (+process.env.KT_CENT || 0) / 100;   /* KT_CENT=-30: das ganze Klavier ist so viele Cent verstimmt */
@@ -8,7 +8,7 @@ const FREMD = process.env.KT_KLAVIER, STIMM = (+process.env.KT_CENT || 0) / 100;
 let B, K, seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, saat = (n) => { seed = n; };
 function fremd() {
   LAGEN = {}; const alle = [];
-  for (const n of fs.readdirSync(FREMD)) { const m = /^(\d+)_(\d)\.f32$/.exec(n); if (!m) continue; const b = fs.readFileSync(path.join(FREMD, n)), x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); let g = 0; for (const y of x) g = Math.max(g, Math.abs(y)); alle.push(g); (LAGEN[m[2]] = LAGEN[m[2]] || {})[m[1]] = x; }
+  for (const n of fs.readdirSync(FREMD)) { const m = /^(\d+)_(\d)\.f32$/.exec(n); if (!m) continue; const b = fs.readFileSync(path.join(FREMD, n)); let x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); if (SR !== 48000) { const q = 48000 / SR, y = new Float32Array(x.length / q - 2 | 0); for (let i = 0; i < y.length; i++) { const j = i * q | 0, z = i * q - j; y[i] = x[j] * (1 - z) + x[j + 1] * z; } x = y; } let g = 0; for (const y of x) g = Math.max(g, Math.abs(y)); alle.push(g); (LAGEN[m[2]] = LAGEN[m[2]] || {})[m[1]] = x; }
   const g = 0.28 / alle.sort((a, b) => a - b)[alle.length >> 1]; for (const l in LAGEN) for (const p in LAGEN[l]) LAGEN[l][p] = LAGEN[l][p].map((y) => y * g);
   return LAGEN[Object.keys(LAGEN)[0]];
 }
@@ -16,7 +16,7 @@ function klang() {   /* piano/*.mp3 einmal in rohe Werte wandeln */
   if (FREMD) return fremd();
   const d = path.join(os.tmpdir(), 'kt-mitspielen'); fs.mkdirSync(d, { recursive: true }); const B = {};
   for (const n of fs.readdirSync(R + '/piano').filter((x) => x.endsWith('.mp3'))) {
-    const z = path.join(d, n + '.f32'); if (!fs.existsSync(z)) { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', R + '/piano/' + n, '-ac', '1', '-ar', String(SR), '-t', '5', '-f', 'f32le', z + '.neu']); fs.renameSync(z + '.neu', z); }
+    const z = path.join(d, n + (SR === 48000 ? '' : '.' + SR) + '.f32'); if (!fs.existsSync(z)) { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', R + '/piano/' + n, '-ac', '1', '-ar', String(SR), '-t', '5', '-f', 'f32le', z + '.neu']); fs.renameSync(z + '.neu', z); }
     const m = /^([A-G])(s?)(\d)/.exec(n), b = fs.readFileSync(z);
     B[12 * (+m[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0)] = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - b.length % 4));
   }

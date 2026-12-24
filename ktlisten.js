@@ -432,7 +432,7 @@ Follow.prototype.feed = function (x) { var s = this; this.od.feed(x).forEach(fun
 /* Wucht eines Anschlags im Vergleich zu den letzten sicheren. Ausklingen und Schwebungen melden sich auch, aber meist mit einem Zehntel davon (gemessen: 90 % unter 0,23, echte zu 95 % über 0,3) */
 Follow.prototype.wucht = function (on) { var a = this.kr.filter(function (k) { return k[0] === on; })[0], b = this.ref.slice().sort(function (x, y) { return x - y; }); return a && b.length > 2 ? a[1] / b[b.length >> 1] : 1; };
 /* nächster Anschlag, dessen Klang schon ganz im Puffer liegt */
-Follow.prototype.next = function (tm) { return this.ons.length && this.ons[0] + this.o.reif + N / this.sr <= tm ? this.ons.shift() : null; };
+Follow.prototype.next = function (tm) { return this.ons.length && this.ons[0] + this.o.reif + Math.max(N / this.sr, this.hoer ? this.hoer.N / this.sr : 0) <= tm ? this.ons.shift() : null; };
 /* Pegel der Teiltöne 1 bis 4 je Halbton, in dB, ohne Bezug auf den Rauschteppich (der springt zwischen zwei Fenstern) */
 Follow.prototype.spek = function (x) {
   var A = this.an, w = A.win, i, me = 0, L = new Float32Array(88 * 4);
@@ -537,8 +537,12 @@ Follow.prototype.strike = function (get, on, ps, nah) {
      kiWieder: klang dieselbe Taste gerade erst, muss das Netz sicherer sein, sonst zählt das Nachklingen als neuer Anschlag.
      Beim Mitspielen (takt) schützt schon das Zeitfenster davor, da würde es nur echte Wiederholungen kosten */
   if (this.hoer) {
-    var ho = this.hoer, hn = ho.N, KB = ho.spek(get(on - o.pre, hn)), vor = Float32Array.from(ho.mag), KA = ho.spek(get(on + o.reif + hn / this.sr, hn)), W = ho.frage(KA, KB, ps);
-    if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor));
+    var ho = this.hoer, hn = ho.N, kl = this.klang;
+    if (!kl || kl.on !== on || kl.cent !== ho.cent) {   /* derselbe Anschlag wird beim Warten für mehrere Töne gefragt: Spektren nur einmal rechnen */
+      kl = this.klang = { on: on, cent: ho.cent, vor: ho.spek(get(on - o.pre, hn)) }; var vor = Float32Array.from(ho.mag); kl.nach = ho.spek(get(on + o.reif + hn / this.sr, hn));
+      if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor));
+    }
+    var W = ho.frage(kl.nach, kl.vor, ps);
     var takt = this.takt; da = ps.map(function (m, k) { return W[k] > (nah.indexOf(m) < 0 ? o.kiFern : !takt && on - letzt[m] < o.kiFrist ? o.kiWieder : o.kiNah) ? Math.max(0.1, da[k]) : 0; });
   }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });

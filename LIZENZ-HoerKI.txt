@@ -1,0 +1,17 @@
+Hör-KI fürs Mikrofon (kthoer.js) und Sortier-Netz beim Import (Zeile SORT in ktnotes.js)
+
+Beide Netze sind selbst gelernt. Es steckt keine fremde KI und kein fremder Datensatz mit Musikaufnahmen darin.
+Gelernt wurde mit einzelnen Klaviertönen aus drei frei nutzbaren Sammlungen und mit selbst erfundenen Keyboard-Klängen,
+daraus selbst gemischt nach eigenen und gemeinfreien Noten (tests/mitspielen/hoer_ki.py, tests/erkennung/sortier_ki.py).
+Das Sortier-Netz bewertet Ausgaben der Klavier-KI, für die gilt LIZENZ-KlavierKI.txt.
+
+Quellen der Töne:
+1. Salamander Grand Piano, Alexander Holm, CC BY 3.0 (die Klaviertöne der App, siehe piano/LIZENZ.txt)
+   https://creativecommons.org/licenses/by/3.0/
+2. University of Iowa Musical Instrument Samples, Lawrence Fritts: „may be downloaded and used for any projects, without restrictions“
+   https://theremin.music.uiowa.edu/MIS.html
+3. Splendid Grand Piano, Akai, gemeinfrei
+   https://github.com/smpldsnds/sfzinstruments-splendid-grand-piano
+
+Nur zum Prüfen, nicht zum Lernen: Upright Piano KW, Gonzalo und Roberto (FreePats), CC0 1.0
+   https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html

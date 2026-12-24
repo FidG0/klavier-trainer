@@ -6,8 +6,9 @@ Klaviere (Quellen und Lizenzen in LIZENZ-HoerKI.txt), Ordner <quellen>:
 Ablauf (torch und numpy nötig, <arbeit> braucht rund 2 GB):
   python3 hoer_ki.py proben <quellen> <arbeit>                     Proben gleich zuschneiden: <arbeit>/bank/<klavier>/<midi>_<stärke>.f32
   python3 hoer_ki.py szenen <arbeit> pruef kw 8000 4 900           Prüfszenen am fremden Klavier
-  python3 hoer_ki.py szenen <arbeit> lern1 app,akai,iowa 480000 60 1000    Lernszenen (lern2, lern3 mit 2000, 3000), je rund 4 Minuten
-  python3 hoer_ki.py lernen <arbeit> netz.pt 7 lern1,lern2         danach mit einem fertigen Netz als fünftem Wert weiterlernen
+  python3 hoer_ki.py szenen <arbeit> lern1 app,akai,iowa 480000 60 1000    Lernszenen (lern2 mit 2000), je rund 4 Minuten
+  python3 hoer_ki.py szenen <arbeit> lern3 app,keyboard,keyboard,iowa,keyboard,akai 480000 60 5000    erfundene Keyboard- und E-Piano-Klänge
+  python3 hoer_ki.py lernen <arbeit> netz.pt 7 lern1,lern2,lern3   mit einem fertigen Netz als weiterem Wert lernt es dort weiter
   python3 hoer_ki.py einbauen <arbeit>/netz.pt                     ersetzt die Zeile KT_HOER in kthoer.js
 Danach prüfen: KT_KLAVIER=<arbeit>/bank/kw node tests/mitspielen/mitspielen.js   und warten.js
 """
@@ -65,10 +66,27 @@ def proben(quellen,arbeit):
 
 N=4096; Z=8192; A0=int(.115*SR); LEN=A0+int(.125*SR)   # Szene von -115 bis +125 ms um den Anschlag
 G0=-5; G1=151; NG=(G1-G0)*3+1; DAUER=2.6
+def keyboard(r):
+    """Erfundener Tastenklang (Keyboard, E-Piano, Digitalpiano): ohne diese Klänge hörte das Netz bei E-Pianos nur jeden zweiten Ton"""
+    t=np.arange(int((DAUER+.2)*SR))/SR; d={}; fm=r.random()<.4; steil=r.uniform(3,20); wacht=r.uniform(.0,1); bunt=r.normal(0,5,24); B=10**r.uniform(-5,-3.2); tau=r.uniform(.5,5); an=r.uniform(.0005,.012); idx=r.uniform(.3,3); ti=r.uniform(.1,2); glock=r.uniform(0,.5)*(r.random()<.6); gh=int(r.choice([3,4,7,11,14])); ger=int(r.choice([1,1,2])); schweb=r.uniform(0,.5)*(r.random()<.4)
+    for p in range(21,109,3):
+        f=440*2**((p-69)/12); ab=np.exp(-t/(tau*2**(-(p-60)/24)))
+        if fm: x=np.sin(2*np.pi*f*t+idx*2**(-(p-60)/30)*np.exp(-t/ti)*np.sin(2*np.pi*f*ger*t))*ab+(glock*np.exp(-t/.06)*np.sin(2*np.pi*gh*f*t) if gh*f<20000 else 0)
+        else:
+            x=0
+            for h in range(1,21):
+                g=f*h*np.sqrt(1+B*h*h)
+                if g>18000: break
+                x=x+10**(-(steil*np.log2(h)+(wacht*12 if h%2==0 else 0)+(bunt[h] if h>1 else 0))/20)*np.sin(2*np.pi*g*t+h)*ab**(1+.25*(h-1)*wacht)
+        if schweb: x=x*(1+schweb*np.sin(2*np.pi*5*t))
+        d[p]=(x*np.minimum(1,t/an)).astype(np.float32)
+    return {1:d}
 def bank(ordner,seed,hall):
     r=np.random.default_rng(seed); P={}
-    for f in os.listdir(ordner):
-        m=re.match(r'(\d+)_(\d)\.f32',f); P.setdefault(int(m[2]),{})[int(m[1])]=np.fromfile(ordner+'/'+f,np.float32)
+    if ordner.endswith('/keyboard'): P=keyboard(r)
+    else:
+        for f in os.listdir(ordner):
+            m=re.match(r'(\d+)_(\d)\.f32',f); P.setdefault(int(m[2]),{})[int(m[1])]=np.fromfile(ordner+'/'+f,np.float32)
     IR=None
     if hall:
         n=int(SR*r.uniform(.15,.6)); t=np.arange(n)/SR; IR=r.standard_normal(n)*np.exp(-t/r.uniform(.04,.16))*(1-np.exp(-t/.004)); IR*=r.uniform(.25,.8)/np.sqrt((IR**2).sum()); IR[0]+=1

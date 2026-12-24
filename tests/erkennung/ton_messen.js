@@ -16,7 +16,7 @@ const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Objec
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(appDir, 'ktnotes.js'), 'utf8').replace(/typeof self !== 'undefined' \? self : this/, 'this'), ctx);
 const extra = (appSrc.match(/\nvar BP_POST = [^\n]*/) || [''])[0];
-vm.runInContext('var window = { KTNotes: KTNotes }; var S = {}, ERK_VER = { v: 0, t: 0 }; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
+vm.runInContext('var window = { KTNotes: KTNotes }; var SORT24 = ' + (process.env.KT_SORT !== '0') + ', S = {}, ERK_VER = { v: 0, t: 0 }; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
 /* gleiche Hand-Schritte wie finishNotes */
 vm.runInContext(`function runApp(raw, backend, sens) {
   S = { raw: raw, demo: false, backend: backend, set: { sens: sens }, notes: [] };
