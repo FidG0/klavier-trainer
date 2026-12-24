@@ -18,7 +18,7 @@ const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, sp
 const GLOW = 30;                       /* Rand um jede Note für ihren Schein, in Pixeln */
 const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
-const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']);
+const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', '1', '2', '3', '4', '5']);   /* 24.12. am Ende die Fingerzahlen, Platz 21 bis 25 */
 const SCENES = { klassik: 0, mondnacht: 1, glut: 2, teich: 3, kristall: 4 };
 /* 13.12. Sternenhimmel je Thema: Sterne, Lichtteilchen, Nebelband, Sternfarbe. Glut hat Feuerhimmel: kaum Sterne, die Teilchen steigen als Glut */
 const STARS = { klassik: [1.0, 0.9, 1.0, [0.72, 0.8, 1.0]], mondnacht: [0.55, 0.8, 0.0, [0.8, 0.86, 1.0]], glut: [0.12, 0.9, 0.0, [1.0, 0.8, 0.6]], teich: [0.35, 0.7, 0.0, [0.8, 1.0, 0.9]], kristall: [0.7, 0.85, 0.0, [0.86, 0.76, 1.0]] };

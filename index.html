@@ -851,6 +851,12 @@ body:not(.home-on) #bnav{display:none}
 #sheet h3,#psheet h3,#wsheet h3,#xsheet h3,.bsheet h3{font:600 28px/1.1 var(--serif);margin:0}
 .iprev{position:relative;border-radius:var(--r-c);overflow:hidden;background:#000;aspect-ratio:16/9;box-shadow:0 0 0 1px var(--stroke)}
 .iprev video{width:100%;height:100%;object-fit:cover;display:block}
+#isheet .iprev{flex:none}
+@media (orientation:landscape) and (max-height:520px){#isheet .iprev,#isheet.ton .iprev{aspect-ratio:auto;height:72px}#isheet .iprev video{object-fit:contain}}
+#iwelle{display:none}
+.ton .iprev{aspect-ratio:14/5;background:radial-gradient(80% 120% at 50% 50%,#2A1C58,#120C2A)}
+.ton .iprev video{display:none}
+.ton #iwelle{display:block;box-sizing:border-box;width:100%;height:100%;padding:12px 18px 26px}
 .idur{position:absolute;right:10px;bottom:10px;padding:3px 8px;border-radius:8px;background:rgba(8,7,14,.7);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .ilab{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--tx2);font-weight:600}
 .ilab input{height:46px;border-radius:var(--r-s);border:1px solid var(--stroke2);background:var(--surface);padding:0 12px;font-size:16px;color:var(--tx);outline:none}
@@ -929,6 +935,14 @@ body:not(.home-on) #bnav{display:none}
 .set.col{flex-direction:column;align-items:stretch;gap:8px}
 .set.col select,.set.col input[type=range]{width:100%;max-width:none}
 .set small{color:var(--tx2)}
+.stuef{margin-top:22px}
+.stuef summary{list-style:none;cursor:pointer;padding:12px 14px;border-radius:var(--r-c);background:rgba(8,7,14,.35);border:1px solid var(--stroke);font:600 15px var(--sans);color:var(--pril);position:relative;padding-right:40px}
+.stuef summary::-webkit-details-marker{display:none}
+.stuef summary small{display:block;margin-top:3px;font-size:12.5px;font-weight:400;color:var(--tx2)}
+.stuef summary::after{content:'';position:absolute;right:18px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid var(--tx2);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.stuef[open] summary::after{transform:translateY(5px) rotate(225deg)}
+.stuef[open] summary{margin-bottom:10px}
+.set:has(>.sw){cursor:pointer}
 .thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 12px;border:1px solid rgba(255,255,255,.16)}   /* Runde 7 (Prüfer r11): Abstand zur Trennlinie, dunkles Feld sichtbar */
 .thprev:empty{display:none}
 .thprev i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.94);text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 6px rgba(0,0,0,.35)}   /* Runde 12 (Prüfer r17: Farbleiste ohne Beschriftung) */
@@ -2742,10 +2756,10 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <div id="isheet" class="bsheet" hidden><div class="p" role="dialog" aria-labelledby="ititle">
   <div class="grab"></div>
   <h3 id="ititle">Video importieren</h3>
-  <div class="iprev"><video id="iv" muted playsinline preload="metadata"></video><span class="idur" id="idur"></span></div>
+  <div class="iprev"><video id="iv" muted playsinline preload="metadata"></video><canvas id="iwelle" width="840" height="300" aria-hidden="true"></canvas><span class="idur" id="idur"></span></div>
   <label class="ilab">Name<input id="iname" type="text" maxlength="80" autocomplete="off"></label>
   <p class="imeta" id="imeta"></p>
-  <p class="ihint">Am besten klappen Videos mit fallenden Noten. Andere Videos gehen auch: Dann hört die App nur zu, Hände und Finger sind geschätzt.</p>
+  <p class="ihint" id="ihint">Am besten klappen Videos mit fallenden Noten. Andere Videos gehen auch: Dann hört die App nur zu, Hände und Finger sind geschätzt.</p>
   <button class="key" id="igo"><span data-i="sparkle"></span>Analyse starten</button>
   <button class="ghost" id="ino">Abbrechen</button>
 </div></div>
@@ -2800,7 +2814,8 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <h4><span data-i="eye"></span>Anzeige</h4>
   <div class="sgrp">
     <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
-    <div class="set"><label>Notennamen auf Tasten</label><button class="sw on" id="tNames" aria-label="Notennamen"></button></div>
+    <div class="set"><label>Notennamen auf den Noten</label><button class="sw on" id="tNames" aria-label="Notennamen auf den Noten"></button></div>
+    <div class="set"><label>Fingerzahlen statt Notennamen<small>1 ist der Daumen, 5 der kleine Finger. Zeigt, womit du jeden Ton spielst</small></label><button class="sw" id="tFzahl" aria-label="Fingerzahlen statt Notennamen"></button></div>
     <div class="set"><label>Volle Bedienleiste<small>Tempo, Schleife, Beenden und Beschriftungen immer sichtbar wie auf den Vorbildern. Die Bühne wird etwas kürzer</small></label><button class="sw" id="tFullbar" aria-label="Volle Bedienleiste"></button></div>
   </div>
   <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>Metronom, Einzählen</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Updates</small></span><span class="sc" aria-hidden="true">›</span></button></div>
@@ -2844,13 +2859,9 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </div>
   <h4>Hände</h4>
   <div class="sgrp">
-    <div class="set"><label>Große Klaviatur wie die Vorbilder<small>Nah dran mit etwa 12 weißen Tasten in Perspektive, große Notenköpfe mit Buchstaben. Aus: die ganze Klaviatur flach von oben</small></label><button class="sw" id="tRStage" aria-label="Große Klaviatur wie die Vorbilder"></button></div>
-    <div class="set"><label>Echte Hände<small>Hände von schräg hinten mit Leuchtsaum in der Handfarbe. Aus: die gezeichneten Hände</small></label><button class="sw" id="tHSpr" aria-label="Echte Hände"></button></div>
-    <div class="set col" id="rowhpart"><label for="sHPart">Neue Hände (Probe)<small>Jeder Finger zielt auf seine Taste, Licht an der Fingerkuppe. A: echte Haut, B: gezeichnet mit sichtbaren Gelenken</small></label><select id="sHPart"><option value="">Aus (bisherige Hände)</option><option value="A">A: echte Haut</option><option value="B">B: gezeichnet</option><option value="C">C: aus deinem großen Handblatt</option><option value="D">D: ganze Hand aus deinem Handblatt</option></select></div>
     <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="ref">Wie auf den Bildern</option><option value="photo">Gezeichnete Hand (fein)</option><option value="crystal">Kristall (leuchtend)</option></select></div>
     <div class="set col" id="rowskin"><label for="sSkin">Hautton der gezeichneten Hände</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
     <div class="set"><label>Hände durchscheinend<small>Die leuchtende Taste ist unter dem Finger zu sehen</small></label><button class="sw on" id="tHThru" aria-label="Hände durchscheinend"></button></div>
-    <div class="set"><label>3D-Toon-Hände<small>Auf der neuen Bühne. Aus: die gezeichneten Hände</small></label><button class="sw" id="t3dh" aria-label="3D-Toon-Hände"></button></div>
     <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost" aria-label="Andere Hand schwach zeigen"></button></div>
   </div>
   <h4>Effekte einzeln</h4>
@@ -2865,15 +2876,22 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set"><label>Spiegelungen</label><button class="sw on" id="tRefl" aria-label="Spiegelungen"></button></div>
     <div class="set"><label>Hintergrundbewegung</label><button class="sw on" id="tBgMove" aria-label="Hintergrundbewegung"></button></div>
     <div class="set"><label>Sternenhimmel<small>Funkelnde Sterne und schwebende Lichtteilchen im Hintergrund, passend zum Thema</small></label><button class="sw on" id="tStars" aria-label="Sternenhimmel"></button></div>
+    <div class="set col dev"><label for="sLook">Aussehen der einfachen Ansicht</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
+  </div>
+  <details class="stuef"><summary>Für Tüftler<small>Einzelne Stilschalter. Normalerweise nichts ändern, der Standard ist abgestimmt</small></summary>
+  <div class="sgrp">
+    <div class="set"><label>Große Klaviatur wie die Vorbilder<small>Nah dran mit etwa 12 weißen Tasten in Perspektive, große Notenköpfe mit Buchstaben. Aus: die ganze Klaviatur flach von oben</small></label><button class="sw" id="tRStage" aria-label="Große Klaviatur wie die Vorbilder"></button></div>
+    <div class="set"><label>Echte Hände<small>Hände von schräg hinten mit Leuchtsaum in der Handfarbe. Aus: die gezeichneten Hände</small></label><button class="sw" id="tHSpr" aria-label="Echte Hände"></button></div>
+    <div class="set col" id="rowhpart"><label for="sHPart">Neue Hände (Probe)<small>Jeder Finger zielt auf seine Taste, Licht an der Fingerkuppe. A: echte Haut, B: gezeichnet mit sichtbaren Gelenken</small></label><select id="sHPart"><option value="">Aus (bisherige Hände)</option><option value="A">A: echte Haut</option><option value="B">B: gezeichnet</option><option value="C">C: aus deinem großen Handblatt</option><option value="D">D: ganze Hand aus deinem Handblatt</option></select></div>
+    <div class="set"><label>3D-Toon-Hände<small>Auf der neuen Bühne. Aus: die gezeichneten Hände</small></label><button class="sw" id="t3dh" aria-label="3D-Toon-Hände"></button></div>
+    <div class="set"><label>Nahe Kamera (Probe)<small>Etwa 16 Tasten groß wie auf den Referenzbildern, die Kamera folgt den Händen; passt ein Stück nicht hinein, zoomt sie wieder heraus</small></label><button class="sw" id="tCNah" aria-label="Nahe Kamera"></button></div>
+    <div class="set"><label>Leuchtende Tasten wie Referenz<small>Gedrückte Taste leuchtet ganz in der Notenfarbe, Stern je Ton, Noten mit hellem Kern, Glut und Mondnacht mit mehr Tiefe</small></label><button class="sw on" id="tKV2" aria-label="Leuchtende Tasten wie Referenz"></button></div>
+    <div class="set"><label>Kurze Noten kürzer<small>Schnelle Töne als kurze Blöcke mit Lücke, damit nichts ineinanderläuft</small></label><button class="sw on" id="tNT2" aria-label="Kurze Noten kürzer"></button></div>
+    <div class="set"><label>Kristall-Noten aus klarem Glas<small>Im Thema Kristall: wenige große Facetten, heller Kern, weiche Kante statt feiner Zellen</small></label><button class="sw" id="tKGl" aria-label="Kristall-Noten aus klarem Glas"></button></div>
     <div class="set"><label>Leuchtende Notensäulen<small>Noten mit hellem Kern, breitem Schein und langer Lichtspur</small></label><button class="sw on" id="tVCol" aria-label="Leuchtende Notensäulen"></button></div>
     <div class="set"><label>Lichtstern und Funkenregen<small>Beim Anschlag ein weißer Lichtstern und ein Schauer heller Funken</small></label><button class="sw on" id="tVStar" aria-label="Lichtstern und Funkenregen"></button></div>
     <div class="set"><label>Nasse Spiegelung<small>Der Boden unter den Tasten glänzt wie nass und spiegelt das Licht der Töne</small></label><button class="sw on" id="tVWet" aria-label="Nasse Spiegelung"></button></div>
-    <div class="set"><label>Leuchtende Tasten wie Referenz<small>Gedrückte Taste leuchtet ganz in der Notenfarbe, Stern je Ton, Noten mit hellem Kern, Glut und Mondnacht mit mehr Tiefe</small></label><button class="sw on" id="tKV2" aria-label="Leuchtende Tasten wie Referenz"></button></div>
-    <div class="set"><label>Kurze Noten kürzer<small>Schnelle Töne als kurze Blöcke mit Lücke, damit nichts ineinanderläuft</small></label><button class="sw on" id="tNT2" aria-label="Kurze Noten kürzer"></button></div>
-    <div class="set"><label>Nahe Kamera (Probe)<small>Etwa 16 Tasten groß wie auf den Referenzbildern, die Kamera folgt den Händen; passt ein Stück nicht hinein, zoomt sie wieder heraus</small></label><button class="sw" id="tCNah" aria-label="Nahe Kamera"></button></div>
-    <div class="set"><label>Kristall-Noten aus klarem Glas<small>Im Thema Kristall: wenige große Facetten, heller Kern, weiche Kante statt feiner Zellen</small></label><button class="sw" id="tKGl" aria-label="Kristall-Noten aus klarem Glas"></button></div>
-    <div class="set col dev"><label for="sLook">Aussehen der einfachen Ansicht</label><select id="sLook"><option value="neon">Neon</option><option value="classic">Klassisch</option></select></div>
-  </div>
+  </div></details>
   </div>
   <div class="spg" data-pg="diag" data-t="Hilfe und Diagnose" hidden>
   <div class="sgrp">

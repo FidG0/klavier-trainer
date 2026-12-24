@@ -1,0 +1,13 @@
+Fingersatz prüfen (seit 24.12.2026), ohne Browser, holt den Rechner direkt aus app.js
+
+node tests/fingersatz/lehrbuch.js    78 Fälle mit üblichem Lehrbuch-Fingersatz (Tonleitern, Dreiklänge, Akkorde, Terzen, Begleitfiguren), zeigt jede Abweichung
+node tests/fingersatz/echt.js        34 Gegenproben, die nicht in die Wertesuche eingingen
+node tests/fingersatz/stuecke.js     eingebaute Stücke auf Spielbarkeit: gleicher Finger doppelt, Kreuzungen, Sprünge, zu weite Griffe, Rechenzeit
+node tests/fingersatz/weg.js         wie weit die Hand dabei wandert
+node tests/fingersatz/abgleich.js    sucht bessere Werte für F24 in app.js (dauert Minuten, danach alle vier oben neu laufen lassen)
+
+Mit ALT=1 davor rechnet der Fingersatz bis 6.6.42 zum Vergleich.
+Stand 24.12.: Lehrbuch 74 auf 96 % der Töne, Gegenproben 84 auf 97 %. Die Gegenproben wurden beim Auswählen der Werte mit angesehen,
+sind also nicht völlig unabhängig. Manche Abweichung ist ein gleichwertiger anderer Fingersatz.
+In der App: ?finger=0 zeigt den alten Fingersatz mit alten Handmaßen, ?fz=1 die Fingerzahlen auf den Noten.
+Bewegung danach immer mit tests/werkbank/bild.js --bewegung prüfen.
