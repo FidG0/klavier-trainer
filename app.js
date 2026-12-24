@@ -1699,6 +1699,7 @@ function frame(dt) {
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1, cxN = xx + pad + ww / 2;
         var dN = Math.max(6.5, Math.min(ww * 0.7, clamp(kw * 0.78, 8.5, 13))), fsN = dN * 0.9, wN = dN, hN = dN;   /* Referenz: Plättchen 9 pt auf 12,6 bis 13,9 pt breiter Note, also etwa 0,7; der dunkle Ring braucht seitlich Luft */
         if (NMV === 'badge' && li === 0 && oc >= 0 && oc <= 8 && KTStage3D.labelWidth(12 + oc, fsN) + 2.6 <= ww - 3) li = 12 + oc;   /* Oktavzahl nur, wenn sie in die Note passt */
+        if (FZ && n.hf > 0 && n.hf < 6) li = 20 + n.hf;
         var lwN = KTStage3D.labelWidth(li, fsN);
         if (lwN + 1.4 > dN) { wN = Math.max(dN, Math.min(lwN + 2.6, ww + (blk ? 0 : -3.5))); if (lwN + 2.6 > wN) fsN = Math.max(5.8, fsN * (wN - 2.6) / lwN); }   /* „Cis“ auf schmalen schwarzen Noten: Pille höchstens einen halben Punkt über den Rand, sonst kleinere Schrift */
         var ybN = yB - 2.6, cyN = ybN - hN / 2;   /* Unterkante etwa 2,5 pt über der Notenunterkante, Ring liegt nicht auf dem hellen Saum */
@@ -1823,7 +1824,7 @@ function frame(dt) {
     if (bh > 14 && ww >= 8) { var sw2 = Math.max(1.5, ww * 0.14), sy0 = yB - bh + Math.min(5, bh * 0.12), sh2 = Math.max(4, bh * 0.58 - 4); cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.18 : 0.42) + ')'; rrect(cx, xx + pad + ww * 0.24, sy0, sw2, sh2, sw2 / 2); cx.fill(); }
     cx.fillStyle = 'rgba(255,255,255,' + (blk ? 0.12 : 0.28) + ')'; rrect(cx, xx + pad + 2, yB - bh + 1.5, Math.max(1, ww - 4), Math.min(3, bh * 0.14), 2); cx.fill();
     if (S.set.names && ww >= 9 && n.s > t) {   /* 14.12. (Marvin): auch in 2D und im Videoexport nur in der fallenden Note, an der Klaviatur weg */
-      var nm = NAMES[n.p % 12], fs = clamp(ww * 0.5, 8, 16);
+      var nm = n.hf && n.hf < 6 && fzArt() ? String(n.hf) : NAMES[n.p % 12], fs = clamp(ww * 0.5, 8, 16);
       cx.font = '800 ' + fs + 'px Schibsted, system-ui';
       var tw = cx.measureText(nm).width;
       if (tw > ww - 3) { fs = fs * (ww - 3) / tw; if (fs >= 7) cx.font = '800 ' + fs + 'px Schibsted, system-ui'; }
@@ -2329,7 +2330,7 @@ function fingerDP(ev, side) {
 /* Spannen wie oben, aber „entspannt“ nach Lehrbuch: ab der Quinte nimmt man außen den fünften Finger, der dritte reicht bis zur Quarte */
 var SPAN24 = Object.assign({}, FSPAN, { '12': [-5, -3, 1, 5, 8, 10], '13': [-4, -2, 3, 5, 8, 11], '14': [-3, -1, 4, 7, 9, 12], '24': [1, 1, 3, 5, 6, 7], '25': [2, 2, 4, 8, 9, 10], '34': [1, 1, 1, 2, 3, 4], '45': [1, 1, 1, 2, 4, 5] });
 var SP24 = []; Object.keys(SPAN24).forEach(function (k) { SP24[+k] = SPAN24[k]; });
-var F24 = { eng: 1.51, weit: 0.58, zwang: 0.49, unter: 3.78, uebS: 3.19, kreuz: 10.41, gleich: 8.51, wdh: 2, dS: 4.09, kS: 4.99, dSg: 0.32, kSg: 1.04, schwach: 0.47, lage: 0.48, huepf: 4.19, um: 2, halt: 15.19, vier: 0.69, frei: 0.3, dreh: 4.88, gE: 0.73, gW: 0.74, gW2: 0.74, lE: 1.55, lW: 1.82, weich: 0.03, u4: 1.41, quart: 1.19, drei5: 0.73, lageE: 0.73, lageW: 0.39, form: 2.8, form2: 0.46, figur: 1.04, chrom: 10.69, terz: 0.8, griffS: 0.39, weg: 0.5 };
+var F24 = { eng: 1.51, weit: 0.58, zwang: 0.49, unter: 3.78, uebS: 3.19, kreuz: 20, gleich: 14, wdh: 5, dS: 4.09, kS: 4.99, dSg: 0.32, kSg: 1.04, schwach: 0.47, lage: 0.48, huepf: 4.19, um: 2, halt: 15.19, vier: 0.69, frei: 0.3, dreh: 4.88, gE: 0.73, gW: 0.74, gW2: 0.74, lE: 1.55, lW: 1.82, weich: 0.03, u4: 1.41, quart: 1.19, drei5: 0.73, lageE: 0.73, lageW: 0.39, form: 2.8, form2: 0.46, figur: 2, ruhU: 0.8, chrom: 10.69, terz: 0.8, griffS: 0.39, weg: 0.5 };
 function f24Griff(fa, pa, fb, pb, side) {   /* zwei Töne zugleich: tieferer Finger zuerst */
   var T = SP24[fa * 10 + fb], d = (pb - pa) * side, c = 0;
   if (d < T[2]) c += (T[2] - d) * F24.gE; if (d > T[3]) c += (d - T[3]) * (fa === 1 ? F24.gW : F24.gW2);
@@ -2348,7 +2349,7 @@ function f24Folge(fa, pa, fb, pb, side, eil) {   /* zwei Töne nacheinander. eil
   var auf = fa < fb, f1 = auf ? fa : fb, f2 = auf ? fb : fa, d = (auf ? pb - pa : pa - pb) * side, T = SP24[f1 * 10 + f2], c = 0;
   if (d < 0) {
     if (f1 !== 1) return W.kreuz + 0.5 * -d;                                   /* lange Finger kreuzen sich nicht */
-    c = W.unter + (f2 === 4 ? W.u4 : 0) + (d < -2 ? (-2 - d) * W.quart * 0.3 : 0) + (d < -4 ? (-4 - d) * W.quart : 0) + (f2 === 5 ? 5 : 0);           /* Daumen unter- oder übersetzen, höchstens eine kleine Terz */
+    c = W.unter * (1 + W.ruhU * (1 - eil)) + (f2 === 4 ? W.u4 : 0) + (d < -2 ? (-2 - d) * W.quart * 0.3 : 0) + (d < -4 ? (-4 - d) * W.quart : 0) + (f2 === 5 ? 5 : 0);           /* Daumen unter- oder übersetzen, höchstens eine kleine Terz */
     if (isBlack[auf ? pa : pb]) c += W.uebS;                                    /* dabei nie auf Schwarz landen */
     return c;
   }
@@ -2365,7 +2366,9 @@ function f24Form(q, ps, side) {   /* Schulgriffe für drei und vier Töne ab der
 }
 function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über drei Anschläge */
   var W = F24, c = 0;
-  if (fa === fc) { if (pa !== pc) c += W.huepf * Math.min(4, 0.5 + Math.abs(pa - pc) * 0.25) * eil; return c; }
+  var chr = Math.abs(pb - pa) === 1 && pc - pb === pb - pa; if (chr) c += (isBlack[pb] ? fb !== 3 : fb > 2) ? W.chrom : 0;   /* chromatisch: Schwarz mit dem dritten Finger, 1 3 1 3 ist hier kein Hüpfen */
+  if (fa === fc && chr && fa !== fb) return c * eil;
+  if (fa === fc) { if (pa !== pc) c += W.huepf * Math.min(4, 0.5 + Math.abs(pa - pc) * 0.25) * eil; else c = 0; return c; }
   if (pa === pc) return W.um;                                                   /* derselbe Ton mit anderem Finger */
   var auf = fa < fc, f1 = auf ? fa : fc, f2 = auf ? fc : fa, d = (auf ? pc - pa : pa - pc) * side, T = SP24[f1 * 10 + f2];
   if (d > 0 && d < T[2]) c += W.lageE * (T[2] - d); if (d > T[3]) c += W.lageW * (d - T[3]);
@@ -2378,7 +2381,6 @@ function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über d
     else if (F0 === 1 && F1 < F2 && F1 > 1) c += W.form2 * 0.7;
     else c += W.form2 * 0.5 * ((F0 !== 1 ? 1 : 0) + (F2 !== 5 ? 1 : 0));
   }
-  if (Math.abs(pb - pa) === 1 && pc - pb === pb - pa) c += (isBlack[pb] ? fb !== 3 : fb > 2) ? W.chrom : 0;   /* chromatisch: Schwarz mit dem dritten Finger */
   if ((pb - pa) * (pc - pb) > 0 && (fb - fa) * (fc - fb) < 0 && fb !== 1) c += W.dreh * (fa === 1 && fc === 1 ? 2 : 1);
   return c * eil;
 }
@@ -5579,17 +5581,17 @@ function showImport(f) {
   if (!f.size) { toast('Diese Datei ist leer. Wähle eine andere.'); return; }   /* 13.12. */
   IMP.f = f; if (IMP.url) URL.revokeObjectURL(IMP.url); IMP.url = URL.createObjectURL(f);
   var iv = $('iv'); iv.src = IMP.url; $('idur').textContent = '';
-  iv.onloadedmetadata = function () { $('idur').textContent = isFinite(iv.duration) ? fmt(iv.duration, 0) : ''; try { iv.currentTime = Math.min(iv.duration * 0.33, Math.max(0, iv.duration - 0.5)); } catch (e) {} };
+  iv.onloadedmetadata = function () { if (IMP.f === f && !isVideoFile(f)) ivWelle(f, iv.duration); $('idur').textContent = isFinite(iv.duration) ? fmt(iv.duration, 0) : ''; try { iv.currentTime = Math.min(iv.duration * 0.33, Math.max(0, iv.duration - 0.5)); } catch (e) {} };
   $('iname').value = prettyName(f.name);
   var ton = !isVideoFile(f); $('isheet').classList.toggle('ton', ton);
   $('ititle').textContent = ton ? 'Tonaufnahme importieren' : 'Video importieren';
   $('ihint').textContent = ton ? 'Am besten klappt reines Klavier ohne andere Instrumente und ohne Gesang. Hände und Finger sind geschätzt.' : 'Am besten klappen Videos mit fallenden Noten. Andere Videos gehen auch: Dann hört die App nur zu, Hände und Finger sind geschätzt.';
-  if (ton) ivWelle(f);
+  if (ton) ivWelle(f, 0);
   $('imeta').textContent = (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(f.size > 1e8 ? 0 : 1).replace('.', ',') + ' MB') + (isVideoFile(f) ? ', Video' : ', Tonaufnahme');   /* 13.12.: kleine Dateien zeigten „0,0 MB“ */
   $('isheet').hidden = false; setTimeout(function () { try { $('igo').focus({ focusVisible: false }); } catch (e) { $('igo').focus(); } }, 50);   /* Runde 6 (Prüfer): kein Fokusrahmen als doppelter Rand */
 }
 /* 24.12.: Tonaufnahme statt schwarzem Videofeld: echter Pegelverlauf der Datei, bis er fertig ist eine ruhige Linie */
-function ivWelle(f) {
+function ivWelle(f, dauer) {
   var c = $('iwelle'), g = c.getContext('2d'), n = 56, W = c.width, H = c.height;
   function malen(v) {
     g.clearRect(0, 0, W, H);
@@ -5598,8 +5600,8 @@ function ivWelle(f) {
   }
   malen(null);
   var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!OC || f.size > 15e6) return;   /* große Dateien nicht extra entschlüsseln */
-  f.arrayBuffer().then(function (ab) { return new OC(1, 1, 8000).decodeAudioData(ab); }).then(function (buf) {
+  if (!OC || !dauer || dauer > 300 || f.size > 15e6) return;   /* lange Dateien nicht extra entschlüsseln (Speicher) */
+  (f.arrayBuffer ? f.arrayBuffer() : new Promise(function (ok, nein) { var l = new FileReader(); l.onload = function () { ok(l.result); }; l.onerror = nein; l.readAsArrayBuffer(f); })).then(function (ab) { return new OC(1, 1, 8000).decodeAudioData(ab); }).then(function (buf) {
     if (IMP.f !== f) return;
     var d = buf.getChannelData(0), s = d.length / n, v = [], mx = 1e-6;
     for (var i = 0; i < n; i++) { var q = 0, m = 0; for (var k = Math.floor(i * s); k < (i + 1) * s; k += 4) { q += d[k] * d[k]; m++; } v[i] = Math.sqrt(q / Math.max(1, m)); if (v[i] > mx) mx = v[i]; }
