@@ -5,55 +5,109 @@
 (function () {
 'use strict';
 var A = null, VOR = 'Sammlung - ';
-/* id, Titel, Herkunft, Stufe 1 bis 3, Sekunden, Farbwelt, Gruppe (w Weihnachten, a Anfang, k Klassiker) */
+/* id, Titel, Herkunft, Stufe des Originals 1 bis 3, Sekunden, Farbwelt, Gruppe (Schlüssel aus GRP) */
 var L = [
   ['stille-nacht', 'Stille Nacht', 'Gruber', 1, 40, 'mondnacht', 'w'], ['jingle', 'Jingle Bells', 'Pierpont', 2, 44, 'kristall', 'w'],
   ['tannenbaum', 'O Tannenbaum', 'Volkslied', 1, 32, 'glut', 'w'], ['weihnachtsmann', 'Morgen kommt der Weihnachtsmann', 'Volkslied', 1, 27, 'mondnacht', 'w'],
   ['entchen', 'Alle meine Entchen', 'Volkslied', 1, 38, 'teich', 'a'], ['ode', 'Ode an die Freude', 'Beethoven', 1, 35, 'klassik', 'a'],
   ['jakob', 'Bruder Jakob', 'Volkslied', 2, 36, 'glut', 'a'], ['amazing', 'Amazing Grace', 'Volkslied', 1, 38, 'klassik', 'a'],
-  ['fuer-elise', 'Für Elise', 'Beethoven', 1, 39, 'glut', 'k'], ['mondschein', 'Mondscheinsonate', 'Beethoven', 3, 44, 'mondnacht', 'k'],
-  ['kanon', 'Kanon in D', 'Pachelbel', 3, 42, 'kristall', 'k'], ['bergkoenig', 'In der Halle des Bergkönigs', 'Grieg', 3, 44, 'glut', 'k'],
-  ['menuett', 'Menuett in G-Dur', 'Petzold', 2, 43, 'klassik', 'k'], ['greensleeves', 'Greensleeves', 'Volkslied', 2, 42, 'teich', 'k'],
-  ['gymnopedie', 'Gymnopédie Nr. 1', 'Satie', 2, 43, 'kristall', 'k']
-].map(function (r) { return { id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6] }; });
+  ['menuett', 'Menuett in G-Dur', 'Petzold', 2, 43, 'klassik', 'a'], ['greensleeves', 'Greensleeves', 'Volkslied', 2, 42, 'teich', 'a'],
+  ['fuer-elise', 'Für Elise', 'Beethoven', 1, 39, 'glut', ''], ['mondschein', 'Mondscheinsonate', 'Beethoven', 3, 44, 'mondnacht', ''],
+  ['kanon', 'Kanon in D', 'Pachelbel', 3, 42, 'kristall', 'k'], ['bergkoenig', 'In der Halle des Bergkönigs', 'Grieg', 3, 44, 'glut', ''], ['gymnopedie', 'Gymnopédie Nr. 1', 'Satie', 2, 43, 'kristall', '']
+].map(function (r) { return { id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6], basis: /^[wa]$/.test(r[6]) ? 2 : 3 }; });
+/* 24.12.2026 (Marvin: „viel mehr Lieder automatisch drin“): 44 ganze Stücke, nur als Noten (tests/beispiel-lieder/stuecke_mutopia.py), der Klang kommt aus ktklang.js.
+   Die vier Ausschnitte ohne Gruppe oben sind dadurch ersetzt, bleiben aber für alle spielbar, die sie schon in ihren Stücken haben. */
+[
+  ['gymnopedie-1', 'Gymnopédie Nr. 1', 'Satie', 2, 129, 'kristall', 't'], ['clair-de-lune', 'Clair de Lune', 'Debussy', 3, 326, 'mondnacht', 't'],
+  ['nocturne-9-2', 'Nocturne Es-Dur', 'Chopin', 3, 206, 'mondnacht', 't'], ['fuer-elise-ganz', 'Für Elise', 'Beethoven', 2, 134, 'glut', 't'],
+  ['mondschein-1', 'Mondscheinsonate, 1. Satz', 'Beethoven', 3, 280, 'mondnacht', 't'], ['gnossienne-1', 'Gnossienne Nr. 1', 'Satie', 2, 200, 'glut', 't'],
+  ['traeumerei', 'Träumerei', 'Schumann', 2, 114, 'teich', 't'], ['arabesque-1', 'Arabesque Nr. 1', 'Debussy', 3, 211, 'teich', 't'],
+  ['tuerkischer-marsch', 'Türkischer Marsch', 'Mozart', 3, 131, 'klassik', 't'], ['air', 'Air', 'Bach', 2, 112, 'klassik', 't'],
+  ['prelude-e', 'Prélude e-Moll', 'Chopin', 2, 112, 'mondnacht', 'r'], ['regentropfen', 'Regentropfen-Prélude', 'Chopin', 3, 271, 'teich', 'r'],
+  ['praeludium', 'Präludium C-Dur', 'Bach', 2, 137, 'klassik', 'r'], ['gymnopedie-3', 'Gymnopédie Nr. 3', 'Satie', 2, 167, 'kristall', 'r'],
+  ['consolation-3', 'Consolation Nr. 3', 'Liszt', 3, 247, 'mondnacht', 'r'], ['pathetique-2', 'Pathétique, 2. Satz', 'Beethoven', 3, 290, 'glut', 'r'],
+  ['fremde-laender', 'Von fremden Ländern', 'Schumann', 2, 49, 'klassik', 'r'], ['schubert-ges', 'Impromptu Ges-Dur', 'Schubert', 3, 354, 'teich', 'r'],
+  ['intermezzo', 'Intermezzo A-Dur', 'Brahms', 3, 314, 'glut', 'r'], ['prelude-a', 'Prélude A-Dur', 'Chopin', 2, 36, 'kristall', 'r'],
+  ['fantaisie', 'Fantaisie-Impromptu', 'Chopin', 3, 257, 'mondnacht', 'v'], ['bergkoenig-ganz', 'In der Halle des Bergkönigs', 'Grieg', 3, 149, 'glut', 'v'],
+  ['rach-cis', 'Prélude cis-Moll', 'Rachmaninow', 3, 167, 'glut', 'v'], ['revolution', 'Revolutionsetüde', 'Chopin', 3, 143, 'glut', 'v'],
+  ['minutenwalzer', 'Minutenwalzer', 'Chopin', 3, 109, 'kristall', 'v'], ['entertainer', 'The Entertainer', 'Joplin', 3, 256, 'klassik', 'v'],
+  ['maple-leaf', 'Maple Leaf Rag', 'Joplin', 3, 196, 'glut', 'v'], ['walzer-h', 'Walzer h-Moll', 'Chopin', 3, 175, 'klassik', 'v'],
+  ['troldhaugen', 'Hochzeitstag auf Troldhaugen', 'Grieg', 3, 369, 'teich', 'v'], ['ungarische-melodie', 'Ungarische Melodie', 'Schubert', 3, 166, 'glut', 'v'],
+  ['burg-arabesque', 'Arabesque', 'Burgmüller', 2, 36, 'kristall', 'e'], ['burg-candeur', 'Offenheit', 'Burgmüller', 1, 46, 'klassik', 'e'],
+  ['burg-innocence', 'Unschuld', 'Burgmüller', 1, 33, 'teich', 'e'], ['burg-ballade', 'Ballade', 'Burgmüller', 2, 86, 'mondnacht', 'e'],
+  ['holzsoldaten', 'Marsch der Holzsoldaten', 'Tschaikowski', 2, 44, 'glut', 'e'], ['brahms-walzer', 'Walzer As-Dur', 'Brahms', 3, 79, 'klassik', 'k'],
+  ['fantasie-d', 'Fantasie d-Moll', 'Mozart', 3, 287, 'mondnacht', 'k'], ['kv331-thema', 'Thema der A-Dur-Sonate', 'Mozart', 2, 119, 'klassik', 'k'],
+  ['invention-13', 'Invention a-Moll', 'Bach', 3, 84, 'kristall', 'k'], ['invention-8', 'Invention F-Dur', 'Bach', 3, 77, 'teich', 'k'],
+  ['moment-musical', 'Moment musical f-Moll', 'Schubert', 3, 121, 'glut', 'k'], ['prelude-c', 'Prélude c-Moll', 'Chopin', 3, 78, 'mondnacht', 'k'],
+  ['solace', 'Solace', 'Joplin', 3, 311, 'teich', 'k'], ['brindisi', 'Trinklied aus La Traviata', 'Verdi', 3, 292, 'klassik', 'k']
+].forEach(function (r) { L.push({ id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6], basis: 3, noten: true }); });
+/* was zu sehen ist (ohne die ersetzten Ausschnitte) */
+var Z = L.filter(function (x) { return x.g; });
+/* Notensätze mit Namensnennung (Lizenztext verlangt Urheber, Lizenz und den Hinweis auf die Bearbeitung) */
+var SATZ = [['gnossienne-1', 'Knute Snortum', 'by-sa/4.0', 2035], ['nocturne-9-2', 'Renato Biolcati Rinaldi', 'by-sa/3.0', 1590], ['mondschein-1', 'Stewart Holmes', 'by-sa/2.5', 276], ['rach-cis', 'Petro Kostandy', 'by-sa/4.0', 2033], ['consolation-3', 'Ryan Prince', 'by/3.0', 1647]];
 var STUFE = ['', 'Leicht', 'Mittel', 'Schwer'];
-var GRP = { w: ['Weihnachten', 'Für die nächsten Tage'], a: ['Zum Anfangen', 'Melodien, die du schon kennst'], k: ['Klassiker', 'Gekürzt, mit eigenem Schluss'] };
+var GRP = { w: ['Weihnachten', 'Für die nächsten Tage'], t: ['Gerade beliebt', 'Klassik, die man aus Videos kennt'], a: ['Zum Anfangen', 'Melodien, die du schon kennst'], r: ['Ruhig und verträumt', 'Zum Runterkommen'], v: ['Zum Angeben', 'Schnell und groß'], e: ['Kurz und machbar', 'Geschrieben für Lernende'], k: ['Klassiker', 'Mehr zum Entdecken'] };
 function hol(id) { return L.filter(function (x) { return x.id === id; })[0]; }
 function bild(x) { return 'beispiel/s-' + x.id + '.webp'; }
-function datei(x) { return x.id === 'fuer-elise' ? A.bsp : VOR + x.id + '.m4a'; }
+function datei(x) { return x.id === 'fuer-elise' ? A.bsp : VOR + x.id + (x.noten ? '.wav' : '.m4a'); }
 /* aus einem Lied-Schlüssel der Bibliothek (Dateiname:Größe) das Stück der Sammlung */
-function ausId(sid) { var m = /^Sammlung - ([a-z-]+)\.m4a/.exec(sid || ''); return m ? hol(m[1]) : null; }
+function ausId(sid) { var m = /^Sammlung - ([a-z0-9-]+)\.(?:m4a|wav)/.exec(sid || ''); return m ? hol(m[1]) : null; }
 function eigen(x) { var f = datei(x) + ':'; return A.lib().filter(function (q) { return q.id.indexOf(f) === 0; })[0]; }
 function advent() { var d = new Date(), m = d.getMonth(), t = d.getDate(); return m === 11 || (m === 10 && t >= 20) || (m === 0 && t <= 6); }
+/* Noten eines Stücks, einmal geholt und danach offline da (sw.js) */
+var NOTEN = {};
+function noten(id) {
+  if (!NOTEN[id]) { NOTEN[id] = fetch('beispiel/s-' + id + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); NOTEN[id].catch(function () { delete NOTEN[id]; }); }
+  return NOTEN[id];
+}
+/* der schwere Satz der einfachen Lieder, im Format von S.notes */
+function schwer(id) { return noten(id).then(function (d) { return d.s3.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[4], h: r[3] ? 'R' : 'L', hx: true }; }); }); }
+/* stille Tonspur als Uhr für Stücke ohne Aufnahme: 8 kHz, 8 Bit, mono */
+function stille(x, dauer) {
+  var n = Math.ceil(dauer * 8000), b = new ArrayBuffer(44 + n), d = new DataView(b), t = function (o, s) { for (var i = 0; i < 4; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  t(0, 'RIFF'); d.setUint32(4, 36 + n, true); t(8, 'WAVE'); t(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); t(36, 'data'); d.setUint32(40, n, true);
+  new Uint8Array(b, 44).fill(128); return new File([b], datei(x), { type: 'audio/wav' });
+}
 function min(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
-function punkte(n) { return '<span class="sm-st" role="img" aria-label="' + STUFE[n] + '"><i></i><i' + (n < 2 ? ' class="z"' : '') + '></i><i' + (n < 3 ? ' class="z"' : '') + '></i></span>'; }
 
 /* Der letzte Tipp gewinnt: ein hängendes Laden sperrt weder andere noch schon gespeicherte Stücke und gibt nach 20 Sekunden auf */
 var laedt = null;
-function oeffnen(id) {
+function oeffnen(id, st) {
   var x = hol(id); if (!x || laedt && laedt.id === id) return;
   if (laedt) laedt.weg();
-  var da = eigen(x); if (da && da.saved) { A.go(da.id); return; }
+  var da = eigen(x);
+  if (da && A.offen(da.id)) { A.go(da.id); if (st) A.stufeSetzen(st); return; }
+  if (da && st) A.stufeMerken(da.id, st);
+  if (da && da.saved && !x.noten) { A.go(da.id); return; }
   if (x.id === 'fuer-elise') { A.elise(); return; }
   var los = A.stand(), k = document.querySelectorAll('.sm-k[data-s="' + id + '"],.sm-h[data-s="' + id + '"]');
   var an = function (w) { Array.prototype.forEach.call(k, function (e) { e.classList.toggle('ld', w); }); }; an(true);
   var ab = window.AbortController ? new AbortController() : null, ich = laedt = { id: id, weg: function () { clearTimeout(uhr); an(false); if (laedt === ich) laedt = null; if (ab) ab.abort(); } };
   var uhr = setTimeout(function () { if (laedt !== ich) return; ich.weg(); A.toast('Das Netz antwortet nicht. Versuch es gleich noch einmal.'); }, 20000);
-  fetch('beispiel/s-' + id + '.m4a', ab ? { signal: ab.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+  (x.noten ? noten(id).then(function (d) { return stille(x, d.dur); }) : fetch('beispiel/s-' + id + '.m4a', ab ? { signal: ab.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) { return new File([b], datei(x), { type: 'audio/mp4' }); })).then(function (f) {
     if (laedt !== ich || A.stand() !== los) return;   /* inzwischen etwas anderes angetippt, geöffnet oder den Bereich gewechselt */
-    var f = new File([b], datei(x), { type: 'audio/mp4' }), sid = f.name + ':' + f.size;
+    var sid = f.name + ':' + f.size; if (st) A.stufeMerken(sid, st);
     try { if (!localStorage.getItem('kt:themeauto:' + sid)) localStorage.setItem('kt:themeauto:' + sid, x.th); } catch (e) {}
     A.open(f, x.von + ': ' + x.t);
   }).catch(function () { if (laedt === ich) A.toast('Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); }).then(function () { if (laedt === ich) { clearTimeout(uhr); laedt = null; an(false); } });
 }
 
+/* Antippen fragt zuerst, wie schwer es sein soll. Töne und Tempo je Stufe kommen dazu, sobald die Noten da sind */
+function waehlen(id) {
+  var x = hol(id); if (!x) return; var e = eigen(x), jetzt = e ? A.stufeLesen(e.id) || (e.got || e.pos ? x.basis : 0) : 0;
+  var o = { name: x.t, klein: x.von + ' · ' + min(x.s) + ' Minuten', bild: bild(x), jetzt: jetzt, basis: x.basis, los: function (st) { oeffnen(id, st); } }, el = A.stufen(o);
+  KTKlang.holen(); if (x.noten) noten(id).then(function (d) {
+    if (!el.isConnected) return; var N = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[4], h: r[3] ? 'R' : 'L' }; });
+    el.zeilen([null, KTStufen.stufe(N, 1, true), KTStufen.stufe(N, 2, true), { n: N, um: 0, tempo: 1 }]);
+  }).catch(function () {});
+}
 function karte(x) {
-  var e = eigen(x), p = e && e.tot ? Math.round((e.got || 0) / e.tot * 100) : 0;
-  return '<button class="sm-k" type="button" data-s="' + x.id + '" aria-label="' + x.t + ', ' + x.von + ', ' + STUFE[x.st] + ', ' + min(x.s) + ' Minuten"><span class="sm-b" style="background-image:url(' + bild(x) + ')"><span class="sm-m">' + punkte(x.st) + STUFE[x.st] + '</span>' +
+  var e = eigen(x), p = e && e.tot ? Math.round((e.got || 0) / e.tot * 100) : 0, g = e ? A.stufeLesen(e.id) : 0;
+  return '<button class="sm-k" type="button" data-s="' + x.id + '" aria-label="' + x.t + ', ' + x.von + ', ' + min(x.s) + ' Minuten"><span class="sm-b" style="background-image:url(' + bild(x) + ')">' + (g ? '<span class="sm-m">' + A.punkte(g) + STUFE[g] + '</span>' : '') +
     (p ? '<span class="sm-p"><i style="width:' + p + '%"></i></span>' : '') + '</span><b>' + x.t + '</b><small>' + x.von + ' · ' + min(x.s) + '</small></button>';
 }
-function binde(box) { Array.prototype.forEach.call(box.querySelectorAll('[data-s]'), function (el) { el.onclick = function () { oeffnen(this.dataset.s); }; }); }
-function tagesstueck() { if (advent()) return hol('stille-nacht'); var d = new Date(), n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), q = L.filter(function (x) { return x.g !== 'w'; }); return q[n % q.length]; }
+function binde(box) { Array.prototype.forEach.call(box.querySelectorAll('[data-s]'), function (el) { el.onclick = function () { waehlen(this.dataset.s); }; }); }
+function tagesstueck() { if (advent()) return hol('stille-nacht'); var d = new Date(), n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), q = Z.filter(function (x) { return x.g !== 'w'; }); return q[n * 7 % q.length]; }
 
 /* ---------- Lieder: Umschalter „Meine Stücke / Sammlung“ ---------- */
 var TAB = null;
@@ -74,13 +128,13 @@ function lieder() {
   if (TAB !== 's') return;
   var q = (document.getElementById('lq').value || '').trim().toLowerCase(), h = '';
   if (q) {
-    var T = L.filter(function (x) { return (x.t + ' ' + x.von + ' ' + STUFE[x.st]).toLowerCase().indexOf(q) >= 0; });
+    var T = Z.filter(function (x) { return (x.t + ' ' + x.von + ' ' + GRP[x.g][0]).toLowerCase().indexOf(q) >= 0; });
     h = T.length ? '<div class="sm-g">' + T.map(karte).join('') + '</div>' : '<div class="lempty"><b>Nichts gefunden</b>In der Sammlung gibt es dazu kein Stück. Schau unter Meine Stücke oder importiere ein Video.</div>';
   } else {
-    var x = tagesstueck(), g = advent() ? ['w', 'a', 'k'] : ['a', 'k', 'w'];
-    h = '<button class="sm-h" type="button" data-s="' + x.id + '" style="background-image:url(' + bild(x) + ')" aria-label="' + x.t + ' spielen"><span class="sm-hp">' + (advent() ? 'Zum Fest' : 'Stück des Tages') + '</span><span class="sm-ht"><b>' + x.t + '</b><small>' + x.von + ' · ' + STUFE[x.st] + ' · ' + min(x.s) + '</small></span><i class="sm-pl">' + A.ico.play + '</i></button>' +
-      g.map(function (k) { return '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-g">' + L.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
-      '<p class="sm-fuss">Alle Melodien sind frei von Rechten, die Fassungen gehören zur App. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
+    var x = tagesstueck(), g = advent() ? ['w', 't', 'a', 'r', 'v', 'e', 'k'] : ['t', 'a', 'r', 'v', 'e', 'k', 'w'];
+    h = '<button class="sm-h" type="button" data-s="' + x.id + '" style="background-image:url(' + bild(x) + ')" aria-label="' + x.t + ' spielen"><span class="sm-hp">' + (advent() ? 'Zum Fest' : 'Stück des Tages') + '</span><span class="sm-ht"><b>' + x.t + '</b><small>' + x.von + ' · ' + min(x.s) + ' · in drei Stufen</small></span><i class="sm-pl">' + A.ico.play + '</i></button>' +
+      g.map(function (k) { return '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-r">' + Z.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
+      '<p class="sm-fuss">Alle Stücke sind frei von Rechten, die Komponisten sind über 70 Jahre tot. Air und das Trinklied sind Fassungen für Klavier. Die langen Stücke stammen aus freien Notensätzen des <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia-Projekts</a>, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: ' + SATZ.map(function (z) { var y = hol(z[0]); return y.von + ', ' + y.t + ': Satz ' + z[1] + ', <a href="https://creativecommons.org/licenses/' + z[2] + '/deed.de" target="_blank" rel="noopener">CC ' + z[2].toUpperCase().replace('/', ' ') + '</a>'; }).join('; ') + '. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
   }
   bx.innerHTML = h; binde(bx);
 }
@@ -89,9 +143,9 @@ function startseite() {
   var r = document.getElementById('smreihe');
   if (!A.an()) { if (r) r.remove(); return; }
   if (!r) { r = document.createElement('div'); r.id = 'smreihe'; document.getElementById('recent').insertAdjacentElement('afterend', r); }
-  var q = L.filter(function (x) { return !eigen(x); }); if (!q.length) { r.innerHTML = ''; return; }
-  q.sort(function (a, b) { var w = function (x) { return (x.g === 'w' ? (advent() ? 0 : 9) : 4) + x.st; }; return w(a) - w(b); });
-  r.innerHTML = '<div class="sm-kopf"><h3>' + (advent() ? 'Für die Weihnachtszeit' : 'Neu für dich') + '</h3><button type="button" class="sm-alle">Alle ' + L.length + '</button></div><div class="sm-r">' + q.slice(0, 7).map(karte).join('') + '</div>';
+  var q = Z.filter(function (x) { return !eigen(x); }); if (!q.length) { r.innerHTML = ''; return; }
+  q.sort(function (a, b) { var w = function (x) { return (x.g === 'w' ? (advent() ? 0 : 99) : { t: 0, a: 10, r: 20, e: 30, v: 40, k: 50 }[x.g] + 9); }; return w(a) - w(b); });
+  r.innerHTML = '<div class="sm-kopf"><h3>' + (advent() ? 'Für die Weihnachtszeit' : 'Neu für dich') + '</h3><button type="button" class="sm-alle">Alle ' + Z.length + '</button></div><div class="sm-r">' + q.slice(0, 9).map(karte).join('') + '</div>';
   binde(r); r.querySelector('.sm-alle').onclick = function () { TAB = 's'; A.view('lib'); };
 }
 
@@ -178,7 +232,7 @@ var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 1
 '.sm-g{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.sm-r{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -16px;padding:2px 16px 10px}.sm-r::-webkit-scrollbar{display:none}.sm-r .sm-k{flex:0 0 148px;scroll-snap-align:start;scroll-margin-left:16px}' +
 '.sm-k{display:block;padding:0;border:0;background:none;text-align:left;color:#F2EEF6;font-family:var(--ui);min-width:0;transition:transform .16s}.sm-k:active,.sm-h:active{transform:scale(.97)}' +
 '.sm-b{display:block;position:relative;aspect-ratio:4/3;border-radius:16px;background:#141126 center/cover no-repeat;overflow:hidden;box-shadow:0 8px 22px rgba(0,0,0,.45)}.sm-b::after,.sm-h::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),inset 0 1px 0 rgba(255,255,255,.18);pointer-events:none}' +
-'.sm-m{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:6px;padding:5px 9px 5px 8px;border-radius:99px;background:rgba(10,7,24,.72);font-size:12px;font-weight:600;line-height:1;color:#F2EEF6}.sm-st{display:inline-flex;gap:3px}.sm-st i{width:5px;height:5px;border-radius:50%;background:#FFC25A}.sm-st i.z{background:rgba(255,255,255,.26)}' +
+'.sm-m{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:6px;padding:5px 9px 5px 8px;border-radius:99px;background:rgba(10,7,24,.72);font-size:12px;font-weight:600;line-height:1;color:#F2EEF6}' +
 '.sm-p{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(10,7,24,.6)}.sm-p i{display:block;height:100%;background:linear-gradient(90deg,#8E2FEF,#F0B8F8)}' +
 '.sm-k>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:9px 2px 2px;font-size:15px;font-weight:600;line-height:1.25}.sm-k>small{display:block;margin:0 2px;font-size:13px;color:#A6A3BF}' +
 '.sm-h{display:block;position:relative;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:22px;background:#141126 center 42%/cover no-repeat;overflow:hidden;text-align:left;color:#fff;font-family:var(--ui);box-shadow:0 14px 34px rgba(0,0,0,.5);transition:transform .16s}.sm-h::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,5,20,0) 42%,rgba(8,5,20,.86))}' +
@@ -204,7 +258,7 @@ var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 1
 '@media (min-width:640px){.sm-g{grid-template-columns:repeat(4,minmax(0,1fr))}.sm-h{aspect-ratio:21/9}.er-g{grid-template-columns:repeat(5,minmax(0,1fr))}.er-km,.er-kg{max-width:420px}}@media (max-width:350px){.er-e .er-o{width:58px}.sm-ht b{font-size:21px}}';
 
 window.KTSammlung = {
-  liste: L, ausId: ausId, bild: bild, stufen: L.reduce(function (o, x) { o[x.id] = x.st; return o; }, {}),
+  liste: L, noten: noten, schwer: schwer, waehlen: waehlen, ausId: ausId, bild: bild, stufen: L.reduce(function (o, x) { o[x.id] = x.st; return o; }, {}),
   start: function (a) { A = a; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); },
   lieder: function () { if (A) lieder(); }, startseite: function () { if (A) startseite(); }, fortschritt: function () { if (A) fortschritt(); }, pruefen: function () { if (A) pruefen(); }, oeffnen: oeffnen, tab: function (t) { TAB = t; }
 };

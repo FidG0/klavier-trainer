@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
-var PRO = ['kt:song:v7:', 'kt:prog:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'], KENN = 'klavier-trainer-sicherung', MAX = 12e6;
+var PRO = ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'], KENN = 'klavier-trainer-sicherung', MAX = 12e6;
 function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function obj(t) { try { var o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
 function z(x) { return typeof x === 'number' && isFinite(x); }
@@ -32,8 +32,10 @@ function wertOk(p, w) {
   if (typeof w !== 'string' || w.length > 4e6) return false;
   if (p === 'kt:thumb:') return w.length < 2e5 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/.test(w);
   if (p === 'kt:theme:' || p === 'kt:themeauto:') return /^[a-z]{2,20}$/.test(w);
+  if (p === 'kt:stufe:') return /^[123]$/.test(w);
   var o = obj(w); if (!o) return false;
-  if (p === 'kt:prog:') return !!o.st && typeof o.st === 'object' && z(o.n) && Object.keys(o.st).every(function (k) { return /^(all|\d{1,3})[LRB]$/.test(k) && z(o.st[k]) && o.st[k] >= 0 && o.st[k] <= 3; });
+  if (o.sm === 1 && p === 'kt:song:v7:') return true;
+  if (p.indexOf('kt:prog:') === 0) return !!o.st && typeof o.st === 'object' && z(o.n) && Object.keys(o.st).every(function (k) { return /^(all|\d{1,3})[LRB]$/.test(k) && z(o.st[k]) && o.st[k] >= 0 && o.st[k] <= 3; });
   return Array.isArray(o.n) && o.n.length > 0 && o.n.every(function (q) { return Array.isArray(q) && z(q[0]) && z(q[1]) && q[0] >= 0 && q[1] > q[0] && q[1] <= 1e5 && z(q[2]) && q[2] % 1 === 0 && q[2] >= 0 && q[2] <= 127 && (q[3] == null || z(q[3])) && (q[4] == null || q[4] === 'L' || q[4] === 'R') && (q[5] == null || typeof q[5] === 'number'); });
 }
 /* Sterne zusammenführen: je Teil und Hand der bessere Wert. Ist das Stück anders eingeteilt (andere Teilzahl), bleibt der Stand auf diesem Handy. null = nichts zu tun */
@@ -47,15 +49,16 @@ function einspielen(d) {
   if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung vom Klavier Trainer.');
   var L = lib(), da = Object.create(null), neu = 0, besser = 0, aus = 0, voll = false; L.forEach(function (x) { da[x.id] = x; });
   var put = function (k, w) { try { localStorage.setItem(k, w); return true; } catch (e) { voll = true; return false; } };
-  d.lieder.slice(0, 100).map(lied).filter(Boolean).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
+  d.lieder.slice(0, 150).map(lied).filter(Boolean).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
     var sk = 'kt:song:v7:' + x.id, pk = 'kt:prog:' + x.id, alt = da[x.id];
     if (!alt) {
-      if (L.length >= 60 || !wertOk('kt:song:v7:', d.daten[sk]) || !put(sk, d.daten[sk])) { aus++; return; }
+      if (L.length >= 150 || !wertOk('kt:song:v7:', d.daten[sk]) || ((obj(d.daten[sk]) || {}).sm === 1 && !/^Sammlung - [a-z0-9-]+\.wav:/.test(x.id)) || !put(sk, d.daten[sk])) { aus++; return; }
       L.push(x); da[x.id] = x; neu++;
     }
     var m = wertOk('kt:prog:', d.daten[pk]) ? sterne(get(pk), d.daten[pk]) : null;
     if (m && put(pk, JSON.stringify(m)) && alt) { alt.got = Object.keys(m.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : m.st[k]); }, 0); besser++; }
-    ['kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
+    ['kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:'].forEach(function (p) { var w = d.daten[p + x.id]; w = wertOk(p, w) && sterne(get(p + x.id), w); if (w && put(p + x.id, JSON.stringify(w)) && alt) { var g = Object.keys(w.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : +w.st[k] || 0); }, 0); if (g > (alt.got || 0)) { alt.got = g; if (w.n > 0) alt.tot = w.n * 9; } } });
+    ['kt:stufe:', 'kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
   });
   L.sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); put('kt:lib', JSON.stringify(L));
   var T = obj(get('kt:days')) || {}; Object.keys(d.tage || {}).forEach(function (k) { if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)) T[k] = Math.max(+T[k] || 0, num(d.tage[k], 0, 86400, 0)); }); put('kt:days', JSON.stringify(T));
@@ -80,7 +83,7 @@ function holen(f) {
     var r; try { r = einspielen(obj(String(fr.result))); } catch (e) { sagen(/Sicherung/.test(e.message) ? e.message : 'Die Sicherung ist beschädigt und wurde nicht ganz übernommen.'); return; }
     window.KTCore.libNeu();
     var t = [r.neu ? r.neu + (r.neu === 1 ? ' Lied' : ' Lieder') + ' zurückgeholt' : '', r.besser ? r.besser + '-mal bessere Sterne übernommen' : ''].filter(Boolean).join(', ') || (r.aus ? 'Nichts Neues übernommen' : 'Alles war schon da');
-    sagen(t + '.' + (r.neu ? ' Wähle das Video beim Öffnen einmal neu aus, die Noten sind schon da.' : '') + (r.aus ? ' ' + r.aus + (r.aus === 1 ? ' Lied fehlt' : ' Lieder fehlen') + ', weil höchstens 60 Platz haben oder die Noten dazu nicht in der Datei sind.' : '') + (r.voll ? ' Der Speicher ist voll, ein Teil fehlt.' : ''));
+    sagen(t + '.' + (r.neu ? ' Wähle das Video beim Öffnen einmal neu aus, die Noten sind schon da.' : '') + (r.aus ? ' ' + r.aus + (r.aus === 1 ? ' Lied fehlt' : ' Lieder fehlen') + ', weil höchstens 150 Platz haben oder die Noten dazu nicht in der Datei sind.' : '') + (r.voll ? ' Der Speicher ist voll, ein Teil fehlt.' : ''));
   };
   fr.readAsText(f);
 }

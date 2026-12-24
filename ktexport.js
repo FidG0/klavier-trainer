@@ -109,7 +109,7 @@ function ensureAudio(prog) {
 
 function start() {
   clearTimeout(X.pvT);
-  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; });
+  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; }), enden = S.ped && window.KTKlang ? KTKlang.enden(notes, 1) : null;
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
   /* 14.12.: Zurück oder Abbrechen schon beim Laden des Klavierklangs: es ist noch nichts aufgenommen, also einfach sauber beenden */
@@ -120,9 +120,9 @@ function start() {
     var g = ec.getContext('2d'), tS = Math.max(0, notes[0].s - 3), tE = notes[notes.length - 1].e + 3, sp = v.playbackRate || 1;
     /* 22.12.: eine eingeschaltete Schleife ließ die Aufnahme nie enden, Üben und Schritt-Modus halten das Video an: alles ruht während der Aufnahme */
     if (K.pracStop) K.pracStop();
-    var oldFocus = S.focus, oldMuted = v.muted, oldLoop = S.loopOn, oldStep = S.stepOn; S.loopOn = false; S.stepOn = false; S.stopAt = null;
-    restore = function () { doneFlag = true; clearInterval(tick); S.loopOn = oldLoop; S.stepOn = oldStep; K.setFocus(oldFocus); v.muted = oldMuted; v.removeEventListener('playing', go); window.removeEventListener('resize', turn); document.removeEventListener('visibilitychange', hide); v.removeEventListener('pause', hold); v.removeEventListener('playing', cont); X.actx.resume(); };
-    K.setFocus('B'); v.muted = true; v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
+    var oldFocus = S.focus, oldMuted = K.ton(), oldLoop = S.loopOn, oldStep = S.stepOn; S.loopOn = false; S.stepOn = false; S.stopAt = null;
+    restore = function () { doneFlag = true; clearInterval(tick); S.loopOn = oldLoop; S.stepOn = oldStep; K.setFocus(oldFocus); K.ton(oldMuted); v.removeEventListener('playing', go); window.removeEventListener('resize', turn); document.removeEventListener('visibilitychange', hide); v.removeEventListener('pause', hold); v.removeEventListener('playing', cont); X.actx.resume(); };
+    K.setFocus('B'); K.ton(true); v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
     var mob = isMobile(), dur = tE - tS, strong = (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 8) >= 6, fps = (!mob || strong) ? 60 : 30, stream = ec.captureStream(fps);
     /* 13.12.: Die Aufnahme zeigt dieselbe 3D-Bühne wie die App (Thema, Neigung, Noten mit Oktavzahl, Hände). Bühne und Hand-Ebene rechnen nur während der Aufnahme
        in Videoauflösung (Bühnenbreite im Video durch Bühnenbreite am Bildschirm), sonst würde ein Handybild von 768 Pixeln auf 1080 hochgezogen und unscharf.
@@ -155,7 +155,7 @@ function start() {
       while (ni < notes.length) {
         var n = notes[ni], at = base + (n.s - tS) / sp;
         if (at > now + 1.6) break;
-        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, s: X.piano.note(n.p, Math.max(at, now + 0.01), base + (n.e - tS) / sp, n.a > 0 && n.a <= 1 ? n.a : 0.8) });
+        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, s: X.piano.note(n.p, Math.max(at, now + 0.01), base + ((enden ? enden[ni] : n.e) - tS) / sp, n.a > 0 && n.a <= 1 ? n.a : 0.8) });
         ni++;
       }
       $('xtime').textContent = 'Aufnahme ' + fmtT((K2.T() - tS) / sp) + ' / ' + fmtT((tE - tS) / sp);

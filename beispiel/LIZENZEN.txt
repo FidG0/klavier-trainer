@@ -1,0 +1,11 @@
+Notensätze der Sammlung (beispiel/s-*.json)
+Quelle: Mutopia-Projekt, https://www.mutopiaproject.org, Nummer je Stück im Feld "q". Umgerechnet mit tests/beispiel-lieder/stuecke_mutopia.py:
+Tempo, Lautstärke, Griffweite und Handverteilung bearbeitet, die Stufen Leicht und Mittel rechnet ktstufen.js.
+Die Kompositionen sind gemeinfrei. Die Notensätze sind bei Mutopia gemeinfrei (Public Domain), außer diesen fünf.
+Ihre bearbeiteten Dateien stehen unter derselben Lizenz wie die Vorlage:
+  s-gnossienne-1.json    Knute Snortum              CC BY-SA 4.0
+  s-nocturne-9-2.json    Renato Biolcati Rinaldi    CC BY-SA 3.0
+  s-mondschein-1.json    Stewart Holmes             CC BY-SA 2.5
+  s-rach-cis.json        Petro Kostandy             CC BY-SA 4.0
+  s-consolation-3.json   Ryan Prince                CC BY 3.0
+Schwere Sätze der einfachen Lieder und alle Titelbilder: für die App selbst gemacht.
