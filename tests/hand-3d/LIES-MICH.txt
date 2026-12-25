@@ -2,6 +2,9 @@ Räumliche Hand (25.12.2026), Standard seit 25.12. (Marvins Wahl). Rückfall auf
 bau.py       baut kthand3d.js: Bewegung aus kthandweich.js (mit den Abweichungen in bau.py), Gelenke aus modell.js, Zeichnen aus zeichnen.js. kthand3d.js nie von Hand ändern.
              Nach jeder Änderung an der Bewegung in kthandweich.js laufen lassen.
 modell.py    hat ref/hand-3d.bin aus der MakeHuman-Hand (CC0) gebaut (aus App-PR 79).
-Messen:      node tests/hand-weich/kontakt.js --hand kthand3d.js --bis 40     (sofort 97,8, Anschlag 99,0; gemalte Hand 98,5)
+Messen:      node tests/hand-weich/kontakt.js --hand kthand3d.js --bis 40     (sofort 99,3, Anschlag 99,5; vor 26.12. 97,8; gemalte Hand 98,5)
 Bild:        node tests/werkbank/bild.js --stueck brindisi --themen glut --zeit 6.5
 Prüfen:      als Film neben dem Vorbild, und zwar ohne zu sagen, welche Hand unsere ist. Engpass zwischen Ruhe und Pünktlichkeit ist HP.weich.
+Daumen:      node tests/hand-3d/daumen.js     wie oft er hinter der Hand verschwindet (Revolution rund 11 %, vorher 13)
+Schnelle Läufe (26.12.): Die Glättung verwischt sie. rest() stellt je Ton einmal fest nach, was dem Finger beim Anschlag fehlt, und runden/cap lassen die Hand früher losfahren.
+             Nur Finger nachzustellen (Winkel über YMIN/YMAX hinaus) traf besser, sah im Blindvergleich aber verrenkt aus.
