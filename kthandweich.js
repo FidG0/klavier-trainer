@@ -356,7 +356,7 @@
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
     var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; var bw = mw * L.length, y0 = 0;
     /* 25.12.: die Fläche wächst auf Vorrat und schrumpft erst, wenn viel frei ist. Vorher legte der Grafikchip sie bei jeder Kamerafahrt alle ein bis zwei Sekunden neu an */
-    if (cv.width < bw || cv.height < mh || cv.width * cv.height > bw * mh * 2.2) { cv.width = Math.ceil(bw * 1.12 / 64) * 64; cv.height = Math.ceil(mh * 1.12 / 64) * 64; } y0 = cv.height - mh;
+    if (cv.width < bw || cv.height < mh || cv.width * cv.height > bw * mh * 3.5) { cv.width = Math.ceil(bw * 1.12 / 64) * 64; cv.height = Math.ceil(mh * 1.12 / 64) * 64; } y0 = cv.height - mh;
     g.clearColor(0, 0, 0, 0); g.viewport(0, y0, bw, mh); g.disable(g.SCISSOR_TEST); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pr); g.bindBuffer(g.ARRAY_BUFFER, vb);
     var ap = g.getAttribLocation(pr, 'p'), az = g.getAttribLocation(pr, 'z'), aw = g.getAttribLocation(pr, 'r'); g.enableVertexAttribArray(aw); g.enableVertexAttribArray(ap); g.enableVertexAttribArray(az);
     L.forEach(function (h, i) {

@@ -1,0 +1,7 @@
+Hänger beim Spielen (25.12.2026). Server vorher starten: python3 -m http.server 8765 im App-Ordner. Zeiten gelten nur alt gegen neu, nicht fürs Handy.
+spielen.js   spielt ein Stück wirklich ab und nennt die längsten Bilder mit Ursache: node spielen.js 8765 maple-leaf 5 10 2 (Port, Stück, ab Sekunde, Dauer, Drossel)
+flaechen.js  was der Grafikchip mitten im Lied neu anlegt oder zurückliest: node flaechen.js 8765 glut 0 maple-leaf
+pausen.js    unruhiger Bildtakt, auch beim Üben mit Pausen, im Trockenlauf: node pausen.js app.js
+tonuhr.js    Bild-Uhr gegen eine gestörte Tonuhr: node tonuhr.js app.js
+bahn.js      Weg der Hände aus dem Rechenstrang: wann er da ist, wie weit er vom schnellen Weg abweicht: node bahn.js 8765 fantaisie
+Rückfall in der App: ?strang=0 (Weg der Hände wieder auf der Seite), ?uhr=0, ?takt=0

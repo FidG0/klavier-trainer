@@ -3074,7 +3074,7 @@ function weichPlan(h, hk, hr) {
   if (!neu) { if (h.wG || h.wJ) weichMehr(h); return h.wP; }
   h.wK = PL.nk; h.wN = S.notes; h.wG = h.wJ = null; var A = [], sm = 0, sn = 0;
   S.notes.forEach(function (n) { if (!n.hf || n.h !== 'L' && n.h !== 'R') return; var u = keyU(n.p); sm += u; sn++; if (n.h === hk) A.push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
-  var q = [A, hk === 'R' ? 1 : -1, sn ? sm / sn : 0, hr]; if (A.length <= 90) return h.wP = KTHandWeich.plan.apply(null, q);
+  var q = [A, hk === 'R' ? 1 : -1, sn ? sm / sn : 0, hr]; if (A.length <= 24 || A.length <= 90 && (WHS.aus || !window.Worker)) return h.wP = KTHandWeich.plan.apply(null, q);
   h.wQ = q; if (!weichStrang(h, q)) h.wG = KTHandWeich.planG.apply(null, q); return weichNah(h);
 }
 /* langes Stück: sofort nur die Umgebung der Stelle (oder die nächstliegenden Töne, wenn die Hand gerade lange pausiert), der Rest über die nächsten Bilder */
@@ -3102,8 +3102,10 @@ function weichStrangWeg(warum) {   /* Strang fällt aus: offene Aufträge rechne
   for (var id in WHS.h) { var h = WHS.h[id].h; if (h.wJ === +id) { h.wJ = null; h.wG = KTHandWeich.planG.apply(null, h.wQ); } } WHS.h = {}; dirty();
 }
 function weichNah(h) {
-  var q = h.wQ, A = q[0], t = T(), N = A.filter(function (n) { return n.e > t - 5 && n.s < t + 14; }); h.wA = t - 2; h.wE = t + 9;
-  if (N.length < 2) N = A.slice().sort(function (a, b) { return Math.abs(a.s - t) - Math.abs(b.s - t); }).slice(0, 40);
+  /* rechnet der Strang schon am ganzen Weg, reichen bis dahin die nächsten Töne: sonst stand das Bild beim Spulen 50 bis 270 ms */
+  var q = h.wQ, A = q[0], t = T(), kurz = !!h.wJ, N = A.filter(function (n) { return n.e > t - (kurz ? 0.8 : 5) && n.s < t + (kurz ? 3 : 14); }); h.wA = t - (kurz ? 0.5 : 2); h.wE = t + (kurz ? 2 : 9);
+  if (kurz && N.length > 24) { N = N.sort(function (a, b) { return a.s - b.s; }).slice(0, 24); h.wE = Math.max(t + 0.3, N[23].s - 0.3); }
+  if (N.length < 2) N = A.slice().sort(function (a, b) { return Math.abs(a.s - t) - Math.abs(b.s - t); }).slice(0, kurz ? 12 : 40);
   return h.wP = KTHandWeich.plan(N, q[1], q[2], q[3]);
 }
 function weichMehr(h) {
@@ -3844,18 +3846,18 @@ function uiIv(ts) {
 /* 22.12. (Marvin: „extrem flüssig und smooth“): Uhr für das Bild. Die Zeit des Videos kommt in ungleichen Stufen (sie hängt am Ton und wird irgendwo im Bild abgelesen),
    im Test lag jeder Schritt im Mittel 7,6 ms neben dem Bildtakt, bei 120 Bildern fast ein ganzes Bild. Noten, Kamera und Hände zitterten so mit.
    Jetzt läuft die Anzeige im Takt des Bildschirms und wird nur sanft an die Videozeit gezogen. Spielen, Bewerten und Anhalten rechnen weiter mit der echten Zeit. ?uhr=0 schaltet ab. */
-var UHR = { t: null, ts: 0, neu: 0, raw: -1, run: false, off: /[?&]uhr=0\b/.test(location.search) };
+var UHR = { t: null, ts: 0, neu: 0, an: 0, raw: -1, run: false, off: /[?&]uhr=0\b/.test(location.search) };
 function uhrStep(ts) {
   var raw = v.currentTime, dt = (ts - UHR.ts) / 1000, sp = v.playbackRate || 1; UHR.ts = ts;
   if (v.paused || v.seeking || v.ended) { UHR.t = raw; UHR.raw = raw; UHR.run = false; return; }
-  if (!UHR.run) { UHR.t = raw; UHR.run = UHR.raw >= 0 && raw > UHR.raw && raw - UHR.raw < 0.2; UHR.raw = raw; return; }   /* nach Play steht das Video kurz, bis der Ton da ist */
+  if (!UHR.run) { UHR.t = raw; UHR.run = UHR.raw >= 0 && raw > UHR.raw && raw - UHR.raw < 0.2; UHR.raw = raw; UHR.an = ts; return; }   /* nach Play steht das Video kurz, bis der Ton da ist */
   if (raw !== UHR.raw) UHR.neu = ts; else if (ts - UHR.neu > 60) return;   /* Video stockt: Bild steht mit */
   UHR.raw = raw;
-  var soll = raw - clamp((performance.now() - ts) / 1000, 0, 0.05) * sp, neu = UHR.t + dt * sp, d = soll - neu;   /* soll: Videozeit zum Beginn dieses Bildes */
+  var soll = raw - clamp((performance.now() - ts) / 1000, 0, 0.05) * sp, neu = UHR.t + dt * sp, d = (soll - neu) / sp;   /* soll: Videozeit zum Beginn dieses Bildes, d: Abstand in echten Sekunden */
   if (!(dt > 0) || dt > 0.25 || Math.abs(d) > 0.15) { UHR.t = soll; return; }   /* Sprung, Schleife oder langer Hänger: sofort mitgehen */
   /* 25.12.: dem Ton nur mit wenig mehr oder weniger Tempo nachgehen. Vorher holte die Anzeige kleine Sprünge der Tonuhr in wenigen Bildern auf, die Noten ruckten dabei
-     bis zum Doppelten ihres Tempos oder blieben fast stehen. Unter 50 ms Abstand höchstens 6 % schneller oder langsamer, darüber bis 46 %. So läuft sie auch nie rückwärts */
-  UHR.t = neu + dt * sp * (clamp(d * 2, -0.06, 0.06) + 4 * (d - clamp(d, -0.05, 0.05)));
+     bis zum Doppelten ihres Tempos oder blieben fast stehen. Unter 50 ms Abstand höchstens 6 % schneller oder langsamer, darüber höchstens rund 46 %. So läuft sie auch nie rückwärts */
+  UHR.t = neu + dt * sp * (ts - UHR.an < 400 ? clamp(d * 8, -0.6, 0.6) : clamp(d * 2, -0.06, 0.06) + 4 * (d - clamp(d, -0.05, 0.05)));   /* gleich nach dem Losspielen zügiger, da setzt sich die Tonuhr erst */
 }
 /* 22.12.: gleichmäßiger Bildtakt. Schafft das Handy seine 120 Bilder nur manchmal, wechseln 8 und 17 ms ab, und das sieht unruhiger aus als feste 60.
    Fehlt beim Spielen zweimal hintereinander (je 180 Bilder) mehr als jedes fünfte Bild, wird jedes zweite gezeichnet. Nach 12 s darf es wieder 120 versuchen, klappt es nicht, wird die Pause doppelt so lang.
