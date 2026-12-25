@@ -5,7 +5,7 @@
     [[0.306, -0.061, 0.005], [0.413, 0.382, -0.169], [0.472, 0.738, -0.362], [0.558, 1.09, -0.613]],
     [[0.606, -0.176, -0.067], [0.714, 0.106, -0.218], [0.78, 0.307, -0.364], [0.872, 0.564, -0.546]]];
   /* Laenge je Glied (Comic: Finger etwas laenger und schlanker als im Modell) */
-  var K = { len: [1.06, 1.26, 1.24, 1.26, 1.30], slim: -0.010, tilt: 0.30, ol: 1.15, troll: 0.55 };
+  var K = { len: [1.04, 1.22, 1.20, 1.22, 1.26], slim: -0.010, tilt: 0.30, ol: 1.15, troll: 0.55 };
   var SEG = J0.map(function (q, f) { var r = []; for (var s = 0; s < 3; s++) { var d = [q[s + 1][0] - q[s][0], q[s + 1][1] - q[s][1], q[s + 1][2] - q[s][2]], h = Math.hypot(d[0], d[1]); r.push({ L: Math.hypot(h, d[2]) * K.len[f], yaw: Math.atan2(d[0], d[1]), pit: Math.atan2(-d[2], h) }); } return r; });
   function mul(a, b) { var r = new Array(9); for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return r; }
   function mv(a, v) { return [a[0] * v[0] + a[1] * v[1] + a[2] * v[2], a[3] * v[0] + a[4] * v[1] + a[5] * v[2], a[6] * v[0] + a[7] * v[1] + a[8] * v[2]]; }
@@ -16,10 +16,10 @@
   function MM(yaw, pit) { return mul(rz(-yaw), rx(-pit)); }
   SEG.forEach(function (F) { F.forEach(function (s) { s.inv = tr(MM(s.yaw, s.pit)); }); });
   /* Winkel je Glied gegen die Handebene (Tabellen statt Formeln, weil reach beim Planen hunderttausendfach läuft) */
-  var A0 = [[0.30, 0.28, 0.30], [0.02, 0.16, 0.26]], AC = [[0, 0.55, 1.0], [0.55, 1.35, 1.95]], AU = [[0.55, 0.30, 0.15], [1, 0.22, 0.08]];
+  var A0 = [[0.30, 0.28, 0.30], [0.03, 0.14, 0.12]], AC = [[0, 0.55, 1.0], [0.50, 1.55, 1.75]], AU = [[0.55, 0.30, 0.15], [1, 0.22, 0.08]];
 /*PITS*/
   function yawS(f, s, q) { return f === 0 ? q.yaw + [-0.18, 0.02, 0.22][s] * (1 - q.c * 0.3) : q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * 0.5; }
-  var YAW0 = [-0.68, -0.11, 0.0, 0.09, 0.22], YMIN = [-1.35, -0.62, -0.38, -0.12, 0.02], YMAX = [-0.12, 0.30, 0.34, 0.50, 0.85];
+  var YAW0 = [-0.46, -0.05, 0.0, 0.03, 0.14], YMIN = [-1.00, -0.62, -0.38, -0.12, 0.02], YMAX = [-0.20, 0.30, 0.34, 0.50, 0.64];
 /*KNOCHEN*/
   function bones(P, out) {
     out.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], 0); var tips = [];
