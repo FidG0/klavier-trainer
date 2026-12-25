@@ -1568,12 +1568,20 @@ function hlFit(G3, keyTop, kw) {
   /* nicht beim Üben einer Hand mit „Andere Hand schwach zeigen“: diese schwachen Noten zeichnet die 2D-Ebene bis ganz oben (Hinweis Thread Verkaufsreife 13.12.) */
   if (G3 && HL.auto && !(S.set.ghost && S.focus !== 'B')) want = Math.max(0, Math.floor((keyTop - Math.max(36, kw * 1.8)) / 16) * 16);
   /* Oberkante auf ganzem Punkt UND fast ganzem Gerätepixel (bis 8 Punkte höher suchen): sonst rundet das Layout auf 1/64 Punkt und die Handkanten werden beim Zusammensetzen minimal weich */
-  var dp = hlPr(), top = want, bd = 1;
-  if (want) for (var yy = want; yy >= Math.max(0, want - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; top = yy; } if (fr < 0.02) break; }
+  var dp = hlPr(), top = glatt(want);
+  function glatt(w) { var t = w, bd = 1; if (w) for (var yy = w; yy >= Math.max(0, w - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; t = yy; } if (fr < 0.02) break; } return t; }
   var cur = Math.round(HL.y);
   if (!HL.force && (top === cur || (top > cur && top - cur < 32 && cur > 0))) return false;
-  /* 25.12.: beim Spielen wächst die Fläche nur, auf Vorrat, und schrumpft erst in der Pause. Jede neue Größe legt am Handy sechs Flächen im Grafikspeicher neu an, das war mitten im Lied als Ruck zu sehen */
-  if (!HL.force && !S.demo && !v.paused && cur > 0) { if (top > cur) return false; if (top) top = Math.max(0, top - 48); }
+  /* 25.12.: beim Spielen wächst die Fläche nur, auf Vorrat, und schrumpft sonst erst in der Pause. Jede neue Größe legt am Handy sechs Flächen im Grafikspeicher neu an, das war mitten im Lied als Ruck zu sehen */
+  if (!HL.force && !S.demo && !v.paused && cur > 0) {
+    if (top > cur) {   /* viel frei und die Klaviatur steht seit einer halben Sekunde still (kurz nach dem Losspielen, nach dem Drehen): einmal verkleinern, sonst füllt das Handy das ganze Lied lang leere Fläche */
+      if (top - cur < 112) { HL.fr = 0; return false; }
+      if (!HL.fr || Math.abs(top - HL.fk) > 16) { HL.fr = nowS; HL.fk = top; return false; }
+      if (nowS - HL.fr < 0.5) return false;
+    }
+    if (top) top = glatt(Math.max(0, want - 48));
+  }
+  HL.fr = 0;
   HL.force = false;
   HL.y = top;
   cv.style.top = top ? top + 'px' : ''; cv.style.height = top ? 'calc(100% - ' + top.toFixed(4) + 'px)' : '';
@@ -3072,10 +3080,10 @@ function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === tr
 function weichPlan(h, hk, hr) {
   var PL = handPlans(), P = h.wP, neu = h.wK !== PL.nk || h.wN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12;
   if (!neu) { if (h.wG || h.wJ) weichMehr(h); return h.wP; }
-  h.wK = PL.nk; h.wN = S.notes; h.wG = h.wJ = null; var A = [], sm = 0, sn = 0;
+  var frisch = !P || h.wN !== S.notes; h.wK = PL.nk; h.wN = S.notes; h.wG = h.wJ = null; var A = [], sm = 0, sn = 0;
   S.notes.forEach(function (n) { if (!n.hf || n.h !== 'L' && n.h !== 'R') return; var u = keyU(n.p); sm += u; sn++; if (n.h === hk) A.push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
   var q = [A, hk === 'R' ? 1 : -1, sn ? sm / sn : 0, hr]; if (A.length <= 24 || A.length <= 90 && (WHS.aus || !window.Worker)) return h.wP = KTHandWeich.plan.apply(null, q);
-  h.wQ = q; if (!weichStrang(h, q)) h.wG = KTHandWeich.planG.apply(null, q); return weichNah(h);
+  h.wQ = q; if (!weichStrang(h, q)) h.wG = KTHandWeich.planG.apply(null, q); return weichNah(h, frisch);
 }
 /* langes Stück: sofort nur die Umgebung der Stelle (oder die nächstliegenden Töne, wenn die Hand gerade lange pausiert), der Rest über die nächsten Bilder */
 /* 25.12. (Marvin: „das hängt manchmal zurück, buggt“): der ganze Weg wird in einem eigenen Strang gerechnet (kthandplan.js), die Seite zeichnet solange ungestört weiter.
@@ -3083,33 +3091,39 @@ function weichPlan(h, hk, hr) {
 var WHS = { w: null, id: 0, h: {}, aus: /[?&]strang=0\b/.test(location.search) };
 function weichStrang(h, q) {
   if (WHS.aus || !window.Worker) return false;
+  /* rechnet er noch an einem alten Stück: neu anfangen. Was noch gebraucht wird, bekommt er gleich wieder */
+  var alt = false, neu = [h.wJ = ++WHS.id], id; WHS.h[h.wJ] = { h: h, q: q, ab: performance.now() };
+  for (id in WHS.h) if (WHS.h[id].h.wJ !== +id) { delete WHS.h[id]; alt = true; }
+  if (alt && WHS.w) { WHS.w.terminate(); WHS.w = null; neu = Object.keys(WHS.h); }
   if (!WHS.w) {
-    try { WHS.w = new Worker('kthandplan.js'); } catch (e) { WHS.aus = true; return false; }
+    try { WHS.w = new Worker('kthandplan.js'); } catch (e) { weichStrangWeg(e); return true; }
     WHS.w.onmessage = function (e) {
-      var m = e.data, j = WHS.h[m.id], k = j && j.h; delete WHS.h[m.id]; if (!j || k.wJ !== m.id) return;   /* inzwischen anderes Stück */
-      if (m.err) { weichStrangWeg(m.err); return; }
+      var m = e.data, j = WHS.h[m.id], k = j && j.h; if (m.err) { weichStrangWeg(m.err); return; }
+      delete WHS.h[m.id]; if (!j || k.wJ !== m.id) return;   /* inzwischen anderes Stück */
       if (m.P) { j.q[0].forEach(function (n) { n.o._los = null; }); m.P.F.forEach(function (L) { L.forEach(function (c) { c.o = j.q[0][c.o].o; c.o._los = c.e; }); }); }
       k.wJ = k.wQ = null; k.wP = m.P; dirty();
     };
     WHS.w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); weichStrangWeg(e.message); };
   }
-  var id = ++WHS.id; h.wJ = id; WHS.h[id] = { h: h, q: q };
-  try { WHS.w.postMessage({ id: id, N: q[0].map(function (n) { return { s: n.s, e: n.e, u: n.u, bl: n.bl, f: n.f }; }), sd: q[1], mid: q[2], hr: q[3], HP: KTHandWeich.HP }); } catch (e) { delete WHS.h[id]; h.wJ = null; WHS.aus = true; return false; }
+  try {
+    neu.forEach(function (n) { var q = WHS.h[n].q; WHS.w.postMessage({ id: +n, N: q[0].map(function (n) { return { s: n.s, e: n.e, u: n.u, bl: n.bl, f: n.f }; }), sd: q[1], mid: q[2], hr: q[3], HP: KTHandWeich.HP }); });
+  } catch (e) { weichStrangWeg(e); }
   return true;
 }
 function weichStrangWeg(warum) {   /* Strang fällt aus: offene Aufträge rechnet die Seite selbst */
   WHS.aus = true; WHS.err = String(warum || ''); if (WHS.w) { try { WHS.w.terminate(); } catch (e) {} WHS.w = null; }
   for (var id in WHS.h) { var h = WHS.h[id].h; if (h.wJ === +id) { h.wJ = null; h.wG = KTHandWeich.planG.apply(null, h.wQ); } } WHS.h = {}; dirty();
 }
-function weichNah(h) {
+function weichNah(h, neu) {
   /* rechnet der Strang schon am ganzen Weg, reichen bis dahin die nächsten Töne: sonst stand das Bild beim Spulen 50 bis 270 ms */
-  var q = h.wQ, A = q[0], t = T(), kurz = !!h.wJ, N = A.filter(function (n) { return n.e > t - (kurz ? 0.8 : 5) && n.s < t + (kurz ? 3 : 14); }); h.wA = t - (kurz ? 0.5 : 2); h.wE = t + (kurz ? 2 : 9);
+  var q = h.wQ, A = q[0], t = T(), kurz = !!h.wJ && !neu, N = A.filter(function (n) { return n.e > t - (kurz ? 0.8 : 5) && n.s < t + (kurz ? 3 : 14); }); h.wA = t - (kurz ? 0.5 : 2); h.wE = t + (kurz ? 2 : 9);
   if (kurz && N.length > 24) { N = N.sort(function (a, b) { return a.s - b.s; }).slice(0, 24); h.wE = Math.max(t + 0.3, N[23].s - 0.3); }
   if (N.length < 2) N = A.slice().sort(function (a, b) { return Math.abs(a.s - t) - Math.abs(b.s - t); }).slice(0, kurz ? 12 : 40);
   return h.wP = KTHandWeich.plan(N, q[1], q[2], q[3]);
 }
 function weichMehr(h) {
   var a = performance.now(), t = T(), r, rec = document.body.classList.contains('recfull'); if (WHT.s !== nowS) { WHT.s = nowS; WHT.ms = 0; }
+  if (h.wJ && WHS.h[h.wJ] && a - WHS.h[h.wJ].ab > 15000) weichStrangWeg('keine Antwort');
   if (rec && h.wJ) { h.wJ = null; h.wG = KTHandWeich.planG.apply(null, h.wQ); }   /* Videoaufnahme: jedes Bild mit der fertigen Bahn */
   while (h.wG && (rec || WHT.ms < 4)) { r = h.wG.next(); var b = performance.now(); WHT.ms += b - a; a = b; if (r.done) { h.wG = h.wQ = null; h.wP = r.value; return; } }
   if (t < h.wA || t > h.wE) weichNah(h); if (h.wG) dirty();
@@ -6052,17 +6066,17 @@ function refHStart() { if (weichOn()) KTHandWeich.start();   /* das Blatt der Ha
 var WARM = { i: 0, tap: 0, n: 0, on: false };
 ['pointerdown', 'scroll', 'wheel', 'touchmove'].forEach(function (e) { window.addEventListener(e, function () { WARM.tap = performance.now(); }, { passive: true, capture: true }); });
 function warmStep() {
-  if (WARM.i > 5 || !S.set.stage3d || ST3.fail || /[?&]warm=0\b/.test(location.search)) return;
+  if (WARM.i > 6 || !S.set.stage3d || ST3.fail || /[?&]warm=0\b/.test(location.search)) return;
   if (!S.demo || !v.paused || PERF.test) return;   /* schon in einem Stück: dort zeichnet die Hauptschleife selbst */
   var Q = weichOn() ? { ok: KTHandWeich.ready() } : window.KTRefH && KTRefH.whole && S.set.hpart === 'D' ? KTRefH.whole.Q : null;
   if (document.hidden || !stageCovered() || $('sheet').style.display === 'block' || !$('isheet').hidden || !$('asheet').hidden || !$('cdlg').hidden || document.getElementById('splash') || !$('onb').hidden || performance.now() - WARM.tap < 900 || !window.KTStage3D || (Q && !Q.ok && !Q.fail)) { if (++WARM.n < 400) setTimeout(warmStep, 300); return; }
-  var h = S.set.hands, vis0 = Object.assign({}, vis), t0 = performance.now(), tk = THM.key, L0 = libList()[0], k1 = L0 ? themeKeyFor(L0.id) : 'glut';
+  var h = S.set.hands, vis0 = Object.assign({}, vis), t0 = performance.now(), tk = THM.key, lv0 = ST3.lvl, L0 = libList()[0], k1 = L0 ? themeKeyFor(L0.id) : 'glut';
   if (!KTT.THEMES[k1]) k1 = tk;
   try {
     WARM.on = true; THM.key = k1; setCols(themeColors(k1));   /* gleich in den Farben des Stücks, das am wahrscheinlichsten als Nächstes aufgeht (zuletzt gespielt, sonst das Beispiel) */
     if (WARM.i === 0) { if (st3Ready()) st3Hide(); }
-    else { if (WARM.i === 1) S.set.hands = false; frame(0.016); st3Hide(); }
-  } catch (e) { WARM.i = 99; } finally { WARM.on = false; HL.force = true; for (var vk in vis) if (!(vk in vis0)) delete vis[vk]; Object.assign(vis, vis0); S.set.hands = h; TOV = null; THM.key = tk; setCols(THM.cur || themeColors(tk)); }
+    else { if (WARM.i === 1) S.set.hands = false; if (WARM.i === 6) ST3.lvl = 1; frame(0.016); st3Hide(); }   /* 25.12.: auch die sparsame Stufe ohne Leuchten einmal zeichnen. Sonst stand das Bild (im Testbrowser 2,7 s) genau dann, wenn das Handy schon kämpft und die App Effekte wegnimmt */
+  } catch (e) { WARM.i = 99; } finally { WARM.on = false; ST3.lvl = lv0; HL.force = true; for (var vk in vis) if (!(vk in vis0)) delete vis[vk]; Object.assign(vis, vis0); S.set.hands = h; TOV = null; THM.key = tk; setCols(THM.cur || themeColors(tk)); }
   (WARM.ms = WARM.ms || []).push(Math.round(performance.now() - t0)); WARM.i++;
   setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warmStep, { timeout: 1500 }); else warmStep(); }, 250);
 }

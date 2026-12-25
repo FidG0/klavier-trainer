@@ -5,3 +5,5 @@ pausen.js    unruhiger Bildtakt, auch beim Üben mit Pausen, im Trockenlauf: nod
 tonuhr.js    Bild-Uhr gegen eine gestörte Tonuhr: node tonuhr.js app.js
 bahn.js      Weg der Hände aus dem Rechenstrang: wann er da ist, wie weit er vom schnellen Weg abweicht: node bahn.js 8765 fantaisie
 Rückfall in der App: ?strang=0 (Weg der Hände wieder auf der Seite), ?uhr=0, ?takt=0
+ausfall.js   Rechenstrang fällt aus oder das Stück wechselt schnell: node ausfall.js normal (oder err, stumm, 404, schnell), immer einzeln
+stufe.js     was der Wechsel auf die sparsame Effektstufe kostet: node stufe.js 8765
