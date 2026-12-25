@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.50';
+var VERSION = '6.6.51';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -2493,12 +2493,12 @@ function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über d
 }
 function finger24(ev, side) {
   /* zwei Durchgänge: der zweite kennt die Figuren des Stücks und greift dieselbe Figur (auch eine Oktave höher) immer gleich, wie es ein Mensch übt */
-  var M = f24Weg(ev, side, null); if (M && F24.figur) f24Weg(ev, side, M);
+  var G = {}, M = f24Weg(ev, side, null, G); if (M && F24.figur) f24Weg(ev, side, M, G);   /* G: Griffe und Übergänge des ersten Durchgangs, der zweite rechnet sie nicht noch einmal */
 }
-function f24Weg(ev, side, FM) {
-  var W = F24, KB = {}, st = [], k, i, j;
+function f24Weg(ev, side, FM, G) {
+  var W = F24, KB = {}, st = G.st || [], k, i, j;
   function komb(m) { if (KB[m]) return KB[m]; var r = []; (function rec(s, a) { if (a.length === m) { r.push(a.slice()); return; } for (var f = s; f <= 5; f++) { a.push(f); rec(f + 1, a); a.pop(); } })(1, []); return (KB[m] = r); }
-  ev.forEach(function (e) {
+  if (!G.st) ev.forEach(function (e) {
     var ps = e.n.slice().sort(function (x, y) { return (x.p - y.p) * side; }), m = Math.min(ps.length, 5), gl = ps.length === 1 && !!ps[0].gl;
     var K = gl ? [{ f: [GLF], c: 0 }] : komb(m).map(function (q) {
       var c = 0, f = ps.map(function (n, z) { return q[Math.min(z, m - 1)]; });
@@ -2512,7 +2512,7 @@ function f24Weg(ev, side, FM) {
     });
     st.push({ s: e.s, ps: ps, K: K, gl: gl });
   });
-  if (!st.length) return null;
+  if (!st.length) return null; G.st = st;
   function key(k) { var b = st[k].ps, u = b[0].p, t = function (q) { return q ? q.ps.map(function (n) { return n.p - u; }).join() : '-'; }; return u % 12 + '|' + t(st[k - 1]) + '|' + t(st[k]) + '|' + t(st[k + 1]); }
   if (FM) st.forEach(function (s, k) { var q = FM[key(k)]; if (!q || s.gl) return; var tot = 0, x; for (x in q) tot += q[x]; if (tot > 1) s.K.forEach(function (g) { g.c += W.figur * (1 - (q[g.f.join('')] || 0) / tot); }); });
   function nah(A, p) { var b = 0, d = 1e9; A.ps.forEach(function (n, z) { var q = Math.abs(n.p - p); if (q < d) { d = q; b = z; } }); return b; }
@@ -2525,17 +2525,17 @@ function f24Weg(ev, side, FM) {
   st[0].V = [st[0].K.map(function (q) { return q.c; })]; st[0].Z = null;
   for (k = 1; k < st.length; k++) {
     var A = st[k - 1], B = st[k], C = st[k - 2], gap = B.s - A.s, eil = clamp(1.25 - gap * 1.1, 0.15, 1) * (A.ps.length > 1 && B.ps.length > 1 ? W.griffS : 1), ruh = Math.max.apply(null, A.ps.map(function (n) { return n.e; })) < B.s - 0.35 || gap > 1.2;
-    var w = ruh ? W.frei : 1, P1 = A.K.map(function (qa, a) { return B.K.map(function (qb, b) { var t = 0; B.ps.forEach(function (n, y) { var z = nah(A, n.p); t += f24Folge(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, eil) + f24Weg1(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, gap); }); return t / B.ps.length * w + halt(A, a, B, b) + qb.c; }); });
-    var g2 = C && !ruh && !A.ruh && B.s - C.s < 1.3 ? clamp(1.3 - (B.s - C.s) * 0.7, 0.3, 1) : 0, P2 = null;
-    if (g2) {
+    var w = ruh ? W.frei : 1, P1 = B.P1 || A.K.map(function (qa, a) { return B.K.map(function (qb, b) { var t = 0; B.ps.forEach(function (n, y) { var z = nah(A, n.p); t += f24Folge(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, eil) + f24Weg1(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, gap); }); return t / B.ps.length * w + halt(A, a, B, b); }); });
+    var g2 = C && !ruh && !A.ruh && B.s - C.s < 1.3 ? clamp(1.3 - (B.s - C.s) * 0.7, 0.3, 1) : 0, P2 = B.P2 || null;
+    if (g2 && !P2) {
       var J = B.ps.map(function (n) { var z = nah(A, n.p), x = nah(C, C.ps.length > 1 ? n.p : A.ps[z].p); return [x, C.ps[x].p, z, A.ps[z].p, n.p, new Array(216)]; });   /* je Finger-Dreier nur einmal rechnen */
       P2 = C.K.map(function (qc) { return A.K.map(function (qa) { return B.K.map(function (qb) { var t = 0; for (var y = 0; y < J.length; y++) { var q = J[y], fc = qc.f[q[0]], fa = qa.f[q[2]], fb = qb.f[y], i3 = fc * 36 + fa * 6 + fb; t += q[5][i3] === undefined ? (q[5][i3] = f24Drei(fc, q[1], fa, q[3], fb, q[4], side, g2)) : q[5][i3]; } return t / J.length; }); }); });
     }
-    var H = C && C.ps.some(function (n) { return n.e > B.s + 0.05; }) ? C.K.map(function (qc, c) { return B.K.map(function (qb, b) { return halt(C, c, B, b); }); }) : null;
-    B.ruh = ruh; B.V = []; B.Z = [];
+    var H = B.P1 ? B.H : C && C.ps.some(function (n) { return n.e > B.s + 0.05; }) ? C.K.map(function (qc, c) { return B.K.map(function (qb, b) { return halt(C, c, B, b); }); }) : null;
+    B.ruh = ruh; B.P1 = P1; B.P2 = P2; B.H = H; B.V = []; B.Z = [];
     for (i = 0; i < A.K.length; i++) { B.V.push([]); B.Z.push([]); for (j = 0; j < B.K.length; j++) {
       var bv = 1e18, bz = 0, V = A.V; for (var c = 0; c < V.length; c++) { var v = V[c][i] + (P2 ? P2[c][i][j] : 0) + (H ? H[c][j] : 0); if (v < bv) { bv = v; bz = c; } }
-      B.V[i].push(bv + P1[i][j]); B.Z[i].push(bz); } }
+      B.V[i].push(bv + (P1[i][j] + B.K[j].c)); B.Z[i].push(bz); } }
   }
   var L = st[st.length - 1], bi = 0, bj = 0; L.V.forEach(function (r, a) { r.forEach(function (v, b) { if (v < L.V[bi][bj]) { bi = a; bj = b; } }); });
   for (k = st.length - 1; k >= 0; k--) { var s = st[k]; s.ps.forEach(function (n, z) { n.hf = s.K[bj].f[z]; }); if (k) { var nx = s.Z[bi][bj]; bj = bi; bi = nx; } }
@@ -2657,12 +2657,13 @@ function planHand(hk) {
     var f1 = e.n.filter(function (n) { return n.hf === 1; }), f5 = e.n.filter(function (n) { return n.hf === 5; });
     if (f1.length && f5.length && Math.abs(f1[0].p - f5[0].p) >= 11) { OCT[hk].push(e.s); e.oct = Math.min(f1[0].p, f5[0].p); f1.forEach(function (n) { n.oct = true; }); f5.forEach(function (n) { n.oct = true; }); }
   });
-  var rt = [0, 1, 2, 3, 4].map(function (i) { return restTip(i)[0]; });
+  /* die weiche Hand plant ihre Lage selbst (weichPlan): hier genügt die Mitte, das spart beim Öffnen die Hälfte der Zeit. Genau nur, wenn die Ersatzhand gezeichnet wird */
+  var grob = handGrob(), rt = [0, 1, 2, 3, 4].map(function (i) { return restTip(i)[0]; });
   ev.forEach(function (e) {
     var c = 0; e.n.forEach(function (n) { c += keyU(n.p) - sd * rt[n.hf - 1]; }); c /= e.n.length;
     /* erreichbare Lagen um die Mitte herum absuchen */
-    var lo = null, hi = null, st = 0.1, okC = evOK(e, c, sd, 0.2);
-    if (okC) { lo = hi = c; while (lo - c > -4 && evOK(e, lo - st, sd, 0.2)) lo -= st; while (hi - c < 4 && evOK(e, hi + st, sd, 0.2)) hi += st; }
+    var lo = null, hi = null, st = 0.1, okC = !grob && evOK(e, c, sd, 0.2);
+    if (grob) lo = hi = c; else if (okC) { lo = hi = c; while (lo - c > -4 && evOK(e, lo - st, sd, 0.2)) lo -= st; while (hi - c < 4 && evOK(e, hi + st, sd, 0.2)) hi += st; }
     else {
       for (var d = st; d <= 3 && lo == null; d += st) { if (evOK(e, c - d, sd, 0.2)) lo = hi = c - d; else if (evOK(e, c + d, sd, 0.2)) lo = hi = c + d; }
       if (lo != null) { var m0 = lo; while (lo - m0 > -4 && evOK(e, lo - st, sd, 0.2)) lo -= st; while (hi - m0 < 4 && evOK(e, hi + st, sd, 0.2)) hi += st; }
@@ -2712,7 +2713,7 @@ var FS24_AUS = /[?&]finger=0/.test(location.search);   /* Rückfall: ?finger=0 (
 function fs24On() { return !FS24_AUS && S.set.fs24 !== false; }
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
-  var wo = (weichOn() ? 'f' : '') + (fs24On() ? 'g' : ''), sig = wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
+  var wo = (weichOn() ? 'f' : '') + (fs24On() ? 'g' : ''), sig = wo + (handGrob() ? 'r' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
   if (sig !== HPL.sig || HPL.n !== S.notes) { HPL.sig = sig; HPL.n = S.notes;   /* dasselbe Stück neu geöffnet: gleiche Kennung, aber neue Noten ohne Finger */ HPL.nk = (S.fvName || '') + wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
@@ -3075,6 +3076,8 @@ function klarRand(an, th) {
   el.classList.toggle('kt-klar23', an); ['--swT', '--swB'].forEach(function (k) { if (f) el.style.setProperty(k, f); else el.style.removeProperty(k); });
 }
 function on23(k) { return N23Q[k] != null ? N23Q[k] : N23Q.neu23 != null ? N23Q.neu23 : S.set[k] !== false && S.set.neu23 !== false; }
+var WHERS = false;   /* Ersatzhand gebraucht, weil die weiche Hand nicht lädt */
+function handGrob() { return weichOn() && RSTON && !WHERS; }   /* nur solange wirklich die weiche Hand gezeichnet wird, die Ersatzhand braucht die genaue Lage */
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {
@@ -3096,7 +3099,7 @@ function weichStrang(h, q) {
   for (id in WHS.h) if (WHS.h[id].h.wJ !== +id) { delete WHS.h[id]; alt = true; }
   if (alt && WHS.w) { WHS.w.terminate(); WHS.w = null; neu = Object.keys(WHS.h); }
   if (!WHS.w) {
-    try { WHS.w = new Worker('kthandplan.js'); } catch (e) { weichStrangWeg(e); return true; }
+    try { WHS.w = new Worker('kthandplan.js' + (window.KTHand3d && KTHandWeich === KTHand3d ? '' : '?hand=alt')); } catch (e) { weichStrangWeg(e); return true; }
     WHS.w.onmessage = function (e) {
       var m = e.data, j = WHS.h[m.id], k = j && j.h; if (m.err) { weichStrangWeg(m.err); return; }
       delete WHS.h[m.id]; if (!j || k.wJ !== m.id) return;   /* inzwischen anderes Stück */
@@ -3129,7 +3132,7 @@ function weichMehr(h) {
   if (t < h.wA || t > h.wE) weichNah(h); if (h.wG) dirty();
 }
 function drawWeichHand(h, hk, sd, col, kw, alpha) {
-  if (!KTHandWeich.ready()) { KTHandWeich.start(); WHW = WHW || performance.now(); if (performance.now() - WHW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
+  if (!KTHandWeich.ready()) { KTHandWeich.start(); WHW = WHW || performance.now(); if (performance.now() - WHW > 2500) { if (!WHERS) { WHERS = true; HPL.sig = ''; } return false; } setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
   WHW = 0; var P = weichPlan(h, hk, RSTG.kh / kw); if (!P) return false;
   var R = KTHandWeich.hand(P, { t: T(), w: nowS, kw: kw, kt: RSTG.kt, kh: RSTG.kh, SX: function (u) { return RSTG.X(u, hk); } });
   weichUeber(h, R, P, kw); R.hk = hk; R.col = col.rgb || col; R.fx = S.set.fx !== false; R.kb = RSTG.kb; WHQ.push(R); return true;

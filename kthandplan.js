@@ -1,7 +1,7 @@
 /* Klavier Trainer (25.12.2026): Rechenstrang für den Weg der Hände. Ein langes Stück kostet rund 1 bis 3 Sekunden Rechenzeit.
    Vorher lief das in Häppchen auf der Seite mit und nahm jedem Bild der ersten Sekunden 4 ms weg, dazu stand es beim Spulen kurz still.
    Gerechnet wird mit demselben planG aus kthandweich.js. Zurück kommt die fertige Bahn, die Noten darin sind durch ihre Nummer ersetzt. */
-importScripts('kthandweich.js');
+importScripts('kthandweich.js', 'kthand3d.js');   /* die räumliche Hand nimmt den Platz der gemalten ein, außer bei ?hand=alt */
 onmessage = function (e) {
   var q = e.data;
   try {
