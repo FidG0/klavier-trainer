@@ -264,7 +264,7 @@ function openFileGo(f) {
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) {
-    finishNotes(false);
+    finishNotes(false); progStempel();
     if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); toast('Weiter, wo du warst'); setTimeout(function () { if (S.file === f) erkHinweis(); }, 3800); }
     else if (!erkHinweis()) toast('Gespeicherte Noten geladen');
   }
@@ -431,7 +431,7 @@ function bspLoad(f) {
     if (S.file !== f) return;
     var sm = window.KTSammlung && KTSammlung.ausId(f.name), pid = sm ? sm.id : 'fuer-elise', p = d && d.n ? d : (window.KT_SONGS || []).filter(function (x) { return x.id === pid; })[0];
     if (!p) { analyze(); return; }
-    usePreset(p); finishNotes(true); saveSong(); dirty(); stufeTempo();
+    usePreset(p); finishNotes(true); progStempel(); saveSong(); dirty(); stufeTempo();
     if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); }
   }).catch(function () { toast('Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); });
 }
@@ -4223,12 +4223,13 @@ try { var _ps = JSON.parse(localStorage.getItem('kt:pset') || 'null'); if (_ps &
 function savePS() { try { localStorage.setItem('kt:pset', JSON.stringify(PS)); } catch (e) {} }
 var SEC = [];
 /* Abschnitte: an natürlichen Pausen trennen, etwa 8 bis 16 Sekunden lang */
-function buildSections() {
-  SEC = [];
-  if (S.demo || !S.notes.length) return;
+function buildSections() { SEC = S.demo ? [] : teileVon(S.notes); }
+function teileVon(N) {
+  var SEC = [];
+  if (!N.length) return SEC;
   var on = [];
-  S.notes.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (n) { if (!on.length || n.s - on[on.length - 1] > 0.03) on.push(n.s); });
-  var lastEnd = 0; S.notes.forEach(function (n) { lastEnd = Math.max(lastEnd, n.e); });
+  N.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (n) { if (!on.length || n.s - on[on.length - 1] > 0.03) on.push(n.s); });
+  var lastEnd = 0; N.forEach(function (n) { lastEnd = Math.max(lastEnd, n.e); });
   var starts = [on[0]], cs = 0;
   for (var i = 1; i < on.length; i++) {
     var dur = on[i] - on[cs], gap = on[i] - on[i - 1];
@@ -4245,6 +4246,7 @@ function buildSections() {
     var s0 = Math.max(0, starts[i] - (i === 0 ? 0.6 : 0.25)), e0 = i + 1 < starts.length ? starts[i + 1] - 0.25 : lastEnd + 0.4;
     SEC.push({ i: i, s: s0, e: e0 });
   }
+  return SEC;
 }
 /* Fortschritt je Stück: Sterne je Abschnitt und Hand */
 function progKey() { return 'kt:prog:' + (S.orig ? 's' + S.stufe + ':' : '') + (S.songId || S.key || 'x'); }   /* jede Stufe sammelt eigene Sterne */
@@ -4252,9 +4254,11 @@ function progKey() { return 'kt:prog:' + (S.orig ? 's' + S.stufe + ':' : '') + (
    überschrieb alle alten (nachgestellt: 27 Sterne auf 1). Jetzt stehen die Anfänge der Teile dabei (t): jeder neue Teil übernimmt die Sterne des alten Teils,
    der ihn mindestens zur Hälfte abdeckt, das ganze Stück behält seine. Frühere Einteilungen bleiben im Eintrag (v, höchstens 4) und gelten beim Zurückstellen wieder. */
 function progLies(k) { try { var p = JSON.parse(localStorage.getItem(k) || 'null'); return p && p.n > 0 && p.st && typeof p.st === 'object' && !Array.isArray(p.st) ? p : null; } catch (e) { return null; } }
-function progT() { return SEC.map(function (s) { return +s.s.toFixed(1); }); }
+function progT(T) { return (T || SEC).map(function (s) { return +s.s.toFixed(1); }); }
 function progTeile(p) { return Array.isArray(p.t) && p.t.length === p.n && p.t.every(function (x) { return typeof x === 'number' && isFinite(x); }) ? p.t : null; }
 function progBesser(ziel, st) { Object.keys(st).forEach(function (k) { var w = Math.min(3, +st[k] || 0); if (w > (ziel[k] || 0)) ziel[k] = w; }); }
+/* gleich viele Teile heißt nicht gleiche Teile: gilt nur, wenn kein Anfang mehr als 2 s verschoben ist. Ohne Anfänge (vor dem 25.12.) zählt wie früher die Zahl */
+function progPasst(p) { if (p.n !== SEC.length) return false; var t = progTeile(p); return !t || SEC.every(function (s, i) { return Math.abs(s.s - t[i]) <= 2; }); }
 /* Sterne einer anderen Einteilung auf die jetzige übertragen */
 function progUm(p) {
   var st = {}, t = progTeile(p), aus = {}, ende = SEC.length ? SEC[SEC.length - 1].e : 0;
@@ -4270,25 +4274,29 @@ function progUm(p) {
 var PGM = { r: null, k: '', s: null, st: null };   /* Übertragung merken: starsOf fragt beim Zeichnen der Teilleiste sehr oft */
 function getProg() {
   var k = progKey(), p = progLies(k); if (!p) return { n: SEC.length, st: {} };
-  if (p.n === SEC.length) return p;
+  if (progPasst(p)) return p;
   var r = JSON.stringify(p);
   if (PGM.r !== r || PGM.k !== k || PGM.s !== SEC) {
-    var st = progUm(p); (Array.isArray(p.v) ? p.v : []).forEach(function (q) { if (q && q.n === SEC.length && q.st && typeof q.st === 'object') progBesser(st, q.st); });
+    var st = progUm(p); (Array.isArray(p.v) ? p.v : []).forEach(function (q) { if (q && q.st && typeof q.st === 'object' && progPasst(q)) progBesser(st, q.st); });
     PGM = { r: r, k: k, s: SEC, st: st };
   }
   return { n: SEC.length, st: Object.assign({}, PGM.st), alt: p };
 }
-/* Stände von früher kennen die Anfänge der Teile nicht. Solange die Bibliothek sie noch hat, werden sie nachgetragen */
-function progStempel(it) {
-  var k = progKey(), p = progLies(k); if (!p || progTeile(p)) return;
-  p.t = p.n === SEC.length ? progT() : Array.isArray(it.secT) && it.secT.length === p.n ? it.secT : null; if (p.t) try { localStorage.setItem(k, JSON.stringify(p)); } catch (e) {}
+/* Stände von vor dem 25.12. kennen die Anfänge der Teile nicht. Beim Öffnen, solange die Noten noch die alten sind, werden sie für alle drei Stufen nachgetragen */
+function progStempel() {
+  if (S.demo || !S.songId) return; var N = S.orig || S.notes;
+  [1, 2, 3].forEach(function (st) {
+    var k = 'kt:prog:' + (st === S.basis ? '' : 's' + st + ':') + S.songId, p = progLies(k); if (!p || progTeile(p)) return;
+    var r = st === S.basis ? { n: N } : stufeNoten(st), T = r ? teileVon(r.n) : []; if (T.length !== p.n) return;
+    p.t = progT(T); try { localStorage.setItem(k, JSON.stringify(p)); } catch (e) {}
+  });
 }
 var PROGV = 0;
 function setStars(sec, hand, stars) {
   PROGV++;
   var p = getProg(), k = (sec < 0 ? 'all' : sec) + hand;
   if ((p.st[k] || 0) < stars) p.st[k] = stars;
-  var a = p.alt; if (a) { delete p.alt; p.v = [{ n: a.n, t: progTeile(a), st: a.st }].concat(Array.isArray(a.v) ? a.v : []).filter(function (q) { return q && q.n !== p.n; }).slice(0, 4); }
+  var a = p.alt; if (a) { delete p.alt; p.v = [{ n: a.n, t: progTeile(a), st: a.st }].concat(Array.isArray(a.v) ? a.v : []).filter(function (q) { return q && !progPasst(q); }).slice(0, 4); }
   if (SEC.length) p.t = progT();
   var js = JSON.stringify(p), pk = progKey();
   try { localStorage.setItem(pk, js); }
@@ -5009,6 +5017,8 @@ function libAdd(file) {
   var id = S.songId, L0 = libList(), L = L0.filter(function (x) { return x.id !== id; });
   var _old = L0.filter(function (x) { return x.id === id; })[0];
   L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
+  /* 25.12. (Prüfung): Öffnen setzte Sterne, Teile und die Stelle zum Weiterüben in der Liste zurück. Wer dann ohne neuen Stern schloss, sah auf der Startseite 0 Sterne */
+  if (_old) ['got', 'tot', 'diff', 'secs', 'cur', 'pos', 'dur', 'secT', 'added'].forEach(function (k) { if (_old[k] != null) L[0][k] = _old[k]; });
   if (KTStill(file.name)) { L[0].saved = true; libSave(L); return; }   /* besteht nur aus Noten, da ist nichts zu speichern */
   libSave(L);
   if (file.size < 600e6) libDB().then(function (db) {
@@ -5030,7 +5040,6 @@ function besteStufe(it) {
 }
 function libTouch() {
   var L = libList(), it = L.filter(function (x) { return x.id === S.songId; })[0]; if (!it) return;
-  progStempel(it);
   var p = getProg(), got = 0; Object.keys(p.st).forEach(function (k) { if (k !== 'allB') got += p.st[k]; });
   /* Sterne: je Teil und Hand bis zu 3 (vorher wurde nur 3 je Teil gerechnet, dann stand z. B. 18 von 39 statt von 117) */
   var secs = SEC.map(function (s, i) { return STEPS.every(function (hd) { return starsOf(i, hd) >= 2; }) ? 2 : STEPS.some(function (hd) { return starsOf(i, hd) > 0; }) ? 1 : 0; });

@@ -25,9 +25,16 @@ srv.listen(0, async () => {
   pr('Sterne sind nach der neuen Einteilung noch da', um.st.some(x => x !== '000') && um.all === 3, um);
   await pg.evaluate(() => __t.setStars(0, 'L', 1)); const neu = await st(); pr('ein neuer Stern löscht die alten nicht', neu.st[0] === '130' && neu.st.join() !== '130' && neu.all === 3, neu);
   await setzen(noten(25)); const zur = await st(); pr('zurückgestellt gilt der frühere Stand wieder', zur.n === vor.n && vor.st.every((x, i) => [0, 1, 2].every(k => zur.st[i][k] >= x[k])) && zur.all === 3, [vor, zur]);
-  /* Eintrag von vor dem 25.12.: ohne Anfänge der Teile */
-  await pg.evaluate(id => localStorage.setItem('kt:prog:' + id, JSON.stringify({ n: __t.SEC().length, st: { '0R': 3, '1R': 3, allB: 2 } })), id); await pg.evaluate(() => __t.libTouch());
-  await setzen(noten(38)); await pg.evaluate(() => __t.setStars(1, 'L', 1)); const alt = await st(); pr('auch alte Einträge behalten ihre Sterne', alt.st[0][1] === '3' && alt.all === 2, alt);
+  /* gleich viele Teile, aber andere Grenzen: Sterne gehören zur Stelle, nicht zur Nummer */
+  await setzen(noten(25)); await pg.evaluate(id => localStorage.setItem('kt:prog:' + id, JSON.stringify({ n: __t.SEC().length, t: __t.SEC().map((s, i) => i ? s.s + 9.5 : 0), st: { '1R': 3 } })), id);
+  const gl = await st(); pr('gleiche Teilzahl mit anderen Grenzen wandert mit', gl.st[1] === '000' && gl.st[2] === '030', gl);
+  /* Eintrag von vor dem 25.12. ohne Anfänge, wie bei allen heutigen Nutzern: App neu starten, Stück aus der Liste öffnen, neu einteilen */
+  const wie = await pg.evaluate(id => { const st = {}; __t.SEC().forEach((s, i) => { st[i + 'R'] = 3; }); st.allB = 2; localStorage.setItem('kt:prog:' + id, JSON.stringify({ n: __t.SEC().length, st }));
+    const L = JSON.parse(localStorage.getItem('kt:lib')); L[0].got = 12; L[0].tot = 36; L[0].pos = 21; localStorage.setItem('kt:lib', JSON.stringify(L)); return 1; }, id);
+  await pg.reload(); await pg.waitForSelector('#splash', { state: 'detached', timeout: 60000 });
+  await pg.setInputFiles('#file2', { name: 'Mein Lied.m4a', mimeType: 'audio/mp4', buffer: buf }); await pg.waitForFunction(() => !__kt.S.demo && __kt.S.notes.length > 5 && __t.SEC().length > 1);
+  const lib = await pg.evaluate(() => JSON.parse(localStorage.getItem('kt:lib'))[0]); pr('Öffnen setzt Sterne und Stelle in der Liste nicht zurück', lib.got === 12 && lib.pos === 21, lib);
+  await pg.evaluate(n => __kt.setNotes(n), noten(38)); await pg.evaluate(() => __t.setStars(1, 'L', 1)); const alt = await st(); pr('auch alte Einträge behalten ihre Sterne', wie && alt.st.every(x => x[1] === '3') && alt.all === 2, alt);
   /* kaputter Eintrag darf nichts umwerfen */
   await pg.evaluate(id => localStorage.setItem('kt:prog:' + id, JSON.stringify({ n: 99, st: { '0R': 'x', allB: {} }, t: ['a'], v: [null, 3, { n: __t.SEC().length, st: { '0R': 2 } }] })), id); await pg.evaluate(() => __t.setStars(0, 'L', 1)); const kap = await st(); pr('kaputter Eintrag stört nicht', kap.st[0] === '120', kap);
   /* voller Speicher */
