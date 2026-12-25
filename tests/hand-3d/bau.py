@@ -43,7 +43,7 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.30 
     assert a in plan, a
     plan = plan.replace(a, b)
 s = ("/* KTHand3d (25.12.2026): räumliche Hand (MakeHuman, CC0) mit gezeichnetem Aussehen, Marvin 25.12. 17:02 „So sollte die hand nicht aussehen“.\n"
-     "   ERZEUGT von tests/hand-3d/bau.py, nicht von Hand ändern. Aus, ansehen mit ?hand=a (hell) oder ?hand=b (warm) */\n"
+     "   ERZEUGT von tests/hand-3d/bau.py, nicht von Hand ändern. Standard seit 25.12., Rückfall auf die gemalte Hand: ?hand=alt */\n"
      "(function (root) {\n  'use strict';\n" + kopf + teil(w, '  function pits(f, c, up)', '  /* Länge und Richtung')
      + teil(w, '  function reach(f, c, up)', '  var YAW0 =') + grenzen + klemme
      + teil(w, '  /* Ziel (x, y', '  var HP = {') + hp + '\n' + plan
