@@ -1572,6 +1572,8 @@ function hlFit(G3, keyTop, kw) {
   if (want) for (var yy = want; yy >= Math.max(0, want - 8); yy--) { var fr = Math.abs(yy * dp - Math.round(yy * dp)); if (fr < bd - 1e-6) { bd = fr; top = yy; } if (fr < 0.02) break; }
   var cur = Math.round(HL.y);
   if (!HL.force && (top === cur || (top > cur && top - cur < 32 && cur > 0))) return false;
+  /* 25.12.: beim Spielen wächst die Fläche nur, auf Vorrat, und schrumpft erst in der Pause. Jede neue Größe legt am Handy sechs Flächen im Grafikspeicher neu an, das war mitten im Lied als Ruck zu sehen */
+  if (!HL.force && !S.demo && !v.paused && cur > 0) { if (top > cur) return false; if (top) top = Math.max(0, top - 48); }
   HL.force = false;
   HL.y = top;
   cv.style.top = top ? top + 'px' : ''; cv.style.height = top ? 'calc(100% - ' + top.toFixed(4) + 'px)' : '';
@@ -2128,7 +2130,7 @@ function frame(dt) {
 var HERO = { id: '', t0: 0, ok: false };
 function heroOf(id) { try { return localStorage.getItem('kt:hero:' + id) || ''; } catch (e) { return ''; } }
 function heroSnap(G3, keyTop, keyBot, t) {
-  if (!G3 || !S.songId || S.demo || v.paused || !ST3.cv || !S.notes) { HERO.t0 = 0; return; }
+  if (HERO.o && (v.paused || S.demo)) heroPack(); if (!G3 || !S.songId || S.demo || v.paused || !ST3.cv || !S.notes) { HERO.t0 = 0; return; }
   if (HERO.id !== S.songId + '|' + THM.key) { HERO.id = S.songId + '|' + THM.key; HERO.t0 = 0; try { HERO.ok = localStorage.getItem('kt:heroT:' + S.songId) === THM.key; } catch (e) { HERO.ok = true; } }
   if (HERO.ok) return;
   var now = performance.now(); if (!HERO.t0) { HERO.t0 = now; return; }
@@ -2143,8 +2145,13 @@ function heroSnap(G3, keyTop, keyBot, t) {
     g.drawImage(a, 0, y0 * sa, wC * sa, (y1 - y0) * sa, 0, 0, o.width, o.height);
     var yc0 = Math.max(y0, HL.y);   /* 6.6.2: die Hand-Ebene beginnt erst bei HL.y */
     if (y1 > yc0) g.drawImage(cv, 0, (yc0 - HL.y) * sb, wC * sb, (y1 - yc0) * sb, 0, (yc0 - y0) / (y1 - y0) * o.height, o.width, (y1 - yc0) / (y1 - y0) * o.height);
-    /* 6.5.2: das Bild wird im Hintergrund verpackt (vorher stand das Spiel dafür einmal je Lied und Thema kurz still, am Rechner etwa 240 ms) */
-    var sid = S.songId, tk = THM.key, keep = function (u) { try { localStorage.setItem('kt:hero:' + sid, u); localStorage.setItem('kt:heroT:' + sid, tk); } catch (e) {} };
+    HERO.o = { o: o, sid: S.songId, tk: THM.key };   /* 25.12.: verpackt wird erst in der Pause oder beim Verlassen. Das Zurücklesen vom Grafikchip stand sonst als Ruck in den ersten Sekunden jedes neuen Lieds */
+  } catch (e) {}
+}
+function heroPack() {
+  var q = HERO.o, o = q.o, sid = q.sid, tk = q.tk; HERO.o = null;
+  try {
+    var keep = function (u) { try { localStorage.setItem('kt:hero:' + sid, u); localStorage.setItem('kt:heroT:' + sid, tk); } catch (e) {} if (document.body.classList.contains('home-on')) renderLib(); };
     if (o.toBlob && typeof FileReader !== 'undefined') o.toBlob(function (bl) { if (!bl) return; var fr = new FileReader(); fr.onload = function () { keep(fr.result); }; fr.readAsDataURL(bl); }, 'image/jpeg', 0.8);
     else keep(o.toDataURL('image/jpeg', 0.8));
   } catch (e) {}
@@ -3064,13 +3071,36 @@ function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === tr
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {
   var PL = handPlans(), P = h.wP, neu = h.wK !== PL.nk || h.wN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12;
-  if (!neu) { if (h.wG) weichMehr(h); return h.wP; }
-  h.wK = PL.nk; h.wN = S.notes; h.wG = null; var A = [], sm = 0, sn = 0;
+  if (!neu) { if (h.wG || h.wJ) weichMehr(h); return h.wP; }
+  h.wK = PL.nk; h.wN = S.notes; h.wG = h.wJ = null; var A = [], sm = 0, sn = 0;
   S.notes.forEach(function (n) { if (!n.hf || n.h !== 'L' && n.h !== 'R') return; var u = keyU(n.p); sm += u; sn++; if (n.h === hk) A.push({ s: n.s, e: n.e, u: u, bl: isBlack[n.p], f: n.hf - 1, o: n }); });
   var q = [A, hk === 'R' ? 1 : -1, sn ? sm / sn : 0, hr]; if (A.length <= 90) return h.wP = KTHandWeich.plan.apply(null, q);
-  h.wQ = q; h.wG = KTHandWeich.planG.apply(null, q); return weichNah(h);
+  h.wQ = q; if (!weichStrang(h, q)) h.wG = KTHandWeich.planG.apply(null, q); return weichNah(h);
 }
 /* langes Stück: sofort nur die Umgebung der Stelle (oder die nächstliegenden Töne, wenn die Hand gerade lange pausiert), der Rest über die nächsten Bilder */
+/* 25.12. (Marvin: „das hängt manchmal zurück, buggt“): der ganze Weg wird in einem eigenen Strang gerechnet (kthandplan.js), die Seite zeichnet solange ungestört weiter.
+   Geht das nicht, rechnet sie wie vorher selbst in Häppchen. ?strang=0 schaltet ab */
+var WHS = { w: null, id: 0, h: {}, aus: /[?&]strang=0\b/.test(location.search) };
+function weichStrang(h, q) {
+  if (WHS.aus || !window.Worker) return false;
+  if (!WHS.w) {
+    try { WHS.w = new Worker('kthandplan.js'); } catch (e) { WHS.aus = true; return false; }
+    WHS.w.onmessage = function (e) {
+      var m = e.data, j = WHS.h[m.id], k = j && j.h; delete WHS.h[m.id]; if (!j || k.wJ !== m.id) return;   /* inzwischen anderes Stück */
+      if (m.err) { weichStrangWeg(m.err); return; }
+      if (m.P) { j.q[0].forEach(function (n) { n.o._los = null; }); m.P.F.forEach(function (L) { L.forEach(function (c) { c.o = j.q[0][c.o].o; c.o._los = c.e; }); }); }
+      k.wJ = k.wQ = null; k.wP = m.P; dirty();
+    };
+    WHS.w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); weichStrangWeg(e.message); };
+  }
+  var id = ++WHS.id; h.wJ = id; WHS.h[id] = { h: h, q: q };
+  try { WHS.w.postMessage({ id: id, N: q[0].map(function (n) { return { s: n.s, e: n.e, u: n.u, bl: n.bl, f: n.f }; }), sd: q[1], mid: q[2], hr: q[3], HP: KTHandWeich.HP }); } catch (e) { delete WHS.h[id]; h.wJ = null; WHS.aus = true; return false; }
+  return true;
+}
+function weichStrangWeg(warum) {   /* Strang fällt aus: offene Aufträge rechnet die Seite selbst */
+  WHS.aus = true; WHS.err = String(warum || ''); if (WHS.w) { try { WHS.w.terminate(); } catch (e) {} WHS.w = null; }
+  for (var id in WHS.h) { var h = WHS.h[id].h; if (h.wJ === +id) { h.wJ = null; h.wG = KTHandWeich.planG.apply(null, h.wQ); } } WHS.h = {}; dirty();
+}
 function weichNah(h) {
   var q = h.wQ, A = q[0], t = T(), N = A.filter(function (n) { return n.e > t - 5 && n.s < t + 14; }); h.wA = t - 2; h.wE = t + 9;
   if (N.length < 2) N = A.slice().sort(function (a, b) { return Math.abs(a.s - t) - Math.abs(b.s - t); }).slice(0, 40);
@@ -3078,8 +3108,9 @@ function weichNah(h) {
 }
 function weichMehr(h) {
   var a = performance.now(), t = T(), r, rec = document.body.classList.contains('recfull'); if (WHT.s !== nowS) { WHT.s = nowS; WHT.ms = 0; }
-  while (rec || WHT.ms < 4) { r = h.wG.next(); var b = performance.now(); WHT.ms += b - a; a = b; if (r.done) { h.wG = h.wQ = null; h.wP = r.value; return; } }
-  if (t < h.wA || t > h.wE) weichNah(h); dirty();
+  if (rec && h.wJ) { h.wJ = null; h.wG = KTHandWeich.planG.apply(null, h.wQ); }   /* Videoaufnahme: jedes Bild mit der fertigen Bahn */
+  while (h.wG && (rec || WHT.ms < 4)) { r = h.wG.next(); var b = performance.now(); WHT.ms += b - a; a = b; if (r.done) { h.wG = h.wQ = null; h.wP = r.value; return; } }
+  if (t < h.wA || t > h.wE) weichNah(h); if (h.wG) dirty();
 }
 function drawWeichHand(h, hk, sd, col, kw, alpha) {
   if (!KTHandWeich.ready()) { KTHandWeich.start(); WHW = WHW || performance.now(); if (performance.now() - WHW > 2500) return false; setTimeout(dirty, 120); return true; }   /* Netz lädt noch: kurz keine Hand statt einer anderen, danach die Ersatzhand */
@@ -3821,26 +3852,30 @@ function uhrStep(ts) {
   if (raw !== UHR.raw) UHR.neu = ts; else if (ts - UHR.neu > 60) return;   /* Video stockt: Bild steht mit */
   UHR.raw = raw;
   var soll = raw - clamp((performance.now() - ts) / 1000, 0, 0.05) * sp, neu = UHR.t + dt * sp, d = soll - neu;   /* soll: Videozeit zum Beginn dieses Bildes */
-  if (!(dt > 0) || dt > 0.25 || Math.abs(d) > 0.1) { UHR.t = soll; return; }   /* Sprung, Schleife oder langer Hänger: sofort mitgehen */
-  UHR.t = Math.max(UHR.t, neu + d * (1 - Math.exp(-dt * (3 + 120 * Math.abs(d)))));   /* nie rückwärts */
+  if (!(dt > 0) || dt > 0.25 || Math.abs(d) > 0.15) { UHR.t = soll; return; }   /* Sprung, Schleife oder langer Hänger: sofort mitgehen */
+  /* 25.12.: dem Ton nur mit wenig mehr oder weniger Tempo nachgehen. Vorher holte die Anzeige kleine Sprünge der Tonuhr in wenigen Bildern auf, die Noten ruckten dabei
+     bis zum Doppelten ihres Tempos oder blieben fast stehen. Unter 50 ms Abstand höchstens 6 % schneller oder langsamer, darüber bis 46 %. So läuft sie auch nie rückwärts */
+  UHR.t = neu + dt * sp * (clamp(d * 2, -0.06, 0.06) + 4 * (d - clamp(d, -0.05, 0.05)));
 }
 /* 22.12.: gleichmäßiger Bildtakt. Schafft das Handy seine 120 Bilder nur manchmal, wechseln 8 und 17 ms ab, und das sieht unruhiger aus als feste 60.
    Fehlt beim Spielen zweimal hintereinander (je 180 Bilder) mehr als jedes fünfte Bild, wird jedes zweite gezeichnet. Nach 12 s darf es wieder 120 versuchen, klappt es nicht, wird die Pause doppelt so lang.
    Die erste Sekunde nach Play zählt nicht. Bei 60 und 90 Hz passiert nichts. ?takt=0 schaltet ab. */
-var TAKT = { iv: [], halb: false, base: 0, last: 0, prev: 0, von: 0, bad: 0, ab: 0, warte: 12000, off: /[?&]takt=0\b/.test(location.search) };
+var TAKT = { iv: [], halb: false, base: 0, last: 0, prev: 0, von: 0, bad: 0, ab: 0, warte: 30000, probe: false, off: /[?&]takt=0\b/.test(location.search) };
 function taktSkip(ts, laeuft) {
   var d = ts - TAKT.prev, K = TAKT; K.prev = ts;
-  if (!laeuft || K.off) { K.iv.length = 0; K.halb = false; K.bad = 0; K.warte = 12000; K.von = K.last = ts; return false; }
+  if (K.off) return false;
+  if (!laeuft) { K.iv.length = 0; K.von = K.last = ts; return false; }   /* 25.12.: das Ergebnis gilt über Pausen hinweg. Vorher begann nach jedem Anhalten das Ruckeln von vorn, beim Üben also dauernd */
   if (K.halb) {
-    if (ts - K.ab > K.warte) { K.halb = false; K.bad = 1; K.warte = Math.min(K.warte * 2, 120000); K.iv.length = 0; }
+    if (ts - K.ab > K.warte) { K.halb = false; K.probe = true; K.warte = Math.min(K.warte * 2, 300000); K.iv.length = 0; }
     else { if (ts - K.last < K.base * 1.5) return true; K.last = ts; return false; }
   }
   K.last = ts;
   if (d > 0 && d < 100 && ts - K.von > 1000) K.iv.push(d);
-  if (K.iv.length >= 180) {
-    var a = K.iv.slice().sort(function (x, y) { return x - y; }), b = a[18], n = a.filter(function (x) { return x > b * 1.5; }).length / a.length;
-    K.iv.length = 0; K.bad = b < 9.5 && n > 0.2 ? K.bad + 1 : 0;
-    if (K.bad > 1) { K.halb = true; K.base = b; K.ab = ts; }
+  if (K.iv.length >= (K.probe ? 60 : 90)) {   /* neuer Versuch mit vollem Takt: nach rund einer halben Sekunde entschieden */
+    var a = K.iv.slice().sort(function (x, y) { return x - y; }), b = a[a.length / 10 | 0], n = a.filter(function (x) { return x > b * 1.5; }).length / a.length, schlecht = b < 9.5 && n > 0.2;
+    K.iv.length = 0; K.bad = schlecht ? K.bad + 1 : 0;
+    if (K.bad > 1 || schlecht && K.probe) { K.halb = true; K.bad = 0; K.base = b; K.ab = ts; } else if (!schlecht && K.probe) K.warte = 30000;
+    K.probe = false;
   }
   return false;
 }
@@ -3869,6 +3904,7 @@ function tick(ts) {
   demoVis();   /* Paket A: Startseite unter Ladebildschirm und Einführung nicht mitzeichnen */
   var cov = !PERF.test && stageCovered();
   if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
+  if (cov && HERO.o) heroPack();
   if (cov) { uiIv(ts); if (!stageCov) { stageCov = true; PERF.lastTs = 0; } }
   else { if (stageCov) { stageCov = false; wake = Math.max(wake, 120); UIP.last = 0; } if (wake > 0) { wake--; var GF = PERF.test && PERF.test.gp ? PERF.test.gp.fl : null;
     if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */

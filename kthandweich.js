@@ -354,14 +354,16 @@
   var LK = { dpr: 2.3, per: 0.08, duenn: 0.10, spitz: 0.08, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.30, amb: 0.05, lit: 0.95, rim: 0.85, y0: 0.74, y1: 0.95, bk: 0.95, vol: 0.72 };
   function paint(cx, L, dpr) {
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
-    var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; if (cv.width !== mw * L.length || cv.height !== mh) { cv.width = mw * L.length; cv.height = mh; }
-    g.clearColor(0, 0, 0, 0); g.viewport(0, 0, cv.width, mh); g.disable(g.SCISSOR_TEST); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pr); g.bindBuffer(g.ARRAY_BUFFER, vb);
+    var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; var bw = mw * L.length, y0 = 0;
+    /* 25.12.: die Fläche wächst auf Vorrat und schrumpft erst, wenn viel frei ist. Vorher legte der Grafikchip sie bei jeder Kamerafahrt alle ein bis zwei Sekunden neu an */
+    if (cv.width < bw || cv.height < mh || cv.width * cv.height > bw * mh * 2.2) { cv.width = Math.ceil(bw * 1.12 / 64) * 64; cv.height = Math.ceil(mh * 1.12 / 64) * 64; } y0 = cv.height - mh;
+    g.clearColor(0, 0, 0, 0); g.viewport(0, y0, bw, mh); g.disable(g.SCISSOR_TEST); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pr); g.bindBuffer(g.ARRAY_BUFFER, vb);
     var ap = g.getAttribLocation(pr, 'p'), az = g.getAttribLocation(pr, 'z'), aw = g.getAttribLocation(pr, 'r'); g.enableVertexAttribArray(aw); g.enableVertexAttribArray(ap); g.enableVertexAttribArray(az);
     L.forEach(function (h, i) {
       h.arm = armLen(h); var ae = (h.arm - ARM) / 1.05; g.uniform2f(U.Y, LK.y0 + 0.13 * ae, LK.y1 + 0.03 * ae);
       var k = h.k * dpr, ox = mw * 0.5, oy = mh * 0.42, T = skin(h, k, ox, oy), off = i * D.byteLength, c = h.col || [255, 255, 255], ll = [], f;
-      g.bufferSubData(g.ARRAY_BUFFER, off, D); g.vertexAttribPointer(ap, 2, g.FLOAT, false, 28, off); g.vertexAttribPointer(az, 2, g.FLOAT, false, 28, off + 8); g.vertexAttribPointer(aw, 3, g.FLOAT, false, 28, off + 16); g.uniform1f(U.V, Q.rel ? LK.vol : 0); g.enable(g.SCISSOR_TEST); g.scissor(mw * i, 0, mw, mh);
-      g.uniform4f(U.S, 2 / (mw * L.length), 2 / mh, 2 * i / L.length, LK.sk / k); g.uniform3f(U.N, c[0] / 255, c[1] / 255, c[2] / 255); g.uniform4f(U.A, h.fx ? LK.amb : 0, h.fx ? LK.lit : 0, h.fx ? LK.rim : 0, 1 / (k * 0.62)); g.uniform1f(U.S2, k * 0.12); g.uniform2f(U.H, (h.kb == null ? 1e6 : (h.kb - h.y) * dpr + oy), LK.bk);
+      g.bufferSubData(g.ARRAY_BUFFER, off, D); g.vertexAttribPointer(ap, 2, g.FLOAT, false, 28, off); g.vertexAttribPointer(az, 2, g.FLOAT, false, 28, off + 8); g.vertexAttribPointer(aw, 3, g.FLOAT, false, 28, off + 16); g.uniform1f(U.V, Q.rel ? LK.vol : 0); g.enable(g.SCISSOR_TEST); g.scissor(mw * i, y0, mw, mh);
+      g.uniform4f(U.S, 2 / bw, 2 / mh, 2 * i / L.length, LK.sk / k); g.uniform3f(U.N, c[0] / 255, c[1] / 255, c[2] / 255); g.uniform4f(U.A, h.fx ? LK.amb : 0, h.fx ? LK.lit : 0, h.fx ? LK.rim : 0, 1 / (k * 0.62)); g.uniform1f(U.S2, k * 0.12); g.uniform2f(U.H, (h.kb == null ? 1e6 : (h.kb - h.y) * dpr + oy), LK.bk);
       for (f = 0; f < 5; f++) ll.push(T[f][0], T[f][1], h.fx ? h.gl[f] || 0 : 0); g.uniform3fv(U.L, ll);
       g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE); g.uniform3f(U.D, LK.sx, LK.sy, LK.sa); g.drawElements(g.TRIANGLES, M.nt, g.UNSIGNED_SHORT, 0);
       g.blendEquation(g.FUNC_ADD); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.uniform3f(U.D, 0, 0, 0); g.drawElements(g.TRIANGLES, M.nt, g.UNSIGNED_SHORT, 0);
