@@ -4,7 +4,7 @@
 //   Modi: tempo spielt das Stück im Originaltempo durch, mensch dazu bis 40 ms ungenau und mit schwankendem Tempo, langsam überlegt vor jedem Ton 0,6 bis 2,4 s (der Lautsprecher spielt mit und kommt ins Mikrofon),
 //   falsch trifft jeden zehnten Griff einen Halbton daneben (oktave, quinte entsprechend; eine Oktave hat dieselben Obertöne, da ist bis 30 % erlaubt), stopp hört nach jedem zwölften Griff 2,5 s auf, klopf klopft in diesen Pausen, stimme redet darin ab 1 s (--redeab 0.4 früher)
 // Hängt die App mehr als 0,7 s hinterher, merkt der Spieler es, wartet 0,8 s und spielt den Ton, den die App zeigt: das ist ein „Stocker“.
-const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, ton, klopf, silbe, griffe, rnd, saat, lieder } = require('./klang.js'), A = process.argv.slice(2);
+const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, ton, klopf, silbe, griffe, rnd, saat, lieder, netz } = require('./klang.js'), A = process.argv.slice(2);
 const hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ? A[A.indexOf('--' + n) + 1] : d;
 const TEMPO = +wert('tempo', 1), MODI = wert('modi', 'tempo,mensch,langsam,falsch,oktave,quinte,klopf,stimme').split(','), LIEDER = lieder(), GRUND = LIEDER.filter((s) => global.KT_SONGS.includes(s)), DAUER = 24, STATT = ['falsch', 'oktave', 'quinte'];
 const app = fs.readFileSync(R + '/app.js', 'utf8'), NEU = app.includes('function flussTick('), ALT = hat('alt') || !NEU;
@@ -14,12 +14,12 @@ const CODE = ['evPitches', 'evIdx', 'micTarget', 'micResync', 'micTick', 'micStu
 
 
 function lauf(id, hand, modus) {
-  require(R + '/ktlisten.js'); saat(11);
+  netz(); require(R + '/ktlisten.js'); saat(11);
   const noten = LIEDER.find((s) => s.id === id).n.map((n) => ({ s: n[0], e: n[1], p: n[2], h: n[3] })), eigene = noten.filter((n) => hand === 'B' || n.h === hand);
   const E = griffe(eigene.map((n) => [n.s, n.e, n.p, n.h])).filter((e) => e.t < DAUER); if (E.length < 6) return null;
   const vnotes = [], vevents = E.map((e) => ({ t: e.t, idx: e.ps.map((p) => { vnotes.push({ p }); return vnotes.length - 1; }) }));
   let jetzt = 0, pausen = 0, lautAb = 0, lautT = 0; const box = new Float32Array(SR * 400), uhren = [], out = new Float32Array(SR * 400), hall = hat('raum') ? raumNeu() : null, fertig = { da: false }, spiel = [];
-  const setTimeout = (f, ms) => { uhren.push({ t: jetzt + ms / 1000, f }); }, performance = { now: () => jetzt * 1000 }, document = { hidden: false }, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), window = global, FLUSS = !ALT, MIT23 = true, location = { search: '' };
+  const setTimeout = (f, ms) => { uhren.push({ t: jetzt + ms / 1000, f }); }, performance = { now: () => jetzt * 1000 }, document = { hidden: false }, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), window = global, FLUSS = !ALT, MIT23 = true, tonAus = (m) => { v.muted = !!m; }, location = { search: '' }, HOER = true;
   const S = { speed: TEMPO, vevents, vnotes, notes: noten, set: { sync: 0 }, demo: false }, MET = {}, MR = { on: false }, PS = { flow: true }, hoerer = {};
   /* Video: läuft 50 ms nach play() los, das Pause-Ereignis kommt etwas später */
   const v = { paused: true, starts: 0, muted: false, rate: TEMPO, basis: 0, ab: 0, get currentTime() { return this.paused ? this.basis : this.basis + Math.max(0, jetzt - this.ab) * this.rate; }, set currentTime(t) { this.basis = t; this.ab = Math.max(this.ab, jetzt); }, get playbackRate() { return this.rate; }, set playbackRate(r) { this.basis = this.currentTime; this.ab = Math.max(this.ab, jetzt); this.rate = r; },
@@ -27,7 +27,7 @@ function lauf(id, hand, modus) {
   const T = () => v.currentTime, seekDisp = (t) => { v.currentTime = t; }, nichts = () => {}, micShow = nichts, recLog = nichts, flashKeys = nichts, hitFx = nichts, updateUI = nichts, armStopOff = nichts, micDone = nichts, toast = nichts, nmo = String, $ = () => ({ style: { setProperty() {} } }), followNeu = nichts, pracEnde = nichts;
   const pracFinish = () => { fertig.da = true; }; let warnung = 0;
   const P = { active: true, mode: 'wait', k0: 0, k1: vevents.length - 1, bad: {}, hit: {}, flowTo: null, flowK: -1 }, M = { on: true, sr: SR, ctx: { get currentTime() { return jetzt; } }, lag: [], ring: new Float32Array(65536), wpos: 0, total: 0, live: -1, i: 0, ok: 0, bad: 0, E: [], hide: 0, ts: -1, an: new KTListen.Analyzer(SR, 16384), an2: new KTListen.Analyzer(SR, 4096), od: new KTOnset(SR), ses: new KTSession() };
-  const F = eval(CODE + '\n;({micTick,micTarget,micResync,pracTick,paket:typeof micPaket==="function"?micPaket:null,fluss:typeof flussNeu==="function"?flussNeu:null,pause:typeof flussPause==="function"?flussPause:null})'); if (F.fluss && !ALT) M.fl = F.fluss(); if (process.env.KT_O && !ALT) { M.fo = new KTFollow(SR, 0); Object.assign(M.fo.o, JSON.parse(process.env.KT_O)); }
+  const F = eval(CODE + '\n;({micTick,micTarget,micResync,pracTick,paket:typeof micPaket==="function"?micPaket:null,fluss:typeof flussNeu==="function"?flussNeu:null,pause:typeof flussPause==="function"?flussPause:null})'); if (F.fluss && !ALT) M.fl = F.fluss(); if (process.env.KT_O && !ALT) M.fo = new KTFollow(SR, 0, JSON.parse(process.env.KT_O));
   hoerer.pause = () => { if (F.pause && F.pause()) return; M.deaf = jetzt * 1000 + 550; setTimeout(() => { if (v.paused) F.micResync(); }, 120); };
   const PAKET = ALT ? 4096 : 1024, alteEin = (x) => { if (M.live < 0) M.live = 0; for (let j = 0; j < x.length; j++) M.ring[(M.wpos + j) % 65536] = x[j]; M.wpos = (M.wpos + x.length) % 65536; M.total += x.length; M.lag.push(0); if (M.lag.length > 24) M.lag.shift(); M.od.feed(x).forEach((o) => M.ses.addOnset(o)); };
   /* Spieler */

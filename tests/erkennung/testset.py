@@ -62,6 +62,13 @@ def proben_fremd(staerke):
     if _F is None:
         _F = {}
         halb = {n: i for i, n in enumerate(['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])}
+        eigen = {}                      # Ordner <midi>_<stärke 0..2>.f32 (48 kHz mono), wie ihn tests/mitspielen/hoer_ki.py ablegt
+        for f in os.listdir(FREMD):
+            if f.endswith('.f32'):
+                m, v = f[:-4].split('_'); x = np.fromfile(os.path.join(FREMD, f), np.float32)
+                pos = np.arange(int(len(x) * SR / 48000) - 2) * 48000 / SR; eigen.setdefault({'0': 'PP', '1': 'MF', '2': 'FF'}[v], {})[int(m)] = np.interp(pos, np.arange(len(x)), x).astype(np.float32)
+        for lage, d in eigen.items():   # gleich laut wie die App-Proben
+            g = 0.28 / np.median([np.abs(x).max() for x in d.values()]); _F[lage] = {m: x * g for m, x in d.items()}
         for f in os.listdir(FREMD):
             if f.endswith('.ogg'):
                 lage, name = f[:-4].split(' ')
