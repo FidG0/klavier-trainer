@@ -548,12 +548,16 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });
   /* rein: wie viel vom neu dazugekommenen Klang (80 bis 3000 Hz) auf den Teiltönen der gefragten Töne liegt. Eine Stimme bringt eine eigene Obertonreihe mit, die nur zufällig einen gefragten Ton trifft */
-  var ja = 0, alles = 1e-12, ganz = 1e-12;
+  /* mit: Töne, die gerade auch im Stück stehen, aber nicht gefragt sind (die andere Hand). Wer beide Hände spielt, obwohl nur eine geübt wird, blieb sonst dauernd hängen (25.12.) */
+  var alleT = this.mit ? ps.concat(this.mit.filter(function (m) { return ps.indexOf(m) < 0 && m > 20 && m < 109 && Math.max(rise(m - 21, 0), rise(m - 21, 1)) > o.rise; })) : ps;   /* nur wenn sie auch gerade neu klingen */
+  var ja = 0, jaE = 0, alles = 1e-12, ganz = 1e-12;
   for (i = Math.round(80 / an.bin); i < 3000 / an.bin; i++) {
     ganz += an.mag[i] * an.mag[i]; var e = an.mag[i] * an.mag[i] - 2 * Bm[i] * Bm[i]; if (e <= 0) continue; alles += e;
-    if (ps.some(function (m) { var f = root.KTListen.hz(m) / an.bin, h = Math.max(1, Math.round(i / f)); return Math.abs(i - h * f) < Math.max(2.5, 0.035 * h * f); })) ja += e;
+    var drauf = function (m) { var f = root.KTListen.hz(m) / an.bin, h = Math.max(1, Math.round(i / f)); return Math.abs(i - h * f) < Math.max(2.5, 0.035 * h * f); };
+    if (ps.some(drauf)) { ja += e; jaE += e; } else if (alleT !== ps && alleT.some(drauf)) ja += e;
   }
-  this.rein = alles < 0.35 * ganz && ps.some(function (m) { return on - alt[m] < 0.5; }) ? 1 : ja / alles;   /* dieselbe Taste schnell noch einmal: es kommt kaum Neues dazu, daraus lässt sich nichts ablesen */
+  this.eng = jaE / alles;   /* wie rein, aber ohne die andere Hand */
+  this.rein = alles < 0.35 * ganz && ps.some(function (m) { return on - alt[m] < 0.5; }) ? this.eng = 1 : ja / alles;   /* dieselbe Taste schnell noch einmal: es kommt kaum Neues dazu, daraus lässt sich nichts ablesen */
   return this.rein < o.rein ? ps.map(function () { return 0; }) : da;
 };
 /* Verstimmtes Klavier lernen: Steht es einen Viertelton tief, fand die App sonst fast nichts. Über die letzten rund zehn Anschläge zählt, bei welcher Verstimmung die

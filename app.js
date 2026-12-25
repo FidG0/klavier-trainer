@@ -3816,6 +3816,7 @@ function uiIv(ts) {
 var UHR = { t: null, ts: 0, neu: 0, raw: -1, run: false, off: /[?&]uhr=0\b/.test(location.search) };
 function uhrStep(ts) {
   var raw = v.currentTime, dt = (ts - UHR.ts) / 1000, sp = v.playbackRate || 1; UHR.ts = ts;
+  if (v.paused && UHR.sanft > performance.now() && Math.abs(raw - UHR.t) < 0.4 && Math.abs(raw - UHR.t) > 0.002) { UHR.t += (raw - UHR.t) * (1 - Math.exp(-dt * 12)); UHR.raw = raw; UHR.run = false; dirty(); return; }
   if (v.paused || v.seeking || v.ended) { UHR.t = raw; UHR.raw = raw; UHR.run = false; return; }
   if (!UHR.run) { UHR.t = raw; UHR.run = UHR.raw >= 0 && raw > UHR.raw && raw - UHR.raw < 0.2; UHR.raw = raw; return; }   /* nach Play steht das Video kurz, bis der Ton da ist */
   if (raw !== UHR.raw) UHR.neu = ts; else if (ts - UHR.neu > 60) return;   /* Video stockt: Bild steht mit */
@@ -4392,12 +4393,14 @@ function pracOnWrong(k) { if (P.active && P.mode === 'wait') P.bad[k] = true; }
    leise: Wer im Fluss spielt, hört nur sein Klavier. Wer zweimal lange überlegt, hört das Stück wie bisher bis kurz vor den nächsten Ton. Rückfall ?fluss=0 */
 var FLUSS = !/[?&]fluss=0/.test(location.search);
 /* an: Lautstärke und Tempo des Videos sind verstellt, last: Mikrofonzeit des letzten richtigen Tons (null: nicht im Fluss), k: seine Nummer, ons: noch offene Anschläge, bis: hier hält das Video, wart: seit wann es wartet, lang: wie oft hintereinander lange überlegt, eilig: gespielt, während der Lautsprecher noch klang, laut: wann das Stück aus dem Lautsprecher kam, seit: ab hier zählen Anschläge nach einer Denkpause, zwei: ein einzelner Ton, der schon einmal passte, fast: wie oft ein Griff bis auf einen Ton passte */
-function flussNeu() { return { last: null, k: -1, ons: [], bis: null, wart: 0, lang: 0, eilig: false, leise: true, laut: null, selbst: false, seit: M.total / M.sr, zwei: null, fast: null }; }
+function flussNeu() { return { last: null, k: -1, ons: [], bis: null, wart: 0, lang: 0, eilig: false, leise: true, laut: null, selbst: false, seit: M.total / M.sr, zwei: null, fast: null, tempo: 1, mal: null }; }
 function flussAus() { var F = M.fl; if (!F) return; if (F.an) { tonAus(false); if (v.playbackRate !== (S.speed || 1)) v.playbackRate = S.speed || 1; } M.fl = flussNeu(); }
 function flussEnde() { return P.active ? P.k1 : S.vevents.length - 1; }
+/* Töne beider Hände rund um diese Stelle: sie dürfen mitklingen, auch wenn nur eine Hand geübt wird */
+function andereHand(t) { var d = 0.6 * (S.speed || 1), ps = []; if (S.focus === 'B') return null; S.notes.forEach(function (n) { if (n.s > t - d && n.s < t + d && ps.indexOf(n.p) < 0) ps.push(n.p); }); return ps; }
 function flussHoert(o, E) {   /* rein: gehört zu wenig vom neuen Klang zu diesen Tasten, redet jemand oder eine andere Taste kam dazu. gleit: ein Klavierton steht still, eine Stimme gleitet. Sonst: welche Töne aus E wurden bei Anschlag o gespielt? streng: Beweis wie für einen fremden Ton */
   var spaet = M.fl.last == null || o.t - M.fl.last > (S.vevents[M.i].t - S.vevents[Math.max(0, M.i - 1)].t) / (S.speed || 1) * 1.3 + 0.2;   /* nur wer nicht im Takt ist, muss das beweisen */
-  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { M.fo.takt = false; o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); if (!streng) o.si = M.fo.sicher; o.rein = Math.max(o.rein || 0, M.fo.rein); if (M.fo.rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
+  return function (streng) { var n = E.join() + (streng ? '!' : '') + (spaet ? '?' : ''); o.r = o.r || {}; if (!o.r[n]) { M.fo.takt = false; M.fo.mit = andereHand(S.vevents[M.i].t); o.r[n] = M.fo.strike(micStueck, o.t, E, streng ? [] : E); if (!streng) o.si = M.fo.sicher; var rein = spaet && !(M.fo.sicher >= 4) && !(M.fl.mal && M.fl.mal.k === M.i && M.fl.mal.n > 1) ? M.fo.eng : M.fo.rein;   /* nach einer Pause redet eher jemand: die andere Hand zählt nur mit, wenn die Hör-KI sich sicher ist oder man es schon zum zweiten Mal spielt */ o.rein = Math.max(o.rein || 0, rein); if (rein < 0.75 || spaet && E.length < 2 && M.fo.gleit > 4.5) o.r[n] = E.map(function () { return 0; }); } return o.r[n]; };
 }
 /* spielte der Lautsprecher gerade selbst einen der gesuchten Töne oder einen, der dieselben Obertöne hat? Dann ist der Anschlag kein Beweis */
 function flussEcho(on, E) {
@@ -4420,9 +4423,10 @@ function flussWieder(tm) {
   for (var i = 0; i < F.ons.length; i++) {
     var o = F.ons[i]; if (o.alt === k || o.t < F.seit) continue; o.alt = k;
     if (flussEcho(o.t, ps) || M.fo.wucht(o.t) < 0.3) continue;
+    if (!F.mal || F.mal.k !== k) F.mal = { k: k, n: 0 }; F.mal.n++;
     var h = flussHoert(o, ps)(), fehlt = h.filter(function (x) { return !x; }).length;
-    /* beim dritten Mal darf bei Griffen ein Ton fehlen: bei tiefen Oktaven verdeckt der eine den anderen, sonst käme man hier nie weiter */
-    if (fehlt === 1 && ps.length > 1) { if (!F.fast || F.fast.k !== k) F.fast = { k: k, n: 0 }; if (++F.fast.n > 2) { F.fast = null; flussOk(k, o.t, true, tm); return; } }
+    /* beim zweiten Mal (bis 25.12. beim dritten) darf bei Griffen ein Ton fehlen, vielleicht hat ihn der Import erfunden. Und: bei tiefen Oktaven verdeckt der eine den anderen, sonst käme man hier nie weiter */
+    if (fehlt === 1 && ps.length > 1) { if (!F.fast || F.fast.k !== k) F.fast = { k: k, n: 0 }; if (++F.fast.n > 1) { F.fast = null; flussOk(k, o.t, true, tm); return; } }
     if (fehlt) continue;
     var akkord = ps.some(function (p) { return (p - ps[0]) % 12 !== 0; });
     if (akkord || M.fo.hoer && o.si > 4 || F.zwei && F.zwei.k === k && o.t - F.zwei.t > 0.25 && o.t - F.zwei.t < 6) { F.zwei = null; flussOk(k, o.t, true, tm); return; }
@@ -4439,6 +4443,8 @@ function flussSchritt(tm) {
     if (!echo) {
       flussHoert(o, ps)().forEach(function (x, q) { if (x) got[q] = o.t; });
       var z = ps.map(function (p, q) { return got[q]; });
+      /* fehlt nur die Oktave zu einem gespielten Ton, geht es im Fluss weiter: genau solche Töne erfindet der Import am ehesten (Oberton), und wer sie wirklich vergisst, soll nicht mitten im Stück hängen */
+      if (ps.length > 1 && z.filter(function (x) { return x == null; }).length === 1) { var fe = z.indexOf(undefined), og = ps.findIndex(function (p, q) { return z[q] != null && Math.abs(p - ps[fe]) === 12; }); if (og >= 0) z[fe] = z[og]; }
       if (z.every(function (x) { return x != null && o.t - x < 0.25; })) { flussOk(k, Math.min.apply(null, z), true, tm); return true; }
     }
     /* ein Ton daneben oder überhört, der übernächste sitzt aber zur richtigen Zeit: weiterlaufen statt mitten im Stück hängen bleiben. Der Ton davor zählt als Fehler */
@@ -4451,7 +4457,9 @@ function flussSchritt(tm) {
 }
 /* Ton k sitzt (gut) oder wurde übergangen: Rückmeldung, dann ist sofort der nächste dran */
 function flussOk(k, on, gut, tm) {
-  var F = M.fl, E = evPitches(k); F.k = k; F.last = on; F.ons = F.ons.filter(function (o) { return o.t > on; });
+  var F = M.fl, E = evPitches(k);
+  if (F.last != null && k > 0) { var dt = (S.vevents[k].t - S.vevents[k - 1].t) / (S.speed || 1), q = dt / Math.max(0.01, on - F.last); if (dt > 0.08 && q > 0.4 && q < 1.8) F.tempo += clamp(dt, 0.1, 0.5) * (clamp(q, 0.6, 1.4) - F.tempo); }
+  F.k = k; F.last = on; F.ons = F.ons.filter(function (o) { return o.t > on; });
   recLog(gut ? 'ok' : 'skip', { k: k, fluss: 1 });
   if (gut) { M.ok++; if (P.active && !P.bad[k]) P.hit[k] = true; P.combo = M.fails ? 0 : (P.combo || 0) + 1; hitFx(P.combo >= 5 ? 'Stark' : 'Richtig', 'good'); flashKeys(E, true); }
   else { M.bad++; P.combo = 0; pracOnWrong(k); flashKeys(E, false, 0.6); }
@@ -4488,15 +4496,24 @@ function flussWeiter(k, tm) {
   /* wo der Spieler im Stück jetzt gerade ist. Das Video hängt um die Erkennungszeit hinterher und holt das sanft auf, nur bei großem Abstand springt es */
   var da = Math.min(E[k].t + (tm + micAlter(tm) - F.last) * sp, E[k + 1].t), d = (da - T()) / sp;
   F.bis = E[k + 1].t; if (F.leise ? d > 0.4 || d < -0.4 : v.paused && Math.abs(d) > 0.4) seekDisp(da);
-  var rate = F.leise ? sp * clamp(1 + d, 1, 1.4) : sp; if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
+  /* 25.12. (Marvin: „nicht in richtiger Geschwindigkeit“, „hängt, glitscht“): das Bild lief immer im Tempo des Stücks und blieb stehen, sobald man etwas langsamer spielte.
+     Jetzt läuft es im Tempo des Spielers: es soll beim nächsten Ton sein, wenn der Spieler ihn nach seinem bisherigen Tempo anschlägt */
+  var bald = F.last + (E[k + 1].t - E[k].t) / sp / F.tempo - tm - micAlter(tm);
+  var rate = F.leise ? sp * clamp((E[k + 1].t - T()) / sp / Math.max(bald, 0.08), 0.5, 1.5) : sp; if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
   F.an = true; tonAus(F.leise); if (F.leise) F.laut = null; else F.laut = { mt: tm, vt: T(), bis: 1e9 };
   if (v.paused) { if (T() >= F.bis + (F.leise ? 0 : -0.2 * sp)) { flussHalt(); return; } F.selbst = true; var p = v.play(); if (p && p.catch) p.catch(function () {}); }
 }
+/* kleiner Rückweg zum wartenden Ton: ohne die Lichter zu löschen, und die Anzeige gleitet hin statt zu springen (uhrStep) */
+function flussBild(t) { UHR.sanft = performance.now() + 400; v.currentTime = clamp(t - S.set.sync / 1000, 0, v.duration || 0); dirty(); }
 /* Video ist beim nächsten Ton, der fehlt noch: stehen bleiben. Leise mit 0,2 s Kulanz, weil die Erkennung selbst rund 0,13 s braucht */
-function flussUhr() { var F = M.fl; if (F && F.bis != null && !v.paused && T() >= F.bis + (F.leise ? 0.2 : -0.2) * (S.speed || 1)) flussHalt(); }
+function flussUhr() {
+  var F = M.fl, sp = S.speed || 1; if (!F || F.bis == null || v.paused) return; var zu = T() - F.bis;
+  if (zu >= (F.leise ? 0.26 : -0.2) * sp) flussHalt();
+  else if (F.leise && zu >= 0.18 * sp && v.playbackRate > 0.31 * sp) v.playbackRate = 0.3 * sp;   /* erst langsam werden, dann stehen: ein kurzes Zögern soll das Bild nicht anhalten */
+}
 function flussHalt() {
   var F = M.fl, tm = M.total / M.sr; F.bis = null; F.halt = true; F.wart = performance.now(); if (F.laut) F.laut.bis = tm + micAlter(tm);
-  if (!v.paused) v.pause(); else F.halt = false; v.playbackRate = S.speed || 1; seekDisp(S.vevents[M.i].t + 0.015); M.ses.setTarget(M.E, tm, M.prevE);
+  if (!v.paused) v.pause(); else F.halt = false; v.playbackRate = S.speed || 1; if (F.leise) flussBild(S.vevents[M.i].t + 0.015); else seekDisp(S.vevents[M.i].t + 0.015); M.ses.setTarget(M.E, tm, M.prevE);
   if (!F.leise) M.deaf = performance.now() + 550;   /* nur für KTSession: der Lautsprecher klingt nach */
   updateUI();
 }
@@ -4578,6 +4595,7 @@ function followNeu(tm) {
       if (!P.hit[j] && !P.bad[j] && win(j).w0 <= vt && E[j].w1 >= vt) { c.push(E[j]); E[j].ps.forEach(function (p) { if (ps.indexOf(p) < 0) ps.push(p); }); }
     }
     if (!c.length) continue;
+    fo.mit = andereHand(vt);
     var neu = fo.strike(micStueck, on, ps, Math.abs(nah.t - vt) < 0.3 * sp ? nah.ps : []);
     c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
   }

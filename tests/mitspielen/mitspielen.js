@@ -8,7 +8,7 @@
 //   Davor möglich: KT_HOER=0 ohne Hör-KI, KT_KLAVIER=<Ordner> anderes Klavier (Dateien <Taste>_<Stärke>.f32, Mono, 48 kHz), KT_CENT=-50 verstimmt, KT_SR=44100 andere Abtastrate
 //   Immer auch an einem Klavier messen, von dem die Hör-KI nichts gelernt hat (Upright Piano KW, siehe LIZENZ-HoerKI.txt), sonst sind die Zahlen geschönt
 // Braucht ffmpeg. Vier Rechenkerne: rund 2,5 Minuten für alles, --modi grenzt ein. Simulation, kein echtes Handy.
-const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, ton, klopf, griffe, rnd, saat, lieder, netz } = require('./klang.js'), A = process.argv.slice(2);
+const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, handyNeu, wie, ton, klopf, griffe, rnd, saat, lieder, netz } = require('./klang.js'), A = process.argv.slice(2);
 const hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ? A[A.indexOf('--' + n) + 1] : d;
 const ALT = hat('alt'), RAUM = hat('raum'), TEMPO = +wert('tempo', 1), PAKET = +wert('paket', ALT ? 4096 : 1024), MODI = wert('modi', 'genau,mensch,luecken,falsch,oktave,quinte,akkord,klopfen,pause').split(',');
 /* so viel nicht oder falsch Gespieltes darf höchstens zählen. Null geht nicht: spielt man daneben, trifft man oft den Nachbarton, der gleich danach dran ist.
@@ -19,7 +19,7 @@ const LIEDER = lieder(), GRUND = LIEDER.filter((s) => !/\d$/.test(s.id) || globa
 function kind(ids) {
   netz(); require(R + '/ktlisten.js'); const app = fs.readFileSync(R + '/app.js', 'utf8');
   const teil = (von, bis) => { const i = app.indexOf(von), j = app.indexOf(bis, i); if (i < 0 || j < 0) throw new Error('app.js: ' + von + ' nicht gefunden'); return app.slice(i, j); };
-  const code = ALT ? teil('function followTick(', '/* 23.12.2026: neue Auswertung').trim() + ';followTick' : teil('function micStueck(', '/* Ende beim Mitspielen').trim() + ';followNeu.halt = pracHalt;followNeu';
+  const code = ALT ? teil('function followTick(', '/* 23.12.2026: neue Auswertung').trim() + ';followTick' : (/function andereHand.*/.exec(app) || [''])[0] + '\n' + teil('function micStueck(', '/* Ende beim Mitspielen').trim() + ';followNeu.halt = pracHalt;followNeu';
   const STATT = { daneben: 1, daneben2: 2, falsch: 1, oktave: 12, quinte: 7 }; const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   for (const id of ids) for (const hand of ['R', 'L', 'B']) for (const modus of MODI) {
     saat(7); const ev = griffe(LIEDER.find((s) => s.id === id).n.filter((n) => hand === 'B' || n[3] === hand).map((n) => n.slice())).filter((e) => e.t < 32); if (ev.length < 4) continue;
@@ -32,9 +32,11 @@ function kind(ids) {
       if (e.weg && modus === 'klopfen') klopf(out, uhr(e.t));
       if (!e.weg || dp || ohne > 0) e.ns.filter((n) => n[2] !== ohne).forEach((n) => ton(out, n[2] + dp, uhr(e.t) + e.off, uhr(e.t) + (n[1] - e.t) / TEMPO + e.off, 0.35 + 0.3 * rnd()));
     });
-    if (RAUM) raumNeu()(out); for (let i = 0; i < out.length; i++) out[i] = out[i] * 0.5 + (rnd() - 0.5) * (RAUM ? 0.004 : 0.0006);
+    /* KT_WIE=beide: geübt wird eine Hand, gespielt werden beide */
+    if (wie('beide') && hand !== 'B') LIEDER.find((s) => s.id === id).n.filter((n) => n[3] !== hand && n[0] < 32).forEach((n) => ton(out, n[2], uhr(n[0]), uhr(n[0]) + (n[1] - n[0]) / TEMPO, 0.3 + 0.2 * rnd()));
+    if (RAUM) raumNeu()(out); for (let i = 0; i < out.length; i++) out[i] = out[i] * 0.5 + (rnd() - 0.5) * (RAUM ? 0.004 : 0.0006); handyNeu()(out);
     /* Nachbau der Umgebung aus app.js: Pakete zu 4096 Werten, alle 60 ms ein Durchgang */
-    let jetzt = 0; const S = { speed: TEMPO }, v = { paused: false }, T = () => { let t = jetzt; for (const h of HALT) { if (t <= h) break; t = Math.max(h, t - 1); } return t * TEMPO; }, MET = {}, flashKeys = () => {}, timingChip = () => {}, window = global;
+    let jetzt = 0; const S = { speed: TEMPO, focus: hand, notes: LIEDER.find((s) => s.id === id).n.map((n) => ({ s: n[0], e: n[1], p: n[2], h: n[3] })) }, v = { paused: false }, T = () => { let t = jetzt; for (const h of HALT) { if (t <= h) break; t = Math.max(h, t - 1); } return t * TEMPO; }, MET = {}, flashKeys = () => {}, timingChip = () => {}, window = global;
     const M = { sr: SR, on: true, ctx: { get currentTime() { return jetzt; } }, lag: [], ring: new Float32Array(65536), wpos: 0, total: 0, live: 0 }, P = { active: true, mode: 'play', ev: ev.map((e) => ({ t: e.t, ps: e.ps })), open: [], nextK: 0, hit: {}, bad: {}, offs: [] };
     const micAlter = (tm) => M.lag.length ? clamp(jetzt - tm - Math.min.apply(null, M.lag), 0, 0.4) : 0;
     const pruef = eval(code); let erg = {}, stand = -1, L, Ls;
