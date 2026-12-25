@@ -1,0 +1,14 @@
+/* Klavier Trainer (25.12.2026): Rechenstrang für den Weg der Hände. Ein langes Stück kostet rund 1 bis 3 Sekunden Rechenzeit.
+   Vorher lief das in Häppchen auf der Seite mit und nahm jedem Bild der ersten Sekunden 4 ms weg, dazu stand es beim Spulen kurz still.
+   Gerechnet wird mit demselben planG aus kthandweich.js. Zurück kommt die fertige Bahn, die Noten darin sind durch ihre Nummer ersetzt. */
+importScripts('kthandweich.js');
+onmessage = function (e) {
+  var q = e.data;
+  try {
+    var W = self.KTHandWeich, k, P; for (k in q.HP) W.HP[k] = q.HP[k];
+    q.N.forEach(function (n, i) { n.o = { i: i }; });
+    P = W.plan(q.N, q.sd, q.mid, q.hr); if (!P) { postMessage({ id: q.id, P: null }); return; }
+    P.F.forEach(function (L) { L.forEach(function (c) { c.o = c.o.i; }); });
+    postMessage({ id: q.id, P: P }, [P.X, P.Y, P.O, P.R, P.dip, P.ten, P.rol].map(function (a) { return a.buffer; }).filter(function (b, i, A) { return A.indexOf(b) === i; }));
+  } catch (err) { postMessage({ id: q.id, err: String(err && err.message || err) }); }
+};

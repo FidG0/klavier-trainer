@@ -79,7 +79,7 @@ async function oeffne(st, o) {
     const ruhe = async () => { while (offen > 0 || (zuletzt !== gesehen && Date.now() - zuletzt < 80)) await new Promise((r) => setTimeout(r, 20)); gesehen = zuletzt; await pg.evaluate(() => Promise.all([...document.images, ...window.__bilder].filter((b) => b.src && (b.loading !== 'lazy' || b.complete)).map((b) => b.decode().catch(() => 0)))); };
     await pg.clock.install({ time: 0 }); await pg.clock.pauseAt(1000);
     await pg.addInitScript(vorlauf, { voll: !!o.voll, speicher: o.speicher || {} }); // erst nach der Uhr, sonst überschreibt sie den Vorlauf
-    const adr = /[?&]hw=/.test(o.url || '') ? o.url : (o.url ? o.url + '&' : '?') + 'hw=0'; // Hände ohne Rechenstrang: der liefert je nach Last ein Bild früher oder später
+    const adr = /[?&]hw=/.test(o.url || '') ? o.url : (o.url ? o.url + '&' : '?') + 'hw=0&strang=0'; // Hände ohne Rechenstrang, auch ihr Weg: der liefert je nach Last ein Bild früher oder später
     wo = 'Laden'; await pg.goto(`http://127.0.0.1:${PORT}/${st.pfad}/index.html${adr}`, { waitUntil: 'load' });
     wo = 'Schriften'; await pg.evaluate(() => Promise.all([...document.fonts].map((f) => f.load().catch(() => 0))));
     wo = 'Ladebild'; await ruhe(); await pg.evaluate(() => window.__uhrLos()); let v = 0; while (await pg.$('#splash')) { if ((v += 100) > 20000) throw new Error('Ladebild geht nicht weg'); await ruhe(); await pg.evaluate(() => Math.__seed(1)); await pg.clock.runFor(100); }
