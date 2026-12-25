@@ -417,7 +417,7 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiFrist: 1, kiTh: 0.6 }, o || {});
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6 }, o || {});
   /* mit Hör-KI darf die Anschlag-Suche viel empfindlicher sein: Fehlalarme sortiert das Netz aus */
   this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(45); this.stT = []; this.stF = [];
   if (this.hoer) this.o.th = this.o.kiTh;
@@ -534,7 +534,7 @@ Follow.prototype.strike = function (get, on, ps, nah) {
   for (var b = 0; b < 3; b++) { var cr = 0, ci = 0, w = 2 * Math.PI * gf / this.sr; for (i = 0; i < H; i++) { var j = b * (H >> 1) + i, x = Aw[j] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / H)); cr += x * Math.cos(w * j); ci -= x * Math.sin(w * j); } ph.push(Math.atan2(ci, cr)); }
   var d2 = ph[2] - 2 * ph[1] + ph[0]; d2 -= 2 * Math.PI * Math.round(d2 / (2 * Math.PI)); this.gleit = Math.abs(d2) * this.sr / (Math.PI * H);
   /* 24.12.2026: letztes Wort hat die Hör-KI (kthoer.js). Die Regeln oben bleiben als Sperre gegen Stimmen und Klopfen und als Rückfall.
-     kiWieder: klang dieselbe Taste gerade erst, muss das Netz sicherer sein, sonst zählt das Nachklingen als neuer Anschlag.
+     kiWieder: beim Warten muss das Netz sicherer sein, sonst zählt das Nachklingen oder Loslassen als neuer Anschlag und es geht von allein weiter.
      Beim Mitspielen (takt) schützt schon das Zeitfenster davor, da würde es nur echte Wiederholungen kosten */
   if (this.hoer) {
     var ho = this.hoer, hn = ho.N, kl = this.klang;
@@ -543,17 +543,21 @@ Follow.prototype.strike = function (get, on, ps, nah) {
       if (nah.length && !schwach) this.stimmen(ho.verstimmt(nah, vor), nah);
     }
     var W = ho.frage(kl.nach, kl.vor, ps);
-    this.sicher = Math.min.apply(null, W);   /* wie sicher sich das Netz beim unsichersten gefragten Ton ist */
-    var takt = this.takt; da = ps.map(function (m, k) { return W[k] > (nah.indexOf(m) < 0 ? o.kiFern : !takt && on - letzt[m] < o.kiFrist ? o.kiWieder : o.kiNah) ? Math.max(0.1, da[k]) : 0; });
+    var takt = this.takt; da = ps.map(function (m, k) { return W[k] > (nah.indexOf(m) < 0 ? o.kiFern : takt ? o.kiNah : o.kiWieder) ? Math.max(0.1, da[k]) : 0; });
+    this.sicher = da.reduce(function (a, x, k) { return x ? Math.min(a, W[k]) : a; }, 99); if (this.sicher === 99) this.sicher = -99;   /* wie sicher sich das Netz beim unsichersten gehörten Ton ist. Ein Ton, den der Import erfunden hat, zählt hier nicht mit */
   }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });
   /* rein: wie viel vom neu dazugekommenen Klang (80 bis 3000 Hz) auf den Teiltönen der gefragten Töne liegt. Eine Stimme bringt eine eigene Obertonreihe mit, die nur zufällig einen gefragten Ton trifft */
-  var ja = 0, alles = 1e-12, ganz = 1e-12;
+  /* mit: Töne, die gerade auch im Stück stehen, aber nicht gefragt sind (die andere Hand). Wer beide Hände spielt, obwohl nur eine geübt wird, blieb sonst dauernd hängen (25.12.) */
+  var alleT = this.mit ? ps.concat(this.mit.filter(function (m) { return ps.indexOf(m) < 0 && m > 20 && m < 109 && Math.max(rise(m - 21, 0), rise(m - 21, 1)) > o.rise; })) : ps;   /* nur wenn sie auch gerade neu klingen */
+  var ja = 0, jaE = 0, alles = 1e-12, ganz = 1e-12;
   for (i = Math.round(80 / an.bin); i < 3000 / an.bin; i++) {
     ganz += an.mag[i] * an.mag[i]; var e = an.mag[i] * an.mag[i] - 2 * Bm[i] * Bm[i]; if (e <= 0) continue; alles += e;
-    if (ps.some(function (m) { var f = root.KTListen.hz(m) / an.bin, h = Math.max(1, Math.round(i / f)); return Math.abs(i - h * f) < Math.max(2.5, 0.035 * h * f); })) ja += e;
+    var drauf = function (m) { var f = root.KTListen.hz(m) / an.bin, h = Math.max(1, Math.round(i / f)); return Math.abs(i - h * f) < Math.max(2.5, 0.035 * h * f); };
+    if (ps.some(drauf)) { ja += e; jaE += e; } else if (alleT !== ps && alleT.some(drauf)) ja += e;
   }
-  this.rein = alles < 0.35 * ganz && ps.some(function (m) { return on - alt[m] < 0.5; }) ? 1 : ja / alles;   /* dieselbe Taste schnell noch einmal: es kommt kaum Neues dazu, daraus lässt sich nichts ablesen */
+  this.eng = jaE / alles;   /* wie rein, aber ohne die andere Hand */
+  this.rein = alles < 0.35 * ganz && ps.some(function (m) { return on - alt[m] < 0.5; }) ? this.eng = 1 : ja / alles;   /* dieselbe Taste schnell noch einmal: es kommt kaum Neues dazu, daraus lässt sich nichts ablesen */
   return this.rein < o.rein ? ps.map(function () { return 0; }) : da;
 };
 /* Verstimmtes Klavier lernen: Steht es einen Viertelton tief, fand die App sonst fast nichts. Über die letzten rund zehn Anschläge zählt, bei welcher Verstimmung die
