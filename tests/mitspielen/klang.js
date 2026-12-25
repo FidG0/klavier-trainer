@@ -29,10 +29,23 @@ function raumNeu() {
     for (let i = 0; i < o.length; i++) { let s = 0; for (const d of D) { const q = d.b[d.i]; d.b[d.i] = o[i] * 0.25 + q * 0.8; d.i = (d.i + 1) % d.b.length; s += q; } const x = o[i] + s * 0.12; y = a * (y + x - xp); xp = x; o[i] = y; }
   };
 }
+/* KT_WIE=pedal,laut,... Dinge aus dem echten Leben, die in den Modi fehlen: pedal (alles klingt nach), laut (Mikrofon übersteuert), leise, agc und ns (Handy regelt
+   die Lautstärke nach, dämpft Leises weg), dazu in warten.js: beide (die andere Hand spielt mit), eilig (15 % schneller als das Stück), roll (Akkorde bis 45 ms auseinander),
+   liste (der Import hat sich geirrt: 4 % Töne zu viel, meist eine Oktave darüber, 3 % fehlen, gespielt wird das richtige Stück) */
+const WIE = (process.env.KT_WIE || '').split(',').filter(Boolean), wie = (n) => WIE.includes(n);
+function handyNeu() {
+  let e = 1e-4, g = 1, r = 1e-3;
+  return (x) => { for (let i = 0; i < x.length; i++) {
+    let y = x[i] * (wie('laut') ? 6 : wie('leise') ? 0.08 : 1); const a = Math.abs(y);
+    if (wie('agc')) { e += (a > e ? 0.002 : 0.00001) * (a - e); g += 0.0005 * (Math.min(20, 0.15 / Math.max(e, 1e-3)) - g); y *= g; }
+    if (wie('ns')) { r += (a > r ? 0.01 : 0.00015) * (a - r); y *= Math.min(1, Math.max(0.05, (r / 0.02) ** 1.5)); }
+    x[i] = Math.max(-1, Math.min(1, y));
+  } };
+}
 function ton(out, p, t, te, vel) {
   if (!B) { B = klang(); K = Object.keys(B).map(Number); }
   let Q = B, KQ = K; if (LAGEN) { const l = Object.keys(LAGEN); Q = LAGEN[l[Math.min(l.length - 1, Math.max(0, (vel - 0.35) / 0.3 * l.length | 0))]]; KQ = Object.keys(Q).map(Number); }
-  let b = KQ[0]; KQ.forEach((k) => { if (Math.abs(k - p) < Math.abs(b - p)) b = k; }); const s = Q[b], r = Math.pow(2, (p - b + STIMM) / 12), i0 = Math.round(t * SR), hold = Math.max(te, t + 0.12), n = Math.min((hold - t + 0.6) * SR, s.length / r - 2) | 0;
+  let b = KQ[0]; KQ.forEach((k) => { if (Math.abs(k - p) < Math.abs(b - p)) b = k; }); const s = Q[b], r = Math.pow(2, (p - b + STIMM) / 12), i0 = Math.round(t * SR), hold = Math.max(te, t + 0.12) + (wie('pedal') ? 2.5 : 0), n = Math.min((hold - t + 0.6) * SR, s.length / r - 2) | 0;
   for (let i = 0; i < n; i++) { const x = i * r, j = x | 0, f = x - j, tt = t + i / SR; if (i0 + i >= 0 && i0 + i < out.length) out[i0 + i] += (s[j] * (1 - f) + s[j + 1] * f) * vel * (tt > hold ? Math.exp(-(tt - hold) / 0.07) : 1); }
 }
 /* Knöchel auf Holz: kurzes Rauschen, tief gefiltert, dazu ein dumpfer Ton */
@@ -56,4 +69,4 @@ function schnell(ms) {
 /* Hör-KI dazuladen, falls die geprüfte Fassung eine hat. KT_HOER=0 prüft die festen Regeln allein */
 const netz = () => { if (process.env.KT_HOER !== '0' && fs.existsSync(R + '/kthoer.js')) require(R + '/kthoer.js'); };
 const lieder = () => { if (!global.KT_SONGS) require(R + '/songs.js'); return global.KT_SONGS.concat(...[60, 80, 100, 125, 150, 200].map(schnell)); };
-module.exports = { R, SR, klang, raumNeu, ton, klopf, silbe, griffe, rnd, saat, lieder, netz };
+module.exports = { R, SR, klang, raumNeu, handyNeu, wie, ton, klopf, silbe, griffe, rnd, saat, lieder, netz };
