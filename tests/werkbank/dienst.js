@@ -84,12 +84,14 @@ async function oeffne(st, o) {
     wo = 'Schriften'; await pg.evaluate(() => Promise.all([...document.fonts].map((f) => f.load().catch(() => 0))));
     wo = 'Ladebild'; await ruhe(); await pg.evaluate(() => window.__uhrLos()); let v = 0; while (await pg.$('#splash')) { if ((v += 100) > 20000) throw new Error('Ladebild geht nicht weg'); await ruhe(); await pg.evaluate(() => Math.__seed(1)); await pg.clock.runFor(100); }
     if (o.stueck != null) {
-      wo = 'Stück'; if (!(await pg.evaluate(() => !!window.KT_SONGS))) await pg.addScriptTag({ url: 'songs.js' });
+      wo = 'Stück'; const datei = /^[a-z]./.test(o.stueck) && [`../../beispiel/s-${o.stueck}.json`, `../hand-weich/${o.stueck}.json`].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f)); // Kennung statt Nummer: Stück der Sammlung oder Prüfstück
+      if (/^[a-z]./.test(o.stueck) && !datei) throw new Error('Stück unbekannt: ' + o.stueck); o.noten = datei ? JSON.parse(fs.readFileSync(datei, 'utf8')).n.map((r) => [r[0], r[1], r[2], r[3] ? 'R' : 'L']) : null;
+      if (!(await pg.evaluate(() => !!window.KT_SONGS))) await pg.addScriptTag({ url: 'songs.js' });
       await pg.evaluate((o) => {
         const K = window.__kt; K.S.demo = false;
         const TA = []; // Stück x: Tonleiter beidhändig, dann Akkorde und Sprünge, für Bewegungsproben
         if (o.stueck === 'x') { const n = (s, d, p) => TA.push([s, s + d, p, 'R'], [s, s + d, p - 24, 'L']); [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24].forEach((x, k) => n(1 + k * 0.15, 0.14, 60 + x)); [[60, 64, 67, 72], [61, 65, 68, 73], [59, 62, 67, 71], [63, 66, 70, 75], [60, 72], [62, 66, 69]].forEach((c, k) => c.forEach((p) => n(4 + k * 0.8, 0.7, p))); }
-        K.setNotes((o.stueck === 'x' ? TA : window.KT_SONGS[o.stueck].n).map((r) => ({ s: r[0], e: r[1], p: r[2], a: 0.8, h: r[3], f: 0, hx: false })));
+        K.setNotes((o.noten ? o.noten : o.stueck === 'x' ? TA : window.KT_SONGS[o.stueck].n).map((r) => ({ s: r[0], e: r[1], p: r[2], a: 0.8, h: r[3], f: 0, hx: false })));
         K.set3d(1); if (o.thema) K.setTheme(o.thema);
         document.getElementById('empty').style.display = 'none'; document.body.classList.remove('home-on');
         K.S.set.ghostH = false; Object.assign(K.S.set, o.set || {}); const t = document.getElementById('toast'); if (t) t.style.visibility = 'hidden'; K.dirty();

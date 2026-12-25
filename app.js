@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.45';
+var VERSION = '6.6.46';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1936,9 +1936,9 @@ function frame(dt) {
   for (m = FIRST; m <= LAST; m++) {
     /* Taste unten, solange ein Finger drauf ist; ist die Hand schon weiter (Pedal hält den Ton), bleibt sie nur schwach gefärbt */
     var frei = active[m] && active[m]._los != null && t > active[m]._los + 0.05 && !P.active && S.set.hands && weichOn();   /* 22.12.: der Finger ist schon weiter, der Ton klingt nach wie mit Pedal: die Taste leuchtet etwas leiser weiter (nicht beim Üben) */
-    var tgt = active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
+    var tgt = frei ? 0 : active[m] ? (nowS - HDRAW > 0.2 || t - active[m].s < 0.14 || nowS - (FKEY[m] || -9) < 0.12 ? 1 : 0.4) : 0; pa[m] = (pa[m] || 0) + (tgt - (pa[m] || 0)) * (1 - Math.exp(-dt * (tgt > (pa[m] || 0) ? 45 : 14)));
     /* Runde 6 (Video-Messlatte): solange der Ton klingt, leuchtet die Taste voll in der Notenfarbe, auch wenn die Hand schon weiter ist */
-    var gtg = active[m] ? (frei ? 0.72 : 1) : 0; glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
+    var gtg = active[m] ? (frei ? 0.14 : 1) : 0;   /* 25.12. (Marvin: Tasten leuchten, ohne dass ein Finger drauf liegt): hat der Finger losgelassen, geht die Taste hoch und das Licht fast aus. Ersetzt „leuchtet voll weiter“ aus Runde 6 */ glowA[m] = (glowA[m] || 0) + (gtg - (glowA[m] || 0)) * (1 - Math.exp(-dt * (gtg > (glowA[m] || 0) ? 45 : 10)));
   }
   if (G3) {
     var bkH = keyH * 0.62;
@@ -2693,7 +2693,7 @@ function planHand(hk) {
 }
 var FZ_AN = /[?&]fz=1/.test(location.search);
 function fzArt() { return FZ_AN || S.set.fzahl === true; }   /* Fingerzahlen statt Notennamen auf den fallenden Noten. Aus bis Marvins Okay, ansehen mit ?fz=1 */
-var FS24_AUS = /[?&]finger=0/.test(location.search);   /* Rückfall: ?finger=0 (Fingersatz und Handmaße wie bis 6.6.42), nur der Fingersatz: S.set.fs24 = false */
+var FS24_AUS = /[?&]finger=0/.test(location.search);   /* Rückfall: ?finger=0 (Fingersatz wie bis 6.6.42; die Hand selbst seit 6.6.46 nur noch über ?weich=0), dauerhaft: S.set.fs24 = false */
 function fs24On() { return !FS24_AUS && S.set.fs24 !== false; }
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
@@ -3063,7 +3063,6 @@ function on23(k) { return N23Q[k] != null ? N23Q[k] : N23Q.neu23 != null ? N23Q.
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {
-  if (FS24_AUS && KTHandWeich.HP.folg) Object.assign(KTHandWeich.HP, { u: 3.1, eng: 0.10, lift: 0.45, druck: 0.20, out: 1.5, cap: 8, lam: 8000, folg: 0 });   /* Rückfall ?finger=0: Hand wie bis 6.6.42 */
   var PL = handPlans(), P = h.wP, neu = h.wK !== PL.nk || h.wN !== S.notes || P && Math.abs(hr / P.hr - 1) > 0.12;
   if (!neu) { if (h.wG) weichMehr(h); return h.wP; }
   h.wK = PL.nk; h.wN = S.notes; h.wG = null; var A = [], sm = 0, sn = 0;

@@ -29,3 +29,4 @@ Mittel-, Ring- und kleinen Finger und ein weiter Akkord, im selben Gemini-Chat g
 
 hand-weich.webp und hand-weich.json (seit 22.12.2026, Schalter hw22, Standard an, Rückfall ?weich=0): die Haltung „offen“ aus demselben Quellblatt Q wie haende-q (Marvins Gemini),
 als ein Bild mit Netz und 15 Fingergliedern. Gebaut mit tests/hand-weich/netz.py. Keine fremden Bilder. Aus dem Vorbildvideo stammen nur gemessene Bewegungen, keine Bilder.
+hand-weich-relief.webp (seit 25.12.2026): Wölbung derselben Hand (Neigung und Höhe je Bildpunkt), mit tests/hand-weich/relief.py aus dem Umriss von hand-weich.webp gerechnet, kein neues Bild. Fehlt sie, bleibt die Hand flach gemalt (ohne Beugeschatten).

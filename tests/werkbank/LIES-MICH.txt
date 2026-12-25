@@ -10,7 +10,7 @@ Werkbank: Code finden, Probebilder, Film und Bewegung, Prüfungen und Freigabe, 
    Ergebnis: eine Tafel (Pfad steht in der letzten Zeile) und je Bild eine Zahl, wie viel sich geändert hat und wo.
    Ein Dienst hält Server, Browser und fertig geladene Seiten offen. Nach jeder gespeicherten Änderung lädt er von selbst neu,
    deshalb dauert der nächste Aufruf wenige Sekunden. Bilder fester Git-Stände werden nur einmal berechnet.
-     --themen a,b      Themen              --zeit 12,40     Sekunden im Stück         --stueck 1     Nummer in songs.js
+     --themen a,b      Themen              --zeit 12,40     Sekunden im Stück         --stueck 1     Nummer in songs.js, oder Kennung aus beispiel/ wie brindisi, oder sprung
      --gegen STAND     Git-Stände links (origin/main, Zweig, Commit, auch mehrere)   --stand STAND  statt des Arbeitsordners
      --set '{"x":1}'   Einstellungen im Spiel      --url '?x=1'   Adresszusatz        --speicher '{"kt:x":"1"}'  Browserspeicher
      --js 'Code'       läuft nach dem Laden (auch Dateipfad)   --seite   Startseite statt Spiel, mit --js auch andere Ansichten

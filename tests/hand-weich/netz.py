@@ -70,8 +70,8 @@ for gy in range(ny - 1):
         L = {lab0[i] for i in q if lab0[i] >= 0}
         tri.append((q[0], q[2], q[1], tuple(L), z.mean())); tri.append((q[1], q[2], q[3], tuple(L), z.mean()))
 VX = np.array(VX, float); lab0 = np.array(lab0)
-# Maschen, die nur über eine Lücke zwischen zwei Fingern spannen, weglassen
-T = [t[:3] for t in tri if not (len(t[3]) > 1 and t[4] < 0.75)]
+# Auch Maschen, die eine Lücke zwischen zwei Fingern überspannen, bleiben drin: ihre Mitte ist durchsichtig. Weggelassen fehlte dort ein Stück Fingerkontur (Kerbe, 25.12.)
+T = [t[:3] for t in tri]
 N = len(VX); W5 = np.zeros((N, 6))
 for i, l in enumerate(lab0): W5[i, l if l >= 0 else 5] = 1
 import collections

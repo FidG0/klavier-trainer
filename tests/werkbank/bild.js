@@ -25,7 +25,7 @@ async function dienst() {
   const [b, h] = a.groesse ? a.groesse.split('x').map(Number) : a.quer ? [782, 384] : [384, 782];
   const spiel = !a.seite, zeit = spiel ? String(a.zeit || '12,40,75').split(',').map(Number) : [0];
   const themen = String(a.themen || 'glut').split(',');
-  const o = (thema) => ({ thema, b, h, dpr: +a.dpr || 2, stueck: spiel ? (a.stueck === 'x' ? 'x' : +(a.stueck || 1)) : null, zeit, set: a.set ? JSON.parse(a.set) : {}, speicher: a.speicher ? JSON.parse(a.speicher) : {}, url: a.url || '', js: a.js ? (fs.existsSync(a.js) ? fs.readFileSync(a.js, 'utf8') : a.js) : '', ...(a.frisch ? { frisch: 1 } : {}), ...(a.voll ? { voll: 1 } : {}) });
+  const o = (thema) => ({ thema, b, h, dpr: +a.dpr || 2, stueck: spiel ? (/^[a-z]/.test(a.stueck) ? a.stueck : +(a.stueck || 1)) : null, zeit, set: a.set ? JSON.parse(a.set) : {}, speicher: a.speicher ? JSON.parse(a.speicher) : {}, url: a.url || '', js: a.js ? (fs.existsSync(a.js) ? fs.readFileSync(a.js, 'utf8') : a.js) : '', ...(a.frisch ? { frisch: 1 } : {}), ...(a.voll ? { voll: 1 } : {}) });
   const staende = [...(a.gegen ? String(a.gegen).split(',') : []), a.stand || 'arbeit'];
   const von = (x) => { const [v, b2] = String(x).split('-').map(Number); if (!(b2 > v)) throw new Error('So: --film 12-15 oder --bewegung 0-40'); return { von: v, bis: b2 }; };
   if (a.bewegung || a.film) {
