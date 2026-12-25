@@ -3,7 +3,7 @@
 //   --alt     Rückfall ?fluss=0 (Anhalten vor jedem Ton)      WB_APP=<Ordner> prüft eine andere Fassung der App
 //   Modi: tempo spielt das Stück im Originaltempo durch, mensch dazu bis 40 ms ungenau und mit schwankendem Tempo, langsam überlegt vor jedem Ton 0,6 bis 2,4 s (der Lautsprecher spielt mit und kommt ins Mikrofon),
 //   falsch trifft jeden zehnten Griff einen Halbton daneben (oktave, quinte entsprechend; eine Oktave hat dieselben Obertöne, da ist bis 30 % erlaubt), stopp hört nach jedem zwölften Griff 2,5 s auf, klopf klopft in diesen Pausen, stimme redet darin ab 1 s (--redeab 0.4 früher)
-//   Wie am Handy, davor setzen: KT_MIK=0.1 der Ton kommt so viel später an, KT_VIDEO=0.2 so lange braucht das Video nach jedem Anlauf, KT_RUCK=0.12 so lange friert die Seite etwa einmal je Sekunde ein
+//   Wie am Handy, davor setzen: KT_MIK=0.1 der Ton kommt so viel später an, KT_VIDEO=0.2 so lange braucht das Video nach jedem Anlauf, KT_SPIELER=0.6 der Spieler spielt nur mit 60 % vom Tempo des Stücks, KT_RUCK=0.12 so lange friert die Seite etwa einmal je Sekunde ein
 // Hängt die App mehr als 0,7 s hinterher, merkt der Spieler es, wartet 0,8 s und spielt den Ton, den die App zeigt: das ist ein „Stocker“.
 const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, handyNeu, wie, ton, klopf, silbe, griffe, rnd, saat, lieder, netz } = require('./klang.js'), A = process.argv.slice(2);
 const hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ? A[A.indexOf('--' + n) + 1] : d;
@@ -11,7 +11,7 @@ const TEMPO = +wert('tempo', 1), MODI = wert('modi', 'tempo,mensch,langsam,falsc
 const app = fs.readFileSync(R + '/app.js', 'utf8'), NEU = app.includes('function flussTick('), ALT = hat('alt') || !NEU;
 /* ganze Funktionen aus app.js holen, damit wirklich der Code der App läuft */
 const hol = (n) => { const m = new RegExp('^function ' + n + '\\(.*(?:\\n(?!\\}).*)*(?:\\n\\})?', 'm').exec(app); if (!m) return ''; const z = m[0].split('\n')[0]; return /\}\s*(\/\*.*)?$/.test(z) && (z.match(/\{/g) || []).length === (z.match(/\}/g) || []).length ? z : m[0]; };
-const CODE = ['evPitches', 'evIdx', 'micTarget', 'micResync', 'micTick', 'micStueck', 'micAlter', 'pracFlow', 'pracOnOk', 'pracOnWrong', 'pracTick', 'micPaket', 'flussNeu', 'flussAus', 'flussEnde', 'andereHand', 'flussHoert', 'flussEcho', 'flussTick', 'flussSchritt', 'flussWieder', 'flussStimme', 'flussOk', 'flussStart', 'flussWeiter', 'flussUhr', 'flussBild', 'flussHalt', 'flussPause'].map(hol).join('\n');
+const CODE = ['evPitches', 'evIdx', 'micTarget', 'micResync', 'micTick', 'micStueck', 'micAlter', 'pracFlow', 'pracOnOk', 'pracOnWrong', 'pracTick', 'micPaket', 'flussNeu', 'flussAus', 'flussEnde', 'andereHand', 'flussHoert', 'flussEcho', 'flussTick', 'flussSchritt', 'flussWieder', 'flussStimme', 'flussOk', 'flussStart', 'flussWeiter', 'flussUhr', 'flussBild', 'eineHand', 'flussHalt', 'flussPause'].map(hol).join('\n');
 
 
 function lauf(id, hand, modus) {
@@ -26,7 +26,7 @@ function lauf(id, hand, modus) {
   let jetzt = 0, pausen = 0, lautAb = 0, lautT = 0; const box = new Float32Array(SR * 400), uhren = [], out = new Float32Array(SR * 400), hall = hat('raum') ? raumNeu() : null, handy = handyNeu(), fertig = { da: false }, spiel = [];
   const setTimeout = (f, ms) => { uhren.push({ t: jetzt + ms / 1000, f }); }, performance = { now: () => jetzt * 1000 }, document = { hidden: false }, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), window = global, UHR = {}, dirty = () => {}, FLUSS = !ALT, MIT23 = true, tonAus = (m) => { v.muted = !!m; }, location = { search: '' }, HOER = true;
   const S = { speed: TEMPO, vevents, vnotes, notes: kennt, set: { sync: 0 }, demo: false, focus: hand }, MET = {}, MR = { on: false }, PS = { flow: true }, hoerer = {};
-  const VSTART = +process.env.KT_VIDEO || 0.05, MIK = +process.env.KT_MIK || 0, RUCK = +process.env.KT_RUCK || 0; let friert = 0, steht = 0, spruenge = 0, abstand = [];
+  const SPIEL = +process.env.KT_SPIELER || (wie('eilig') ? 1.15 : 1), VSTART = +process.env.KT_VIDEO || 0.05, MIK = +process.env.KT_MIK || 0, RUCK = +process.env.KT_RUCK || 0; let friert = 0, steht = 0, spruenge = 0, abstand = [];
   /* Video: läuft 50 ms nach play() los, das Pause-Ereignis kommt etwas später */
   const v = { duration: 1e4, paused: true, starts: 0, muted: false, rate: TEMPO, basis: 0, ab: 0, get currentTime() { return this.paused ? this.basis : this.basis + Math.max(0, jetzt - this.ab) * this.rate; }, set currentTime(t) { if (t < this.currentTime - 0.1 || t > this.currentTime + 0.25) { spruenge++; if (hat("spur")) process.stderr.write(`Sprung ${(t - this.currentTime).toFixed(2)} bei Griff ${M.i} von ${E.length}\n`); } this.basis = t; this.ab = Math.max(this.ab, jetzt); }, get playbackRate() { return this.rate; }, set playbackRate(r) { this.basis = this.currentTime; this.ab = Math.max(this.ab, jetzt); this.rate = r; },
     play() { if (this.paused) { this.paused = false; this.starts++; this.ab = jetzt + VSTART; } return null; }, pause() { if (!this.paused) { this.basis = this.currentTime; this.paused = true; pausen++; box.fill(0, (jetzt + 0.12) * SR | 0, (jetzt + 3) * SR | 0); setTimeout(() => hoerer.pause && hoerer.pause(), 5); } } };
@@ -55,8 +55,8 @@ function lauf(id, hand, modus) {
     } else if (jetzt >= naechst && j < E.length) {
       if (gezeigt < j && jetzt - zuletzt > 0 && jetzt - (schlag[gezeigt] != null ? schlag[gezeigt] : zeitAb[gezeigt] || jetzt) > 0.7) { stock++; ruck.push(E[gezeigt].t.toFixed(2) + ':' + E[gezeigt].ps); still = jetzt + 0.8; }
       else {
-        const f = STATT.includes(modus) && j > 2 && rnd() < 0.1 && !falschK[j]; zeitAb[j] = jetzt + 0.05; spiele(j, f); if (!anfang) anfang = jetzt; zuletzt = jetzt; if (modus === 'mensch') schwung = clamp(schwung + (rnd() - 0.5) * 0.06, 0.9, 1.12) * (wie('eilig') && schwung < 1.1 ? 1.03 : 1);
-        naechst = jetzt + (j + 1 < E.length ? (E[j + 1].t - E[j].t) / TEMPO / schwung : 9); j++;
+        const f = STATT.includes(modus) && j > 2 && rnd() < 0.1 && !falschK[j]; zeitAb[j] = jetzt + 0.05; spiele(j, f); if (!anfang) anfang = jetzt; zuletzt = jetzt; if (modus === 'mensch') schwung = clamp(schwung + (rnd() - 0.5) * 0.06, 0.9, 1.12);
+        naechst = jetzt + (j + 1 < E.length ? (E[j + 1].t - E[j].t) / TEMPO / schwung / SPIEL : 9); j++;
         if (['stopp', 'klopf', 'stimme'].includes(modus) && j % 12 === 0 && j < E.length) { still = jetzt + 2.5 + (modus === 'stimme' ? 1 : 0); klopfAb = jetzt + (modus === 'stimme' ? +wert('redeab', 1) : 0.4); }
       }
     } else if (j >= E.length && gezeigt < E.length && jetzt - zuletzt > 1.2) { stock++; ruck.push(E[gezeigt].t.toFixed(2) + ':' + E[gezeigt].ps); spiele(gezeigt, false); zuletzt = jetzt; if (gezeigt + 1 < E.length) { j = gezeigt + 1; naechst = jetzt + (E[j].t - E[j - 1].t) / TEMPO; } }
