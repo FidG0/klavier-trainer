@@ -159,11 +159,13 @@
       yield; setTilt(HP.tilt);
     }
     for (i = 0; i < C.length; i++) { drop(C[i]); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
+    yield; setTilt(HP.tilt);
     /* Einsinken und Ausholen der ganzen Hand, Spannung der freien Finger */
     var dip = new Float32Array(n), ten = new Float32Array(n), rol = new Float32Array(n), rw = new Float32Array(n);
     C.forEach(function (c) { var a = K(c.s - 0.22), b = K(c.s + 0.45); for (k = a; k <= b; k++) { var t = k * h + t0 - c.s, v = t < -0.05 ? -0.55 * Math.sin(Math.PI * ss((t + 0.22) / 0.17) * 0.5) : t < 0.05 ? -0.55 + 1.55 * ss((t + 0.05) / 0.1) : 1 - ss((t - 0.05) / 0.4); if (Math.abs(v) > Math.abs(dip[k]) || v > 0 && dip[k] < 0 && t > -0.02) dip[k] = v; } for (k = K(c.s - 0.15); k <= K(c.e); k++) ten[k] = 1; for (k = K(c.s - 0.06); k <= K(Math.min(c.e, c.s + 0.5)); k++) { rol[k] += (c.f - 2) / 2; rw[k]++; } });
-    for (k = 0; k < n; k++) if (rw[k]) rol[k] /= rw[k];
+    yield; for (k = 0; k < n; k++) if (rw[k]) rol[k] /= rw[k];
     [[dip, 2, 2], [ten, 9, 3], [rol, 4, 3]].forEach(function (q) { for (var z = 0; z < q[2]; z++) { var s = 0, A = q[0], o = new Float32Array(A), m = 2 * q[1] + 1; for (k = -q[1]; k < n; k++) { s += k + q[1] < n ? o[k + q[1]] : 0; s -= k - q[1] - 1 >= 0 ? o[k - q[1] - 1] : 0; if (k >= 0) A[k] = s / m; } } });
+    yield; setTilt(HP.tilt);
     C.forEach(function (c) { if (c.o) c.o._los = c.e; });   /* wann der Finger wirklich loslaesst, fuer das Tastenlicht */
     return { hr: hr, t0: t0, n: n, h: h, X: ax, Y: ay, O: ao, R: rot, dip: dip, ten: ten, rol: rol, F: F, sd: sd };
   }
@@ -291,21 +293,21 @@
   function at(C, u, v, ws) { var k = u / 3 * NS, i = k < 0 ? 0 : k >= NS ? NS - 1 : k | 0, t = k - i, o = i * 5, nx = C[o + 2], ny = C[o + 3], e = t < 0 ? 0 : t > 1 ? 1 : t; nx += (C[o + 7] - nx) * e; ny += (C[o + 8] - ny) * e;
     AT[0] = C[o] + (C[o + 5] - C[o]) * t + nx * v * ws; AT[1] = C[o + 1] + (C[o + 6] - C[o + 1]) * t + ny * v * ws; AT[2] = C[o + 4] + (C[o + 9] - C[o + 4]) * e; return AT; }
   var VS = '#version 300 es\nin vec2 p;in vec2 z;in vec4 q;in vec3 r;out vec3 vr;uniform vec4 S;uniform vec3 D;out vec4 vq;out vec2 vp;out float vs;void main(){vq=q;vr=r;vs=z.y;float h=max(0.,z.x);vec2 e=p+D.xy*h/(1.+h*S.w);vp=e;gl_Position=vec4(e.x*S.x-1.+S.z,1.-e.y*S.y,0.,1.);}';
-  var FS = '#version 300 es\nprecision highp float;in vec4 vq;in vec3 vr;uniform sampler2D R;uniform float V;in vec2 vp;in float vs;uniform sampler2D T;uniform vec3 D;uniform vec3 N;uniform vec3 L[5];uniform vec4 A;uniform vec2 Y;uniform vec2 H;uniform float S2;out vec4 o;' +
+  var FS = '#version 300 es\nprecision highp float;in vec4 vq;in vec3 vr;uniform sampler2D R;uniform float V;uniform float GZ;in vec2 vp;in float vs;uniform sampler2D T;uniform vec3 D;uniform vec3 N;uniform vec3 L[5];uniform vec4 A;uniform vec2 Y;uniform vec2 H;uniform float S2;out vec4 o;' +
     'void main(){vec2 t=vq.xy;float fd=1.-smoothstep(Y.x,Y.y,t.y);' +
     'if(D.z>0.){float s=textureLod(T,t,3.5).a*.2;for(int i=0;i<8;i++){float w=float(i)*.785;s+=textureLod(T,t+vec2(cos(w),sin(w))*(i%2==0?.020:.034),3.5).a*.1;}s=smoothstep(.26,.95,s);o=vec4(.10,.03,.09,1.)*(s*D.z*fd*(1.-smoothstep(H.x-S2,H.x+S2*.4,vp.y)));return;}' +
     'vec4 c=texture(T,t,-.7);float dk=1.-smoothstep(.30,.62,dot(c.rgb,vec3(.3,.59,.11))/max(c.a,.01));c.rgb=mix(c.rgb,vec3(.80,.40,.24)*c.a,dk*.55);c.rgb=min(c.rgb*mix(vec3(1.07,1.13,1.10),vec3(1.,.97,.94),smoothstep(.15,.75,t.y)),vec3(c.a));' +
     /* Plastik: Oberfläche aus dem Relief, mit dem Glied gedreht (vr: Drehung im Bild, Beugung, gemalte Richtung). Drei weiche Tonstufen, Licht von vorn oben rechts wie im Blatt */
     'vec3 n=vec3(0.,0.,1.);if(V>0.){vec2 b=(texture(R,t).rg*255.-128.)/127.;n=vec3(b,sqrt(max(.02,1.-dot(b,b))));}' +
     'vec2 e=vec2(cos(vr.z),sin(vr.z)),x=vec2(e.y,-e.x);float na=dot(n.xy,e),nx=dot(n.xy,x),cp=cos(vr.y),sp=sin(vr.y);n=vec3(e*(na*cp+n.z*sp)+x*nx,n.z*cp-na*sp);float ca=cos(vr.x),sa=sin(vr.x);n.xy=vec2(ca*n.x-sa*n.y,sa*n.x+ca*n.y);' +
-    'float nl=dot(n,vec3(.38,.16,.911));float s1=smoothstep(.50,.72,nl),s2=smoothstep(.10,.42,nl),s3=smoothstep(.955,.995,nl);' +
-    'float wt=clamp((nl-.905)*1.0,-.18,.07)*V;c.rgb*=vec3(1.)+wt*vec3(.75,1.05,1.05);' +   /* Handrücken: Knöchel und Sehnen heben sich weich ab, die Tonstufen allein ließen ihn flach */
-    'c.rgb*=mix(vec3(1.),mix(vec3(.62,.42,.42),mix(vec3(.86,.70,.67),vec3(1.),s1),s2),V);c.rgb+=c.a*vec3(.10,.085,.06)*s3*V*step(.5,V);' +
+    'float nl=dot(n,vec3(.38,.16,.911));float s1=smoothstep(.52,.66,nl),s2=smoothstep(.14,.36,nl),s3=smoothstep(.955,.995,nl);' +
+    'float wt=clamp((nl-.905)*1.0,-.18,.07*min(1.,GZ))*V;c.rgb*=vec3(1.)+wt*vec3(.75,1.05,1.05);' +   /* Handrücken: Knöchel und Sehnen heben sich weich ab, die Tonstufen allein ließen ihn flach */
+    'c.rgb*=mix(vec3(1.),mix(vec3(.62,.42,.42),mix(vec3(.86,.70,.67),vec3(1.),s1),s2),V);c.rgb+=c.a*vec3(.10,.085,.06)*s3*GZ;' +
     'c.rgb*=mix(vec3(1.),vec3(.86,.62,.52),smoothstep(Y.x-.30,Y.y,t.y));' +
     /* Licht der klingenden Noten: stark an der drückenden Kuppe, weich über die Hand, dazu eine Kante nach oben zur Trefferlinie */
     'float l=0.;for(int i=0;i<5;i++){vec2 d=(vp-L[i].xy)*A.w;l+=L[i].z*(.76*exp(-dot(d,d)*4.)+.24*exp(-dot(d,d)*.45));}l=min(l,1.);' +
     'float r=clamp(c.a-textureLod(T,t+vec2(0.,-.017),2.).a,0.,1.);' +
-    'float up=mix(1.,smoothstep(-.35,.75,n.y),V);l*=.45+.55*up;float m=clamp(A.x+A.y*l,0.,1.);c.rgb=c.rgb*mix(vec3(1.),.50+.85*N,m)+N*c.a*(A.z*r*(.35+l)+.16*l*A.y);' +
+    'float up=mix(1.,smoothstep(-.35,.75,n.y),V);l*=.45+.55*up;float m=clamp(A.x+A.y*l,0.,1.);c.rgb=c.rgb*mix(vec3(1.),.50+.85*N,m)+N*c.a*(A.z*r*(.35+l)+.16*l*A.y*(.4+.6*GZ));' +
     /* gebeugte Kuppe: wo die Oberfläche wegkippt, eine Tuschelinie wie im Blatt, dahinter weich zu Ende */
     'float bg=V*smoothstep(.10,.35,sp),kn=mix(1.,smoothstep(.26,.46,n.z),bg);c.rgb=mix(vec3(.36,.16,.14)*c.a,c.rgb,kn);c*=mix(1.,smoothstep(.04,.24,n.z),bg);o=min(c,vec4(c.a))*fd;}';
   function sh(t, s) { var o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error('KTHandWeich ' + g.getShaderInfoLog(o)); return o; }
@@ -313,7 +315,7 @@
     if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); g = null; }); cv.addEventListener('webglcontextrestored', function () { try { init(); } catch (e) { Q.st = -1; } }); }
     g = cv.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, depth: false, preserveDrawingBuffer: false }); if (!g) throw new Error('KTHandWeich ohne WebGL2');
     pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, VS)); g.attachShader(pr, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error('KTHandWeich Link ' + g.getProgramInfoLog(pr)); g.useProgram(pr);
-    ['S', 'D', 'N', 'L', 'A', 'Y', 'H', 'T', 'S2', 'R', 'V'].forEach(function (k) { U[k] = g.getUniformLocation(pr, k); });
+    ['S', 'D', 'N', 'L', 'A', 'Y', 'H', 'T', 'S2', 'R', 'V', 'GZ'].forEach(function (k) { U[k] = g.getUniformLocation(pr, k); });
     var a = g.getAttribLocation(pr, 'q'), b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, M.uv, g.STATIC_DRAW); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 4, g.FLOAT, false, 0, 0);
     vb = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, vb); D = new Float32Array(M.n * 7); g.bufferData(g.ARRAY_BUFFER, D.byteLength * 2, g.DYNAMIC_DRAW);
     b = g.createBuffer(); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, b); g.bufferData(g.ELEMENT_ARRAY_BUFFER, M.t, g.STATIC_DRAW);
@@ -351,7 +353,7 @@
     return W.J.map(function (j) { return [ox + mr * j[3][0] * k, oy - j[3][1] * k]; });
   }
   /* Stellschrauben des Aussehens: per Breite der Finger mit der Höhe, sx/sy/sa Schattenwurf, amb/lit/rim Notenlicht, y0/y1 Auslaufen am Handgelenk, bk ab welcher Beugung der Schattenton kommt */
-  var LK = { dpr: 2.3, per: 0.08, duenn: 0.10, spitz: 0.08, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.30, amb: 0.05, lit: 0.95, rim: 0.85, y0: 0.74, y1: 0.95, bk: 0.95, vol: 0.72 };
+  var LK = { dpr: 2.3, per: 0.08, duenn: 0.10, spitz: 0.08, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.30, amb: 0.05, lit: 0.95, rim: 0.45, y0: 0.74, y1: 0.95, bk: 0.95, vol: 0.72, glanz: 0 };   /* glanz 0: matt wie im Vorbild (Marvin 25.12. 16:48 „die Hände glänzen noch zu sehr“), 1 = wie 6.6.47 */
   function paint(cx, L, dpr) {
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
     var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; if (cv.width !== mw * L.length || cv.height !== mh) { cv.width = mw * L.length; cv.height = mh; }
@@ -360,7 +362,7 @@
     L.forEach(function (h, i) {
       h.arm = armLen(h); var ae = (h.arm - ARM) / 1.05; g.uniform2f(U.Y, LK.y0 + 0.13 * ae, LK.y1 + 0.03 * ae);
       var k = h.k * dpr, ox = mw * 0.5, oy = mh * 0.42, T = skin(h, k, ox, oy), off = i * D.byteLength, c = h.col || [255, 255, 255], ll = [], f;
-      g.bufferSubData(g.ARRAY_BUFFER, off, D); g.vertexAttribPointer(ap, 2, g.FLOAT, false, 28, off); g.vertexAttribPointer(az, 2, g.FLOAT, false, 28, off + 8); g.vertexAttribPointer(aw, 3, g.FLOAT, false, 28, off + 16); g.uniform1f(U.V, Q.rel ? LK.vol : 0); g.enable(g.SCISSOR_TEST); g.scissor(mw * i, 0, mw, mh);
+      g.bufferSubData(g.ARRAY_BUFFER, off, D); g.vertexAttribPointer(ap, 2, g.FLOAT, false, 28, off); g.vertexAttribPointer(az, 2, g.FLOAT, false, 28, off + 8); g.vertexAttribPointer(aw, 3, g.FLOAT, false, 28, off + 16); g.uniform1f(U.V, Q.rel ? LK.vol : 0); g.uniform1f(U.GZ, Q.rel ? LK.glanz : 0); g.enable(g.SCISSOR_TEST); g.scissor(mw * i, 0, mw, mh);
       g.uniform4f(U.S, 2 / (mw * L.length), 2 / mh, 2 * i / L.length, LK.sk / k); g.uniform3f(U.N, c[0] / 255, c[1] / 255, c[2] / 255); g.uniform4f(U.A, h.fx ? LK.amb : 0, h.fx ? LK.lit : 0, h.fx ? LK.rim : 0, 1 / (k * 0.62)); g.uniform1f(U.S2, k * 0.12); g.uniform2f(U.H, (h.kb == null ? 1e6 : (h.kb - h.y) * dpr + oy), LK.bk);
       for (f = 0; f < 5; f++) ll.push(T[f][0], T[f][1], h.fx ? h.gl[f] || 0 : 0); g.uniform3fv(U.L, ll);
       g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE); g.uniform3f(U.D, LK.sx, LK.sy, LK.sa); g.drawElements(g.TRIANGLES, M.nt, g.UNSIGNED_SHORT, 0);
