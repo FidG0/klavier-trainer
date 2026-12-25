@@ -15,7 +15,7 @@ kopf, rest = m.split('/*KOPF*/\n')[1].split('/*PITS*/\n')
 grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
-for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 3.20,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.30,'), ('dip: 0.24', 'dip: 0.40'), ('nick: 0.03', 'nick: 0.06'), ('weich: .030', 'weich: .034'), ('eng: 0.15', 'eng: 0.10'), ('luft: 0.24', 'luft: 0.29'), ('frei: 0.2,', 'frei: 0.4,'), ('arm: 0.36', 'arm: 0.32'),
+for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 3.20,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('nick: 0.03', 'nick: 0.06'), ('weich: .030', 'weich: .027'), ('lam: 12000', 'lam: 5000'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.10'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.42, 0.38, 0.42, 0.44]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.55, 0.55, 0.55, 0.50]')]:
     assert a in hp, a
@@ -34,6 +34,9 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.30 
              ('Math.min(0.60, Math.max(0.07, gap * 0.95))', 'Math.min(f ? 0.40 : 0.32, Math.max(0.07, gap * 0.8))'), ('var Tn = Math.min(0.60,', 'var Tn = Math.min(f ? 0.40 : 0.32,'),
              # Griffe so suchen, dass der Daumen neben dem Zeigefinger zu sehen bleibt
              ('v += w * (20 * ex * ex', 'v += w * ((c.f ? 0 : 1.5 * Math.pow(Math.max(0, q[0] + 0.45), 2)) + 20 * ex * ex'),
+             # Handgelenk dreht sichtbar zum spielenden Finger (im Vorbild rund 15 Grad) und gibt beim Halten langsam nach
+             ('(c.f - 2) * 0.06', '(c.f - 2) * 0.10'), ('smooth(w, [r], 60000)', 'smooth(w, [r], 6000)'),
+             ('0.010 * Math.sin(tw * 1.15 + 2 * sd)', '0.022 * Math.sin(tw * 1.15 + 2 * sd)'), ('(0.035 + 0.035 * idle)', '(0.06 + 0.02 * idle)'), ('(0.035 + 0.035 * (1 - lin(P, P.ten, T)))', '(0.06 + 0.02 * (1 - lin(P, P.ten, T)))'),
              # Daumen auf schwarzer Taste weiter vorn, sonst verschwindet er hinter dem Zeigefinger
              ('(c.f % 4 ? 0.46 : 0.52)', '(c.f ? c.f < 4 ? 0.46 : 0.52 : 0.60)'), ('c.bl ? 0.54 : 0.93', 'c.bl ? (f ? 0.54 : 0.61) : 0.93'),
              ('(c.mb ? 0.20 : 0.60) : 0.74', '(c.mb ? 0.20 : 0.46) : 0.62')]:
