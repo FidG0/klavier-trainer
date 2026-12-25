@@ -5,3 +5,7 @@ film.js    node film.js <App-Ordner> <Ausgabe> <Stück 0|1|x> <von> <bis> <Bilde
 bahn.js    prüft die geplante Bewegung ohne Browser in 1 bis 2 Sekunden: Tempo, Ruckeln, Treffer je Hand. Notenlisten vorher mit noten.js holen.
 noten.js   schreibt die Noten samt Fingern aus der App nach <Ausgabe>/n.json (Aufruf wie film.js)
 mess.py    vergleicht mehrere tips.json: Weg je Bild, Ruckeln, Sprünge (in Tastenbreiten)
+kontakt.js liegt bei jedem Ton eine Kuppe auf der Taste, und wie lange? Ganze Stücke ohne Browser (--nur, --bis, --hp, --fehl, --liste). Vor jeder Änderung an Bahn oder Haltung laufen lassen.
+           Stand 25.12.2026 (--bis 40, 14.697 Töne): Anschlag 99,1 %, gehalten 99,0 %. Vorher (6.6.45): 97,2 und 98,3, bei weiten Sprüngen lagen Finger bis 0,8 s neben leuchtenden Tasten.
+sprung.json selbst gebautes Übungsstück mit weiten Sprüngen und Akkorden für kontakt.js und die Werkbank (--stueck sprung).
+relief.py  baut ref/hand-weich-relief.webp (Wölbung) aus ref/hand-weich.webp. Braucht numpy, scipy, Pillow.
