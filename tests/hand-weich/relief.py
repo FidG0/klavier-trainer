@@ -20,7 +20,7 @@ def huegel(p, s, k):
 def sehne(p, q, s, k):
     global h; v = q - p; t = np.clip(((x - p[0]) * v[0] + (y - p[1]) * v[1]) / (v @ v), 0, 1); e = (x - p[0] - v[0] * t) ** 2 + (y - p[1] - v[1] * t) ** 2; h = h + k * (1 - t) ** 1.2 * np.exp(-e / (2 * s * s))
 hg = np.array([360., 700.])
-for f in range(1, 5): huegel(J[f][0], 23, 16); sehne(J[f][0], J[f][0] + (hg - J[f][0]) * 0.80, 16, 9); huegel(J[f][1], 15, 5); huegel(J[f][2], 12, 3)
+for f in range(1, 5): huegel(J[f][0], 25, 11); sehne(J[f][0], J[f][0] + (hg - J[f][0]) * 0.80, 16, 9); huegel(J[f][1], 15, 5); huegel(J[f][2], 12, 3)
 huegel(J[0][1], 24, 9); huegel(J[0][2], 17, 6)
 h = np.where(a, h, 0); hs = nd.gaussian_filter(h, 2.2)[P:P + H, P:P + W]; gy, gx = np.gradient(nd.gaussian_filter(np.where(a, h, nd.gaussian_filter(h, 4)), 2.2)); gx, gy = gx[P:P + H, P:P + W], gy[P:P + H, P:P + W]
 n = np.sqrt(gx * gx + gy * gy + 1); out = np.dstack([128 - 127 * gx / n, 128 + 127 * gy / n, hs / U0 / HMAX * 255]).round().clip(0, 255).astype('uint8')
