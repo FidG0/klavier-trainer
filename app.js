@@ -2643,7 +2643,7 @@ function planHand(hk) {
     if (f1.length && f5.length && Math.abs(f1[0].p - f5[0].p) >= 11) { OCT[hk].push(e.s); e.oct = Math.min(f1[0].p, f5[0].p); f1.forEach(function (n) { n.oct = true; }); f5.forEach(function (n) { n.oct = true; }); }
   });
   /* die weiche Hand plant ihre Lage selbst (weichPlan): hier genügt die Mitte, das spart beim Öffnen die Hälfte der Zeit. Genau nur, wenn die Ersatzhand gezeichnet wird */
-  var grob = weichOn() && !WHERS, rt = [0, 1, 2, 3, 4].map(function (i) { return restTip(i)[0]; });
+  var grob = handGrob(), rt = [0, 1, 2, 3, 4].map(function (i) { return restTip(i)[0]; });
   ev.forEach(function (e) {
     var c = 0; e.n.forEach(function (n) { c += keyU(n.p) - sd * rt[n.hf - 1]; }); c /= e.n.length;
     /* erreichbare Lagen um die Mitte herum absuchen */
@@ -2698,7 +2698,7 @@ var FS24_AUS = /[?&]finger=0/.test(location.search);   /* Rückfall: ?finger=0 (
 function fs24On() { return !FS24_AUS && S.set.fs24 !== false; }
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
-  var wo = (weichOn() ? 'f' : '') + (fs24On() ? 'g' : ''), sig = wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
+  var wo = (weichOn() ? 'f' : '') + (fs24On() ? 'g' : ''), sig = wo + (handGrob() ? 'r' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
   if (sig !== HPL.sig || HPL.n !== S.notes) { HPL.sig = sig; HPL.n = S.notes;   /* dasselbe Stück neu geöffnet: gleiche Kennung, aber neue Noten ohne Finger */ HPL.nk = (S.fvName || '') + wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
@@ -3062,6 +3062,7 @@ function klarRand(an, th) {
 }
 function on23(k) { return N23Q[k] != null ? N23Q[k] : N23Q.neu23 != null ? N23Q.neu23 : S.set[k] !== false && S.set.neu23 !== false; }
 var WHERS = false;   /* Ersatzhand gebraucht, weil die weiche Hand nicht lädt */
+function handGrob() { return weichOn() && RSTON && !WHERS; }   /* nur solange wirklich die weiche Hand gezeichnet wird, die Ersatzhand braucht die genaue Lage */
 function weichOn() { return !WH_AUS && S.set.hw22 !== false && S.set.hspr === true && S.set.hpart === 'D' && hpOn() && !!window.KTHandWeich && KTHandWeich.Q.st >= 0; }
 /* Bahn einer Hand für das ganze Stück, neu nur bei anderen Noten oder deutlich anderem Tastenformat. Lange Stücke in Häppchen von 4 ms je Bild */
 function weichPlan(h, hk, hr) {

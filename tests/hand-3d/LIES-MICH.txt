@@ -1,0 +1,6 @@
+Räumliche Hand (25.12.2026), aus bis zu Marvins Wahl. Ansehen: ?hand=a (hell) oder ?hand=b (warm)
+bau.py       baut kthand3d.js: Bewegung aus kthandweich.js, Gelenke aus modell.js, Zeichnen aus zeichnen.js. kthand3d.js nie von Hand ändern.
+             Nach jeder Änderung an der Bewegung in kthandweich.js laufen lassen.
+modell.py    hat ref/hand-3d.bin aus der MakeHuman-Hand (CC0) gebaut (aus App-PR 79).
+Messen:      node tests/hand-weich/kontakt.js --hand kthand3d.js --bis 40
+Bild:        node tests/werkbank/bild.js --stueck brindisi --themen glut --zeit 6.5 --url "?hand=a"

@@ -353,7 +353,7 @@
     return W.J.map(function (j) { return [ox + mr * j[3][0] * k, oy - j[3][1] * k]; });
   }
   /* Stellschrauben des Aussehens: per Breite der Finger mit der Höhe, sx/sy/sa Schattenwurf, amb/lit/rim Notenlicht, y0/y1 Auslaufen am Handgelenk, bk ab welcher Beugung der Schattenton kommt */
-  var LK = { dpr: 2.3, per: 0.08, duenn: 0.10, spitz: 0.08, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.30, amb: 0.05, lit: 0.95, rim: 0.45, y0: 0.74, y1: 0.95, bk: 0.95, vol: 0.72, glanz: 0 };   /* glanz 0: matt wie im Vorbild (Marvin 25.12. 16:48 „die Hände glänzen noch zu sehr“), 1 = wie 6.6.47 */
+  var LK = { dpr: 2.3, per: 0.08, duenn: 0.10, spitz: 0.08, sx: 0.40, sy: -0.46, sk: 1.5, sa: 0.30, amb: 0.05, lit: 0.95, rim: 0.25, y0: 0.74, y1: 0.95, bk: 0.95, vol: 0.72, glanz: 0 };   /* glanz 0: matt wie im Vorbild (Marvin 25.12. 16:48 „die Hände glänzen noch zu sehr“), 1 = wie 6.6.47 */
   function paint(cx, L, dpr) {
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
     var mw = Math.ceil(K0 * 4.9 / 16) * 16, mh = Math.ceil(K0 * 4.7 / 16) * 16; if (cv.width !== mw * L.length || cv.height !== mh) { cv.width = mw * L.length; cv.height = mh; }

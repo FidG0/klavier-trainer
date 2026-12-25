@@ -8,7 +8,7 @@
    leer: Töne, deren Taste länger als 0,12 s ohne Finger unten ist. Klang: Anteil der ganzen Tondauer mit Kuppe (Rest klingt wie mit Pedal nach). */
 const fs = require('fs'), path = require('path'), R = path.join(__dirname, '../..');
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
-require(arg('--hand') ? path.resolve(arg('--hand')) : R + '/kthandweich.js'); const W = globalThis.KTHandWeich; Object.assign(W.HP, JSON.parse(arg('--hp') || '{}'));
+require(arg('--hand') ? path.resolve(arg('--hand')) : R + '/kthandweich.js'); const W = arg('--hand') && globalThis.KTHand3d || globalThis.KTHandWeich; Object.assign(W.HP, JSON.parse(arg('--hp') || '{}'));
 const K = require('../fingersatz/kern.js')(arg('--app') || undefined), S = [1, 3, 6, 8, 10], bl = p => S.includes(p % 12), wl = []; let w0 = 0; for (let p = 0; p < 128; p++) { wl[p] = bl(p) ? w0 - 0.29 : w0; if (!bl(p)) w0++; }
 const kU = p => wl[p] + (bl(p) ? 0 : 0.5), HR = +(arg('--hr') || 7.6);
 const L = [['sprung', JSON.parse(fs.readFileSync(__dirname + '/sprung.json')).n]]; global.window = {}; eval(fs.readFileSync(R + '/songs.js', 'utf8')); window.KT_SONGS.forEach(s => L.push([s.id, s.n.map(r => [r[0], r[1], r[2], r[3] === 'R' ? 1 : 0])]));
