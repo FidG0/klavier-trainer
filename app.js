@@ -4248,13 +4248,51 @@ function buildSections() {
 }
 /* Fortschritt je Stück: Sterne je Abschnitt und Hand */
 function progKey() { return 'kt:prog:' + (S.orig ? 's' + S.stufe + ':' : '') + (S.songId || S.key || 'x'); }   /* jede Stufe sammelt eigene Sterne */
-function getProg() { try { var p = JSON.parse(localStorage.getItem(progKey()) || 'null'); if (p && p.n === SEC.length && p.st && typeof p.st === 'object') return p; } catch (e) {} return { n: SEC.length, st: {} }; }
+/* 25.12. (Prüfung): Neu analysieren und der Regler Empfindlichkeit teilen ein Stück oft anders ein. Dann galt der Stand als leer, und der nächste Stern
+   überschrieb alle alten (nachgestellt: 27 Sterne auf 1). Jetzt stehen die Anfänge der Teile dabei (t): jeder neue Teil übernimmt die Sterne des alten Teils,
+   der ihn mindestens zur Hälfte abdeckt, das ganze Stück behält seine. Frühere Einteilungen bleiben im Eintrag (v, höchstens 4) und gelten beim Zurückstellen wieder. */
+function progLies(k) { try { var p = JSON.parse(localStorage.getItem(k) || 'null'); return p && p.n > 0 && p.st && typeof p.st === 'object' && !Array.isArray(p.st) ? p : null; } catch (e) { return null; } }
+function progT() { return SEC.map(function (s) { return +s.s.toFixed(1); }); }
+function progTeile(p) { return Array.isArray(p.t) && p.t.length === p.n && p.t.every(function (x) { return typeof x === 'number' && isFinite(x); }) ? p.t : null; }
+function progBesser(ziel, st) { Object.keys(st).forEach(function (k) { var w = Math.min(3, +st[k] || 0); if (w > (ziel[k] || 0)) ziel[k] = w; }); }
+/* Sterne einer anderen Einteilung auf die jetzige übertragen */
+function progUm(p) {
+  var st = {}, t = progTeile(p), aus = {}, ende = SEC.length ? SEC[SEC.length - 1].e : 0;
+  ['L', 'R', 'B'].forEach(function (h) { if (p.st['all' + h]) aus['all' + h] = p.st['all' + h]; }); progBesser(st, aus);
+  if (t) SEC.forEach(function (s, i) {
+    for (var j = 0; j < t.length; j++) {
+      var bis = j + 1 < t.length ? t[j + 1] : Math.max(ende, t[j]), da = Math.min(s.e, bis) - Math.max(s.s, t[j]); if (da < (s.e - s.s) * 0.5) continue;
+      ['L', 'R', 'B'].forEach(function (h) { var w = {}; if (p.st[j + h]) { w[i + h] = p.st[j + h]; progBesser(st, w); } }); break;
+    }
+  });
+  return st;
+}
+var PGM = { r: null, k: '', s: null, st: null };   /* Übertragung merken: starsOf fragt beim Zeichnen der Teilleiste sehr oft */
+function getProg() {
+  var k = progKey(), p = progLies(k); if (!p) return { n: SEC.length, st: {} };
+  if (p.n === SEC.length) return p;
+  var r = JSON.stringify(p);
+  if (PGM.r !== r || PGM.k !== k || PGM.s !== SEC) {
+    var st = progUm(p); (Array.isArray(p.v) ? p.v : []).forEach(function (q) { if (q && q.n === SEC.length && q.st && typeof q.st === 'object') progBesser(st, q.st); });
+    PGM = { r: r, k: k, s: SEC, st: st };
+  }
+  return { n: SEC.length, st: Object.assign({}, PGM.st), alt: p };
+}
+/* Stände von früher kennen die Anfänge der Teile nicht. Solange die Bibliothek sie noch hat, werden sie nachgetragen */
+function progStempel(it) {
+  var k = progKey(), p = progLies(k); if (!p || progTeile(p)) return;
+  p.t = p.n === SEC.length ? progT() : Array.isArray(it.secT) && it.secT.length === p.n ? it.secT : null; if (p.t) try { localStorage.setItem(k, JSON.stringify(p)); } catch (e) {}
+}
 var PROGV = 0;
 function setStars(sec, hand, stars) {
   PROGV++;
   var p = getProg(), k = (sec < 0 ? 'all' : sec) + hand;
   if ((p.st[k] || 0) < stars) p.st[k] = stars;
-  try { localStorage.setItem(progKey(), JSON.stringify(p)); } catch (e) {}
+  var a = p.alt; if (a) { delete p.alt; p.v = [{ n: a.n, t: progTeile(a), st: a.st }].concat(Array.isArray(a.v) ? a.v : []).filter(function (q) { return q && q.n !== p.n; }).slice(0, 4); }
+  if (SEC.length) p.t = progT();
+  var js = JSON.stringify(p), pk = progKey();
+  try { localStorage.setItem(pk, js); }
+  catch (e) { try { if (!isQuota(e) || !heroPurge(S.songId)) throw e; localStorage.setItem(pk, js); } catch (e2) { storeFull(e2); } }   /* 25.12.: Sterne gingen bei vollem Speicher ohne ein Wort verloren, wie bei den Noten jetzt erst Bühnenfotos weg, sonst Meldung */
   libTouch();
 }
 function starsOf(sec, hand) { return getProg().st[(sec < 0 ? 'all' : sec) + hand] || 0; }
@@ -4992,6 +5030,7 @@ function besteStufe(it) {
 }
 function libTouch() {
   var L = libList(), it = L.filter(function (x) { return x.id === S.songId; })[0]; if (!it) return;
+  progStempel(it);
   var p = getProg(), got = 0; Object.keys(p.st).forEach(function (k) { if (k !== 'allB') got += p.st[k]; });
   /* Sterne: je Teil und Hand bis zu 3 (vorher wurde nur 3 je Teil gerechnet, dann stand z. B. 18 von 39 statt von 117) */
   var secs = SEC.map(function (s, i) { return STEPS.every(function (hd) { return starsOf(i, hd) >= 2; }) ? 2 : STEPS.some(function (hd) { return starsOf(i, hd) > 0; }) ? 1 : 0; });
