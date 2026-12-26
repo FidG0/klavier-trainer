@@ -2724,6 +2724,8 @@ function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über d
 var SCHULE = { an: true, k: 40, min: 7, minA: 5, gap: 0.75,
   dur: ['1231234 1432132', '2312341 3214321', '1231234 1432132', '3123412 3214321', '1231234 1432132', '1234123 1432132', '2341231 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 3214321', '1231234 1321432'],
   moll: ['1231234 1432132', '3412312 3214321', '1231234 1432132', '3123412 2143213', '1231234 1432132', '1234123 1432132', '3412312 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 2132143', '1231234 1321432'],
+  /* 26.12. Runde 4 (Fund des Prüfers): melodisch aufwärts (erhöhte 6. Stufe) greift rechts ab Cis und Fis anders als harmonisch, natürlich (tiefe 7. Stufe) links ab Gis, sonst läge der Daumen auf Ais, Dis oder Fis. Quellen: tests/fingersatz/REGELN.md F5a bis F5c */
+  mel: { 1: '2312341 3214321', 6: '2312341 4321321' }, nat: { 8: '3412312 3213214' },
   dS: [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6], mS: [0, -1, 1, 2, -1, 3, -1, 4, 5, 5, 6, 6] };
 function f24Leiter(p, r, side) {   /* p: Töne eines Laufs in eine Richtung r. Rückgabe: Finger je Ton oder null */
   var m = p.length, k, t, F = [], chrom = true, best = null;
@@ -2734,15 +2736,19 @@ function f24Leiter(p, r, side) {   /* p: Töne eines Laufs in eine Richtung r. R
   }
   if (m < SCHULE.min) return null;
   for (t = 0; t < 12; t++) for (var mo = 0; mo < 2; mo++) {
-    var G = mo ? SCHULE.mS : SCHULE.dS, ok = true, lt = false, dg = [];
-    for (k = 0; k < m && ok; k++) { var o = ((p[k] - t) % 12 + 12) % 12, g = G[o]; if (g < 0 || (k && ((g - dg[k - 1]) * r + 7) % 7 !== 1)) ok = false; dg.push(g); if (mo && o === 11) lt = true; }
+    var G = mo ? SCHULE.mS : SCHULE.dS, ok = true, lt = false, h6 = false, t7 = false, dg = [];
+    for (k = 0; k < m && ok; k++) { var o = ((p[k] - t) % 12 + 12) % 12, g = G[o]; if (g < 0 || (k && ((g - dg[k - 1]) * r + 7) % 7 !== 1)) ok = false; dg.push(g); if (mo && o === 11) lt = true; if (mo && o === 9) h6 = true; if (mo && o === 10) t7 = true; }
     if (!ok) continue;
     var ext = (p[0] - t) % 12 === 0 || (p[m - 1] - t) % 12 === 0, w = mo ? (lt ? 4 : ext ? 2 : 0) : ext ? 3 : 1;   /* Moll mit Leitton, sonst die Tonart, deren Grundton am Rand des Laufs liegt */
-    if (!best || w > best.w) best = { w: w, t: t, mo: mo, dg: dg };
+    if (!best || w > best.w) best = { w: w, t: t, mo: mo, dg: dg, h6: h6, t7: t7 };
   }
   if (!best) return null;
-  var tab = (best.mo ? SCHULE.moll : SCHULE.dur)[best.t].split(' ')[side > 0 ? 0 : 1];
-  for (k = 0; k < m; k++) F.push(+tab[best.dg[k]]);
+  /* harte Regel: im Lauf nie der Daumen auf Schwarz, solange der Lauf eine weiße Taste hat. Erst die Tabelle der gespielten Moll-Form, dann die anderen. Passt keine, rechnet die Wertesuche */
+  var T = best.mo ? [best.t7 && SCHULE.nat[best.t], best.h6 && SCHULE.mel[best.t], SCHULE.moll[best.t], SCHULE.mel[best.t], SCHULE.nat[best.t]] : [SCHULE.dur[best.t]], ws = false, c, tab; F = null;
+  for (k = 0; k < m; k++) if (!isBlack[p[k]]) ws = true;
+  for (c = 0; c < T.length && !F; c++) { if (!T[c]) continue; tab = T[c].split(' ')[side > 0 ? 0 : 1]; F = [];
+    for (k = 0; k < m; k++) { F.push(+tab[best.dg[k]]); if (ws && F[k] === 1 && isBlack[p[k]]) { F = null; break; } } }
+  if (!F) return null;
   var e = r * side > 0 ? m - 1 : 0, s = e ? -1 : 1, t = e;   /* Ende auf der Seite des kleinen Fingers: reichen die Finger bis zum letzten Ton, wird nicht mehr untergesetzt (C-Dur endet 1 2 3 4 5) */
   while (F[t] !== 1 && t !== (e ? 0 : m - 1)) t += s;
   var L = Math.abs(e - t) + 1, f = F[t + s]; if (F[t] === 1 && f >= 3 && f + L <= 5 && !(f + L === 5 && isBlack[p[e]])) for (k = 0; k < L; k++) F[t - s * k] = f + 1 + k;
