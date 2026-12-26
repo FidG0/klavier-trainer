@@ -337,7 +337,7 @@ function openFileGo(f) {
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
   S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
-  S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.stufe = stufeLesen(f.name + ':' + f.size) || S.basis; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
+  S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.stufe = stufeLesen(f.name + ':' + f.size) || (f.name === BSP_FILE ? bspStufe(f.name + ':' + f.size) : S.basis); S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   setSongName(S.nameOverride || (_known && _known.name) || prettyName(f.name)); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
   $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync();
@@ -4335,7 +4335,9 @@ function hhWacht() {
   HH.gez[M.i] = 1; hhZeigen('stelle');
 }
 setInterval(hhWacht, 400);
-(function () { var st = document.createElement('style'); st.textContent = '.hoerk .p{gap:10px}.hoerk h3{margin:6px 0 0;font:600 24px/1.15 var(--serif);color:#F5F1FF}.hoerk.gut h3{color:#7BE7B0}.hoerk p{margin:0;font-size:15px;line-height:1.5;color:#D3CFDB}.hh-pg{flex:none;height:24px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;overflow:hidden;position:relative}.hh-pg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(.02);border-radius:12px;background:linear-gradient(90deg,#5A21BE,#C49AFF);transition:transform .1s linear}.hh-pg.an i{background:linear-gradient(90deg,#1E9E6A,#7BE7B0)}.hh-pt{display:block;margin-top:-4px;font-size:13px;color:#B9AECB}.hh-kl{display:flex;flex-direction:column;align-items:center;gap:6px}.hh-kl svg{width:100%;max-width:340px;height:60px;display:block}.hh-kl .w{fill:#F3EEFA;stroke:#2E2453;stroke-width:.3}.hh-kl .s{fill:#1A1529}.hh-kl .z{fill:#FFC857;stroke:#2E2453;stroke-width:.3}.hh-kl b{font:600 18px var(--ui);color:#FFC857}.hh-b{display:flex;flex-direction:column;gap:8px}.hh-b .key,.hh-b .ghost{min-height:48px;margin:0;width:100%}.hh-2{display:flex;gap:8px}.hh-2 .ghost{flex:1;min-width:0;padding:6px 8px;font-size:14.5px;line-height:1.2;white-space:normal}'; document.head.appendChild(st); })();
+/* 26.12. (Fund T21): die zwölf Stilschalter „Für Tüftler“ sind nichts für Käufer. Sie stehen nur noch mit ?dbg=1 in den Einstellungen, ihre gespeicherten Werte gelten weiter */
+(function () { if (/[?&]dbg=1\b/.test(location.search)) return; var t = document.querySelector('details.stuef'); if (t) { t.hidden = true; t.style.display = 'none'; } })();
+(function () { var st = document.createElement('style'); st.textContent = '.hoerk .p{gap:10px}.hoerk h3{margin:6px 0 0;font:600 24px/1.15 var(--serif);color:#F5F1FF}.hoerk.gut h3{color:#7BE7B0}.hoerk p{margin:0;font-size:15px;line-height:1.5;color:#D3CFDB}.hh-pg{flex:none;height:24px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;overflow:hidden;position:relative}.hh-pg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(.02);border-radius:12px;background:linear-gradient(90deg,#5A21BE,#C49AFF);transition:transform .1s linear}.hh-pg.an i{background:linear-gradient(90deg,#1E9E6A,#7BE7B0)}.hh-pt{display:block;margin-top:-4px;font-size:13px;color:#B9AECB}.hh-kl{display:flex;flex-direction:column;align-items:center;gap:6px}.hh-kl svg{width:100%;max-width:340px;height:60px;display:block}.hh-kl .w{fill:#F3EEFA;stroke:#2E2453;stroke-width:.3}.hh-kl .s{fill:#1A1529}.hh-kl .z{fill:#FFC857;stroke:#2E2453;stroke-width:.3}.hh-kl b{font:600 18px var(--ui);color:#FFC857}.hh-b{display:flex;flex-direction:column;gap:8px}.hh-b .key,.hh-b .ghost{min-height:48px;margin:0;width:100%}.hh-2{display:flex;gap:8px}.hh-2 .ghost{flex:1;min-width:0;padding:6px 8px;font-size:14.5px;line-height:1.2;white-space:normal}#hhead .hs-ring.mw{gap:0}#hhead .hs-ring.mw svg{width:20px;height:20px}#hhead .hs-ring.mw small{margin-top:2px;font:600 9.5px/1 var(--ui);color:#F0CFA6;letter-spacing:.02em}@media(max-width:350px){#bnav{padding-left:4px!important;padding-right:4px!important;gap:0!important}#bnav button,#bnav button b{font-size:9.800px!important;letter-spacing:-.1px}}'; document.head.appendChild(st); })();
 /* Hörtest: nur beim allerersten Start von Lektion 1, danach nie wieder (kt:hoertest) */
 function hoerTestFaellig() { return lekt() === 1 && !merk('kt:hoertest') && !testFalle(); }
 function hoerTest(dann) { merk('kt:hoertest', '1'); M.E = []; $('micbar').style.display = 'none'; hhZeigen('test'); HH.test = dann; }
@@ -5338,7 +5340,7 @@ function showRes(r) {
   if (P.mode === 'play') RESN++;
   var selbst = P.mode === 'play' && PS.auto && r.stars < 3 && RESN > 1 && !(window.KTLektion && KTLektion.jetzt());
   if (!P.spot && !nx) {
-    if (r.stars < 2 && P.mode !== 'watch' && (S.speed || 1) > 0.55) { var ns = Math.max(0.5, Math.round(((S.speed || 1) - 0.15) * 20) / 20); $('rnext').textContent = 'Langsamer nochmal (' + Math.round(ns * 100) + ' %)'; $('rnext').dataset.mode = 'slow'; $('rnext').dataset.sp = ns; }
+    if (r.stars < 2 && P.mode !== 'watch' && P.mode !== 'wait' && (S.speed || 1) > 0.55) {   /* 26.12.: im Warten gibt es kein Tempo, dort heißt der Knopf „Nochmal“ */ var ns = Math.max(0.5, Math.round(((S.speed || 1) - 0.15) * 20) / 20); $('rnext').textContent = 'Langsamer nochmal (' + Math.round(ns * 100) + ' %)'; $('rnext').dataset.mode = 'slow'; $('rnext').dataset.sp = ns; }
     else if (!selbst) { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }   /* zählt die Karte herunter, steht „Nochmal (8)“ im linken Knopf, der bleibt dann */
   }
   $('rmsg').textContent = P.spot ? (r.stars >= 2 ? 'Die Stelle sitzt. Jetzt im Zusammenhang.' : 'Nochmal nur die Stelle, ohne Druck.') : r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
@@ -5714,7 +5716,7 @@ function renderHHead() {
   var a = $('hsB'), b = $('hsBar'), c = $('hsStars');
   if (a) a.textContent = mins + '\u202F/\u202F' + goal + ' min';
   if (b) b.style.width = Math.max(f > 0 ? 4 : 0, Math.round(f * 100)) + '%';
-  if (c) c.textContent = ls.got || 0;
+  if (c) { c.textContent = ls.got || 0; var w = c.parentNode.querySelector('small'); if (!w) { w = document.createElement('small'); c.parentNode.appendChild(w); c.parentNode.classList.add('mw'); } w.textContent = ls.got === 1 ? 'Stern' : 'Sterne'; }   /* 26.12. (Fund N27): die Zahl im Ring hatte kein Wort */
   var r = $('hsRing'); if (r) r.setAttribute('aria-label', (ls.got || 0) + ' Sterne gesammelt, Fortschritt ansehen');
 }
 function songPct(x) { return x.tot ? Math.round((x.got || 0) / x.tot * 100) : 0; }
@@ -5752,7 +5754,7 @@ function toggleFav(id) {
 }
 function homeOn(on) {
   var was = document.body.classList.contains('home-on');
-  document.body.classList.toggle('home-on', !!on); if (on) { bspClose(); if (window.KTLektion) KTLektion.weg(); }
+  document.body.classList.toggle('home-on', !!on); if (on) { bspClose(); if (window.KTLektion) KTLektion.weg(); hhWeg(); var mvo = document.querySelector('.mikvor'); if (mvo) mvo.remove(); }   /* 26.12.: Hörtest, Hilfekarte und der Schritt vor der Mikrofon-Frage gehören zum Stück, nicht zur Startseite */
   /* 14.12. (Befund Startseite): Hinweise aus der Spielansicht wie „200 Töne aus der geprüften Notenliste“ blieben nach Zurück noch
      3,6 s als Blase über den Karten der Startseite stehen. Beim Wechsel zur Startseite gehen reine Hinweise zu, Meldungen mit Knopf bleiben. */
   if (on && !was) { var tt = $('toast'); if (tt && tt.style.display !== 'none' && !tt.querySelector('button')) { clearTimeout(toastT); tt.style.display = 'none'; } }
@@ -5791,7 +5793,7 @@ function renderHWeek(L) {
   w.setAttribute('aria-label', 'Letzte 7 Tage: ' + sum + ' Minuten, an ' + n + ' von 7 Tagen geübt');
   w.hidden = false;
 }
-function renderLib() { renderLibX(); if (window.KTSammlung) KTSammlung.startseite(); if (window.KTLektion) KTLektion.startseite(); }
+function renderLib() { renderLibX(); if (window.KTSammlung) KTSammlung.startseite(); if (window.KTLektion) KTLektion.startseite(); bspKarte(); }
 function renderLibX() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length || schonDa()); renderHHead();
@@ -5829,6 +5831,14 @@ var BSP_STAR_O = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="rgba(2
 function bspSeen(k) { try { return localStorage.getItem('kt:bsp:' + k) === '1'; } catch (e) { return true; } }
 function bspMark(k) { try { localStorage.setItem('kt:bsp:' + k, '1'); } catch (e) {} }
 function bspOn() { return !!S.songId && S.songId.indexOf(BSP_FILE + ':') === 0 && !P.active && !S.demo; }
+/* 26.12. (Funde N12, F12): Für Elise öffnet in der Stufe, die zur gewählten Erfahrung passt (Anfänger: Leicht), und die Karte der Startseite nennt genau diese Stufe.
+   Vorher stand auf der Karte „Leicht“, geöffnet wurde immer „Schwer“. Wer das Stück schon in seinen Stücken hat, behält seine Stufe (ohne Wahl: Schwer wie bisher).
+   merk = Kennung des Stücks: Die erste Wahl wird festgehalten, damit sie beim zweiten Öffnen dieselbe ist. */
+function bspStufe(merkId) {
+  var e = libList().filter(function (x) { return x.id.indexOf(BSP_FILE + ':') === 0; })[0], g = e ? stufeLesen(e.id) : 0; if (g) return g; if (e) return 3;
+  var l = 1; try { l = +localStorage.getItem('kt:level') || 1; } catch (x) {} l = l >= 3 ? 3 : l === 2 ? 2 : 1; if (merkId) stufeMerken(merkId, l); return l;
+}
+function bspKarte() { var em = document.querySelector('#bsp small em'); if (em && window.KTStufen && KTStufen.NAMEN) em.textContent = KTStufen.NAMEN[bspStufe()] || em.textContent; }
 function openBeispiel() {
   if (BSP.busy) return; BSP.busy = true; var card = $('bsp'), vorher = S.file, gen = BK.gen; card.classList.add('ld');
   fetch('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
