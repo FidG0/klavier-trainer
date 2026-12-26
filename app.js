@@ -5974,7 +5974,8 @@ function endKarte() {
   if (S.loopOn && S.A != null) return;
   if (!SEC.length) buildSections();
   var fo = firstOpenStep(), got = 0; SEC.forEach(function (s, i) { STEPS.forEach(function (hd) { got += starsOf(i, hd); }); });
-  var nm = shortName(SONGNAME || ''), txt = fo.sec < 0 ? 'Alle Teile sitzen schon. Spiel es jetzt einmal ganz durch.' : got ? 'Mach da weiter, wo du aufgehört hast. Die App wartet auf jeden richtigen Ton.' : 'Jetzt spielst du es selbst, Teil für Teil. Die App wartet auf jeden richtigen Ton.';
+  var nm = shortName(SONGNAME || ''), art = typeof PS === 'object' && PS ? PS.mode : 'wait', zus = art === 'play' ? ' Die App hört zu, während du im Takt mitspielst.' : art === 'watch' ? '' : ' Die App wartet auf jeden richtigen Ton.',   /* 26.12.: der zweite Satz passt zur gewählten Art (vorher stand immer „wartet“, auch bei Mitspielen und Ansehen) */
+    txt = fo.sec < 0 ? 'Alle Teile sitzen schon. Spiel es jetzt einmal ganz durch.' : (got ? 'Mach da weiter, wo du aufgehört hast.' : 'Jetzt spielst du es selbst, Teil für Teil.') + zus;
   var d = document.createElement('div'); d.id = 'bspend'; d.className = 'bsp-end endk'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Stück zu Ende');
   d.innerHTML = '<div class="bsp-card"><div class="endk-n"></div><h3>Jetzt bist du dran!</h3><p>' + txt + '</p><button class="key" id="endself" type="button">Jetzt selbst spielen</button><div class="endk-r"><button class="gh" id="endagain" type="button">Nochmal</button><button class="gh" id="endlist" type="button">Zu den Liedern</button></div></div>';
   d.querySelector('.endk-n').textContent = nm ? 'Du hast „' + nm + '“ gehört.' : 'Du hast das Stück gehört.';
