@@ -93,3 +93,26 @@ Ergebnis Runde 2 (Simulation, 3358 Griffe je Klavier, vorher -> nachher mit Vorg
    E-Piano-Klang (Keim 9001): richtig gewertet 96,9 % vorher wie nachher (Klavier der App an denselben Stücken 99,9 %), alles einen Halbton zu hoch 72 -> 61 gezählt.
    Großer Lauf spaet (alle Stücke): richtig gewertet 91,6 -> 92,3 % an beiden Klavieren, überhört 2,8 -> 2,9 % (Klavier der App), 2,5 -> 2,5 % (KW).
    Der große E-Piano-Lauf steht aus.
+
+Runde 3 (26.12.2026, Paket G2c): Oktave zu tief, Hand-KI weiterlernen, offene Messungen
+1. Oktave zu tief beim Zuhören (ktlisten.js, Werte kiOktTief 1, oktBass 109, oktKlingt 2,5 in KTFollow; Rückfall in der App ?okttief=0,
+   in der Messung KT_O='{"kiOktTief":3}'): Für die Taste eine Oktave TIEFER reicht der Hör-KI ein knapperer Vorsprung (1 statt 3), um den Ton zu verwerfen.
+   Zwei Ausnahmen, ohne die richtige Griffe verloren gingen (beide gemessen): die tiefere Taste war im Stück gerade dran und klingt noch (Für Elise a, e, a),
+   oder sie ist Oberton eines anderen gerade verlangten Tons (Griff G und g'). „Nur im Bass“ (oktBass 60) holt nur ein Viertel des Gewinns.
+   Ergebnis am Upright Piano KW (zurückgelegt), alle 16 Stücke, 3358 Griffe, vorher -> nachher:
+   einzelne Oktave daneben, trotzdem gezählt 46 -> 29 von 627 (7,3 -> 4,6 %), alles eine Oktave zu tief (danebentief) 387 -> 239 von 3358 (11,5 -> 7,1 %),
+   richtig gewertet genau 3329 -> 3329, überhört 25 -> 25, menschlich 3331 -> 3331, überhört 23 -> 23 (kein Griff Unterschied).
+   Klavier der App, 8 Stücke (2036 Griffe): siehe messung-g2c.md im Projektordner.
+   Messen: KT_KIND=<stück> KT_KLAVIER=<bank> KT_O='…' node tests/mitspielen/mitspielen.js --modi genau,mensch,oktave,danebentief --stellen   (je Stück ein Aufruf, ein Kern)
+2. Hand-KI weiterlernen: tests/erkennung/hand_ki2.py (Aufrufe im Kopf). Startet beim Netz aus ktlr.js, lernt nach der Uhr, erzeugte Fälle mitte, kreuz, allein, tausch.
+   ACHTUNG Prüfsatz: hand_ki_stuecke.txt trennt Lernstoff (247) und Prüfstücke (147) des Netzes vom 22.12. Ein Prüfsatz für den Vergleich alt gegen neu darf nur
+   Stücke enthalten, die in KEINEM der beiden Lernstoffe stehen. Von den 53 Stücken in pruefen.json (Runde 2) kennt das alte Netz 20 (Verdi, Ascher, Pleyel),
+   von den 26 zurückgelegten Beispielstücken 7. Sauber sind 33 Stücke (Brahms, Händel, Liszt, Skrjabin) und die 15 Beispielstücke, die nicht von Mutopia sind.
+   Messen wie die App: node tests/erkennung/hand_messen.js [App-Ordner] --datei <set.json> [--pedal]   oder --ids air,amazing,…
+   Ergebnis: neues Netz an sauberen Stücken nicht besser als das alte, nicht übernommen (Zahlen in messung-g2c.md).
+3. Wiederholungstöne einzeln: KT_WIEDER=0 vor ton_messen.js schaltet nur die Regel für schnelle Tonwiederholungen ab (KTNotes.wieder = false, nur zum Messen).
+   Allein gemessen: fehlende Töne in Wiederholungen 26 -> 20 von 434 (Klavier der App), 30 -> 23 (KW); alle fehlenden 103 -> 97 und 97 -> 90;
+   Töne zu viel 39 -> 39 und 152 -> 151, doppelte 6 -> 6 und 35 -> 35.
+4. Tempo-Test (tests/mitspielen/warten.js) brach seit der Vorgriff-Regel sofort ab (VORGRIFF fehlte im Prüfstand). Läuft wieder, KT_VORGRIFF=0 = Rückfall.
+   Klein und auf einem Kern: KT_KIND=<stück> KT_WIE=beide,liste KT_SPIELER=0.6 node tests/mitspielen/warten.js --modi tempo,mensch,langsam,falsch,oktave
+   Vorher-Stand: WB_APP=<Ordner mit den App-Dateien von 7a4fd9d> davor.

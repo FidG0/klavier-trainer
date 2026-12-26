@@ -16,7 +16,8 @@ const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Int8A
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(appDir, 'ktnotes.js'), 'utf8').replace(/typeof self !== 'undefined' \? self : this/, 'this'), ctx);
 const extra = (appSrc.match(/\nvar BP_POST = [^\n]*/) || [''])[0];
-if (process.env.KT_LAENGE === '0') vm.runInContext('KTNotes.laenge = false;', ctx);   /* Tonlänge wie vor dem 26.12. (in der App ?laenge=0) */
+if (process.env.KT_LAENGE === '0') vm.runInContext('KTNotes.laenge = false;', ctx);
+if (process.env.KT_WIEDER === '0') vm.runInContext('KTNotes.wieder = false;', ctx);   /* nur die Regel für schnelle Tonwiederholungen aus, Tonlänge bleibt neu */   /* Tonlänge wie vor dem 26.12. (in der App ?laenge=0) */
 /* 26.12.2026: Hände wie in der App mit der Hand-KI (ktlr.js). KT_HANDKI=0 misst den alten Weg nur nach Logik. */
 const HANDKI = process.env.KT_HANDKI !== '0' && fs.existsSync(path.join(appDir, 'ktlr.js'));
 if (HANDKI) vm.runInContext(fs.readFileSync(path.join(appDir, 'ktlr.js'), 'utf8').replace("typeof self !== 'undefined' ? self : this", 'this'), ctx);
