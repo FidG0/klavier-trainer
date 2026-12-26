@@ -4222,7 +4222,7 @@ function micUrteil(r, t) {
    Kommt beim Warten 8 Sekunden lang kein passender Ton an, erscheint einmal je Stelle eine Karte: Pegel des Mikrofons groß und laufend, ein ehrlicher Satz
    (Mikrofon hört nichts, oder es hört etwas anderes als gesucht) und die Wege weiter. Sie schließt sich von selbst, sobald der Ton kommt.
    Dieselbe Karte ist der Hörtest vor dem allerersten Ton von Lektion 1 („Spiel irgendeine Taste“). Mit E-Piano per Kabel gilt dieselbe Frist, ohne Pegel.
-   Unter Automatik (navigator.webdriver) bleiben Hörtest und der Schritt vor der Mikrofon-Frage aus, außer mit kt:test:erste = 1. */
+   Unter Automatik (navigator.webdriver) bleiben Hörtest, Hilfekarte und der Schritt vor der Mikrofon-Frage aus, außer mit kt:test:erste = 1. */
 var HH = { T: 8000, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
 var HHT = {
   test: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob die App dein Klavier hört.'],
@@ -4324,7 +4324,7 @@ function hhLauf() {
 }
 /* Wächter: läuft immer, rechnet fast nichts. Die Frist beginnt, wenn ein neuer Ton verlangt wird, ein falscher Ton verlängert sie nicht */
 function hhWacht() {
-  if (HH.el) return;
+  if (HH.el || testFalle()) return;   /* unter Automatik nur mit kt:test:erste = 1: ältere Prüfabläufe warten unter Last auch mal länger als 8 s auf ihren nächsten Schritt */
   var ziel = M.on && P.active && !P.fin && !P.start && P.mode === 'wait' && v.paused && M.E.length && !M.adv && M.i <= P.k1 && !document.hidden;
   if (!ziel) { HH.k = -1; return; }
   var now = performance.now();
