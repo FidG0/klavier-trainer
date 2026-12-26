@@ -1,0 +1,254 @@
+// Funde der statischen Ernte, die kein Text der Oberfläche sind (eine Zeile je Fund, genau wie in der Liste, „ … “ als Leerraum).
+// Entwicklerberichte (Leistungstest, Erkennungsbericht, Fehlerbericht in der Zwischenablage, Konsole) bleiben deutsch:
+auf der Seite
+?neu=
+1 Lied
+mit Noten und Sternen gesichert. Videos sind nicht dabei. Zurückholen kannst du die Datei in den Einstellungen unter „Über die App“.
+Klavier Trainer Startfehler:
+Klavier Trainer Fehlerbericht
+Keine Fehler gespeichert.
+Skript
+Ablauf
+Grafikchip
+Grafikchip (sicherer Modus)
+Prozessor (langsam)
+Hintergrund-Strang nicht nutzbar, Vordergrund:
+Töne aus dem Video gelesen
+, Hände aus dem Video
+, Hände nach Farbe
+, {x} außerhalb des Bildes ergänzt
+Töne geladen, Noten geprüft
+Erkannt {x}: {x} Töne, Hände
+Erkannt mit Version
+Erkennungsstand
+Weg
+Klavier-KI lief nicht, weil
+Video nicht gelesen, weil
+Gerät
+Videobreite
+Videohöhe
+Länge s
+Probebilder
+Auslesen per
+Abspieltempo
+Abspielen klappte nicht
+Bilder gelesen
+Bilder je Videosekunde
+Auslesen s
+Blöcke im Video
+Hände im Video
+Oktave verschoben
+Dauer s
+Klavier Trainer {x}, Erkennungsbericht „{x}“
+Video lässt sich nicht abspielen (Fehler
+Tasten
+nicht gefunden
+Tastatur im Bild:
+, Tempo {x} Prozent
+Töne in {x} Anschlägen
+Hand-KI:
+Fehler:
+Senden:
+Zeichnen:
+gewählt: {x} ms je Hand nebenher gegen {x} ms je Bild
+ms je Hand
+ms je Hand nebenher gegen {x} ms je Bild
+Seite schneller:
+Rechenstrang lieferte zu wenig: -
+hängt
+?hand=alt
+keine Antwort
+Ruhe
+Bild {x} ms (max {x}) Bühne {x} Hände
+, lädt
+Normal
+Leere Seite (nichts gezeichnet, Video läuft)
+Leere Seite, Video angehalten
+Video angehalten, alles gezeichnet
+ohne Hände (nicht gerechnet)
+Hände-Shader ohne Sehnen und Außensaum (Stufe 1)
+Hände-Shader wie 6.6.2 (Stufe 2)
+fest 60 Bilder/s (jeden zweiten Takt auslassen, wenn der Bildschirm schneller taktet)
+Glasknöpfe ohne Unschärfe
+Bühnenrand ohne weiche Maske
+Glas und Maske beide aus
+Bühne mit 1,5 Pixeln je Punkt (statt 2)
+Hand-Ebene mit 2 Pixeln je Punkt (statt
+Hand-Ebene groß über die ganze Bühne (wie bis 6.6.1)
+ohne Bühnenbild-Hintergrund
+alles Sparsame zusammen (Glas, Maske, Bühne 1,5, Hand-Ebene 2 und nur unten)
+Bühne zeichnet gar nicht
+Normal (nochmal am Ende, zeigt ob das Handy warm wird)
+länger
+Gerät:
+Bildschirm: {x} x {x} bei Pixeldichte
+Thema: {x}, Effekte
+, Hände
+Bilder pro Sekunde: Mittel
+Ruckler (Abstand über 20 ms): {x} von {x} Bildern (
+Rechenzeit pro Bild: Mittel {x} ms, 95 % unter {x} ms, max {x} ms
+davon Bühne {x} ms, Hände {x} ms (Budget 16,67 ms)
+Zeichenprobe: {x} ms (über 4 ms: die Hände zeichnet der Prozessor, darunter der Grafikchip)
+die Seite zeichnet selbst
+Rechenstrang wird ausprobiert
+Rechenstrang nebenher
+, Seite je Hand {x} ms
+Handzeichnung:
+Wahl läuft noch (
+, Hände abwechselnd
+Grafikchip-Hand: nicht geladen
+Grafikchip-Hand:
+an, Stufe
+(ohne Sehnen und Außensaum)
+(wie 6.6.2)
+aus ({x})
+, im Test {x} ms je Bild, übersetzt in {x} ms, Kontext verloren {x} mal, Aufbau {x} mal
+Hände auf der Seite je Bild: Handbilder {x} ms, Vorbereitung {x} ms, Einsetzen {x} ms
+Umstellung während des Tests: keine
+Umstellung während des Tests nach {x} s (
+Seite
+Probe
+Bilder pro Sekunde, schlechteste 5 %:
+Bilder/s, Ruckler {x} %, längste Pause {x} ms
+Ladebildschirm:
+nicht gemessen
+(dort selbst {x} Bilder/s, Ruckler {x} %, längste Pause {x} ms)
+Startseite
+Abstände im Test (ms:Anteil):
+Video: {x} x
+(Energiesparmodus kann die Seite nicht auslesen)
+Lange Bilder: vom Gerät nicht gemeldet
+, längstes
+Lange Bilder über 50 ms im Ladebildschirm:
+Lange Bilder über 50 ms im Test:
+Zeitleiste je Bild: {x} ms, Seitenaufbau nach dem Zeichnen (Stil, Malen, Übergabe): Mittel {x} ms, 95 % unter {x} ms
+Grafikchip-Zeit: vom Gerät nicht angeboten (dafür zählt die Grafikprobe unten)
+Grafikchip-Zeit: keine Werte erhalten
+Grafikchip je Bild: Leuchten {x} ms (95 % unter {x})
+, Bühne, Hände-Tasten und Namen {x} ms (95 % unter {x}), {x} Bilder
+Grafikprobe: nicht gelaufen (nur mit der neuen Bühne)
+Grafikprobe (je 4 s, ein Teil anders):
+Abstände (ms:Anteil)
+Bildschirmtakt gemessen (leere Seite, kurze Abstände): {x} ms, also etwa {x} Hz
+Handbilder nebenher: {x} je Sekunde, je Handbild {x} ms, 95 % unter {x} ms
+Spiel
+Bild
+Laden im Hintergrund:
+nicht verfügbar
+Rechenstrang Fehler
+kein WebGL2
+Binden:
+Stufe {x}:
+Kontext beim Übersetzen verloren
+kein Shader übersetzbar
+Kontext verloren
+Kontext
+keine 2D-Fläche
+: Handfarben nur {x} Grad auseinander (mindestens 45)
+: Handfarben nah im Farbton und fast gleich hell ({x})
+: Notenname auf heller Note schlecht lesbar ({x}:1)
+: Notenname auf dunkler Note schlecht lesbar ({x}:1)
+: Note hebt sich kaum vom Hintergrund ab ({x}:1)
+kein Cis-Dis-Paar
+// Satzteile, die der Code zusammensetzt (der ganze Satz steht als Muster im Wörterbuch), und Texte, die schon zweisprachig im Code stehen (ktrecht.js):
+Gedrückt:
+Gehört:
+Es fehlt:
+Nicht alles gehört. Es fehlt:
+von {x} erkannt
+Gespeichert:
+Mikrofon nicht erlaubt.
+ist verbunden, aber gerade hört das Mikrofon zu.
+ist verbunden, das Mikrofon bleibt aus.
+ist verbunden. Drück eine Taste zum Testen
+verbunden. Gilt ab der nächsten Übung
+verbunden. Die App sieht jetzt jede Taste
+Letzter Rechenweg:
+Server
+keine Version
+· {x}: läuft in Schleife
+· {x}: spiel die leuchtenden Tasten
+von {x} Tönen im Takt getroffen
+von {x} Tönen beim ersten Versuch richtig
+Im Schnitt {x} ms
+zu früh.
+zu spät.
+Probier {x} % Tempo
+mit Metronom.
+Stelle bei {x},
+von {x} Sternen gesammelt
+üben,
+öffnen
+, dann
+Oben neben der Adresse auf das
+auf „Zulassen“ stellen
+min mehr als letzte Woche
+min weniger als letzte Woche
+, bester Tag {x} min
+von {x} min heute
+Stern
+Sterne gesammelt, Fortschritt ansehen
+bei {x} von
+, {x} von {x} Sternen
+von {x} Sternen
+Weiterüben bei
+von 3
+<div class="srow lbsp" role="button" tabindex="0" aria-label="Beispiel spielen: Für Elise" style="--hg:
+Automatisch (
+>{x} min
+Sammlung - {x}.
+" data-s="{x}" title="Teil {x}">
+Teil {x}/
+Letzt
+Beispiel -
+Die App schafft Stücke bis {x} Minuten
+Minuten
+Diese Datei ist so gespeichert, dass die App sie nur bis
+MB lesen kann. Videos direkt aus der Handykamera gehen in jeder Größe.
+hat die App kein Klavier gehört.
+Inhaltsverzeichnis fehlerhaft:
+Spielt das Stück einmal ganz durch
+, im eingestellten Tempo von {x} %.
+Aufnahme {x} /
+Aufnahme beendet ({x}).
+Fertig ({x}, {x}, {x} Bilder pro Sekunde).
+Tippe auf „Speichern“, dann liegt das Video
+Gespeichert in
+(in der Galerie zu finden).
+>Zurück
+Weiter mit Lektion
+Januar
+Februar
+März
+April
+Juni
+Juli
+August
+September
+Oktober
+November
+Dezember
+January
+February
+March
+June
+July
+October
+December
+This text could not be loaded. Please check your connection.
+Der Text konnte nicht geladen werden. Bitte prüf deine Verbindung.
+Escape
+Credits and licences
+Sammlung -
+, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: {x}. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz
+, {x} von {x}">
+Lied
+Lektionen und Übungszeit
+gesichert. Die Datei liegt in deinen Downloads.
+zurückgeholt
+-mal bessere Sterne übernommen
+Nichts Neues übernommen
+Alles war schon da
+Lied fehlt
+Lieder fehlen
+, weil höchstens 150 Platz haben oder die Noten dazu nicht in der Datei sind.
