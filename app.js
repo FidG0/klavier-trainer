@@ -4266,27 +4266,72 @@ $('file').onchange = function (e) { openFile(e.target.files[0]); e.target.value 
 $('file2').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
 
 /* ============ Updates (Service Worker) ============ */
-var swReg = null;
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+/* 26.12. (Paket Technik): Die App startet jetzt immer aus dem geprüften Speicher ihrer Fassung (sw.js). Eine neue Fassung richtet sich im Hintergrund ein und wartet.
+   Sie übernimmt beim nächsten Start der App oder über „Neu laden“ (swJetzt). Eine offene Seite bekommt nie Dateien einer anderen Fassung.
+   Angemeldet wird erst, wenn die Startseite steht: beim allerersten Start lud der Service Worker sonst alles ein zweites Mal, während die Seite noch lud. */
+var swReg = null, swHatte = false, swSelbst = false, swFragt = false;
+function swJetzt() {
+  var w = swReg && swReg.waiting;
+  if (!w) { location.reload(); return; }
+  swSelbst = true; try { sessionStorage.setItem('kt:swneu', String(Date.now())); } catch (e) {}
+  try { w.postMessage('kt-jetzt'); } catch (e) { location.reload(); return; }
+  setTimeout(function () { location.reload(); }, 4000);   /* Übernahme kam nicht: trotzdem neu laden, die alte Fassung läuft dann weiter */
+}
+function swBereit() {
+  if (!navigator.serviceWorker.controller) return;   /* erste Einrichtung, kein Update */
+  if ($('updinfo')) $('updinfo').textContent = 'Neue Version ist bereit';
+  toast('Neue Version ist da', 'Neu laden', swJetzt);
+}
+function swAn() {
   try {
+    swHatte = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!swHatte) { swHatte = true; return; }   /* erste Einrichtung übernimmt die offene Seite, da gibt es nichts zu mischen */
+      if (swSelbst || document.hidden) location.reload();   /* ein anderes Fenster hat die neue Fassung geholt: nicht mit zwei Fassungen weiterlaufen */
+      else toast('Neue Version ist da', 'Neu laden', function () { location.reload(); });
+    });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var m = e.data; if (!m || m.kt !== 'update-fehler') return;
+      var voll = m.grund === 'voll', txt = voll ? 'Der Speicher ist voll. Das Update wartet, bis wieder Platz ist.' : 'Das Update hat gerade nicht geklappt. Die App versucht es später von selbst nochmal.';
+      if ($('updinfo') && (swFragt || voll)) $('updinfo').textContent = txt;
+      var schon = false; try { schon = !!sessionStorage.getItem('kt:updvoll'); sessionStorage.setItem('kt:updvoll', '1'); } catch (x) {}
+      if (voll && !schon) toast(txt);
+      swFragt = false;
+    });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
       swReg = reg;
+      if (reg.waiting) swBereit();
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing; if (!nw) return;
-        nw.addEventListener('statechange', function () { if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Neue Version ist da', 'Neu laden', function () { location.reload(); }); });
+        nw.addEventListener('statechange', function () { if (nw.state === 'installed') swBereit(); });
       });
+      if (swHatte) reg.update().catch(function () {});   /* die Seite selbst fragt das Netz nicht mehr: hier einmal je Start nach einer neuen Fassung sehen */
     }).catch(function () {});
     document.addEventListener('visibilitychange', function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); });
     setInterval(function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); }, 30 * 60 * 1000);   /* 6.5.8: auch wenn die App lange offen bleibt, kommt ein Update an */
   } catch (e) {}
 }
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  (function () {
+    var n = 0, warte = function () {
+      if (document.getElementById('splash') && !(window.KTSplash && KTSplash.failed && KTSplash.failed()) && n++ < 240) { setTimeout(warte, 250); return; }   /* Ladebild noch da: die Seite lädt noch */
+      setTimeout(swAn, 1200);
+    };
+    if (document.readyState === 'complete') warte(); else window.addEventListener('load', warte);
+  })();
+}
 $('upd').onclick = function () {
   var el = $('updinfo'); el.textContent = 'Suche …';
-  fetch('app.js', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (txt) {
+  /* cache: 'no-store' geht am Service Worker vorbei direkt ins Netz. Vorher kam ohne Netz die eigene Kopie zurück und hier stand „Du hast die neueste Version“. */
+  fetch('app.js', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Server ' + r.status); return r.text(); }).then(function (txt) {
     var m = /var VERSION = '([^']+)'/.exec(txt);
-    if (m && m[1] !== VERSION) { el.textContent = 'Neue Version ' + m[1] + ' gefunden'; if (swReg) swReg.update().catch(function () {}); toast('Neue Version ' + m[1], 'Neu laden', function () { location.reload(); }); }
-    else el.textContent = 'Du hast die neueste Version';
-  }).catch(function () { el.textContent = 'Keine Verbindung'; });
+    if (!m) throw new Error('keine Version');
+    if (m[1] === VERSION) { el.textContent = 'Du hast die neueste Version'; return; }
+    if (!swReg) { el.textContent = 'Neue Version ' + m[1] + ' gefunden'; toast('Neue Version ' + m[1], 'Neu laden', function () { location.reload(); }); return; }
+    if (swReg.waiting) { swBereit(); return; }
+    el.textContent = 'Neue Version ' + m[1] + ' wird geladen …'; swFragt = true;
+    swReg.update().catch(function () { swFragt = false; el.textContent = 'Keine Verbindung. Versuch es später nochmal.'; });
+  }).catch(function () { el.textContent = 'Keine Verbindung. Versuch es später nochmal.'; });
 };
 
 /* ============ Üben: Abschnitte, Lernweg, Warten mit Musik, Mitspielen mit Punkten, Metronom ============ */
