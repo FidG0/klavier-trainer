@@ -89,6 +89,6 @@ Ergebnis Runde 2 (Simulation, 3358 Griffe je Klavier, vorher -> nachher mit Vorg
    Oktave: der Fehler hat eine Richtung. Alles eine Oktave zu tief (danebentief) zählt im Bass oft (linke Hand Jingle Bells 19 von 97),
    alles eine Oktave zu hoch (daneben12) fast nie. kiOkt 1 statt 3: Oktave daneben gezählt KW 7,3 -> 3,8 %, Klavier der App 7,0 -> 6,5 %,
    aber am KW überhört 0,7 -> 1,0 % (8 richtige Griffe mehr). Nicht übernommen, kiOkt bleibt 3. Zwischenwert 2 nicht gemessen.
-   Kleine Läufe (3 Stücke, 766 Griffe, Klavier der App, je Stück ein Aufruf mit KT_KIND): Modus spaet gezählt 746 -> 745, mit richtiger Zeit 696 -> 712.
+   Kleine Läufe (3 Stücke, 766 Griffe, Klavier der App, je Stück ein Aufruf mit KT_KIND): Modus spaet gezählt 746 -> 745, mit richtiger Zeit 696 -> 712 (KW: 749 -> 749 und 705 -> 718).
    E-Piano-Klang (Keim 9001): richtig gewertet 96,9 % vorher wie nachher (Klavier der App an denselben Stücken 99,9 %), alles einen Halbton zu hoch 72 -> 61 gezählt.
    Die großen Läufe dazu (alle Stücke, fremdes Klavier) stehen aus.
