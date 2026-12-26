@@ -175,7 +175,9 @@ module.exports = async function lauf(o) {
     });
     await schritt('hilfekarte', async () => {
       await pg.waitForFunction(() => !document.getElementById('hoerk'), null, { timeout: 8000 });
-      await hoerk(pg, '', 20000); await stopp('hilfe-still');
+      /* 26.12. (Prüfung 2, W1): Nach bestandenem Hörtest kommt die Karte nicht mehr von selbst. Erst steht nach 15 s Ruhe der kleine Satz da, die Karte öffnet die Zeile in der Hörleiste */
+      await pg.waitForFunction(() => /^Lass dir Zeit/.test(document.getElementById('mhear').textContent), null, { timeout: 25000 }); await stopp('lass-dir-zeit');
+      await J(() => document.getElementById('mhilf').click()); await hoerk(pg, '', 5000); await stopp('hilfe-still');
       const t = await pg.textContent('#hoerk h3'); await J(() => __mik(62)); await titelAnders(pg, t, 6000); await stopp('hilfe-anderer-ton');
     });
   }, null, STILL);
@@ -188,7 +190,8 @@ module.exports = async function lauf(o) {
     });
     await schritt('kabel-hilfe', async () => {
       await pg.waitForFunction(() => !document.getElementById('hoerk') && __kt.P.active, null, { timeout: 8000 });
-      await hoerk(pg, '', 20000); await stopp('kabel-keine-taste');
+      await pg.waitForFunction(() => { const b = document.getElementById('mhilf'); return !!b && b.style.display !== 'none'; }, null, { timeout: 12000 }); await J(() => document.getElementById('mhilf').click());   /* W1: die Karte kommt nach einer erkannten Taste nur noch von Hand */
+      await hoerk(pg, '', 5000); await stopp('kabel-keine-taste');
       const t = await pg.textContent('#hoerk h3'); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 2)); await titelAnders(pg, t, 6000); await stopp('kabel-andere-taste');
       await J(() => { ktBack(); }); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 1)); await w(400); await stopp('lektion-falsche-taste');
     });
@@ -198,6 +201,14 @@ module.exports = async function lauf(o) {
         [[[61], [60]], [[60], [61]], [[66], [60]], [[60], [66]], [[64], [67]], [[67], [64]], [[72], [60]], [[48], [60]], [[59], [60]], [[84], [65]], [[41], [65]], [[30], [66]], [[96], [66]]].forEach(q => { const p = document.createElement('p'); p.textContent = __kt.lektFalsch(q[0], q[1], []); d.appendChild(p); });
         const p = document.createElement('p'); p.textContent = __kt.lektFalsch([60, 62], [64, 67], [64]); d.appendChild(p); document.body.appendChild(d); });
       await stopp('lektion-saetze'); await J(() => document.getElementById('rg-saetze').remove());
+    });
+    /* 26.12. (Prüfung 2, W2): die Karten nach dem Zusehen („Nur ansehen“ in der Hilfekarte, „Ich habe gerade kein Klavier“ im Hörtest) und die Karte der nächsten Lektion */
+    await schritt('lektion-zusehen', async () => {
+      const laeuft = () => pg.waitForFunction(() => !document.querySelector('video').paused, null, { timeout: 8000 }), ende = () => J(() => { const v = document.querySelector('video'); v.currentTime = Math.max(0, v.duration - 1); });
+      await J(() => { __kt.hhZeigen('stelle'); }); await w(250); await J(() => document.querySelector('#hoerk [data-w=ansehen]').click());
+      await laeuft(); await ende(); await karteDa(pg); await stopp('lektion-gut-zugeschaut');
+      await J(() => KTLektion.zusehen()); await laeuft(); await ende(); await karteDa(pg); await stopp('lektion-ohne-klavier');
+      await J(() => KTLektion.oeffnen(2)); await pg.waitForFunction(() => { const k = document.querySelector('#lkarte .n'); return !!k && /Lektion 2 von 5/.test(k.textContent); }, null, { timeout: 30000 }); await bisSpielen(J, w); await stopp('lektion2-nur-zusehen');
     });
   });
   await sitzung('gesperrt', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1', 'kt:hoertest': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
