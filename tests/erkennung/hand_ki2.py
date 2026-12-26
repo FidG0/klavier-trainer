@@ -3,7 +3,7 @@
 # Melodie links). Die Lernrate fällt nach der Uhr, damit der Lauf zur gesetzten Zeit fertig ist. Zwischenstände alle 100 Schritte.
 #   python3 hand_ki2.py lernen <lernen.json> <pruefen.json> <ziel.pt> <Einheiten 48|64> <Minuten> <ktlr.js zum Starten> [Liste auszulassender Stücke.txt]
 #   python3 hand_ki2.py pruefen <netz.pt | ktlr.js> <pruefen.json>      falsche Hand je Komponist und nach Fall (mitte, kreuz, allein, tausch)
-#   python3 hand_ki2.py export <netz.pt> <ktlr.js>                      wie hand_ki.py export (ktlr.js liest die Größe aus den Gewichten)
+#   python3 hand_ki2.py export <netz.pt> <ktlr.js>                      wie hand_ki.py export. Achtung: ktlr.js rechnet fest mit U = 48, ein breiteres Netz braucht dort U aus den Gewichten (TAB[1][2])
 # Lernstoff: Mutopia, nur „Public Domain“, siehe hand_ki_stuecke.txt und LIZENZ-HandKI.txt. Prüfstücke: Komponisten, die im Lernstoff fehlen.
 import json,random,sys,time,math,os,re,base64
 import numpy as np,torch,torch.nn as nn
