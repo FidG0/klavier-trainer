@@ -41,6 +41,8 @@ async function steht(pg, frist) {
   return 'haengt';
 }
 const toasts = (pg) => pg.evaluate(() => { const t = document.getElementById('toast'); return t && t.style.display === 'block' ? t.textContent : ''; });
+/* 26.12.: Die Meldung nach dem Start kommt 1,2 s später, auf einem beschäftigten Rechner auch erst nach 2 s. Feste 1,6 s Pause lasen dann nichts: hier bis zu 8 s darauf warten */
+const toastBis = async (pg, frist) => { const bis = Date.now() + (frist || 8000); let t = ''; while (Date.now() < bis && !(t = await toasts(pg).catch(() => ''))) await pg.waitForTimeout(200); return t; };
 const bild = async (pg, name) => { if (BILDER) { fs.mkdirSync(BILDER, { recursive: true }); await pg.screenshot({ path: path.join(BILDER, name) }); console.log('         Bild ' + path.join(BILDER, name)); } };
 
 const FAELLE = {
@@ -146,8 +148,8 @@ const FAELLE = {
     let z = await steht(pg, 30000);
     soll('kaputter Eintrag: Startfehler-Bild mit „Ohne Lieder starten“', z === 'fehler' && await pg.evaluate(() => { const b = document.getElementById('spohne'); return !!b && b.offsetHeight > 30; }), await pg.evaluate(() => (document.getElementById('sperrmsg') || {}).textContent).catch(() => z));
     await bild(pg, 'ohnelieder-fehlerbild.png');
-    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000); await pg.waitForTimeout(1600);
-    const t1 = await toasts(pg); let s = await lager(pg), sicht = await zeilen(pg);
+    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
+    const t1 = await toastBis(pg); let s = await lager(pg), sicht = await zeilen(pg);
     soll('erster Tipp: App startet, nur der kaputte Eintrag fehlt, die anderen sind da', z === 'bereit' && sicht.length === 2 && sicht.every(t => /Gut/.test(t)), { stand: z, sichtbar: sicht });
     soll('Meldung sagt es', /ohne ein Lied, bei dem etwas nicht stimmt/.test(t1), t1);
     soll('gespeichert: Liste ohne den Eintrag, Rohfassung der alten Liste, der Eintrag selbst, alle Noten', s.lib.join() === 'Gut eins,Gut zwei' && s.vorher.length === 3 && s.kaputt.join() === 'Gift' && s.noten === 3 && s.adresse === '', s);
@@ -163,8 +165,8 @@ const FAELLE = {
     z = await steht(pg, 30000); soll('app.js scheitert beim Laden: Startfehler-Bild mit „Ohne Lieder starten“', z === 'fehler' && await pg.evaluate(() => { const b = document.getElementById('spohne'); return !!b && b.offsetHeight > 30; }), z);
     await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
     soll('Start scheitert auch nach dem ersten Tipp: wieder das Fehlerbild', z === 'fehler', z + ' ' + pg.url());
-    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000); await pg.waitForTimeout(1600);
-    const t2 = await toasts(pg); sicht = z === 'bereit' ? await zeilen(pg) : []; s = await lager(pg);
+    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
+    const t2 = await toastBis(pg); sicht = z === 'bereit' ? await zeilen(pg) : []; s = await lager(pg);
     soll('zweiter Tipp: App startet ganz ohne Lieder und sagt es', z === 'bereit' && sicht.length === 0 && /ohne deine Lieder/.test(t2), { stand: z, sichtbar: sicht, toast: t2 });
     soll('die gespeicherte Liste ist unberührt (3 Lieder), Rohfassung liegt daneben', s.lib.length === 3 && s.vorher.length === 3 && s.noten === 3, s);
     /* neues Lied in dieser Sitzung (wie nach einem Import): es kommt dazu, die alte Liste bleibt */
