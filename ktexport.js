@@ -28,7 +28,7 @@ function shownName() { return (C().songName() || '').trim(); }
 function allNames() { var S = C().S; return [S.name, S.preset && S.preset.name, shownName()].filter(Boolean).join(' | '); }
 function title() { return safeName(shownName() || C().S.name); }
 function fileName() { return title() + (X.priv ? ' privat' : '') + '.' + X.ext; }
-function descText() { return title() + '\nLernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.\n' + window.KTPiano.CREDIT + '\nNoten: gemeinfrei oder eigenes Stück.'; }
+function descText() { var T = window.KTt || String; return title() + '\n' + T('Lernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.') + '\n' + T(window.KTPiano.CREDIT) + '\n' + T('Noten: gemeinfrei oder eigenes Stück.'); }
 
 function refresh() {
   var S = C().S, name = allNames(), blocked = BLOCK.test(name), ok = $('xok').checked, has = S.notes && S.notes.length > 20 && !S.demo;
@@ -80,14 +80,14 @@ function compose(g, W, H, k, land) {
       g.drawImage(el, ox + (r.left - bx) * s, oy + (r.top - by) * s, r.width * s, r.height * s);
     }
   }
-  var tt = title(), credit = window.KTPiano ? window.KTPiano.CREDIT : '';
+  var tt = title(), credit = window.KTPiano ? (window.KTt || String)(window.KTPiano.CREDIT) : '';
   g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
   g.font = '600 ' + (land ? 46 : 62) + 'px "Playfair", Georgia, serif';
   var shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…';
   g.fillText(shown, land ? 48 : W / 2, land ? top / 2 : top / 2 - 20);
   if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
   g.fillStyle = '#ACA5CC'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
-  if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText('Klavierklang: Salamander Grand Piano,', W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
+  if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText((window.KTt || String)('Klavierklang: Salamander Grand Piano,'), W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
   g.restore();
 }
 function closeSheet() { $('xsheet').style.display = 'none'; }

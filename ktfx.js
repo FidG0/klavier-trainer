@@ -254,7 +254,7 @@
         var ng = g.createLinearGradient(0, tp2, 0, b2); ng.addColorStop(0, 'rgb(' + n.hl + ')'); ng.addColorStop(1, 'rgb(' + n.dk + ')');
         var rr2 = Math.min(5, w / 2.5); g.fillStyle = ng; g.beginPath(); g.roundRect ? g.roundRect(x, tp2, w, b2 - tp2, rr2) : g.rect(x, tp2, w, b2 - tp2); g.fill();
         g.strokeStyle = 'rgba(' + n.rg + ',.95)'; g.lineWidth = 1.3; g.stroke();
-        if (b2 - tp2 > w * 1.05 && w >= 12) { g.font = '700 ' + Math.round(w * 0.6) + 'px Outfit, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFFFFF'; g.fillText(n.nm === 'B' ? 'H' : n.nm, x + w / 2, b2 - w * 0.5); }
+        if (b2 - tp2 > w * 1.05 && w >= 12) { g.font = '700 ' + Math.round(w * 0.6) + 'px Outfit, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFFFFF'; g.fillText(n.nm === 'B' && !(window.KTSprache && window.KTSprache.en) ? 'H' : n.nm, x + w / 2, b2 - w * 0.5); }
         if (cl) g.restore();
         g.globalCompositeOperation = 'lighter';
       }
