@@ -2122,6 +2122,8 @@ html.kt-fl21 #app>header.top *,html.kt-fl21 #app>#focus,html.kt-fl21 #app>#contr
 #setA::after,#setB::after,#loopT::after{inset:-4px -3px!important}
 /* 26.12. (F48): die Schalter sind 48 x 28 groß. Die Zeile schaltet zwar mit, direkt am Schalter zählten aber nur 28 px Höhe. Unsichtbar auf 56 x 46 vergrößert */
 .sw::before{content:'';position:absolute;inset:-9px -4px}
+/* 26.12. (Rundgang Lieder): ein langes Wort im Titel brach mitten im Wort ohne Strich um („Mondscheinson / ate“). Jetzt Silbentrennung, wo das Gerät sie kann */
+.llist .srow .stx b,#recent .srow .stx b{-webkit-hyphens:auto;hyphens:auto}
 /* 26.12. (F30): Meldungen lagen unter jedem Blatt von unten (Stufenwahl, Stück-Menü, Import) und unter der Rückfrage, also abgedunkelt und unlesbar. Eine Meldung ist immer das Neueste und liegt oben */
 #toast{z-index:90}
 /* 12.12.: gescheiterter Schritt mit Fehlerzeichen statt leerem Kreis */
@@ -2237,6 +2239,8 @@ body.rm #busy .bk-arr{animation:none}
 #bkdone .bkd-b{display:flex;flex-direction:column;gap:10px}
 #bkdone .bkd-why{margin:0;font-size:14px;line-height:1.45;color:#D3CFDB;padding:10px 12px;border-radius:12px;background:#120C26;border:1px solid #2E2453}
 #bkdone .bkd-tip{text-align:center}
+/* 26.12. (Rundgang bei 320 x 568): die Karte war höher als der Bildschirm, „Analyse korrigieren“ lag unter dem Rand. Auf niedrigen Bildschirmen entfällt auf der fertigen Karte das Bild oben */
+@media (max-height:620px){#busy.bkok .bk-vis{display:none!important}}
 #bkdone .link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:-6px 0 0;padding:0 16px;color:#C9B8FF;font-size:15px}
 #bkdone .link svg{width:17px;height:17px}
 #bkdone .key,#bkdone .ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:999px;font-size:16.5px}
