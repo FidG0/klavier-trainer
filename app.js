@@ -4449,10 +4449,11 @@ $('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSe
 /* 26.12. (F37): der Regler zeigte keinen Wert und ließ sich nicht zurücksetzen */
 function syncText() {
   var x = parseInt(S.set.sync, 10) || 0;
+  if (!$('sSyncT')) return;   /* Seite einer älteren Fassung (kurz nach einem Update möglich): das Feld fehlt dort noch */
   $('sSyncT').textContent = x > 0 ? 'Die Tasten leuchten jetzt ' + x + ' ms früher.' : x < 0 ? 'Die Tasten leuchten jetzt ' + (-x) + ' ms später.' : 'Schieb den Regler, wenn die Tasten zu früh oder zu spät leuchten. Jetzt steht er auf 0.';
   $('sSync0').hidden = x === 0;
 }
-$('sSync0').onclick = function () { S.set.sync = 0; $('sSync').value = 0; $('sSync').dispatchEvent(new Event('input', { bubbles: true })); };
+if ($('sSync0')) $('sSync0').onclick = function () { S.set.sync = 0; $('sSync').value = 0; $('sSync').dispatchEvent(new Event('input', { bubbles: true })); };
 $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
   if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
@@ -4489,8 +4490,8 @@ function swRuhig() {
     var da = function (id) { var e = $(id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; }, ae = document.activeElement;
     if (!document.body.classList.contains('home-on') || $('empty').style.display === 'none' || P.active || M.on || IMP.f) return false;
     if (window.KTExport && KTExport.state && KTExport.state.busy) return false;
-    if (['busy', 'resc', 'onb', 'asheet', 'isheet', 'cdlg', 'wsheet', 'xsheet', 'sheet', 'psheet', 'bspend', 'bsptip', 'perfres'].some(da)) return false;
-    if (document.querySelector('.micdeny,.smenu')) return false;
+    if (['busy', 'resc', 'onb', 'asheet', 'isheet', 'cdlg', 'wsheet', 'xsheet', 'sheet', 'psheet', 'bspend', 'bsptip', 'perfres', 'rsheet'].some(da)) return false;
+    if (document.querySelector('.micdeny,.smenu,.stfblatt')) return false;   /* Stufenblatt und Rechtsseite (rsheet) kamen am 26.12. dazu */
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return false;
     try { if (localStorage.getItem('kt:importing')) return false; } catch (e) {}
     return true;
@@ -5194,9 +5195,9 @@ function showRes(r) {
   if (le) { $('rtitle').textContent = le.titel; $('rmsg').textContent = le.text; $('rnext').textContent = le.knopf; $('rnext').dataset.mode = le.offen ? 'again' : 'lektion'; $('ragain').style.display = le.offen ? 'none' : ''; $('rtricky').innerHTML = ''; $('resc').classList.toggle('win', !le.offen); }
   $('resc').style.display = 'flex';
   /* Mitspielen mit Auto-Tempo: nach einer Pause automatisch weiter, Hände bleiben auf den Tasten */
-  clearInterval(P.auto); P.auto = null; $('rauto').textContent = '';
+  clearInterval(P.auto); P.auto = null; if ($('rauto')) $('rauto').textContent = '';
   if (selbst) {
-    var left = 8, b = $('ragain'); b.textContent = 'Nochmal (' + left + ')'; $('rauto').textContent = 'Gleich geht es von selbst weiter. Tippe auf die Karte, um anzuhalten.';
+    var left = 8, b = $('ragain'); b.textContent = 'Nochmal (' + left + ')'; if ($('rauto')) $('rauto').textContent = 'Gleich geht es von selbst weiter. Tippe auf die Karte, um anzuhalten.';
     P.auto = setInterval(function () { left--; if (left <= 0) { clearInterval(P.auto); P.auto = null; pracStart(P.sec, P.hand, P.mode, P.spot); } else b.textContent = 'Nochmal (' + left + ')'; }, 1000);
   } else $('ragain').textContent = 'Nochmal';
   /* 26.12. (Funde F17, N19): passt ein Knopftext nicht in die halbe Breite („Langsamer nochmal (85 %)“ ragte über den Rand), stehen die Knöpfe untereinander */
@@ -5204,7 +5205,7 @@ function showRes(r) {
   if ($('ragain').style.display !== 'none' && [$('rnext'), $('ragain')].some(function (k) { var g = document.createRange(), cs = getComputedStyle(k); g.selectNodeContents(k); return g.getBoundingClientRect().width > k.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4; })) rb.classList.add('lang');
 }
 var RESN = 0;
-function resHalt() { if (!P.auto) return; clearInterval(P.auto); P.auto = null; $('ragain').textContent = 'Nochmal'; $('rauto').textContent = ''; }
+function resHalt() { if (!P.auto) return; clearInterval(P.auto); P.auto = null; $('ragain').textContent = 'Nochmal'; if ($('rauto')) $('rauto').textContent = ''; }
 $('resc').addEventListener('pointerdown', resHalt, true); $('resc').addEventListener('keydown', resHalt, true);
 /* Zurück-Taste (Android-App): erst offene Fenster schließen, dann zur Startseite, auf der Startseite die App verlassen */
 /* Hinweis auf die Android-App: nur auf Android im Browser, nicht in der App selbst */
