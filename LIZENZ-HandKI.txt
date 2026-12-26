@@ -1,0 +1,15 @@
+Hand-KI beim Import (ktlr.js): welcher Ton gehört zu welcher Hand
+
+Das Netz ist selbst gelernt. Es steckt keine fremde KI darin und keine Aufnahme, kein Video und kein Bild.
+Gelernt wurde nur an Noten: an gemeinfreien Klavierstücken der Mutopia-Sammlung (https://www.mutopiaproject.org),
+ausschließlich Stücke mit dem Vermerk „Public Domain“ und genau zwei Notensystemen. Das obere System gilt als rechte Hand,
+das untere als linke. Aus den Noten wurden nur Zeitpunkt, Länge, Tonhöhe und Hand je Ton gelesen.
+
+Die Liste aller Stücke steht in tests/erkennung/hand_ki_stuecke.txt (Name = Pfad auf mutopiaproject.org mit _ statt /),
+dort getrennt nach Lernstoff und Prüfstücken. Die Noten selbst liegen nicht im Repo.
+
+Dazu kommen selbst erzeugte Abwandlungen derselben Stücke (tests/erkennung/hand_ki2.py): höher und tiefer, schneller und langsamer,
+mit Pedal, Hände nah beieinander, Hände über Kreuz, eine Hand allein, Melodie in der linken Hand.
+
+Lernen, Prüfen und Einbauen: tests/erkennung/hand_ki.py und hand_ki2.py (Aufrufe im Kopf der Dateien), gerechnet mit PyTorch (BSD-Lizenz,
+nur zum Lernen, nicht in der App). Messen wie in der App: tests/erkennung/hand_messen.js.
