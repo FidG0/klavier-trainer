@@ -1,6 +1,30 @@
 (function () {
 'use strict';
 var VERSION = '6.6.54';
+/* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
+   Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
+   Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
+   Regel dazu: app.js und alle Module müssen auch mit der Seite der Fassung davor starten und umgekehrt (tests/update/mischung.js prüft beide Mischungen). */
+(function () {
+  var seite = '', K = 'kt:frisch', hat = /[?&]frisch=\d/.test(location.search);
+  try { var me = document.querySelector('meta[name="kt-fassung"]'); seite = (me && me.getAttribute('content')) || ''; } catch (e) {}
+  if (seite === VERSION) {
+    if (hat) { try { history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])frisch=\d+&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
+    return;
+  }
+  if (hat || !/^https?:$/.test(location.protocol) || !window.fetch) return;   /* das hier ist schon der frische Versuch */
+  var paar = seite + '>' + VERSION, m = null;
+  try { m = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
+  if (!m || m.p !== paar) m = { p: paar, n: 0, t: 0 };
+  if (m.n >= 2 || Math.abs(Date.now() - m.t) < 600000) return;
+  fetch('manifest.webmanifest?net=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+    if (!r.ok) return;
+    m.n++; m.t = Date.now();
+    try { localStorage.setItem(K, JSON.stringify(m)); if (JSON.parse(localStorage.getItem(K)).t !== m.t) return; } catch (e) { return; }   /* lässt sich der Versuch nicht merken, gibt es keinen */
+    var q = location.search.replace(/^\?/, '');
+    location.replace(location.pathname + '?' + (q ? q + '&' : '') + 'frisch=' + m.t + location.hash);
+  }).catch(function () {});
+})();
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -3844,7 +3868,7 @@ $('perftest').onclick = perfTestStart;
 $('perfclose').onclick = function () { $('perfres').style.display = 'none'; };
 /* 26.12. (Paket Technik): Fehlerbericht aus index.html (KTFehler) zum Kopieren. Die Ansicht kommt von hier. */
 try { if (window.KTFehler) KTFehler.wo = function () { var b = document.body.classList, o = $('onb'), sh = $('sheet'); return (o && !o.hidden ? 'Einführung' : b.contains('home-on') ? 'Start ' + HV : P.active ? 'Üben' : S.demo ? 'Demo' : 'Spiel') + (sh && sh.style.display === 'block' ? ', Einstellungen' : ''); }; } catch (e) {}
-$('fbcopy').onclick = function () {
+if ($('fbcopy')) $('fbcopy').onclick = function () {
   var t = window.KTFehler ? KTFehler.text() : 'Keine Fehler gespeichert.', n = window.KTFehler ? KTFehler.liste().length : 0, fertig = function () { toast(n ? 'Fehlerbericht kopiert' : 'Kopiert. Es sind keine Fehler gespeichert.'); };
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(fertig).catch(function () {
     try { var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); ta.remove(); if (ok) fertig(); else toast('Kopieren geht hier nicht.'); } catch (e) { toast('Kopieren geht hier nicht.'); }

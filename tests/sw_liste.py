@@ -5,6 +5,17 @@
 import hashlib, json, os, re, sys
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 s = open(W + '/sw.js', encoding='utf-8').read()
+# Die Seite nennt ihre Fassung (meta kt-fassung), app.js vergleicht sie mit VERSION und holt die Seite bei Abweichung einmal frisch.
+# Deshalb hier zuerst die Nummer aus app.js in index.html eintragen, danach die Fingerabdrücke rechnen.
+ver = re.search(r"(?m)^var VERSION = '([^']+)'", open(W + '/app.js', encoding='utf-8').read()).group(1)
+seite = open(W + '/index.html', encoding='utf-8').read()
+meta = re.search(r'<meta name="kt-fassung" content="([^"]*)">', seite)
+if not meta:
+    print('ACHTUNG: index.html nennt keine Fassung (meta kt-fassung fehlt)')
+elif meta.group(1) != ver:
+    if '--pruefen' in sys.argv:
+        print('index.html nennt Fassung', meta.group(1), 'statt', ver + ': python3 tests/sw_liste.py ausführen'); sys.exit(1)
+    open(W + '/index.html', 'w', encoding='utf-8').write(seite.replace(meta.group(0), '<meta name="kt-fassung" content="' + ver + '">')); print('index.html: Fassung', ver, 'eingetragen')
 core = re.findall(r"'([^']+)'", s.split('var CORE = [')[1].split('];')[0])
 rev = {f: hashlib.sha256(open(W + '/' + f, 'rb').read()).hexdigest()[:10] for f in core}
 rev['v'] = re.search(r"var V = '([^']+)'", s).group(1)

@@ -32,6 +32,7 @@ function stufe(name) {
     if (eig.has(p)) return eig.get(p);
     let b = ausOrdner(p);
     if (b && p === 'app.js') b = Buffer.from(b.toString('utf8').replace(/var VERSION = '[^']+'/, "var VERSION = '" + version + "'"));
+    if (b && p === 'index.html') b = Buffer.from(b.toString('utf8').replace(/(<meta name="kt-fassung" content=")[^"]*/, '$1' + version));   /* die Seite nennt ihre Fassung, sonst hielte app.js jede Stufe für gemischt */
     if (b && MARKEN.indexOf(p) >= 0) b = Buffer.concat([b, Buffer.from('\n/* __STUFE_' + name + '__ */\n')]);
     if (b && p === 'sw.js') {
       let s = b.toString('utf8').replace(/var V = '[^']+'/, "var V = 'kt-v" + nr + "'").replace(/var FRIST = \d+/, 'var FRIST = 6000');
@@ -49,7 +50,7 @@ let jetzt = stufe('A'), stoer = null, log = [];
 const haenger = new Set();
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, BASIS); let p = decodeURIComponent(u.pathname).slice(1); if (p === '' || p.endsWith('/')) p += 'index.html';
-  const eintrag = { p, q: u.search, sw: req.headers['service-worker'] || '' }; log.push(eintrag);
+  const eintrag = { p, q: u.search, sw: req.headers['service-worker'] || '', t: Date.now(), stufe: jetzt.name, art: (req.headers['sec-fetch-dest'] || '') + '/' + (req.headers['sec-fetch-mode'] || ''), cc: req.headers['cache-control'] || '', bedingt: !!req.headers['if-none-match'] }; log.push(eintrag);
   const st = stoer && p.indexOf(stoer.muster) >= 0 && (!stoer.wenn || stoer.wenn(u, req)) ? stoer : null;
   if (st && st.art === 'haengt') { eintrag.status = 'haengt'; haenger.add(res); res.on('close', () => haenger.delete(res)); return; }
   if (st && typeof st.art === 'number') { eintrag.status = st.art; res.statusCode = st.art; return res.end('gestört'); }
@@ -155,7 +156,8 @@ const FAELLE = {
     await c.close();
     /* Weg 2: alte Fassung, App geschlossen, neue Fassung erscheint, zwei Starts später */
     jetzt = stufe('live'); c = await browser(); pg = await seite(c); await eingerichtet(pg, 'kt-v245'); await ruhe(pg, 1500); await c.close();
-    jetzt = stufe('A'); c = await browser(c.__dir); pg = await seite(c); const w2 = await wartet(pg); await fertig(pg); s = await stand(pg);
+    jetzt = stufe('A'); c = await browser(c.__dir); logNeu(); const t2 = Date.now(); pg = await seite(c); const w2 = await wartet(pg); await fertig(pg); s = await stand(pg);
+    if (process.env.UPD_PROTOKOLL) { console.log('  Protokoll Weg 2 (ms seit Start, Datei, Antwort, Art, Fassung des Servers):'); log.filter(x => /^(index\.html|app\.js|sw\.js|ktthemes\.js)$/.test(x.p)).forEach(x => console.log('    ' + (x.t - t2) + ' ' + x.p + x.q + ' ' + x.status + ' ' + x.art + ' ' + (x.cc || '-') + (x.bedingt ? ' bedingt' : '') + (x.sw ? ' sw' : '') + ' ' + x.stufe)); console.log('    Seite: ' + JSON.stringify(await pg.evaluate(() => { const n = performance.getEntriesByType('navigation')[0] || {}, a = performance.getEntriesByName(new URL('app.js', location.href).href)[0] || {}; return { neueSeite: !!document.getElementById('spneu'), navArt: n.type, navUebertragen: n.transferSize, navWorker: Math.round(n.workerStart || 0), navAntwort: Math.round(n.responseStart || 0), appUebertragen: a.transferSize, appStart: Math.round(a.startTime || 0), appAntwort: Math.round(a.responseStart || 0) }; }).catch(e => String(e)))); }
     soll('Start nach der Freigabe: läuft, neue Fassung wartet oder ist schon da', s.bereit && !s.startfehler && (w2 || nurGanz(s, jetzt.v)), { v: s.version, caches: s.caches, wartet: w2, bereit: s.bereit, fehlertext: s.fehlertext, err: pg.__err, fehler: s.fehler });
     await c.close(); c = await browser(c.__dir); logNeu(); pg = await seite(c); await ruhe(pg, 3000); s = await stand(pg); l = logNeu();
     soll('Start danach: neue Fassung aus dem Speicher, alter Speicher weg, Daten da', s.version === jetzt.version && nurGanz(s, jetzt.v) && kernAnfragen(l).length === 0 && s.daten === 'meine Daten', { v: s.version, caches: s.caches, anfragen: kernAnfragen(l) });
