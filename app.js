@@ -347,7 +347,7 @@ var LIBRETT = -1;
       if (steht && !gerettet) gerettet = rett();
     }
     if (!steht) {
-      LIBRETT = -2;
+      LIBRETT = -2; SPSAGT = true;   /* die allgemeine Meldung „Speicher voll“ käme sonst gleich danach und würde diese hier verdecken */
       setTimeout(function () { try { toast('Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App konnte sie deshalb nicht neu aufbauen. Deine Noten sind noch gespeichert.', 'OK'); } catch (e) {} }, 3000);
       return;
     }
@@ -485,7 +485,7 @@ function saveSong() {
    Stück liegen (es geht erst, wenn das neue sicher steht), die Liste hatte 151 Einträge und das neue Stück 0 Noten. Jetzt macht das alte Stück hier wirklich Platz:
    alles, was zu ihm gespeichert ist, kurz im Arbeitsspeicher merken, entfernen und die neuen Noten speichern. Klappt das, geht das alte Stück ganz (Liste, Video).
    Klappt es auch so nicht, kommt das alte vollständig zurück, das neue verlässt die Liste (sonst stünde es ohne Noten da) und die App sagt es ehrlich.
-   Nie beide verlieren, nie mehr als LIBMAX Einträge, nie ein Eintrag ohne Noten. Liefert true, wenn die neuen Noten gespeichert sind. */
+   Nie beide verlieren, nie mehr als LIBMAX Einträge, nie ein Eintrag ohne Noten. Liefert true, wenn der Fall hier erledigt ist (gespeichert oder mit eigener Meldung abgelehnt). */
 function libTausch(js) {
   var w = LIBWEG; if (!w || !S.songId || w.fuer !== S.songId || w.weg === S.songId) return false;
   var L = libList(), alt = L.filter(function (x) { return x.id === w.weg; })[0], neuDrin = L.some(function (x) { return x.id === w.fuer; }); if (!alt) return false;

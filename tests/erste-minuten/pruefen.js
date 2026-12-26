@@ -224,7 +224,7 @@ srv.listen(0, async () => {
     pr('W2: am Ende die Abschlussseite, alle fünf als gesehen gemerkt, kein Stern', await pg.waitForSelector('#lkende', { timeout: 8000 }).then(() => true, () => false) && await pg.evaluate(() => localStorage.getItem('kt:lekt:gesehen') === '[1,1,1,1,1]' && KTLektion.stand().join('') === '00000' && /Sterne gibt es, sobald die App dich spielen hört/.test(document.getElementById('lkende').textContent) && /ersten Lied/.test(document.querySelector('#lkende .go').textContent)), await pg.evaluate(() => [localStorage.getItem('kt:lekt:gesehen'), localStorage.getItem('kt:lekt')]));
     await pg.evaluate(() => document.querySelector('#lkende .go').click());
     pr('W2: von dort weiter zum ersten Lied', await pg.waitForSelector('#lkarte.lk-lied', { timeout: 40000 }).then(() => true, () => false));
-    await pg.evaluate(() => KTLektion.oeffnen(2)); await karte(pg, 2); for (let i = 0; i < 4 && await pg.textContent('#lkarte .go') !== 'Ansehen'; i++) await pg.click('#lkarte .go'); await pg.click('#lkarte .lk-h');
+    await pg.evaluate(() => { __kt.hh.T = 8000; KTLektion.oeffnen(2); }); await karte(pg, 2); for (let i = 0; i < 4 && await pg.textContent('#lkarte .go') !== 'Ansehen'; i++) await pg.click('#lkarte .go'); await pg.click('#lkarte .lk-h');
     pr('W2: „Selbst spielen“ beginnt die Übung mit Ton 1, kein Hörtest, keine Sperrkarte', await ton1(pg) && !(await pg.$('#hoerk')) && await pg.evaluate(() => __kt.P.active && __kt.P.mode === 'wait'));
     return pg;
   });
