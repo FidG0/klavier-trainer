@@ -117,7 +117,7 @@
      hi: ab dieser Sicherheit zählt ein Anschlag. */
   var KIH = 512 / 16000, KIOFF = -0.018;
   function extractKi(raw, hi) {
-    var O = raw.O, F = raw.F, n = raw.n, out = [], lo = Math.min(0.1, hi * 0.6), dip = 0.7, ft = 0.8;
+    var O = raw.O, F = raw.F, n = raw.n, out = [], lo = Math.min(0.1, hi * 0.6), dip = 0.7, ft = 0.8; var neu = G.KTNotes.laenge !== false;
     for (var k = 0; k < K; k++) {
       var st = [], i = 0;
       var close = function (a, b, m) {   /* Buckel von a bis b (einschließlich), Spitze bei m */
@@ -140,8 +140,17 @@
       for (var j = 0; j < st.length; j++) {
         var S = st[j], N = st[j + 1], lim = N ? N.m : n, e = S.m + 1, s0 = Math.max(0, S.t * KIH + KIOFF);
         while (e < lim && F[e * K + k] > ft) e++;
-        var en = e * KIH + KIOFF; if (N) en = Math.min(en, N.t * KIH + KIOFF - 0.01);
-        out.push({ s: s0, e: Math.max(en, s0 + 0.05), p: k + MIDI0, a: Math.min(1, 0.4 + 0.6 * S.v) });
+        var gr = N ? N.t * KIH + KIOFF - 0.01 : 1e9, en = Math.min(e * KIH + KIOFF, gr), c = { s: s0, e: Math.max(en, s0 + 0.05), p: k + MIDI0, a: Math.min(1, 0.4 + 0.6 * S.v) };
+        if (neu) {
+          /* 26.12.2026 Tonlänge (Rückfall ?laenge=0): Bei leiseren Tönen eines Griffs bleibt der Klang-Wert unter 0,8, sie endeten sofort. Dazu kam das Ende
+             immer erst am nächsten 32-ms-Schritt. Jetzt richtet sich die Schwelle nach der Höhe, die der Ton selbst kurz nach dem Anschlag erreicht (lv),
+             und das Ende liegt dort, wo der Wert die Schwelle kreuzt. ea = Länge nach alter Rechnung, die kennt das Sortier-Netz aus seinem Lernstoff. */
+          var lv = 0, ln = 0, q; for (q = S.m + 1; q < Math.min(lim, S.m + 5); q++) { lv += F[q * K + k]; ln++; } lv = ln ? lv / ln : 1;
+          var th = Math.max(0.05, Math.min(ft, 0.85 * lv)), e2 = S.m + 1; while (e2 < lim && F[e2 * K + k] > th) e2++;
+          var fe = e2; if (e2 < lim && e2 > S.m + 1) { var f1 = F[(e2 - 1) * K + k], f0 = F[e2 * K + k]; if (f1 > th && f0 <= th) fe = e2 - 1 + (f1 - th) / (f1 - f0); }
+          c.ea = c.e; c.lv = lv; c.gr = gr; c.e = Math.max(Math.min(fe * KIH + KIOFF - 0.03, gr), s0 + 0.05);
+        }
+        out.push(c);
       }
     }
     out.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
@@ -165,7 +174,7 @@
     NACH.forEach(function (d) { x.push(om(k + d), f(m + 3, k + d)); });
     var vor = 40, nach = 40, vw = 0; for (t = 3; t < 40 && vor === 40; t++) if (o(m - t, k) > 0.3) { vor = t; vw = o(m - t, k); } for (t = 3; t < 40 && nach === 40; t++) if (o(m + t, k) > 0.3) nach = t;
     var zahl = 0, mx = 0; for (q = 0; q < K; q++) { var v = om(q); if (v > 0.3) zahl++; if (v > mx) mx = v; }
-    x.push(Math.log(vor) / 4, Math.log(nach) / 4, vw, zahl / 8, mx, Math.min(1, c.e - c.s)); return x;
+    x.push(Math.log(vor) / 4, Math.log(nach) / 4, vw, zahl / 8, mx, Math.min(1, (c.ea || c.e) - c.s)); return x;
   }
   function urteil(x) {
     var h = [], g = [], i, j, s, N = SORT, n = N.n;
@@ -181,6 +190,14 @@
       if (w > ab) { c.a = 0.4 + 0.6 / (1 + Math.exp(-2 * w)); out.push(c); last[c.p] = c; }
       else if (v && c.s - v.e < 0.03) v.e = Math.max(v.e, c.e);   /* der verworfene Anschlag hatte den Ton davor abgeschnitten: der klingt weiter */
     });
+    /* 26.12.2026: Töne, deren Klang die KI kaum sieht (lv unter 0,5), haben kein verlässliches Ende. Sie enden mit den sicheren Tönen desselben Griffs. */
+    for (var x = 0; x < out.length; x++) {
+      var c = out[x]; if (c.lv == null || c.lv >= 0.5) continue;
+      var es = [], y; for (y = x - 1; y >= 0 && c.s - out[y].s < 0.045; y--) if (out[y].lv >= 0.5) es.push(out[y].e);
+      for (y = x + 1; y < out.length && out[y].s - c.s < 0.045; y++) if (out[y].lv >= 0.5) es.push(out[y].e);
+      if (es.length) { es.sort(function (a, b) { return a - b; }); c.e = Math.max(c.e, Math.min(c.gr, es[es.length >> 1])); }
+    }
+    out.forEach(function (c) { delete c.ea; delete c.lv; delete c.gr; });
     return out;
   }
   G.KTNotes = { extract: extract, extractKi: extractKi, extractSort: extractSort, merkmale: merkmale, K: K };

@@ -16,6 +16,7 @@ const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Objec
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(appDir, 'ktnotes.js'), 'utf8').replace(/typeof self !== 'undefined' \? self : this/, 'this'), ctx);
 const extra = (appSrc.match(/\nvar BP_POST = [^\n]*/) || [''])[0];
+if (process.env.KT_LAENGE === '0') vm.runInContext('KTNotes.laenge = false;', ctx);   /* Tonlänge wie vor dem 26.12. (in der App ?laenge=0) */
 vm.runInContext('var window = { KTNotes: KTNotes }; var SORT24 = ' + (process.env.KT_SORT !== '0') + ', S = {}, ERK_VER = { v: 0, t: 0 }; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
 /* gleiche Hand-Schritte wie finishNotes */
 vm.runInContext(`function runApp(raw, backend, sens) {
@@ -66,7 +67,16 @@ function evalOne(T, D) {
   const fnLeise = fn.filter(i => T[i][4] < 0.5).length;
   /* Ende-Genauigkeit: Abweichung der Tonlänge */
   const offOK = M.filter(([i, j]) => Math.abs(D[j].e - T[i][1]) <= Math.max(0.05, 0.2 * (T[i][1] - T[i][0]))).length;
-  return { n: T.length, d: D.length, tp, P, R, F, hand: hand / Math.max(1, tp), fp: fp.length, fn: fn.length, fnLeise, kind, dtMed: dts.length ? dts[dts.length >> 1] : 0, off: offOK / Math.max(1, tp), fnList: fn.map(i => T[i]), fpList: fp.map(j => D[j]) };
+  /* 26.12.2026 Fehlerarten (--arten): jeder fehlende Ton zählt in jeder Art, die auf ihn passt, Längen nur an getroffenen Tönen */
+  const Ts = T.map((t, i) => i).sort((a, b) => T[a][0] - T[b][0]), lage = (t) => t[2] < 48 ? 'bass' : t[2] > 84 ? 'diskant' : 'mitte';
+  const merk = (i) => { const t = T[i], m = [lage(t)]; if (t[4] < 0.5) m.push('leise'); let wdh = false, lauf = false, akk = false; T.forEach((u, k) => { if (k === i) return; const dt = t[0] - u[0]; if (u[2] === t[2] && dt > 0.03 && dt < 0.35) wdh = true; if (Math.abs(dt) <= 0.03) akk = true; else if (dt > 0 && dt < 0.13) lauf = true; }); if (wdh) m.push('wiederholung'); if (lauf) m.push('lauf'); if (akk) m.push('akkord'); return m; };
+  const arten = {}; const zahl = (k, wo) => { (arten[k] = arten[k] || { n: 0, fehlt: 0 })[wo]++; };
+  T.forEach((t, i) => merk(i).concat('alle').forEach((k) => { zahl(k, 'n'); if (!ut.has(i)) zahl(k, 'fehlt'); }));
+  const spaet = M.filter(([i, j]) => D[j].s - T[i][0] > 0.03).length, frueh = M.filter(([i, j]) => D[j].s - T[i][0] < -0.03).length;
+  const zeitFehlt = fn.filter(i => D.some(d => d.p === T[i][2] && Math.abs(d.s - T[i][0]) <= 0.2)).length;
+  const dl = M.map(([i, j]) => (D[j].e - D[j].s) - (T[i][1] - T[i][0])).sort((x, y) => x - y), ql = (q) => dl.length ? Math.round(1000 * dl[Math.min(dl.length - 1, q * dl.length | 0)]) : 0;
+  let lang = 0, kurz = 0; M.forEach(([i, j]) => { const soll = T[i][1] - T[i][0], ist = D[j].e - D[j].s, tol = Math.max(0.05, 0.2 * soll); if (ist - soll > tol) lang++; else if (soll - ist > tol) kurz++; });
+  return { arten, spaet, frueh, zeitFehlt, lang, kurz, laenge: [ql(0.1), ql(0.25), ql(0.5), ql(0.75), ql(0.9)], n: T.length, d: D.length, tp, P, R, F, hand: hand / Math.max(1, tp), fp: fp.length, fn: fn.length, fnLeise, kind, dtMed: dts.length ? dts[dts.length >> 1] : 0, off: offOK / Math.max(1, tp), fnList: fn.map(i => T[i]), fpList: fp.map(j => D[j]) };
 }
 const files = fs.readdirSync(rohDir).filter(f => f.endsWith('.json')).sort();
 const rows = []; let sum = { F: 0, hand: 0, n: 0, P: 0, R: 0, off: 0 };
@@ -95,4 +105,11 @@ console.log('Hand auf richtigen Tönen:', hrow.map(([f, x]) => f + ' ' + (100 * 
 console.log('Datei'.padEnd(30), '  F1  Präz Treff  Hand Ende | wahr erk | fehlt(leise) zuviel: dopp okt halb zeit sonst | Versatz ms | App-F1');
 rows.forEach(([f, e, ea]) => console.log(f.padEnd(30), pc(e.F), pc(e.P), pc(e.R), pc(e.hand), pc(e.off), '|', String(e.n).padStart(4), String(e.d).padStart(4), '|', String(e.fn).padStart(4) + '(' + e.fnLeise + ')', '      ', [e.kind.doppelt, e.kind.oktave, e.kind.halbton, e.kind.zeit, e.kind.sonst].map(x => String(x).padStart(4)).join(' '), '|', (1000 * e.dtMed).toFixed(0).padStart(5), '|', pc(ea.F)));
 console.log('Mittel'.padEnd(30), pc(sum.F / sum.n), pc(sum.P / sum.n), pc(sum.R / sum.n), pc(sum.hand / sum.n), pc(sum.off / sum.n));
+if (process.argv.includes('--arten')) {
+  const G = {}, add = (k, o) => { const g = G[k] = G[k] || {}; Object.keys(o).forEach((x) => { g[x] = (g[x] || 0) + o[x]; }); };
+  rows.forEach(([f, e]) => { const art = /__handy/.test(f) ? 'handy' : 'sauber'; [art, 'beide'].forEach((a) => { Object.keys(e.arten).forEach((k) => add(a + ' fehlt ' + k, e.arten[k])); add(a + ' zuviel', { n: e.d, doppelt: e.kind.doppelt, oktave: e.kind.oktave, halbton: e.kind.halbton, zeit: e.kind.zeit, sonst: e.kind.sonst, alle: e.fp }); add(a + ' getroffen', { n: e.tp, 'frueh>30ms': e.frueh, 'spaet>30ms': e.spaet, 'zu lang': e.lang, 'zu kurz': e.kurz }); add(a + ' zeit', { n: e.n, 'da, aber 50 bis 200 ms daneben': e.zeitFehlt }); }); });
+  console.log('\nTonlänge erkannt minus richtig in ms (jeder zehnte, vierte, mittlere, dritte von vier, neun von zehn):'); rows.forEach(([f, e]) => console.log('  ' + f.padEnd(30), e.laenge.join(' '), ' zu lang ' + e.lang + ', zu kurz ' + e.kurz + ' von ' + e.tp));
+  console.log('\nFehlerarten (Summe über alle Dateien)');
+  Object.keys(G).sort().forEach((k) => { const g = G[k]; console.log(k.padEnd(28), 'von ' + String(g.n).padStart(5) + ': ' + Object.keys(g).filter((x) => x !== 'n').map((x) => x + ' ' + g[x] + ' (' + (100 * g[x] / Math.max(1, g.n)).toFixed(1) + ' %)').join(', ')); });
+}
 if (DETAIL) rows.forEach(([f, e]) => { console.log('\n##', f, 'fehlt:', JSON.stringify(e.fnList.slice(0, 25).map(t => [+t[0].toFixed(2), t[2], t[3], t[4]]))); console.log('   zuviel:', JSON.stringify(e.fpList.slice(0, 25).map(d => [+d.s.toFixed(2), d.p, d.h, +(d.a || 0).toFixed(2)]))); });

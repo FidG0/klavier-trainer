@@ -782,6 +782,9 @@ function cutKeys(r) {
 }
 /* 24.12.2026: Sortier-Netz gegen Geistertöne (ktnotes.js, extractSort). Rückfall: ?sort=0 */
 var SORT24 = !/[?&]sort=0/.test(location.search);
+/* 26.12.2026: Tonlänge genauer (ktnotes.js). Gemessen an 18 Aufnahmen je Klavier: richtige Länge 49 auf 65 % (Klavier der App) und 49 auf 62 % (fremdes Klavier), Töne selbst unverändert.
+   Rückfall für einen Aufruf: ?laenge=0. Stand t6. Gespeicherte Stücke behalten ihre Noten bis „Neu analysieren“ (ERK_VER bleibt). */
+var LAENGE26 = !/[?&]laenge=0/.test(location.search); if (!LAENGE26 && window.KTNotes) window.KTNotes.laenge = false;
 function addCut(sc, raw) {
   var B = cutKeys(sc); if (!B) return 0;
   var V = sc.notes, add = (SORT24 ? window.KTNotes.extractSort(raw, 0.5) : window.KTNotes.extractKi(raw, 0.5)).filter(function (n) {
@@ -811,7 +814,7 @@ function buildFromRaw() {
   var sv = S.set.sens / 100, th = sensTh();
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? 't5' : 't4'; }
+  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? (LAENGE26 ? 't6' : 't5') : 't4'; }
   else {
     S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
     S.erk = 't' + ERK_VER.t;
