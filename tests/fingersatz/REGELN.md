@@ -116,6 +116,28 @@ Offen nach Runde 3: Drehung der Hand im weiten Griff (5,9° statt 20 bis 27°), 
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
 Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
 
+### Unter- und Übersetzen, Runde 4 (26.12.2026, heute = de07cbf, Vorgänger = Runde 3, dann zwei Fassungen)
+Grundsatz: Der Daumen bekommt seinen größeren Spielraum nur an einem erkannten Wechsel (Berührung mit `c.ub`). Eine Hand ohne Wechsel ist Punkt für Punkt gleich wie ohne Untersetzen (`node tests/hand-3d/grundsatz.js`).
+Runde 3 hatte den Spielraum für alle Töne geöffnet (`YMAX[0]` 0,60): dadurch lag die Bahn auch in Stücken ohne Wechsel anders, die Kamera zoomte anders und der Daumen war öfter verdeckt.
+Zwei Fassungen, beim Bau wählbar (`KT_VARIANTE=A` oder `B`, kein Schalter in der App). Der Eigentümer entscheidet am Film.
+- A „Daumen ganz unter der Hand“ (H6 wörtlich): Die Hand gleitet ruhig, von oben fehlt der Daumen rund 0,5 s, auch bei seinem Anschlag. Das widerspricht der Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“.
+- B „Daumenkuppe bleibt sichtbar“: Der Daumen geht nur bis an die Handkante, das Handgelenk dreht mit, die Hand fährt weiter. Bei 3 dann 1 bleibt die Kuppe zu sehen, bei 4 dann 1 nicht. Der Weg der Hand ist fast so ruppig wie beim alten Sprung.
+| Messung | heute | Vorgänger (Runde 3) | A | B |
+|---|---|---|---|---|
+| lehrer.js Untersatz: Daumen unter der Handfläche | 0 von 21 | 18 von 21 | 17 von 21 | 0 von 21 (so gewollt) |
+| lehrer.js Untersatz: Kuppe beim Daumen-Anschlag sichtbar | 16 von 21 | 0 von 21 | 1 von 21 | 11 von 21 |
+| lehrer.js Übersatz sichtbar | 1 von 21 | 17 von 21 | 17 von 21 | 17 von 21 |
+| lehrer.js Ruck der Hand am Wechsel, Median aller 42 | 0,22 | 0,15 | 0,12 | 0,21 |
+| lehrer.js Ruck max C-Dur rechts, Es-Dur rechts, H-Dur rechts | 0,32, 0,42, 0,30 | 0,29, 0,32, 0,24 | 0,15, 0,19, 0,16 | 0,29, 0,40, 0,27 |
+| lehrer.js Ruck max Arpeggio rechts, links | 0,33, 0,41 | 0,32, 0,37 | 0,32, 0,37 | 0,32, 0,38 |
+| lehrer.js schneller Lauf (0,12 s je Ton, kein erkannter Wechsel): Ruck max | 0,53 | 0,39 | 0,53 | 0,53 |
+| daumen.js verdeckt sonst (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 0,5, 1,3, 0,8, 0,0 % | 1,1, 1,7, 2,2, 0,4 % | 0,5, 1,3, 0,8, 1,3 % (Arabesque: der Daumen liegt um die 11 Wechsel länger unter der Hand, als das Fenster von daumen.js reicht) | 0,5, 1,3, 0,8, 0,4 % |
+| daumen.js verdeckt gesamt (Arabesque, Entertainer) | 1,3, 0,3 % | 7,8, 3,4 % | 8,7, 3,4 % | 6,7, 0,8 % |
+| daumen.js Untersatz: Kuppe beim Daumen-Anschlag sichtbar (Arabesque, Entertainer) | kein erkannter Wechsel | 0 von 4, 0 von 4 | 0 von 4, 0 von 4 | 0 von 4, 3 von 4 |
+| grundsatz.js: Hände ohne Wechsel gleich wie heute (7 Stücke, 14 Hände) | | nein (Spielraum für alle offen) | 10 von 10 gleich | 10 von 10 gleich |
+| zeit.js Planung Revolution, Rechenzeit des Kerns, bester von 7, drei Durchgänge | 310 bis 347 ms | 312 bis 338 ms | 302 bis 322 ms | nicht einzeln gemessen (gleicher Code wie A) |
+| gemalte Hand (`?hand=alt`), 9786 Werte | | | Abweichung 0 | Abweichung 0 (dieselbe kthandweich.js) |
+
 ## Was nie immer richtig sein kann
 - Fingersatz in Stücken ist zum Teil Geschmack. Für denselben Lauf stehen in guten Ausgaben verschiedene Finger (B-Dur rechts beginnt mit 2 oder 4, Arpeggio in der Quartsextlage 1 2 4 oder 1 2 3). schule.js lässt solche Paare zu.
 - Kleine und große Hände greifen anders. Die App rechnet mit einer mittleren Erwachsenenhand, ein Kind setzt früher um und lässt Oktaven aus.

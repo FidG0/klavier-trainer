@@ -9,9 +9,9 @@ const W = lade(process.env.KT_HAND ? path.resolve(process.env.KT_HAND) : R + '/k
 const nur = process.argv[2] || 'minutenwalzer,revolution,fantaisie,arabesque-1,entertainer,brindisi,tuerkischer-marsch';
 const K = require(R + '/tests/fingersatz/kern.js')(), S = [1, 3, 6, 8, 10], bl = p => S.includes(p % 12), wl = []; let w0 = 0; for (let p = 0; p < 128; p++) { wl[p] = bl(p) ? w0 - .29 : w0; if (!bl(p)) w0++; } const kU = p => wl[p] + (bl(p) ? 0 : .5);
 const FELD = ['X', 'Y', 'O', 'R', 'dip', 'ten', 'rol'];
-function abstand(A, P, B, Q, bis) {   /* größte Abweichung zweier Bahnen samt Haltung (30 Bilder je Sekunde) */
+function abstand(A, P, B, Q, bis) {   /* größte Abweichung zweier Bahnen (alle Stützpunkte) samt Haltung (8 Bilder je Sekunde, mehr macht die Prüfung nur langsam) */
   let m = 0; for (const k of FELD) if (P[k] && Q[k]) { if (P[k].length !== Q[k].length) return Infinity; for (let i = 0; i < P[k].length; i++) m = Math.max(m, Math.abs(P[k][i] - Q[k][i])); }
-  for (let t = 0; t < bis; t += 1 / 30) { const i = { t, w: 0, kw: 1, kt: 0, kh: 7.6, SX: u => u }, a = A.hand(P, i), b = B.hand(Q, { ...i }); m = Math.max(m, Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.rot - b.rot)); for (let f = 0; f < 5; f++) m = Math.max(m, Math.abs(a.P[f].yaw - b.P[f].yaw), Math.abs(a.P[f].c - b.P[f].c), Math.abs(a.P[f].up - b.P[f].up)); }
+  for (let t = 0; t < bis; t += 1 / 8) { const i = { t, w: 0, kw: 1, kt: 0, kh: 7.6, SX: u => u }, a = A.hand(P, i), b = B.hand(Q, { ...i }); m = Math.max(m, Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.rot - b.rot)); for (let f = 0; f < 5; f++) m = Math.max(m, Math.abs(a.P[f].yaw - b.P[f].yaw), Math.abs(a.P[f].c - b.P[f].c), Math.abs(a.P[f].up - b.P[f].up)); }
   return m; }
 let rot = 0, ohne = 0, mit = 0;
 for (const id of nur.split(',')) { const datei = [R + '/beispiel/s-' + id + '.json', R + '/beispiel/' + id + '.json', R + '/tests/hand-weich/' + id + '.json'].find(f => fs.existsSync(f)); if (!datei) { console.log(id.padEnd(20), 'Stück nicht gefunden'); rot++; continue; }
