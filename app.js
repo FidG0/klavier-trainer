@@ -312,10 +312,11 @@ function reanalyzeNow() { if (S.file) { S.noPreset = true; try { localStorage.re
 /* 12.12. (Paket F): nur noch gemeinfreie Beispiel-Stücke mit selbst erzeugten Noten (tests/beispiel-lieder). Ältere Speicher ohne Marke werden nicht mehr zugeordnet. */
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
-  if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: S.A, B: S.B })); } catch (e) {} return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
+  var ab = typeof P === 'object' && P && P.active && P.ab && P.ab[2] === S.songId ? P.ab : [S.A, S.B];   /* 26.12. (Fund F22): Anfang und Ende einer laufenden Übung nicht als eigene Schleife speichern */
+  if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: ab[0], B: ab[1] })); } catch (e) {} return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: S.A, B: S.B, hk: S.hki ? 1 : 0
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0
   });
   try { localStorage.setItem(S.key, js); }
   catch (e) {
