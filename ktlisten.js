@@ -417,7 +417,7 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6, kiOkt: 3 }, o || {});
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6, kiOkt: 3, kiHalb: 99, vorgriff: 1 }, o || {});
   /* mit Hör-KI darf die Anschlag-Suche viel empfindlicher sein: Fehlalarme sortiert das Netz aus */
   this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(45); this.stT = []; this.stF = [];
   if (this.hoer) this.o.th = this.o.kiTh;
@@ -549,6 +549,11 @@ Follow.prototype.strike = function (get, on, ps, nah) {
     var mitT = this.mit || []; da = da.map(function (x, k) {
       if (!x) return 0; var m = ps[k], O = [m - 12, m + 12].filter(function (q) { return q > 20 && q < 109 && ps.indexOf(q) < 0 && nah.indexOf(q) < 0 && mitT.indexOf(q) < 0 && !(q > m && erklaert(q) && ps.some(function (z) { return z !== m && OB.indexOf(q - z) >= 0; })); });
       return O.length && Math.max.apply(null, ho.frage(kl.nach, kl.vor, O)) > W[k] + o.kiOkt ? 0 : x; });
+    /* 26.12.2026 (Erkennung Runde 2, Halbton daneben): dieselbe Frage für die beiden Nachbartasten. Wer alles einen Halbton zu hoch spielt, trifft die verlangte Taste nie,
+       das Netz hörte sie aber in rund 4 von 100 Fällen trotzdem. Die Nachbartaste zählt nur als Gegenbeweis, wenn sie selbst gerade weder verlangt ist noch im Stück steht. kiHalb 99 = aus */
+    if (o.kiHalb < 50) da = da.map(function (x, k) {
+      if (!x) return 0; var m = ps[k], H = [m - 1, m + 1].filter(function (q) { return q > 20 && q < 109 && ps.indexOf(q) < 0 && nah.indexOf(q) < 0 && mitT.indexOf(q) < 0; });
+      return H.length && Math.max.apply(null, ho.frage(kl.nach, kl.vor, H)) > W[k] + o.kiHalb ? 0 : x; });
     this.sicher = da.reduce(function (a, x, k) { return x ? Math.min(a, W[k]) : a; }, 99); if (this.sicher === 99) this.sicher = -99;   /* wie sicher sich das Netz beim unsichersten gehörten Ton ist. Ein Ton, den der Import erfunden hat, zählt hier nicht mit */
   }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });
