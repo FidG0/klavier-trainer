@@ -88,6 +88,20 @@ const H = require('./hilf.js'), fs = require('fs'), path = require('path');
   await fall('Übung starten und mit Zurück beenden', async () => { await tipp('#pracbtn'); await ev(() => { const b = [...document.querySelectorAll('#pmodes button')].find(x => /Ansehen/.test(x.textContent)); if (b) b.click(); }); await warte(200); },
     async () => { await tipp('#pgo', 1500); const s = await H.sperre(pg); if (s.offen.length || s.inert.length) return { nachStart: s }; await zurueck(); const s2 = await H.sperre(pg); return s2.ok && s2.offen.join() === 'psheet' || { nachZurueck: s2 }; }, obenTipp);
   await fall('Karte „Mikrofon gesperrt“', async () => { await ev(() => { const el = document.createElement('div'); el.className = 'bsheet micdeny'; el.innerHTML = '<div class="p"><button class="ghost mdno" type="button">Erstmal ansehen</button></div>'; el.querySelector('.mdno').onclick = () => el.remove(); document.body.appendChild(el); }); }, null, () => tipp('.micdeny .mdno'));
+  // ---- Endprüfung 8: eine gemeinsame Liste (app.js BLAETTER). Rechtsseite, Ergebnis und Bericht sperren jetzt auch, Zurück schließt jede Karte und gibt frei ----
+  await heim();
+  const karte = async (name, auf, kennung) => {
+    await auf(); await warte(800); const s = await H.sperre(pg), ruhig = await ev(() => __kt.blaetter.some(b => b.id ? (() => { const e = document.getElementById(b.id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; })() : !!document.querySelector(b.q)));
+    const zr = await ev(() => window.ktBack()); await warte(500); const n = await H.sperre(pg);
+    H.zeile(s.ok && s.offen.includes(kennung) && s.inert.length === 3 && ruhig && zr === true && !n.offen.includes(kennung) && n.ok && n.inert.length === 0, 'Sperre: ' + name + ' sperrt den Hintergrund, Zurück schließt und gibt ihn frei', { offen: s, danach: n, zr });
+  };
+  await karte('Rechtsseite', () => ev(() => { ['lizenzen', 'datenschutz', 'impressum'].some(x => KTRecht.zeige(x)); }), 'rsheet');
+  await karte('Ergebnis einer Übung', () => ev(() => { document.getElementById('resc').style.display = 'flex'; }), 'resc');
+  await karte('Bericht', () => ev(() => { document.getElementById('perftxt').textContent = 'Probe'; document.getElementById('perfres').style.display = 'block'; }), 'perfres');
+  await karte('Hilfekarte „Ich höre nichts“', () => ev(() => { __kt.hhZeigen('stelle'); clearInterval(__kt.hh.iv); }), 'hoerk');   // ohne laufende Übung schlösse sich die Karte sofort wieder (hhLauf), deshalb hier ohne ihre Uhr
+  await karte('Schritt vor der Mikrofon-Frage', () => ev(() => { const el = document.createElement('div'); el.className = 'bsheet micdeny mikvor'; el.innerHTML = '<div class="p"><button class="ghost mdno" type="button">Später</button></div>'; el.ktZu = () => el.remove(); document.body.appendChild(el); }), 'micdeny');
+  await karte('Abschlussseite der Lektionen', () => ev(() => KTLektion.abschluss()), 'lkende');
+  await heim();
   // per Stil versteckter Dialog sperrt nichts (so blenden einige Prüfskripte Dialoge aus). Vorher zählte nur das Attribut hidden
   await ev(() => { const o = document.getElementById('cdlg'); o.hidden = false; o.style.display = 'none'; }); await warte(300);
   H.zeile((await frei()).ok, 'Sperre: ein nur per Stil versteckter Dialog sperrt nichts', await H.sperre(pg)); await ev(() => { const o = document.getElementById('cdlg'); o.hidden = true; o.style.display = ''; });

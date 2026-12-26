@@ -1,6 +1,7 @@
 # Fingerabdrücke der vorgeladenen Dateien in sw.js (REV) schreiben oder prüfen.
 #   python3 tests/sw_liste.py            schreibt REV neu (vor jeder Freigabe, zusammen mit VERSION und kt-vNNN)
 #   python3 tests/sw_liste.py --pruefen  meldet, ob REV zu den Dateien passt (Rückgabe 1, wenn nicht)
+#                                        und ob die Kennung var V gegenüber origin/main hochgezählt ist, wenn sich Inhalt geändert hat (Rückgabe 1, wenn nicht)
 # Damit lädt ein Update nur die Dateien neu, deren Inhalt sich geändert hat.
 import hashlib, json, os, re, sys
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +43,25 @@ for q in ['index.html', 'manifest.webmanifest'] + [f for f in core if f.endswith
         fehlt.setdefault(f, q)
 if fehlt:
     print('ACHTUNG, im Code genannt, aber nicht in der Offline-Liste (' + str(len(fehlt)) + '): ' + ', '.join(f + ' (' + fehlt[f] + ')' for f in sorted(fehlt)))
+# 26.12. (Endprüfung 9): Gleiche Kennung wie der freigegebene Stand (origin/main), aber anderer Inhalt: Das Update schriebe in den Speicher der laufenden Fassung.
+# Scheitert das Schreiben, stünde die laufende App ohne Speicher da. Deshalb hier ein Fehler: erst die Kennung var V in sw.js hochzählen.
+def gleiche_kennung():
+    import subprocess
+    try: frei = subprocess.run(['git', '-C', W, 'show', 'origin/main:sw.js'], capture_output=True, timeout=30).stdout.decode('utf-8', 'ignore')
+    except Exception: return ''
+    m = re.search(r"var V = '([^']+)'", frei)
+    if not m or m.group(1) != rev['v']: return ''
+    r0 = re.search(r'^var REV = (.*);$', frei, re.M)
+    try: rev0 = json.loads(r0.group(1)) if r0 else {}
+    except ValueError: rev0 = {}
+    anders = sorted(f for f in core if rev0.get(f) != rev[f])
+    ohne = lambda t: re.sub(r'(?m)^var REV = .*;$', '', t)
+    if ohne(frei) != ohne(s): anders.append('sw.js')
+    return ', '.join(anders[:6]) + (' und ' + str(len(anders) - 6) + ' weitere' if len(anders) > 6 else '')
+gk = gleiche_kennung()
+if gk:
+    print('FEHLER: Die Kennung ' + rev['v'] + ' ist dieselbe wie auf origin/main, der Inhalt aber nicht (' + gk + '). Erst var V in sw.js hochzählen.')
 if '--pruefen' in sys.argv:
-    print('REV passt' if alt == zeile else 'REV veraltet: python3 tests/sw_liste.py ausführen'); sys.exit(alt != zeile)
+    print('REV passt' if alt == zeile else 'REV veraltet: python3 tests/sw_liste.py ausführen'); sys.exit(1 if (alt != zeile or gk) else 0)
 open(W + '/sw.js', 'w', encoding='utf-8').write(s.replace(alt, zeile)); print(len(core), 'Dateien für', rev['v'] + ',')
 print(sum(os.path.getsize(W + '/' + f) for f in core) // 1024, 'KB')

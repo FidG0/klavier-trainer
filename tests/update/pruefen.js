@@ -4,6 +4,7 @@
 //   live      Update von der sw.js, die am 26.12.2026 live lief (Stand 3f5bd2f), auf die neue: über „Neu laden“ und über den nächsten Start
 //   offen     Update von der neuen auf eine noch neuere bei offener App: nichts gemischt, „Neu laden“ übernimmt, danach ohne Netz
 //   zurueck   Zurück aus dem Hintergrund: wartet eine neue Fassung, lädt die Startseite von selbst neu. Im Spiel und mit offenem Blatt nicht
+//   waehler   Update wartet, Dateiauswahl von der Startseite: Zurückkommen lädt nicht neu, die gewählte Datei kommt an
 //   start     Update bei offener App, Browser beendet: der nächste Start läuft mit der neuen Fassung, auch ohne Netz
 //   haengt    Server hängt bei einer Datei: Start kommt trotzdem sofort. Hängt er beim Update, bleibt die alte Fassung, später klappt es
 //   fehler    Server liefert 503: Start heil. Beim Update: nichts Halbes bleibt liegen, alte Fassung heil, später klappt es
@@ -151,9 +152,15 @@ const FAELLE = {
     jetzt = stufe('A'); await update(pg); const w = await wartet(pg); let s = await stand(pg);
     soll('neue Fassung richtet sich ein und wartet, alter Speicher bleibt ganz', w && s.caches['kt-v245'] && s.caches['kt-v245'].ganz && s.caches[jetzt.v] && s.caches[jetzt.v].ganz, s.caches);
     soll('alte Seite sieht den Hinweis', s.toast.some(t => /Neue Version/.test(t)), s.toast);
-    await pg.evaluate(() => location.reload()); await ruhe(pg, 400); await fertig(pg); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg, null, 30000); await ruhe(pg, 2500); await fertig(pg);
+    await pg.evaluate(() => location.reload()); await ruhe(pg, 400); await fertig(pg); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg, null, 30000);
+    /* 26.12. (Endprüfung 3): Hier stand eine feste Pause von 2,5 s, danach wurde gemessen. Die neue Fassung übernimmt aber erst, wenn die Seite steht: app.js meldet sich
+       1,2 s nach dem Ladebild an, fragt die wartende Fassung nach ihrer Nummer und lässt sie dann übernehmen, erst dabei geht der alte Speicher. Auf einem
+       beschäftigten Rechner dauert das länger als 2,5 s, der Test maß zu früh. Jetzt wartet er, bis der alte Speicher weg ist (höchstens 20 s), und nennt die Zeit. */
+    const tAuf = Date.now(), allein = await bis(pg, async (v) => { if (!window.__m || !window.__m.marken.ladebildWeg) return false; const r = await navigator.serviceWorker.getRegistration(); const ks = (await caches.keys()).filter(k => /^kt-v/.test(k)); return !!r && !r.waiting && !r.installing && ks.length === 1 && ks[0] === v; }, jetzt.v, 20000), msAuf = Date.now() - tAuf;
+    await ruhe(pg, 1200); await fertig(pg);
     s = await stand(pg);
-    soll('nach „Neu laden“: neue Fassung, nur noch ihr Speicher, Daten da', s.version === jetzt.version && nurGanz(s, jetzt.v) && s.daten === 'meine Daten' && s.bereit, { v: s.version, caches: s.caches, err: pg.__err });
+    soll('nach „Neu laden“: neue Fassung, nur noch ihr Speicher, Daten da', !!allein && s.version === jetzt.version && nurGanz(s, jetzt.v) && s.daten === 'meine Daten' && s.bereit, { v: s.version, caches: s.caches, err: pg.__err, alterSpeicherWegNachMs: msAuf });
+    console.log('         alter Speicher war ' + msAuf + ' ms nach dem Ladebild weg');
     logNeu(); await pg.close(); pg = await seite(c); await ruhe(pg, 3000); s = await stand(pg); let l = logNeu();
     soll('nächster Start kommt ganz aus dem Speicher', kernAnfragen(l).length === 0 && s.version === jetzt.version && s.marke['ktthemes.js'] === 'A', { anfragen: kernAnfragen(l), marke: s.marke });
     await c.close();
@@ -213,6 +220,34 @@ const FAELLE = {
     await ruhe(pg, 600); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg && window.__m.version === '9.9.947', null, 30000); s = await stand(pg);
     soll('Startseite, nichts offen: Zurückkehren lädt von selbst neu, neue Fassung, alter Speicher weg, Daten da', s.version === '9.9.947' && nurGanz(s, 'kt-v947') && s.marke['ktthemes.js'] === 'B' && s.daten === 'meine Daten' && s.bereit && !pg.__err.length, { v: s.version, caches: s.caches, marke: s.marke, err: pg.__err });
     soll('danach steht die Startseite, kein Hinweis', await pg.evaluate(() => document.body.classList.contains('home-on')) && !s.toast.some(t => /Neue Version/.test(t)), s.toast);
+    await c.close();
+  },
+  /* Endprüfung 2 (26.12.): Wartet ein Update und öffnet man von der Startseite die Dateiauswahl, lud die Seite beim Zurückkommen neu, die gewählte Datei war weg */
+  async waehler() {
+    const sicht = (pg, weg) => pg.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, weg);
+    const sr = 8000, ton = Buffer.alloc(44 + sr * 2); ton.write('RIFF', 0); ton.writeUInt32LE(36 + sr * 2, 4); ton.write('WAVEfmt ', 8); ton.writeUInt32LE(16, 16); ton.writeUInt16LE(1, 20); ton.writeUInt16LE(1, 22); ton.writeUInt32LE(sr, 24); ton.writeUInt32LE(sr * 2, 28); ton.writeUInt16LE(2, 32); ton.writeUInt16LE(16, 34); ton.write('data', 36); ton.writeUInt32LE(sr * 2, 40);
+    for (let i = 0; i < sr; i++) ton.writeInt16LE(Math.round(8000 * Math.sin(2 * Math.PI * 440 * i / sr)), 44 + i * 2);
+    const vor = async () => { jetzt = stufe('A'); const c = await browser(); const pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500); jetzt = stufe('B'); await update(pg); await wartet(pg); await bis(pg, () => window.__m.toast.some(t => /Neue Version ist da/.test(t)), null, 10000); await ruhe(pg, 600); await pg.evaluate(() => { window.__bleibt = 1; }); return { c, pg }; };
+    for (const wo of [['file2', 0], ['file2', 60], ['file2', 400], ['sichin', 60]]) {
+      const { c, pg } = await vor(), ms = wo[1];
+      const [fc] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), pg.evaluate((id) => document.getElementById(id).click(), wo[0])]);
+      await sicht(pg, true); await ruhe(pg, 800);
+      const lauf = sicht(pg, false); if (ms) await ruhe(pg, ms);
+      await fc.setFiles(wo[0] === 'file2' ? { name: 'Mein Stück.wav', mimeType: 'audio/wav', buffer: ton } : { name: 'sicherung.json', mimeType: 'application/json', buffer: Buffer.from('{"kein":"Stand"}') }).catch(e => console.log('   setFiles: ' + String(e).slice(0, 90))); await lauf.catch(() => {});
+      await ruhe(pg, 6000);
+      const n = await pg.evaluate(() => ({ importFenster: !document.getElementById('isheet').hidden, neugeladen: window.__bleibt !== 1, v: window.__m.version, name: document.getElementById('iname').value, toast: document.getElementById('toast').textContent.slice(0, 80) })).catch(e => ({ neugeladen: true, fehler: String(e).slice(0, 80) }));
+      if (wo[0] === 'file2') soll('Update wartet, Datei kommt ' + ms + ' ms nach dem Zurückkehren aus der Dateiauswahl: Import-Fenster offen, Seite nicht neu geladen', n.importFenster && !n.neugeladen && n.v === '9.9.946' && /Mein Stück/.test(n.name), n);
+      else soll('Update wartet, Sicherung gewählt: Seite lädt nicht neu, die Datei wird gelesen', !n.neugeladen && n.v === '9.9.946', n);
+      await c.close();
+    }
+    /* Auswahl ohne Datei verlassen: beim Zurückkommen nichts, nach der Frist lädt das nächste Zurückkommen wie bisher von selbst neu */
+    const { c, pg } = await vor();
+    await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), pg.evaluate(() => document.getElementById('file2').click())]);
+    await sicht(pg, true); await ruhe(pg, 800); await sicht(pg, false); await ruhe(pg, 2500);
+    const gleich = await pg.evaluate(() => window.__bleibt === 1 && window.__m.version === '9.9.946').catch(() => false);
+    await ruhe(pg, 3500); await sicht(pg, true); await ruhe(pg, 700); await sicht(pg, false);
+    await ruhe(pg, 600); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg && window.__m.version === '9.9.947', null, 30000); const s = await stand(pg);
+    soll('Dateiauswahl ohne Datei verlassen: erst nichts, nach der Frist lädt das nächste Zurückkehren von selbst neu', gleich && s.version === '9.9.947' && nurGanz(s, 'kt-v947') && s.daten === 'meine Daten', { gleich, v: s.version, caches: s.caches });
     await c.close();
   },
   async start() {

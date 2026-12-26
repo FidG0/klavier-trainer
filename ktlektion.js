@@ -33,16 +33,23 @@ function von(sid) { var m = /^Sammlung - lektion-([1-5])\./.exec(sid || ''); ret
 function jetzt() { return A ? von(A.song()) : 0; }
 function stand() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return L.map(function (_, i) { return Math.max(0, Math.min(3, +(Array.isArray(a) && a[i]) || 0)); }); } catch (e) { return L.map(function () { return 0; }); } }
 function merken(n, st) { if (!(st >= 1)) return; var a = stand(); a[n - 1] = Math.max(a[n - 1], st); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
-function fertig() { return stand().filter(Boolean).length; }
+/* 26.12. (Reste Erste Minuten): Ohne Mikrofon gab „Nächste Lektion“ einen Stern, der im Sternring mitzählte. Jetzt gilt die Lektion als angesehen (eigenes
+   Merkfeld kt:lekt:gesehen), der Weg geht weiter, aber Sterne gibt es nur fürs Spielen. Wer so schon einen Stern bekommen hat, behält ihn. */
+var GKEY = 'kt:lekt:gesehen';
+function gesehen() { try { var a = JSON.parse(localStorage.getItem(GKEY) || '[]'); return L.map(function (_, i) { return Array.isArray(a) && a[i] ? 1 : 0; }); } catch (e) { return L.map(function () { return 0; }); } }
+function gesehenMerken(n) { var a = gesehen(); a[n - 1] = 1; try { localStorage.setItem(GKEY, JSON.stringify(a)); } catch (e) {} }
+/* für den Weg: gespielt (Sterne) oder angesehen */
+function durch() { var a = stand(), g = gesehen(); return a.map(function (x, i) { return x || g[i]; }); }
+function fertig() { return durch().filter(Boolean).length; }
 /* die erste offene Lektion, sind alle geschafft die erste */
-function naechste() { var a = stand(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 1; }
+function naechste() { var a = durch(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 1; }
 
 /* 26.12. (Funde N4, N5, N24): Nach Lektion 5 geht der Lernteil mit Liedern weiter. Reihenfolge: zuerst das leichteste, dann Ode an die Freude (kennt man aus Lektion 4),
    danach die übrigen leichten Lieder der Sammlung. Offen ist das erste ohne Stern. */
 function lieder() { var a = [NACH, 'ode'], x = A.leichte ? A.leichte() : []; x.forEach(function (id) { if (a.indexOf(id) < 0) a.push(id); }); return a.filter(function (id) { return x.indexOf(id) >= 0; }); }
 function lied() { var a = lieder(); for (var i = 0; i < a.length; i++) if (!A.liedSterne(a[i])) return a[i]; return ''; }
 function erstes() { return !lieder().some(function (id) { return A.liedSterne(id) > 0; }); }
-function offen() { var a = stand(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 0; }
+function offen() { var a = durch(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 0; }
 function zeigHeim() { return an() && (A.neuling() || fertig() > 0); }
 /* „Üben“ führt zum nächsten Schritt, solange der Lernteil das ist, womit man zuletzt gespielt hat (wer ein eigenes Stück offen hatte, übt das weiter) */
 function lernt() { if (!zeigHeim() || !A.letztes) return false; if (offen()) return A.leer(); if (!lied()) return false; var l = A.letztes(); return !l || lieder().some(function (id) { return l.indexOf('Sammlung - ' + id + '.') === 0; }); }
@@ -72,7 +79,7 @@ function abschluss() {
   for (var i = 0; i < 24; i++) { var w = i * Math.PI / 12, r = i % 2 ? 33 : 38; P += (i ? 'L' : 'M') + (44 + r * Math.sin(w)).toFixed(1) + ' ' + (44 - r * Math.cos(w)).toFixed(1); }
   e = document.createElement('div'); e.id = 'lkende'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-labelledby', 'lkeT');
   e.innerHTML = '<div class="lke-p"><svg class="lke-o" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="lkeA" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFF6CF"/><stop offset=".45" stop-color="#F6BE3B"/><stop offset="1" stop-color="#8C5608"/></linearGradient><radialGradient id="lkeB" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#9A5CF5"/><stop offset="1" stop-color="#3B1687"/></radialGradient></defs><path d="' + P + 'z" fill="url(#lkeA)" stroke="#FFF6CF" stroke-width="1" stroke-linejoin="round"/><circle cx="44" cy="44" r="27" fill="url(#lkeB)" stroke="#8C5608" stroke-width="2"/><path d="M30.500 55h6.5v-6.500h6.500V42h6.5v-6.500h7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-    '<small>Abzeichen: Erste Schritte</small><h3 id="lkeT">Alle fünf Lektionen geschafft</h3><p>' + (st === 1 ? 'Du hast dabei einen Stern gesammelt.' : 'Du hast dabei ' + st + ' Sterne gesammelt.') + ' Das kannst du jetzt:</p>' +
+    '<small>Abzeichen: Erste Schritte</small><h3 id="lkeT">Alle fünf Lektionen geschafft</h3><p>' + (st === 0 ? 'Sterne gibt es, sobald die App dich spielen hört.' : st === 1 ? 'Du hast dabei einen Stern gesammelt.' : 'Du hast dabei ' + st + ' Sterne gesammelt.') + ' Das kannst du jetzt:</p>' +
     '<ul><li>' + HAKEN + '<span>Du findest jedes C auf dem Klavier.</span></li><li>' + HAKEN + '<span>Du spielst mit fünf Fingern von C bis G.</span></li><li>' + HAKEN + '<span>Du spielst ein Lied mit beiden Händen.</span></li></ul>' +
     '<button type="button" class="go"><b>Weiter zu deinem ersten Lied</b><span>' + A.lied(l) + '</span></button><button type="button" class="lke-h">Zur Startseite</button></div>';
   document.body.appendChild(e);
@@ -98,7 +105,7 @@ function zeigen(n) {
   k.innerHTML = '<div class="lk-o"><span class="n">' + p + '&nbsp;Lektion ' + n + ' von ' + L.length + '</span><button type="button" class="lk-x" aria-label="Hinweis schließen">' + A.ico.x + '</button></div><h4>' + (ohne ? 'Geht auch ohne Mikrofon' : s[0]) + '</h4><p>' + (ohne ? 'Schau zu und spiel mit. Sterne gibt es nur, wenn die App dich hört.' : s[1]) + '</p>' + (om ? '<p class="lk-m">Du übst gerade ohne Mikrofon: Schau zu und spiel mit.</p>' : letzte && !ohne && A.ohr() ? '<p class="lk-m">Die App hört übers Mikrofon zu. Leg das Handy nah ans Klavier.</p>' : '') +
     '<div class="r">' + (ohne ? '<button type="button" class="lk-h">Nochmal ansehen</button><button type="button" class="go">' + (n < L.length ? 'Nächste Lektion' : 'Weiter') + '</button>' : om ? '<button type="button" class="lk-h">Mikrofon erlauben</button><button type="button" class="go">Ansehen</button>' : letzte ? '<button type="button" class="lk-h">Erst anhören</button><button type="button" class="go">Jetzt spielen</button>' : '<button type="button" class="lk-h"' + (SCH ? '' : ' style="visibility:hidden"') + '>Zurück</button><button type="button" class="go">Weiter</button>') + '</div>';
   document.body.appendChild(k); document.body.classList.add('lk-an'); A.leuchten(s[2] || null);
-  k.querySelector('.go').onclick = function () { if (!letzte) { SCH++; zeigen(n); return; } if (ohne) { merken(n, 1); weiter(); return; } if (om) { ansehen(true); return; } karteWeg(); A.ueben(x.h); };
+  k.querySelector('.go').onclick = function () { if (!letzte) { SCH++; zeigen(n); return; } if (ohne) { gesehenMerken(n); weiter(); return; } if (om) { ansehen(true); return; } karteWeg(); A.ueben(x.h); };
   k.querySelector('.lk-h').onclick = function () { if (!letzte) { SCH = Math.max(0, SCH - 1); zeigen(n); return; } if (om) { karteWeg(); A.mikAn(x.h); return; } karteWeg(); HOER = true; A.hoeren(); };
   k.querySelector('.lk-x').onclick = function () { karteWeg(); WEG = true; };
   try { k.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
@@ -126,12 +133,12 @@ function weiter() { var n = jetzt(); if (!n) return false; if (n < L.length) oef
 
 /* ---------- Karte „Erste Schritte“: Startseite (Anfänger, noch nicht fertig) und Sammlung ---------- */
 function karte() {
-  var a = stand(), f = fertig(), n = naechste(), x = L[n - 1], l = f === L.length ? lied() : '';
+  var a = durch(), st = stand(), f = fertig(), n = naechste(), x = L[n - 1], l = f === L.length ? lied() : '';
   /* 26.12. (Fund N5): alle fünf geschafft, dann zeigt die Karte das nächste Lied. Die Zahlen darunter bleiben zum Wiederholen */
   if (l) return '<div class="lk-b"><div class="lk-k"><div><small>Weiter lernen</small><b>' + (erstes() ? 'Dein erstes Lied' : 'Dein nächstes Lied') + '</b><span>' + A.lied(l) + ', leicht</span></div><button type="button" class="lk-los" data-l="' + l + '" aria-label="' + A.lied(l) + ' starten">' + A.ico.play + '</button></div>' +
     '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="da" aria-label="Lektion ' + (i + 1) + ' wiederholen: ' + y.t + '">' + HAKEN + '</button>'; }).join('<i></i>') + '</div></div>';
   return '<div class="lk-b"><div class="lk-k"><div><small>Erste Schritte</small><b>' + (f === L.length ? 'Alle fünf geschafft' : f ? 'Weiter mit Lektion ' + n : 'Vom ersten Ton zum Lied') + '</b><span>' + (f === L.length ? 'Tippe auf eine Zahl, um sie zu wiederholen' : f ? x.t + ': ' + x.k : 'Fünf kurze Lektionen ohne Vorwissen') + '</span></div><button type="button" class="lk-los" data-n="' + n + '" aria-label="Lektion ' + n + ' starten: ' + x.t + '">' + A.ico.play + '</button></div>' +
-    '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="' + (a[i] ? 'da' : i + 1 === n ? 'jz' : '') + '" aria-label="Lektion ' + (i + 1) + ': ' + y.t + (a[i] ? ', geschafft' : '') + '">' + (a[i] ? HAKEN : i + 1) + '</button>'; }).join('<i></i>') + '</div></div>';
+    '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="' + (a[i] ? 'da' : i + 1 === n ? 'jz' : '') + '" aria-label="Lektion ' + (i + 1) + ': ' + y.t + (st[i] ? ', geschafft' : a[i] ? ', angesehen' : '') + '">' + (a[i] ? HAKEN : i + 1) + '</button>'; }).join('<i></i>') + '</div></div>';
 }
 function binde(e) { Array.prototype.forEach.call(e.querySelectorAll('[data-n]'), function (b) { b.onclick = function () { oeffnen(+this.dataset.n); }; }); Array.prototype.forEach.call(e.querySelectorAll('[data-l]'), function (b) { b.onclick = function () { liedOeffnen(this.dataset.l); }; }); }
 function startseite() {
@@ -169,7 +176,7 @@ window.KTLektion = {
   an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, ansehen: function () { ansehen(OHNE); },
   ergebnis: ergebnis, weiter: weiter, startseite: startseite, karte: karte, binde: binde,
   /* 26.12.: Sterne der Lektionen für Ring, Fortschritt und Erfolge; Lernweg nach Lektion 5 */
-  sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: a.filter(Boolean).length }; },
+  sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: fertig() }; }, gesehen: gesehen,
   lernt: function () { return !!A && lernt(); }, weiterlernen: weiterlernen, endeZu: endeZu, abschluss: abschluss, lied: function () { return A ? lied() : ''; }
 };
 })();
