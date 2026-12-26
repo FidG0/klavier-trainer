@@ -43,7 +43,7 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
 #   B „Daumenkuppe bleibt sichtbar“: der Daumen setzt nur bis an die Handkante unter (ymu kleiner), die Hand gleitet weiter und das Handgelenk dreht mit (udreh).
 # Werte je Fassung: unter (wie weit die Hand beim Daumenton schon ist), utk (bis zu welcher Richtung der Daumen untersetzt, Ruhe ist -0,40, 0,60 liegt tief unter der Handfläche),
 # udreh (zusätzliche Drehung des Handgelenks beim Untersatz, im Bogenmaß), ukw (wie stark die Griffsuche die Hand nachrückt, damit der Daumen nicht weiter als utk untersetzen muss). ymu 0,60 ist die Grenze des Daumens an einem Wechsel, sonst gilt YMAX[0] aus modell.js.
-VARIANTEN = {'A': ('0.8', '0.60', '0', '0'), 'B': ('1.0', '-0.25', '0.20', '8')}
+VARIANTEN = {'A': ('0.8', '0.60', '0', '0'), 'B': ('1.0', '-0.30', '0.20', '30')}
 VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'A')]
 
 
