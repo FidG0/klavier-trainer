@@ -1,6 +1,6 @@
 // Hände beim Import messen, ohne Ton und ohne Browser (26.12.2026): richtige Töne hinein, Hände so, wie die App sie am Ende zeigt
 // (assignHands, Hand-KI aus ktlr.js, fixHands, alles direkt aus dem App-Ordner), dann mit den Händen aus den Noten vergleichen.
-// node tests/erkennung/hand_messen.js [App-Ordner] [--satz angesehen|zurueck|alle] [--pedal] [--stuecke] [--ohne-ki]
+// node tests/erkennung/hand_messen.js [App-Ordner] [--satz angesehen|zurueck|alle] [--datei set.json] [--pedal] [--stuecke] [--ohne-ki]
 //   Stücke: beispiel/s-*.json (Mutopia, gemeinfrei, zwei Notensysteme) und songs.js. Jedes dritte Stück (nach Kennung) ist „zurueck“:
 //   es wird beim Entwickeln nicht angesehen und erst am Ende gemessen. --pedal verlängert jeden Ton wie mit Pedal (so kommen Töne aus der Tonerkennung).
 //   Fehlerarten je falschem Ton (aus den richtigen Händen bestimmt, die erste passende zählt):
@@ -11,7 +11,7 @@
 //   Achtung: Die Hand-KI hat an Mutopia-Stücken gelernt, einzelne Beispielstücke können darunter sein. Für Regeln, die hier entwickelt werden, zählt der Satz „zurueck“.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const A = process.argv.slice(2), hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ? A[A.indexOf('--' + n) + 1] : d;
-const appDir = A.find((a, i) => !a.startsWith('--') && (i === 0 || A[i - 1] !== '--satz')) || path.join(__dirname, '..', '..'), SATZ = wert('satz', 'angesehen');
+const appDir = A.find((a, i) => !a.startsWith('--') && (i === 0 || (A[i - 1] !== '--satz' && A[i - 1] !== '--datei'))) || path.join(__dirname, '..', '..'), SATZ = wert('satz', 'angesehen');
 const appSrc = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
 function fnSrc(name) {
   const i = appSrc.indexOf('\nfunction ' + name + '('); if (i < 0) return '';
@@ -41,9 +41,11 @@ const bdir = path.join(appDir, 'beispiel');
 fs.readdirSync(bdir).filter((f) => /^s-.*\.json$/.test(f)).sort().forEach((f) => { const j = JSON.parse(fs.readFileSync(path.join(bdir, f), 'utf8')); const n = j.n || j.s3; if (n) stuecke.push({ id: j.id + (j.n ? '' : '-s3'), n: n.map((n) => [n[0], n[1], n[2], n[3] ? 'R' : 'L']) }); });
 global.window = global; require(path.join(appDir, 'songs.js'));
 (global.KT_SONGS || []).forEach((s) => { if (!stuecke.some((x) => x.id === s.id)) stuecke.push({ id: s.id, n: s.n.map((n) => n.slice(0, 4)) }); });
+/* --datei <set.json>: eigener Satz im Format von hand_ki.py noten ({Name: [[s, e, p, 'L'|'R', …], …]}), zum Beispiel die 53 Prüfstücke fremder Komponisten. Dann zählen alle Stücke der Datei */
+if (wert('datei', '')) { stuecke.length = 0; const D = JSON.parse(fs.readFileSync(wert('datei'), 'utf8')); Object.keys(D).forEach((k) => stuecke.push({ id: k, n: D[k].map((n) => n.slice(0, 4)) })); }
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h; };
 const zurueck = (s) => hash(s.id) % 3 === 0;
-const wahl = stuecke.filter((s) => s.n.some((n) => n[3] === 'L') && s.n.some((n) => n[3] === 'R')).filter((s) => SATZ === 'alle' || (SATZ === 'zurueck') === zurueck(s));
+const wahl = stuecke.filter((s) => s.n.some((n) => n[3] === 'L') && s.n.some((n) => n[3] === 'R')).filter((s) => wert('ids', '') ? wert('ids', '').split(',').includes(s.id) : SATZ === 'alle' || wert('datei', '') || (SATZ === 'zurueck') === zurueck(s));   /* --ids a,b,c: nur diese Stücke */
 
 function art(T, i) {
   const [s, e, p, h] = T[i]; let kreuz = false, andere = false, lo = p, hi = p;

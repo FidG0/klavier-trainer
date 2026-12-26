@@ -121,7 +121,7 @@
     /* 26.12.2026 schnelle Tonwiederholungen: Nach dem Abfall unter 70 % reicht ein Wiederanstieg um ein Neuntel (vorher um 43 %), damit zählt der zweite Anschlag
        als eigener Kandidat. Ob er echt ist, entscheidet weiter das Sortier-Netz. Gemessen: fehlende Töne 103 auf 97 (Klavier der App) und 97 auf 90 (fremdes Klavier),
        Geistertöne gleich (39 und 152 auf 151). Rückfall zusammen mit der Tonlänge über ?laenge=0. */
-    var wd = neu ? 0.9 : dip;
+    var wd = neu && G.KTNotes.wieder !== false ? 0.9 : dip;   /* wieder = false: nur zum Messen, Tonwiederholungen wie vor dem 26.12. bei neuer Tonlänge */
     for (var k = 0; k < K; k++) {
       var st = [], i = 0;
       var close = function (a, b, m) {   /* Buckel von a bis b (einschließlich), Spitze bei m */
