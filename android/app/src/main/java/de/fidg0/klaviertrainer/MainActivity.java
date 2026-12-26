@@ -216,9 +216,11 @@ public class MainActivity extends Activity {
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
             pick.addCategory(Intent.CATEGORY_OPENABLE);
             pick.setType("*/*");
-            pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "audio/*"});
+            /* 26.12.: „Zurückholen“ sucht die Sicherung (.json). Mit dem Video-Filter war sie in der Auswahl grau. Welche Endung ein Handy als JSON erkennt, ist verschieden, darum hier ohne Filter */
+            boolean sicherung = params != null && params.getAcceptTypes() != null && Arrays.toString(params.getAcceptTypes()).contains("json");
+            if (!sicherung) pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "audio/*"});
             try {
-                startActivityForResult(Intent.createChooser(pick, "Video wählen"), REQ_FILE);
+                startActivityForResult(Intent.createChooser(pick, sicherung ? "Sicherung wählen" : "Video wählen"), REQ_FILE);
             } catch (ActivityNotFoundException e) {
                 fileCallback = null;
                 return false;

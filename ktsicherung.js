@@ -1,7 +1,7 @@
 /* Klavier Trainer: Sicherung (22.12.2026). Speichert erkannte Noten, Sterne, Übungszeit, Favoriten und Farbwelten als eine Datei und spielt sie wieder ein.
    Videos sind nicht drin (zu groß): nach dem Einspielen steht dort „Video fehlt“, dieselbe Datei neu gewählt findet ihre Noten und Sterne von selbst wieder.
    Der Abo-Stand wird nie gesichert oder eingespielt. Alles aus der Datei wird geprüft, weil sie von irgendwoher kommen kann.
-   Schalter: S.set.sich (Standard aus), für einen Aufruf ?sich=1. */
+   Schalter: S.set.sich (seit 26.12. Standard an, Marvins Ja zur Prüfung vom 25.12.), für einen Aufruf ?sich=0 oder 1. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
@@ -38,12 +38,31 @@ function wertOk(p, w) {
   if (p.indexOf('kt:prog:') === 0) return !!o.st && typeof o.st === 'object' && z(o.n) && Object.keys(o.st).every(function (k) { return /^(all|\d{1,3})[LRB]$/.test(k) && z(o.st[k]) && o.st[k] >= 0 && o.st[k] <= 3; });
   return Array.isArray(o.n) && o.n.length > 0 && o.n.every(function (q) { return Array.isArray(q) && z(q[0]) && z(q[1]) && q[0] >= 0 && q[1] > q[0] && q[1] <= 1e5 && z(q[2]) && q[2] % 1 === 0 && q[2] >= 0 && q[2] <= 127 && (q[3] == null || z(q[3])) && (q[4] == null || q[4] === 'L' || q[4] === 'R') && (q[5] == null || typeof q[5] === 'number'); });
 }
-/* Sterne zusammenführen: je Teil und Hand der bessere Wert. Ist das Stück anders eingeteilt (andere Teilzahl), bleibt der Stand auf diesem Handy. null = nichts zu tun */
-function sterne(hier, datei) {
-  var a = obj(hier), b = obj(datei), mehr = false; if (!a || !a.st || !Object.keys(a.st).length) return Object.keys(b.st).length ? b : null; if (a.n !== b.n) return null;
-  Object.keys(b.st).forEach(function (k) { if (b.st[k] > (+a.st[k] || 0)) { a.st[k] = b.st[k]; mehr = true; } });
-  return mehr ? a : null;
+/* Sterne aus der Datei auf erlaubte Felder kürzen, dazu die früheren Einteilungen */
+function reinStand(b) {
+  var ein = function (q) { if (!q || !q.st || typeof q.st !== 'object' || !(q.n > 0) || q.n > 999) return null; var st = {}; Object.keys(q.st).forEach(function (k) { var w = Math.round(num(q.st[k], 0, 3, 0)); if (/^(all|\d{1,3})[LRB]$/.test(k) && w) st[k] = w; });
+    var o = { n: q.n, st: st }; if (Array.isArray(q.t) && q.t.length === q.n && q.t.every(z)) o.t = q.t.slice(); return o; };
+  var o = ein(b); if (!o) return null; var v = (Array.isArray(b.v) ? b.v : []).map(ein).filter(Boolean).slice(0, 4); if (v.length) o.v = v; return o;
 }
+/* gleiche Einteilung wie in app.js progPasst: gleich viele Teile und kein Anfang mehr als 2 s verschoben. Ohne Anfänge (vor dem 25.12.) zählt die Zahl */
+function gleich(a, b) { return a.n === b.n && (!a.t || !b.t || a.t.every(function (x, i) { return Math.abs(x - b.t[i]) <= 2; })); }
+/* Sterne zusammenführen: je Teil und Hand der bessere Wert. 26.12.: ist das Stück in der Datei anders eingeteilt, wandern die Sterne an ihre Stelle im Stück
+   (vorher landeten sie bei gleicher Teilzahl am falschen Teil, sonst gingen sie verloren), und die Einteilung der Datei bleibt aufgehoben. null = nichts zu tun */
+function sterne(hier, datei, ende) {
+  var a = obj(hier), b = reinStand(obj(datei)), mehr = false, neu = false; if (!b) return null;
+  if (!a || !a.st || typeof a.st !== 'object' || !Object.keys(a.st).length) return Object.keys(b.st).length ? { p: b, mehr: true } : null;
+  if (!Array.isArray(a.t) || a.t.length !== a.n || !a.t.every(z)) delete a.t;
+  var T = (a.t || []).map(function (x, i) { return { s: x, e: i + 1 < a.t.length ? a.t[i + 1] : Math.max(ende || 0, x + 8) }; });
+  [b].concat(b.v || []).forEach(function (q) {
+    var st = gleich(a, q) ? q.st : q === b ? window.KTCore.progUm(q, T) : {};
+    Object.keys(st).forEach(function (k) { if (st[k] > (+a.st[k] || 0)) { a.st[k] = st[k]; mehr = true; } });
+    var v = Array.isArray(a.v) ? a.v : [];
+    if (!gleich(a, q) && Object.keys(q.st).length && v.length < 4 && !v.some(function (w) { return w && w.st && gleich(w, q); })) { a.v = v.concat([{ n: q.n, t: q.t || null, st: q.st }]); neu = true; }
+  });
+  return mehr || neu ? { p: a, mehr: mehr } : null;
+}
+/* Ende des Stücks in Sekunden, für den letzten Teil */
+function ende(sk, x) { var o = obj(get(sk)), e = +(x && x.dur) || 0; if (o && Array.isArray(o.n)) o.n.forEach(function (q) { if (q[1] > e) e = q[1]; }); return e; }
 /* Einspielen ergänzt nur: Vorhandenes bleibt, bei den Sternen gewinnt je Teil und Hand der bessere Stand, bei der Übungszeit je Tag der größere Wert */
 function einspielen(d) {
   if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung vom Klavier Trainer.');
@@ -55,9 +74,9 @@ function einspielen(d) {
       if (L.length >= 150 || !wertOk('kt:song:v7:', d.daten[sk]) || ((obj(d.daten[sk]) || {}).sm === 1 && !/^Sammlung - [a-z0-9-]+\.wav:/.test(x.id)) || !put(sk, d.daten[sk])) { aus++; return; }
       L.push(x); da[x.id] = x; neu++;
     }
-    var m = wertOk('kt:prog:', d.daten[pk]) ? sterne(get(pk), d.daten[pk]) : null;
-    if (m && put(pk, JSON.stringify(m)) && alt) { alt.got = Object.keys(m.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : m.st[k]); }, 0); besser++; }
-    ['kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:'].forEach(function (p) { var w = d.daten[p + x.id]; w = wertOk(p, w) && sterne(get(p + x.id), w); if (w && put(p + x.id, JSON.stringify(w)) && alt) { var g = Object.keys(w.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : +w.st[k] || 0); }, 0); if (g > (alt.got || 0)) { alt.got = g; if (w.n > 0) alt.tot = w.n * 9; } } });
+    var E = ende(sk, alt || x), m = wertOk('kt:prog:', d.daten[pk]) ? sterne(get(pk), d.daten[pk], E) : null;
+    if (m && put(pk, JSON.stringify(m.p)) && alt && m.mehr) { alt.got = Object.keys(m.p.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : m.p.st[k]); }, 0); if (m.p.n > 0) alt.tot = m.p.n * 9; besser++; }
+    ['kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:'].forEach(function (p) { var w = d.daten[p + x.id]; w = wertOk(p, w) && sterne(get(p + x.id), w, E); if (w && put(p + x.id, JSON.stringify(w.p)) && alt && w.mehr) { w = w.p; var g = Object.keys(w.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : +w.st[k] || 0); }, 0); if (g > (alt.got || 0)) { alt.got = g; if (w.n > 0) alt.tot = w.n * 9; } } });
     ['kt:stufe:', 'kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
   });
   L.sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); put('kt:lib', JSON.stringify(L));
@@ -89,7 +108,9 @@ function holen(f) {
 }
 function init() {
   var K = window.KTCore, row = $('rowsich'); if (!K || !row) return;
-  row.hidden = !(K.S.set.sich || /[?&]sich=1\b/.test(location.search));
+  row.hidden = K.S.set.sich === false && !/[?&]sich=1\b/.test(location.search) || /[?&]sich=0\b/.test(location.search);
+  /* Die Android-Hülle bis 1.2 zeigt bei der Dateiauswahl nur Videos und Töne, erst 1.3 auch die Sicherung */
+  try { if (window.KTNative && KTNative.appVersion && parseFloat(KTNative.appVersion()) < 1.3) $('sichinfo').textContent += ' Ist die Datei beim Zurückholen grau, brauchst du die neue Fassung der Android-App.'; } catch (e) {}
   $('sichgo').onclick = sichern; $('sichin').onchange = function () { holen(this.files[0]); this.value = ''; };
   window.KTSicherung = { bauen: bauen, einspielen: einspielen };
 }

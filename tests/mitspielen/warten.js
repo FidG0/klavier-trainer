@@ -11,7 +11,7 @@ const TEMPO = +wert('tempo', 1), MODI = wert('modi', 'tempo,mensch,langsam,falsc
 const app = fs.readFileSync(R + '/app.js', 'utf8'), NEU = app.includes('function flussTick('), ALT = hat('alt') || !NEU;
 /* ganze Funktionen aus app.js holen, damit wirklich der Code der App läuft */
 const hol = (n) => { const m = new RegExp('^function ' + n + '\\(.*(?:\\n(?!\\}).*)*(?:\\n\\})?', 'm').exec(app); if (!m) return ''; const z = m[0].split('\n')[0]; return /\}\s*(\/\*.*)?$/.test(z) && (z.match(/\{/g) || []).length === (z.match(/\}/g) || []).length ? z : m[0]; };
-const CODE = ['evPitches', 'evIdx', 'micTarget', 'micResync', 'micTick', 'micStueck', 'micAlter', 'pracFlow', 'pracOnOk', 'pracOnWrong', 'pracTick', 'micPaket', 'flussNeu', 'flussAus', 'flussEnde', 'andereHand', 'flussHoert', 'flussEcho', 'flussTick', 'flussSchritt', 'flussWieder', 'flussStimme', 'flussOk', 'flussStart', 'flussWeiter', 'flussUhr', 'flussBild', 'eineHand', 'flussHalt', 'flussPause'].map(hol).join('\n');
+const CODE = ['evPitches', 'evIdx', 'micTarget', 'micResync', 'micTick', 'micUrteil', 'micStueck', 'micAlter', 'pracFlow', 'pracOnOk', 'pracOnWrong', 'pracTick', 'micPaket', 'flussNeu', 'flussAus', 'flussEnde', 'andereHand', 'flussHoert', 'flussEcho', 'flussTick', 'flussSchritt', 'flussWieder', 'flussStimme', 'flussOk', 'flussStart', 'flussWeiter', 'flussUhr', 'flussBild', 'eineHand', 'flussHalt', 'flussPause'].map(hol).join('\n');
 
 
 function lauf(id, hand, modus) {
