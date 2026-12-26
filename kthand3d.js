@@ -299,7 +299,7 @@
   }
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
-  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.38, sw: 0.04, sf: 1.6, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8 };
+  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8 };
   /* Schlagschatten (26.12., Vorbild in weißen Tasten gemessen): weich (Rand 0,15 bis 0,2 Tasten), am Handrücken 0,37 rechts und 0,28 hoch, 34 % dunkler, im Sprung löst er sich auf rund das Vierfache.
      sw: Radius des Weichzeichners in Handeinheiten (0 = harter Schatten wie bis 6.6.54, auch ?schatten=hart), sf: so viel höher steht die ganze Hand im Flug.
      Handgelenk: deckend bis y1, bei hoch liegender Hand bis zur Tastenunterkante (yk darunter), dann Verlauf über y1 - y0. ymin: dort endet das Netz */
@@ -365,7 +365,7 @@
       if (sw) { g.uniform1f(U.HF, LK.sf * fg); g.uniform3f(U.D, mr * LK.sx * (1 + 0.6 * fg), -LK.sy * (1 + 0.9 * fg), LK.sa);
         g.bindFramebuffer(g.FRAMEBUFFER, fb); g.viewport(mw * i >> 2, 0, mw >> 2, mh >> 2); g.scissor(mw * i >> 2, 0, mw >> 2, mh >> 2); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0);
         g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(mw * i, 0, mw, mh); g.scissor(mw * i, 0, mw, mh); g.blendEquation(g.FUNC_ADD); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
-        var rr = LK.sw * k / 4 * (1 + fg); g.useProgram(pb); g.disable(g.CULL_FACE); g.uniform1i(UB.t, 0); g.uniform4f(UB.R, 1 / cv.width, 1 / cv.height, rr / fs[0], rr / fs[1]); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.CULL_FACE); g.useProgram(pr);
+        var rr = LK.sw * k / 4 * (1 + 0.6 * fg); g.useProgram(pb); g.disable(g.CULL_FACE); g.uniform1i(UB.t, 0); g.uniform4f(UB.R, 1 / cv.width, 1 / cv.height, rr / fs[0], rr / fs[1]); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.CULL_FACE); g.useProgram(pr);
       } else { g.uniform1f(U.HF, 0); g.uniform3f(U.D, mr * 0.21 * (1 + 0.9 * fg), 0.20 * (1 + 0.6 * fg), 0.24); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0); g.blendEquation(g.FUNC_ADD); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); }
       g.enable(g.DEPTH_TEST); g.uniform3f(U.D, 0, 0, 0); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0);
       g.cullFace(g.FRONT); g.uniform1f(U.O, LK.ol); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0);
