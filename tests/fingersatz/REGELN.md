@@ -78,6 +78,12 @@ Enge Lage heißt: alle Töne der Hand innerhalb von 0,55 s liegen in höchstens 
 | Oktavgriff: Drehung der Hand | 20 bis 27° | 5,9° | 5,9° (offen) |
 | daumen.js Daumen verdeckt ohne Unter- oder Übersetzen (Fantaisie, Revolution, Minutenwalzer) | | 0,4 %, 1,2 %, 0,7 % | 0,5 %, 1,3 %, 0,8 % |
 | daumen.js Daumen verdeckt beim Unter- oder Übersetzen | dort gehört er unter die Hand | 2,6 %, 8,1 %, 3,8 % | 2,7 %, 10,1 %, 4,2 % |
+| kontakt.js alle Stücke bis 40 s (14793 Töne): sofort, Anschlag, gehalten, Klang | | 98,9, 99,1, 98,7, 89,8 % | 98,9, 99,1, 98,7, 90,0 % |
+| kontakt.js leer, nie, Sprünge, kreuzt | | 15,8 %, 3, 10619, 0,00 % | 15,6 %, 3, 10203, 0,00 % |
+| ruhe.js Hand (7 Stücke) | | | auf drei Stellen gleich, die Bahn der Hand ist unverändert |
+| ruhe.js Finger Ruck99 (Sprung, Fantaisie, Revolution) | | 0,095, 0,119, 0,162 | 0,089, 0,106, 0,158 |
+| ruhe.js Finger, größter Einzelwert (Sprung, Rach, Fantaisie, Revolution) | | 0,212, 0,224, 0,315, 0,341 | 0,155, 0,194, 0,374, 0,378 (die letzten zwei schlechter, Zeigefinger, einzelne Bilder) |
+| Werkbank `--bewegung` gegen 0142384 (lehrer 0-34, sprung, Stück 0, minutenwalzer, rach-cis je 0-20) | | | fünfmal „nichts schlechter“, Treffer wie vorher (100 %, Minutenwalzer links 99 %) |
 
 Ursache des Fächers waren drei Regeln im Bewegungsteil, nicht die Ruhehaltung (die stand schon fast parallel): ein Mindestwinkel zwischen Nachbarfingern (`eng`), ein fester Abstand des freien Daumens zum Zeigefinger (`dluft`) und das Mitziehen von Ring- und Mittelfinger durch den kleinen Finger. Stellen: tests/hand-3d/bau.py.
 Offen bleibt: Untersetzen und Übersetzen sind weiter nicht sichtbar (0 und 1 von 21), die Hand dreht im Griff zu wenig mit, der kleine Finger steht in enger Lage noch rund 3° weiter ab als im Vorbild.
