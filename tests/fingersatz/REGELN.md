@@ -10,6 +10,13 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 - Q4 openbooks.library.baylor.edu/pianobasics, „Two-Octave Major Arpeggios“: rechts 1-2-3-5, links Finger 4 oder 3 je nach Abstand der unteren Töne.
 - Q5 tonestro.com, „Piano Posture and Hand Position for Beginners“: runde Hand, Knöchel tragen, Daumen mit der Außenkante, Handgelenk in Linie mit dem Unterarm, Hand und Unterarm versetzen statt Finger strecken.
 - Q6 musescore.com, „Piano hand position guide“: gewölbte Hand, Finger auf den Kuppen, Daumen auf der Seite.
+- Q7 hearandplay.com/main/the-fingering-of-the-melodic-minor-scale/ (gelesen 26.12., Runde 4): melodisch Moll rechts in allen zwölf Tonarten. Cis und Fis: 2 3, dann 1 2 3 4, dann 1, Ende mit 2. As (Gis): 3 4, 1 2 3, 1 2. Es: 3, 1 2 3 4, 1 2. B: 4, 1 2 3, 1 2 3.
+- Q8 chordsandscales.app/scales/c-sharp-melodic-minor/, /scales/f-sharp-melodic-minor/, /scales/g-sharp-minor/ (gelesen 26.12., Runde 4): beide Richtungen getrennt. cis melodisch rechts aufwärts 2 3 1 2 3 4 1 2 (Daumen auf E und His), abwärts 3 2 1 3 2 1 4 3, links aufwärts 3 2 1 4 3 2 1 2. fis melodisch rechts aufwärts 2 3 1 2 3 4 1 2 (Daumen auf A und Eis), links aufwärts 4 3 2 1 3 2 1 2. gis natürlich links 3 2 1 3 2 1 3 2 (Daumen auf H und E).
+- Q9 pianoscales.org/minor.html (gelesen 26.12., Runde 4): natürlich Moll aller zwölf Tonarten. cis rechts 3 4 1 2 3 1 2 3, links 3 2 1 4 3 2 1 3. fis rechts 2 3 1 2 3 1 2 3, links 4 3 2 1 3 2 1 4. gis rechts 3 4 1 2 3 1 2 3, links 3 2 1 3 2 1 4 3.
+- Q10 piano.org/scales/minor/g-sharp/ (gelesen 26.12., Runde 4): gis natürlich links 3 2 1 3 2 1 4 3, zwei Oktaven 3 2 1 3 2 1 4 3 2 1 3 2 1 4 3, rechts 3 4 1 2 3 1 2 3.
+- Q11 vitapiano.com/piano-scales/c-sharp-minor-scale/ und /f-sharp-minor-scale/ (gelesen 26.12., Runde 4): natürlich cis rechts 3 4, 1 2 3, 1 2 3, links 3 2 1, 4 3 2 1, 3. fis rechts 3 4, 1 2 3, 1 2 3, links 4 3 2 1, 3 2 1, 4. Dort wörtlich der Grundsatz: Die Daumen spielen nur die weißen Tasten.
+- Abweichende Angaben, bewusst nicht übernommen (nur der Auszug in der Suche gesehen, die Seiten nicht ganz gelesen): piano.org/scales/minor/melodic/c-sharp/ nennt rechts 3 4 1 2 3 1 2 3 (damit läge der Daumen auf Ais), skoove.com/blog/g-sharp-minor-scale/ greift links 3 2 1 4 3 2 1 (Daumen auf Fis). Beides widerspricht F12 und je zwei anderen Quellen.
+- Keine Prüfungsordnung (ABRSM, RCM) und kein gedrucktes Lehrwerk (Alfred, Hanon, Cooke) in dieser Runde gelesen: die Belege Q7 bis Q11 sind Lehrseiten im Netz. Wer ein Heft zur Hand hat, sollte F5a bis F5c daran gegenlesen.
 - Ohne eigene Quelle aus dieser Runde (Lehrbuchwissen, bitte in Runde 2 belegen): Akkordgriffe der Umkehrungen, stummer Fingerwechsel, Fingerwechsel bei Tonwiederholung, Drehung des Unterarms bei Alberti und Tremolo, tieferes Hineinrücken bei schwarzen Tasten, Arpeggien ab schwarzer Taste.
 
 ## Fingersatz
@@ -20,13 +27,17 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | F3 | Tonarten ab schwarzer Taste: beide Daumen nur auf Weiß, 2 und 3 auf der Zweiergruppe, 2 3 4 auf der Dreiergruppe. B rechts 4(2)123 1234, Es rechts 3 1234 123, As rechts 34 123 1234, Des rechts 23 1234 123, Fis rechts 234 123 1234 1, links 321 4321 (B, Es, As, Des) und 4321 321 (Fis). | Q1 Q2 | A |
 | F4 | Harmonisch Moll ab schwarzer Taste: fis, cis, gis rechts 34 123 123 (oder 23 am Anfang), es rechts 3 1234 123, b rechts 4(2) 123 1234, links fis 4321 321, cis und gis 321 4321, es 21 4321 32, b 21 321 432. | Q3 | A |
 | F5 | Melodisch und natürlich Moll ab weißer Taste: dieselben Finger wie harmonisch. | Q3 | Gegenprobe B |
+| F5a | cis-Moll melodisch rechts: aufwärts 2 3 1 2 3 4 1 2 (Daumen auf E und His), abwärts natürlich 3 2 1 3 2 1 4 3 (Daumen auf A und E). Am obersten Ton wechselt der Finger von 2 auf 3. Links beide Richtungen wie harmonisch. | auf Q7 Q8, ab Q8 Q9 Q11 | B (alle 12 Moll-Tonarten), Gruppe C |
+| F5b | fis-Moll melodisch rechts: aufwärts 2 3 1 2 3 4 1 2 (Daumen auf A und Eis), abwärts natürlich 3 2 1 3 2 1 4 3 (Daumen auf D und A, Q8 lässt abwärts auch E und A zu). Links wie harmonisch 4 3 2 1 3 2 1. | auf Q7 Q8, ab Q9 Q11 | B, Gruppe C |
+| F5c | gis-Moll natürlich links (auch melodisch abwärts): 3 2 1 3 2 1 4 3, Daumen auf H und E wie in H-Dur. Harmonisch und melodisch aufwärts bleibt 3 2 1 4 3 2 1 (Daumen auf H und Fisis = G). | Q9 Q10, Daumen ebenso Q8 | B, Gruppe C |
+| F5d | Übrige Moll-Tonarten ab schwarzer Taste (es, b, gis rechts, cis und fis links): melodisch und natürlich wie harmonisch, der Daumen bleibt dabei auf Weiß. | Q7 Q9 | B, Gruppe C |
 | F6 | Am Ende des Laufs auf der Seite des kleinen Fingers wird nicht mehr untergesetzt, wenn die Finger reichen (C-Dur endet 4 5, F-Dur endet 3 4). Der kleine Finger schließt nicht auf Schwarz ab. | Q2 | A und B |
 | F7 | Chromatisch: Schwarz mit 3, Weiß mit 1, rechts 2 auf F und C, links 2 auf E und H. | Q1 | A |
 | F8 | Arpeggio Grundstellung ab weißer Taste: rechts 123 1235. Links 5421 421, bei Weiß-Schwarz-Weiß (D, A, E, H-Dur) 5321 321. | Q1 Q4 | A |
 | F9 | Arpeggio Umkehrungen: rechts 124 1245, links Sextlage 5421, Quartsextlage 5321. Ab schwarzer Taste liegt der Daumen auf der ersten weißen Taste des Dreiklangs (B-Dur rechts 2 124 124). | Q1, sonst Lehrbuch | B |
 | F10 | Dreiklang als Griff: Grundstellung 1 3 5, links 5 3 1. Sextakkord rechts 1 2 5, links 5 3 1. Quartsext rechts 1 3 5, links 5 2 1. Vierstimmig 1 2 3 5 oder 1 2 4 5, Oktave 1 5. | Lehrbuch | A, lehrbuch.js |
 | F11 | Untersetzen nur nach 2, 3 oder 4, nie nach 5. Übersetzen nur mit 3 oder 4 (2 bei Arpeggien). Höchstens eine Terz, bei Arpeggien eine Quarte. | Q1 Q2 | schule.js Regeln: unterNach5, untersatzZuWeit |
-| F12 | In Läufen kein Daumen auf Schwarz. Im Griff darf er. | Q2 | daumenSchwarzImLauf |
+| F12 | Harte Regel: In Läufen kein Daumen auf Schwarz, solange der Lauf eine weiße Taste hat. Im Griff und im gebrochenen Akkord darf er. Ausnahmen nur mit Quelle (bisher keine). Zweite harte Regel: der 5. Finger nur am ersten oder letzten Ton eines Laufs (und am Wendeton). | Q2 Q11 | schule.js Gruppe C (720 Fälle), an den Stücken daumenSchwarzImLauf und daumenSchwarzNebenWeiss |
 | F13 | Lange Finger kreuzen einander nicht, gebunden nie derselbe Finger auf zwei Tönen nacheinander. | Lehrbuch | langeFingerKreuzen, gleicherFingerLegato |
 | F14 | Bei Sprüngen die Hand versetzen statt strecken. | Q5 | streckenUeberSpanne, weg.js |
 | F15 | Gleiche Figur gleich greifen (Sequenzen). | Lehrbuch | stuecke.js „wechsel“ |
