@@ -1,6 +1,6 @@
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
-  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.26, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.46, -0.50, 0.73], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.34, sw: 0.04, sf: 1.6, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8 };
+  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.38, sw: 0.04, sf: 1.6, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8 };
   /* Schlagschatten (26.12., Vorbild in weißen Tasten gemessen): weich (Rand 0,15 bis 0,2 Tasten), am Handrücken 0,37 rechts und 0,28 hoch, 34 % dunkler, im Sprung löst er sich auf rund das Vierfache.
      sw: Radius des Weichzeichners in Handeinheiten (0 = harter Schatten wie bis 6.6.54, auch ?schatten=hart), sf: so viel höher steht die ganze Hand im Flug.
      Handgelenk: deckend bis y1, bei hoch liegender Hand bis zur Tastenunterkante (yk darunter), dann Verlauf über y1 - y0. ymin: dort endet das Netz */
