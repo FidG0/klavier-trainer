@@ -157,7 +157,8 @@ function startseite() {
 /* einmal geschafft bleibt geschafft, auch wenn das Lied später gelöscht wird */
 function gemerkt() { try { var a = JSON.parse(localStorage.getItem('kt:erfolge') || 'null'); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
 function werte() {
-  var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 60; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
+  /* 26.12. (F26): 30 s wie TAGSEK in app.js, eine Schwelle für alle Anzeigen */
+  var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 30; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
   Object.keys(d).forEach(function (k) { sec += +d[k] || 0; });
   ks.forEach(function (k) { var t = new Date(k + 'T12:00:00').getTime(); run = prev && t - prev < 1.5 * 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
   var G = A.lib(), w = { min: Math.floor(sec / 60), serie: best, stern: 0, teile: 0, ganz: 0, eigen: 0, samml: 0, weih: 0, schwer: 0 };
@@ -196,7 +197,7 @@ function kalender() {
   var o = '', n = 0, M = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'], kopf = '', lm = -1;
   for (var w = 0; w < 12; w++) { var c = new Date(mo); c.setDate(mo.getDate() + w * 7); kopf += '<em>' + (c.getMonth() !== lm ? M[c.getMonth()] : '') + '</em>'; lm = c.getMonth(); }
   for (var t = 0; t < 7; t++) for (var k = 0; k < 12; k++) {
-    var x = new Date(mo); x.setDate(mo.getDate() + k * 7 + t); var m = (d[A.key(x)] || 0) / 60, st = x > h ? 'f' : m < 1 ? '0' : m >= z ? '3' : m >= z / 2 ? '2' : '1'; if (m >= 1) n++;
+    var x = new Date(mo); x.setDate(mo.getDate() + k * 7 + t); var m = (d[A.key(x)] || 0) / 60, st = x > h ? 'f' : m < 0.5 ? '0' : m >= z ? '3' : m >= z / 2 ? '2' : '1'; if (m >= 0.5) n++;   /* 26.12. (F26): 30 s wie überall */
     o += '<i class="k' + st + (+x === +h ? ' h' : '') + '"></i>';
   }
   return '<div class="gcard er-kal"><h4>' + A.ico.cal + 'Übungskalender</h4><div class="er-km">' + kopf + '</div><div class="er-kg" role="img" aria-label="In den letzten 12 Wochen an ' + n + ' Tagen geübt">' + o + '</div><p><span>' + (n ? (n === 1 ? 'An einem Tag' : 'An ' + n + ' Tagen') + ' in 12 Wochen geübt' : 'Der erste Tag leuchtet, sobald du spielst') + '</span><span class="er-kl">wenig<i class="k1"></i><i class="k2"></i><i class="k3"></i>Tagesziel</span></p></div>';

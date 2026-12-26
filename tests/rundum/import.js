@@ -1,0 +1,106 @@
+// Import rundherum: Doppeltipp auf „Analyse starten“ (F3), Abbrechen mit Schonfrist und Rückfrage (N30), Video ohne Tonspur (F16),
+// volle Liste fragt vor dem Entfernen (F18), feste Schrittliste (N29, F28), Karte „Dein Stück ist bereit“ mit zwei Knöpfen (N14, N31).
+// node tests/rundum/import.js      (startet Server und Browser selbst, rund 2 Minuten). Testdateien entstehen hier im Skript, nichts liegt fest auf der Platte.
+const H = require('./hilf.js'), fs = require('fs'), path = require('path');
+// 30 s Klavier-ähnliche Töne als WAV (keine geprüfte Notenliste passt dazu, die Erkennung muss also wirklich laufen)
+function wav(sek) {
+  const sr = 22050, n = sr * sek, b = Buffer.alloc(44 + n * 2), T = [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62];
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) { const t = i / sr, k = Math.floor(t / 0.5), u = t - k * 0.5, f = 440 * Math.pow(2, (T[k % T.length] - 69) / 12), a = Math.exp(-3 * u) * Math.min(1, u * 200); b.writeInt16LE(Math.round(9000 * a * (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(4 * Math.PI * f * t) + 0.2 * Math.sin(6 * Math.PI * f * t))), 44 + i * 2); }
+  return b;
+}
+(async () => {
+  const A = await H.auf(), TON = wav(30);
+  const frisch = async (sp) => { const pg = await A.neu(Object.assign({ 'kt:bsp:tipps': '1', 'kt:bsp:ende': '1' }, sp || {})); await pg.start(); return pg; };
+  const blatt = async (pg, name, mime, buf) => { await pg.setInputFiles('#file2', { name, mimeType: mime, buffer: buf }); await pg.waitForFunction(() => !document.getElementById('isheet').hidden, null, { timeout: 8000 }); await pg.waitForTimeout(500); };
+  const st = pg => pg.evaluate(() => ({ busy: document.getElementById('busy').style.display === 'flex', frage: !document.getElementById('cdlg').hidden, heim: document.getElementById('empty').style.display !== 'none', toast: document.getElementById('toast').textContent, pct: parseInt(document.getElementById('bkpct').textContent) || 0, lib: JSON.parse(localStorage.getItem('kt:lib') || '[]').length }));
+
+  // ---- F3: Doppeltipp mit dem Finger auf „Analyse starten“ ----
+  let pg = await frisch();
+  await blatt(pg, 'Probe.wav', 'audio/wav', TON);
+  const r = await pg.evaluate(() => { const q = document.getElementById('igo').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+  await pg.touchscreen.tap(r[0], r[1]); await pg.waitForTimeout(180); await pg.touchscreen.tap(r[0], r[1]);
+  await pg.waitForTimeout(1200); let s = await st(pg);
+  H.zeile(s.busy && !s.heim && !/abgebrochen/.test(s.toast), 'F3: Doppeltipp auf „Analyse starten“ bricht den Import nicht ab', s);
+  // Schrittliste: von Anfang an vollständig, passend zur Tondatei
+  const liste = await pg.evaluate(() => [...document.querySelectorAll('#bksteps li:not(.bkprogli)')].map(x => x.textContent.replace(/[\s…]+$/, '')));
+  H.zeile(liste.length === 4 && !liste.some(x => /Video|Tastatur|Fallende/.test(x)), 'F28: Tondatei zeigt vier feste Schritte ohne Video-Wörter', liste);
+  H.zeile(/Aufnahme/.test(await pg.evaluate(() => document.querySelector('#busy .bk-kick').textContent)), 'F28: Fenster heißt bei Tondateien nicht „Video importieren“');
+  // Nach der Schonfrist, unter der Hälfte: Abbrechen wirkt sofort
+  s = await st(pg);
+  if (s.busy && s.pct < 50) { await pg.evaluate(() => document.getElementById('busycancel').click()); await pg.waitForTimeout(600); s = await st(pg); H.zeile(!s.busy && s.heim && /abgebrochen/.test(s.toast) && s.lib === 0, 'Abbrechen nach der Schonfrist bricht ab und hinterlässt kein Stück', s); }
+  else H.zeile(false, 'Abbrechen unter der Hälfte nicht prüfbar, Analyse war zu schnell', s);
+  // ---- N30: ab der Hälfte fragt Abbrechen nach ----
+  await blatt(pg, 'Probe.wav', 'audio/wav', TON); await pg.evaluate(() => document.getElementById('igo').click());
+  const gefragt = await pg.evaluate(() => new Promise(res => { const t0 = Date.now(), iv = setInterval(() => {
+    const b = document.getElementById('busy'), p = parseInt(document.getElementById('bkpct').textContent) || 0;
+    if (b.style.display !== 'flex' || b.classList.contains('bkok') || Date.now() - t0 > 100000) { clearInterval(iv); res('zu spät, Stand ' + p); return; }
+    if (p >= 50) { clearInterval(iv); document.getElementById('busycancel').click(); res(document.getElementById('cdlg').hidden ? 'keine Frage bei ' + p : 'frage'); }
+  }, 25); }));
+  H.zeile(gefragt === 'frage', 'N30: ab der Hälfte fragt „Abbrechen“ nach', gefragt);
+  if (gefragt === 'frage') {
+    const zr = await pg.evaluate(() => window.ktBack()); await pg.waitForTimeout(300); s = await st(pg);
+    H.zeile(zr === true && !s.frage && !s.heim, 'Zurück schließt nur die Rückfrage, die Analyse läuft weiter oder ist fertig', s);
+  }
+  await pg.waitForFunction(() => __kt.S.notes.length > 5 && !__kt.S.demo && document.getElementById('busy').style.display !== 'flex', null, { timeout: 120000 }).catch(() => {});
+  s = await st(pg); H.zeile(!s.busy && !s.heim && s.lib === 1, 'Import läuft nach „Weiter analysieren“ zu Ende', s);
+  // F53: Erfolg „Eigenes Lied“ gleich nach dem Import
+  H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (Ton-Import)', pg.fehler.slice(0, 2)); await pg.zu();
+
+  // ---- F16: Video ohne Tonspur (im Browser aufgenommen: Bild aus einer Zeichenfläche, keine Tonspur) ----
+  pg = await frisch();
+  const stumm = await pg.evaluate(() => new Promise((res, rej) => {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 90; const x = c.getContext('2d'); let i = 0;
+    const iv = setInterval(() => { x.fillStyle = 'hsl(' + (i++ * 20) + ',70%,40%)'; x.fillRect(0, 0, 160, 90); }, 40);
+    const rec = new MediaRecorder(c.captureStream(25), { mimeType: 'video/webm' }), teile = [];
+    rec.ondataavailable = e => teile.push(e.data); rec.onerror = e => rej(String(e.error || e));
+    rec.onstop = async () => { clearInterval(iv); const b = new Uint8Array(await new Blob(teile).arrayBuffer()); res(Array.from(b)); };
+    rec.start(); setTimeout(() => rec.stop(), 2500);
+  }));
+  await blatt(pg, 'Stummes Video.webm', 'video/webm', Buffer.from(stumm)); await pg.evaluate(() => document.getElementById('igo').click());
+  await pg.waitForFunction(() => document.getElementById('busy').classList.contains('bkfail'), null, { timeout: 40000 }).catch(() => {});
+  const f16 = await pg.evaluate(() => ({ kopf: document.getElementById('busyh').textContent, text: document.getElementById('busytxt').textContent, schritt: (document.querySelector('#bksteps li.fail') || {}).textContent }));
+  H.zeile(/keinen Ton/.test(f16.kopf) && !/beschädigt/.test(f16.text) && /kein Ton/i.test(f16.schritt || ''), 'F16: Video ohne Tonspur bekommt einen eigenen klaren Text', f16);
+  H.zeile(await pg.evaluate(() => getComputedStyle(document.getElementById('busyretry')).display === 'none'), 'F16: „Nochmal versuchen“ wird nicht angeboten (brächte nichts)');
+  await pg.zu();
+
+  // ---- F18: volle Liste. 150 Stücke, das älteste mit Sternen, dann ein 151. ----
+  const L = []; for (let i = 0; i < 150; i++) L.push({ id: 'Stück ' + i + '.mp4:' + (1000 + i), name: 'Stück ' + i, file: 'Stück ' + i + '.mp4', size: 1000 + i, type: 'video/mp4', t: 1700000000000 + i * 1000, added: 1700000000000, got: i === 0 ? 7 : 0, tot: 9, saved: false });
+  pg = await frisch({ 'kt:lib': JSON.stringify(L), 'kt:prog:Stück 0.mp4:1000': JSON.stringify({ st: { '0R': 3, '0L': 2, '0B': 2 }, n: 3 }), 'kt:song:v7:Stück 0.mp4:1000': JSON.stringify({ n: [{ s: 0, e: 1, p: 60 }] }) });
+  await pg.evaluate(() => KTSammlung.oeffnen('ode', 1)); await pg.waitForTimeout(2500);
+  let v = await pg.evaluate(() => ({ frage: !document.getElementById('cdlg').hidden, text: document.getElementById('ctext').textContent, lib: JSON.parse(localStorage.getItem('kt:lib')).length, alt: JSON.parse(localStorage.getItem('kt:lib')).some(x => x.id === 'Stück 0.mp4:1000'), sterne: !!localStorage.getItem('kt:prog:Stück 0.mp4:1000'), heim: document.getElementById('empty').style.display !== 'none' }));
+  H.zeile(v.frage && /Stück 0/.test(v.text) && /7 Sterne/.test(v.text) && v.lib === 150 && v.alt && v.sterne && v.heim, 'F18: beim 151. Stück fragt die App zuerst und nennt Stück und Sterne', v);
+  await pg.evaluate(() => document.getElementById('cno').click()); await pg.waitForTimeout(800);
+  v = await pg.evaluate(() => ({ lib: JSON.parse(localStorage.getItem('kt:lib')).length, alt: JSON.parse(localStorage.getItem('kt:lib')).some(x => x.id === 'Stück 0.mp4:1000'), sterne: !!localStorage.getItem('kt:prog:Stück 0.mp4:1000'), noten: !!localStorage.getItem('kt:song:v7:Stück 0.mp4:1000'), heim: document.getElementById('empty').style.display !== 'none' }));
+  H.zeile(v.lib === 150 && v.alt && v.sterne && v.noten && v.heim, 'F18: „Behalten“ lässt Liste, Noten und Sterne unberührt, das neue Stück kommt nicht dazu', v);
+  await pg.evaluate(() => KTSammlung.oeffnen('ode', 1)); await pg.waitForFunction(() => !document.getElementById('cdlg').hidden, null, { timeout: 8000 }).catch(() => {});
+  await pg.evaluate(() => document.getElementById('cyes').click());
+  await pg.waitForFunction(() => !__kt.S.demo && __kt.S.notes.length > 5 && document.getElementById('empty').style.display === 'none', null, { timeout: 60000 }).catch(() => {});
+  v = await pg.evaluate(() => ({ lib: JSON.parse(localStorage.getItem('kt:lib')).length, alt: JSON.parse(localStorage.getItem('kt:lib')).some(x => x.id === 'Stück 0.mp4:1000'), sterne: !!localStorage.getItem('kt:prog:Stück 0.mp4:1000'), offen: __kt.S.name, toene: __kt.S.notes.length }));
+  H.zeile(v.lib === 150 && !v.alt && !v.sterne && v.toene > 5, 'F18: nach „Entfernen“ geht genau das genannte Stück, das neue ist offen', v);
+  H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (volle Liste)', pg.fehler.slice(0, 2)); await pg.zu();
+
+  // ---- N14, N31, F21: die Karte „Dein Stück ist bereit“ wirklich sehen (kt:test:bkcard) ----
+  pg = await frisch({ 'kt:test:bkcard': '1' });
+  await blatt(pg, 'Probe.wav', 'audio/wav', TON); await pg.evaluate(() => document.getElementById('igo').click());
+  const karte = await pg.waitForFunction(() => document.getElementById('busy').classList.contains('bkok') && document.getElementById('bkgo'), null, { timeout: 120000 }).then(() => true, () => false);
+  H.zeile(karte, 'Karte „Dein Stück ist bereit“ erscheint mit kt:test:bkcard');
+  if (karte) {
+    const k = await pg.evaluate(() => ({ kn: [...document.querySelectorAll('#bkdone button')].map(b => b.textContent.trim()), warum: !!document.querySelector('#bkdone .bkd-why'), unten: document.getElementById('bkfix').getBoundingClientRect().bottom, h: innerHeight }));
+    H.zeile(k.kn[0] === 'Erst anhören' && k.kn[1] === 'Teil 1 üben' && k.kn.length === 3, 'N14: zwei Knöpfe „Erst anhören“ und „Teil 1 üben“', k.kn);
+    H.zeile(!k.warum, 'N31: bei einer Tondatei steht kein Satz über das Bild');
+    H.zeile(k.unten <= k.h, 'Karte passt bei 384 x 782 ganz ins Bild', k);
+    await pg.evaluate(() => document.getElementById('bkgo').click()); await pg.waitForTimeout(1200);
+    H.zeile(await pg.evaluate(() => !document.getElementById('v').paused && document.getElementById('busy').style.display !== 'flex'), 'N14: „Erst anhören“ spielt das Stück ab');
+    H.zeile(await pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('kt:ach') || localStorage.getItem('kt:erfolge') || '[]'); } catch (e) { return null; } }) !== null, 'Erfolge lesbar');
+    // zweite Runde: „Teil 1 üben“ öffnet das Übungsblatt
+    await pg.evaluate(() => { document.getElementById('v').pause(); document.getElementById('setbtn').click(); }); await pg.waitForTimeout(200);
+    await pg.evaluate(() => { document.querySelector('#sheet .snav[data-go="stueck"]').click(); }); await pg.waitForTimeout(200);
+    await pg.evaluate(() => document.getElementById('reanalyze').click());
+    const k2 = await pg.waitForFunction(() => document.getElementById('busy').classList.contains('bkok') && document.getElementById('bkprac'), null, { timeout: 120000 }).then(() => true, () => false);
+    if (k2) { await pg.evaluate(() => document.getElementById('bkprac').click()); await pg.waitForTimeout(800); H.zeile(await pg.evaluate(() => getComputedStyle(document.getElementById('psheet')).display !== 'none' && document.getElementById('busy').style.display !== 'flex'), 'N14: „Teil 1 üben“ öffnet die Übung'); }
+    else H.zeile(false, 'Karte nach „Neu analysieren“ nicht erschienen');
+  }
+  H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (Karte)', pg.fehler.slice(0, 2)); await pg.zu();
+  await A.ende();
+})();
