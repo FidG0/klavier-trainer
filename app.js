@@ -2376,7 +2376,7 @@ function heroSpaet() {
     if (!S.set.stage3d || ST3.fail || !ST3.cv || stageCovered() || !st3Ready()) return false;
     var tg = heroZeit(); if (!tg) return false;
     var pT = prevT;
-    try { HERO.halt = true; HERO.minN = tg.n; TOV = tg.t; for (var i = 0; i < 6; i++) frame(0.1); HERO.halt = false; frame(0.0001); }
+    try { HERO.halt = true; HERO.minN = tg.n; TOV = tg.t; for (var i = 0; i < 4; i++) frame(0.2); HERO.halt = false; frame(0.0001); }   /* vier Schritte von 0,2 s bringen die Hände an die Stelle, erst das fünfte Bild wird fotografiert */
     finally { HERO.halt = false; HERO.minN = 0; TOV = null; prevT = pT; HL.force = true; }
     frame(0.0001); prevT = pT; dirty();
     return !!HERO.o;
