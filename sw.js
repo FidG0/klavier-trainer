@@ -132,8 +132,9 @@ self.addEventListener('fetch', function (e) {
     }));
     return;
   }
-  /* Wer ausdrücklich frisch aus dem Netz will (Update prüfen, Notausgang), bekommt das Netz und bei Ausfall einen ehrlichen Fehler. Teilabrufe (Video) gehen direkt. */
-  if (r.cache === 'no-store' || r.cache === 'reload' || r.headers.has('range')) return;
+  /* Wer ausdrücklich frisch aus dem Netz will (Update prüfen), bekommt das Netz und bei Ausfall einen ehrlichen Fehler. Teilabrufe (Video) gehen direkt.
+     Seitenaufrufe nie: käme die Startseite frisch aus dem Netz und die Skripte aus dem Speicher, wären zwei Fassungen gemischt. */
+  if (!nav && (r.cache === 'no-store' || r.cache === 'reload' || r.headers.has('range'))) return;
   e.respondWith(caches.open(V).then(function (c) {
     /* Dateien der Liste liegen ohne Adresszusatz im Speicher (index.html?hand=alt ist dieselbe Datei), alles andere genau unter seiner Adresse */
     return (kern ? c.match(new URL(rel, new URL(PFAD, location.origin)).href) : c.match(r)).catch(function () { return null; }).then(function (m) {

@@ -155,8 +155,8 @@ const FAELLE = {
     await c.close();
     /* Weg 2: alte Fassung, App geschlossen, neue Fassung erscheint, zwei Starts später */
     jetzt = stufe('live'); c = await browser(); pg = await seite(c); await eingerichtet(pg, 'kt-v245'); await ruhe(pg, 1500); await c.close();
-    jetzt = stufe('A'); c = await browser(c.__dir); pg = await seite(c); const w2 = await wartet(pg); s = await stand(pg);
-    soll('Start nach der Freigabe: läuft, neue Fassung wartet oder ist schon da', s.bereit && !s.startfehler && (w2 || nurGanz(s, jetzt.v)), { v: s.version, caches: s.caches, wartet: w2 });
+    jetzt = stufe('A'); c = await browser(c.__dir); pg = await seite(c); const w2 = await wartet(pg); await fertig(pg); s = await stand(pg);
+    soll('Start nach der Freigabe: läuft, neue Fassung wartet oder ist schon da', s.bereit && !s.startfehler && (w2 || nurGanz(s, jetzt.v)), { v: s.version, caches: s.caches, wartet: w2, bereit: s.bereit, fehlertext: s.fehlertext, err: pg.__err, fehler: s.fehler });
     await c.close(); c = await browser(c.__dir); logNeu(); pg = await seite(c); await ruhe(pg, 3000); s = await stand(pg); l = logNeu();
     soll('Start danach: neue Fassung aus dem Speicher, alter Speicher weg, Daten da', s.version === jetzt.version && nurGanz(s, jetzt.v) && kernAnfragen(l).length === 0 && s.daten === 'meine Daten', { v: s.version, caches: s.caches, anfragen: kernAnfragen(l) });
     await c.setOffline(true); await pg.close(); pg = await seite(c); s = await stand(pg);
