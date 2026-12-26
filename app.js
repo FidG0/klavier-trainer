@@ -5344,8 +5344,9 @@ function followNeu(tm) {
     var neu = fo.strike(micStueck, on, ps, Math.abs(nah.t - vt) < 0.3 * sp ? nah.ps : []);
     /* 26.12.2026 (Erkennung Runde 2, Vorgriff): Der Anschlag sitzt auf einem anderen Griff, der noch offen ist und von dem nichts zu hören war, und käme für einen späteren Griff über 0,12 s zu früh.
        Dann war es ein falscher Ton für den Griff, der gerade dran ist. Wer alles einen Halbton daneben spielt, traf sonst in jeder Tonleiter den Nachbarton, der gleich danach dran ist
-       (gemessen: 122 von 146 falsch gezählten Stellen). Gilt nur nach vorn: wer hinterherhinkt, sieht weiter „zu spät“. Rückfall: KTFollow-Wert vorgriff 0 */
-    var vg = fo.o.vorgriff && c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; });
+       (gemessen: 122 von 146 falsch gezählten Stellen). Gilt nur nach vorn: wer hinterherhinkt, sieht weiter „zu spät“. Rückfall: KTFollow-Wert vorgriff 0.
+       Das E-Piano per Kabel (KTMidi.Follow) hat keine solchen Werte und bleibt bei der alten Regel, dort ist sie nicht gemessen. */
+    var vg = fo.o && fo.o.vorgriff && c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; });
     c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && !(vg && e !== nah && e.t - vt > 0.12 * sp && nah.ps.indexOf(p) < 0) && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
   }
   if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
