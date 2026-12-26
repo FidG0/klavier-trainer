@@ -40,7 +40,7 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | F12 | Harte Regel: In Läufen kein Daumen auf Schwarz, solange der Lauf eine weiße Taste hat. Im Griff und im gebrochenen Akkord darf er. Ausnahmen nur mit Quelle (bisher keine). Zweite harte Regel: der 5. Finger nur am ersten oder letzten Ton eines Laufs (und am Wendeton). | Q2 Q11 | schule.js Gruppe C (720 Fälle), an den Stücken daumenSchwarzImLauf und daumenSchwarzNebenWeiss |
 | F13 | Lange Finger kreuzen einander nicht, gebunden nie derselbe Finger auf zwei Tönen nacheinander. | Lehrbuch | langeFingerKreuzen, gleicherFingerLegato |
 | F14 | Bei Sprüngen die Hand versetzen statt strecken. | Q5 | streckenUeberSpanne, weg.js |
-| F15 | Gleiche Figur gleich greifen (Sequenzen). | Lehrbuch | stuecke.js „wechsel“ |
+| F15 | Gleiche Figur gleich greifen (Sequenzen). Seit Runde 4 fest: dieselbe Tonfolge (gleiche Tasten, gleicher Rhythmus, gleiche gehaltene Töne, 5 Anschläge) bekommt überall im Stück denselben Fingersatz, den häufigeren, bei Gleichstand den der Stellen mit Vorlauf. Für Elise beginnt damit 5 4 5 4 5 2 4 3 wie an den späteren Stellen. | Lehrbuch | stuecke.js „wechsel“, „figuren“ und „figurAnders“ |
 | F16 | Fünftonraum 1 2 3 4 5, Alberti 5 1 3 1, Tonwiederholung langsam mit einem Finger. | Lehrbuch | lehrbuch.js |
 
 ## Haltung und Bewegung
@@ -102,7 +102,33 @@ Offen bleibt: Untersetzen und Übersetzen sind weiter nicht sichtbar (0 und 1 vo
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
 Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
 
+### Fingersatz, Runde 4 (26.12.2026, Stand de07cbf gegen Zweig paket/g3)
+Anlass: Der unabhängige Prüfer fand den Daumen auf Ais (cis-Moll melodisch rechts), Dis (fis-Moll melodisch rechts) und Fis (gis-Moll natürlich links). Die alte Gegenprobe B ließ genau diese Tonarten aus.
+| Messung | vorher | nach Teil A (Tonleitern) | Endstand (mit „gleiche Figur“) |
+|---|---|---|---|
+| schule.js A (260 Fälle, 2626 Töne) | 100 % | 100 % | 100 % |
+| schule.js B, jetzt alle 12 Moll-Tonarten melodisch und natürlich (114 Fälle, 2519 Töne) | 98,4 %, 110 Fälle ganz | 100 %, 114 ganz | 100 %, 114 ganz |
+| schule.js C, harte Regel Daumen auf Schwarz (720 Fälle, 9936 Töne) | 30 Töne in 18 Fällen | 0 | 0 |
+| schule.js C, 5. Finger mitten im Lauf | 0 | 0 | 0 |
+| lehrbuch.js (78 Fälle) | 99,8 %, 77 ganz | gleich | gleich |
+| echt.js (34 Fälle) | 97,0 %, 29 ganz | gleich | 97,7 %, 30 ganz (Mondschein rechts jetzt 1 3 5) |
+| stuecke.js weit, doppelt, kreuz, hüpfen | 22, 1, 0, 1 | gleich | gleich |
+| stuecke.js wechsel | 196 | 196 | 136 |
+| stuecke.js wiederholte Figuren, davon verschieden gegriffen | 471, 63 | 471, 63 | 471, 20 |
+| weg.js Mittel (Weg der Hand) | 0,795 | 0,795 | 0,837 (schlechter: Für Elise rechts 1,19 auf 1,27, Bergkönig rechts 0,41 auf 0,65, Jingle links 1,47 auf 1,74, Greensleeves rechts 0,07 auf 0,22) |
+| Stücke: daumenSchwarzImLauf (gebundene Sekundschritte) | 1 | 1 | 0 |
+| Stücke: daumenSchwarzNebenWeiss (auch Terzen) | 8 | 8 | 10 (Kanon links 6 mal im gebrochenen Dreiklang 5 3 1 3, Bergkönig rechts 4 mal in der Terzfolge f cis f, vorher dort 1 mal) |
+| Stücke: streckenUeberSpanne, unterNach5, langeFingerKreuzen | 40, 0, 0 | gleich | gleich |
+| Fingerzahl auf der Note gegen Finger der Hand | 2583 von 2583 | gleich | gleich |
+
+Der Daumen auf Schwarz in echten Stücken ist selten: von 2922 Tönen war es vorher ein Lauf (Menuett rechts, Fis als tiefster Ton einer Wendung) und sieben gebrochene Akkorde oder Terzen. In Tonleitern kam er nur aus den drei Tabellenfehlern.
+Die Regel „gleiche Figur“ ist begrenzt stark (FIGUR5.fest 8 Punkte). Mit 1000 Punkten blieben 13 statt 20 Figuren verschieden, dafür kamen ein weiter Griff und eine Kreuzung langer Finger dazu. Gewählt wurde der Stand ohne diese Verschlechterung.
+Rechenzeit der Planung (Container unter Last, schnellster von drei Läufen, schwankt stark): Troldhaugen 3828 Töne 274 auf rund 600 ms, Fantaisie 3010 Töne 209 auf rund 300 ms, Entertainer 2621 Töne 178 auf rund 290 ms. Am Handy nicht gemessen.
+
 ## Was nie immer richtig sein kann
+- Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
+- „Gleiche Figur gleich gegriffen“ gilt nicht ausnahmslos: 20 von 471 wiederholten Figuren bleiben verschieden, weil derselbe Fingersatz an einer der Stellen einen schlechteren Griff erzwänge. Welcher Fingersatz „der bessere“ ist, entscheidet die Mehrheit der Stellen, kein Lehrer.
+- Für Elise endet die Anfangsfigur in der App auf 2 (A), üblich ist 1. Die App nimmt 2, weil gleich danach das tiefe C mit dem Daumen kommt.
 - Fingersatz in Stücken ist zum Teil Geschmack. Für denselben Lauf stehen in guten Ausgaben verschiedene Finger (B-Dur rechts beginnt mit 2 oder 4, Arpeggio in der Quartsextlage 1 2 4 oder 1 2 3). schule.js lässt solche Paare zu.
 - Kleine und große Hände greifen anders. Die App rechnet mit einer mittleren Erwachsenenhand, ein Kind setzt früher um und lässt Oktaven aus.
 - Ein Lauf, der mitten in der Tonleiter beginnt, bekommt hier den Fingersatz der Tonart. Ein Lehrer beginnt je nach Zusammenhang auch einfach mit dem Daumen.

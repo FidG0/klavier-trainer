@@ -116,3 +116,14 @@ Runde 3 (26.12.2026, Paket G2c): Oktave zu tief, Hand-KI weiterlernen, offene Me
 4. Tempo-Test (tests/mitspielen/warten.js) brach seit der Vorgriff-Regel sofort ab (VORGRIFF fehlte im Prüfstand). Läuft wieder, KT_VORGRIFF=0 = Rückfall.
    Klein und auf einem Kern: KT_KIND=<stück> KT_WIE=beide,liste KT_SPIELER=0.6 node tests/mitspielen/warten.js --modi tempo,mensch,langsam,falsch,oktave
    Vorher-Stand: WB_APP=<Ordner mit den App-Dateien von 7a4fd9d> davor.
+
+Runde 4 (26.12.2026): Vorgriff-Regel und zu frühes Spiel
+Neuer Modus frueh in mitspielen.js (nur auf Wunsch): jeder Griff 130 bis 220 ms zu früh. Maßstab: richtiges Spiel darf mit Regel nicht schlechter gewertet werden als ohne (KT_O='{"vorgriff":0}').
+Befund am ganzen Messsatz (16 Stücke, 3358 Griffe): Die Regel aus Runde 2 kostete Vorauseilende richtig gewertet 81,6 -> 77,6 % (Klavier der App) und 79,5 -> 73,6 % (KW), überhört 6,2 -> 10,1 % und 10,0 -> 15,6 %.
+   Ursache: ein einziger überhörter Ton (das gibt es bei zu frühem Spiel auch ohne Regel) galt als „offener Griff, nichts gehört“, und die Regel stellte danach jeden folgenden Ton der Tonleiter zurück.
+Jetzt (followNeu in app.js): 1. eilt(): kamen zwei der letzten drei gewerteten Griffe über 0,1 s zu früh, wird nichts zurückgestellt.
+   2. e.vor: ein zurückgestellter Ton wird gemerkt und doch gewertet, sobald der nächste Anschlag wieder einen Griff zu früh sitzt (zweimal in Folge = der Spieler eilt voraus).
+Ergebnis ohne Regel -> Regel neu: frueh richtig gewertet 2741 -> 2736 (App) und 2670 -> 2666 (KW), überhört 209 -> 213 und 337 -> 341. spaet richtig gewertet 3079 -> 3095 und 3076 -> 3090.
+   genau auf den Griff gleich. Alles einen Halbton zu hoch, trotzdem gezählt: 146 -> 110 und 140 -> 110 (wie mit der Regel aus Runde 2).
+   Rest: 4 bis 5 Griffe von 3358 bei zu frühem Spiel bleiben schlechter als ohne Regel (Stellen mit Tonwiederholungen). Nicht gemessen: Raumhall, Verstimmung, E-Piano-Klang, KT_WIE=beide.
+Je Stück ein Aufruf: KT_KIND=<stück> [KT_KLAVIER=<bank>] [KT_O='{"vorgriff":0}'] node tests/mitspielen/mitspielen.js --modi genau,spaet,frueh,daneben
