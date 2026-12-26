@@ -7146,9 +7146,9 @@ function stueckWarm() {
     if (S.demo || !v.paused || !S.set.stage3d || ST3.fail || PERF.test || P.active || !S.vnotes || !S.vnotes.length || stageCovered() || !st3Ready()) return false;
     var id = S.songId + '|' + THM.key + '|' + ST3.lvl + '|' + (S.set.fxq || 0); if (WARM.st === id) return false; WARM.st = id;
     var t0 = performance.now(), n1 = S.vnotes[0], vis0 = Object.assign({}, vis), nP = parts.length, fl = flashT.slice(), pT = prevT;
-    try { WARM.hit = 1; prevT = n1.s - 0.02; TOV = n1.s + 0.03; frame(0.016); }
+    try { WARM.hit = 1; prevT = n1.s - 0.02; TOV = n1.s + 0.03; frame(0.0001); }   /* fast ohne Zeitschritt: Hände und Kamera rücken dabei nicht merklich weiter */
     finally { WARM.hit = 0; TOV = null; prevT = pT; parts.length = Math.min(parts.length, nP); flashT.length = 0; for (var q = 0; q < fl.length; q++) if (fl[q] !== undefined) flashT[q] = fl[q]; for (var vk in vis) if (!(vk in vis0)) delete vis[vk]; Object.assign(vis, vis0); HL.force = true; }
-    frame(0.001); prevT = pT; dirty();
+    frame(0.0001); prevT = pT; dirty();
     (WARM.sms = WARM.sms || []).push(Math.round(performance.now() - t0));
     return true;
   } catch (e) { WARM.hit = 0; TOV = null; return false; }
