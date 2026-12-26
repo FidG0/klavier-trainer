@@ -29,7 +29,7 @@ srv.listen(0, async () => {
       const x = await pg.evaluate(async n => { const P = __kt.P, w = ms => new Promise(r => setTimeout(r, ms)); await w(200); const ev = P.ev, m = P.mode, L = document.body.innerText.indexOf('Lernweg') >= 0;
         for (let j = 0; j < ev.length; j++) { for (let q = 0; q < 60 && (document.getElementById('mstat').textContent || '').indexOf('Ton ' + (j + 1) + ' ') !== 0; q++) await w(25); await w(n === 5 ? 130 : 60); if (n === 2 && j === 1) { __p.druck(ev[j].ps[0] + 1); await w(140); } for (const p of ev[j].ps) __p.druck(p, 90); }
         await w(900); return { ton: ev.length, art: m, gut: Object.keys(P.hit).length, titel: document.getElementById('rtitle').textContent, knopf: document.getElementById('rnext').textContent, zu: document.getElementById('rdone').textContent, da: document.getElementById('resc').style.display, stufe: document.getElementById('stufebtn').style.display, st: KTLektion.stand() }; }, n);
-      pr('Lektion ' + n, x.da === 'flex' && x.art === 'wait' && x.gut >= x.ton - (n === 2 ? 1 : 0) && /geschafft/.test(x.titel) && /^Weiter: /.test(x.knopf) && x.stufe === 'none' && x.st[n - 1] > 0, x);
+      pr('Lektion ' + n, x.da === 'flex' && x.art === 'wait' && x.gut === x.ton - (n === 2 ? 1 : 0) && /geschafft/.test(x.titel) && /^Nächste/.test(x.knopf) && x.stufe === 'none' && x.st[n - 1] > 0, x);
       if (n === 3) { await pg.evaluate(() => document.getElementById('rdone').click()); await pg.waitForSelector('#lkhome', { timeout: 5000 }); pr('Startseite: weiter mit Lektion 4', /Weiter mit Lektion 4/.test(await pg.textContent('#lkhome'))); await pg.click('#lkhome .lk-los'); }
       else await pg.evaluate(() => document.getElementById('rnext').click());
     }

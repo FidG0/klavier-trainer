@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.52';
+var VERSION = '6.6.53';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -4024,7 +4024,7 @@ function micUrteil(r, t) {
     recLog('wrong', { k: M.i, heard: r.wrong || [], missing: r.missing || [] });
     M.bad++; M.fails = (M.fails || 0) + 1; P.combo = 0; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
-    var msg = heard ? 'Gehört: ' + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : 'Nicht alles gehört. Es fehlt: ' + (miss || M.E.map(nmo).join(' + '));
+    var msg = heard ? (M.midi ? 'Gedrückt: ' : 'Gehört: ') + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : (M.midi ? 'Es fehlt: ' : 'Nicht alles gehört. Es fehlt: ') + (miss || M.E.map(nmo).join(' + '));
     micShow(M.E, r.ok, 'bad', msg + (M.fails >= 3 ? '. Zu schwer? Tippe ⏭ zum Überspringen' : '. Nochmal!'), 'Falsch');
     M.hide = now + 2600;
   } else if (r.voice && !M.hide) { M.vT = now; micShow(M.E, r.ok, '', 'Stimme gehört. Ich warte auf die Tasten');
@@ -4111,7 +4111,7 @@ function micQuelle(ctx, src, g) {
 function micStart(cb, onFail) {
   var fail = function (t) { if (onFail) onFail(t); else toast(t); };
   if (S.demo || !S.vevents.length) { toast('Erst ein Video wählen'); return; }
-  if (window.KTMidi && KTMidi.bereit() && !M.on && !MR.will) { midiStart(cb); return; }
+  if (midiAn() && !M.on && !MR.will) { midiStart(cb); return; }
   if (!window.KTListen || !window.KTSession) { fail('Mithören nicht geladen.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('Dieses Gerät erlaubt hier kein Mikrofon.'); return; }
   /* 13.12. (Prüfer): doppeltes Tippen öffnete zwei Mikrofone, das erste blieb für immer an */
@@ -4142,6 +4142,8 @@ function micStart(cb, onFail) {
 }
 /* ---- E-Piano per Kabel (26.12.2026, ktmidi.js) ---- Statt des Mikrofons liefern die Tasten selbst. Alles danach (Warten, Fluss, Mitspielen, Sterne) bleibt gleich:
    die Uhr zählt in Millisekunden ab 10 s, Follow und Session aus ktmidi.js antworten wie ihre Vorbilder in ktlisten.js. */
+/* hängt ein E-Piano dran und ist es gewollt? Auch ein Mischpult oder Audiogerät kann sich als MIDI melden, dann schaltet man auf das Mikrofon um */
+function midiAn() { return !!window.KTMidi && KTMidi.bereit() && S.set.midi !== false; }
 function midiStart(cb) {
   var t0 = performance.now(); M.midi = true; M.t0 = t0 / 1000 - 10; M.sr = 1000; M.teil = 1; M.an = null; M.stream = null; M.proc = null;
   M.ctx = { state: 'running', close: function () {}, get currentTime() { return performance.now() / 1000 - M.t0; } };
@@ -4159,34 +4161,49 @@ function midiTick() {
   micUrteil(M.ses.push(null, t), t);
 }
 function midiTaste(p, an, t) {
-  if (M.on && M.midi) { if (an) M.fo.taste(p, t - M.t0); M.ses.taste(p, t - M.t0, an); midiTick(); }
+  if (M.on && M.midi) {
+    /* Im Fluss läuft das Video weiter, da fragt niemand nach falschen Tasten: jede, die weder dran ist noch zur anderen Hand gehört, zählt darum sofort als Fehler */
+    if (an && P.active && P.mode === 'wait' && !P.fin && !v.paused && M.i <= P.k1 && [M.i - 1, M.i, M.i + 1].every(function (k) { return evPitches(k).indexOf(p) < 0; }) && (andereHand(S.vevents[M.i].t) || []).indexOf(p) < 0) { P.bad[M.i] = true; M.bad++; P.combo = 0; flashKeys([p], false, 0.6); }
+    if (an) M.fo.taste(p, t - M.t0); M.ses.taste(p, t - M.t0, an); midiTick();
+  }
   else if (an && !M.on && !S.demo && v.paused && !P.active) flashKeys([p], true, 0.35);   /* ohne Übung leuchtet die Taste kurz: man sieht sofort, dass das Kabel geht */
   if (an) midiZeile(p);
 }
 /* Zeile in den Einstellungen und im Übungsblatt */
 function midiZeile(p) {
-  var N = window.KTMidi ? KTMidi.namen() : [], on = N.length > 0, geht = !!window.KTMidi && KTMidi.da();
+  var N = window.KTMidi ? KTMidi.namen() : [], da = N.length > 0, on = midiAn(), geht = !!window.KTMidi && KTMidi.da();
   [['rowmidi', 'midiinfo', 'midigo'], ['rowmidi2', 'midiinfo2', 'midigo2']].forEach(function (q, i) {
-    var row = $(q[0]); if (!row) return; row.style.display = geht || !i ? '' : 'none'; $(q[2]).style.display = geht ? '' : 'none'; $(q[2]).textContent = on ? 'Verbunden' : 'Verbinden'; $(q[2]).classList.toggle('ja', on);
-    $(q[1]).textContent = !geht ? 'Geht in der Android-App und am PC in Chrome oder Edge.' : on ? (p ? 'Taste ' + nmo(p) + ' kommt an.' : N.join(', ') + ' ist verbunden, das Mikrofon bleibt aus.') : 'Genauer als das Mikrofon: die App sieht jede Taste.';
+    var row = $(q[0]); if (!row) return; row.style.display = geht || !i ? '' : 'none'; $(q[2]).style.display = geht ? '' : 'none'; $(q[2]).textContent = da ? 'Umschalten' : 'Verbinden'; $(q[2]).classList.toggle('ja', on);
+    $(q[1]).textContent = !geht ? 'Geht in der Android-App und in Chrome oder Edge, nicht auf iPhone und iPad.' : da && !on ? N.join(', ') + ' ist verbunden, aber gerade hört das Mikrofon zu.' : on ? (p ? 'Taste ' + nmo(p) + ' kommt an.' : N.join(', ') + ' ist verbunden, das Mikrofon bleibt aus.') : 'Genauer als das Mikrofon: die App sieht jede Taste.';
   });
   Array.prototype.forEach.call(document.querySelectorAll('#pmodes .mtag.mic'), function (e) { e.textContent = on ? 'mit E-Piano' : 'mit Mikrofon'; });
   var m = document.querySelector('#rowmusic small'); if (m) m.textContent = on ? 'Das Stück läuft leise mit' : 'Nur mit Kopfhörern, sonst hört das Mikrofon die Musik mit';
 }
 function midiTipp() {
+  if (KTMidi.bereit()) { S.set.midi = S.set.midi === false; saveSettings(); if (M.on && !P.active) micStop(); midiZeile(); toast(midiAn() ? 'Jetzt zählt, was du auf dem E-Piano drückst' : 'Jetzt hört das Mikrofon zu'); return; }
+  S.set.midi = true; saveSettings();
   KTMidi.verbinden().then(function (N) {
     midiZeile(); if (N.length) { toast(N[0] + ' ist verbunden. Drück eine Taste zum Testen'); return; }
     ['midiinfo', 'midiinfo2'].forEach(function (q) { $(q).textContent = 'Noch kein E-Piano gefunden. Schalte es ein und verbinde seine USB-Buchse („USB to Host“) mit dem Handy. Sobald es da ist, steht es hier.'; });
-  }, function () { ['midiinfo', 'midiinfo2'].forEach(function (q) { $(q).textContent = 'Der Browser hat den Zugriff gesperrt. Tippe oben neben der Adresse auf das Schloss und erlaube MIDI-Geräte.'; }); });
+  }, function () { ['midiinfo', 'midiinfo2'].forEach(function (q) { $(q).textContent = window.KTNative ? 'Dein Handy lässt den Zugriff gerade nicht zu. Schließ die App einmal ganz und öffne sie neu.' : 'Der Browser hat den Zugriff gesperrt. Tippe oben neben der Adresse auf das Schloss und erlaube MIDI-Geräte.'; }); });
 }
 if (window.KTMidi) {
   KTMidi.setzen(midiTaste, function (N, vor) {
     midiZeile();
-    if (N.length > vor.length) toast(N[N.length - 1] + ' verbunden. Warten und Mitspielen sehen jetzt jede Taste');
-    else if (!N.length) { if (M.midi) { var u = P.active; micStop(); if (u) pracStop(); v.pause(); } toast('E-Piano getrennt. Jetzt hört wieder das Mikrofon'); }
+    if (N.length > vor.length) { var W = P.active && P.mode === 'wait' && !P.fin, um = midiAn() && M.on && !M.midi && !MR.on && (W || !P.active);
+      if (um) { var k = M.i; ohrWechsel(function () { micTarget(k, null); }); }   /* mitten in der Übung eingesteckt: an derselben Stelle weiter, ab jetzt per Kabel */
+      toast(N[N.length - 1] + (midiAn() && P.active && !P.fin && !um ? ' verbunden. Gilt ab der nächsten Übung' : ' verbunden. Die App sieht jetzt jede Taste')); }
+    else if (!N.length) {
+      if (M.midi && P.active && P.fin) ohrWechsel(null);   /* Ergebnis bleibt stehen */
+      else if (M.midi && P.active) { micStop(); v.pause(); openPractice(); toast('E-Piano getrennt. Starte die Übung neu, dann hört das Mikrofon zu'); return; }
+      else if (M.midi) micStop();
+      toast('E-Piano getrennt');
+    }
   });
   ['midigo', 'midigo2'].forEach(function (q) { if ($(q)) $(q).onclick = midiTipp; }); midiZeile(); setTimeout(KTMidi.still, 1500);
 }
+/* Ohr der App austauschen, ohne die Übung zu beenden */
+function ohrWechsel(weiter) { var by = P.byMic, ak = P.active; P.active = false; micStop(); P.active = ak; P.byMic = by; P.flowTo = null; if (weiter && ak) midiStart(weiter); else if (weiter) midiStart(); }
 function micStop() {
   if (MR.on) recStop();
   if (P.active) { P.byMic = false; pracStop(); }
@@ -4473,7 +4490,7 @@ function pracStart(sec, hand, mode, spot) {
   if (S.demo || !S.notes.length) { toast('Erst ein Video wählen'); return; }
   if (!SEC.length) buildSections();
   hideRes(); $('psheet').style.display = 'none';
-  P.sec = sec; P.hand = hand; P.mode = mode; P.spot = spot || null; PS.mode = mode; savePS();
+  P.sec = sec; P.hand = hand; P.mode = mode; P.spot = spot || null; if (!lekt()) { PS.mode = mode; savePS(); }
   if (S.focus !== hand) setFocus(hand);
   var A = sec >= 0 && SEC[sec] ? SEC[sec].s : 0, B = sec >= 0 && SEC[sec] ? SEC[sec].e : (v.duration || 1e9);
   if (spot) { A = spot.A; B = spot.B; }
@@ -4516,6 +4533,7 @@ function pracStart(sec, hand, mode, spot) {
     micStart(function () { P.begin(); }, function (why) {
       var sec = P.sec, hand = P.hand, spot = P.spot, keepMode = P.mode;
       if (P.active) { P.byMic = false; pracStop(); }
+      if (lekt()) { if (/nicht erlaubt/.test(why)) MICP.st = 'denied'; KTLektion.ohne(); micDenyCard(why, function () { KTLektion.weg(); pracStart(-1, hand, 'wait'); }); return; }   /* ohne Mikrofon ansehen und trotzdem weiterkommen, keine endlose Schleife */
       pracStart(sec, hand, 'watch', spot); PS.mode = keepMode; savePS();
       if (/nicht erlaubt/.test(why)) MICP.st = 'denied';
       micDenyCard(why, function () { if (P.active) pracStop(); pracStart(sec, hand, keepMode, spot); });
@@ -4929,8 +4947,8 @@ window.ktBack = function () {
 function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
 $('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode, P.spot); };
 $('rnext').onclick = function () {
+  if (this.dataset.mode === 'lektion' && KTLektion.weiter()) return;   /* das Ergebnis bleibt stehen, bis die nächste Lektion da ist (ohne Netz also ganz) */
   hideRes();
-  if (this.dataset.mode === 'lektion') { pracStop(); if (KTLektion.weiter()) return; }
   if (this.dataset.mode === 'whole') { pracStart(P.sec, P.hand, P.mode === 'play' ? 'wait' : P.mode); return; }
   if (this.dataset.mode === 'slow') { S.speed = +this.dataset.sp || 0.75; v.playbackRate = S.speed; syncSpeedUI(); pracStart(P.sec, P.hand, P.mode); return; }
   if (this.dataset.mode === 'next') { var nx = nextStep(P.sec, P.hand); if (nx) { pracStart(nx.sec, nx.hand, P.mode); return; } }
@@ -4992,7 +5010,7 @@ function micDenyCard(why, again) {
   var old = document.querySelector('.micdeny'); if (old) old.remove();
   var deny = /nicht erlaubt/.test(why), el = document.createElement('div'); el.className = 'bsheet micdeny';
   el.innerHTML = '<div class="p" role="alertdialog" aria-label="Mikrofon"><div class="grab"></div><h3>' + (deny ? 'Das Mikrofon ist gesperrt' : 'Kein Mikrofon') + '</h3>' +
-    '<p>Für Warten und Mitspielen hört die App über das Mikrofon, welche Taste du spielst. Bis dahin läuft der Teil zum Mitlesen.</p>' +
+    '<p>Für Warten und Mitspielen hört die App über das Mikrofon, welche Taste du spielst. ' + (lekt() ? 'Bis dahin schaust du zu und spielst mit.' : 'Bis dahin läuft der Teil zum Mitlesen.') + '</p>' +
     (deny ? '<ol>' + (window.KTNative ? '<li>Handy-<b>Einstellungen</b> öffnen</li><li><b>Apps</b>, dann <b>Klavier Trainer</b></li><li><b>Berechtigungen</b>, dann <b>Mikrofon</b>: „Zulassen“</li>' : '<li>Oben neben der Adresse auf das <b>Schloss</b> tippen</li><li><b>Mikrofon</b> auf „Zulassen“ stellen</li><li>Hier auf „Nochmal versuchen“ tippen</li>') + '</ol>' : '<p>' + esc(why) + '</p>') +
     '<button class="key mdgo" type="button">Nochmal versuchen</button><button class="ghost mdno" type="button">Erstmal ansehen</button></div>';
   document.body.appendChild(el);
@@ -5519,10 +5537,10 @@ if (window.KTSammlung) KTSammlung.start({
 /* Anfänger laut Einführung und noch kaum Sterne: dann stehen die ersten Lektionen auf der Startseite */
 function neuling() { var l = null; try { l = localStorage.getItem('kt:level'); } catch (e) {} return (!l || l === '1') && libList().reduce(function (a, x) { return a + (+x.got || 0); }, 0) <= 10; }
 if (window.KTLektion) KTLektion.start({
-  an: function () { return S.set.lekt !== false; }, leer: function () { return !libList().length; }, sammlung: smOn, ico: ICO, neuling: neuling, song: function () { return S.demo ? '' : S.songId; }, oeffnen: function (id) { KTSammlung.oeffnen(id); }, heim: function () { heimSanft(); },
+  an: function () { return S.set.lekt !== false; }, daheim: function () { return document.body.classList.contains('home-on'); }, ohr: function () { return !(midiAn() || MICP.st === 'granted'); }, leer: function () { return !libList().length; }, sammlung: smOn, ico: ICO, neuling: neuling, song: function () { return S.demo ? '' : S.songId; }, oeffnen: function (id) { KTSammlung.oeffnen(id); }, heim: function () { heimSanft(); },
   vorbereiten: function (h) { S.speed = 1; v.playbackRate = 1; syncSpeedUI(); SEC = []; buildSections(); if (S.focus !== h) setFocus(h); updateUI(); },
   leuchten: function (ps) { ZIEL = ps; dirty(); }, anfang: function () { seekDisp(0); updateUI(); }, hoeren: function () { seekDisp(0); play(); },
-  ueben: function (h) { var m = PS.mode; pracStart(-1, h, 'wait'); PS.mode = m; savePS(); }, stueck: function (id, st) { KTSammlung.oeffnen(id, st); }
+  ueben: function (h) { pracStart(-1, h, 'wait'); }, stueck: function (id, st) { KTSammlung.oeffnen(id, st); }
 });
 v.addEventListener('play', function () { if (lekt() && !P.active) KTLektion.laeuft(); });
 v.addEventListener('ended', function () { if (lekt() && !P.active) KTLektion.gehoert(); });
@@ -5673,7 +5691,7 @@ function updateSub() {
    über der Startseite und dem neuen Import liegen, und die Abschlusskarte von Für Elise ließ sich mit Zurück nicht schließen. */
 function closeSongLayers() {
   ['psheet', 'sheet', 'wsheet'].forEach(function (i) { var e = $(i); if (e) e.style.display = 'none'; });
-  var be = $('bspend'); if (be) be.remove(); if (typeof bspClose === 'function') bspClose();
+  var be = $('bspend'); if (be) be.remove(); if (typeof bspClose === 'function') bspClose(); if (window.KTLektion) KTLektion.weg();
   countInStop();
 }
 function showHome() {

@@ -2,7 +2,7 @@
    Hängt ein E-Piano am Handy oder PC, kommen die gedrückten Tasten direkt an: nichts muss gehört werden, also gibt es keine falsche Oktave und kein Verhören.
    Übung und Auswertung bleiben dieselben wie beim Mikrofon. Follow und Session hier ersetzen nur KTFollow und KTSession (ktlisten.js), app.js midiStart() setzt sie ein.
    Geht im Browser Chrome/Edge und in der Android-App (deren Fenster erlaubt MIDI ohne Nachfrage), nicht auf iPhone und iPad.
-   Schalter: S.set.midi (Standard an), für einen Aufruf ?midi=0. */
+   Schalter: S.set.midi (Standard an, „Umschalten“ in den Einstellungen), für einen Aufruf ?midi=0. */
 (function () {
 'use strict';
 var AN = !/[?&]midi=0/.test(location.search), Z = { acc: null, namen: [], hoer: null, neu: null, laeuft: null, letzt: {} };
@@ -58,12 +58,13 @@ Session.prototype.setTarget = function (E, t) { this.E = E.slice(); this.ab = t;
 Session.prototype.observe = Session.prototype.addOnset = function () {};
 Session.prototype.taste = function (p, t, an) {
   if (!this.E.length || t < this.ab - 0.05) return;
-  if (this.E.indexOf(p) >= 0) { if (an) this.got[p] = t; return; }
+  if (this.E.indexOf(p) >= 0) { if (an) this.got[p] = { t: t, los: null }; else if (this.got[p]) this.got[p].los = t; return; }
   if (an && !(this.mit && this.mit.indexOf(p) >= 0)) this.falsch = { p: p, t: t };
 };
+/* eine Taste gilt, solange sie unten ist, losgelassen noch 1,5 s ab dem Druck: so findet man einen Griff auch Ton für Ton */
 Session.prototype.push = function (L, t) {
-  var g = this.got, E = this.E, ok = E.map(function (p) { return g[p] != null && t - g[p] < 1.5; }), r = { status: 'listen', ok: ok, heard: [], wrong: [], missing: [] }; if (!E.length) return r;
-  if (ok.every(Boolean)) { r.status = 'ok'; r.t = Math.max.apply(null, E.map(function (p) { return g[p]; })); this.got = {}; this.falsch = null; return r; }
+  var g = this.got, E = this.E, ok = E.map(function (p) { return g[p] && (g[p].los == null || t - g[p].t < 1.5); }), r = { status: 'listen', ok: ok, heard: [], wrong: [], missing: [] }; if (!E.length) return r;
+  if (ok.every(Boolean)) { r.status = 'ok'; r.t = Math.max.apply(null, E.map(function (p) { return g[p].t; })); this.got = {}; this.falsch = null; return r; }
   if (this.falsch && t - this.falsch.t >= GRIFF) { r.status = 'wrong'; r.wrong = [this.falsch.p]; r.missing = E.filter(function (p, i) { return !ok[i]; }); this.falsch = null; }
   return r;
 };

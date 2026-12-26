@@ -20,7 +20,7 @@ function bauen() {
 }
 /* nur bekannte Felder mit geprüftem Typ übernehmen */
 function lied(x) {
-  if (!x || typeof x !== 'object' || !txt(x.id, 400)) return null;
+  if (!x || typeof x !== 'object' || !txt(x.id, 400) || /^Sammlung - lektion-/.test(x.id)) return null;   /* Lektionen sind keine eigenen Stücke */
   var o = { id: txt(x.id, 400), name: txt(x.name, 200) || 'Ohne Namen', file: txt(x.file, 300), size: num(x.size, 0, 1e11, 0), type: /^(video|audio)\/[\w.+-]+$/.test(x.type) ? x.type : 'video/mp4', t: num(x.t, 0, Date.now(), 0), added: num(x.added, 0, Date.now(), 0),
     got: num(x.got, 0, 9999, 0), tot: num(x.tot, 0, 9999, 0), diff: Math.round(num(x.diff, 0, 3, 0)), cur: Math.round(num(x.cur, 0, 999, 0)), saved: false };
   if (Array.isArray(x.secs)) o.secs = x.secs.slice(0, 200).map(function (q) { return Math.round(num(q, 0, 2, 0)); });
@@ -90,11 +90,11 @@ function einspielen(d) {
 
 function sagen(t) { $('sichinfo').textContent = t; }
 function sichern() {
-  var d = bauen(), n = d.lieder.length; if (!n) { sagen('Noch keine Lieder zum Sichern.'); return; }
+  var d = bauen(), n = d.lieder.length; if (!n && !Object.keys(d.tage).length && !d.lektionen.length) { sagen('Noch nichts zum Sichern.'); return; }
   var name = 'Klavier-Trainer-Sicherung-' + d.am.slice(0, 10) + '.json', blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
   if (window.KTNative && window.KTExport.nativ(blob, name, 'share', sagen)) return;
   var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
-  sagen(n + (n === 1 ? ' Lied' : ' Lieder') + ' gesichert. Die Datei liegt in deinen Downloads.');
+  sagen((n ? n + (n === 1 ? ' Lied' : ' Lieder') : 'Lektionen und Übungszeit') + ' gesichert. Die Datei liegt in deinen Downloads.');
 }
 function holen(f) {
   if (!f) return; if (f.size > MAX) { sagen('Diese Datei ist zu groß für eine Sicherung.'); return; }
@@ -111,7 +111,7 @@ function init() {
   var K = window.KTCore, row = $('rowsich'); if (!K || !row) return;
   row.hidden = K.S.set.sich === false && !/[?&]sich=1\b/.test(location.search) || /[?&]sich=0\b/.test(location.search);
   /* Die Android-Hülle bis 1.2 zeigt bei der Dateiauswahl nur Videos und Töne, erst 1.3 auch die Sicherung */
-  try { if (window.KTNative && KTNative.appVersion && parseFloat(KTNative.appVersion()) < 1.3) $('sichinfo').textContent += ' Ist die Datei beim Zurückholen grau, brauchst du die neue Fassung der Android-App.'; } catch (e) {}
+  try { if (window.KTNative && KTNative.appVersion && parseFloat(KTNative.appVersion()) < 1.3) $('sichinfo').textContent += ' Zurückholen geht in der Android-App erst mit ihrer nächsten Fassung, Sichern geht schon.'; } catch (e) {}
   $('sichgo').onclick = sichern; $('sichin').onchange = function () { holen(this.files[0]); this.value = ''; };
   window.KTSicherung = { bauen: bauen, einspielen: einspielen };
 }
