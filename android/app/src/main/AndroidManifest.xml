@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- E-Piano per Kabel: die Webansicht nutzt dafür die MIDI-Dienste von Android. Kein Muss, die App läuft auch ohne -->
+    <uses-feature android:name="android.software.midi" android:required="false" />
 
     <application
         android:label="Klavier Trainer"
@@ -14,6 +16,8 @@
         android:theme="@style/KtTheme"
         android:hardwareAccelerated="true"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/sicherung_alt"
+        android:dataExtractionRules="@xml/sicherung"
         android:supportsRtl="false">
 
         <activity

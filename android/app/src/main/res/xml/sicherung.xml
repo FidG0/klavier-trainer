@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sicherungsregeln ab Android 12 (26.12.2026).
+     In die Wolke von Google geht nichts: Die App verspricht "alles bleibt auf deinem Gerät", und der Speicher der Webansicht
+     (Lieder, Noten, Videos, Offline-Dateien) ist schnell größer als die 25 MB, die Google je App sichert. Dann wäre gar nichts gesichert,
+     und ein halb gesicherter Speicher der Webansicht (Liste ohne Noten) wäre schlimmer als keiner.
+     Beim Umzug von Handy zu Handy (Kabel oder WLAN, direkt, ohne Wolke und ohne Größengrenze) geht alles mit. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="." />
+        <include domain="file" path="." />
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>
