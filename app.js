@@ -519,7 +519,13 @@ function usePreset(p) {
 /* 22.12.: Für Elise ist eingebaut. Vorher lief trotzdem der ganze Import („Video importieren“, „Tastatur im Video wird gesucht“) und der Ton wurde
    entschlüsselt, nur um die Länge zu vergleichen. Jetzt kommt die Tonliste direkt, die Bühne steht sofort. Fehlt die Liste, läuft der alte Weg. */
 /* 26.12.: Lektion erst vorstellen, wenn auch die Spur zum Springen bereit ist */
-function bspBereit(f) { var los = function () { if (S.file === f) KTLektion.bereit(); }; if (v.readyState >= 1 && v.duration) los(); else v.addEventListener('loadedmetadata', los, { once: true }); }
+/* 26.12. (F51): Kam die Länge der Tonspur spät oder gar nicht (langsames Gerät, Fehler beim Laden), blieb die Lektion ohne Karte stehen. Jetzt wartet die App
+   höchstens 2,5 s darauf und stellt die Lektion dann trotzdem vor. Die Noten sind da, die Tonspur kommt nach */
+function bspBereit(f) {
+  var war = false, los = function () { if (war) return; war = true; clearTimeout(uhr); v.removeEventListener('loadedmetadata', los); v.removeEventListener('error', los); if (S.file === f) KTLektion.bereit(); }, uhr = 0;
+  if (v.readyState >= 1 && v.duration) { los(); return; }
+  v.addEventListener('loadedmetadata', los); v.addEventListener('error', los); uhr = setTimeout(los, 2500);
+}
 function bspLoad(f) {
   songsP = songsP || loadScript('songs.js').catch(function () { songsP = null; });
   (S.still ? KTSammlung.noten(smVon(f.name).id) : songsP).then(function (d) {
