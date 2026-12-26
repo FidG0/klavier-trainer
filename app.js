@@ -282,7 +282,7 @@ function libVollFrage(f, weiter) {
   var id = f.name + ':' + f.size, L = libList();
   if (L.length < LIBMAX || L.some(function (x) { return x.id === id; }) || (window.KTLektion && KTLektion.von(id))) return false;
   var fv = favList(), kand = L.filter(function (x) { return x.id !== S.songId && fv.indexOf(x.id) < 0; }).sort(function (a, b) { return (a.t || 0) - (b.t || 0); })[0];
-  if (!kand) { S.nameOverride = null; toast('Deine Liste ist voll (' + LIBMAX + ' Stücke) und alle sind Favoriten. Entferne zuerst ein Stück unter „Lieder“.'); return true; }
+  if (!kand) { S.nameOverride = null; toast('Deine Liste ist voll (' + LIBMAX + ' Stücke) und alle sind Favoriten. Lösche unter „Lieder“ ein Stück oder nimm bei einem das Herz weg, dann ist Platz für das neue.', 'OK'); return true; }   /* mit Knopf: bleibt stehen, bis man es gelesen hat */
   var nm = S.nameOverride, own = BSP.own, st = kand.got || 0;
   confirmDlg('Deine Liste ist voll',
     st === 1 ? 'In die Liste passen ' + LIBMAX + ' Stücke. Damit das neue Platz hat, muss „' + kand.name + '“ gehen. Du hast es am längsten nicht geöffnet. Seine Noten und sein Stern gehen dabei verloren.'
