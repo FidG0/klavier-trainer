@@ -1284,6 +1284,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
 
     /* ---------- Nachzug: Lektionskarten, Abschlussseite, erstes Lied ---------- */
     "Zurück auf 0": "Reset to 0",
+    "{x} starten": "Start {x}",
     "{x}, Tempo {n} Prozent": "{x}, {n}% tempo",
     "{x}, Tempo {n} Prozent, in einer leichteren Tonart": "{x}, {n}% tempo, in an easier key",
     "{x}, in einer leichteren Tonart": "{x}, in an easier key",
