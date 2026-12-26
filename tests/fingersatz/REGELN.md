@@ -55,8 +55,12 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | weg.js Mittel | 0,789 | 0,795 (Kanon rechts 0,81 auf 0,97) |
 | Regeln an den Stücken | unterNach5 0, daumenSchwarzImLauf 1, streckenUeberSpanne 39 | 0, 1, 40 |
 | Fingerzahl auf der Note gegen Finger der Hand | nicht gemessen | 2583 von 2583 gleich |
-| lehrer.js Untersatz sichtbar | 0 von 21 | 0 von 21 (offen) |
-| lehrer.js Daumen vor dem Untersatz | 3,9 Tasten vom Ziel | 3,9 (offen) |
+| lehrer.js Untersatz sichtbar (Daumenkuppe unter der Handfläche) | 0 von 21 | 0 von 21 (offen, Versuch: 7 von 21) |
+| lehrer.js Übersatz sichtbar | 1 von 21 | 1 von 21 (offen) |
+| lehrer.js Ruck der Hand beim Wechsel, größter Wert | 0,53 Tasten je Bild | 0,53 (Versuch: 0,42) |
+| lehrer.js Daumen vor dem Untersatz | 3,9 Tasten vom Ziel | 3,9 (Versuch: 3,3) |
+| daumen.js Daumen verdeckt (Revolution, Minutenwalzer, Arabesque) | 9,3 %, 3,6 %, 1,2 % | 9,3 %, 4,5 %, 1,2 % (Versuch: 11,5 %, 6,9 %, 3,9 %) |
+| ruhe.js (7 Stücke) | siehe Protokoll | gleich bis auf die dritte Stelle |
 | lehrer.js Wölbung, Endgelenk, Spreizung kleiner Finger | 1,52, 2,4°, 14,7° (p90 34,6°) | gleich |
 
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
@@ -69,4 +73,7 @@ Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.j
 - Welche Tonart ein Lauf hat, wird aus seinen Tönen geraten (ab 7 Tönen). Kürzere Läufe und Läufe mit fremden Tönen rechnet weiter die Wertesuche.
 - Begleitfiguren mit Pedal (Für Elise links 5 2 1 über eine Oktave) zählt die Prüfung als „Strecken“, sie sind aber der übliche Fingersatz.
 - Verzierungen, stummer Fingerwechsel und Fingersatz nach Phrasierung erkennt die App nicht.
-- Die gezeichnete Hand kann den Daumen im Modell nur bis unter den Zeigefinger führen. Echtes Untersetzen unter den dritten und vierten Finger braucht einen Umbau von Modell und Bahn (siehe lehrer.js, 0 von 21).
+- Die gezeichnete Hand setzt noch nicht sichtbar unter: bei jedem Untersatz springt die ganze Hand, der Daumen steht bis kurz vor seinem Ton abgespreizt daneben (lehrer.js 0 von 21). Das Modell ließ den Daumen bisher nur bis unter den Zeigefinger schwenken.
+- Versuch vom 26.12. (Commit 90ce1dc, wieder herausgenommen): Daumen darf unter die Handfläche, startet früher, die Hand wartet. Ergebnis 7 von 21 sichtbar und Kontakt etwas besser, aber die Werkbank urteilte am Lauf-Stück schlechter (Ruckmax der Kuppen 0,154 auf 0,289), an 4 von 2340 Bildern lagen zwei Fingerkuppen fast aufeinander, der Daumen war öfter verdeckt.
+- Ein Daumen unter der Hand ist von oben zum Teil verdeckt. Mehr Untersetzen heißt also mehr verdeckter Daumen (daumen.js). Beides zugleich ganz richtig geht nicht.
+- Beim Übersetzen (Finger 3 oder 4 über den Daumen) lässt der Daumen seine Taste zu früh los. Das ist offen.
