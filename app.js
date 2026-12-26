@@ -428,7 +428,7 @@ function saveSong() {
   if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: ab[0], B: ab[1] })); } catch (e) {} libWegJetzt(); return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { var r = [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; if (typeof n.hs === 'number' && isFinite(n.hs)) r.push(+n.hs.toFixed(1)); return r; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0
   });
   try { localStorage.setItem(S.key, js); }
   catch (e) {
@@ -461,7 +461,7 @@ function loadSong() {
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
     S.presetRev = d.pr || null; S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk;
-    S.notes = d.n.map(function (r) { return { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; });
+    S.notes = d.n.map(function (r) { var n = { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; if (typeof r[7] === 'number') n.hs = r[7]; return n; });   /* 26.12.: achter Wert = Sicherheit der Hand (über 0 rechts, unter 0 links), fehlt bei älteren Stücken */
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
 }
@@ -4499,6 +4499,8 @@ function recStop() {
 }
 /* 24.12.2026: Hör-KI (kthoer.js) entscheidet, welche Tasten wirklich gedrückt wurden. Rückfall auf die festen Regeln: ?hoer=0 */
 var HOER = !/[?&]hoer=0/.test(location.search);
+/* 26.12.2026: Vorgriff-Regel beim Mitspielen (followNeu), Rückfall ?vorgriff=0 */
+var VORGRIFF = !/[?&]vorgriff=0/.test(location.search);
 /* 24.12.2026 (Marvin: „schneller, also quasi richtige Geschwindigkeit“): ein neues Paket vom Mikrofon. Ausgewertet wird sofort, nicht erst beim nächsten Durchgang */
 function micPaket(x) {
   /* 24.12.2026: Mikrofone mit 96000 Werten je Sekunde (viele PCs) auf 48000 bringen. Die Auswertung sah dort sonst nur halb so lange hin: 91 statt 95 von 100 richtig gewertet. Gilt auch mit ?hoer=0 */
@@ -4511,7 +4513,7 @@ function micPaket(x) {
   M.wpos = (M.wpos + x.length) % rl; M.total += x.length;
   if (M.ctx) M.lag.push(M.ctx.currentTime - M.total / M.sr); while (M.lag.length > 2 * M.sr / x.length) M.lag.shift();
   var spielt = MIT23 && P.active && P.mode === 'play';
-  if (spielt || FLUSS) { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length, HOER ? null : { ohneKi: true }); M.fo.feed(x); } else M.fo = null;
+  if (spielt || FLUSS) { if (!M.fo) M.fo = new window.KTFollow(M.sr, M.total - x.length, HOER && VORGRIFF ? null : { ohneKi: !HOER, vorgriff: VORGRIFF ? 1 : 0 }); M.fo.feed(x); } else M.fo = null;
   if (spielt) { M.odAus = true; followNeu(M.total / M.sr); return; }
   if (M.odAus) { M.odAus = false; M.od = new window.KTOnset(M.sr); M.od.pos = M.total - x.length; }   /* beim Mitspielen stand seine Uhr still */
   M.od.feed(x).forEach(function (o) { M.ses.addOnset(o); });
@@ -5340,7 +5342,11 @@ function followNeu(tm) {
     if (!c.length) continue;
     fo.mit = andereHand(vt);
     var neu = fo.strike(micStueck, on, ps, Math.abs(nah.t - vt) < 0.3 * sp ? nah.ps : []);
-    c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
+    /* 26.12.2026 (Erkennung Runde 2, Vorgriff): Der Anschlag sitzt auf einem anderen Griff, der noch offen ist und von dem nichts zu hören war, und käme für einen späteren Griff über 0,12 s zu früh.
+       Dann war es ein falscher Ton für den Griff, der gerade dran ist. Wer alles einen Halbton daneben spielt, traf sonst in jeder Tonleiter den Nachbarton, der gleich danach dran ist
+       (gemessen: 122 von 146 falsch gezählten Stellen). Gilt nur nach vorn: wer hinterherhinkt, sieht weiter „zu spät“. Rückfall: KTFollow-Wert vorgriff 0 */
+    var vg = fo.o.vorgriff && c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; });
+    c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && !(vg && e !== nah && e.t - vt > 0.12 * sp && nah.ps.indexOf(p) < 0) && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
   }
   if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
   for (j = 0; j < E.length && win(j).w0 <= tv; j++) {

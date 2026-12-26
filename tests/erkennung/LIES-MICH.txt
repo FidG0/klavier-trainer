@@ -66,3 +66,30 @@ Ergebnis 26.12. (Container, 9 Stücke je sauber und Handy, 3610 Töne je Klavier
    Hände auf richtigen Tönen, echte Stücke: falsch 4,1 % (46 angesehene Stücke), 3,0 % (26 zurückgelegte), mit Pedal-Längen 5,5 und 4,5 %. Unverändert:
    vier Regel-Versuche (Spielbarkeit über das ganze Stück, Netz mehrfach fragen, Längen kappen, Haltedauer in fixHands begrenzen) maßen nicht besser.
    Sicherheit: Die unsichersten 5 % der Töne enthalten 72 % (App-Klavier) und 70 % (KW) aller Geistertöne. Bei den Händen stecken 51 % der Fehler in den 7,6 % Tönen mit |hs| unter 2.
+
+Runde 2 (26.12.2026, Paket G2b): Zuhören beim Mitspielen, Sicherheit der Hand speichern
+1. ?laenge=0 schaltet ZWEI Verbesserungen vom 26.12. zusammen ab, einzeln geht es nicht:
+   a) neue Tonlänge (das Ende richtet sich nach der Höhe, die der Ton selbst erreicht, extractKi und extractSort in ktnotes.js),
+   b) schnelle Tonwiederholungen (ein zweiter Anschlag zählt früher als eigener Kandidat, Wert wd in extractKi).
+   Mit ?laenge=0 (Messung: KT_LAENGE=0) kommen genau die Zahlen von vor dem 26.12. heraus. Wer nur eine der beiden prüfen will, muss im Code trennen.
+2. Vorgriff-Regel beim Mitspielen (followNeu in app.js, Wert vorgriff in KTFollow, Rückfall in der App ?vorgriff=0, in der Messung KT_O='{"vorgriff":0}'):
+   Ein Anschlag, der auf einem anderen, noch offenen Griff sitzt (höchstens 0,12 s daneben, von dessen Tönen war nichts zu hören), zählt nicht mehr für einen
+   späteren Griff, für den er über 0,12 s zu früh käme. Grund, gemessen mit /tmp-Auswertung der --stellen: Spielt jemand alles einen Halbton zu hoch,
+   sind 122 von 146 falsch gezählten Stellen keine Hörfehler. Die falsche Taste ist dann genau der Ton, der im Stück gleich davor oder danach dran ist.
+   Die Regel gilt nur nach vorn. Nach hinten (der Nachbarton kommt danach) zählt weiter als „zu spät“: sonst träfe es Leute, die hinterherhinken.
+3. Neuer Modus spaet in mitspielen.js (nur auf Wunsch): jeder Griff 140 bis 240 ms zu spät. Jede Regel, die nach der Zeit entscheidet, muss dort gleich bleiben.
+4. E-Piano-Klang zum Gegenprüfen: python3 tests/mitspielen/epiano_bank.py <ordner> 9001, dann KT_KLAVIER=<ordner>. Erfundener Klang, kein echtes E-Piano.
+5. kiHalb in KTFollow (aus, Wert 99): fragt die Hör-KI auch nach den beiden Nachbartasten, wie kiOkt nach den Oktaven. Mit 3 änderte sich am Klavier der App nichts.
+6. Sicherheit der Hand je Ton (n.hs aus ktlr.js) steht jetzt als achter Wert im gespeicherten Stück. Alte Stücke mit sieben Werten laden wie bisher.
+   Prüfen: node tests/erkennung/hs_speichern.js
+Ergebnis Runde 2 (Simulation, 3358 Griffe je Klavier, vorher -> nachher mit Vorgriff-Regel):
+   Alles einen Halbton zu hoch, trotzdem gezählt: Klavier der App 4,3 -> 3,3 %, Upright Piano KW (zurückgelegt) 4,2 -> 3,3 %,
+   KW mit Raumhall 3,9 -> 3,1 %, KW 20 Cent zu tief 8,0 -> 7,0 %, 20 Cent zu hoch 4,3 -> 3,3 %. Richtig gewertet, überhört, Zeit bis zur Wertung
+   und alle anderen Modi an beiden Klavieren gleich (KW: alle zehn Modi gemessen).
+   Oktave: der Fehler hat eine Richtung. Alles eine Oktave zu tief (danebentief) zählt im Bass oft (linke Hand Jingle Bells 19 von 97),
+   alles eine Oktave zu hoch (daneben12) fast nie. kiOkt 1 statt 3: Oktave daneben gezählt KW 7,3 -> 3,8 %, Klavier der App 7,0 -> 6,5 %,
+   aber am KW überhört 0,7 -> 1,0 % (8 richtige Griffe mehr). Nicht übernommen, kiOkt bleibt 3. Zwischenwert 2 nicht gemessen.
+   Kleine Läufe (3 Stücke, 766 Griffe, Klavier der App, je Stück ein Aufruf mit KT_KIND): Modus spaet gezählt 746 -> 745, mit richtiger Zeit 696 -> 712 (KW: 749 -> 749 und 705 -> 718).
+   E-Piano-Klang (Keim 9001): richtig gewertet 96,9 % vorher wie nachher (Klavier der App an denselben Stücken 99,9 %), alles einen Halbton zu hoch 72 -> 61 gezählt.
+   Großer Lauf spaet (alle Stücke): richtig gewertet 91,6 -> 92,3 % an beiden Klavieren, überhört 2,8 -> 2,9 % (Klavier der App), 2,5 -> 2,5 % (KW).
+   Der große E-Piano-Lauf steht aus.
