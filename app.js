@@ -1225,7 +1225,7 @@ function armStop() {
   var i = evIdx(T());
   if (i + 1 < S.vevents.length) S.stopAt = S.vevents[i + 1].t;
 }
-function play() { if (S.demo) return; armStop(); var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+function play() { if (S.demo) return; stueckWarm(); armStop(); var p = v.play(); if (p && p.catch) p.catch(function () {}); }
 $('play').onclick = function () { if (S.demo) { $('file').click(); return; } if (v.paused) play(); else v.pause(); };
 $('next').onclick = function () {
   /* 26.12. (Fund N2): im Warten überspringt „Weiter“ den verlangten Ton. Beim letzten Ton tat es nichts, die Übung hing ohne Ergebnis fest */
@@ -1784,7 +1784,7 @@ function frame(dt) {
   themeStep();
   if ((S.set.fullbar !== false) !== FBAR.on) applyFullbar();
   if ((S.set.fl21 !== false && !FL21.url) !== FL21.on) applyFl21();
-  var d = sizeCanvas(cv, HL.pr, HL.xpr), W = d.w, H = HL.y ? hlH(d) : d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused;
+  var d = sizeCanvas(cv, HL.pr, HL.xpr), W = d.w, H = HL.y ? hlH(d) : d.h, dpr = d.dpr, t = T(), N = S.vnotes, fall = S.set.fall, playing = S.demo || !v.paused || (!!WARM && WARM.hit === 1);
   cx.setTransform(dpr, 0, 0, dpr, 0, -HL.y * dpr); cx.clearRect(0, HL.y, W, H - HL.y);
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
@@ -2309,11 +2309,14 @@ function frame(dt) {
 var HERO = { id: '', t0: 0, ok: false };
 function heroOf(id) { try { return localStorage.getItem('kt:hero:' + id) || ''; } catch (e) { return ''; } }
 function heroSnap(G3, keyTop, keyBot, t) {
-  if (HERO.o && (v.paused || S.demo)) heroPack(); if (!G3 || !S.songId || S.demo || v.paused || !ST3.cv || !S.notes) { HERO.t0 = 0; return; }
+  if (HERO.o && (v.paused || S.demo)) heroPack(); if (!G3 || !S.songId || S.demo || !ST3.cv || !S.notes || (WARM && WARM.hit === 1)) { if (S.demo || !S.songId) HERO.t0 = 0; return; }
   if (HERO.id !== S.songId + '|' + THM.key) { HERO.id = S.songId + '|' + THM.key; HERO.t0 = 0; try { HERO.ok = localStorage.getItem('kt:heroT:' + S.songId) === THM.key; } catch (e) { HERO.ok = true; } }
   if (HERO.ok) return;
-  var now = performance.now(); if (!HERO.t0) { HERO.t0 = now; return; }
-  if (now - HERO.t0 < 2500) return;
+  /* 26.12. (Hänger am S24 Ultra, 2,5 s nach dem Abspielen 30 ms): Das Bühnenfoto für die Startkarte entstand mitten im laufenden Stück, das Kopieren der Bühne
+     kostete ein Bild. Jetzt merkt sich die App nur, dass das Stück läuft, und macht das Foto beim nächsten Anhalten (Pause, Warten in der Übung, Zurück).
+     Dann steht das Bild ohnehin, und es zeigt dieselbe Szene. */
+  var now = performance.now(); if (!v.paused) { if (!HERO.t0) HERO.t0 = now; return; }
+  if (!HERO.t0 || now - HERO.t0 < 2500) return;
   var cnt = 0, fall = S.set.fall || 2.2; S.notes.forEach(function (n) { if (n.s > t && n.s < t + fall) cnt++; }); if (cnt < 5) return;
   HERO.ok = true;
   try {
@@ -4188,7 +4191,7 @@ function tickBild(ts) {
     if (GF && (GF.skip || (GF.c60 && ts - (PERF.test.gp.ld || 0) < 13))) { if (GF.skip) perfIv(ts); }   /* Paket B Teil 2: Grafikprobe, leere Seite oder nur jeden zweiten Takt zeichnen */
     else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
     var uh = TOV == null && !S.demo && (!v.paused || UHR.sanft > performance.now()) && !UHR.off && UHR.t != null; if (uh) TOV = UHR.t + S.set.sync / 1000;
-    frame(dt); if (uh) TOV = null; if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
+    frame(dt); if (uh) TOV = null; if (!S.demo && v.paused && WARM.sid !== S.songId) { WARM.sid = S.songId; WARM.sn = 0; } if (!S.demo && v.paused && WARM.sn < 12 && ++WARM.sn === 12) stueckWarm();   /* 26.12.: zwölf Bilder nach dem Öffnen den ersten Anschlag vorwärmen */ if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
 var PAINT_MC = null, PAINT_T = 0;
@@ -7104,6 +7107,22 @@ function refHStart() { if (weichOn()) KTHandWeich.start();   /* das Blatt der Ha
 /* 22.12. (Marvin: „extrem flüssig und smooth“): das erste Öffnen eines Stücks hing kurz, weil Bühne, Grafikprogramme und Handteile erst in diesem Moment entstanden.
    Jetzt in kleinen Schritten vorher auf der Startseite, unsichtbar hinter ihr und nur, wenn gerade niemand tippt. Wer schneller ist als das Vorwärmen, öffnet wie bisher. */
 var WARM = { i: 0, tap: 0, n: 0, on: false };
+/* 26.12. (Hänger kurz nach dem Start, am S24 Ultra gemessen): Beim ersten Anschlag eines Stücks dauerte ein einzelnes Bild 22 bis 26 ms statt rund 6, genau
+   ein Bild fehlte. Ursache: Alles, was erst ein Anschlag braucht (Aufblitzen der Taste, Funken, Ringe, gedrückte Taste samt Leuchten), entstand in diesem Bild
+   zum ersten Mal. Jetzt zeichnet die App dieses Bild einmal vorab, solange das Stück noch steht: gleich nach dem Öffnen und spätestens beim Tipp auf Abspielen.
+   Danach kommt sofort wieder das richtige Bild, zu sehen ist davon nichts. Einmal je Stück, Thema und Effektstufe. */
+function stueckWarm() {
+  try {
+    if (S.demo || !v.paused || !S.set.stage3d || ST3.fail || PERF.test || P.active || !S.vnotes || !S.vnotes.length || stageCovered() || !st3Ready()) return false;
+    var id = S.songId + '|' + THM.key + '|' + ST3.lvl + '|' + (S.set.fxq || 0); if (WARM.st === id) return false; WARM.st = id;
+    var t0 = performance.now(), n1 = S.vnotes[0], vis0 = Object.assign({}, vis), nP = parts.length, fl = flashT.slice(), pT = prevT;
+    try { WARM.hit = 1; prevT = n1.s - 0.02; TOV = n1.s + 0.03; frame(0.016); }
+    finally { WARM.hit = 0; TOV = null; prevT = pT; parts.length = Math.min(parts.length, nP); flashT.length = 0; for (var q = 0; q < fl.length; q++) if (fl[q] !== undefined) flashT[q] = fl[q]; for (var vk in vis) if (!(vk in vis0)) delete vis[vk]; Object.assign(vis, vis0); HL.force = true; }
+    frame(0.001); prevT = pT; dirty();
+    (WARM.sms = WARM.sms || []).push(Math.round(performance.now() - t0));
+    return true;
+  } catch (e) { WARM.hit = 0; TOV = null; return false; }
+}
 ['pointerdown', 'scroll', 'wheel', 'touchmove'].forEach(function (e) { window.addEventListener(e, function () { WARM.tap = performance.now(); }, { passive: true, capture: true }); });
 function warmStep() {
   if (WARM.i > 6 || !S.set.stage3d || ST3.fail || /[?&]warm=0\b/.test(location.search)) return;
