@@ -141,6 +141,9 @@ Zwei Fassungen, beim Bau wählbar (`KT_VARIANTE=A` oder `B`, kein Schalter in de
 | dasselbe: Tempo99, Ruck99 | 0,391 und 0,389, 0,076 und 0,078 | 0,325 und 0,322, 0,063 und 0,059 | 0,318 und 0,313, 0,062 und 0,059 | 0,348 und 0,338, 0,066 und 0,063 |
 | dasselbe: Ruckmax, Treffer | 0,146 und 0,133, 100 % | 0,144 und 0,102, 100 % | 0,144 und 0,102, 100 % | 0,141 und 0,102, 100 % |
 | dasselbe: Öffnen der Hand (99 %) | 0,209, 0,221 | 0,315, 0,315 | 0,319, 0,319 | 0,313, 0,307 (Urteil der Werkbank: SCHLECHTER; der Daumen wandert jetzt zur Hand hin und wieder weg) |
+| Werkbank `--bewegung` Minutenwalzer 0 bis 20 s (kein Wechsel), rechts: Sprünge, Tempo99, Ruckmax | 171, 0,476, 0,264 | 71, 0,362, 0,236 (der offene Spielraum half hier, änderte aber Kamera und Bahn überall) | 171, 0,476, 0,264 (alle Werte wie heute) | 171, 0,476, 0,264 (alle Werte wie heute) |
+| Werkbank `--bewegung` Sprung 0 bis 20 s, links (12 Wechsel): Sprünge, Ruck99, Ruckmax, Öffnen99 | 653, 0,132, 0,215, 0,400 | 526, 0,110, 0,191, 0,474 | wie Vorgänger | wie Vorgänger (Urteil: nichts schlechter) |
+| Werkbank `--bewegung` Für Elise und Rach cis-Moll 0 bis 20 s (kein Wechsel) | | wie heute | wie heute | wie heute (Urteil: nichts schlechter) |
 | kontakt.js, 8 Stücke bis 40 s (3506 Töne): sofort, Anschlag, gehalten, Klang | 97,5, 97,9, 96,0, 83,0 % | 97,6, 98,1, 96,3, 83,5 % | 97,5, 97,9, 96,1, 83,2 % | 97,5, 97,9, 96,1, 83,2 % |
 | kontakt.js: leer, nie, Sprünge, kreuzt | 20,6 %, 2, 4286, 0,01 % | 20,5 %, 2, 4245, 0,00 % | 20,6 %, 2, 4246, 0,01 % | 20,6 %, 2, 4257, 0,01 % |
 | kontakt.js Revolution sofort (kein Wechsel im Stück) | 96,5 % | 95,5 % | 96,5 % | 96,5 % |
