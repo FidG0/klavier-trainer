@@ -10,6 +10,13 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 - Q4 openbooks.library.baylor.edu/pianobasics, „Two-Octave Major Arpeggios“: rechts 1-2-3-5, links Finger 4 oder 3 je nach Abstand der unteren Töne.
 - Q5 tonestro.com, „Piano Posture and Hand Position for Beginners“: runde Hand, Knöchel tragen, Daumen mit der Außenkante, Handgelenk in Linie mit dem Unterarm, Hand und Unterarm versetzen statt Finger strecken.
 - Q6 musescore.com, „Piano hand position guide“: gewölbte Hand, Finger auf den Kuppen, Daumen auf der Seite.
+- Q7 hearandplay.com/main/the-fingering-of-the-melodic-minor-scale/ (gelesen 26.12., Runde 4): melodisch Moll rechts in allen zwölf Tonarten. Cis und Fis: 2 3, dann 1 2 3 4, dann 1, Ende mit 2. As (Gis): 3 4, 1 2 3, 1 2. Es: 3, 1 2 3 4, 1 2. B: 4, 1 2 3, 1 2 3.
+- Q8 chordsandscales.app/scales/c-sharp-melodic-minor/, /scales/f-sharp-melodic-minor/, /scales/g-sharp-minor/ (gelesen 26.12., Runde 4): beide Richtungen getrennt. cis melodisch rechts aufwärts 2 3 1 2 3 4 1 2 (Daumen auf E und His), abwärts 3 2 1 3 2 1 4 3, links aufwärts 3 2 1 4 3 2 1 2. fis melodisch rechts aufwärts 2 3 1 2 3 4 1 2 (Daumen auf A und Eis), links aufwärts 4 3 2 1 3 2 1 2. gis natürlich links 3 2 1 3 2 1 3 2 (Daumen auf H und E).
+- Q9 pianoscales.org/minor.html (gelesen 26.12., Runde 4): natürlich Moll aller zwölf Tonarten. cis rechts 3 4 1 2 3 1 2 3, links 3 2 1 4 3 2 1 3. fis rechts 2 3 1 2 3 1 2 3, links 4 3 2 1 3 2 1 4. gis rechts 3 4 1 2 3 1 2 3, links 3 2 1 3 2 1 4 3.
+- Q10 piano.org/scales/minor/g-sharp/ (gelesen 26.12., Runde 4): gis natürlich links 3 2 1 3 2 1 4 3, zwei Oktaven 3 2 1 3 2 1 4 3 2 1 3 2 1 4 3, rechts 3 4 1 2 3 1 2 3.
+- Q11 vitapiano.com/piano-scales/c-sharp-minor-scale/ und /f-sharp-minor-scale/ (gelesen 26.12., Runde 4): natürlich cis rechts 3 4, 1 2 3, 1 2 3, links 3 2 1, 4 3 2 1, 3. fis rechts 3 4, 1 2 3, 1 2 3, links 4 3 2 1, 3 2 1, 4. Dort wörtlich der Grundsatz: Die Daumen spielen nur die weißen Tasten.
+- Abweichende Angaben, bewusst nicht übernommen (nur der Auszug in der Suche gesehen, die Seiten nicht ganz gelesen): piano.org/scales/minor/melodic/c-sharp/ nennt rechts 3 4 1 2 3 1 2 3 (damit läge der Daumen auf Ais), skoove.com/blog/g-sharp-minor-scale/ greift links 3 2 1 4 3 2 1 (Daumen auf Fis). Beides widerspricht F12 und je zwei anderen Quellen.
+- Keine Prüfungsordnung (ABRSM, RCM) und kein gedrucktes Lehrwerk (Alfred, Hanon, Cooke) in dieser Runde gelesen: die Belege Q7 bis Q11 sind Lehrseiten im Netz. Wer ein Heft zur Hand hat, sollte F5a bis F5c daran gegenlesen.
 - Ohne eigene Quelle aus dieser Runde (Lehrbuchwissen, bitte in Runde 2 belegen): Akkordgriffe der Umkehrungen, stummer Fingerwechsel, Fingerwechsel bei Tonwiederholung, Drehung des Unterarms bei Alberti und Tremolo, tieferes Hineinrücken bei schwarzen Tasten, Arpeggien ab schwarzer Taste.
 
 ## Fingersatz
@@ -20,16 +27,20 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | F3 | Tonarten ab schwarzer Taste: beide Daumen nur auf Weiß, 2 und 3 auf der Zweiergruppe, 2 3 4 auf der Dreiergruppe. B rechts 4(2)123 1234, Es rechts 3 1234 123, As rechts 34 123 1234, Des rechts 23 1234 123, Fis rechts 234 123 1234 1, links 321 4321 (B, Es, As, Des) und 4321 321 (Fis). | Q1 Q2 | A |
 | F4 | Harmonisch Moll ab schwarzer Taste: fis, cis, gis rechts 34 123 123 (oder 23 am Anfang), es rechts 3 1234 123, b rechts 4(2) 123 1234, links fis 4321 321, cis und gis 321 4321, es 21 4321 32, b 21 321 432. | Q3 | A |
 | F5 | Melodisch und natürlich Moll ab weißer Taste: dieselben Finger wie harmonisch. | Q3 | Gegenprobe B |
+| F5a | cis-Moll melodisch rechts: aufwärts 2 3 1 2 3 4 1 2 (Daumen auf E und His), abwärts natürlich 3 2 1 3 2 1 4 3 (Daumen auf A und E). Am obersten Ton wechselt der Finger von 2 auf 3. Links beide Richtungen wie harmonisch. | auf Q7 Q8, ab Q8 Q9 Q11 | B (alle 12 Moll-Tonarten), Gruppe C |
+| F5b | fis-Moll melodisch rechts: aufwärts 2 3 1 2 3 4 1 2 (Daumen auf A und Eis), abwärts natürlich 3 2 1 3 2 1 4 3 (Daumen auf D und A, Q8 lässt abwärts auch E und A zu). Links wie harmonisch 4 3 2 1 3 2 1. | auf Q7 Q8, ab Q9 Q11 | B, Gruppe C |
+| F5c | gis-Moll natürlich links (auch melodisch abwärts): 3 2 1 3 2 1 4 3, Daumen auf H und E wie in H-Dur. Harmonisch und melodisch aufwärts bleibt 3 2 1 4 3 2 1 (Daumen auf H und Fisis = G). | Q9 Q10, Daumen ebenso Q8 | B, Gruppe C |
+| F5d | Übrige Moll-Tonarten ab schwarzer Taste (es, b, gis rechts, cis und fis links): melodisch und natürlich wie harmonisch, der Daumen bleibt dabei auf Weiß. | Q7 Q9 | B, Gruppe C |
 | F6 | Am Ende des Laufs auf der Seite des kleinen Fingers wird nicht mehr untergesetzt, wenn die Finger reichen (C-Dur endet 4 5, F-Dur endet 3 4). Der kleine Finger schließt nicht auf Schwarz ab. | Q2 | A und B |
 | F7 | Chromatisch: Schwarz mit 3, Weiß mit 1, rechts 2 auf F und C, links 2 auf E und H. | Q1 | A |
 | F8 | Arpeggio Grundstellung ab weißer Taste: rechts 123 1235. Links 5421 421, bei Weiß-Schwarz-Weiß (D, A, E, H-Dur) 5321 321. | Q1 Q4 | A |
 | F9 | Arpeggio Umkehrungen: rechts 124 1245, links Sextlage 5421, Quartsextlage 5321. Ab schwarzer Taste liegt der Daumen auf der ersten weißen Taste des Dreiklangs (B-Dur rechts 2 124 124). | Q1, sonst Lehrbuch | B |
 | F10 | Dreiklang als Griff: Grundstellung 1 3 5, links 5 3 1. Sextakkord rechts 1 2 5, links 5 3 1. Quartsext rechts 1 3 5, links 5 2 1. Vierstimmig 1 2 3 5 oder 1 2 4 5, Oktave 1 5. | Lehrbuch | A, lehrbuch.js |
 | F11 | Untersetzen nur nach 2, 3 oder 4, nie nach 5. Übersetzen nur mit 3 oder 4 (2 bei Arpeggien). Höchstens eine Terz, bei Arpeggien eine Quarte. | Q1 Q2 | schule.js Regeln: unterNach5, untersatzZuWeit |
-| F12 | In Läufen kein Daumen auf Schwarz. Im Griff darf er. | Q2 | daumenSchwarzImLauf |
+| F12 | Harte Regel: In Läufen kein Daumen auf Schwarz, solange der Lauf eine weiße Taste hat. Im Griff und im gebrochenen Akkord darf er. Ausnahmen nur mit Quelle (bisher keine). Zweite harte Regel: der 5. Finger nur am ersten oder letzten Ton eines Laufs (und am Wendeton). | Q2 Q11 | schule.js Gruppe C (720 Fälle), an den Stücken daumenSchwarzImLauf und daumenSchwarzNebenWeiss |
 | F13 | Lange Finger kreuzen einander nicht, gebunden nie derselbe Finger auf zwei Tönen nacheinander. | Lehrbuch | langeFingerKreuzen, gleicherFingerLegato |
 | F14 | Bei Sprüngen die Hand versetzen statt strecken. | Q5 | streckenUeberSpanne, weg.js |
-| F15 | Gleiche Figur gleich greifen (Sequenzen). | Lehrbuch | stuecke.js „wechsel“ |
+| F15 | Gleiche Figur gleich greifen (Sequenzen). Seit Runde 4 fest: dieselbe Tonfolge (gleiche Tasten, gleicher Rhythmus, gleiche gehaltene Töne, 5 Anschläge) bekommt überall im Stück denselben Fingersatz, den häufigeren, bei Gleichstand den der Stellen mit Vorlauf. Für Elise beginnt damit 5 4 5 4 5 2 4 3 wie an den späteren Stellen. | Lehrbuch | stuecke.js „wechsel“, „figuren“ und „figurAnders“ |
 | F16 | Fünftonraum 1 2 3 4 5, Alberti 5 1 3 1, Tonwiederholung langsam mit einem Finger. | Lehrbuch | lehrbuch.js |
 
 ## Haltung und Bewegung
@@ -91,7 +102,33 @@ Offen bleibt: Untersetzen und Übersetzen sind weiter nicht sichtbar (0 und 1 vo
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
 Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
 
+### Fingersatz, Runde 4 (26.12.2026, Stand de07cbf gegen Zweig paket/g3)
+Anlass: Der unabhängige Prüfer fand den Daumen auf Ais (cis-Moll melodisch rechts), Dis (fis-Moll melodisch rechts) und Fis (gis-Moll natürlich links). Die alte Gegenprobe B ließ genau diese Tonarten aus.
+| Messung | vorher | nach Teil A (Tonleitern) | Endstand (mit „gleiche Figur“) |
+|---|---|---|---|
+| schule.js A (260 Fälle, 2626 Töne) | 100 % | 100 % | 100 % |
+| schule.js B, jetzt alle 12 Moll-Tonarten melodisch und natürlich (114 Fälle, 2519 Töne) | 98,4 %, 110 Fälle ganz | 100 %, 114 ganz | 100 %, 114 ganz |
+| schule.js C, harte Regel Daumen auf Schwarz (720 Fälle, 9936 Töne) | 30 Töne in 18 Fällen | 0 | 0 |
+| schule.js C, 5. Finger mitten im Lauf | 0 | 0 | 0 |
+| lehrbuch.js (78 Fälle) | 99,8 %, 77 ganz | gleich | gleich |
+| echt.js (34 Fälle) | 97,0 %, 29 ganz | gleich | 97,7 %, 30 ganz (Mondschein rechts jetzt 1 3 5) |
+| stuecke.js weit, doppelt, kreuz, hüpfen | 22, 1, 0, 1 | gleich | gleich |
+| stuecke.js wechsel | 196 | 196 | 136 |
+| stuecke.js wiederholte Figuren, davon verschieden gegriffen | 471, 63 | 471, 63 | 471, 20 |
+| weg.js Mittel (Weg der Hand) | 0,795 | 0,795 | 0,837 (schlechter: Für Elise rechts 1,19 auf 1,27, Bergkönig rechts 0,41 auf 0,65, Jingle links 1,47 auf 1,74, Greensleeves rechts 0,07 auf 0,22) |
+| Stücke: daumenSchwarzImLauf (gebundene Sekundschritte) | 1 | 1 | 0 |
+| Stücke: daumenSchwarzNebenWeiss (auch Terzen) | 8 | 8 | 10 (Kanon links 6 mal im gebrochenen Dreiklang 5 3 1 3, Bergkönig rechts 4 mal in der Terzfolge f cis f, vorher dort 1 mal) |
+| Stücke: streckenUeberSpanne, unterNach5, langeFingerKreuzen | 40, 0, 0 | gleich | gleich |
+| Fingerzahl auf der Note gegen Finger der Hand | 2583 von 2583 | gleich | gleich |
+
+Der Daumen auf Schwarz in echten Stücken ist selten: von 2922 Tönen war es vorher ein Lauf (Menuett rechts, Fis als tiefster Ton einer Wendung) und sieben gebrochene Akkorde oder Terzen. In Tonleitern kam er nur aus den drei Tabellenfehlern.
+Die Regel „gleiche Figur“ ist begrenzt stark (FIGUR5.fest 8 Punkte). Mit 1000 Punkten blieben 13 statt 20 Figuren verschieden, dafür kamen ein weiter Griff und eine Kreuzung langer Finger dazu. Gewählt wurde der Stand ohne diese Verschlechterung.
+Rechenzeit der Planung für die drei längsten Beispielstücke (Container unter Last, die Messung schwankt um das Zwei- bis Dreifache, jeweils schnellster von 15 Läufen vorher und 18 nachher): Troldhaugen 3828 Töne 185 auf 197 ms, Fantaisie 3010 Töne 143 auf 87 ms, Entertainer 2621 Töne 109 auf 114 ms. Der dritte Durchgang ist also in der Streuung nicht zu sehen. Langsamste Läufe: 460 ms vorher, 600 ms nachher. Am Handy nicht gemessen.
+
 ## Was nie immer richtig sein kann
+- Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
+- „Gleiche Figur gleich gegriffen“ gilt nicht ausnahmslos: 20 von 471 wiederholten Figuren bleiben verschieden, weil derselbe Fingersatz an einer der Stellen einen schlechteren Griff erzwänge. Welcher Fingersatz „der bessere“ ist, entscheidet die Mehrheit der Stellen, kein Lehrer.
+- Für Elise endet die Anfangsfigur in der App auf 2 (A), üblich ist 1. Die App nimmt 2, weil gleich danach das tiefe C mit dem Daumen kommt.
 - Fingersatz in Stücken ist zum Teil Geschmack. Für denselben Lauf stehen in guten Ausgaben verschiedene Finger (B-Dur rechts beginnt mit 2 oder 4, Arpeggio in der Quartsextlage 1 2 4 oder 1 2 3). schule.js lässt solche Paare zu.
 - Kleine und große Hände greifen anders. Die App rechnet mit einer mittleren Erwachsenenhand, ein Kind setzt früher um und lässt Oktaven aus.
 - Ein Lauf, der mitten in der Tonleiter beginnt, bekommt hier den Fingersatz der Tonart. Ein Lehrer beginnt je nach Zusammenhang auch einfach mit dem Daumen.

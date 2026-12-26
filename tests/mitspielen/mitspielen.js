@@ -7,6 +7,7 @@
 //   daneben alles einen Halbton zu hoch, daneben2 zwei (nur auf Wunsch: daraus darf die App kein verstimmtes Klavier lernen), pause hält 0,12 s nach jedem fünften Griff für eine Sekunde an
 //   daneben12 und danebentief (nur auf Wunsch, 26.12.): alles eine Oktave zu hoch oder zu tief, zum Auszählen, in welcher Richtung die Hör-KI Oktaven verwechselt
 //   spaet (nur auf Wunsch, 26.12.): jeder Griff kommt 140 bis 240 ms zu spät, wie bei jemandem, der hinterherhinkt. Schützt Regeln, die nach der Zeit entscheiden: diese Griffe müssen weiter zählen
+//   frueh (nur auf Wunsch, 26.12.): jeder Griff kommt 130 bis 220 ms zu früh, wie bei jemandem, der vorauseilt. Maßstab für die Vorgriff-Regel: richtiges Spiel darf mit Regel nie schlechter gewertet werden als ohne (KT_O='{"vorgriff":0}')
 //   Davor möglich: KT_HOER=0 ohne Hör-KI, KT_KLAVIER=<Ordner> anderes Klavier (Dateien <Taste>_<Stärke>.f32, Mono, 48 kHz), KT_CENT=-50 verstimmt, KT_SR=44100 andere Abtastrate
 //   Immer auch an einem Klavier messen, von dem die Hör-KI nichts gelernt hat (Upright Piano KW, siehe LIZENZ-HoerKI.txt), sonst sind die Zahlen geschönt
 //   E-Piano-Klang zum Gegenprüfen: python3 tests/mitspielen/epiano_bank.py <ordner> 9001, dann KT_KLAVIER=<ordner>. KT_O='{"vorgriff":0}' rechnet ohne die Vorgriff-Regel vom 26.12. (in der App ?vorgriff=0)
@@ -30,7 +31,7 @@ function kind(ids) {
     const HALT = modus === 'pause' ? ev.filter((e, i) => i % 5 === 4).map((e) => e.t / TEMPO + 0.12) : [], uhr = (t) => t / TEMPO + HALT.filter((h) => h < t / TEMPO).length;
     const dauer = uhr(ev[ev.length - 1].t + 2), out = new Float32Array(dauer * SR | 0);
     ev.forEach((e, i) => {
-      e.off = modus === 'mensch' ? (rnd() - 0.5) * 0.12 : modus === 'spaet' ? 0.14 + 0.1 * rnd() : 0; e.weg = !['genau', 'mensch', 'pause', 'spaet'].includes(modus) && (/^daneben/.test(modus) || i > 0 && rnd() < 0.2) && (modus !== 'akkord' || e.ps.length > 1);
+      e.off = modus === 'mensch' ? (rnd() - 0.5) * 0.12 : modus === 'spaet' ? 0.14 + 0.1 * rnd() : modus === 'frueh' ? -(0.13 + 0.09 * rnd()) : 0; e.weg = !['genau', 'mensch', 'pause', 'spaet', 'frueh'].includes(modus) && (/^daneben/.test(modus) || i > 0 && rnd() < 0.2) && (modus !== 'akkord' || e.ps.length > 1);
       const dp = e.weg && STATT[modus] ? (/^daneben/.test(modus) || rnd() < 0.5 ? 1 : -1) * STATT[modus] : 0, ohne = e.weg && modus === 'akkord' ? e.ps[rnd() * e.ps.length | 0] : -1;
       if (e.weg && modus === 'klopfen') klopf(out, uhr(e.t));
       if (!e.weg || dp || ohne > 0) e.ns.filter((n) => n[2] !== ohne).forEach((n) => ton(out, n[2] + dp, uhr(e.t) + e.off, uhr(e.t) + (n[1] - e.t) / TEMPO + e.off, 0.35 + 0.3 * rnd()));

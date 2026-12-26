@@ -2789,6 +2789,8 @@ function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über d
 var SCHULE = { an: true, k: 40, min: 7, minA: 5, gap: 0.75,
   dur: ['1231234 1432132', '2312341 3214321', '1231234 1432132', '3123412 3214321', '1231234 1432132', '1234123 1432132', '2341231 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 3214321', '1231234 1321432'],
   moll: ['1231234 1432132', '3412312 3214321', '1231234 1432132', '3123412 2143213', '1231234 1432132', '1234123 1432132', '3412312 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 2132143', '1231234 1321432'],
+  /* 26.12. Runde 4 (Fund des Prüfers): melodisch aufwärts (erhöhte 6. Stufe) greift rechts ab Cis und Fis anders als harmonisch, natürlich (tiefe 7. Stufe) links ab Gis, sonst läge der Daumen auf Ais, Dis oder Fis. Quellen: tests/fingersatz/REGELN.md F5a bis F5c */
+  mel: { 1: '2312341 3214321', 6: '2312341 4321321' }, nat: { 8: '3412312 3213214' },
   dS: [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6], mS: [0, -1, 1, 2, -1, 3, -1, 4, 5, 5, 6, 6] };
 function f24Leiter(p, r, side) {   /* p: Töne eines Laufs in eine Richtung r. Rückgabe: Finger je Ton oder null */
   var m = p.length, k, t, F = [], chrom = true, best = null;
@@ -2799,15 +2801,19 @@ function f24Leiter(p, r, side) {   /* p: Töne eines Laufs in eine Richtung r. R
   }
   if (m < SCHULE.min) return null;
   for (t = 0; t < 12; t++) for (var mo = 0; mo < 2; mo++) {
-    var G = mo ? SCHULE.mS : SCHULE.dS, ok = true, lt = false, dg = [];
-    for (k = 0; k < m && ok; k++) { var o = ((p[k] - t) % 12 + 12) % 12, g = G[o]; if (g < 0 || (k && ((g - dg[k - 1]) * r + 7) % 7 !== 1)) ok = false; dg.push(g); if (mo && o === 11) lt = true; }
+    var G = mo ? SCHULE.mS : SCHULE.dS, ok = true, lt = false, h6 = false, t7 = false, dg = [];
+    for (k = 0; k < m && ok; k++) { var o = ((p[k] - t) % 12 + 12) % 12, g = G[o]; if (g < 0 || (k && ((g - dg[k - 1]) * r + 7) % 7 !== 1)) ok = false; dg.push(g); if (mo && o === 11) lt = true; if (mo && o === 9) h6 = true; if (mo && o === 10) t7 = true; }
     if (!ok) continue;
     var ext = (p[0] - t) % 12 === 0 || (p[m - 1] - t) % 12 === 0, w = mo ? (lt ? 4 : ext ? 2 : 0) : ext ? 3 : 1;   /* Moll mit Leitton, sonst die Tonart, deren Grundton am Rand des Laufs liegt */
-    if (!best || w > best.w) best = { w: w, t: t, mo: mo, dg: dg };
+    if (!best || w > best.w) best = { w: w, t: t, mo: mo, dg: dg, h6: h6, t7: t7 };
   }
   if (!best) return null;
-  var tab = (best.mo ? SCHULE.moll : SCHULE.dur)[best.t].split(' ')[side > 0 ? 0 : 1];
-  for (k = 0; k < m; k++) F.push(+tab[best.dg[k]]);
+  /* harte Regel: im Lauf nie der Daumen auf Schwarz, solange der Lauf eine weiße Taste hat. Erst die Tabelle der gespielten Moll-Form, dann die anderen. Passt keine, rechnet die Wertesuche */
+  var T = best.mo ? [best.t7 && SCHULE.nat[best.t], best.h6 && SCHULE.mel[best.t], SCHULE.moll[best.t], SCHULE.mel[best.t], SCHULE.nat[best.t]] : [SCHULE.dur[best.t]], ws = false, c, tab; F = null;
+  for (k = 0; k < m; k++) if (!isBlack[p[k]]) ws = true;
+  for (c = 0; c < T.length && !F; c++) { if (!T[c]) continue; tab = T[c].split(' ')[side > 0 ? 0 : 1]; F = [];
+    for (k = 0; k < m; k++) { F.push(+tab[best.dg[k]]); if (ws && F[k] === 1 && isBlack[p[k]]) { F = null; break; } } }
+  if (!F) return null;
   var e = r * side > 0 ? m - 1 : 0, s = e ? -1 : 1, t = e;   /* Ende auf der Seite des kleinen Fingers: reichen die Finger bis zum letzten Ton, wird nicht mehr untergesetzt (C-Dur endet 1 2 3 4 5) */
   while (F[t] !== 1 && t !== (e ? 0 : m - 1)) t += s;
   var L = Math.abs(e - t) + 1, f = F[t + s]; if (F[t] === 1 && f >= 3 && f + L <= 5 && !(f + L === 5 && isBlack[p[e]])) for (k = 0; k < L; k++) F[t - s * k] = f + 1 + k;
@@ -2840,9 +2846,37 @@ function f24Schule(st, side) {
   }
   st.forEach(function (s) { if (s.sf) s.K.forEach(function (g) { if (g.f[0] !== s.sf) g.c += SCHULE.k; }); });
 }
+/* ---- 26.12. Runde 4 (Fund K7, Für Elise begann 3 2 3 2 3 1 und kam später als 5 4 5 4 5 2): Dieselbe Tonfolge (gleiche Tasten, gleicher Rhythmus, gleiche gehaltene Töne, mindestens 5 Anschläge)
+   bekommt überall im Stück denselben Fingersatz. Gleiche Stellen werden zu Gruppen verbunden, jede Stelle stimmt mit ihrem Fingersatz aus dem zweiten Durchgang ab.
+   Der bessere gewinnt: der, den die Wertesuche öfter wählt, und bei Gleichstand der von Stellen mit Vorlauf (dem Stückanfang und dem Einsatz nach einer Pause fehlt der Blick zurück).
+   Abweichen kostet danach fest Punkte (FIGUR5.fest), ein dritter Durchgang rechnet neu. Die Strafe ist mit Absicht begrenzt: Wo derselbe Fingersatz an einer Stelle einen weiten Griff,
+   einen doppelten Finger oder eine Kreuzung erzwänge, bleibt die Stelle anders (gemessen: bei 1000 Punkten 13 statt 20 Abweichungen, aber ein weiter Griff und eine Kreuzung mehr).
+   Versucht und verworfen: den Gewinner nach den Kosten über alle Stellen wählen (33 statt 20 Abweichungen, Gegenprobe echt.js 97,0 auf 96,3 %).
+   Preis: die Hand wandert etwas mehr (weg.js 0,795 auf 0,837). Prüfung: tests/fingersatz/stuecke.js figurAnders. Im Test schaltet FIGUR5=0 ab, in der App FIGUR5.an = false. ---- */
+var FIGUR5 = { an: true, vor: 0.5, fest: 8 };
+function f24Gleich(st) {
+  var n = st.length, U = [], T = [], I = [], B = {}, k, d, any = false;
+  if (n < 10) return false;
+  function find(x) { while (U[x] !== x) x = U[x] = U[U[x]]; return x; }
+  /* zur Stelle gehört auch, was die Hand dabei noch hält (Melodieton über einer Begleitfigur): sonst bekäme die Figur mit und ohne gehaltenen Ton denselben Finger */
+  function liegt(k) { var a = [], i, t = st[k].s + 0.05; for (i = Math.max(0, k - 8); i < k; i++) st[i].ps.forEach(function (q) { if (q.e > t) a.push(q.p); }); return a.length ? '_' + a.sort().join('_') : ''; }
+  for (k = 0; k < n; k++) { U.push(k); T.push(st[k].ps.map(function (q) { return q.p; }).join('+') + liegt(k)); if (k) I.push(Math.round(Math.log(Math.max(st[k].s - st[k - 1].s, 0.02)) * 5)); }
+  for (k = 0; k + 4 < n; k++) {
+    var key = '', ok = true; for (d = 0; d < 5; d++) { if (st[k + d].gl || (d && T[k + d] === T[k + d - 1])) ok = false; key += T[k + d] + (d < 4 ? '~' + I[k + d] + '~' : ''); }   /* reine Tonwiederholung bleibt frei: dort wechselt der Finger mit Absicht */
+    if (!ok) continue; if (B[key] == null) B[key] = k; else if (k - B[key] >= 5) { for (d = 0; d < 5; d++) U[find(k + d)] = find(B[key] + d); any = true; }
+  }
+  if (!any) return false;
+  var C = {}, r, f, w, q, ch = false;
+  for (k = 0; k < n; k++) { r = find(k); q = C[r] || (C[r] = { m: 0, v: {} }); f = st[k].ps.map(function (x) { return x.hf; }).join('');
+    w = 1 + (k && st[k].s - st[k - 1].s < 0.6 ? FIGUR5.vor : 0); q.m++; q.v[f] = (q.v[f] || 0) + w; q.l = f; }
+  for (k = 0; k < n; k++) { q = C[find(k)]; if (q.m < 2 || Object.keys(q.v).length < 2) continue; ch = true;
+    var b = q.l, x; for (x in q.v) if (q.v[x] > q.v[b]) b = x; st[k].K.forEach(function (g) { if (g.f.join('') !== b) g.c += FIGUR5.fest; }); }
+  return ch;
+}
 function finger24(ev, side) {
   /* zwei Durchgänge: der zweite kennt die Figuren des Stücks und greift dieselbe Figur (auch eine Oktave höher) immer gleich, wie es ein Mensch übt */
   var G = {}, M = f24Weg(ev, side, null, G); if (M && F24.figur) f24Weg(ev, side, M, G);   /* G: Griffe und Übergänge des ersten Durchgangs, der zweite rechnet sie nicht noch einmal */
+  if (M && FIGUR5.an && f24Gleich(G.st)) f24Weg(ev, side, {}, G);   /* dritter Durchgang nur, wenn gleiche Stellen verschieden gegriffen sind */
 }
 function f24Weg(ev, side, FM, G) {
   var W = F24, KB = {}, st = G.st || [], k, i, j;
@@ -5477,7 +5511,16 @@ function followNeu(tm) {
     var lo = e.t - 0.24 * sp, hi = e.t + 0.42 * sp, i;
     for (i = j - 1; i >= 0 && E[i].t > lo - 0.5; i--) if (same(e, E[i])) { lo = Math.max(lo, (e.t + E[i].t) / 2); break; }
     for (i = j + 1; i < E.length && E[i].t < hi + 0.5; i++) if (same(e, E[i])) { hi = Math.min(hi, Math.max(e.t + 0.06 * sp, (e.t + E[i].t) / 2)); break; }
-    e.w0 = lo; e.w1 = hi; e.got = {}; return e;
+    e.w0 = lo; e.w1 = hi; e.got = {}; e.vor = null; return e;
+  }
+  /* 26.12.2026 (Runde 4, Fund M1): Wer vorauseilt, darf durch die Vorgriff-Regel nichts verlieren. Kamen von den letzten drei gewerteten Griffen vor Griff k (nicht älter als 4 s)
+     mindestens zwei über 0,1 s zu früh, spielt hier jemand das Richtige zu früh und nicht den falschen Ton. Gemessen mit tests/mitspielen/mitspielen.js --modi frueh */
+  function eilt(k) {
+    for (var n = 0, f = 0, i = k - 1; i >= 0 && n < 3 && E[k].t - E[i].t < 4 * sp; i--) {
+      var g = E[i].got, q = E[i].ps; if (!g || !q.every(function (p) { return g[p] != null; })) continue;
+      n++; if (Math.min.apply(null, q.map(function (p) { return g[p]; })) - E[i].t < -0.1 * sp) f++;
+    }
+    return f >= 2;
   }
   while (fo && (on = fo.next(tm)) != null) {
     /* Einzählen, Pause, Mikro fährt hoch, oder das Handy hing so lange, dass der Ton davor nicht mehr im Puffer liegt */
@@ -5495,9 +5538,16 @@ function followNeu(tm) {
     /* 26.12.2026 (Erkennung Runde 2, Vorgriff): Der Anschlag sitzt auf einem anderen Griff, der noch offen ist und von dem nichts zu hören war, und käme für einen späteren Griff über 0,12 s zu früh.
        Dann war es ein falscher Ton für den Griff, der gerade dran ist. Wer alles einen Halbton daneben spielt, traf sonst in jeder Tonleiter den Nachbarton, der gleich danach dran ist
        (gemessen: 122 von 146 falsch gezählten Stellen). Gilt nur nach vorn: wer hinterherhinkt, sieht weiter „zu spät“. Rückfall: KTFollow-Wert vorgriff 0.
-       Das E-Piano per Kabel (KTMidi.Follow) hat keine solchen Werte und bleibt bei der alten Regel, dort ist sie nicht gemessen. */
-    var vg = fo.o && fo.o.vorgriff && c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; });
-    c.forEach(function (e) { e.ps.forEach(function (p) { if (neu[ps.indexOf(p)] && !(vg && e !== nah && e.t - vt > 0.12 * sp && nah.ps.indexOf(p) < 0) && (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t))) e.got[p] = vt; }); });
+       Das E-Piano per Kabel (KTMidi.Follow) hat keine solchen Werte und bleibt bei der alten Regel, dort ist sie nicht gemessen.
+       Runde 4: nicht, wenn der Spieler nachweislich vorauseilt (eilt), sonst riss ein einziger überhörter Ton die ganze folgende Tonleiter mit. */
+    var vg = fo.o && fo.o.vorgriff && c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; }) && !eilt(E.indexOf(nah));
+    var vor = function (e, p) { return e !== nah && e.t - vt > 0.12 * sp && nah.ps.indexOf(p) < 0; };
+    /* Runde 4: Zurückgestellte Töne werden gemerkt (e.vor). Sitzt der nächste Anschlag wieder einen Griff zu früh und war der Griff, auf dem er sitzt, selbst schon zurückgestellt,
+       dann eilt der Spieler voraus: der zurückgestellte Griff zählt doch noch, und ab hier wird nichts mehr zurückgestellt */
+    if (vg && nah.vor && c.some(function (e) { return e.ps.some(function (p) { return neu[ps.indexOf(p)] && vor(e, p); }); })) {
+      nah.ps.forEach(function (p) { if (nah.got[p] == null && nah.vor[p] != null) nah.got[p] = nah.vor[p]; }); vg = false;
+    }
+    c.forEach(function (e) { e.ps.forEach(function (p) { if (!neu[ps.indexOf(p)]) return; if (vg && vor(e, p)) { (e.vor = e.vor || {})[p] = vt; return; } if (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t)) e.got[p] = vt; }); });
   }
   if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
   for (j = 0; j < E.length && win(j).w0 <= tv; j++) {
