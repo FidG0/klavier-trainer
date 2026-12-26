@@ -942,6 +942,10 @@ body:not(.home-on) #bnav{display:none}
 .stuef summary::after{content:'';position:absolute;right:18px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid var(--tx2);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
 .stuef[open] summary::after{transform:translateY(5px) rotate(225deg)}
 .stuef[open] summary{margin-bottom:10px}
+.ueb{margin-top:12px}.ueb p{margin:0 4px 12px;font:400 14px/1.5 var(--ui);color:var(--tx2)}.ueb p b{display:block;font-weight:600;color:var(--tx)}.ueb a{color:var(--pril);display:inline-block;padding:4px 0}
+.uebl{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.uebl button{min-height:44px;padding:0 12px;border:1px solid var(--stroke2);border-radius:12px;background:none;color:var(--tx2);font:600 13px var(--ui)}.uebl button.on{color:#fff;border-color:var(--pril)}
+#uebtxt{margin:0 0 12px;padding:12px;max-height:46vh;overflow:auto;border-radius:14px;background:rgba(8,7,14,.5);color:var(--tx2);font:400 12px/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#midigo,#midigo2,#rowsich .mini{min-height:44px}#sheet #midigo.ja,#psheet #midigo2.ja{color:#8FE3B8!important;border-color:rgba(97,211,154,.5)!important}
 .set:has(>.sw){cursor:pointer}
 .thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 12px;border:1px solid rgba(255,255,255,.16)}   /* Runde 7 (Prüfer r11): Abstand zur Trennlinie, dunkles Feld sichtbar */
 .thprev:empty{display:none}
@@ -2466,7 +2470,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 .stf-p{display:inline-flex;align-items:flex-end;gap:2.5px;height:12px;flex:none}.stf-p i{width:4px;border-radius:2px;background:rgba(255,255,255,.24)}.stf-p i:nth-child(1){height:5px}.stf-p i:nth-child(2){height:8.500px}.stf-p i:nth-child(3){height:12px}
 .stf-p.p1 i:nth-child(1){background:#7FE3B0}.stf-p.p2 i:nth-child(-n+2){background:#FFC25A}.stf-p.p3 i{background:#FF7F9E}
 .fzeile{display:flex;align-items:center;gap:5px;min-width:0}.ttl .fzeile #fsub{flex:1 1 auto;min-width:0;overflow:hidden!important;text-overflow:ellipsis!important}
-#stufebtn{display:inline-flex;flex:none;align-items:center;gap:4px;height:22px;padding:0 7px 0 5px;border:0;border-radius:8px;color:#F2EEF6;font:600 12px/1 var(--ui);background:rgba(167,139,250,.2);box-shadow:inset 0 0 0 1px rgba(190,165,255,.42);position:relative;white-space:nowrap}#stufebtn b{font:inherit;margin:0;overflow:visible}#stufebtn .stf-p{display:inline-flex!important;overflow:visible!important;transform:scale(.82);transform-origin:50% 60%}#stufebtn::after{content:"";position:absolute;inset:-8px -8px -12px}
+#stufebtn{display:inline-flex;flex:none;align-items:center;gap:4px;height:22px;padding:0 7px 0 5px;border:0;border-radius:8px;color:#F2EEF6;font:600 12px/1 var(--ui);background:rgba(167,139,250,.2);box-shadow:inset 0 0 0 1px rgba(190,165,255,.42);position:relative;white-space:nowrap}#stufebtn b{font:inherit;margin:0;overflow:visible}#stufebtn .stf-p{display:inline-flex!important;overflow:visible!important;transform:scale(.82);transform-origin:50% 60%}#stufebtn::after{content:"";position:absolute;inset:-16px -8px -12px}
 .stfblatt{z-index:60!important}.stfblatt .p{animation:stfauf .26s cubic-bezier(.2,.9,.3,1)}@keyframes stfauf{from{transform:translateY(60px);opacity:0}}.rm .stfblatt .p{animation:none}
 .stfblatt .smhead{display:flex;align-items:center;gap:14px;margin:4px 0 8px}.stfblatt .smhead .sth{flex:none;width:92px;height:69px;border-radius:14px;background:#0d0b1d center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.45)}.stfblatt .smhead h3{font:600 20px/1.2 var(--ui)!important;color:#F6F2FA}.stfblatt .smhead small{display:block;margin-top:4px;font-size:14px;color:#ABA4C2}
 .stf-l{display:flex;flex-direction:column;gap:10px}.stf-k{display:flex;align-items:center;gap:16px;width:100%;padding:14px 16px;border:0;border-radius:18px;text-align:left;color:#F2EEF6;font-family:var(--ui);background:linear-gradient(180deg,#221A3C,#1A1430);box-shadow:inset 0 0 0 1px rgba(167,139,250,.24),inset 0 1px 0 rgba(255,255,255,.06);transition:transform .14s}.stf-k:active{transform:scale(.98)}
@@ -2830,7 +2834,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set"><label>Fingerzahlen statt Notennamen<small>1 ist der Daumen, 5 der kleine Finger. Zeigt, womit du jeden Ton spielst</small></label><button class="sw" id="tFzahl" aria-label="Fingerzahlen statt Notennamen"></button></div>
     <div class="set"><label>Volle Bedienleiste<small>Tempo, Schleife, Beenden und Beschriftungen immer sichtbar wie auf den Vorbildern. Die Bühne wird etwas kürzer</small></label><button class="sw" id="tFullbar" aria-label="Volle Bedienleiste"></button></div>
   </div>
-  <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>Metronom, Einzählen</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Updates</small></span><span class="sc" aria-hidden="true">›</span></button></div>
+  <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>Metronom, Einzählen</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Sichern, Lizenzen</small></span><span class="sc" aria-hidden="true">›</span></button></div>
   <h4><span data-i="sparkle"></span>Bedienungshilfen</h4>
   <div class="sgrp">
     <div class="set"><label>Farbschwach-Modus<small>Linke Hand mit Streifen, rechte mit Punkten</small></label><button class="sw" id="tcb" aria-label="Farbschwach-Modus"></button></div>
@@ -2853,6 +2857,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <p class="snote">Tempo und Wiederholung (A und B) stellst du direkt unten in der Spielleiste ein.</p>
   <div class="sgrp">
     <div class="set col"><label for="sMode">Übungsart<small>Wie der Lernweg startet</small></label><select id="sMode"><option value="wait">Warten: wartet auf deinen Ton</option><option value="play">Mitspielen: im Takt mit Rückmeldung</option><option value="watch">Ansehen: ohne Mikrofon</option></select></div>
+    <div class="set" id="rowmidi"><label>E-Piano per Kabel<small id="midiinfo" aria-live="polite"></small></label><button class="mini" id="midigo">Verbinden</button></div>
     <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="tMetro2" aria-label="Metronom"></button></div>
     <div class="set"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="tCount2" aria-label="Einzählen"></button></div>
     <div class="set"><label>Rückmeldung beim Spielen<small>Kurze Hinweise und Vibration bei Treffern</small></label><button class="sw on" id="tMicFb" aria-label="Rückmeldung beim Spielen"></button></div>
@@ -2923,6 +2928,21 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
     <div class="set" id="rowabo" style="display:none"><label>Abo<small id="abost">Gratis: 2 eigene Videos</small></label><button class="mini" id="abobtn">Verwalten</button></div>
   </div>
+  <!-- 26.12. (Prüfung): Nennungen standen nur unten in der Sammlung, zu den Daten gab es nichts. Die Datenschutzerklärung mit Anschrift kommt erst mit dem Verkauf -->
+  <details class="stuef ueb"><summary>Deine Daten<small>Was auf dem Gerät bleibt</small></summary>
+    <p>Videos, Töne und Mikrofon wertet die App nur auf deinem Gerät aus. Nichts davon wird verschickt, es gibt keine Werbung und keine Auswertung deines Verhaltens.</p>
+    <p>Gespeichert werden deine Stücke mit Noten, Sterne, Übungszeit und Einstellungen, alles auf diesem Gerät. Löschst du ein Stück oder die Daten der App, sind sie weg. Mit „Lieder sichern“ nimmst du sie mit.</p>
+    <p>Die App selbst wird von GitHub geladen. Dabei sieht GitHub wie jede Webseite deine Internetadresse.</p>
+  </details>
+  <details class="stuef ueb" id="uebliz"><summary>Nennungen und Lizenzen<small>Wer mitgeholfen hat</small></summary>
+    <p><b>Klavierklang</b>Salamander Grand Piano von Alexander Holm, gekürzt und bearbeitet, <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a></p>
+    <div id="ueblnoten"></div>
+    <p><b>Tonerkennung beim Import</b>Onsets and Frames von Google Magenta und Basic Pitch von Spotify, gerechnet mit TensorFlow.js, alle Apache 2.0, für die App bearbeitet</p>
+    <p><b>Mithören</b>eigene Hör-KI, gelernt mit Tönen von Salamander, der University of Iowa und Splendid Grand Piano</p>
+    <p><b>Bühne</b>three.js und Handmodell aus den WebXR Input Profiles, beide MIT</p>
+    <p><b>Schriften</b>Outfit, Cormorant, Playfair Display, Bodoni Moda und Schibsted Grotesk, alle SIL Open Font License 1.1</p>
+    <div class="uebl" id="uebl" role="group" aria-label="Lizenztexte im Wortlaut"></div><pre id="uebtxt" hidden></pre>
+  </details>
   </div>
 </div></div>
 <div id="psheet"><div class="p">
@@ -2937,6 +2957,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <button data-m="play" role="radio"><span data-i="mic"></span><b>Mitspielen</b><small>Im Takt, jeder Ton bewertet</small><em class="mtag mic">mit Mikrofon</em></button>
   </div>
   <p class="pmhelp" id="pmhelp" aria-live="polite"></p>
+  <div class="set" id="rowmidi2" style="display:none"><label>E-Piano per Kabel<small id="midiinfo2" aria-live="polite"></small></label><button class="mini" id="midigo2">Verbinden</button></div>
   <div class="set" id="rowflow"><label>Musik zwischen den Tönen<small>Wenn du länger überlegst. Spielst du flüssig, hörst du nur dein Klavier</small></label><button class="sw" id="pflow" aria-label="Musik zwischen den Tönen"></button></div>
   <div class="set" id="rowauto"><label>Tempo anpassen<small>Schneller, wenn es klappt, langsamer, wenn nicht</small></label><button class="sw" id="pauto" aria-label="Tempo anpassen"></button></div>
   <div class="set" id="rowmusic"><label>Musik mitspielen<small>Nur mit Kopfhörern, sonst hört das Mikrofon die Musik mit</small></label><button class="sw" id="pmusic" aria-label="Musik mitspielen"></button></div>
@@ -2973,6 +2994,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <div id="perfhud"></div><div id="perfres"><pre id="perftxt"></pre><button class="mini" id="perfcopy">Kopieren</button><button class="mini" id="perfclose">Schließen</button></div>
 <script src="kthoer.js"></script>
 <script src="ktlisten.js"></script>
+<script src="ktmidi.js"></script>
 <script src="ktvideo.js"></script>
 <script src="ktthemes.js"></script>
 <script src="kthand.js"></script>
@@ -2988,6 +3010,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktstufen.js"></script>
 <script src="ktklang.js"></script>
 <script src="ktsammlung.js"></script>
+<script src="ktlektion.js"></script>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>

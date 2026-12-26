@@ -41,6 +41,8 @@ var L = [
   ['moment-musical', 'Moment musical f-Moll', 'Schubert', 3, 121, 'glut', 'k'], ['prelude-c', 'Prélude c-Moll', 'Chopin', 3, 78, 'mondnacht', 'k'],
   ['solace', 'Solace', 'Joplin', 3, 311, 'teich', 'k'], ['brindisi', 'Trinklied aus La Traviata', 'Verdi', 3, 292, 'klassik', 'k']
 ].forEach(function (r) { L.push({ id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6], basis: 3, noten: true }); });
+/* 26.12.: die fünf Lektionen für Anfänger (ktlektion.js), ohne Gruppe, stehen also nicht zwischen den Stücken */
+['Dein erster Ton', 'Finde jedes C', 'Fünf Finger', 'Dein erstes Lied', 'Beide Hände'].forEach(function (t, i) { L.push({ id: 'lektion-' + (i + 1), t: t, von: 'Lektion ' + (i + 1), st: 1, s: 20, th: 'klassik', g: '', basis: 3, noten: true, lekt: true }); });
 /* was zu sehen ist (ohne die ersetzten Ausschnitte) */
 var Z = L.filter(function (x) { return x.g; });
 /* Notensätze mit Namensnennung (Lizenztext verlangt Urheber, Lizenz und den Hinweis auf die Bearbeitung) */
@@ -48,7 +50,9 @@ var SATZ = [['gnossienne-1', 'Knute Snortum', 'by-sa/4.0', 2035], ['nocturne-9-2
 var STUFE = ['', 'Leicht', 'Mittel', 'Schwer'];
 var GRP = { w: ['Weihnachten', 'Für die nächsten Tage'], t: ['Gerade beliebt', 'Klassik, die man aus Videos kennt'], a: ['Zum Anfangen', 'Melodien, die du schon kennst'], r: ['Ruhig und verträumt', 'Zum Runterkommen'], v: ['Zum Angeben', 'Schnell und groß'], e: ['Kurz und machbar', 'Geschrieben für Lernende'], k: ['Klassiker', 'Mehr zum Entdecken'] };
 function hol(id) { return L.filter(function (x) { return x.id === id; })[0]; }
-function bild(x) { return 'beispiel/s-' + x.id + '.webp'; }
+/* Namensnennung der fünf Notensätze unter CC, steht in der Sammlung und unter Einstellungen, Über die App */
+function nennung() { return SATZ.map(function (z) { var y = hol(z[0]); return y.von + ', ' + y.t + ': Satz ' + z[1] + ', <a href="https://creativecommons.org/licenses/' + z[2] + '/deed.de" target="_blank" rel="noopener">CC ' + z[2].toUpperCase().replace('/', ' ') + '</a>'; }).join('; '); }
+function bild(x) { return 'beispiel/s-' + (x.lekt ? 'lektion' : x.id) + '.webp'; }
 function datei(x) { return x.id === 'fuer-elise' ? A.bsp : VOR + x.id + (x.noten ? '.wav' : '.m4a'); }
 /* aus einem Lied-Schlüssel der Bibliothek (Dateiname:Größe) das Stück der Sammlung */
 function ausId(sid) { var m = /^Sammlung - ([a-z0-9-]+)\.(?:m4a|wav)/.exec(sid || ''); return m ? hol(m[1]) : null; }
@@ -133,10 +137,10 @@ function lieder() {
   } else {
     var x = tagesstueck(), g = advent() ? ['w', 't', 'a', 'r', 'v', 'e', 'k'] : ['t', 'a', 'r', 'v', 'e', 'k', 'w'];
     h = '<button class="sm-h" type="button" data-s="' + x.id + '" style="background-image:url(' + bild(x) + ')" aria-label="' + x.t + ' spielen"><span class="sm-hp">' + (advent() ? 'Zum Fest' : 'Stück des Tages') + '</span><span class="sm-ht"><b>' + x.t + '</b><small>' + x.von + ' · ' + min(x.s) + ' · in drei Stufen</small></span><i class="sm-pl">' + A.ico.play + '</i></button>' +
-      g.map(function (k) { return '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-r">' + Z.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
-      '<p class="sm-fuss">Alle Stücke sind frei von Rechten, die Komponisten sind über 70 Jahre tot. Air und das Trinklied sind Fassungen für Klavier. Die langen Stücke stammen aus freien Notensätzen des <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia-Projekts</a>, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: ' + SATZ.map(function (z) { var y = hol(z[0]); return y.von + ', ' + y.t + ': Satz ' + z[1] + ', <a href="https://creativecommons.org/licenses/' + z[2] + '/deed.de" target="_blank" rel="noopener">CC ' + z[2].toUpperCase().replace('/', ' ') + '</a>'; }).join('; ') + '. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
+      g.map(function (k) { return (k === 'a' && window.KTLektion && KTLektion.an() ? '<div class="lk-samml">' + KTLektion.karte() + '</div>' : '') + '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-r">' + Z.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
+      '<p class="sm-fuss">Alle Stücke sind frei von Rechten, die Komponisten sind über 70 Jahre tot. Air und das Trinklied sind Fassungen für Klavier. Die langen Stücke stammen aus freien Notensätzen des <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia-Projekts</a>, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: ' + nennung() + '. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
   }
-  bx.innerHTML = h; binde(bx);
+  bx.innerHTML = h; binde(bx); if (window.KTLektion) KTLektion.binde(bx);
 }
 /* ---------- Startseite: eine Reihe aus der Sammlung ---------- */
 function startseite() {
@@ -257,7 +261,7 @@ var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 1
 '@media (orientation:landscape) and (max-height:480px){.sm-h{aspect-ratio:auto!important;height:150px}}' +
 '@media (min-width:640px){.sm-g{grid-template-columns:repeat(4,minmax(0,1fr))}.sm-h{aspect-ratio:21/9}.er-g{grid-template-columns:repeat(5,minmax(0,1fr))}.er-km,.er-kg{max-width:420px}}@media (max-width:350px){.er-e .er-o{width:58px}.sm-ht b{font-size:21px}}';
 
-window.KTSammlung = {
+window.KTSammlung = { nennung: nennung,
   liste: L, noten: noten, schwer: schwer, waehlen: waehlen, ausId: ausId, bild: bild, stufen: L.reduce(function (o, x) { o[x.id] = x.st; return o; }, {}),
   start: function (a) { A = a; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); },
   lieder: function () { if (A) lieder(); }, startseite: function () { if (A) startseite(); }, fortschritt: function () { if (A) fortschritt(); }, pruefen: function () { if (A) pruefen(); }, oeffnen: oeffnen, tab: function (t) { TAB = t; }
