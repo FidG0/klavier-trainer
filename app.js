@@ -229,15 +229,24 @@ function toast(msg, action, fn) {
 function toastOrt(el) {
   el.style.top = ''; el.style.bottom = '';
   try {
-    var blatt = null, y = null;
-    ['xsheet', 'wsheet', 'psheet', 'sheet'].some(function (i) { var e = $(i); if (e && e.style.display === 'block') { blatt = e.querySelector('.p'); return true; } return false; });
+    var blatt = document.querySelector('.micdeny .p,.smenu .p,.stfblatt .p'), y = null, einst = false;
+    if (!blatt) ['isheet', 'asheet'].some(function (i) { var e = $(i); if (e && !e.hidden) { blatt = e.querySelector('.p'); return true; } return false; });
+    if (!blatt) ['xsheet', 'wsheet', 'psheet', 'sheet'].some(function (i) { var e = $(i); if (e && e.style.display === 'block') { blatt = e.querySelector('.p'); einst = i === 'sheet'; return true; } return false; });
     if (blatt) {
       var bt = blatt.getBoundingClientRect().top;
-      /* Blatt über die ganze Höhe (Einstellungen): oben stünde die Meldung auf Pfeil und Titel, also unten wie auf der Startseite */
-      if (bt < 40) { el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (PERF.hud ? 70 : 18) + 'px)'; return; }
-      y = bt - el.offsetHeight - 8;
+      if (bt < el.offsetHeight + 14) {
+        /* kein freier Streifen über dem Blatt. Einstellungen: oben stünde die Meldung auf Pfeil und Titel, also unten wie auf der Startseite.
+           Jedes andere Blatt (Üben im Querformat) hat unten seinen Hauptknopf, dort also ganz oben über der Überschrift */
+        if (einst) { el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (PERF.hud ? 70 : 18) + 'px)'; return; }
+        y = 0;
+      }
+      else y = bt - el.offsetHeight - 8;
     }
-    else if (!document.body.classList.contains('home-on')) y = $('stagewrap').getBoundingClientRect().top + 8;
+    else if (!document.body.classList.contains('home-on')) {
+      y = $('stagewrap').getBoundingClientRect().top + 8;
+      /* Lektion: nicht auf die Hinweiskarte, sondern knapp darunter. Ohne Karte unter die Zeile „Rechte Hand“ oben links auf der Bühne */
+      var lk = $('lkarte'); if (lk) y = Math.max(y, lk.getBoundingClientRect().bottom + 8); else if (lekt() && innerWidth < 520) y += 30;
+    }
     if (y != null) { el.style.bottom = 'auto'; el.style.top = 'max(calc(env(safe-area-inset-top) + 6px), ' + Math.round(y) + 'px)'; }
   } catch (e) {}
 }
@@ -295,7 +304,7 @@ function openFileGo(f) {
   S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.stufe = stufeLesen(f.name + ':' + f.size) || S.basis; S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   setSongName(S.nameOverride || (_known && _known.name) || prettyName(f.name)); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
-  $('empty').style.display = 'none'; homeOn(false); stopDemo(); awakeSet(true); awakeSync();
+  $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
   if (loadSong()) {
@@ -863,6 +872,11 @@ function stufeZeigen() {
 function stufePunkte(n) { return '<span class="stf-p p' + n + '" aria-hidden="true"><i></i><i></i><i></i></span>'; }
 /* Auswahl als Blatt von unten: für das offene Stück und beim Antippen eines Stücks der Sammlung.
    o: {name, klein, bild, jetzt, basis, wahl: [null, {n, um, tempo} ...], los: function (stufe)} */
+/* 26.12. (N33): „261 Töne in 209 Anschlägen“. Ein Anschlag ist alles, was zugleich gespielt wird, so zählen Leiste, Übung und Ergebnis */
+function toeneText(N) {
+  var n = N.length, a = groupEvents(N.slice().sort(function (x, y) { return x.s - y.s; })).length, z = function (x) { return x.toLocaleString('de-DE'); };
+  return a === n ? (n === 1 ? '1 Ton' : z(n) + ' Töne') : z(n) + ' Töne in ' + z(a) + ' Anschlägen';
+}
 function stufenBlatt(o) {
   var alt = document.querySelector('.stfblatt'); if (alt) alt.remove();
   var TX = ['', 'Die Melodie und einzelne ruhige Bässe', 'Melodie mit Begleitton, einfache Griffe links', o.basis === 2 ? 'Volle Griffe rechts, weite Figuren links' : 'Alle Töne, nichts vereinfacht'], el = document.createElement('div');
@@ -873,7 +887,7 @@ function stufenBlatt(o) {
     }).join('') + '</div></div>';
   document.body.appendChild(el); var zu = function () { el.remove(); };
   el.zeilen = function (W) {
-    Array.prototype.forEach.call(el.querySelectorAll('.stf-k em'), function (e, i) { var w = W[i + 1]; if (w) e.textContent = [w.n.length.toLocaleString('de-DE') + ' Töne', w.tempo < 1 ? 'startet mit ' + Math.round(w.tempo * 100) + ' % Tempo' : '', w.um ? 'weniger schwarze Tasten' : '', w.flott ? 'hat flotte Stellen' : ''].filter(Boolean).join(' · '); });
+    Array.prototype.forEach.call(el.querySelectorAll('.stf-k em'), function (e, i) { var w = W[i + 1]; if (w) e.textContent = [toeneText(w.n), w.tempo < 1 ? 'startet mit ' + Math.round(w.tempo * 100) + ' % Tempo' : '', w.um ? 'weniger schwarze Tasten' : '', w.flott ? 'hat flotte Stellen' : ''].filter(Boolean).join(' · '); });
   };
   if (o.wahl) el.zeilen(o.wahl);
   el.onclick = function (e) { if (e.target === el) zu(); };
@@ -1186,13 +1200,12 @@ document.addEventListener('keydown', function (e) {
   else if (e.code === 'ArrowLeft') $('prev').click();
   else if (e.code === 'KeyR') $('repeat').click();
 });
-/* 26.12. (N33): die Leiste zählte Anschläge (ein Griff aus drei Tönen = 1), Karte und Stufenblatt zählen Töne: „Ton 0 von 209“ gegen „261 Töne“.
-   Jetzt zählt die Leiste dieselben Töne. tonNr(i) = wie viele Töne bis einschließlich Anschlag i erklungen sind */
-function tonNr(i) { var E = S.vevents; if (i < 0 || !E.length) return 0; var e = E[Math.min(i, E.length - 1)]; return e.idx[e.idx.length - 1] + 1; }
+/* 26.12. (N33): die Leiste zählt Anschläge (ein Griff aus drei Tönen = 1), genau wie die Übung („Ton 3 von 5“) und das Ergebnis. Karte und
+   Stufenblatt nennen die einzelnen Töne („261 Töne“). Damit die zwei Zahlen sich nicht widersprechen, nennt das Stufenblatt jetzt beide (stufenBlatt). */
 function updateUI() {
   updateSub();
-  $('ntot').textContent = S.vnotes ? S.vnotes.length : S.vevents.length;
-  $('ncur').textContent = tonNr(evIdx(T()));
+  $('ntot').textContent = S.vevents.length;
+  $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
   $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime); TXT.tc = TXT.nc = '';
   $('tdur').textContent = v.duration || S.set.fullbar === false ? fmt(v.duration || 0, 0) : fmt(S.notes.length ? S.notes[S.notes.length - 1].e : 0, 0);   /* Paket U 17.12. (Planer: „0:00.0 / 0:00“ wirkt billig): ohne Videolänge die Länge aus dem letzten Ton (Planer 6.6.18: der Platzhalter „–:––“ wirkte im Blindtest kaputt) */
   $('clrAB').classList.toggle('vis', S.A != null || S.B != null); $('clrAB').parentNode.classList.toggle('ab', S.A != null || S.B != null);
@@ -3960,7 +3973,7 @@ function tick(ts) {
     var tt = T();
     if (S.stepOn && S.stopAt != null && tt >= S.stopAt - 0.012) { v.pause(); seekDisp(S.stopAt + 0.015); S.stopAt = null; updateUI(); }
     else if (S.loopOn && S.A != null && S.B != null && S.B > S.A && v.currentTime >= S.B) { v.currentTime = S.A; armStop(); }
-    var tc1 = fmt(v.currentTime), nc1 = String(tonNr(evIdx(T())));   /* 13.12.: nur bei Änderung schreiben, sonst jedes Bild neues Layout */
+    var tc1 = fmt(v.currentTime), nc1 = String(Math.max(0, evIdx(T()) + 1));   /* 13.12.: nur bei Änderung schreiben, sonst jedes Bild neues Layout */
     if (tc1 !== TXT.tc) { TXT.tc = tc1; $('tcur').textContent = tc1; } if (nc1 !== TXT.nc) { TXT.nc = nc1; $('ncur').textContent = nc1; }
     if (SEC.length && !P.active) { var si = curSecIdx(); if (si >= 0 && si !== secSeen) { secSeen = si; updateSub(); } }   /* Runde 13 (Prüfer r18): "Teil x von y" und die Teilleiste laufen beim Spielen mit, nicht nur beim Anhalten */
     wake = 120;
@@ -3973,7 +3986,6 @@ function tick(ts) {
   if (!ONB_EL) ONB_EL = $('onb');
   var spl = document.getElementById('splash'), hc = (!!spl && !spl.classList.contains('sp-out')) || (!!ONB_EL && !ONB_EL.hidden);
   var bc = document.body.classList; if (bc.contains('ui-cover') !== hc) bc.toggle('ui-cover', hc);
-  demoVis();   /* Paket A: Startseite unter Ladebildschirm und Einführung nicht mitzeichnen */
   var cov = !PERF.test && stageCovered();
   if (bc.contains('stage-off') !== cov) bc.toggle('stage-off', cov);   /* Klassen jedes Bild prüfen: an anderer Stelle wird body.className neu gesetzt */
   if (cov && HERO.o) heroPack();
@@ -4974,6 +4986,7 @@ function ktAwake(on) { try { if (window.KTNative && KTNative.keepAwake) KTNative
 var AWK = AWK || { on: null, t: 0 };
 function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) return; AWK.on = on; ktAwake(on); }
 window.ktBack = function () {
+  setTimeout(hintergrundSperre, 0);   /* 26.12. (T41): nach jedem Zurück stimmt die Sperre des Hintergrunds sicher wieder */
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
   /* 14.12.: Zurück während einer Videoaufnahme beendet sie und behält das Aufgenommene (vorher lief sie hinter der Startseite weiter) */
   if (window.KTExport && KTExport.state.busy) { if (KTExport.state.stop) KTExport.stop(false); return true; }
@@ -5357,7 +5370,7 @@ function renderLibX() {
   $('qprac').style.display = L.length ? '' : 'none'; $('qlib').style.display = L.length ? '' : 'none';
   renderHWeek(L);
   if (!L.length) { box.innerHTML = ''; box.style.display = 'none'; $('recent').innerHTML = ''; renderLibView(); return; }   /* 12.12.: statt Demo-Klavier die Beispielkarte (Für Elise) */
-  stopDemo(); box.style.display = 'block';
+  box.style.display = 'block';
   var it = L[0], open = !S.demo && S.songId === it.id, secs = it.secs || [], cur = it.cur || 0;
   /* 14.12. (Masterprompt Startseite): Für Elise zeigt immer das eigene Kartenbild aus der aktuellen App (große Klaviatur, echte Hände),
      andere Stücke ihr Bühnenbild. Vorher kam bei Für Elise ein kleines Bühnenbild im Thema Glut mit abgeschnittenen Händen. */
@@ -5434,13 +5447,21 @@ if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', '
 /* 26.12. (T41): solange ein Blatt, eine Rückfrage, die Analyse oder die Einführung offen ist, ist der Hintergrund für Tastatur und Vorleser gesperrt.
    Alle diese Ebenen decken den ganzen Bildschirm, für Finger ändert sich nichts. Vorher konnte der Fokus hinter ein offenes Blatt wandern */
 function hintergrundSperre() {
-  var vis = function (id) { var e = $(id); return !!e && e.style.display !== 'none' && e.style.display !== '' && getComputedStyle(e).display !== 'none'; };
-  var offen = vis('sheet') || vis('psheet') || vis('wsheet') || vis('xsheet') || vis('busy') || !$('isheet').hidden || !$('asheet').hidden || !$('cdlg').hidden || !$('onb').hidden || !!document.querySelector('.stfblatt,.smenu,.micdeny');
-  ['app', 'empty', 'bnav'].forEach(function (id) { var e = $(id); if (!e) return; if (offen) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
+  /* gemessen wird, was wirklich zu sehen ist (berechnete Anzeige), nicht nur das Attribut: ein per Stil versteckter Dialog darf nichts sperren */
+  var vis = function (id) { var e = $(id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; };
+  var offen = vis('sheet') || vis('psheet') || vis('wsheet') || vis('xsheet') || vis('busy') || vis('isheet') || vis('asheet') || vis('cdlg') || vis('onb') || !!document.querySelector('.stfblatt,.smenu,.micdeny');
+  SPERRE.forEach(function (id) { var e = $(id); if (!e) return; if (offen) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
+  return offen;
 }
+var SPERRE = ['app', 'empty', 'bnav'];
 if (window.MutationObserver) {
-  ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg', 'onb', 'busy'].forEach(function (id) { var e = $(id); if (e) new MutationObserver(hintergrundSperre).observe(e, { attributes: true, attributeFilter: ['style', 'hidden'] }); });
+  ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg', 'onb', 'busy'].forEach(function (id) { var e = $(id); if (e) new MutationObserver(hintergrundSperre).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] }); });
   new MutationObserver(hintergrundSperre).observe(document.body, { childList: true });
+  /* Sicherheitsnetz: die Seite darf nie gesperrt zurückbleiben. Ist beim nächsten Tipp, Tastendruck oder Zurück noch etwas gesperrt, wird neu gemessen.
+     Kostet im Spiel nichts (ein Attribut lesen), solange nichts gesperrt ist */
+  var sperreNach = function () { if (SPERRE.some(function (id) { var e = $(id); return e && e.hasAttribute('inert'); })) hintergrundSperre(); };
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (t) { document.addEventListener(t, sperreNach, true); });
+  document.addEventListener('visibilitychange', sperreNach); window.addEventListener('pageshow', sperreNach);
 }
 /* Prüfer 17.12.: Menüs, Mikrofon-Hinweis und Abschluss werden in body eingefügt und entfernt, auch das muss den Hinweis zurückholen */
 if (window.MutationObserver) new MutationObserver(function () { if (BSP && BSP.pend) setTimeout(bspBlatt, 0); }).observe(document.body, { childList: true });
@@ -5796,52 +5817,8 @@ function showHome() {
   $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false); if (window.KTSammlung) KTSammlung.pruefen();
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
 }
-/* Erststart: ein kleines Klavier spielt die Demo, damit man sofort sieht, worum es geht */
-var DEMO = { on: false, raf: 0, t0: 0, h: null, vis: 0, run: true };
-function startDemo() {
-  if (DEMO.on) return; DEMO.on = true; DEMO.t0 = performance.now();
-  /* Paket A 12.12.: nebenher auf eigenem Rechenstrang zeichnen (ktfx.js), sonst wie bisher auf der Seite */
-  if (window.KTFX && KTFX.worker()) {
-    var N = makeDemo.cache || (makeDemo.cache = makeDemo().map(function (n, i) { n.h = n.p >= 60 ? 'R' : 'L'; return n; }));
-    var pick = function (c) { return { rgb: c.rgb, light: c.light, mid: c.mid }; }, st = { C: { L: pick(COLS.L), R: pick(COLS.R) } };
-    if (!DEMO.h) { st.N = N.map(function (n) { return { s: n.s, e: n.e, p: n.p, h: n.h }; }); st.wl = wl; st.isBlack = isBlack; st.LEN = DEMO_LEN; DEMO.h = KTFX.make($('democv'), 'demo', st, { dpr: 3 }); }
-    else DEMO.h.set(st);
-    DEMO.vis = 0; DEMO.run = true; DEMO.h.start(); return;
-  }
-  (function loop() { if (!DEMO.on) return; drawDemo(); DEMO.raf = requestAnimationFrame(loop); })();
-}
-function stopDemo() { DEMO.on = false; cancelAnimationFrame(DEMO.raf); if (DEMO.h) DEMO.h.stop(); }
-/* nebenher: nur zeichnen, solange das Demo-Klavier zu sehen ist (wie drawDemo, das bei unsichtbarer Fläche nichts tat) */
-function demoVis() { if (!DEMO.on || !DEMO.h || ++DEMO.vis % 15) return; var c = $('democv'), sh = !!c && c.offsetParent !== null && !document.body.classList.contains('ui-cover'); if (sh !== DEMO.run) { DEMO.run = sh; if (sh) { DEMO.h.resize(); DEMO.h.start(); } else DEMO.h.stop(); } }
-function drawDemo() {
-  var c = $('democv'); if (!c || c.offsetParent === null) return;
-  var d = sizeCanvas(c), W = d.w, H = d.h, g = c.getContext('2d'); g.setTransform(d.dpr, 0, 0, d.dpr, 0, 0);
-  var t = ((performance.now() - DEMO.t0) / 1000) % DEMO_LEN, N = makeDemo.cache || (makeDemo.cache = makeDemo().map(function (n, i) { n.h = n.p >= 60 ? 'R' : 'L'; return n; }));
-  var lo = 36, hi = 84, w0 = wl[lo], nW = wl[hi] - w0 + 1, kw = W / nW, keyH = Math.min(H * 0.3, kw * 5.2), keyTop = H - keyH, fall = 2.4;
-  var bg = g.createLinearGradient(0, 0, 0, keyTop); bg.addColorStop(0, '#0C0A16'); bg.addColorStop(1, '#1A1428'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  var X = function (m) { return (wl[m] - w0) * kw; }, Wd = function (m) { return (isBlack[m] ? 0.58 : 1) * kw; };
-  var act = {};
-  N.forEach(function (n) {
-    [0, DEMO_LEN].forEach(function (off) {
-      var s = n.s + off - t, e = n.e + off - t; if (s > fall || e < 0) return;
-      if (s <= 0 && e >= 0) act[n.p] = n.h;
-      var y1 = keyTop - Math.max(0, s) / fall * keyTop, y0 = keyTop - e / fall * keyTop, col = COLS[n.h].rgb, x = X(n.p) + 1.5, w = Wd(n.p) - 3;
-      /* Glas-Noten wie im Spiel: helle Mitte, dunklere Kanten, Lichtstreifen */
-      var C = COLS[n.h], blk = isBlack[n.p], c1 = blk ? mixc(C.rgb, BLACK, 0.28) : C.light, c2 = blk ? mixc(C.rgb, BLACK, 0.42) : C.rgb, c3 = blk ? mixc(C.rgb, BLACK, 0.55) : C.mid;
-      var gg = g.createLinearGradient(x, 0, x + w, 0); gg.addColorStop(0, rgba(c2, 1)); gg.addColorStop(0.46, rgba(mixc(c1, [255, 255, 255], blk ? 0.08 : 0.32), 1)); gg.addColorStop(1, rgba(c3, 1));
-      var yy0 = Math.max(0, y0), hh = Math.max(6, y1 - yy0);
-      g.fillStyle = gg; rrect(g, x, yy0, w, hh, Math.min(5, w * 0.35)); g.fill();
-      g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.45)'; g.stroke();
-      if (hh > 12) { g.fillStyle = 'rgba(255,255,255,' + (blk ? 0.16 : 0.38) + ')'; rrect(g, x + w * 0.24, yy0 + 3, Math.max(1.2, w * 0.14), hh * 0.55, 1); g.fill(); }
-    });
-  });
-  var fz = 2, lg0 = g.createLinearGradient(0, 0, W, 0); lg0.addColorStop(0, '#FFAC52'); lg0.addColorStop(0.5, '#A478FF'); lg0.addColorStop(1, '#43BAFF'); g.fillStyle = lg0; g.fillRect(0, keyTop - fz, W, fz);
-  for (var m = lo; m <= hi; m++) { if (isBlack[m]) continue; var kg = g.createLinearGradient(0, keyTop, 0, keyTop + keyH); kg.addColorStop(0, act[m] ? rgba(COLS[act[m]].rgb, 1) : '#F4F1EC'); kg.addColorStop(1, act[m] ? rgba(mixc(COLS[act[m]].rgb, BLACK, 0.3), 1) : '#D9D4CC'); g.fillStyle = kg; g.fillRect(X(m) + 0.6, keyTop, kw - 1.2, keyH); }
-  for (m = lo; m <= hi; m++) { if (!isBlack[m]) continue; g.fillStyle = act[m] ? rgba(mixc(COLS[act[m]].rgb, BLACK, 0.25), 1) : '#0E0C16'; g.fillRect(X(m), keyTop, Wd(m), keyH * 0.62); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(X(m) + 1, keyTop, Wd(m) - 2, 2); }
-  g.globalCompositeOperation = 'lighter';
-  Object.keys(act).forEach(function (p) { var cx2 = X(+p) + Wd(+p) / 2, r = kw * 2.2, rg = g.createRadialGradient(cx2, keyTop, 0, cx2, keyTop, r); rg.addColorStop(0, rgba(COLS[act[p]].rgb, 0.55)); rg.addColorStop(1, rgba(COLS[act[p]].rgb, 0)); g.fillStyle = rg; g.fillRect(cx2 - r, keyTop - r, r * 2, r * 1.5); });
-  g.globalCompositeOperation = 'source-over';
-}
+/* 26.12. (F50): das kleine Demo-Klavier der leeren Startseite gibt es seit dem 12.12. nicht mehr (dort steht die Beispielkarte). Sein Code suchte
+   weiter nach der entfernten Zeichenfläche und ist hier gestrichen. makeDemo bleibt, daraus kommen die Töne der leeren Spielansicht. */
 $('homebtn').onclick = heimSanft;
 $('secbar').onclick = function (e) { var s = e.target.dataset && e.target.dataset.s; if (s == null || !SEC[+s]) return; if (P.active) pracStop(); seekDisp(SEC[+s].s); updateSub(); };
 $('hset').onclick = function () { $('setbtn').click(); };
@@ -6512,7 +6489,7 @@ function awakeSync() {
   AWK.t = setTimeout(function () { if (v.paused && !M.on) awakeSet(false); }, 120000);
 }
 ['play', 'playing', 'pause', 'ended'].forEach(function (ev) { v.addEventListener(ev, awakeSync); });
-document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); stopDemo(); if (BK.ld) BK.ld.stop(); bgPause(); } else { awakeSync(); try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('empty').style.display !== 'none' && !libList().length) startDemo(); if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
+document.addEventListener('visibilitychange', function () { if (document.hidden) { saveLast(); if (BK.ld) BK.ld.stop(); bgPause(); } else { awakeSync(); try { localStorage.setItem('kt:lastActive', String(Date.now())); } catch (e) {} if ($('busy').style.display === 'flex' && BK.ld) BK.ld.start(); } });
 window.addEventListener('pagehide', saveLast);
 setInterval(function () { if (!document.hidden) saveLast(); }, 20000);
 /* 6.5.8 (Marvin 12.12., Handy im WLAN mit VPN: „wieso bin ich angeblich offline“): Hauptursache war die Gestaltung (.offl[hidden] fehlte, Meldung stand immer da). Dazu: navigator.onLine und die online/offline-Ereignisse
@@ -6610,7 +6587,7 @@ window.KTCore = { progUm: progUm, ton: function (m) { if (m === undefined) retur
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
 window.__kt = { warm: WARM, takt: TAKT, taktSkip: taktSkip, uhr: function () { return UHR.off || UHR.t == null ? v.currentTime : UHR.t; }, applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
-window.__kt.bk = BK;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
+window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
 })();
 
 /* 24.12. In den Einstellungen und im Üben-Blatt schaltet die ganze Zeile, nicht nur der kleine Schalter am Rand */

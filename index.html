@@ -242,11 +242,9 @@ button{cursor:pointer}
 .wd.today{color:var(--elf)}.wd.today i{box-shadow:inset 0 0 0 2px var(--filz)}.wd.today.on i{box-shadow:0 0 0 2px var(--saal),0 0 0 4px var(--filz)}
 .sk{flex:1;min-width:0}.sk b{display:block;font:600 20px/1.1 var(--serif)}.sk span{font-size:12.5px;color:var(--mut)}
 #intro{margin:0 0 18px}
-#democv{display:block;width:100%;height:220px;border-radius:24px;background:var(--saal);box-shadow:0 0 0 1px var(--line)}
 #intro h2{font:600 31px/1.12 var(--serif);margin:20px 0 10px;letter-spacing:-.2px}
 #intro p{color:var(--mut);margin:0;font-size:15px;max-width:40ch}
 .hint{color:var(--mut2);font-size:13px;text-align:center;margin:12px 0 0}
-#cards{display:none!important}
 #lib{display:none}
 .hero{border-radius:28px;overflow:hidden;background:var(--lack);margin:0 0 22px;box-shadow:0 18px 40px rgba(5,3,20,.4)}
 .hero .th{aspect-ratio:16/9;background:#0d0b1d center/cover no-repeat;position:relative}
@@ -367,7 +365,6 @@ input[type=range]{accent-color:var(--mess);width:46%}
   #toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
   #micbar{top:6px}
   .home{max-width:640px}
-  #democv{height:170px}
 }
 
 /* ===== Runde 2: Abendkonzert ===== */
@@ -2123,6 +2120,10 @@ html.kt-fl21 #app>header.top *,html.kt-fl21 #app>#focus,html.kt-fl21 #app>#contr
 #sheet .set .mini::after{content:'';position:absolute;inset:-4px 0}
 #rowsich .sichb .mini{overflow:visible!important}#rowsich .sichb input{inset:-4px 0!important}
 #setA::after,#setB::after,#loopT::after{inset:-4px -3px!important}
+/* 26.12. (F48): die Schalter sind 48 x 28 groß. Die Zeile schaltet zwar mit, direkt am Schalter zählten aber nur 28 px Höhe. Unsichtbar auf 56 x 46 vergrößert */
+.sw::before{content:'';position:absolute;inset:-9px -4px}
+/* 26.12. (F30): Meldungen lagen unter jedem Blatt von unten (Stufenwahl, Stück-Menü, Import) und unter der Rückfrage, also abgedunkelt und unlesbar. Eine Meldung ist immer das Neueste und liegt oben */
+#toast{z-index:90}
 /* 12.12.: gescheiterter Schritt mit Fehlerzeichen statt leerem Kreis */
 .bksteps li.fail{color:#FFC2CB}.bksteps li.fail i{box-shadow:inset 0 0 0 2px rgba(255,96,120,.75);background:rgba(255,96,120,.12)}.bksteps li.fail i::after{content:'!';font-weight:800;font-size:13px;color:#FF8FA0}
 #busy.bkfail .box{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
@@ -2753,7 +2754,6 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="vhead"><h2>Fortschritt</h2></div>
     <div id="pgbody"></div>
   </section>
-  <div id="cards"></div>
 </div></div>
 
 <nav id="bnav" aria-label="Bereiche">

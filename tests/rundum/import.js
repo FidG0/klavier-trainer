@@ -44,7 +44,9 @@ function wav(sek) {
   }
   await pg.waitForFunction(() => __kt.S.notes.length > 5 && !__kt.S.demo && document.getElementById('busy').style.display !== 'flex', null, { timeout: 120000 }).catch(() => {});
   s = await st(pg); H.zeile(!s.busy && !s.heim && s.lib === 1, 'Import läuft nach „Weiter analysieren“ zu Ende', s);
-  // F53: Erfolg „Eigenes Lied“ gleich nach dem Import
+  // F53: Erfolg „Eigenes Lied“ gleich nach dem Import, noch in der Spielansicht (vorher erst beim nächsten Besuch der Startseite)
+  const f53 = await pg.waitForFunction(() => { const e = document.getElementById('erneu'); return !!e && /Eigenes Lied/.test(e.textContent); }, null, { timeout: 6000 }).then(() => true).catch(() => false);
+  H.zeile(f53 && await pg.evaluate(() => document.getElementById('empty').style.display === 'none' && /eigen/.test(localStorage.getItem('kt:erfolge') || '')), 'F53: Erfolg „Eigenes Lied“ erscheint gleich nach dem Import', { karte: f53, gemerkt: await pg.evaluate(() => localStorage.getItem('kt:erfolge')) });
   H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (Ton-Import)', pg.fehler.slice(0, 2)); await pg.zu();
 
   // ---- F16: Video ohne Tonspur (im Browser aufgenommen: Bild aus einer Zeichenfläche, keine Tonspur) ----
@@ -63,6 +65,24 @@ function wav(sek) {
   H.zeile(/keinen Ton/.test(f16.kopf) && !/beschädigt/.test(f16.text) && /kein Ton/i.test(f16.schritt || ''), 'F16: Video ohne Tonspur bekommt einen eigenen klaren Text', f16);
   H.zeile(await pg.evaluate(() => getComputedStyle(document.getElementById('busyretry')).display === 'none'), 'F16: „Nochmal versuchen“ wird nicht angeboten (brächte nichts)');
   await pg.zu();
+
+  // ---- F16 mit MP4: dasselbe Video ohne Tonspur als MP4 (so kommen Bildschirmaufnahmen ohne Ton vom Handy). Mit ffmpeg erzeugt, liegt nur im Temp-Ordner ----
+  {
+    const os = require('os'), { spawnSync } = require('child_process'), mp4 = path.join(os.tmpdir(), 'kt-test-stumm.mp4');
+    if (!fs.existsSync(mp4) || fs.statSync(mp4).size < 2000) spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=25:d=8', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
+    if (!fs.existsSync(mp4)) console.log('ausgelassen: MP4 ohne Tonspur (ffmpeg fehlt)');
+    else {
+      pg = await frisch();
+      await blatt(pg, 'Stummes Video.mp4', 'video/mp4', fs.readFileSync(mp4));
+      const kopf = await pg.evaluate(() => document.getElementById('ititle').textContent + ' | ' + document.getElementById('imeta').textContent);
+      await pg.evaluate(() => document.getElementById('igo').click());
+      await pg.waitForFunction(() => document.getElementById('busy').classList.contains('bkfail'), null, { timeout: 40000 }).catch(() => {});
+      const m = await pg.evaluate(() => ({ kopf: document.getElementById('busyh').textContent, text: document.getElementById('busytxt').textContent, schritt: (document.querySelector('#bksteps li.fail') || {}).textContent, nochmal: getComputedStyle(document.getElementById('busyretry')).display !== 'none', lib: JSON.parse(localStorage.getItem('kt:lib') || '[]').length }));
+      H.zeile(/keinen Ton/.test(m.kopf) && !/beschädigt/.test(m.text) && /kein Ton/i.test(m.schritt || '') && !m.nochmal && m.lib === 0, 'F16: MP4 ohne Tonspur bekommt denselben klaren Text, nichts bleibt in der Liste', Object.assign({ blatt: kopf }, m));
+      H.zeile(/Video importieren/.test(kopf) && /Video/.test(kopf), 'F16: das Import-Blatt nennt die stumme MP4 ein Video (Bild ist da)', kopf);
+      await pg.zu();
+    }
+  }
 
   // ---- F18: volle Liste. 150 Stücke, das älteste mit Sternen, dann ein 151. ----
   const L = []; for (let i = 0; i < 150; i++) L.push({ id: 'Stück ' + i + '.mp4:' + (1000 + i), name: 'Stück ' + i, file: 'Stück ' + i + '.mp4', size: 1000 + i, type: 'video/mp4', t: 1700000000000 + i * 1000, added: 1700000000000, got: i === 0 ? 7 : 0, tot: 9, saved: false });

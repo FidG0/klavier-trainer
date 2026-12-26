@@ -37,10 +37,13 @@ const H = require('./hilf.js');
   const fall = async (name, aufbau, soll, erg) => {
     try {
       await aufbau(); await warte(800);
-      const vor = await lage(), r = await zurueck(), nach = await lage(), erw = soll ? soll(vor) : vor.slice(1);
-      H.zeile(r === (erg === undefined ? true : erg) && gleich(nach, erw), 'Zurück: ' + name, r === (erg === undefined ? true : erg) && gleich(nach, erw) ? vor[0] + ' zu' : { vor, nach, erwartet: erw, antwort: r });
+      const sp0 = await H.sperre(pg), vor = await lage(), r = await zurueck(), nach = await lage(), sp1 = await H.sperre(pg), erw = soll ? soll(vor) : vor.slice(1);
+      // T41: vor und nach jedem Zurück ist der Hintergrund genau dann gesperrt, wenn noch ein Blatt oder Dialog offen ist
+      const gutso = r === (erg === undefined ? true : erg) && gleich(nach, erw) && sp0.ok && sp1.ok;
+      H.zeile(gutso, 'Zurück: ' + name, gutso ? vor[0] + ' zu' : { vor, nach, erwartet: erw, antwort: r, sperreVor: sp0, sperreNach: sp1 });
     } catch (e) { H.zeile(false, 'Zurück: ' + name, String(e).slice(0, 160)); }
     const h = await heim(); if (!h) H.zeile(false, 'Zurück: von „' + name + '“ kommt man mit Zurück nicht mehr zur Startseite', await lage());
+    const sp = await H.sperre(pg); if (h && sp.inert.length) H.zeile(false, 'Sperre: nach „' + name + '“ ist die Startseite noch gesperrt', sp);
   };
   const klick = s => ev(s => { const e = document.querySelector(s); if (!e) throw new Error('fehlt: ' + s); e.click(); }, s);
   const reiter = v => klick('#bnav button[data-v="' + v + '"]');

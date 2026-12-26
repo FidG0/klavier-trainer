@@ -35,4 +35,13 @@ async function auf(opt) {
   };
   return { neu, port, ende: async () => { await b.close(); s.close(); console.log(`\n${gut} gut, ${rot} ROT`); process.exitCode = rot ? 1 : 0; } };
 }
-module.exports = { auf, zeile, ROOT, stand: () => ({ gut, rot }) };
+// Hintergrund-Sperre (T41): Solange ein Blatt, ein Dialog oder die Analyse offen ist, sind #app, #empty und #bnav gesperrt (inert), sonst nichts.
+// Liefert { ok, offen: [...], inert: [...] }. ok heißt: gesperrt genau dann, wenn etwas offen ist, und nie etwas anderes als diese drei.
+const sperre = pg => pg.evaluate(() => {
+  const $ = id => document.getElementById(id), da = id => { const e = $(id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; };
+  const offen = ['sheet', 'psheet', 'wsheet', 'xsheet', 'busy', 'isheet', 'asheet', 'cdlg', 'onb'].filter(da).concat(['stfblatt', 'smenu', 'micdeny'].filter(k => document.querySelector('.' + k)));
+  const inert = [...document.querySelectorAll('[inert]')].map(e => e.id || e.className || e.tagName);
+  const soll = offen.length ? ['app', 'bnav', 'empty'] : [];
+  return { ok: JSON.stringify(inert.slice().sort()) === JSON.stringify(soll), offen, inert };
+});
+module.exports = { auf, zeile, ROOT, sperre, stand: () => ({ gut, rot }) };
