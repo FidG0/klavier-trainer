@@ -2,6 +2,7 @@
 // Aufruf: node tests/technik-26-12/pruefen.js [fall ...] [--ordner <App-Ordner>] [--bilder <Ausgabeordner>]     ohne Angabe alle Fälle, Rückgabe 1 bei Rot
 //   fehlerbericht  Fehler nach dem Start landen im Gerät (höchstens 20, mit Zeit, Fassung, Ansicht), „Kopieren“ unter Hilfe und Diagnose legt sie in die Zwischenablage
 //   dreier         drei Fehler in Folge in der Bildschleife: die einfache Ansicht übernimmt und sagt es, das Stück läuft weiter. Noch einmal drei: Bitte um Neuladen
+//   unlesbar       die Liederliste ist unlesbar: Text wird weggesichert, die Liste entsteht aus den gespeicherten Noten neu
 //   ohnelieder     ein Eintrag der Liederliste verhindert den Start: „Ohne Lieder starten“ lässt nur ihn weg, der Rest bleibt, nichts wird überschrieben. Zweite Stufe: ganz ohne Lieder
 // T26_PORT stellt den Port um (Standard 8844). Eigener kleiner Server, kein Service Worker.
 const { chromium } = require('playwright');
@@ -116,6 +117,17 @@ const FAELLE = {
     soll('keine Fehler außerhalb der Bildschleife', pg.__err.length === 0, pg.__err);
     await c.close();
   },
+  /* 26.12. (Endprüfung 10): kt:lib ist unlesbar (abgeschnittener Text). Die App sichert den Text weg und baut die Liste aus den gespeicherten Noten neu auf */
+  async unlesbar() {
+    const { c, pg } = await neu(() => { try { if (!localStorage.getItem('kt:test:voll')) { localStorage.setItem('kt:test:voll', '1'); const N = JSON.stringify({ v: 2, n: [[0, 0.5, 60, 0.7, 'R', 1, 0], [1, 1.5, 62, 0.7, 'R', 2, 0]] }); localStorage.setItem('kt:lib', '[{"id":"Eins.mp4:1000","name":"Eins"},{"id":"Zwei.mp4:1001","na'); localStorage.setItem('kt:song:v7:Eins.mp4:1000', N); localStorage.setItem('kt:song:v7:Zwei.mp4:1001', N); localStorage.setItem('kt:song:v7:Sammlung - lektion-1.wav:65644', '{"v":2,"sm":1}'); localStorage.setItem('kt:prog:Eins.mp4:1000', JSON.stringify({ st: { '0R': 3, '0L': 2 }, n: 1 })); } } catch (e) {} });
+    await pg.goto(BASIS + 'index.html'); const z = await steht(pg, 45000); await pg.waitForTimeout(3600);
+    const s = await pg.evaluate(() => { let lib = 'kaputt'; try { lib = JSON.parse(localStorage.getItem('kt:lib')).map(x => x.name + ':' + (x.got || 0)).sort(); } catch (e) {} return { sicht: __kt.libList().map(x => x.name).sort(), lib, roh: (localStorage.getItem('kt:lib:unlesbar') || '').length, noten: Object.keys(localStorage).filter(k => /^kt:song:v7:/.test(k)).length, toast: document.getElementById('toast').textContent }; }).catch(e => String(e));
+    soll('unlesbare Liederliste: App startet, beide Stücke sind aus ihren Noten wieder da, Sterne gezählt, Lektion bleibt draußen', z === 'bereit' && s.sicht && s.sicht.join() === 'Eins,Zwei' && String(s.lib) === 'Eins:5,Zwei:0' && s.noten === 3, s);
+    soll('der unlesbare Text liegt gesichert daneben, und die App sagt, was sie getan hat', s.roh > 20 && /Liederliste war beschädigt/.test(s.toast || ''), { roh: s.roh, toast: s.toast });
+    await pg.evaluate(() => { const L = __kt.libList(); __kt.libSave(L); }); await pg.goto(BASIS + 'index.html'); await steht(pg, 45000);
+    soll('nach Speichern und Neustart sind beide Stücke noch da', (await pg.evaluate(() => __kt.libList().map(x => x.name).sort().join())) === 'Eins,Zwei' && pg.__err.length === 0, pg.__err);
+    await c.close();
+  },
   async ohnelieder() {
     const lied = (id, name, mehr) => Object.assign({ id, name, file: id.split(':')[0], size: 1000, type: 'video/mp4', t: Date.now() - 5000, added: Date.now() - 9000, got: 3, tot: 9, saved: false, secs: [1, 0], secT: [0, 9] }, mehr || {});
     const liste = [lied('Gut eins.mp4:1000', 'Gut eins'), lied('Gift.mp4:1001', 'Gift', { gift: { a: 1 } }), lied('Gut zwei.mp4:1002', 'Gut zwei')];
@@ -143,8 +155,13 @@ const FAELLE = {
     soll('gewohnter Start danach läuft wieder, zwei Lieder', z === 'bereit' && sicht.length === 2 && pg.__err.length <= 1, { stand: z, sichtbar: sicht, err: pg.__err });
     await c.close();
     /* Stufe 2: der Start scheitert auch ohne den kaputten Eintrag */
-    ({ c, pg } = await neu((liste) => { try { localStorage.setItem('kt:test:stufe1', '1'); } catch (e) {} })); await c.addInitScript(init, liste); await pg.goto(BASIS + 'index.html');
-    z = await steht(pg, 30000); await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
+    /* 26.12. (Endprüfung 4): Die Probe dafür warf erst bei DOMContentLoaded, da galt der Start schon als gelungen, die zweite Stufe wurde so nie erreicht.
+       Jetzt scheitert app.js selbst beim Laden: im gewohnten Start und in Stufe 1 (?ohnebib=1). Erst Stufe 2 (?ohnebib=2) bekommt die echte Datei. */
+    ({ c, pg } = await neu()); await c.addInitScript(init, liste);
+    await pg.route(/\/app\.js(\?|$)/, (r) => { let u = ''; try { u = r.request().frame().url(); } catch (e) { u = pg.url(); } return /[?&]ohnebib=2\b/.test(u) ? r.continue() : r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: 'throw new Error("Probe: app.js scheitert beim Laden")' }); });
+    await pg.goto(BASIS + 'index.html');
+    z = await steht(pg, 30000); soll('app.js scheitert beim Laden: Startfehler-Bild mit „Ohne Lieder starten“', z === 'fehler' && await pg.evaluate(() => { const b = document.getElementById('spohne'); return !!b && b.offsetHeight > 30; }), z);
+    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
     soll('Start scheitert auch nach dem ersten Tipp: wieder das Fehlerbild', z === 'fehler', z + ' ' + pg.url());
     await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000); await pg.waitForTimeout(1600);
     const t2 = await toasts(pg); sicht = z === 'bereit' ? await zeilen(pg) : []; s = await lager(pg);

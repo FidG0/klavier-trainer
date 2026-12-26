@@ -98,7 +98,7 @@ const H = require('./hilf.js'), fs = require('fs'), path = require('path');
   await karte('Rechtsseite', () => ev(() => { ['lizenzen', 'datenschutz', 'impressum'].some(x => KTRecht.zeige(x)); }), 'rsheet');
   await karte('Ergebnis einer Übung', () => ev(() => { document.getElementById('resc').style.display = 'flex'; }), 'resc');
   await karte('Bericht', () => ev(() => { document.getElementById('perftxt').textContent = 'Probe'; document.getElementById('perfres').style.display = 'block'; }), 'perfres');
-  await karte('Hilfekarte „Ich höre nichts“', () => ev(() => __kt.hhZeigen('stelle')), 'hoerk');
+  await karte('Hilfekarte „Ich höre nichts“', () => ev(() => { __kt.hhZeigen('stelle'); clearInterval(__kt.hh.iv); }), 'hoerk');   // ohne laufende Übung schlösse sich die Karte sofort wieder (hhLauf), deshalb hier ohne ihre Uhr
   await karte('Schritt vor der Mikrofon-Frage', () => ev(() => { const el = document.createElement('div'); el.className = 'bsheet micdeny mikvor'; el.innerHTML = '<div class="p"><button class="ghost mdno" type="button">Später</button></div>'; el.ktZu = () => el.remove(); document.body.appendChild(el); }), 'micdeny');
   await karte('Abschlussseite der Lektionen', () => ev(() => KTLektion.abschluss()), 'lkende');
   await heim();

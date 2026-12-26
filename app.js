@@ -303,6 +303,27 @@ function makeDemo() {
   return N;
 }
 
+/* 26.12. (Endprüfung 10): War kt:lib unlesbar (kaputter Text), startete die App mit leerer Liste, und das nächste Speichern überschrieb den Rest.
+   Jetzt wird der unlesbare Text zuerst weggesichert (kt:lib:unlesbar) und die Liste aus den gespeicherten Noten (kt:song:v7:…) neu aufgebaut.
+   Sterne zählen aus dem gespeicherten Fortschritt. Lektionen gehören nicht in die Liste. Läuft einmal beim Laden, vor jedem Speichern. */
+var LIBRETT = -1;
+(function () {
+  try {
+    var roh = localStorage.getItem('kt:lib'); if (roh == null) return;
+    var heil = false; try { heil = Array.isArray(JSON.parse(roh)); } catch (e) {}
+    if (heil) return;
+    try { localStorage.setItem('kt:lib:unlesbar', roh); } catch (e) {}
+    var L = [], jetzt = Date.now();
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i); if (!k || k.indexOf('kt:song:v7:') !== 0) continue;
+      var id = k.slice(11), m = /^(.+):(\d+)$/.exec(id); if (!m || /^Sammlung - lektion-\d/.test(id)) continue;
+      var got = 0; try { var pr = JSON.parse(localStorage.getItem('kt:prog:' + id) || 'null'); if (pr && pr.st) for (var q in pr.st) got += +pr.st[q] || 0; } catch (e) {}
+      L.push({ id: id, name: prettyName(m[1]), file: m[1], size: +m[2], type: 'video/mp4', t: jetzt, added: jetzt, got: got, tot: 0, saved: /^Sammlung - /.test(m[1]) });
+    }
+    localStorage.setItem('kt:lib', JSON.stringify(L)); LIBRETT = L.length;
+    setTimeout(function () { try { toast(LIBRETT === 1 ? 'Deine Liederliste war beschädigt. Die App hat sie neu aufgebaut: 1 Stück mit seinen Noten ist wieder da.' : 'Deine Liederliste war beschädigt. Die App hat sie neu aufgebaut: ' + LIBRETT + ' Stücke mit ihren Noten sind wieder da.', 'OK'); } catch (e) {} }, 3000);
+  } catch (e) {}
+})();
 /* ============ Datei laden ============ */
 var objUrl = null;
 function openFile(f, direct) {
