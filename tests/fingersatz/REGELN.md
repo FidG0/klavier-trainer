@@ -1,0 +1,79 @@
+# Was ein Klavierlehrer lehrt: Regeln, Quellen, Prüfungen (26.12.2026)
+
+Anlass (Eigentümer, 26.12. 20:33): Untersetzen, Fingerhaltung, Handposen und Bewegung sollen so sein, wie ein Klavierlehrer es beibringt.
+Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung sie misst. Finger: 1 Daumen bis 5 kleiner Finger.
+
+## Quellen (am 26.12.2026 gelesen, nur Textauszüge, keine Notenbilder übernommen)
+- Q1 tissimo.co, „Piano Scales and Arpeggios: The Fingering Rules for Every Key“: Gruppen 1-2-3 und 1-2-3-4, Daumen wandert schon unter die Hand, während 2 und 3 spielen, Finger 4 einmal je Oktave, Czerny 1839 (Daumen rechts auf C und F, links auf C und G), chromatisch (Finger 2 rechts auf F und C, links auf E und H), Arpeggien samt Umkehrungen.
+- Q2 cantonmusicacademy.com/piano-scale-fingering: alle Dur- und Moll-Tonleitern beider Hände, Daumen nie auf Schwarz, abwärts dieselben Finger rückwärts, zwei Oktaven wiederholen das Muster, B-Dur rechts beginnt mit 2 (manche Hefte 4).
+- Q3 chordgrind.com, „Piano Scale Fingering Chart … in All 12 Keys“: Tabellen für Dur, harmonisch und melodisch Moll (unter anderem fis-Moll, b-Moll, h-Moll, f-Moll).
+- Q4 openbooks.library.baylor.edu/pianobasics, „Two-Octave Major Arpeggios“: rechts 1-2-3-5, links Finger 4 oder 3 je nach Abstand der unteren Töne.
+- Q5 tonestro.com, „Piano Posture and Hand Position for Beginners“: runde Hand, Knöchel tragen, Daumen mit der Außenkante, Handgelenk in Linie mit dem Unterarm, Hand und Unterarm versetzen statt Finger strecken.
+- Q6 musescore.com, „Piano hand position guide“: gewölbte Hand, Finger auf den Kuppen, Daumen auf der Seite.
+- Ohne eigene Quelle aus dieser Runde (Lehrbuchwissen, bitte in Runde 2 belegen): Akkordgriffe der Umkehrungen, stummer Fingerwechsel, Fingerwechsel bei Tonwiederholung, Drehung des Unterarms bei Alberti und Tremolo, tieferes Hineinrücken bei schwarzen Tasten, Arpeggien ab schwarzer Taste.
+
+## Fingersatz
+| Nr | Regel | Quelle | Prüfung |
+|---|---|---|---|
+| F1 | C, G, D, A, E-Dur und a, e, d, g, c-Moll: rechts 123 1234 123 12345, links 54321 321 4321 321. Abwärts dieselben Finger rückwärts. | Q1 Q2 | schule.js Gruppe A |
+| F2 | H-Dur und h-Moll links 4321 4321 321 4321. F-Dur und f-Moll rechts 1234 123 1234 1234. | Q2 Q3 | A |
+| F3 | Tonarten ab schwarzer Taste: beide Daumen nur auf Weiß, 2 und 3 auf der Zweiergruppe, 2 3 4 auf der Dreiergruppe. B rechts 4(2)123 1234, Es rechts 3 1234 123, As rechts 34 123 1234, Des rechts 23 1234 123, Fis rechts 234 123 1234 1, links 321 4321 (B, Es, As, Des) und 4321 321 (Fis). | Q1 Q2 | A |
+| F4 | Harmonisch Moll ab schwarzer Taste: fis, cis, gis rechts 34 123 123 (oder 23 am Anfang), es rechts 3 1234 123, b rechts 4(2) 123 1234, links fis 4321 321, cis und gis 321 4321, es 21 4321 32, b 21 321 432. | Q3 | A |
+| F5 | Melodisch und natürlich Moll ab weißer Taste: dieselben Finger wie harmonisch. | Q3 | Gegenprobe B |
+| F6 | Am Ende des Laufs auf der Seite des kleinen Fingers wird nicht mehr untergesetzt, wenn die Finger reichen (C-Dur endet 4 5, F-Dur endet 3 4). Der kleine Finger schließt nicht auf Schwarz ab. | Q2 | A und B |
+| F7 | Chromatisch: Schwarz mit 3, Weiß mit 1, rechts 2 auf F und C, links 2 auf E und H. | Q1 | A |
+| F8 | Arpeggio Grundstellung ab weißer Taste: rechts 123 1235. Links 5421 421, bei Weiß-Schwarz-Weiß (D, A, E, H-Dur) 5321 321. | Q1 Q4 | A |
+| F9 | Arpeggio Umkehrungen: rechts 124 1245, links Sextlage 5421, Quartsextlage 5321. Ab schwarzer Taste liegt der Daumen auf der ersten weißen Taste des Dreiklangs (B-Dur rechts 2 124 124). | Q1, sonst Lehrbuch | B |
+| F10 | Dreiklang als Griff: Grundstellung 1 3 5, links 5 3 1. Sextakkord rechts 1 2 5, links 5 3 1. Quartsext rechts 1 3 5, links 5 2 1. Vierstimmig 1 2 3 5 oder 1 2 4 5, Oktave 1 5. | Lehrbuch | A, lehrbuch.js |
+| F11 | Untersetzen nur nach 2, 3 oder 4, nie nach 5. Übersetzen nur mit 3 oder 4 (2 bei Arpeggien). Höchstens eine Terz, bei Arpeggien eine Quarte. | Q1 Q2 | schule.js Regeln: unterNach5, untersatzZuWeit |
+| F12 | In Läufen kein Daumen auf Schwarz. Im Griff darf er. | Q2 | daumenSchwarzImLauf |
+| F13 | Lange Finger kreuzen einander nicht, gebunden nie derselbe Finger auf zwei Tönen nacheinander. | Lehrbuch | langeFingerKreuzen, gleicherFingerLegato |
+| F14 | Bei Sprüngen die Hand versetzen statt strecken. | Q5 | streckenUeberSpanne, weg.js |
+| F15 | Gleiche Figur gleich greifen (Sequenzen). | Lehrbuch | stuecke.js „wechsel“ |
+| F16 | Fünftonraum 1 2 3 4 5, Alberti 5 1 3 1, Tonwiederholung langsam mit einem Finger. | Lehrbuch | lehrbuch.js |
+
+## Haltung und Bewegung
+| Nr | Regel | Quelle | Prüfung |
+|---|---|---|---|
+| H1 | Hand gewölbt, Knöchel tragen und liegen höher als die Kuppen. | Q5 Q6 | lehrer.js Wölbung |
+| H2 | Finger rund, Anschlag mit der Kuppe, Endgelenk knickt nicht nach innen ein. | Q5 Q6 | lehrer.js Mittel- und Endgelenk, kontakt.js |
+| H3 | Daumen leicht gebeugt, spielt mit der Seitenkante. | Q5 Q6 | daumen.js, haltung.js |
+| H4 | Finger liegen nah beieinander, gespreizt wird nur für echte Griffe. | Q5 | lehrer.js Spreizung je Finger |
+| H5 | Handgelenk in Linie mit dem Unterarm, locker, geht seitlich mit. | Q5 | lehrer.js Handdrehung |
+| H6 | Untersetzen: der Daumen wandert vorbereitet unter die Handfläche, die Hand gleitet weiter, kein Ruck. | Q1 | lehrer.js Untersatz sichtbar, Daumen vorher, Ruck |
+| H7 | Übersetzen: der Daumen bleibt liegen, bis der Finger über ihm die Taste hat. | Q1 | lehrer.js Übersatz sichtbar |
+| H8 | Bei schwarzen Tasten rückt die Hand tiefer in die Tasten. | Lehrbuch | noch keine eigene Zahl (haltung.js „Lage längs“) |
+
+## Zahlen (selbst gemessen, 26.12.2026, Stand 6.6.55 gegen diesen Zweig)
+| Messung | vorher | nachher |
+|---|---|---|
+| schule.js A (260 Fälle, 2626 Töne) | 94,4 %, 226 Fälle ganz | 100 %, 260 Fälle ganz |
+| schule.js B Gegenprobe (94 Fälle, 1939 Töne) | 87,1 %, 51 Fälle ganz | 100 %, 94 Fälle ganz |
+| lehrbuch.js (78 Fälle) | 96,2 %, 68 ganz | 99,8 %, 77 ganz |
+| echt.js (34 Fälle, ältere Gegenprobe) | 96,3 %, 28 ganz | 97,0 %, 29 ganz |
+| stuecke.js Summe | weit 22, doppelt 1, hüpfen 1, wechsel 196 | gleich |
+| weg.js Mittel | 0,789 | 0,795 (Kanon rechts 0,81 auf 0,97) |
+| Regeln an den Stücken | unterNach5 0, daumenSchwarzImLauf 1, streckenUeberSpanne 39 | 0, 1, 40 |
+| Fingerzahl auf der Note gegen Finger der Hand | nicht gemessen | 2583 von 2583 gleich |
+| lehrer.js Untersatz sichtbar (Daumenkuppe unter der Handfläche) | 0 von 21 | 0 von 21 (offen, Versuch: 7 von 21) |
+| lehrer.js Übersatz sichtbar | 1 von 21 | 1 von 21 (offen) |
+| lehrer.js Ruck der Hand beim Wechsel, größter Wert | 0,53 Tasten je Bild | 0,53 (Versuch: 0,42) |
+| lehrer.js Daumen vor dem Untersatz | 3,9 Tasten vom Ziel | 3,9 (Versuch: 3,3) |
+| daumen.js Daumen verdeckt (Revolution, Minutenwalzer, Arabesque) | 9,3 %, 3,6 %, 1,2 % | 9,3 %, 4,5 %, 1,2 % (Versuch: 11,5 %, 6,9 %, 3,9 %) |
+| ruhe.js (7 Stücke) | siehe Protokoll | gleich bis auf die dritte Stelle |
+| lehrer.js Wölbung, Endgelenk, Spreizung kleiner Finger | 1,52, 2,4°, 14,7° (p90 34,6°) | gleich |
+
+Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
+Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
+
+## Was nie immer richtig sein kann
+- Fingersatz in Stücken ist zum Teil Geschmack. Für denselben Lauf stehen in guten Ausgaben verschiedene Finger (B-Dur rechts beginnt mit 2 oder 4, Arpeggio in der Quartsextlage 1 2 4 oder 1 2 3). schule.js lässt solche Paare zu.
+- Kleine und große Hände greifen anders. Die App rechnet mit einer mittleren Erwachsenenhand, ein Kind setzt früher um und lässt Oktaven aus.
+- Ein Lauf, der mitten in der Tonleiter beginnt, bekommt hier den Fingersatz der Tonart. Ein Lehrer beginnt je nach Zusammenhang auch einfach mit dem Daumen.
+- Welche Tonart ein Lauf hat, wird aus seinen Tönen geraten (ab 7 Tönen). Kürzere Läufe und Läufe mit fremden Tönen rechnet weiter die Wertesuche.
+- Begleitfiguren mit Pedal (Für Elise links 5 2 1 über eine Oktave) zählt die Prüfung als „Strecken“, sie sind aber der übliche Fingersatz.
+- Verzierungen, stummer Fingerwechsel und Fingersatz nach Phrasierung erkennt die App nicht.
+- Die gezeichnete Hand setzt noch nicht sichtbar unter: bei jedem Untersatz springt die ganze Hand, der Daumen steht bis kurz vor seinem Ton abgespreizt daneben (lehrer.js 0 von 21). Das Modell ließ den Daumen bisher nur bis unter den Zeigefinger schwenken.
+- Versuch vom 26.12. (Commit 90ce1dc, wieder herausgenommen): Daumen darf unter die Handfläche, startet früher, die Hand wartet. Ergebnis 7 von 21 sichtbar und Kontakt etwas besser, aber die Werkbank urteilte am Lauf-Stück schlechter (Ruckmax der Kuppen 0,154 auf 0,289), an 4 von 2340 Bildern lagen zwei Fingerkuppen fast aufeinander, der Daumen war öfter verdeckt.
+- Ein Daumen unter der Hand ist von oben zum Teil verdeckt. Mehr Untersetzen heißt also mehr verdeckter Daumen (daumen.js). Beides zugleich ganz richtig geht nicht.
+- Beim Übersetzen (Finger 3 oder 4 über den Daumen) lässt der Daumen seine Taste zu früh los. Das ist offen.

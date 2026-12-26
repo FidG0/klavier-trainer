@@ -7,7 +7,8 @@ module.exports = function (datei) {
   const f = new Function(`var isBlack=[],wl=[],GLF=3;function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
     (function(){var w=0;for(var p=0;p<128;p++){isBlack[p]=[1,3,6,8,10].indexOf(p%12)>=0;wl[p]=isBlack[p]?w-0.29-0.5+0.29:w;if(!isBlack[p])w++;}})();
     function keyU(p){return wl[p]+(isBlack[p]?0.29:0.5);}
-    ${src.slice(von, bis)}; return {FP:FP,FS22:FS22,F24:typeof F24==='undefined'?null:F24,fingerDP:fingerDP};`)();
+    ${src.slice(von, bis)}; return {FP:FP,FS22:FS22,F24:typeof F24==='undefined'?null:F24,SCHULE:typeof SCHULE==='undefined'?null:SCHULE,fingerDP:fingerDP};`)();
+  if (f.SCHULE && process.env.SCHULE === '0') f.SCHULE.an = false;   /* SCHULE=0: ohne die Schulregeln vom 26.12. */
   f.FS22.on = true; f.FS22.neu = !process.env.ALT;
   return { F24: f.F24, fp: f.FP, fs: f.FS22, rechne(N, hand) {
     const ev = []; N = N.map(n => Object.assign({}, n, { hf: 0 })).sort((a, b) => a.s - b.s || a.p - b.p);
