@@ -73,7 +73,7 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 
              # zwischen zwei Tönen schließt sich die Hand, die Finger spreizen erst kurz vor dem Anschlag wieder auf
              ('Math.min(0.60, Math.max(0.07, gap * 0.95))', 'Math.min(f ? 0.40 : 0.44, Math.max(0.07, gap * 0.8))'), ('var Tn = Math.min(0.60,', 'var Tn = Math.min(f ? 0.40 : 0.44,'),
              # Griffe so suchen, dass der Daumen neben dem Zeigefinger zu sehen bleibt
-             ('v += w * (20 * ex * ex', 'v += w * ((c.f || c.ub ? 0 : 1.5 * Math.pow(Math.max(0, q[0] + 0.45), 2)) + 20 * ex * ex'),
+             ('v += w * (20 * ex * ex', 'v += w * ((c.f || c.rt ? 0 : 1.5 * Math.pow(Math.max(0, q[0] + 0.45), 2)) + 20 * ex * ex'),
              # Handgelenk dreht sichtbar zum spielenden Finger (im Vorbild rund 15 Grad) und gibt beim Halten langsam nach
              ('(c.f - 2) * 0.06', '(c.f - 2) * 0.10'), ('smooth(w, [r], 60000)', 'smooth(w, [r], 6000)'),
              ('0.010 * Math.sin(tw * 1.15 + 2 * sd)', '0.022 * Math.sin(tw * 1.15 + 2 * sd)'), ('(0.035 + 0.035 * idle)', '(0.06 + 0.02 * idle)'), ('(0.035 + 0.035 * (1 - lin(P, P.ten, T)))', '(0.06 + 0.02 * (1 - lin(P, P.ten, T)))'),
