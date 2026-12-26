@@ -2635,6 +2635,63 @@ function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über d
   if ((pb - pa) * (pc - pb) > 0 && (fb - fa) * (fc - fb) < 0 && fb !== 1) c += W.dreh * (fa === 1 && fc === 1 ? 2 : 1);
   return c * eil;
 }
+/* ---- 26.12. Schule: erkannte Tonleitern, chromatische Läufe und Dreiklang-Arpeggien bekommen den Fingersatz der Klavierschulen.
+   Anlass (Marvin 26.12. 20:33 Berlin): „so wie ein Klavierlehrer es einem beibringen würde“. Regeln und Quellen: tests/fingersatz/REGELN.md, Prüfung: tests/fingersatz/schule.js.
+   dur und moll: Finger je Stufe 1 bis 7 für rechts und links, nach Grundton C bis H. Die Wertesuche (abgleich.js) kennt diese Tabellen nicht. ---- */
+var SCHULE = { an: true, k: 40, min: 7, minA: 5, gap: 0.75,
+  dur: ['1231234 1432132', '2312341 3214321', '1231234 1432132', '3123412 3214321', '1231234 1432132', '1234123 1432132', '2341231 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 3214321', '1231234 1321432'],
+  moll: ['1231234 1432132', '3412312 3214321', '1231234 1432132', '3123412 2143213', '1231234 1432132', '1234123 1432132', '3412312 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 2132143', '1231234 1321432'],
+  dS: [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6], mS: [0, -1, 1, 2, -1, 3, -1, 4, 5, 5, 6, 6] };
+function f24Leiter(p, r, side) {   /* p: Töne eines Laufs in eine Richtung r. Rückgabe: Finger je Ton oder null */
+  var m = p.length, k, t, F = [], chrom = true, best = null;
+  for (k = 1; k < m; k++) if (Math.abs(p[k] - p[k - 1]) !== 1) chrom = false;
+  if (chrom) {   /* chromatisch: Schwarz mit 3, Weiß mit dem Daumen, bei zwei weißen Tasten nebeneinander nimmt die äußere den zweiten Finger */
+    for (k = 0; k < m; k++) { var q = p[k], nb = q - side; F.push(isBlack[q] ? 3 : !isBlack[nb] && (p[k - 1] === nb || p[k + 1] === nb) ? 2 : 1); }
+    return F;
+  }
+  if (m < SCHULE.min) return null;
+  for (t = 0; t < 12; t++) for (var mo = 0; mo < 2; mo++) {
+    var G = mo ? SCHULE.mS : SCHULE.dS, ok = true, lt = false, dg = [];
+    for (k = 0; k < m && ok; k++) { var o = ((p[k] - t) % 12 + 12) % 12, g = G[o]; if (g < 0 || (k && ((g - dg[k - 1]) * r + 7) % 7 !== 1)) ok = false; dg.push(g); if (mo && o === 11) lt = true; }
+    if (!ok) continue;
+    var ext = (p[0] - t) % 12 === 0 || (p[m - 1] - t) % 12 === 0, w = mo ? (lt ? 4 : ext ? 2 : 0) : ext ? 3 : 1;   /* Moll mit Leitton, sonst die Tonart, deren Grundton am Rand des Laufs liegt */
+    if (!best || w > best.w) best = { w: w, t: t, mo: mo, dg: dg };
+  }
+  if (!best) return null;
+  var tab = (best.mo ? SCHULE.moll : SCHULE.dur)[best.t].split(' ')[side > 0 ? 0 : 1];
+  for (k = 0; k < m; k++) F.push(+tab[best.dg[k]]);
+  var e = r * side > 0 ? m - 1 : 0, s = e ? -1 : 1, t = e;   /* Ende auf der Seite des kleinen Fingers: reichen die Finger bis zum letzten Ton, wird nicht mehr untergesetzt (C-Dur endet 1 2 3 4 5) */
+  while (F[t] !== 1 && t !== (e ? 0 : m - 1)) t += s;
+  var L = Math.abs(e - t) + 1, f = F[t + s]; if (F[t] === 1 && f >= 3 && f + L <= 5 && !(f + L === 5 && isBlack[p[e]])) for (k = 0; k < L; k++) F[t - s * k] = f + 1 + k;
+  return F;
+}
+function f24Arp(p, r, side) {   /* gebrochener Dur- oder Moll-Dreiklang über mehr als eine Oktave */
+  var m = p.length, k, pcs = [], F = [], pc = function (q) { return (q % 12 + 12) % 12; };
+  for (k = 0; k < m; k++) if (pcs.indexOf(pc(p[k])) < 0) pcs.push(pc(p[k]));
+  if (pcs.length !== 3) return null;
+  pcs.sort(function (x, y) { return x - y; });
+  var iv = '' + (pcs[1] - pcs[0]) + (pcs[2] - pcs[1]) + (12 - pcs[2] + pcs[0]); if ('435435'.indexOf(iv) < 0 && '345345'.indexOf(iv) < 0) return null;
+  function nx(q) { do { q += side; } while (pcs.indexOf(pc(q)) < 0); return q; }
+  var T = Math.min(p[0], p[m - 1]);   /* Daumen auf dem tiefsten Ton. Ist der schwarz, auf der ersten weißen Taste des Dreiklangs dahinter */
+  if (isBlack[pc(T)] && !pcs.every(function (x) { return isBlack[x]; })) { do { T = nx(T); } while (isBlack[pc(T)]); }
+  var n1 = nx(T), n2 = nx(n1), ia = Math.abs(n2 - n1), gp = 12 - Math.abs(n2 - T), x = ia >= 5 ? 4 : gp >= 5 ? 3 : gp === 4 && isBlack[pc(n2)] ? 3 : 4;
+  for (k = 0; k < m; k++) { var c = pc(p[k]); F.push(c === pc(T) ? 1 : c === pc(n1) ? 2 : x); }
+  var e = r * side > 0 ? m - 1 : 0, d = e ? 0 : m - 1; if (F[e] === 1) F[e] = 5; if (F[d] === x) F[d] = 2;
+  return F;
+}
+function f24Schule(st, side) {
+  var n = st.length, i = 0, j, k, F, P = function (k) { return st[k].ps[0].p; }, ein = function (k) { var s = st[k]; return s && s.ps.length === 1 && !s.gl && !s.ps[0].fv; };
+  function lauf(i, r, lo, hi) { var j = i, d; while (ein(j + 1) && (d = (P(j + 1) - P(j)) * r) >= lo && d <= hi && st[j + 1].s - st[j].s < SCHULE.gap) j++; return j; }
+  function toene(i, j) { var a = []; for (var k = i; k <= j; k++) a.push(P(k)); return a; }
+  while (i < n - 1) {
+    if (!ein(i) || !ein(i + 1) || P(i + 1) === P(i)) { i++; continue; }
+    var r = P(i + 1) > P(i) ? 1 : -1; F = null;
+    j = lauf(i, r, 1, 3); if (j - i >= 4) F = f24Leiter(toene(i, j), r, side);
+    if (!F) { j = lauf(i, r, 3, 5); if (j - i + 1 >= SCHULE.minA) F = f24Arp(toene(i, j), r, side); }
+    if (F) { for (k = i; k <= j; k++) st[k].sf = F[k - i]; i = j; } else i++;
+  }
+  st.forEach(function (s) { if (s.sf) s.K.forEach(function (g) { if (g.f[0] !== s.sf) g.c += SCHULE.k; }); });
+}
 function finger24(ev, side) {
   /* zwei Durchgänge: der zweite kennt die Figuren des Stücks und greift dieselbe Figur (auch eine Oktave höher) immer gleich, wie es ein Mensch übt */
   var G = {}, M = f24Weg(ev, side, null, G); if (M && F24.figur) f24Weg(ev, side, M, G);   /* G: Griffe und Übergänge des ersten Durchgangs, der zweite rechnet sie nicht noch einmal */
@@ -2656,7 +2713,7 @@ function f24Weg(ev, side, FM, G) {
     });
     st.push({ s: e.s, ps: ps, K: K, gl: gl });
   });
-  if (!st.length) return null; G.st = st;
+  if (!st.length) return null; if (!G.st && SCHULE.an) f24Schule(st, side); G.st = st;
   function key(k) { var b = st[k].ps, u = b[0].p, t = function (q) { return q ? q.ps.map(function (n) { return n.p - u; }).join() : '-'; }; return u % 12 + '|' + t(st[k - 1]) + '|' + t(st[k]) + '|' + t(st[k + 1]); }
   if (FM) st.forEach(function (s, k) { var q = FM[key(k)]; if (!q || s.gl) return; var tot = 0, x; for (x in q) tot += q[x]; if (tot > 1) s.K.forEach(function (g) { g.c += W.figur * (1 - (q[g.f.join('')] || 0) / tot); }); });
   function nah(A, p) { var b = 0, d = 1e9; A.ps.forEach(function (n, z) { var q = Math.abs(n.p - p); if (q < d) { d = q; b = z; } }); return b; }
