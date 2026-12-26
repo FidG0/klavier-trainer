@@ -39,7 +39,8 @@ async function auf(opt) {
 // Liefert { ok, offen: [...], inert: [...] }. ok heißt: gesperrt genau dann, wenn etwas offen ist, und nie etwas anderes als diese drei.
 const sperre = pg => pg.evaluate(() => {
   const $ = id => document.getElementById(id), da = id => { const e = $(id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; };
-  const offen = ['sheet', 'psheet', 'wsheet', 'xsheet', 'busy', 'isheet', 'asheet', 'cdlg', 'onb'].filter(da).concat(['stfblatt', 'smenu', 'micdeny'].filter(k => document.querySelector('.' + k)));
+  // 26.12. (Endprüfung 8): Rechtsseite, Ergebnis und Bericht sperren jetzt auch, dazu die Karten aus den ersten Minuten (Hörtest und Hilfekarte, Abschlussseite)
+  const offen = ['sheet', 'psheet', 'wsheet', 'xsheet', 'busy', 'isheet', 'asheet', 'cdlg', 'onb', 'resc', 'perfres', 'rsheet'].filter(da).concat(['stfblatt', 'smenu', 'micdeny', 'hoerk'].filter(k => document.querySelector('.' + k))).concat($('lkende') ? ['lkende'] : []);
   const inert = [...document.querySelectorAll('[inert]')].map(e => e.id || e.className || e.tagName);
   const soll = offen.length ? ['app', 'bnav', 'empty'] : [];
   return { ok: JSON.stringify(inert.slice().sort()) === JSON.stringify(soll), offen, inert };

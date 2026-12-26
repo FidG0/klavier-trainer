@@ -98,6 +98,31 @@ function wav(sek) {
   await pg.waitForFunction(() => !__kt.S.demo && __kt.S.notes.length > 5 && document.getElementById('empty').style.display === 'none', null, { timeout: 60000 }).catch(() => {});
   v = await pg.evaluate(() => ({ lib: JSON.parse(localStorage.getItem('kt:lib')).length, alt: JSON.parse(localStorage.getItem('kt:lib')).some(x => x.id === 'Stück 0.mp4:1000'), sterne: !!localStorage.getItem('kt:prog:Stück 0.mp4:1000'), offen: __kt.S.name, toene: __kt.S.notes.length }));
   H.zeile(v.lib === 150 && !v.alt && !v.sterne && v.toene > 5, 'F18: nach „Entfernen“ geht genau das genannte Stück, das neue ist offen', v);
+  // ---- Endprüfung 1: Das alte Stück geht erst, wenn das neue mit Noten gespeichert ist. Abbruch, Fehler und Neustart lassen es liegen ----
+  {
+    const ALT = 'Stück 1.mp4:1001';   // nach dem Lauf oben das am längsten nicht geöffnete
+    await pg.evaluate(() => { window.ktBack(); __kt.S.songId = null; }); await pg.evaluate(k => localStorage.setItem('kt:song:v7:' + k, JSON.stringify({ v: 2, n: [[0, 1, 60, 0.7, 'R', 1, 0]] })), ALT);
+    await pg.goto(pg.url()); await pg.waitForSelector('#splash', { state: 'detached', timeout: 60000 }); await pg.waitForTimeout(400);
+    const lage = () => pg.evaluate(k => { const L = JSON.parse(localStorage.getItem('kt:lib') || '[]'); return { lib: L.length, alt: L.some(x => x.id === k), noten: !!localStorage.getItem('kt:song:v7:' + k), neu: L.some(x => /^Neu\.wav:/.test(x.id)), frage: !document.getElementById('cdlg').hidden, blatt: !document.getElementById('isheet').hidden, busy: document.getElementById('busy').style.display === 'flex' }; }, ALT);
+    const wahl = async () => { await pg.setInputFiles('#file2', { name: 'Neu.wav', mimeType: 'audio/wav', buffer: TON }); await pg.waitForFunction(() => !document.getElementById('cdlg').hidden, null, { timeout: 8000 }).catch(() => {}); const f = await lage(); await pg.evaluate(() => document.getElementById('cyes').click()); await pg.waitForFunction(() => !document.getElementById('isheet').hidden, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(400); return f; };
+    let f = await wahl(), w = await lage();
+    H.zeile(f.frage && /Stück 1/.test(await pg.evaluate(() => document.getElementById('ctext').textContent)) && w.blatt && w.alt && w.noten && w.lib === 150, 'Endprüfung 1: nach „Entfernen“ ist das alte Stück noch da, solange das neue nicht gespeichert ist', w);
+    await pg.evaluate(() => document.getElementById('ino').click()); await pg.waitForTimeout(500); w = await lage();
+    H.zeile(!w.blatt && w.alt && w.noten && w.lib === 150 && !w.neu, 'Endprüfung 1: Abbrechen im Import-Fenster lässt das alte Stück samt Noten liegen', w);
+    f = await wahl();
+    H.zeile(f.frage, 'Endprüfung 1: nach dem Abbrechen fragt die App beim nächsten Versuch wieder', f);
+    await pg.evaluate(() => document.getElementById('igo').click()); await pg.waitForTimeout(1500);
+    const lief = (await lage()).busy; await pg.evaluate(() => { const y = document.getElementById('busycancel'); y.click(); const c = document.getElementById('cdlg'); if (!c.hidden) document.getElementById('cyes').click(); }); await pg.waitForTimeout(700); w = await lage();
+    H.zeile(lief && !w.busy && w.alt && w.noten && w.lib === 150 && !w.neu, 'Endprüfung 1: abgebrochene Analyse lässt das alte Stück liegen, kein halbes neues', w);
+    f = await wahl(); await pg.evaluate(() => document.getElementById('igo').click()); await pg.waitForTimeout(1500);
+    const mitten = await lage();
+    await pg.goto(pg.url()); await pg.waitForSelector('#splash', { state: 'detached', timeout: 60000 }); await pg.waitForTimeout(600); w = await lage();
+    H.zeile(mitten.busy && mitten.alt && w.alt && w.noten && w.lib === 150 && !w.neu, 'Endprüfung 1: Neustart mitten im Import lässt das alte Stück liegen', { mitten, danach: w });
+    f = await wahl(); await pg.evaluate(() => document.getElementById('igo').click());
+    await pg.waitForFunction(() => __kt.S.notes.length > 5 && !__kt.S.demo && document.getElementById('busy').style.display !== 'flex', null, { timeout: 150000 }).catch(() => {});
+    w = await lage(); const neuNoten = await pg.evaluate(() => { const L = JSON.parse(localStorage.getItem('kt:lib') || '[]'), x = L.filter(q => /^Neu\.wav:/.test(q.id))[0]; try { return x ? JSON.parse(localStorage.getItem('kt:song:v7:' + x.id)).n.length : -1; } catch (e) { return -2; } });
+    H.zeile(f.frage && !w.alt && !w.noten && w.neu && neuNoten > 5 && w.lib === 150, 'Endprüfung 1: erst mit gespeicherten Noten des neuen Stücks geht das alte', Object.assign({ neuNoten }, w));
+  }
   H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (volle Liste)', pg.fehler.slice(0, 2)); await pg.zu();
 
   // ---- N14, N31, F21: die Karte „Dein Stück ist bereit“ wirklich sehen (kt:test:bkcard) ----

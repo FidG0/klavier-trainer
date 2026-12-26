@@ -314,8 +314,19 @@ function openFile(f, direct) {
 }
 /* 26.12. (F18): Beim 151. Stück flog das am längsten nicht geöffnete samt Noten und Sternen heraus, nur eine Meldung danach. Jetzt fragt die App
    vorher, nennt das Stück und seine Sterne, und ohne Ja kommt das neue Stück nicht dazu. Liefert true, wenn gefragt wird (dann öffnet erst das Ja). */
+/* 26.12. (Endprüfung 1): „Entfernen“ löschte das alte Stück sofort. Brach man danach den Import ab oder scheiterte die Analyse, war es samt Noten und
+   Sternen weg und kein neues da. Jetzt merkt sich das Ja nur, welches Stück gehen soll (LIBWEG). Es geht erst, wenn das neue sicher gespeichert ist
+   (libWegJetzt aus saveSong und libAdd). Abbruch, Fehler oder ein Neustart mitten im Import lassen das alte Stück liegen. */
+var LIBWEG = null;
+function libWegJetzt() {
+  var w = LIBWEG; if (!w || !S.songId || w.fuer !== S.songId) return;
+  if (!libList().some(function (x) { return x.id === w.fuer; })) return;   /* das neue steht noch nicht sicher in der Liste */
+  LIBWEG = null; if (w.weg !== S.songId) libRemove(w.weg);
+}
 function libVollFrage(f, weiter) {
   var id = f.name + ':' + f.size, L = libList();
+  if (LIBWEG && LIBWEG.fuer !== id) LIBWEG = null;
+  if (LIBWEG) { if (L.some(function (x) { return x.id === LIBWEG.weg; })) return false; LIBWEG = null; }   /* für dieses Stück ist die Frage schon mit Ja beantwortet */
   if (L.length < LIBMAX || L.some(function (x) { return x.id === id; }) || (window.KTLektion && KTLektion.von(id))) return false;
   var fv = favList(), kand = L.filter(function (x) { return x.id !== S.songId && fv.indexOf(x.id) < 0; }).sort(function (a, b) { return (a.t || 0) - (b.t || 0); })[0];
   if (!kand) { S.nameOverride = null; toast('Deine Liste ist voll (' + LIBMAX + ' Stücke) und alle sind Favoriten. Lösche unter „Lieder“ ein Stück oder nimm bei einem das Herz weg, dann ist Platz für das neue.', 'OK'); return true; }   /* mit Knopf: bleibt stehen, bis man es gelesen hat */
@@ -324,7 +335,7 @@ function libVollFrage(f, weiter) {
     st === 1 ? 'In die Liste passen ' + LIBMAX + ' Stücke. Damit das neue Platz hat, muss „' + kand.name + '“ gehen. Du hast es am längsten nicht geöffnet. Seine Noten und sein Stern gehen dabei verloren.'
       : st > 1 ? 'In die Liste passen ' + LIBMAX + ' Stücke. Damit das neue Platz hat, muss „' + kand.name + '“ gehen. Du hast es am längsten nicht geöffnet. Seine Noten und seine ' + st + ' Sterne gehen dabei verloren.'
         : 'In die Liste passen ' + LIBMAX + ' Stücke. Damit das neue Platz hat, muss „' + kand.name + '“ gehen. Du hast es am längsten nicht geöffnet und noch keine Sterne darin gesammelt.',
-    'Entfernen', function () { libRemove(kand.id); S.nameOverride = nm; BSP.own = own; try { weiter(); } finally { BSP.own = false; } }, 'Behalten');
+    'Entfernen', function () { LIBWEG = { weg: kand.id, fuer: id }; S.nameOverride = nm; BSP.own = own; try { weiter(); } finally { BSP.own = false; } }, 'Behalten');
   S.nameOverride = null;
   return true;
 }
@@ -393,7 +404,7 @@ function reanalyzeNow() { if (S.file) { S.noPreset = true; try { localStorage.re
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
 function saveSong() {
   var ab = typeof P === 'object' && P && P.active && P.ab && P.ab[2] === S.songId ? P.ab : [S.A, S.B];   /* 26.12. (Fund F22): Anfang und Ende einer laufenden Übung nicht als eigene Schleife speichern */
-  if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: ab[0], B: ab[1] })); } catch (e) {} return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
+  if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: ab[0], B: ab[1] })); } catch (e) {} libWegJetzt(); return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
     v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { return [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0
@@ -402,9 +413,10 @@ function saveSong() {
   catch (e) {
     /* 13.12. (Prüfer): Bühnenfotos (je bis 150 KB) füllten den Speicher, dann fehlten nach dem Neustart die Noten neuer Stücke.
        Noten gehen vor: erst die Bühnenfotos anderer Stücke wegwerfen (werden bei Bedarf neu gemacht), dann nochmal. */
-    if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); return; } catch (e2) { e = e2; } }
-    storeFull(e);
+    if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e2) { e = e2; } }
+    storeFull(e); return;
   }
+  libWegJetzt();   /* 26.12. (Endprüfung 1): erst jetzt, mit gespeicherten Noten, macht das alte Stück Platz */
 }
 function heroPurge(keepId) {
   var n = 0;
@@ -4682,14 +4694,29 @@ $('file2').onchange = function (e) { openFile(e.target.files[0]); e.target.value
 /* 26.12. (Paket Technik): Die App startet jetzt immer aus dem geprüften Speicher ihrer Fassung (sw.js). Eine neue Fassung richtet sich im Hintergrund ein und wartet.
    Sie übernimmt beim nächsten Start der App oder über „Neu laden“ (swJetzt). Eine offene Seite bekommt nie Dateien einer anderen Fassung.
    Angemeldet wird erst, wenn die Startseite steht: beim allerersten Start lud der Service Worker sonst alles ein zweites Mal, während die Seite noch lud. */
-var swReg = null, swHatte = false, swSelbst = false, swFragt = false, swStill = false, swAnders = false;
-function swJetzt() {
-  var w = swReg && swReg.waiting;
-  if (!w) { location.reload(); return; }
-  swSelbst = true; try { sessionStorage.setItem('kt:swneu', String(Date.now())); } catch (e) {}
-  try { w.postMessage('kt-jetzt'); } catch (e) { location.reload(); return; }
-  setTimeout(function () { location.reload(); }, 4000);   /* Übernahme kam nicht: trotzdem neu laden, die alte Fassung läuft dann weiter */
+var swReg = null, swHatte = false, swSelbst = false, swFragt = false, swStill = false, swAnders = false, swLeise = false, swWahl = 0;
+/* 26.12. (Endprüfung 2): Wer von der Startseite die Dateiauswahl öffnete, während ein Update wartete, verlor beim Zurückkommen die gewählte Datei:
+   Die Startseite galt als ruhig und lud neu. Jetzt sperrt eine offene Dateiauswahl die stille Übernahme (swWahl: gesperrt bis zu diesem Zeitpunkt),
+   bis die Datei da ist oder die Auswahl abgebrochen wurde. Als Netz läuft die Sperre von selbst ab: 10 Minuten nach dem Öffnen, 5 s nach dem Zurückkommen.
+   Und die stille Übernahme (swJetzt(true)) sieht direkt vor dem Neuladen noch einmal nach, ob die Startseite immer noch ruhig ist. */
+function swWahlAn(e) { var t = e && e.target; return !!t && t.tagName === 'INPUT' && t.type === 'file'; }
+document.addEventListener('click', function (e) { if (swWahlAn(e)) swWahl = Date.now() + 600000; }, true);
+document.addEventListener('change', function (e) { if (swWahlAn(e)) swWahl = Date.now() + 3000; }, true);   /* die Datei ist da: kurz weiter sperren, bis ihr Fenster offen ist */
+document.addEventListener('cancel', function (e) { if (swWahlAn(e)) swWahl = 0; }, true);
+function swJetzt(leise) {
+  var w = swReg && swReg.waiting, fertig = false;
+  var laden = function () {
+    if (fertig) return; fertig = true;
+    if (swLeise && !swRuhig()) { swLeise = false; swSelbst = false; toast('Neue Version ist da', 'Neu laden', function () { location.reload(); }); return; }   /* inzwischen tut der Nutzer etwas: nur der Hinweis */
+    location.reload();
+  };
+  swLeise = leise === true;
+  if (!w) { laden(); return; }
+  swSelbst = true; swLaden = laden; try { sessionStorage.setItem('kt:swneu', String(Date.now())); } catch (e) {}
+  try { w.postMessage('kt-jetzt'); } catch (e) { laden(); return; }
+  setTimeout(laden, 4000);   /* Übernahme kam nicht: trotzdem neu laden, die alte Fassung läuft dann weiter */
 }
+var swLaden = null;
 /* Fragt die wartende Fassung nach ihrer Versionsnummer (sw.js liest sie aus ihrer eigenen app.js). Keine Antwort in 3 s: leer. */
 function swWer(w, dann) {
   var fertig = false, ende = function (ver) { if (fertig) return; fertig = true; dann(ver); };
@@ -4700,11 +4727,11 @@ function swWer(w, dann) {
    nicht in der Aufnahme, nicht in der Einführung, kein Blatt und kein Dialog offen, nichts wird gerade getippt. */
 function swRuhig() {
   try {
-    var da = function (id) { var e = $(id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; }, ae = document.activeElement;
+    var ae = document.activeElement;
     if (!document.body.classList.contains('home-on') || $('empty').style.display === 'none' || P.active || M.on || IMP.f) return false;
+    if (swWahl) { if (Date.now() < swWahl) return false; swWahl = 0; }   /* eine Dateiauswahl ist offen oder eben beantwortet */
     if (window.KTExport && KTExport.state && KTExport.state.busy) return false;
-    if (['busy', 'resc', 'onb', 'asheet', 'isheet', 'cdlg', 'wsheet', 'xsheet', 'sheet', 'psheet', 'bspend', 'bsptip', 'perfres', 'rsheet'].some(da)) return false;
-    if (document.querySelector('.micdeny,.smenu,.stfblatt,.hoerk,#lkende')) return false;   /* Stufenblatt und Rechtsseite (rsheet) kamen am 26.12. dazu */
+    if (BLAETTER.some(blattSicht)) return false;   /* 26.12. (Endprüfung 8): dieselbe Liste wie Zurück-Taste und Hintergrund-Sperre */
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return false;
     try { if (localStorage.getItem('kt:importing')) return false; } catch (e) {}
     return true;
@@ -4729,6 +4756,7 @@ function swAn() {
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!swHatte) { swHatte = true; return; }   /* erste Einrichtung übernimmt die offene Seite, da gibt es nichts zu mischen */
       if (swStill) { swStill = false; return; }   /* dieselbe Fassung hat still übernommen */
+      if (swSelbst && swLaden) { swLaden(); return; }   /* eigene Übernahme: neu laden (die stille sieht vorher noch einmal nach, ob die Startseite ruhig ist) */
       if (swSelbst || document.hidden) location.reload();   /* ein anderes Fenster hat die neue Fassung geholt: nicht mit zwei Fassungen weiterlaufen */
       else toast('Neue Version ist da', 'Neu laden', function () { location.reload(); });
     });
@@ -4753,7 +4781,8 @@ function swAn() {
        Die Android-Hülle hält die Seite sonst tagelang offen und bliebe so lange auf der alten Fassung. Mitten im Spiel, im Import oder mit offenem Blatt passiert nichts. */
     document.addEventListener('visibilitychange', function () {
       if (document.hidden || !swReg) return;
-      if (swReg.waiting && swAnders && swRuhig()) { swJetzt(); return; }
+      if (swWahl) swWahl = Math.min(swWahl, Date.now() + 5000);   /* zurück aus der Dateiauswahl: kommt in 5 s keine Datei, war es ein Abbruch */
+      if (swReg.waiting && swAnders && swRuhig()) { swJetzt(true); return; }
       swReg.update().catch(function () {});
     });
     setInterval(function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); }, 30 * 60 * 1000);   /* 6.5.8: auch wenn die App lange offen bleibt, kommt ein Update an */
@@ -5431,6 +5460,38 @@ try { if ($('winlink')) $('winlink').onclick = function () { toast('Download sta
 function ktAwake(on) { try { if (window.KTNative && KTNative.keepAwake) KTNative.keepAwake(!!on); } catch (e) {} }
 var AWK = AWK || { on: null, t: 0 };
 function awakeSet(on) { AWK = AWK || { on: null, t: 0 }; if (AWK.on === on) return; AWK.on = on; ktAwake(on); }
+/* 26.12. (Endprüfung 8): EINE Liste aller Blätter und Karten, von oben nach unten. Aus ihr lesen die Zurück-Taste (ktBack), die Sperre des Hintergrunds
+   (hintergrundSperre) und die Frage, ob die Startseite ruhig ist (swRuhig). Vorher waren es drei Listen, und der Sperre fehlten Rechtsseite, Ergebnis und Bericht.
+   id oder q: woran man sieht, dass es offen ist (blattSicht). da: eigene Prüfung der Zurück-Taste, wo sie davon abweicht. zu: was Zurück tut (false heißt: weiter
+   nach unten). frei: sperrt den Hintergrund nicht (Hinweise im Spiel, die man zusammen mit dem Spiel bedient). Neue Blätter und Karten gehören hier hinein. */
+var BLAETTER = [
+  /* Bericht (Leistungstest, Erkennung) und Rückfrage liegen über allem (F4 bis F7, F24) */
+  { id: 'perfres', zu: function () { $('perfres').style.display = 'none'; } },
+  { id: 'cdlg', da: function () { return !$('cdlg').hidden; }, zu: function () { $('cno').click(); } },
+  /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
+  { id: 'busy', zu: function () { if ($('busy').classList.contains('bkok')) { if (BK.zu) BK.zu(); else $('bkgo').click(); } else if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); } },
+  { q: '#lkende', da: function () { return !!$('lkende') && !!window.KTLektion && !!KTLektion.endeZu; }, zu: function () { KTLektion.endeZu(); } },   /* Abschlussseite der Lektionen */
+  { id: 'resc', zu: function () { hideRes(); } },
+  /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
+  { id: 'onb', da: function () { return !$('onb').hidden; }, zu: function () { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } } },
+  { q: '.stfblatt', zu: function () { document.querySelector('.stfblatt').remove(); } },   /* Stufenblatt: blieb offen, im Reiter Lieder ging die App sogar in den Hintergrund */
+  { q: '.hoerk', da: function () { return !!HH.el; }, zu: function () { return hhZu(); } },   /* Hörtest und Hilfekarte „Ich höre nichts“ */
+  { q: '#bspend', frei: 1, zu: function () { $('bspend').remove(); } },
+  /* 23.12.: läuft schon eine Übung, beendet Zurück die Übung und nicht nur einen übrig gebliebenen Hinweis. Sonst schließt Zurück nur, spielt nicht ab */
+  { q: '#bsptip', frei: 1, zu: function () { if (P.active) bspClose(); if (!$('bsptip')) return false; bspMark('tipps'); BSP.step = 9; bspClose(); } },
+  { id: 'rsheet', da: function () { return !!window.KTRecht && KTRecht.offen(); }, zu: function () { KTRecht.zu(); } },   /* Rechtsseite liegt über den Einstellungen */
+  { id: 'asheet', da: function () { return !$('asheet').hidden; }, zu: function () { aboZu(); } },   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
+  { id: 'isheet', da: function () { return !$('isheet').hidden; }, zu: function () { closeImport(); IMP.f = null; LIBWEG = null; } },
+  { id: 'wsheet', zu: function () { $('wsheet').style.display = 'none'; } },
+  { id: 'xsheet', da: function () { var e = $('xsheet'); return !!e && getComputedStyle(e).display !== 'none' && !(window.KTExport && window.KTExport.state.busy); }, zu: function () { $('xsheet').style.display = 'none'; } },
+  { id: 'sheet', zu: function () { if ($('sheet').dataset.pg && $('sheet').dataset.pg !== 'main') sheetPage('main'); else $('sheet').style.display = 'none'; } },
+  { id: 'psheet', zu: function () { $('psheet').style.display = 'none'; } },
+  { q: '.mikvor', da: function () { var m = document.querySelector('.mikvor'); return !!m && !!m.ktZu; }, zu: function () { document.querySelector('.mikvor').ktZu(); } },   /* Zurück vor der Mikrofon-Frage entscheidet nichts */
+  { q: '.micdeny', zu: function () { document.querySelector('.micdeny .mdno').click(); } },
+  { q: '.smenu', zu: function () { document.querySelector('.smenu .cl').click(); } }
+];
+/* wirklich zu sehen (berechnete Anzeige), nicht nur das Attribut: ein per Stil versteckter Dialog zählt nicht */
+function blattSicht(b) { if (b.id) { var e = $(b.id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; } return !!document.querySelector(b.q); }
 window.ktBack = function () {
   setTimeout(hintergrundSperre, 0);   /* 26.12. (T41): nach jedem Zurück stimmt die Sperre des Hintergrunds sicher wieder */
   var vis1 = function (id) { var e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
@@ -5438,29 +5499,8 @@ window.ktBack = function () {
   if (window.KTExport && KTExport.state.busy) { if (KTExport.state.stop) KTExport.stop(false); return true; }
   /* 26.12. (F4 bis F7, F24): Zurück schließt immer zuerst das Oberste. Bericht (Leistungstest, Erkennung) und Rückfrage liegen über allem,
      also zuerst. Vorher blieb der Bericht über der Startseite stehen, und die Rückfrage „Analyse abbrechen?“ wäre unter dem Import-Zweig verdeckt. */
-  if (vis1('perfres')) { $('perfres').style.display = 'none'; return true; }
-  if (!$('cdlg').hidden) { $('cno').click(); return true; }
-  /* 12.12.: Zurück beim Import: nach einem Fehler wie „Zur Startseite“, während der Arbeit nichts tun (Abbrechen ist der Knopf) */
-  if (vis1('busy')) { if ($('busy').classList.contains('bkok')) { if (BK.zu) BK.zu(); else $('bkgo').click(); } else if ($('busy').classList.contains('bkfail')) busyLeave(); else toast('Zum Beenden tippe auf „Abbrechen“'); return true; }
-  if ($('lkende') && window.KTLektion && KTLektion.endeZu) { KTLektion.endeZu(); return true; }   /* 26.12.: Abschlussseite der Lektionen */
-  if (vis1('resc')) { hideRes(); return true; }
-  /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
-  if (!$('onb').hidden) { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } return true; }
-  var stb = document.querySelector('.stfblatt'); if (stb) { stb.remove(); return true; }   /* Stufenblatt: blieb offen, im Reiter Lieder ging die App sogar in den Hintergrund */
-  if (hhZu()) return true;   /* 26.12.: Hörtest und Hilfekarte „Ich höre nichts“ */
-  if ($('bspend')) { $('bspend').remove(); return true; }
-  if ($('bsptip') && P.active) bspClose();   /* 23.12.: läuft schon eine Übung, beendet Zurück die Übung und nicht nur einen übrig gebliebenen Hinweis */
-  if ($('bsptip')) { bspMark('tipps'); BSP.step = 9; bspClose(); return true; }   /* Zurück schließt nur, spielt nicht ab */
-  if (window.KTRecht && KTRecht.offen()) { KTRecht.zu(); return true; }   /* 26.12.: Rechtsseite liegt über allem, Zurück schließt zuerst sie */
-  if (!$('asheet').hidden) { aboZu(); return true; }   /* 13.12.: Abo-Fenster und Import-Fenster schließen statt zur Startseite zu springen */
-  if (!$('isheet').hidden) { closeImport(); IMP.f = null; return true; }
-  if (vis1('wsheet')) { $('wsheet').style.display = 'none'; return true; }
-  if (vis1('xsheet') && !(window.KTExport && window.KTExport.state.busy)) { $('xsheet').style.display = 'none'; return true; }
-  if (vis1('sheet')) { if ($('sheet').dataset.pg && $('sheet').dataset.pg !== 'main') { sheetPage('main'); return true; } $('sheet').style.display = 'none'; return true; }
-  if (vis1('psheet')) { $('psheet').style.display = 'none'; return true; }
-  var mvo = document.querySelector('.mikvor'); if (mvo && mvo.ktZu) { mvo.ktZu(); return true; }   /* 26.12.: Zurück vor der Mikrofon-Frage entscheidet nichts */
-  if (document.querySelector('.micdeny')) { document.querySelector('.micdeny .mdno').click(); return true; }
-  if (document.querySelector('.smenu')) { document.querySelector('.smenu .cl').click(); return true; }
+  /* 26.12. (Endprüfung 8): Reihenfolge und Verhalten stehen jetzt in BLAETTER (gleich hierüber), dieselbe Liste lesen hintergrundSperre und swRuhig */
+  for (var bi = 0; bi < BLAETTER.length; bi++) { var bl = BLAETTER[bi]; if ((bl.da ? bl.da() : bl.id ? vis1(bl.id) : !!document.querySelector(bl.q)) && bl.zu() !== false) return true; }
   if (perfTestStop()) { toast('Leistungstest beendet'); return true; }   /* lief sonst beim nächsten Abspielen irgendeines Stücks weiter */
   if ($('empty').style.display !== 'none') {   /* nicht die berechnete Anzeige: beim Öffnen blendet die Startseite noch 0,28 s aus */
     if ($('v-lib').classList.contains('lsearch')) { $('lsearchbtn').click(); return true; }   /* offene Suche zuerst schließen */
@@ -5688,7 +5728,7 @@ function libAdd(file) {
   L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
   /* 25.12. (Prüfung): Öffnen setzte Sterne, Teile und die Stelle zum Weiterüben in der Liste zurück. Wer dann ohne neuen Stern schloss, sah auf der Startseite 0 Sterne */
   if (_old) ['got', 'tot', 'diff', 'secs', 'cur', 'pos', 'dur', 'secT', 'added'].forEach(function (k) { if (_old[k] != null) L[0][k] = _old[k]; });
-  if (KTStill(file.name)) { L[0].saved = true; libSave(L); return; }   /* besteht nur aus Noten, da ist nichts zu speichern */
+  if (KTStill(file.name)) { L[0].saved = true; libSave(L); libWegJetzt(); return; }   /* besteht nur aus Noten, da ist nichts zu speichern */
   /* 26.12. (Prüfung): jedes Öffnen schrieb das ganze Video neu, und solange das lief oder wenn es scheiterte, stand dort „Video fehlt“. Liegt es schon da, bleibt es liegen */
   if (_old && _old.saved) L[0].saved = true;
   libSave(L);
@@ -5949,15 +5989,16 @@ if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', '
    Alle diese Ebenen decken den ganzen Bildschirm, für Finger ändert sich nichts. Vorher konnte der Fokus hinter ein offenes Blatt wandern */
 function hintergrundSperre() {
   /* gemessen wird, was wirklich zu sehen ist (berechnete Anzeige), nicht nur das Attribut: ein per Stil versteckter Dialog darf nichts sperren */
-  var vis = function (id) { var e = $(id); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; };
-  var offen = vis('sheet') || vis('psheet') || vis('wsheet') || vis('xsheet') || vis('busy') || vis('isheet') || vis('asheet') || vis('cdlg') || vis('onb') || !!document.querySelector('.stfblatt,.smenu,.micdeny,.hoerk,#lkende');
+  var offen = BLAETTER.some(function (b) { return !b.frei && blattSicht(b); });   /* 26.12. (Endprüfung 8): aus der gemeinsamen Liste, jetzt auch Rechtsseite, Ergebnis und Bericht */
   SPERRE.forEach(function (id) { var e = $(id); if (!e) return; if (offen) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
   return offen;
 }
 var SPERRE = ['app', 'empty', 'bnav'];
 if (window.MutationObserver) {
-  ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg', 'onb', 'busy'].forEach(function (id) { var e = $(id); if (e) new MutationObserver(hintergrundSperre).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] }); });
-  new MutationObserver(hintergrundSperre).observe(document.body, { childList: true });
+  /* jedes Blatt der gemeinsamen Liste wird beobachtet, auch eines, das erst später entsteht (Rechtsseite) */
+  var sperreSchau = function () { BLAETTER.forEach(function (b) { if (!b.id || b.beob) return; var e = $(b.id); if (!e) return; b.beob = 1; new MutationObserver(hintergrundSperre).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] }); }); };
+  sperreSchau();
+  new MutationObserver(function () { sperreSchau(); hintergrundSperre(); }).observe(document.body, { childList: true });
   /* Sicherheitsnetz: die Seite darf nie gesperrt zurückbleiben. Ist beim nächsten Tipp, Tastendruck oder Zurück noch etwas gesperrt, wird neu gemessen.
      Kostet im Spiel nichts (ein Attribut lesen), solange nichts gesperrt ist */
   var sperreNach = function () { if (SPERRE.some(function (id) { var e = $(id); return e && e.hasAttribute('inert'); })) hintergrundSperre(); };
@@ -6578,8 +6619,8 @@ function ivWelle(f, dauer) {
 }
 function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeAttribute('src'); try { iv.load(); } catch (e) {} if (IMP.url) { URL.revokeObjectURL(IMP.url); IMP.url = null; } }
 $('igo').onclick = function () { var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };
-$('ino').onclick = function () { closeImport(); IMP.f = null; };
-$('isheet').onclick = function (e) { if (e.target === this) { closeImport(); IMP.f = null; } };
+$('ino').onclick = function () { closeImport(); IMP.f = null; LIBWEG = null; };
+$('isheet').onclick = function (e) { if (e.target === this) { closeImport(); IMP.f = null; LIBWEG = null; } };
 
 /* ============ Abo (13.12. vorbereitet, 26.12. fertig gemacht) ============
    SCHALTER AUS, bis Marvin Ja sagt. Solange ABO.an false ist, ändert sich für niemanden etwas.
@@ -6980,6 +7021,7 @@ function impMarkOff() { try { localStorage.removeItem('kt:importing'); } catch (
 function busyLeave() {
   /* nach einem Fehler nicht in einer leeren Spielansicht landen */
   busy(false); bpStop(); S.raw = null;
+  if (BK.failId) LIBWEG = null;
   if (BK.failId || !S.notes.length) { S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true); showHome(); }
 }
 $('busyretry').onclick = function () {
@@ -7006,7 +7048,7 @@ $('busycancel').onclick = function () {
   busyAbbruch();
 };
 function busyAbbruch() {
-  BK.frage = false;
+  BK.frage = false; LIBWEG = null;
   BK.auto = false; BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
   busy(false); impMarkOff(); BK.later = null; S.raw = null; S.scan = null; S.preset = null;
   /* Stück hatte schon Noten (z. B. „Neu analysieren“): im Stück bleiben, alte Noten wieder laden */
@@ -7298,7 +7340,7 @@ window.KTCore = { progUm: progUm, ton: function (m) { if (m === undefined) retur
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
 window.__kt = { libList: libList, libSave: libSave, warm: WARM, takt: TAKT, taktSkip: taktSkip, uhr: function () { return UHR.off || UHR.t == null ? v.currentTime : UHR.t; }, applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
-window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
+window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch; window.__kt.hhZeigen = hhZeigen; window.__kt.blaetter = BLAETTER;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
 })();
 
 /* 24.12. In den Einstellungen und im Üben-Blatt schaltet die ganze Zeile, nicht nur der kleine Schalter am Rand */
