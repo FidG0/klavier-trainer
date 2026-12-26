@@ -86,7 +86,31 @@ Enge Lage heißt: alle Töne der Hand innerhalb von 0,55 s liegen in höchstens 
 | Werkbank `--bewegung` gegen 0142384 (lehrer 0-34, sprung, Stück 0, minutenwalzer, rach-cis je 0-20) | | | fünfmal „nichts schlechter“, Treffer wie vorher (100 %, Minutenwalzer links 99 %) |
 
 Ursache des Fächers waren drei Regeln im Bewegungsteil, nicht die Ruhehaltung (die stand schon fast parallel): ein Mindestwinkel zwischen Nachbarfingern (`eng`), ein fester Abstand des freien Daumens zum Zeigefinger (`dluft`) und das Mitziehen von Ring- und Mittelfinger durch den kleinen Finger. Stellen: tests/hand-3d/bau.py.
-Offen bleibt: Untersetzen und Übersetzen sind weiter nicht sichtbar (0 und 1 von 21), die Hand dreht im Griff zu wenig mit, der kleine Finger steht in enger Lage noch rund 3° weiter ab als im Vorbild.
+Stand nach Runde 2: Untersetzen und Übersetzen waren noch nicht sichtbar (0 und 1 von 21, gelöst in Runde 3, siehe unten), die Hand dreht im Griff zu wenig mit, der kleine Finger steht in enger Lage noch rund 3° weiter ab als im Vorbild.
+
+### Unter- und Übersetzen, Runde 3 (26.12.2026, Stand 2f9f6b7 gegen Zweig paket/g1c)
+Vorher sprang bei jedem Untersatz die ganze Hand zum Daumen. Jetzt plant `planG` in kthandweich.js den Wechsel als gleichmäßiges Gleiten: von der Lage des Fingers davor in die Lage des Fingers danach.
+Der Daumen bekommt dafür eine eigene Lage unter der Handfläche (`c.rt`). Beim Übersetzen spielt er aus seiner normalen Lage und bleibt liegen, bis der Finger über ihm unten ist (`c.ue`), erst dann kommt er wieder hervor. Schalter `HP.unter` (gemalte Hand 0 = wie vorher, räumliche Hand 0,8 in bau.py), `HP.ueber` 0.
+| Messung | vorher | nachher |
+|---|---|---|
+| lehrer.js Untersatz sichtbar (C-, H-, Es-Dur, beide Hände, auf und ab, Arpeggio, schneller Lauf) | 0 von 21 | 18 von 21 (die drei übrigen: H-Dur rechts einmal knapp, zweimal im schnellen Lauf mit 0,12 s je Ton) |
+| lehrer.js Übersatz sichtbar | 1 von 21 | 17 von 21 (übrig: zweimal schneller Lauf, je einmal H-Dur und Es-Dur rechts) |
+| lehrer.js Ruck der Hand beim Wechsel (Tasten je Bild) | med 0,22, max 0,53 | med 0,15, max 0,39 (ohne den schnellen Lauf 0,42 auf 0,37; C-Dur 0,32 auf 0,29) |
+| lehrer.js Daumen beim Anschlag des Fingers davor | 3,33 Tasten vom Ziel | 2,54 |
+| lehrer.js enge Lage ohne Unter- und Übersatz (214 Anschläge): Daumen, Zeige, Ring, Klein, Spanne | 21,0°, 0,7° innen, 1,7°, 8,8°, 4,20 | 20,6°, 1,0° innen, 1,5°, 8,4°, 4,15 |
+| lehrer.js Oktavgriff: Zeige bis Ring, Handdrehung | 4,5°, 5,9° | 4,5°, 5,9° (Drehung im weiten Griff weiter offen) |
+| kontakt.js, 8 Stücke bis 40 s (3506 Töne), gemessen am ersten Commit der Runde (b504a2c): sofort, Anschlag, gehalten, Klang | 97,5, 97,9, 96,0, 83,0 % | 97,6, 98,1, 96,2, 83,4 % |
+| kontakt.js, 8 Stücke (b504a2c): leer, nie, Sprünge, kreuzt | 20,6 %, 2, 4286, 0,01 % | 21,0 %, 2, 4286, 0,00 % |
+| kontakt.js einzelne Stücke (b504a2c), schlechter | | Revolution sofort 96,5 auf 95,5 %, Sprung „leer“ 43,5 auf 52,0 % |
+| ruhe.js Hand Ruck99 (Sprung, Fantaisie, Revolution) | 0,094, 0,101, 0,179 | 0,093, 0,097, 0,167 (größter Einzelwert Sprung 0,105 auf 0,115 schlechter, Fantaisie 0,158 auf 0,139 besser) |
+| ruhe.js Finger Ruck99 (Sprung, Fantaisie, Revolution) | 0,089, 0,106, 0,158 | 0,092, 0,114, 0,170 (schlechter: der Daumen legt jetzt mehr Weg zurück) |
+| ruhe.js Finger, größter Einzelwert (Sprung, Entertainer, Fantaisie, Revolution) | 0,155, 0,128, 0,374, 0,378 | 0,235, 0,148, 0,386, 0,368 (die ersten drei schlechter) |
+| daumen.js verdeckt beim Unter- oder Übersetzen (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 2,7, 10,1, 4,2, 1,3 % | 3,1, 11,6, 5,7, 6,7 % (dort gehört er unter die Hand) |
+| daumen.js verdeckt sonst (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 0,5, 1,3, 0,8, 0,0 % | 1,1, 1,7, 2,2, 0,3 % (schlechter: Stellen direkt vor oder nach einem Wechsel, außerhalb des Fensters von daumen.js) |
+| gemalte Hand (`?hand=alt`): Bahn und Haltung an C-Dur, zwei Oktaven, beide Hände | | 9786 Werte verglichen, Abweichung 0 |
+
+Offen nach Runde 3: Drehung der Hand im weiten Griff (5,9° statt 20 bis 27°), seitliches Mitgehen des Handgelenks, schnelle Läufe (unter 0,15 s je Ton springt die Hand weiter), und der Daumen bleibt nach seinem Ton noch rund 0,2 s unter der Hand.
+
 
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
 Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
@@ -98,7 +122,7 @@ Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.j
 - Welche Tonart ein Lauf hat, wird aus seinen Tönen geraten (ab 7 Tönen). Kürzere Läufe und Läufe mit fremden Tönen rechnet weiter die Wertesuche.
 - Begleitfiguren mit Pedal (Für Elise links 5 2 1 über eine Oktave) zählt die Prüfung als „Strecken“, sie sind aber der übliche Fingersatz.
 - Verzierungen, stummer Fingerwechsel und Fingersatz nach Phrasierung erkennt die App nicht.
-- Die gezeichnete Hand setzt noch nicht sichtbar unter: bei jedem Untersatz springt die ganze Hand, der Daumen steht bis kurz vor seinem Ton abgespreizt daneben (lehrer.js 0 von 21). Das Modell ließ den Daumen bisher nur bis unter den Zeigefinger schwenken.
-- Versuch vom 26.12. (Commit 90ce1dc, wieder herausgenommen): Daumen darf unter die Handfläche, startet früher, die Hand wartet. Ergebnis 7 von 21 sichtbar und Kontakt etwas besser, aber die Werkbank urteilte am Lauf-Stück schlechter (Ruckmax der Kuppen 0,154 auf 0,289), an 4 von 2340 Bildern lagen zwei Fingerkuppen fast aufeinander, der Daumen war öfter verdeckt.
+- Unter- und Übersetzen zeigt die Hand seit Runde 3 (siehe oben). Schneller als 0,15 s je Ton versetzt sie weiter die ganze Hand (`HP.unterT`), wie es auch ein Pianist im schnellen Lauf tut.
+- Der erste Versuch vom 26.12. (Commit 90ce1dc, wieder herausgenommen) ließ die Hand beim Untersatz warten und danach springen (Ruck der Kuppen 0,154 auf 0,289). Runde 3 lässt sie stattdessen gleichmäßig gleiten.
 - Ein Daumen unter der Hand ist von oben zum Teil verdeckt. Mehr Untersetzen heißt also mehr verdeckter Daumen (daumen.js). Beides zugleich ganz richtig geht nicht.
-- Beim Übersetzen (Finger 3 oder 4 über den Daumen) lässt der Daumen seine Taste zu früh los. Das ist offen.
+- Von oben gesehen liegt der Daumen beim Untersetzen rund 0,3 bis 0,5 s ganz unter der Hand, sie sieht dann aus wie eine Hand mit vier Fingern. Welcher Finger spielt, zeigt in dem Moment nur die Fingerzahl auf der Note.
