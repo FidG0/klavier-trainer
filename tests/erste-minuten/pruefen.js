@@ -54,6 +54,12 @@ srv.listen(0, async () => {
     pr('Zurück schließt die Karte', await pg.evaluate(() => ktBack() === true && !document.getElementById('hoerk') && __kt.P.active));
     await pg.evaluate(() => __mik.still());
     pr('N1: an derselben Stelle kommt die Karte kein zweites Mal', await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 9500)); return !document.getElementById('hoerk'); }));
+    /* 26.12. (Runde 2): fester kleiner Weg in der Hörleiste, weil die Karte je Stelle nur einmal von selbst kommt */
+    const weg = await pg.evaluate(() => { const b = document.getElementById('mhilf'); if (!b) return null; const r = b.getBoundingClientRect(), m = document.getElementById('micbar').getBoundingClientRect(); return { text: b.textContent, sichtbar: getComputedStyle(b).display !== 'none' && r.height >= 24, drin: r.left >= 0 && r.right <= innerWidth && m.left >= 0 && m.right <= innerWidth, tippbar: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b }; });
+    pr('fester Weg: in der Hörleiste steht „Ton kommt nicht an?“, sichtbar und antippbar', !!weg && weg.text === 'Ton kommt nicht an?' && weg.sichtbar && weg.drin && weg.tippbar, weg);
+    await pg.click('#mhilf'); await pg.waitForSelector('#hoerk h3', { timeout: 3000 }).catch(() => {});   /* an dieser Stelle kam vorher ein falscher Ton an: die Karte nennt dann diesen Fall */
+    pr('fester Weg: ein Tipp öffnet die Hilfekarte an derselben Stelle wieder', /^Ich höre (nichts|dich, aber nicht den gesuchten Ton)$/.test(await titel(pg)) && /Ton 1 /.test(await pg.textContent('#mstat')), await titel(pg));
+    pr('fester Weg: solange die Karte offen ist, ist die Zeile weg, Zurück schließt die Karte', await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 600)); const b = document.getElementById('mhilf'), weg = !b || getComputedStyle(b).display === 'none'; return weg && ktBack() === true && !document.getElementById('hoerk') && __kt.P.active; }));
     await pg.evaluate(() => document.getElementById('next').click());
     pr('N1: an der nächsten Stelle wieder nach 8 s', await wT(pg, 'Ich höre nichts', 11000) && /Ton 2 /.test(await pg.textContent('#mstat')));
     await pg.evaluate(() => [].find.call(document.querySelectorAll('#hoerk [data-w]'), x => x.dataset.w === 'weiter').click());

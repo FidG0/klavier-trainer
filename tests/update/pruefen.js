@@ -5,6 +5,8 @@
 //   offen     Update von der neuen auf eine noch neuere bei offener App: nichts gemischt, „Neu laden“ übernimmt, danach ohne Netz
 //   zurueck   Zurück aus dem Hintergrund: wartet eine neue Fassung, lädt die Startseite von selbst neu. Im Spiel und mit offenem Blatt nicht
 //   waehler   Update wartet, Dateiauswahl von der Startseite: Zurückkommen lädt nicht neu, die gewählte Datei kommt an
+//   spaet     Die neue Fassung übernimmt, während die App bedient wird: kein Neuladen mitten im Tipp, erst im nächsten ruhigen Moment
+//   gleich    Gleiche Kennung, geänderte Datei, Speicher voll: der laufende Speicher bleibt unberührt, die laufende Fassung startet weiter, auch ohne Netz
 //   start     Update bei offener App, Browser beendet: der nächste Start läuft mit der neuen Fassung, auch ohne Netz
 //   haengt    Server hängt bei einer Datei: Start kommt trotzdem sofort. Hängt er beim Update, bleibt die alte Fassung, später klappt es
 //   fehler    Server liefert 503: Start heil. Beim Update: nichts Halbes bleibt liegen, alte Fassung heil, später klappt es
@@ -29,7 +31,7 @@ const stufen = {};
 function stufe(name) {
   if (stufen[name]) return stufen[name];
   if (name === 'live') return (stufen.live = { name, v: 'kt-v245', version: '6.6.54', lies: ausGit });
-  const nr = name === 'A' ? 946 : 947, version = '9.9.' + nr, eig = new Map();
+  const nr = name === 'A' || name === 'A2' ? 946 : 947, version = '9.9.' + nr, eig = new Map();   /* A2: dieselbe Kennung und Nummer wie A, aber zwei Dateien mit anderem Inhalt (vergessen, die Kennung hochzuzählen) */
   const lies = (p) => {
     if (eig.has(p)) return eig.get(p);
     let b = ausOrdner(p);
@@ -84,6 +86,8 @@ async function browser(dir) {
     try { const si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kt:ver') M.version = String(v); return si.apply(this, arguments); }; } catch (e) {}   /* welche Fassung in dieser Seite läuft (app.js schreibt sie beim Start) */
     window.addEventListener('error', e => { M.fehler.push(String(e.message || (e.target && (e.target.src || e.target.href)) || e).slice(0, 160)); }, true);
     try { navigator.serviceWorker.addEventListener('message', e => { M.post.push(e.data); }); } catch (e) {}
+    /* jedes Verlassen der Seite merken: wie lange stand die Startseite da schon (ms), -1 = das Ladebild stand noch. Überlebt das Neuladen (sessionStorage). */
+    try { window.addEventListener('pagehide', () => { try { const l = JSON.parse(sessionStorage.getItem('kt:test:weg') || '[]'); l.push(M.marken.ladebildWeg ? Math.round(performance.now()) - M.marken.ladebildWeg : -1); sessionStorage.setItem('kt:test:weg', JSON.stringify(l)); } catch (e) {} }); } catch (e) {}
   });
   c.__dir = dir; return c;
 }
@@ -152,7 +156,7 @@ const FAELLE = {
     jetzt = stufe('A'); await update(pg); const w = await wartet(pg); let s = await stand(pg);
     soll('neue Fassung richtet sich ein und wartet, alter Speicher bleibt ganz', w && s.caches['kt-v245'] && s.caches['kt-v245'].ganz && s.caches[jetzt.v] && s.caches[jetzt.v].ganz, s.caches);
     soll('alte Seite sieht den Hinweis', s.toast.some(t => /Neue Version/.test(t)), s.toast);
-    await pg.evaluate(() => location.reload()); await ruhe(pg, 400); await fertig(pg); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg, null, 30000);
+    await pg.evaluate(() => { try { sessionStorage.removeItem('kt:test:weg'); } catch (e) {} location.reload(); }); await ruhe(pg, 400); await fertig(pg); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg, null, 30000);
     /* 26.12. (Endprüfung 3): Hier stand eine feste Pause von 2,5 s, danach wurde gemessen. Die neue Fassung übernimmt aber erst, wenn die Seite steht: app.js meldet sich
        1,2 s nach dem Ladebild an, fragt die wartende Fassung nach ihrer Nummer und lässt sie dann übernehmen, erst dabei geht der alte Speicher. Auf einem
        beschäftigten Rechner dauert das länger als 2,5 s, der Test maß zu früh. Jetzt wartet er, bis der alte Speicher weg ist (höchstens 20 s), und nennt die Zeit. */
@@ -161,6 +165,10 @@ const FAELLE = {
     s = await stand(pg);
     soll('nach „Neu laden“: neue Fassung, nur noch ihr Speicher, Daten da', !!allein && s.version === jetzt.version && nurGanz(s, jetzt.v) && s.daten === 'meine Daten' && s.bereit, { v: s.version, caches: s.caches, err: pg.__err, alterSpeicherWegNachMs: msAuf });
     console.log('         alter Speicher war ' + msAuf + ' ms nach dem Ladebild weg');
+    /* 26.12. (Runde 2): Die Seite lud nach „Neu laden“ ein zweites Mal von selbst neu, sobald die neue Fassung übernahm, im Protokoll 9,7 s nachdem die Startseite stand
+       (index.html swNeu). Das kann mitten in den ersten Tipp fallen. Erlaubt ist das Neuladen nur, solange das Ladebild steht (-1 in der Liste). */
+    await ruhe(pg, 1500); const weg = await pg.evaluate(() => JSON.parse(sessionStorage.getItem('kt:test:weg') || '[]')).catch(() => ['?']);
+    soll('nach „Neu laden“ lädt die Seite nicht noch einmal neu, wenn die Startseite schon steht', weg.length >= 1 && weg.slice(1).every(x => x === -1), { verlassenNachMs: weg });
     logNeu(); await pg.close(); pg = await seite(c); await ruhe(pg, 3000); s = await stand(pg); let l = logNeu();
     soll('nächster Start kommt ganz aus dem Speicher', kernAnfragen(l).length === 0 && s.version === jetzt.version && s.marke['ktthemes.js'] === 'A', { anfragen: kernAnfragen(l), marke: s.marke });
     await c.close();
@@ -249,6 +257,49 @@ const FAELLE = {
     await ruhe(pg, 600); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg && window.__m.version === '9.9.947', null, 30000); const s = await stand(pg);
     soll('Dateiauswahl ohne Datei verlassen: erst nichts, nach der Frist lädt das nächste Zurückkehren von selbst neu', gleich && s.version === '9.9.947' && nurGanz(s, 'kt-v947') && s.daten === 'meine Daten', { gleich, v: s.version, caches: s.caches });
     await c.close();
+  },
+  /* 26.12. (Runde 2): Übernimmt die neue Fassung, ohne dass diese Seite es gerade verlangt hat (index.html hatte beim Start darum gebeten und die Übernahme kam spät,
+     oder ein zweites Fenster), lud die Seite sofort neu oder zeigte nur den Hinweis. Jetzt: bei offenem Blatt nichts, kurz nach einem Tipp nichts, in Ruhe von selbst. */
+  async spaet() {
+    jetzt = stufe('A'); const c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);
+    jetzt = stufe('B'); await update(pg); const w = await wartet(pg); await bis(pg, () => window.__m.toast.some(t => /Neue Version ist da/.test(t)), null, 10000); await ruhe(pg, 600);
+    await pg.evaluate(() => { window.__bleibt = 1; document.getElementById('hset').click(); }); await ruhe(pg, 600);
+    const blatt = await pg.evaluate(() => getComputedStyle(document.getElementById('sheet')).display !== 'none');
+    await pg.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); r.waiting.postMessage('kt-jetzt'); });
+    const da = await bis(pg, async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r && !r.waiting && !r.installing && !!r.active; }, null, 20000); await ruhe(pg, 9000);
+    let n = await pg.evaluate(() => ({ bleibt: window.__bleibt === 1, v: window.__m.version })).catch(() => ({ bleibt: false }));
+    soll('neue Fassung übernimmt bei offenen Einstellungen: die Seite lädt nicht neu', w && blatt && !!da && n.bleibt && n.v === '9.9.946', n);
+    /* Blatt zu, aber es wird getippt: weiter nichts */
+    await pg.evaluate(() => { for (let i = 0; i < 3 && getComputedStyle(document.getElementById('sheet')).display !== 'none'; i++) ktBack(); }); await ruhe(pg, 300);
+    for (let i = 0; i < 5; i++) { await pg.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await ruhe(pg, 1500); }
+    n = await pg.evaluate(() => ({ bleibt: window.__bleibt === 1, v: window.__m.version, start: document.body.classList.contains('home-on') })).catch(() => ({ bleibt: false }));
+    soll('Startseite, es wird getippt (alle 1,5 s): die Seite lädt nicht neu', n.bleibt && n.v === '9.9.946' && n.start, n);
+    /* Ruhe: jetzt übernimmt sie von selbst */
+    const t0 = Date.now(); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg && window.__m.version === '9.9.947', null, 40000); const s = await stand(pg);
+    soll('Startseite in Ruhe: lädt von selbst neu, neue Fassung, alter Speicher weg, Daten da', s.version === '9.9.947' && nurGanz(s, 'kt-v947') && s.marke['ktthemes.js'] === 'B' && s.daten === 'meine Daten' && s.bereit && !pg.__err.length, { v: s.version, caches: s.caches, nachMs: Date.now() - t0, err: pg.__err });
+    await c.close();
+  },
+  /* 26.12. (Endprüfung 9): Ändert sich eine Datei der Liste, ohne dass die Kennung hochgezählt wurde, schrieb das Einrichten in den Speicher der laufenden Fassung
+     (die offene Seite bekam gemischte Dateien) und löschte ihn ganz, wenn das Schreiben scheiterte. Danach startete die App ohne Netz nicht mehr. */
+  async gleich() {
+    const inhalt = (pg) => pg.evaluate(async (v) => { const c = await caches.open(v), o = {}; for (const f of ['ktthemes.js', 'kthandplan.js']) { const m = await c.match(f); o[f] = m ? ((/__STUFE_(\w+)__/.exec(await m.text()) || [])[1] || 'ohne') : 'FEHLT'; } o.ganz = !!(await c.match('kt-rev.json')); return o; }, 'kt-v946');
+    /* a) genug Platz: nichts wird in den laufenden Speicher geschrieben */
+    jetzt = stufe('A'); let c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);
+    jetzt = stufe('A2'); await update(pg); await bis(pg, () => window.__m.post.some(m => m && m.kt === 'update-fehler'), null, 15000); await ruhe(pg, 1500); let s = await stand(pg), i = await inhalt(pg);
+    soll('gleiche Kennung, geänderte Datei: der laufende Speicher behält seine Dateien und bleibt vollständig', i.ganz && i['ktthemes.js'] === 'A' && i['kthandplan.js'] === 'A' && nurGanz(s, 'kt-v946') && s.marke['ktthemes.js'] === 'A', { speicher: i, caches: s.caches, post: s.post });
+    soll('die geänderte Fassung wird nicht eingerichtet und wartet nicht', !s.wartet && !s.richtet && s.post.some(m => m && m.kt === 'update-fehler' && m.grund === 'kennung'), { wartet: s.wartet, post: s.post });
+    await c.close();
+    /* b) Speicher voll */
+    jetzt = stufe('A'); c = await browser(); pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);
+    const est = await pg.evaluate(() => navigator.storage.estimate().then(e => e.usage));
+    const cdp = await c.newCDPSession(pg); await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(BASIS).origin, quotaSize: Math.round(est + 2000) });
+    jetzt = stufe('A2'); await update(pg); await bis(pg, () => window.__m.post.some(m => m && m.kt === 'update-fehler'), null, 15000); await ruhe(pg, 1500); s = await stand(pg); i = await inhalt(pg);
+    soll('dasselbe bei vollem Speicher: der laufende Speicher ist noch da, vollständig, mit seinen Dateien', i.ganz && i['ktthemes.js'] === 'A' && i['kthandplan.js'] === 'A' && nurGanz(s, 'kt-v946'), { speicher: i, caches: s.caches, post: s.post });
+    let p2 = await seite(c); await ruhe(p2, 3000); s = await stand(p2);
+    soll('nächster Start mit Netz: laufende Fassung, nichts gemischt', s.bereit && !s.startfehler && s.version === '9.9.946' && s.marke['ktthemes.js'] === 'A' && s.marke['kthandplan.js'] === 'A' && nurGanz(s, 'kt-v946') && !p2.__err.length, { v: s.version, marke: s.marke, caches: s.caches, err: p2.__err });
+    await p2.close(); await c.setOffline(true); p2 = await seite(c); s = await stand(p2);
+    soll('und ohne Netz startet sie weiter', s.bereit && !s.startfehler && s.version === '9.9.946' && s.marke['ktthemes.js'] === 'A' && !p2.__err.length, { v: s.version, marke: s.marke, fehlertext: s.fehlertext, err: p2.__err });
+    await c.setOffline(false); await p2.close(); await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(BASIS).origin }); await c.close();
   },
   async start() {
     jetzt = stufe('A'); let c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);

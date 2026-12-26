@@ -104,6 +104,11 @@ srv.listen(0, async () => {
     const zaehlt = await js(() => /\(\d\)/.test(document.getElementById('ragain').textContent) || /gleich/.test(document.getElementById('resc').innerText));
     if (zaehlt) { await pg.tap('#rdet'); await w(9000); y = await res(); pr('F9 Mitspielen: eine Berührung der Karte hält den Zähler an', y.da && !/\(\d\)/.test(y.nochmal), y); }
     else pr('F9 Mitspielen: zweites Ergebnis der Sitzung zählt herunter', false, y);
+    /* 26.12. (Reste Erste Minuten): im Warten gibt es kein Tempo. Unter 2 Sternen heißt der Knopf dort „Nochmal“, nicht „Langsamer nochmal (85 %)“ */
+    await js(() => { clearInterval(window.__botT); document.getElementById('rdone').click(); }); await w(500); await js(() => { document.getElementById('psheet').style.display = 'none'; });
+    await js(() => { __ueben(0, 'R', 'wait', false); __bot({ fehler: 0.7 }); }); await pg.waitForFunction(() => document.getElementById('resc').style.display === 'flex', null, { timeout: 90000 }); await w(900); x = await res();
+    const stw = await js(() => { const P = __kt.P, n = Object.keys(P.hit).length, f = Object.keys(P.bad).length; return { art: P.mode, richtig: n, falsch: f, sterne: document.querySelectorAll('#resc .rstars .on, #resc .star.on, #resc .on').length, zweiter: getComputedStyle(document.getElementById('ragain')).display }; });
+    pr('Warten mit vielen falschen Tönen: der Knopf heißt „Nochmal“, kein „Langsamer nochmal“, kein zweiter Knopf daneben', x.da && stw.art === 'wait' && stw.falsch > 0 && x.knopf === 'Nochmal' && !/Langsamer/.test(x.knopf + ' ' + x.nochmal) && stw.zweiter === 'none', [x, stw]);
   });
 
   /* ---- Ergebnis im Querformat: alle Knöpfe im Bild, ohne Schieben ---- */
@@ -170,6 +175,13 @@ srv.listen(0, async () => {
     await zumEnde(); await pg.tap('#endagain'); await w(900); y = await endk(); pr('Ende: „Nochmal“ spielt von vorne', !y.da && !y.steht && y.t < 3, y);
     await zumEnde(); await pg.tap('#endself'); await w(500); y = await endk(); pr('Ende: der Hauptknopf öffnet das Übungsblatt', !y.da && y.blatt, y);
     await js(() => { document.getElementById('psheet').style.display = 'none'; });
+    /* 26.12. (Reste Erste Minuten): der zweite Satz der Karte passt zur gewählten Art (vorher stand immer „wartet“, auch bei Mitspielen und Ansehen) */
+    for (const [art, muss, darfNicht] of [['play', /hört zu, während du im Takt mitspielst\.$/, /wartet/], ['watch', /^(Jetzt spielst du es selbst, Teil für Teil\.|Mach da weiter, wo du aufgehört hast\.)$/, /wartet|hört zu/], ['wait', /wartet auf jeden richtigen Ton\.$/, /hört zu/]]) {
+      await js((a) => { __kt.ui.openPractice(); document.querySelector('#pmodes button[data-m="' + a + '"]').click(); document.getElementById('psheet').style.display = 'none'; }, art); await w(200);
+      await zumEnde(); const satz = await js(() => (document.querySelector('#bspend .bsp-card p') || {}).textContent || '');
+      pr('Ende: Satz der Karte passt zur Art ' + art, muss.test(satz) && !darfNicht.test(satz), satz);
+      await js(() => window.ktBack()); await w(200);
+    }
     /* nicht in der eigenen Schleife */
     await js(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = v.duration - 5; }); await w(400); await pg.tap('#setA'); await w(150); await pg.tap('#loopT'); await w(150);
     await js(() => { const v = document.getElementById('v'); v.currentTime = v.duration - 1.2; __ktImp.play(); }); await w(3200); y = await endk(); const sch = await ab();
@@ -180,6 +192,20 @@ srv.listen(0, async () => {
     pr('Ende: nach einer Übung steht das Ergebnis, keine zweite Karte', y.erg && !y.da, y);
     await js(() => { clearInterval(window.__botT); document.getElementById('rdone').click(); document.getElementById('psheet').style.display = 'none'; }); await w(300);
     await zumEnde(); await pg.tap('#endlist'); await w(1200); y = await endk(); pr('Ende: „Zu den Liedern“ führt zur Liste', !y.da && y.heim && await js(() => !document.getElementById('v-lib').hidden), y);
+  });
+  /* ---- Bühnenfoto für die Startkarte (26.12., Runde 2): auch wer durchspielt, ohne anzuhalten, bekommt eins. Nie im laufenden Stück ---- */
+  await abschnitt('Bühnenfoto', async () => {
+    const foto = (id) => js(id => { const f = localStorage.getItem('kt:hero:' + (id || __kt.S.songId)) || ''; return { da: /^data:image\/jpeg/.test(f) && f.length > 800, steht: document.getElementById('v').paused, zuEnde: document.getElementById('v').ended, heim: document.body.classList.contains('home-on') }; }, id || null);
+    await stueck('tannenbaum', 1); await w(1500);
+    await js(() => { const v = document.getElementById('v'); v.currentTime = v.duration - 6; __ktImp.play(); }); await w(3200); x = await foto();
+    pr('Foto: im laufenden Stück entsteht keins', !x.da && !x.steht, x);
+    await pg.waitForFunction(() => document.getElementById('v').ended, null, { timeout: 20000 });
+    await pg.waitForFunction(() => /^data:image\/jpeg/.test(localStorage.getItem('kt:hero:' + __kt.S.songId) || ''), null, { timeout: 15000 }).catch(() => {}); x = await foto();   /* das Foto entsteht 0,7 s nach dem Ende, das Verpacken dauert auf einem beschäftigten Rechner einige Sekunden */
+    pr('Foto: durchgespielt ohne anzuhalten, am Ende ist das Bühnenfoto für die Startkarte da', x.da && x.zuEnde, x);
+    await js(() => window.ktBack());
+    await stueck('ode', 1); await w(1500); const id2 = await js(() => __kt.S.songId); await js(() => __ktImp.play()); await w(3600); x = await foto(id2);
+    await js(() => __ktImp.showHome()); await pg.waitForFunction(id => /^data:image\/jpeg/.test(localStorage.getItem('kt:hero:' + id) || ''), id2, { timeout: 15000 }).catch(() => {}); y = await foto(id2);
+    pr('Foto: aus dem laufenden Stück verlassen, das Foto entsteht beim Verlassen', !x.da && !x.steht && y.da && y.heim, [x, y]);
   });
   await abschnitt('Ende Video', async () => {
     await js(() => { __ktImp.showHome(); KTSammlung.oeffnen('fuer-elise'); }); await pg.waitForFunction(() => !__kt.S.demo && /elise/i.test(__kt.S.songId || '') && __kt.S.notes.length > 5 && document.getElementById('v').readyState >= 1 && !document.body.classList.contains('home-on'), null, { timeout: 60000 }); await w(600);

@@ -66,8 +66,12 @@ function holen(u, soll, ab) {
   });
 }
 
+/* 26.12. (Endprüfung 9): Liegt der Speicher dieser Kennung schon vollständig da, gehört er der laufenden Fassung. Dann wird hier nie hineingeschrieben und nie gelöscht:
+   Hat sich nur dieses Skript geändert, ist nichts zu tun. Hat sich eine Datei geändert, ohne dass die Kennung hochgezählt wurde, wird das Einrichten abgelehnt
+   (Grund „kennung“), die laufende Fassung behält ihren Speicher und startet weiter, auch ohne Netz. Vorher landeten die neuen Dateien im laufenden Speicher
+   (gemischt), und scheiterte das Schreiben, war der ganze Speicher weg. tests/sw_liste.py --pruefen meldet den Fall vor der Freigabe. */
 function einrichten() {
-  var ist = {}, teile = [], heil = false, schreibt = false, ac = self.AbortController ? new AbortController() : null, uhr = setTimeout(function () { if (ac) ac.abort(); }, FRIST);
+  var ist = {}, teile = [], heil = false, anders = [], ac = self.AbortController ? new AbortController() : null, uhr = setTimeout(function () { if (ac) ac.abort(); }, FRIST);
   /* Der eigene Speicher wird erst angelegt, wenn alles beisammen ist: bricht das Einrichten vorher ab (auch weil der Browser beendet wird), liegt nichts herum. */
   return Promise.all([caches.has(V).then(function (da) { return da ? caches.open(V) : null; }), altSpeicher()]).then(function (x) {
     var c = x[0], alt = x[1];
@@ -77,17 +81,22 @@ function einrichten() {
       return Promise.all(CORE.map(function (u) {
         var s = SOLL[u];
         var passt = function (sp, rev) { return !sp || !s || !rev || rev[u] !== s ? Promise.resolve(null) : sp.match(u).then(function (m) { return m ? abdruck(m).then(function (h) { return h === s ? m : null; }) : null; }).catch(function () { return null; }); };
+        /* laufender Speicher: nur vergleichen. Dieselben Bytes wie dort (oder die Datei fehlt dort und passt zu seiner Liste): nichts zu tun, sonst hat sich der Inhalt geändert */
+        var vergleich = function (h) { return c.match(u).then(function (da) { return da ? abdruck(da).then(function (x) { return x === h; }) : !!eig[u] && eig[u] === h; }).catch(function () { return false; }).then(function (gleich) { if (!gleich) anders.push(u); return null; }); };
         return passt(c, eig).then(function (da) {
           if (da) { ist[u] = s; return null; }   /* liegt schon geprüft im eigenen Speicher */
           return passt(alt && alt.c, alt && alt.rev).then(function (m) {
-            if (m) { ist[u] = s; teile.push([u, m]); return null; }   /* unverändert: Kopie aus dem alten Speicher, ohne Netz */
-            return holen(u, s, ac ? ac.signal : undefined).then(function (n) { if (s) ist[u] = n.h; teile.push([u, n.r]); });
+            if (m) { if (heil) return vergleich(s); ist[u] = s; teile.push([u, m]); return null; }   /* unverändert: Kopie aus dem alten Speicher, ohne Netz */
+            return holen(u, s, ac ? ac.signal : undefined).then(function (n) { if (heil) return vergleich(n.h); if (s) ist[u] = n.h; teile.push([u, n.r]); return null; });
           });
         });
       }));
     }).then(function () {
+      if (heil) {
+        if (anders.length) { var e = new Error('Gleiche Kennung ' + V + ', anderer Inhalt: ' + anders.slice(0, 3).join(', ')); e.kt = 'kennung'; throw e; }
+        return null;   /* nur dieses Skript ist neu: der Speicher bleibt, wie er ist */
+      }
       /* Schritt 2: erst jetzt schreiben. Die Liste der Fingerabdrücke kommt zuletzt, sie ist das Zeichen „vollständig“. */
-      schreibt = true;
       return caches.open(V).then(function (c2) {
         return c2.delete(REVF).then(function () { return Promise.all(teile.map(function (t) { return c2.put(t[0], t[1]); })); })
           .then(function () { return c2.put(REVF, new Response(JSON.stringify(ist))); });
@@ -95,9 +104,9 @@ function einrichten() {
     });
   }).then(function () { clearTimeout(uhr); }, function (err) {
     clearTimeout(uhr);
-    /* Gescheitert: nichts Halbes liegen lassen. Die laufende Fassung hat ihren eigenen Speicher und bleibt heil. */
+    /* Gescheitert: nichts Halbes liegen lassen. Die laufende Fassung hat ihren eigenen Speicher und bleibt heil. Ein vollständiger Speicher dieser Kennung wird nie gelöscht. */
     var grund = err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err && err.message))) ? 'voll' : (err && err.kt) || 'netz';
-    return (heil && !schreibt ? Promise.resolve() : caches.delete(V).catch(function () {})).then(function () { return melden({ kt: 'update-fehler', grund: grund, v: V }); }).then(function () { throw err; });
+    return (heil ? Promise.resolve() : caches.delete(V).catch(function () {})).then(function () { return melden({ kt: 'update-fehler', grund: grund, v: V }); }).then(function () { throw err; });
   });
 }
 

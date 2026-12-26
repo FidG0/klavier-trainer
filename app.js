@@ -2341,13 +2341,13 @@ function heroOf(id) { try { return localStorage.getItem('kt:hero:' + id) || ''; 
 function heroSnap(G3, keyTop, keyBot, t) {
   if (HERO.o && (v.paused || S.demo)) heroPack(); if (!G3 || !S.songId || S.demo || !ST3.cv || !S.notes || (WARM && WARM.hit === 1)) { if (S.demo || !S.songId) HERO.t0 = 0; return; }
   if (HERO.id !== S.songId + '|' + THM.key) { HERO.id = S.songId + '|' + THM.key; HERO.t0 = 0; try { HERO.ok = localStorage.getItem('kt:heroT:' + S.songId) === THM.key; } catch (e) { HERO.ok = true; } }
-  if (HERO.ok) return;
+  if (HERO.ok || HERO.halt) return;
   /* 26.12. (Hänger am S24 Ultra, 2,5 s nach dem Abspielen 30 ms): Das Bühnenfoto für die Startkarte entstand mitten im laufenden Stück, das Kopieren der Bühne
      kostete ein Bild. Jetzt merkt sich die App nur, dass das Stück läuft, und macht das Foto beim nächsten Anhalten (Pause, Warten in der Übung, Zurück).
      Dann steht das Bild ohnehin, und es zeigt dieselbe Szene. */
   var now = performance.now(); if (!v.paused) { if (!HERO.t0) HERO.t0 = now; return; }
   if (!HERO.t0 || now - HERO.t0 < 2500) return;
-  var cnt = 0, fall = S.set.fall || 2.2; S.notes.forEach(function (n) { if (n.s > t && n.s < t + fall) cnt++; }); if (cnt < 5) return;
+  var cnt = 0, fall = S.set.fall || 2.2; S.notes.forEach(function (n) { if (n.s > t && n.s < t + fall) cnt++; }); if (cnt < (HERO.minN || 5)) return;
   HERO.ok = true;
   try {
     var a = ST3.cv, wC = a.clientWidth, hC = a.clientHeight; if (!wC || !hC) return;
@@ -2360,6 +2360,29 @@ function heroSnap(G3, keyTop, keyBot, t) {
     HERO.o = { o: o, sid: S.songId, tk: THM.key };   /* 25.12.: verpackt wird erst in der Pause oder beim Verlassen. Das Zurücklesen vom Grafikchip stand sonst als Ruck in den ersten Sekunden jedes neuen Lieds */
   } catch (e) {}
 }
+/* 26.12. (Runde 2): Wer ein Stück durchspielte, ohne je anzuhalten, bekam kein Bühnenfoto für die Startkarte: am Ende sind keine Noten mehr im Bild, beim Verlassen
+   zeichnet die Bühne nicht mehr. Jetzt zeichnet die App am Ende des Stücks und beim Verlassen einmal die Szene einer Stelle mit Noten (heroZeit: die erste, an der
+   mindestens 5 Noten im Bild sind) und nimmt davon das Foto. Ein paar Schritte vorher bringen die Hände an diese Stelle. Nie im laufenden Stück, nie in einer Übung,
+   einmal je Stück und Thema. Danach steht wieder das echte Bild. */
+function heroZeit() {
+  var N = S.notes, fall = S.set.fall || 2.2, i, j, c, t, best = null, bc = 2;
+  for (i = 0; i < N.length && i < 600; i++) { t = N[i].s - 0.12; if (t < 0.5) continue; c = 0; for (j = i; j < N.length && N[j].s < t + fall; j++) if (N[j].s > t) c++; if (c >= 5) return { t: t, n: 5 }; if (c > bc) { bc = c; best = { t: t, n: c }; } }
+  return best;   /* ruhige Stücke haben nie 5 Noten zugleich im Bild: dann die vollste Stelle, mindestens 3 Noten */
+}
+function heroSpaet() {
+  try {
+    if (S.demo || !S.songId || !S.notes || !S.notes.length || !v.paused || HERO.ok || HERO.o || P.active || PERF.test || TOV != null) return false;
+    if (HERO.id !== S.songId + '|' + THM.key || !HERO.t0 || performance.now() - HERO.t0 < 2500) return false;   /* das Stück lief in diesem Thema noch nicht */
+    if (!S.set.stage3d || ST3.fail || !ST3.cv || stageCovered() || !st3Ready()) return false;
+    var tg = heroZeit(); if (!tg) return false;
+    var pT = prevT;
+    try { HERO.halt = true; HERO.minN = tg.n; TOV = tg.t; for (var i = 0; i < 4; i++) frame(0.2); HERO.halt = false; frame(0.0001); }   /* vier Schritte von 0,2 s bringen die Hände an die Stelle, erst das fünfte Bild wird fotografiert */
+    finally { HERO.halt = false; HERO.minN = 0; TOV = null; prevT = pT; HL.force = true; }
+    frame(0.0001); prevT = pT; dirty();
+    return !!HERO.o;
+  } catch (e) { HERO.halt = false; TOV = null; return false; }
+}
+v.addEventListener('ended', function () { setTimeout(heroSpaet, 700); });
 function heroPack() {
   var q = HERO.o, o = q.o, sid = q.sid, tk = q.tk; HERO.o = null;
   try {
@@ -4329,7 +4352,7 @@ function micUrteil(r, t) {
    (Mikrofon hört nichts, oder es hört etwas anderes als gesucht) und die Wege weiter. Sie schließt sich von selbst, sobald der Ton kommt.
    Dieselbe Karte ist der Hörtest vor dem allerersten Ton von Lektion 1 („Spiel irgendeine Taste“). Mit E-Piano per Kabel gilt dieselbe Frist, ohne Pegel.
    Unter Automatik (navigator.webdriver) bleiben Hörtest, Hilfekarte und der Schritt vor der Mikrofon-Frage aus, außer mit kt:test:erste = 1. */
-var HH = { T: 8000, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
+var HH = { T: 8000, KN: 3000, ab: 0, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
 var HHT = {
   test: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob die App dein Klavier hört.'],
   testKabel: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob dein E-Piano bei der App ankommt.'],
@@ -4338,6 +4361,7 @@ var HHT = {
   anders: ['Ich höre dich, aber nicht den gesuchten Ton', 'Das Mikrofon hört etwas, nur nicht die Taste, die gerade dran ist. Sie ist hier markiert und leuchtet auch im Bild.'],
   kabelStill: ['Es kommt keine Taste an', 'Dein E-Piano ist per Kabel verbunden, aber die App bekommt keinen Tastendruck. Ist es eingeschaltet und steckt das Kabel fest?'],
   kabelAnders: ['Das war eine andere Taste', 'Dein E-Piano kommt an, nur war es nicht die Taste, die gerade dran ist. Sie ist hier markiert und leuchtet auch im Bild.'],
+  frage: 'Ton kommt nicht an?',
   pegel: 'So laut kommt dein Klavier beim Handy an', nochmal: 'Nochmal versuchen', kabel: 'Per Kabel verbinden', weiter: 'Diesen Ton überspringen', ansehen: 'Nur ansehen', ohne: 'Ich habe gerade kein Klavier'
 };
 function testFalle(k) { try { return !!navigator.webdriver && localStorage.getItem('kt:test:erste') !== '1'; } catch (e) { return false; } }
@@ -4429,12 +4453,27 @@ function hhLauf() {
   if (now - HH.t0 > HH.T && /^test/.test(HH.zu)) hhStand(M.midi ? 'kabelStill' : 'still');
 }
 /* Wächter: läuft immer, rechnet fast nichts. Die Frist beginnt, wenn ein neuer Ton verlangt wird, ein falscher Ton verlängert sie nicht */
+/* 26.12. (Runde 2): fester kleiner Weg zur Hilfekarte. Die Karte kommt je Stelle nur einmal von selbst. Wer sie weggetippt hat und weiter nicht gehört wird,
+   fand sie nicht wieder. Jetzt steht in der Hörleiste, sobald die App an einer Stelle HH.KN ms auf den Ton wartet, eine kleine Zeile, die dieselbe Karte öffnet.
+   Sie entsteht hier (eine ältere Seite kennt sie nicht) und ist nur zu sehen, solange gewartet wird. Die Karte selbst steht in BLAETTER (.hoerk). */
+function hhKnopf(an) {
+  var b = $('mhilf');
+  if (!an) { if (b && b.style.display !== 'none') b.style.display = 'none'; return; }
+  if (!b) {
+    var mb = $('micbar'); if (!mb) return;
+    b = document.createElement('button'); b.type = 'button'; b.id = 'mhilf'; b.textContent = HHT.frage;
+    b.onclick = function (e) { e.stopPropagation(); if (HH.el || !M.on || !P.active || P.fin || P.mode !== 'wait') return; HH.gez[M.i] = 1; hhZeigen('stelle'); };
+    mb.appendChild(b);
+  }
+  if (b.style.display !== '') b.style.display = '';
+}
 function hhWacht() {
-  if (HH.el || testFalle()) return;   /* unter Automatik nur mit kt:test:erste = 1: ältere Prüfabläufe warten unter Last auch mal länger als 8 s auf ihren nächsten Schritt */
+  if (HH.el || testFalle()) { hhKnopf(false); return; }   /* unter Automatik nur mit kt:test:erste = 1: ältere Prüfabläufe warten unter Last auch mal länger als 8 s auf ihren nächsten Schritt */
   var ziel = M.on && P.active && !P.fin && !P.start && P.mode === 'wait' && v.paused && M.E.length && !M.adv && M.i <= P.k1 && !document.hidden;
-  if (!ziel) { HH.k = -1; return; }
+  if (!ziel) { HH.k = -1; hhKnopf(false); return; }
   var now = performance.now();
-  if (HH.k !== M.i) { HH.k = M.i; HH.seit = now; HH.max = 0; HH.fa = 0; return; }
+  if (HH.k !== M.i) { HH.k = M.i; HH.seit = HH.ab = now; HH.max = 0; HH.fa = 0; hhKnopf(false); return; }
+  hhKnopf(now - HH.ab >= HH.KN);
   if (HH.gez[M.i]) return;
   if ($('lkarte') || $('resc').style.display === 'flex' || document.querySelector('.micdeny,.stfblatt,.smenu,.mikvor') || $('psheet').style.display === 'block' || $('sheet').style.display === 'block') { HH.seit = now; return; }   /* liegt etwas darüber, zählt die Zeit nicht */
   if (now - HH.seit < HH.T) return;
@@ -4443,7 +4482,10 @@ function hhWacht() {
 setInterval(hhWacht, 400);
 /* 26.12. (Fund T21): die zwölf Stilschalter „Für Tüftler“ sind nichts für Käufer. Sie stehen nur noch mit ?dbg=1 in den Einstellungen, ihre gespeicherten Werte gelten weiter */
 (function () { if (/[?&]dbg=1\b/.test(location.search)) return; var t = document.querySelector('details.stuef'); if (t) { t.hidden = true; t.style.display = 'none'; } })();
-(function () { var st = document.createElement('style'); st.textContent = '.hoerk .p{gap:10px}.hoerk h3{margin:6px 0 0;font:600 24px/1.15 var(--serif);color:#F5F1FF}.hoerk.gut h3{color:#7BE7B0}.hoerk p{margin:0;font-size:15px;line-height:1.5;color:#D3CFDB}.hh-pg{flex:none;height:24px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;overflow:hidden;position:relative}.hh-pg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(.02);border-radius:12px;background:linear-gradient(90deg,#5A21BE,#C49AFF);transition:transform .1s linear}.hh-pg.an i{background:linear-gradient(90deg,#1E9E6A,#7BE7B0)}.hh-pt{display:block;margin-top:-4px;font-size:13px;color:#B9AECB}.hh-kl{display:flex;flex-direction:column;align-items:center;gap:6px}.hh-kl svg{width:100%;max-width:340px;height:60px;display:block}.hh-kl .w{fill:#F3EEFA;stroke:#2E2453;stroke-width:.3}.hh-kl .s{fill:#1A1529}.hh-kl .z{fill:#FFC857;stroke:#2E2453;stroke-width:.3}.hh-kl b{font:600 18px var(--ui);color:#FFC857}.hh-b{display:flex;flex-direction:column;gap:8px}.hh-b .key,.hh-b .ghost{min-height:48px;margin:0;width:100%}.hh-2{display:flex;gap:8px}.hh-2 .ghost{flex:1;min-width:0;padding:6px 8px;font-size:14.5px;line-height:1.2;white-space:normal}#hhead .hs-ring.mw{gap:0}#hhead .hs-ring.mw svg{width:20px;height:20px}#hhead .hs-ring.mw small{margin-top:2px;font:600 9.5px/1 var(--ui);color:#F0CFA6;letter-spacing:.02em}@media(max-width:350px){#bnav{padding-left:4px!important;padding-right:4px!important;gap:0!important}#bnav button,#bnav button b{font-size:9.800px!important;letter-spacing:-.1px}}'; document.head.appendChild(st); })();
+(function () { var st = document.createElement('style'); st.textContent = '#mhilf{flex:0 0 100%;width:0;min-width:100%;pointer-events:auto;background:none;border:0;margin:0;padding:6px 8px 4px;min-height:30px;font:500 12px/1.2 var(--ui);color:var(--mut);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}#mhilf:active{color:var(--elf)}.hoerk .p{gap:10px}.hoerk h3{margin:6px 0 0;font:600 24px/1.15 var(--serif);color:#F5F1FF}.hoerk.gut h3{color:#7BE7B0}.hoerk p{margin:0;font-size:15px;line-height:1.5;color:#D3CFDB}.hh-pg{flex:none;height:24px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;overflow:hidden;position:relative}.hh-pg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(.02);border-radius:12px;background:linear-gradient(90deg,#5A21BE,#C49AFF);transition:transform .1s linear}.hh-pg.an i{background:linear-gradient(90deg,#1E9E6A,#7BE7B0)}.hh-pt{display:block;margin-top:-4px;font-size:13px;color:#B9AECB}.hh-kl{display:flex;flex-direction:column;align-items:center;gap:6px}.hh-kl svg{width:100%;max-width:340px;height:60px;display:block}.hh-kl .w{fill:#F3EEFA;stroke:#2E2453;stroke-width:.3}.hh-kl .s{fill:#1A1529}.hh-kl .z{fill:#FFC857;stroke:#2E2453;stroke-width:.3}.hh-kl b{font:600 18px var(--ui);color:#FFC857}.hh-b{display:flex;flex-direction:column;gap:8px}.hh-b .key,.hh-b .ghost{min-height:48px;margin:0;width:100%}.hh-2{display:flex;gap:8px}.hh-2 .ghost{flex:1;min-width:0;padding:6px 8px;font-size:14.5px;line-height:1.2;white-space:normal}#hhead .hs-ring.mw{gap:0}#hhead .hs-ring.mw svg{width:20px;height:20px}#hhead .hs-ring.mw small{margin-top:2px;font:600 9.5px/1 var(--ui);color:#F0CFA6;letter-spacing:.02em}@media(max-width:350px){#bnav{padding-left:4px!important;padding-right:4px!important;gap:0!important}#bnav button,#bnav button b{font-size:9.800px!important;letter-spacing:-.1px}}' +
+  /* 26.12. (Runde 2): im Querformat (782 x 384) lagen die Wege der Hilfekarte unter dem Rand, die Karte ließ sich nur schieben. Dort ist sie jetzt flacher: kleinere Schrift,
+     Taste und Name nebeneinander, Knöpfe nebeneinander. Alles steht ohne Schieben im Bild. */
+  '@media(orientation:landscape) and (max-height:480px){.hoerk .p{gap:6px;padding-top:2px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}.hoerk .grab{margin:4px auto 4px}.hoerk h3{margin:0;font-size:19px}.hoerk p{font-size:13.5px;line-height:1.35}.hh-pg{height:14px;border-radius:7px}.hh-pg i{border-radius:7px}.hh-pt{margin-top:-2px;font-size:12px}.hh-kl{flex-direction:row;justify-content:center;gap:14px}.hh-kl svg{height:36px;max-width:260px}.hh-b{flex-direction:row;flex-wrap:wrap;gap:6px}.hh-b .key,.hh-b .ghost{min-height:40px;width:auto;flex:1 1 30%}.hh-b .hh-2{flex:1 1 100%;gap:6px}.hh-2 .ghost{min-height:40px}}'; document.head.appendChild(st); })();
 /* Hörtest: nur beim allerersten Start von Lektion 1, danach nie wieder (kt:hoertest) */
 function hoerTestFaellig() { return lekt() === 1 && !merk('kt:hoertest') && !testFalle(); }
 function hoerTest(dann) { merk('kt:hoertest', '1'); M.E = []; $('micbar').style.display = 'none'; hhZeigen('test'); HH.test = dann; }
@@ -4752,6 +4794,29 @@ function swJetzt(leise) {
   setTimeout(laden, 4000);   /* Übernahme kam nicht: trotzdem neu laden, die alte Fassung läuft dann weiter */
 }
 var swLaden = null;
+/* 26.12. (Runde 2): Übernimmt eine neue Fassung, ohne dass diese Seite es gerade verlangt hat (die Startseite hatte beim Laden darum gebeten und die Übernahme kam erst,
+   als die App schon stand, beim Umstieg von 6.6.54 nach 9,7 s, oder ein zweites Fenster), lud die Seite mitten im Tipp neu. Jetzt fragt sie die neue Fassung nach ihrer
+   Nummer: dieselbe läuft still weiter. Eine andere lädt nur neu, wenn die Startseite ruhig steht und seit SW_STILL ms nichts angetippt wurde, sonst im nächsten
+   ruhigen Moment (swSpaetSchau, alle 2 s und beim Zurückkehren) oder beim nächsten Start. Bis dahin steht der Hinweis da. */
+var swTipp = Date.now(), swWill = false, swWillT = 0, SW_STILL = 6000;
+['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (n) { document.addEventListener(n, function () { swTipp = Date.now(); }, { capture: true, passive: true }); });
+function swStillJetzt() { return !document.hidden && swRuhig() && Date.now() - swTipp >= SW_STILL; }
+function swSpaetSchau() {
+  if (!swWill) { clearInterval(swWillT); swWillT = 0; return; }
+  if (swStillJetzt()) { swWill = false; clearInterval(swWillT); swWillT = 0; location.reload(); }
+}
+function swSpaet(nochmal) {
+  var c = navigator.serviceWorker.controller; if (!c || swWill) return;
+  swWer(c, function (ver) {
+    if (ver === VERSION || swWill) return;   /* dieselbe Fassung: nichts zu tun */
+    if (!ver && nochmal !== true) { swSpaet(true); return; }   /* keine Antwort in 3 s: einmal nachfragen, statt auf Verdacht neu zu laden */
+    if (document.hidden) { location.reload(); return; }   /* im Hintergrund stört das Neuladen niemanden */
+    if (swStillJetzt()) { location.reload(); return; }
+    swWill = true; if (!swWillT) swWillT = setInterval(swSpaetSchau, 2000);
+    if ($('updinfo')) $('updinfo').textContent = 'Neue Version ist bereit';
+    toast('Neue Version ist da', 'Neu laden', function () { location.reload(); });
+  });
+}
 /* Fragt die wartende Fassung nach ihrer Versionsnummer (sw.js liest sie aus ihrer eigenen app.js). Keine Antwort in 3 s: leer. */
 function swWer(w, dann) {
   var fertig = false, ende = function (ver) { if (fertig) return; fertig = true; dann(ver); };
@@ -4778,7 +4843,8 @@ function swBereit() {
   swWer(w, function (ver) {
     /* Dieselbe Fassung wie diese Seite: passiert beim Umstieg von der sw.js bis 6.6.54, die Seite hat die neuen Dateien dann schon aus dem Netz.
        Kein Hinweis und kein Neuladen, die wartende Fassung übernimmt still (vorher stand hier „Neue Version ist da“, obwohl nichts Neues kam). */
-    if (ver === VERSION) { swStill = true; try { w.postMessage('kt-jetzt'); } catch (e) { swStill = false; } return; }
+    if (ver === VERSION) { if (!swReg || swReg.waiting !== w) return;   /* sie hat inzwischen schon übernommen: sonst bliebe swStill stehen und schluckte die nächste echte Übernahme */
+      swStill = true; try { w.postMessage('kt-jetzt'); } catch (e) { swStill = false; } return; }
     swAnders = true;
     if ($('updinfo')) $('updinfo').textContent = 'Neue Version ist bereit';
     if (document.hidden) return;   /* im Hintergrund kein Hinweis: beim Zurückkehren lädt die Startseite von selbst neu, sonst steht es in den Einstellungen */
@@ -4792,9 +4858,10 @@ function swAn() {
       if (!swHatte) { swHatte = true; return; }   /* erste Einrichtung übernimmt die offene Seite, da gibt es nichts zu mischen */
       if (swStill) { swStill = false; return; }   /* dieselbe Fassung hat still übernommen */
       if (swSelbst && swLaden) { swLaden(); return; }   /* eigene Übernahme: neu laden (die stille sieht vorher noch einmal nach, ob die Startseite ruhig ist) */
-      if (swSelbst || document.hidden) location.reload();   /* ein anderes Fenster hat die neue Fassung geholt: nicht mit zwei Fassungen weiterlaufen */
-      else toast('Neue Version ist da', 'Neu laden', function () { location.reload(); });
+      if (swSelbst) location.reload();
+      else swSpaet();   /* 26.12. (Runde 2): nicht von dieser Seite verlangt (späte Übernahme vom Start, anderes Fenster): erst fragen, welche Fassung es ist, dann nur in Ruhe neu laden */
     });
+    if (window.ktSwSpaet) swSpaet();   /* die Übernahme kam zwischen Ladebild und dieser Anmeldung */
     navigator.serviceWorker.addEventListener('message', function (e) {
       var m = e.data; if (!m || m.kt !== 'update-fehler') return;
       var voll = m.grund === 'voll', txt = voll ? 'Der Speicher ist voll. Das Update wartet, bis wieder Platz ist.' : 'Das Update hat gerade nicht geklappt. Die App versucht es später von selbst nochmal.';
@@ -4817,6 +4884,7 @@ function swAn() {
     document.addEventListener('visibilitychange', function () {
       if (document.hidden || !swReg) return;
       if (swWahl) swWahl = Math.min(swWahl, Date.now() + 5000);   /* zurück aus der Dateiauswahl: kommt in 5 s keine Datei, war es ein Abbruch */
+      if (swWill && swRuhig()) { swWill = false; location.reload(); return; }   /* die neue Fassung hat schon übernommen und wartete nur auf einen ruhigen Moment */
       if (swReg.waiting && swAnders && swRuhig()) { swJetzt(true); return; }
       swReg.update().catch(function () {});
     });
@@ -5719,6 +5787,60 @@ function ohneFest() {
   }
   OHNEBIB = 0; return weg.length;
 }
+/* 26.12. (Endprüfung 5): Beiseitegelegte Lieder (kt:lib:kaputt) kamen nie zurück, obwohl die Meldung „weiter gespeichert“ sagt. Unter „Hilfe und Diagnose“ steht jetzt,
+   nur wenn es welche gibt, eine Zeile mit „Wieder aufnehmen“ (beiseiteZeile). libWieder heilt jeden Eintrag (verschachtelte Felder weg, falsche Typen gerade),
+   nimmt ihn in die Liste und zeichnet sie neu. Wirft dabei etwas, wandert er zurück. Scheitert erst der nächste Start, legt ihn der übernächste von selbst wieder
+   beiseite (kt:lib:probe, libProbe). Die Rohfassung bleibt in kt:lib:kaputt, bis der Eintrag sicher in der Liste steht. Noten und Sterne werden nie angefasst. */
+function libBeiseite() { return OHNEBIB ? [] : readArr('kt:lib:kaputt').filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && x.id; }); }
+function libWieder() {
+  var K = readArr('kt:lib:kaputt'), L = libList(), da = {}, rein = [], bleibt = [], voll = false, einfach = function (q) { return q == null || typeof q !== 'object'; };
+  L.forEach(function (x) { da[x.id] = 1; });
+  K.forEach(function (roh) {
+    var k = null;
+    try { k = JSON.parse(JSON.stringify(roh)); Object.keys(k).forEach(function (f) { if (!(einfach(k[f]) || (Array.isArray(k[f]) && k[f].every(einfach)))) delete k[f]; }); k = libHeil(k); if (k && !libGanz(k)) k = null; } catch (e) { k = null; }
+    if (!k) { bleibt.push(roh); return; }
+    if (da[k.id]) return;   /* steht schon wieder in der Liste (neu importiert) */
+    if (L.length + rein.length >= LIBMAX) { voll = true; bleibt.push(roh); return; }
+    da[k.id] = 1; rein.push({ k: k, roh: roh });
+  });
+  if (rein.length) {
+    var gut = true;
+    try { localStorage.setItem('kt:lib:probe', JSON.stringify({ ids: rein.map(function (r) { return r.k.id; }), n: 0 })); localStorage.setItem('kt:lib', JSON.stringify(L.concat(rein.map(function (r) { return r.k; })))); } catch (e) { gut = false; }
+    if (gut) try { renderLib(); if (HV !== 'home') homeView(HV); } catch (e) { gut = false; }
+    if (!gut) {   /* wieder ein Fehler: Liste wie vorher, die Einträge bleiben beiseite */
+      try { localStorage.setItem('kt:lib', JSON.stringify(L)); localStorage.removeItem('kt:lib:probe'); } catch (e) {}
+      rein.forEach(function (r) { bleibt.push(r.roh); }); rein = [];
+      try { renderLib(); if (HV !== 'home') homeView(HV); } catch (e) {}
+    }
+  }
+  try { localStorage.setItem('kt:lib:kaputt', JSON.stringify(bleibt)); } catch (e) {}
+  return { rein: rein.length, bleibt: bleibt.length, voll: voll };
+}
+/* Start nach „Wieder aufnehmen“: Kam der letzte Start mit den wieder aufgenommenen Liedern nicht durch (n steht noch auf 1), wandern sie zurück nach kt:lib:kaputt. */
+(function libProbe() {
+  try {
+    var p = readObj('kt:lib:probe'); if (!p || !Array.isArray(p.ids)) return;
+    if (!(p.n >= 1)) { p.n = 1; localStorage.setItem('kt:lib:probe', JSON.stringify(p)); return; }
+    var L = readArr('kt:lib'), weg = L.filter(function (x) { return x && p.ids.indexOf(x.id) >= 0; });
+    if (weg.length) { localStorage.setItem('kt:lib:kaputt', JSON.stringify(readArr('kt:lib:kaputt').concat(weg).slice(-200))); localStorage.setItem('kt:lib', JSON.stringify(L.filter(function (x) { return !x || p.ids.indexOf(x.id) < 0; }))); }
+    localStorage.removeItem('kt:lib:probe');
+  } catch (e) {}
+})();
+function libProbeGut() { try { if (localStorage.getItem('kt:lib:probe') != null && (readObj('kt:lib:probe') || {}).n >= 1) localStorage.removeItem('kt:lib:probe'); } catch (e) {} }
+/* Zeile unter „Hilfe und Diagnose“. Sie entsteht hier und nicht in index.html: so gibt es sie nur, wenn Lieder beiseiteliegen, und eine ältere Seite braucht nichts davon zu kennen. */
+function beiseiteZeile(sagen) {
+  var grp = document.querySelector('#sheet .spg[data-pg="diag"] .sgrp'), z = $('rowbeis'), n = libBeiseite().length; if (!grp) return;
+  if (!n && !sagen) { if (z) z.remove(); return; }
+  if (!z) { z = document.createElement('div'); z.className = 'set'; z.id = 'rowbeis'; z.innerHTML = '<label><span id="beist"></span><small id="beisi"></small></label><button class="mini" id="beisgo">Wieder aufnehmen</button>'; grp.insertBefore(z, grp.firstChild);
+    $('beisgo').onclick = function () {
+      var r = libWieder();
+      beiseiteZeile(r.rein && !r.bleibt ? (r.rein === 1 ? 'Das Lied ist wieder in deiner Liste.' : 'Die ' + r.rein + ' Lieder sind wieder in deiner Liste.') : r.voll ? 'Deine Liste ist voll. Entferne ein Lied und tippe dann nochmal.' : r.rein ? (r.rein === 1 ? 'Ein Lied ist wieder da.' : r.rein + ' Lieder sind wieder da.') + ' Beim Rest hat es nicht geklappt, er bleibt gespeichert.' : 'Das hat nicht geklappt. Es bleibt gespeichert, nichts geht verloren.');
+    };
+  }
+  $('beist').textContent = n === 1 ? '1 Lied wurde beim Start beiseitegelegt' : n > 1 ? n + ' Lieder wurden beim Start beiseitegelegt' : 'Beiseitegelegte Lieder';
+  $('beisi').textContent = sagen || 'Etwas daran stimmte nicht. Noten und Sterne sind weiter gespeichert.';
+  $('beisgo').style.display = n ? '' : 'none';
+}
 function libHeil(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x.id !== 'string' || !x.id) return null;
   var zahl = function (q) { return typeof q === 'number' && isFinite(q); };
@@ -6428,6 +6550,7 @@ function showHome() {
   if (typeof perfTestStop === 'function' && perfTestStop()) toast('Leistungstest beendet');
   ptFlush();   /* F27: geübte Sekunden stehen, bevor die Startseite ihre Zahlen zeichnet */
   if (M.on) micStop(); if (!v.paused) v.pause();
+  if (heroSpaet() && HERO.o) heroPack();   /* 26.12. (Runde 2): ohne Anhalten durchgespielt und jetzt verlassen: das Foto für die Startkarte entsteht hier */
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
   $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false); if (window.KTSammlung) KTSammlung.pruefen();
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
@@ -7238,6 +7361,7 @@ function sheetPage(pg) {
   var t = 'Einstellungen';
   Array.prototype.forEach.call(document.querySelectorAll('#sheet .spg'), function (el) { var on = el.dataset.pg === pg; el.hidden = !on; if (on) t = el.dataset.t; });
   $('stitle').textContent = t; $('sheet').dataset.pg = pg; syncSheetPages();
+  if (pg === 'diag') beiseiteZeile();   /* 26.12. (Endprüfung 5): Zeile nur, wenn Lieder beiseiteliegen */
   var p = document.querySelector('#sheet .p'); if (p) p.scrollTop = 0;
 }
 Array.prototype.forEach.call(document.querySelectorAll('#sheet .snav'), function (b) { b.onclick = function () { sheetPage(this.dataset.go); }; });
@@ -7354,6 +7478,7 @@ netCheck();
     if (hm) hm.style.visibility = '';
     if (!onbSeen) { if ($('onb').hidden) onbOpen(); return; }
     setTimeout(speicherProbe, 2600);
+    libProbeGut();   /* der Start mit wieder aufgenommenen Liedern kam durch */
     if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.', 'OK'); }, 600);
     if (OHNEBIB) {
       var ohneN = ohneFest(), ohneT = OHNEBIB === 2 ? 'Gestartet ohne deine Lieder. Sie sind weiter gespeichert.' : ohneN === 1 ? 'Gestartet ohne ein Lied, bei dem etwas nicht stimmt. Es ist weiter gespeichert, deine anderen Lieder sind da.' : ohneN > 1 ? 'Gestartet ohne ' + ohneN + ' Lieder, bei denen etwas nicht stimmt. Sie sind weiter gespeichert, deine anderen Lieder sind da.' : '';
@@ -7397,7 +7522,7 @@ window.KTCore = { progUm: progUm, ton: function (m) { if (m === undefined) retur
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
 window.__kt = { libList: libList, libSave: libSave, warm: WARM, takt: TAKT, taktSkip: taktSkip, uhr: function () { return UHR.off || UHR.t == null ? v.currentTime : UHR.t; }, applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
-window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch; window.__kt.hhZeigen = hhZeigen; window.__kt.blaetter = BLAETTER;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
+window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch; window.__kt.hhZeigen = hhZeigen; window.__kt.hero = HERO; window.__kt.heroSpaet = heroSpaet; window.__kt.heroZeit = heroZeit; window.__kt.blaetter = BLAETTER;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
 })();
 
 /* 24.12. In den Einstellungen und im Üben-Blatt schaltet die ganze Zeile, nicht nur der kleine Schalter am Rand */
