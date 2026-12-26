@@ -14,7 +14,7 @@ const H = require('./hilf.js'), fs = require('fs'), path = require('path');
     await pg.waitForFunction(() => !document.documentElement.classList.contains('vt'), null, { timeout: 5000 }).catch(() => {});
     let r = null;
     for (let i = 0; i < 8; i++) {   // warten, bis das Ziel steht (Blätter fahren herein) und oben liegt
-      r = await ev(s => { const e = document.querySelector(s); if (!e) return null; let b = e.getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); b = e.getBoundingClientRect(); } const x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return { x, y, trifft: !!t && (t === e || e.contains(t) || t.contains(e)), dort: t ? (t.id || String(t.className && t.className.baseVal !== undefined ? t.tagName : t.className) || t.tagName) : null, inert: [...document.querySelectorAll('[inert]')].map(q => q.id).join('+') }; }, sel);
+      r = await ev(s => { const e = [...document.querySelectorAll(s)].find(q => q.getBoundingClientRect().width > 1); if (!e) return null; let b = e.getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); b = e.getBoundingClientRect(); } const x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return { x, y, trifft: !!t && (t === e || e.contains(t) || t.contains(e)), dort: t ? (t.id || String(t.className && t.className.baseVal !== undefined ? t.tagName : t.className) || t.tagName) : null, inert: [...document.querySelectorAll('[inert]')].map(q => q.id).join('+') }; }, sel);
       if (r && r.trifft) break; await warte(250);
     }
     if (!r) { daneben.push(sel + ' fehlt'); return 'fehlt'; }
@@ -68,7 +68,7 @@ const H = require('./hilf.js'), fs = require('fs'), path = require('path');
   await stueck(); await heim();   // damit unter „Meine“ sicher ein Stück steht, auch wenn der Import oben einmal nicht fertig wird
   const sammlung = async () => { await tipp('#bnav button[data-v="lib"]'); await ev(() => { const t = [...document.querySelectorAll('#smseg button')].find(b => /Sammlung/.test(b.textContent)); if (t) t.click(); }); await warte(300); };
   const meine = async () => { await tipp('#bnav button[data-v="lib"]'); await ev(() => { const t = [...document.querySelectorAll('#smseg button')].find(b => /Meine/.test(b.textContent)); if (t) t.click(); }); await warte(300); };
-  await fall('Stufenblatt in der Sammlung, Tipp daneben', async () => { await sammlung(); await tipp('.sm-k[data-s]'); }, null, obenTipp);
+  await fall('Stufenblatt in der Sammlung, Tipp daneben', async () => { await sammlung(); await tipp('#smbox .sm-k[data-s]'); }, null, obenTipp);
   await heim();
   await fall('Stück-Menü, Name antippen, Tipp daneben', async () => { await meine(); await tipp('#v-lib .more,#v-lib [aria-label*="Mehr"],#v-lib .lm'); }, async () => { await tipp('.smenu input[type=text]'); return await ev(() => !!document.activeElement && !!document.activeElement.closest('.smenu')) || 'Namensfeld nimmt den Tipp nicht'; }, async () => { await ev(() => document.activeElement && document.activeElement.blur()); await obenTipp(); });
   await heim();

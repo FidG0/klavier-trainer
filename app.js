@@ -235,9 +235,9 @@ function toastOrt(el) {
     if (blatt) {
       var bt = blatt.getBoundingClientRect().top;
       if (bt < el.offsetHeight + 14) {
-        /* kein freier Streifen über dem Blatt. Einstellungen: oben stünde die Meldung auf Pfeil und Titel, also unten wie auf der Startseite.
-           Jedes andere Blatt (Üben im Querformat) hat unten seinen Hauptknopf, dort also ganz oben über der Überschrift */
-        if (einst) { el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (PERF.hud ? 70 : 18) + 'px)'; return; }
+        /* kein freier Streifen über dem Blatt. Einstellungen über die ganze Höhe: oben stünde die Meldung auf Pfeil und Titel, also unten wie auf
+           der Startseite. Sonst (Querformat: Blatt beginnt knapp unter dem Rand, Üben hat unten seinen Hauptknopf) ganz oben über der Überschrift */
+        if (einst && bt < 20) { el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (PERF.hud ? 70 : 18) + 'px)'; return; }
         y = 0;
       }
       else y = bt - el.offsetHeight - 8;
