@@ -1432,6 +1432,9 @@ var FL21 = { on: null, url: /[?&]fl21=0/.test(location.search) };
 function applyFl21() { FL21.on = S.set.fl21 !== false && !FL21.url; document.documentElement.classList.toggle('kt-fl21', FL21.on); TLC.d = null; }
 var TLC = { d: null, k: '' };   /* 21.12. FL21: Zeitleiste nur neu zeichnen, wenn sich etwas ändert (vorher jedes Bild: zwei Schatten-Weichzeichner und ein Hochladen der Fläche) */
 function drawTimeline() {
+  /* 26.12. (Endprüfung 6): Kam die Bedienung zurück, war die Zeitleiste bis zu 0,35 s lang nur 1 x 1 Bildpunkt groß und stand als volle Farbfläche da.
+     Jetzt misst sie in dem Fall sofort neu, und solange sie wirklich keine Fläche hat, wird nichts gemalt. */
+  if (tl.width < 2 || tl.height < 2) { var tr = tl.getBoundingClientRect(); if (tr.width < 2 || tr.height < 2) return; renderTimelineLayer(); if (tl.width < 2 || tl.height < 2) return; }
   if (tl.width !== tlDims.w || tl.height !== tlDims.h) renderTimelineLayer();
   var dur = v.duration || 1, dpr = Math.min(window.devicePixelRatio || 1, 3), x = (S.demo ? 0 : v.currentTime) / dur * tl.width;
   var ph = document.body.classList.contains('neon') ? (THM.ph || [226, 68, 133]) : [210, 58, 85];   /* Referenz: Abspielkopf pink #E24485, je Thema eigener Akzent */
