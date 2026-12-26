@@ -7,9 +7,9 @@ const TEXTE = () => {
   const o = [], da = e => { for (; e && e.nodeType === 1; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return false; } return true; };
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
   while ((n = w.nextNode())) { const t = n.data.replace(/\s+/g, ' ').trim(); if (t && !/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName) && da(n.parentElement)) o.push(t); }
-  document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(e => { if (da(e)) ['aria-label', 'title', 'placeholder'].forEach(a => { const t = e.getAttribute(a); if (t) o.push(a + ': ' + t); }); });
+  document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(e => { if (e.id !== 'favbtn' && da(e)) ['aria-label', 'title', 'placeholder'].forEach(a => { const t = e.getAttribute(a); if (t) o.push(a + ': ' + t); }); });
   o.push('Seitentitel: ' + document.title, 'lang: ' + document.documentElement.lang);
-  return o.map(t => t.replace(/\d+([.,:]\d+)*/g, '0')).sort();   /* Zahlen (Zeiten, Prozente) hängen am Takt des Rechners */
+  return o.map(t => t.replace(/\d+([.,:]\d+)*/g, '0')).sort();   /* Zahlen hängen am Takt des Rechners; #favbtn (oben ausgenommen) ist mal schon, mal noch nicht versteckt, mit und ohne Schicht */
 };
 async function einmal(ohneSchicht) {
   const halte = new Map();
