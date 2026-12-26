@@ -13,9 +13,14 @@ function num(x, lo, hi, d) { x = +x; return isFinite(x) ? Math.max(lo, Math.min(
 function txt(x, n) { return typeof x === 'string' ? x.slice(0, n) : ''; }
 function lib() { var a = obj(get('kt:lib')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : []; }
 
+function beiseite() { var a = obj(get('kt:lib:kaputt')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === 'object' && typeof x.id === 'string' && x.id; }).slice(0, 200) : []; }
 function bauen() {
   var L = lib(), d = { art: KENN, v: 1, am: new Date().toISOString(), lieder: L, tage: obj(get('kt:days')) || {}, ziel: get('kt:goal'), favoriten: obj(get('kt:fav')) || [], erfolge: obj(get('kt:erfolge')) || [], lektionen: obj(get('kt:lekt')) || [], lektionenGesehen: obj(get('kt:lekt:gesehen')) || [], daten: {} };
-  L.forEach(function (x) { PRO.forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
+  /* 26.12. (Endprüfung 5): beim Start beiseitegelegte Lieder (kt:lib:kaputt) und eine unlesbare Liste (kt:lib:unlesbar) kommen mit, samt Noten und Sternen.
+     Vorher fehlten sie in der Sicherung, obwohl die App sagt, sie seien weiter gespeichert. */
+  var B = beiseite(), U = get('kt:lib:unlesbar');
+  if (B.length) d.beiseite = B; if (U != null && U.length <= 2e6) d.unlesbar = U;
+  L.concat(B).forEach(function (x) { PRO.forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
   return d;
 }
 /* nur bekannte Felder mit geprüftem Typ übernehmen */
@@ -68,7 +73,8 @@ function einspielen(d) {
   if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung vom Klavier Trainer.');
   var L = lib(), da = Object.create(null), neu = 0, besser = 0, aus = 0, voll = false; L.forEach(function (x) { da[x.id] = x; });
   var put = function (k, w) { try { localStorage.setItem(k, w); return true; } catch (e) { voll = true; return false; } };
-  d.lieder.slice(0, 150).map(lied).filter(Boolean).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
+  /* beiseitegelegte Lieder aus der Datei kommen wie die anderen durch die Prüfung (lied) und damit geheilt zurück in die Liste */
+  d.lieder.slice(0, 150).concat(Array.isArray(d.beiseite) ? d.beiseite.slice(0, 200) : []).map(lied).filter(Boolean).filter(function (x, i, a) { for (var j = 0; j < i; j++) if (a[j].id === x.id) return false; return true; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
     var sk = 'kt:song:v7:' + x.id, pk = 'kt:prog:' + x.id, alt = da[x.id];
     if (!alt) {
       if (L.length >= 150 || !wertOk('kt:song:v7:', d.daten[sk]) || ((obj(d.daten[sk]) || {}).sm === 1 && !/^Sammlung - [a-z0-9-]+\.wav:/.test(x.id)) || !put(sk, d.daten[sk])) { aus++; return; }
@@ -88,13 +94,14 @@ function einspielen(d) {
   var K = obj(get('kt:lekt')), M = Array.isArray(d.lektionen) ? d.lektionen : []; K = Array.isArray(K) ? K : []; if (M.length) put('kt:lekt', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { var a = num(K[i], 0, 3, 0), b = Math.round(num(M[i], 0, 3, 0)); if (b > a) lekt = true; return Math.max(a, b); })));
   /* 26.12.: ohne Mikrofon angesehene Lektionen (kt:lekt:gesehen) kommen mit, sonst begänne der Lernweg auf dem neuen Handy von vorn */
   var G = obj(get('kt:lekt:gesehen')), GM = Array.isArray(d.lektionenGesehen) ? d.lektionenGesehen : []; G = Array.isArray(G) ? G : []; if (GM.some(Boolean)) put('kt:lekt:gesehen', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { return G[i] || GM[i] ? 1 : 0; })));
+  if (typeof d.unlesbar === 'string' && d.unlesbar.length <= 2e6 && get('kt:lib:unlesbar') == null) put('kt:lib:unlesbar', d.unlesbar);   /* nur aufheben, gelesen wird daraus nichts */
   if (!get('kt:goal') && /^(5|10|15|20|30)$/.test(d.ziel)) put('kt:goal', d.ziel);
   return { neu: neu, besser: besser, aus: aus, voll: voll, tage: tage, lekt: lekt };
 }
 
 function sagen(t) { $('sichinfo').textContent = t; }
 function sichern() {
-  var d = bauen(), n = d.lieder.length; if (!n && !Object.keys(d.tage).length && !d.lektionen.length) { sagen('Noch nichts zum Sichern.'); return; }
+  var d = bauen(), n = d.lieder.length + (d.beiseite ? d.beiseite.length : 0); if (!n && !Object.keys(d.tage).length && !d.lektionen.length) { sagen('Noch nichts zum Sichern.'); return; }
   var name = 'Klavier-Trainer-Sicherung-' + d.am.slice(0, 10) + '.json', blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
   if (window.KTNative && window.KTExport.nativ(blob, name, 'share', sagen)) return;
   var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000);

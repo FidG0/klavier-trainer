@@ -2536,7 +2536,10 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
         var lies = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, obj = function (t, er) { try { var o = JSON.parse(t); return o && typeof o === 'object' ? o : er; } catch (e) { return er; } };
         var L = obj(lies('kt:lib'), []); L = Array.isArray(L) ? L.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : [];
         var s = { art: 'klavier-trainer-sicherung', v: 1, am: new Date().toISOString(), lieder: L, tage: obj(lies('kt:days'), {}), ziel: lies('kt:goal'), favoriten: obj(lies('kt:fav'), []), erfolge: obj(lies('kt:erfolge'), []), lektionen: obj(lies('kt:lekt'), []), daten: {} };
-        L.forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
+        /* 26.12. (Endprüfung 5): früher beiseitegelegte Lieder und eine unlesbare Liste kommen mit (wie in ktsicherung.js) */
+        var B = obj(lies('kt:lib:kaputt'), []), U = lies('kt:lib:unlesbar'); B = Array.isArray(B) ? B.filter(function (x) { return x && typeof x.id === 'string' && x.id; }).slice(0, 200) : [];
+        if (B.length) s.beiseite = B; if (U != null && U.length <= 2e6) s.unlesbar = U;
+        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
         var name = 'Klavier-Trainer-Sicherung-' + s.am.slice(0, 10) + '.json', txt = JSON.stringify(s);
         if (window.KTNative && KTNative.shareFile) { KTNative.shareFile(btoa(unescape(encodeURIComponent(txt))), name, 'application/json'); }
         else { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = d.createElement('a'); a.href = u; a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
@@ -2555,7 +2558,14 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   /* 26.12. (Paket Technik): Liegt beim Start eine neue Fassung fertig bereit (sie kam, während die App offen war, und die Seite wurde nur neu geladen),
      übernimmt sie jetzt und die Seite lädt einmal neu. Steht hier und nicht in app.js, damit es auch greift, wenn app.js selbst nicht startet. */
   function swNeu(sonst) {
-    var SW = navigator.serviceWorker, los = false, geh = function () { if (los) return; los = true; location.reload(); };
+    /* 26.12. (Runde 2): Die Übernahme kann spät kommen (beim Umstieg von 6.6.54 im Protokoll 9,7 s, nachdem die Startseite schon stand). Dann lud die Seite mitten im
+       ersten Tipp neu. Von selbst neu geladen wird hier nur noch, solange das Ladebild steht. Danach merkt sich die Seite die Übernahme nur (ktSwSpaet),
+       app.js entscheidet: gleiche Fassung läuft still weiter, eine andere lädt im nächsten ruhigen Moment neu oder beim nächsten Start. */
+    var SW = navigator.serviceWorker, los = false, geh = function () {
+      if (los) return;
+      if (!sonst && !d.getElementById('splash')) { try { window.ktSwSpaet = Date.now(); } catch (e) {} return; }
+      los = true; location.reload();
+    };
     try {
       if (!SW || !SW.controller || !/^https?:$/.test(location.protocol)) { if (sonst) sonst(); return; }
       SW.getRegistration().then(function (reg) {

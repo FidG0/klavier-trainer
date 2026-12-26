@@ -4752,6 +4752,29 @@ function swJetzt(leise) {
   setTimeout(laden, 4000);   /* Übernahme kam nicht: trotzdem neu laden, die alte Fassung läuft dann weiter */
 }
 var swLaden = null;
+/* 26.12. (Runde 2): Übernimmt eine neue Fassung, ohne dass diese Seite es gerade verlangt hat (die Startseite hatte beim Laden darum gebeten und die Übernahme kam erst,
+   als die App schon stand, beim Umstieg von 6.6.54 nach 9,7 s, oder ein zweites Fenster), lud die Seite mitten im Tipp neu. Jetzt fragt sie die neue Fassung nach ihrer
+   Nummer: dieselbe läuft still weiter. Eine andere lädt nur neu, wenn die Startseite ruhig steht und seit SW_STILL ms nichts angetippt wurde, sonst im nächsten
+   ruhigen Moment (swSpaetSchau, alle 2 s und beim Zurückkehren) oder beim nächsten Start. Bis dahin steht der Hinweis da. */
+var swTipp = Date.now(), swWill = false, swWillT = 0, SW_STILL = 6000;
+['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (n) { document.addEventListener(n, function () { swTipp = Date.now(); }, { capture: true, passive: true }); });
+function swStillJetzt() { return !document.hidden && swRuhig() && Date.now() - swTipp >= SW_STILL; }
+function swSpaetSchau() {
+  if (!swWill) { clearInterval(swWillT); swWillT = 0; return; }
+  if (swStillJetzt()) { swWill = false; clearInterval(swWillT); swWillT = 0; location.reload(); }
+}
+function swSpaet(nochmal) {
+  var c = navigator.serviceWorker.controller; if (!c || swWill) return;
+  swWer(c, function (ver) {
+    if (ver === VERSION || swWill) return;   /* dieselbe Fassung: nichts zu tun */
+    if (!ver && nochmal !== true) { swSpaet(true); return; }   /* keine Antwort in 3 s: einmal nachfragen, statt auf Verdacht neu zu laden */
+    if (document.hidden) { location.reload(); return; }   /* im Hintergrund stört das Neuladen niemanden */
+    if (swStillJetzt()) { location.reload(); return; }
+    swWill = true; if (!swWillT) swWillT = setInterval(swSpaetSchau, 2000);
+    if ($('updinfo')) $('updinfo').textContent = 'Neue Version ist bereit';
+    toast('Neue Version ist da', 'Neu laden', function () { location.reload(); });
+  });
+}
 /* Fragt die wartende Fassung nach ihrer Versionsnummer (sw.js liest sie aus ihrer eigenen app.js). Keine Antwort in 3 s: leer. */
 function swWer(w, dann) {
   var fertig = false, ende = function (ver) { if (fertig) return; fertig = true; dann(ver); };
@@ -4778,7 +4801,8 @@ function swBereit() {
   swWer(w, function (ver) {
     /* Dieselbe Fassung wie diese Seite: passiert beim Umstieg von der sw.js bis 6.6.54, die Seite hat die neuen Dateien dann schon aus dem Netz.
        Kein Hinweis und kein Neuladen, die wartende Fassung übernimmt still (vorher stand hier „Neue Version ist da“, obwohl nichts Neues kam). */
-    if (ver === VERSION) { swStill = true; try { w.postMessage('kt-jetzt'); } catch (e) { swStill = false; } return; }
+    if (ver === VERSION) { if (!swReg || swReg.waiting !== w) return;   /* sie hat inzwischen schon übernommen: sonst bliebe swStill stehen und schluckte die nächste echte Übernahme */
+      swStill = true; try { w.postMessage('kt-jetzt'); } catch (e) { swStill = false; } return; }
     swAnders = true;
     if ($('updinfo')) $('updinfo').textContent = 'Neue Version ist bereit';
     if (document.hidden) return;   /* im Hintergrund kein Hinweis: beim Zurückkehren lädt die Startseite von selbst neu, sonst steht es in den Einstellungen */
@@ -4792,9 +4816,10 @@ function swAn() {
       if (!swHatte) { swHatte = true; return; }   /* erste Einrichtung übernimmt die offene Seite, da gibt es nichts zu mischen */
       if (swStill) { swStill = false; return; }   /* dieselbe Fassung hat still übernommen */
       if (swSelbst && swLaden) { swLaden(); return; }   /* eigene Übernahme: neu laden (die stille sieht vorher noch einmal nach, ob die Startseite ruhig ist) */
-      if (swSelbst || document.hidden) location.reload();   /* ein anderes Fenster hat die neue Fassung geholt: nicht mit zwei Fassungen weiterlaufen */
-      else toast('Neue Version ist da', 'Neu laden', function () { location.reload(); });
+      if (swSelbst) location.reload();
+      else swSpaet();   /* 26.12. (Runde 2): nicht von dieser Seite verlangt (späte Übernahme vom Start, anderes Fenster): erst fragen, welche Fassung es ist, dann nur in Ruhe neu laden */
     });
+    if (window.ktSwSpaet) swSpaet();   /* die Übernahme kam zwischen Ladebild und dieser Anmeldung */
     navigator.serviceWorker.addEventListener('message', function (e) {
       var m = e.data; if (!m || m.kt !== 'update-fehler') return;
       var voll = m.grund === 'voll', txt = voll ? 'Der Speicher ist voll. Das Update wartet, bis wieder Platz ist.' : 'Das Update hat gerade nicht geklappt. Die App versucht es später von selbst nochmal.';
@@ -4817,6 +4842,7 @@ function swAn() {
     document.addEventListener('visibilitychange', function () {
       if (document.hidden || !swReg) return;
       if (swWahl) swWahl = Math.min(swWahl, Date.now() + 5000);   /* zurück aus der Dateiauswahl: kommt in 5 s keine Datei, war es ein Abbruch */
+      if (swWill && swRuhig()) { swWill = false; location.reload(); return; }   /* die neue Fassung hat schon übernommen und wartete nur auf einen ruhigen Moment */
       if (swReg.waiting && swAnders && swRuhig()) { swJetzt(true); return; }
       swReg.update().catch(function () {});
     });
@@ -5718,6 +5744,60 @@ function ohneFest() {
     try { localStorage.setItem('kt:lib:kaputt', JSON.stringify(readArr('kt:lib:kaputt').concat(weg).slice(-200))); localStorage.setItem('kt:lib', JSON.stringify(roh.filter(libSicht))); } catch (e) { return -1; }
   }
   OHNEBIB = 0; return weg.length;
+}
+/* 26.12. (Endprüfung 5): Beiseitegelegte Lieder (kt:lib:kaputt) kamen nie zurück, obwohl die Meldung „weiter gespeichert“ sagt. Unter „Hilfe und Diagnose“ steht jetzt,
+   nur wenn es welche gibt, eine Zeile mit „Wieder aufnehmen“ (beiseiteZeile). libWieder heilt jeden Eintrag (verschachtelte Felder weg, falsche Typen gerade),
+   nimmt ihn in die Liste und zeichnet sie neu. Wirft dabei etwas, wandert er zurück. Scheitert erst der nächste Start, legt ihn der übernächste von selbst wieder
+   beiseite (kt:lib:probe, libProbe). Die Rohfassung bleibt in kt:lib:kaputt, bis der Eintrag sicher in der Liste steht. Noten und Sterne werden nie angefasst. */
+function libBeiseite() { return OHNEBIB ? [] : readArr('kt:lib:kaputt').filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && x.id; }); }
+function libWieder() {
+  var K = readArr('kt:lib:kaputt'), L = libList(), da = {}, rein = [], bleibt = [], voll = false, einfach = function (q) { return q == null || typeof q !== 'object'; };
+  L.forEach(function (x) { da[x.id] = 1; });
+  K.forEach(function (roh) {
+    var k = null;
+    try { k = JSON.parse(JSON.stringify(roh)); Object.keys(k).forEach(function (f) { if (!(einfach(k[f]) || (Array.isArray(k[f]) && k[f].every(einfach)))) delete k[f]; }); k = libHeil(k); if (k && !libGanz(k)) k = null; } catch (e) { k = null; }
+    if (!k) { bleibt.push(roh); return; }
+    if (da[k.id]) return;   /* steht schon wieder in der Liste (neu importiert) */
+    if (L.length + rein.length >= LIBMAX) { voll = true; bleibt.push(roh); return; }
+    da[k.id] = 1; rein.push({ k: k, roh: roh });
+  });
+  if (rein.length) {
+    var gut = true;
+    try { localStorage.setItem('kt:lib:probe', JSON.stringify({ ids: rein.map(function (r) { return r.k.id; }), n: 0 })); localStorage.setItem('kt:lib', JSON.stringify(L.concat(rein.map(function (r) { return r.k; })))); } catch (e) { gut = false; }
+    if (gut) try { renderLib(); if (HV !== 'home') homeView(HV); } catch (e) { gut = false; }
+    if (!gut) {   /* wieder ein Fehler: Liste wie vorher, die Einträge bleiben beiseite */
+      try { localStorage.setItem('kt:lib', JSON.stringify(L)); localStorage.removeItem('kt:lib:probe'); } catch (e) {}
+      rein.forEach(function (r) { bleibt.push(r.roh); }); rein = [];
+      try { renderLib(); if (HV !== 'home') homeView(HV); } catch (e) {}
+    }
+  }
+  try { localStorage.setItem('kt:lib:kaputt', JSON.stringify(bleibt)); } catch (e) {}
+  return { rein: rein.length, bleibt: bleibt.length, voll: voll };
+}
+/* Start nach „Wieder aufnehmen“: Kam der letzte Start mit den wieder aufgenommenen Liedern nicht durch (n steht noch auf 1), wandern sie zurück nach kt:lib:kaputt. */
+(function libProbe() {
+  try {
+    var p = readObj('kt:lib:probe'); if (!p || !Array.isArray(p.ids)) return;
+    if (!(p.n >= 1)) { p.n = 1; localStorage.setItem('kt:lib:probe', JSON.stringify(p)); return; }
+    var L = readArr('kt:lib'), weg = L.filter(function (x) { return x && p.ids.indexOf(x.id) >= 0; });
+    if (weg.length) { localStorage.setItem('kt:lib:kaputt', JSON.stringify(readArr('kt:lib:kaputt').concat(weg).slice(-200))); localStorage.setItem('kt:lib', JSON.stringify(L.filter(function (x) { return !x || p.ids.indexOf(x.id) < 0; }))); }
+    localStorage.removeItem('kt:lib:probe');
+  } catch (e) {}
+})();
+function libProbeGut() { try { if (localStorage.getItem('kt:lib:probe') != null && (readObj('kt:lib:probe') || {}).n >= 1) localStorage.removeItem('kt:lib:probe'); } catch (e) {} }
+/* Zeile unter „Hilfe und Diagnose“. Sie entsteht hier und nicht in index.html: so gibt es sie nur, wenn Lieder beiseiteliegen, und eine ältere Seite braucht nichts davon zu kennen. */
+function beiseiteZeile(sagen) {
+  var grp = document.querySelector('#sheet .spg[data-pg="diag"] .sgrp'), z = $('rowbeis'), n = libBeiseite().length; if (!grp) return;
+  if (!n && !sagen) { if (z) z.remove(); return; }
+  if (!z) { z = document.createElement('div'); z.className = 'set'; z.id = 'rowbeis'; z.innerHTML = '<label><span id="beist"></span><small id="beisi"></small></label><button class="mini" id="beisgo">Wieder aufnehmen</button>'; grp.insertBefore(z, grp.firstChild);
+    $('beisgo').onclick = function () {
+      var r = libWieder();
+      beiseiteZeile(r.rein && !r.bleibt ? (r.rein === 1 ? 'Das Lied ist wieder in deiner Liste.' : 'Die ' + r.rein + ' Lieder sind wieder in deiner Liste.') : r.voll ? 'Deine Liste ist voll. Entferne ein Lied und tippe dann nochmal.' : r.rein ? (r.rein === 1 ? 'Ein Lied ist wieder da.' : r.rein + ' Lieder sind wieder da.') + ' Beim Rest hat es nicht geklappt, er bleibt gespeichert.' : 'Das hat nicht geklappt. Es bleibt gespeichert, nichts geht verloren.');
+    };
+  }
+  $('beist').textContent = n === 1 ? '1 Lied wurde beim Start beiseitegelegt' : n > 1 ? n + ' Lieder wurden beim Start beiseitegelegt' : 'Beiseitegelegte Lieder';
+  $('beisi').textContent = sagen || 'Etwas daran stimmte nicht. Noten und Sterne sind weiter gespeichert.';
+  $('beisgo').style.display = n ? '' : 'none';
 }
 function libHeil(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x.id !== 'string' || !x.id) return null;
@@ -7238,6 +7318,7 @@ function sheetPage(pg) {
   var t = 'Einstellungen';
   Array.prototype.forEach.call(document.querySelectorAll('#sheet .spg'), function (el) { var on = el.dataset.pg === pg; el.hidden = !on; if (on) t = el.dataset.t; });
   $('stitle').textContent = t; $('sheet').dataset.pg = pg; syncSheetPages();
+  if (pg === 'diag') beiseiteZeile();   /* 26.12. (Endprüfung 5): Zeile nur, wenn Lieder beiseiteliegen */
   var p = document.querySelector('#sheet .p'); if (p) p.scrollTop = 0;
 }
 Array.prototype.forEach.call(document.querySelectorAll('#sheet .snav'), function (b) { b.onclick = function () { sheetPage(this.dataset.go); }; });
@@ -7354,6 +7435,7 @@ netCheck();
     if (hm) hm.style.visibility = '';
     if (!onbSeen) { if ($('onb').hidden) onbOpen(); return; }
     setTimeout(speicherProbe, 2600);
+    libProbeGut();   /* der Start mit wieder aufgenommenen Liedern kam durch */
     if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.', 'OK'); }, 600);
     if (OHNEBIB) {
       var ohneN = ohneFest(), ohneT = OHNEBIB === 2 ? 'Gestartet ohne deine Lieder. Sie sind weiter gespeichert.' : ohneN === 1 ? 'Gestartet ohne ein Lied, bei dem etwas nicht stimmt. Es ist weiter gespeichert, deine anderen Lieder sind da.' : ohneN > 1 ? 'Gestartet ohne ' + ohneN + ' Lieder, bei denen etwas nicht stimmt. Sie sind weiter gespeichert, deine anderen Lieder sind da.' : '';

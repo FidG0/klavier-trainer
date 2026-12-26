@@ -50,6 +50,9 @@ const FAELLE = {
     const { c, pg } = await neu(null, { permissions: ['clipboard-read', 'clipboard-write'] });
     await pg.goto(BASIS + 'index.html'); soll('App startet', await steht(pg) === 'bereit'); await pg.waitForTimeout(600);
     soll('am Anfang sind keine Fehler gespeichert', await pg.evaluate(() => !!window.KTFehler && KTFehler.liste().length === 0));
+    await pg.evaluate(() => { document.getElementById('hset').click(); document.querySelector('#sheet .snav[data-go="diag"]').click(); }); await pg.waitForTimeout(300);
+    soll('ohne beiseitegelegte Lieder gibt es die Zeile „Wieder aufnehmen“ nicht', await pg.evaluate(() => !document.getElementById('rowbeis')));
+    await pg.evaluate(() => { for (let i = 0; i < 4 && getComputedStyle(document.getElementById('sheet')).display !== 'none'; i++) ktBack(); }); await pg.waitForTimeout(300);
     /* ohne Fehler: Kopieren sagt das ehrlich */
     const zuDiag = async () => { await pg.evaluate(() => document.getElementById('hset').click()); await pg.waitForTimeout(500); await pg.evaluate(() => document.querySelector('#sheet .snav[data-go="diag"]').click()); await pg.waitForTimeout(400); await pg.evaluate(() => document.getElementById('fbcopy').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(200); };
     await zuDiag();
@@ -155,6 +158,31 @@ const FAELLE = {
     soll('gespeichert: Liste ohne den Eintrag, Rohfassung der alten Liste, der Eintrag selbst, alle Noten', s.lib.join() === 'Gut eins,Gut zwei' && s.vorher.length === 3 && s.kaputt.join() === 'Gift' && s.noten === 3 && s.adresse === '', s);
     await pg.goto(BASIS + 'index.html'); z = await steht(pg, 30000); sicht = z === 'bereit' ? await zeilen(pg) : [];
     soll('gewohnter Start danach läuft wieder, zwei Lieder', z === 'bereit' && sicht.length === 2 && pg.__err.length <= 1, { stand: z, sichtbar: sicht, err: pg.__err });
+    /* 26.12. (Endprüfung 5): das beiseitegelegte Lied steht unter „Hilfe und Diagnose“, kommt in die Sicherung und lässt sich wieder aufnehmen */
+    const zuDiag = async () => { await pg.evaluate(() => { document.getElementById('hset').click(); }); await pg.waitForTimeout(500); await pg.evaluate(() => document.querySelector('#sheet .snav[data-go="diag"]').click()); await pg.waitForTimeout(400); };
+    const zeile = () => pg.evaluate(() => { const r = document.getElementById('rowbeis'); if (!r) return null; const q = r.getBoundingClientRect(), b = document.getElementById('beisgo').getBoundingClientRect(); return { text: document.getElementById('beist').textContent, klein: document.getElementById('beisi').textContent, knopf: b.height >= 28 && b.right <= innerWidth && b.left >= 0, breit: q.right <= innerWidth && r.scrollWidth <= r.clientWidth + 1 }; });
+    const zu = async () => { await pg.evaluate(() => { for (let i = 0; i < 4 && getComputedStyle(document.getElementById('sheet')).display !== 'none'; i++) ktBack(); }); await pg.waitForTimeout(300); };
+    await pg.evaluate(() => document.querySelector('#bnav [data-v=home]').click()); await pg.waitForTimeout(300); await zuDiag(); let zl = await zeile();
+    soll('Hilfe und Diagnose: Zeile „1 Lied wurde beim Start beiseitegelegt“ mit Knopf „Wieder aufnehmen“', !!zl && /^1 Lied wurde beim Start beiseitegelegt$/.test(zl.text) && zl.knopf && zl.breit, zl);
+    await bild(pg, 'beiseite-zeile.png');
+    const sich = await pg.evaluate(() => { const d = KTSicherung.bauen(); return { beiseite: (d.beiseite || []).map(x => x.name), noten: Object.keys(d.daten).filter(k => /^kt:song:v7:Gift/.test(k)).length, lieder: d.lieder.length }; });
+    soll('Sicherung nimmt das beiseitegelegte Lied mit seinen Noten mit', sich.beiseite.join() === 'Gift' && sich.noten === 1 && sich.lieder === 2, sich);
+    /* ein zweiter Eintrag, der auch geheilt noch einen Fehler wirft: er bleibt beiseite, der heilbare kommt zurück */
+    await pg.evaluate(() => { Object.defineProperty(Object.prototype, 'tot', { configurable: true, get() { if (this && this.name === 'Boese') throw new Error('Probe: Eintrag wirft auch nach dem Heilen'); return undefined; }, set(w) { Object.defineProperty(this, 'tot', { value: w, writable: true, enumerable: true, configurable: true }); } });
+      const k = JSON.parse(localStorage.getItem('kt:lib:kaputt')); k.push({ id: 'Boese.mp4:1003', name: 'Boese', file: 'Boese.mp4', size: 1000, type: 'video/mp4', t: 5, added: 5, got: 0 }); localStorage.setItem('kt:lib:kaputt', JSON.stringify(k)); });
+    await zu(); await zuDiag(); zl = await zeile();
+    soll('zwei beiseitegelegte Lieder: Mehrzahl', !!zl && /^2 Lieder wurden beim Start beiseitegelegt$/.test(zl.text), zl);
+    await pg.click('#beisgo'); await pg.waitForTimeout(600); zl = await zeile(); s = await lager(pg);
+    soll('„Wieder aufnehmen“: das heilbare Lied ist zurück in der Liste, das andere bleibt beiseite, nichts geht verloren', s.lib.slice().sort().join() === 'Gift,Gut eins,Gut zwei' && s.kaputt.join() === 'Boese' && s.noten === 3 && !!zl && /^1 Lied wurde/.test(zl.text) && /Ein Lied ist wieder da/.test(zl.klein), { lager: s, zeile: zl });
+    await pg.click('#beisgo'); await pg.waitForTimeout(500); zl = await zeile(); s = await lager(pg);
+    soll('nochmal tippen beim Lied mit Fehler: bleibt beiseite, Zeile sagt es', s.kaputt.join() === 'Boese' && s.lib.length === 3 && !!zl && /nicht geklappt/.test(zl.klein), { lager: s, zeile: zl });
+    await zu(); sicht = await zeilen(pg);
+    soll('die Liste zeigt das Lied wieder', sicht.join() === 'Gift,Gut eins,Gut zwei', sicht);
+    await pg.goto(BASIS + 'index.html'); z = await steht(pg, 30000); await pg.waitForTimeout(600); sicht = z === 'bereit' ? await zeilen(pg) : [];
+    soll('Start danach: läuft, drei Lieder, Merkzeichen der Probe ist weg', z === 'bereit' && sicht.length === 3 && await pg.evaluate(() => localStorage.getItem('kt:lib:probe') === null), { stand: z, sichtbar: sicht, probe: await pg.evaluate(() => localStorage.getItem('kt:lib:probe')) });
+    /* kam der Start mit einem wieder aufgenommenen Lied nicht durch (Merkzeichen steht noch), legt der nächste Start es von selbst wieder beiseite */
+    await pg.evaluate(() => localStorage.setItem('kt:lib:probe', JSON.stringify({ ids: ['Gift.mp4:1001'], n: 1 }))); await pg.goto(BASIS + 'index.html'); z = await steht(pg, 30000); s = await lager(pg);
+    soll('gescheiterter Start nach dem Wiederaufnehmen: das Lied liegt beim nächsten Start wieder beiseite, die anderen sind da', z === 'bereit' && s.lib.slice().sort().join() === 'Gut eins,Gut zwei' && s.kaputt.slice().sort().join() === 'Boese,Gift' && s.noten === 3, s);
     await c.close();
     /* Stufe 2: der Start scheitert auch ohne den kaputten Eintrag */
     /* 26.12. (Endprüfung 4): Die Probe dafür warf erst bei DOMContentLoaded, da galt der Start schon als gelungen, die zweite Stufe wurde so nie erreicht.
