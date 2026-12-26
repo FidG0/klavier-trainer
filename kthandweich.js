@@ -48,7 +48,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 2.9, atm: 0.010, falt: 0.4, quer: 0.5, eng: 0.15, c0: [0.36, 0.34, 0.32, 0.34, 0.36], c1: [0.50, 0.62, 0.62, 0.62, 0.58], zug: 0.22, hoch: 0.14, rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.50, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0, rund: 1, fmax: 0.80, frueh: 0.012, vorab: 0.08, luft: 0.24, luftk: 1.5, frei: 0.2, nach: 0.05, dmax: 0.65, dkn: 0.9, folg: 0.85, folgn: 0.45, druck: 0.34, dip: 0.24, nick: 0.03, roll: 0.04, weich: .030, trav: .20, travm: .34, uweg: .07, umax: .25, cap: 40, hold: 0.60, gw: 20, ga: 0.10, beug: [0.30, 0.17], out: 1.0, los: 1, lam: 12000, lamY: 20000, unter: 0, unterT: 0.15, unterW: 4.2, unterH: 0.06, hz: 60 };
+  var HP = { u: 2.9, atm: 0.010, falt: 0.4, quer: 0.5, eng: 0.15, c0: [0.36, 0.34, 0.32, 0.34, 0.36], c1: [0.50, 0.62, 0.62, 0.62, 0.58], zug: 0.22, hoch: 0.14, rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.50, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0, rund: 1, fmax: 0.80, frueh: 0.012, vorab: 0.08, luft: 0.24, luftk: 1.5, frei: 0.2, nach: 0.05, dmax: 0.65, dkn: 0.9, folg: 0.85, folgn: 0.45, druck: 0.34, dip: 0.24, nick: 0.03, roll: 0.04, weich: .030, trav: .20, travm: .34, uweg: .07, umax: .25, cap: 40, hold: 0.60, gw: 20, ga: 0.10, beug: [0.30, 0.17], out: 1.0, los: 1, lam: 12000, lamY: 20000, unter: 0, unterT: 0.15, unterW: 4.2, unterH: 0.06, ueber: 0.6, hz: 60 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 9.3], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -105,7 +105,8 @@
     /* 26.12. Unter- und Übersetzen (tests/fingersatz/REGELN.md H6, H7), nur mit HP.unter > 0 (räumliche Hand):
        Untersatz (Daumen spielt nach Finger 2 bis 4 die Taste jenseits davon): Die Hand springt nicht mehr zum Daumen, sie gleitet gleichmäßig von der Lage des Fingers davor in die Lage des Fingers danach.
        Der Daumen bekommt dafür eine eigene Lage unter der Handfläche (c.rt statt RT0), so weit er reicht. HP.unter < 1: die Hand bleibt etwas zurück, der Daumen greift weiter unter.
-       Übersatz (Finger 2 bis 4 spielt nach dem Daumen die Taste diesseits): dasselbe gespiegelt, die Hand ist beim Daumenton schon unterwegs, und der Daumen bleibt liegen, bis der Finger unten ist (c.ue).
+       Übersatz (Finger 2 bis 4 spielt nach dem Daumen die Taste diesseits): dasselbe gespiegelt. Beim Daumenton ist die Hand erst ein Stück unterwegs (HP.ueber 1 = gleichmäßig, kleiner = der Daumen spielt noch sichtbar neben der Hand),
+       und der Daumen bleibt liegen, bis der Finger unten ist (c.ue).
        c.ub: 1 Daumen setzt unter, 2 Daumen wird übersetzt, 3 Finger setzt über. Nur bis zu einem Tempo von HP.unterT Sekunden je Ton, schneller versetzt auch ein Pianist die Hand. */
     if (HP.unter) {
       var rv = function (c) { return -HP.rot + sd * HP.arm * cl((c.u - sd * u * RT0[c.f][0] - mid) / 13, -1, 1) + (c.f - 2) * 0.06; };
@@ -120,8 +121,8 @@
           else { r0 = (rv(ou) + rv(cu)) / 2; A0 = anr(ou, RT0[ou.f], r0); A1 = anr(cu, RT0[0], r0); la = 0.5 * HP.unter; }
           rt = tuck(cu, A0 + (A1 - A0) * la, r0); if (rt) { cu.rt = rt; cu.ub = 1; } }
         else if (ou.f === 0 && cu.f >= 1 && cu.f <= 3 && du < 0 && du >= -HP.unterW) {
-          if (pv && pv.f > 0 && ou.s - pv.s <= 0.7 && solo(i - 2)) { r0 = (rv(pv) + rv(ou) + rv(cu)) / 3; A0 = anr(pv, RT0[pv.f], r0); A1 = anr(cu, RT0[cu.f], r0); la = 1 - HP.unter * dt / (cu.s - pv.s); }
-          else { r0 = (rv(ou) + rv(cu)) / 2; A0 = anr(ou, RT0[0], r0); A1 = anr(cu, RT0[cu.f], r0); la = 1 - 0.5 * HP.unter; }
+          if (pv && pv.f > 0 && ou.s - pv.s <= 0.7 && solo(i - 2)) { r0 = (rv(pv) + rv(ou) + rv(cu)) / 3; A0 = anr(pv, RT0[pv.f], r0); A1 = anr(cu, RT0[cu.f], r0); la = HP.ueber * (ou.s - pv.s) / (cu.s - pv.s); }
+          else { r0 = (rv(ou) + rv(cu)) / 2; A0 = anr(ou, RT0[0], r0); A1 = anr(cu, RT0[cu.f], r0); la = 0.5 * HP.ueber; }
           rt = tuck(ou, A0 + (A1 - A0) * la, r0); if (rt) { ou.rt = rt; ou.ub = 2; cu.ub = 3; ou.ue = cu.s + HP.unterH; } } }
     }
     /* gleichzeitig mit einer schwarzen Taste: weiße Tasten weiter hinten greifen, sonst müssten sich die mittleren Finger einrollen */
