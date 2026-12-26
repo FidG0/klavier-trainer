@@ -42,8 +42,10 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
 #   A „Daumen ganz unter der Hand“: der Daumen darf weit unter die Handfläche (ymu 0,60), von oben wirkt die Hand kurz vierfingrig.
 #   B „Daumenkuppe bleibt sichtbar“: der Daumen setzt nur bis an die Handkante unter (ymu kleiner), die Hand gleitet weiter und das Handgelenk dreht mit (udreh).
 # Werte je Fassung: unter (wie weit die Hand beim Daumenton schon ist), utk (bis zu welcher Richtung der Daumen untersetzt, Ruhe ist -0,40, 0,60 liegt tief unter der Handfläche),
+# ueber (Übersetzen: wie weit die Hand beim Daumenton schon unterwegs ist; 0,3 nimmt der Hand den Ruck, der Daumen liegt dafür beim Anschlag schon halb unter der Hand),
+# utc (Beugung des Daumens beim Untersetzen, 0 = wie sonst),
 # udreh (zusätzliche Drehung des Handgelenks beim Untersatz, im Bogenmaß), ukw (wie stark die Griffsuche die Hand nachrückt, damit der Daumen nicht weiter als utk untersetzen muss). ymu 0,60 ist die Grenze des Daumens an einem Wechsel, sonst gilt YMAX[0] aus modell.js.
-VARIANTEN = {'A': ('0.8', '0.60', '0', '0'), 'B': ('1.0', '-0.30', '0.20', '30')}
+VARIANTEN = {'A': ('0.8', '0.60', '0', '0', '0', '0.3'), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0')}
 VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'A')]
 
 
@@ -56,7 +58,7 @@ kopf, rest = m.split('/*KOPF*/\n')[1].split('/*PITS*/\n')
 grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
-for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ','),
+for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ','),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.36, 0.38, 0.40, 0.36]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
