@@ -118,6 +118,10 @@
   var KIH = 512 / 16000, KIOFF = -0.018;
   function extractKi(raw, hi) {
     var O = raw.O, F = raw.F, n = raw.n, out = [], lo = Math.min(0.1, hi * 0.6), dip = 0.7, ft = 0.8; var neu = G.KTNotes.laenge !== false;
+    /* 26.12.2026 schnelle Tonwiederholungen: Nach dem Abfall unter 70 % reicht ein Wiederanstieg um ein Neuntel (vorher um 43 %), damit zählt der zweite Anschlag
+       als eigener Kandidat. Ob er echt ist, entscheidet weiter das Sortier-Netz. Gemessen: fehlende Töne 103 auf 97 (Klavier der App) und 97 auf 90 (fremdes Klavier),
+       Geistertöne gleich (39 und 152 auf 151). Rückfall zusammen mit der Tonlänge über ?laenge=0. */
+    var wd = neu ? 0.9 : dip;
     for (var k = 0; k < K; k++) {
       var st = [], i = 0;
       var close = function (a, b, m) {   /* Buckel von a bis b (einschließlich), Spitze bei m */
@@ -130,7 +134,7 @@
         var a = i, m = i, peak = O[i * K + k], low = peak;
         for (i++; i < n && O[i * K + k] > lo; i++) {
           var u = O[i * K + k];
-          if (low < dip * peak && u > low / dip && u > hi) { close(a, i - 1, m); a = m = i; peak = low = u; }
+          if (low < dip * peak && u > low / wd && u > hi) { close(a, i - 1, m); a = m = i; peak = low = u; }
           else if (u > peak && low >= dip * peak) { peak = low = u; m = i; }
           else if (u > peak) { peak = low = u; m = i; }
           else if (u < low) low = u;

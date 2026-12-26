@@ -782,8 +782,9 @@ function cutKeys(r) {
 }
 /* 24.12.2026: Sortier-Netz gegen Geistertöne (ktnotes.js, extractSort). Rückfall: ?sort=0 */
 var SORT24 = !/[?&]sort=0/.test(location.search);
-/* 26.12.2026: Tonlänge genauer (ktnotes.js). Gemessen an 18 Aufnahmen je Klavier: richtige Länge 49 auf 65 % (Klavier der App) und 49 auf 62 % (fremdes Klavier), Töne selbst unverändert.
-   Rückfall für einen Aufruf: ?laenge=0. Stand t6. Gespeicherte Stücke behalten ihre Noten bis „Neu analysieren“ (ERK_VER bleibt). */
+/* 26.12.2026: Tonlänge genauer und schnelle Tonwiederholungen getrennt (ktnotes.js). Gemessen an 18 Aufnahmen je Klavier: richtige Länge 49 auf 65 % (Klavier der App)
+   und 49 auf 62 % (fremdes Klavier), fehlende Töne 103 auf 97 und 97 auf 90, Geistertöne gleich.
+   Rückfall für einen Aufruf, beides zusammen: ?laenge=0. Stand t6. Gespeicherte Stücke behalten ihre Noten bis „Neu analysieren“ (ERK_VER bleibt). */
 var LAENGE26 = !/[?&]laenge=0/.test(location.search); if (!LAENGE26 && window.KTNotes) window.KTNotes.laenge = false;
 function addCut(sc, raw) {
   var B = cutKeys(sc); if (!B) return 0;
