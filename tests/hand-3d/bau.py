@@ -51,13 +51,12 @@ for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.8
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, mitte: [0, 0, 0.15, 0, -0.10], rmax: 0.18, uber: 0.02, runden: 6 }')
+hp = hp.replace('hz: 60 }', 'hz: 60, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6 }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
+# Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
+# gespreizt wird nur mit den Fingern, die greifen. eng 0,01 statt 0,10: Nachbarfinger dürfen parallel stehen, den Abstand der Kuppen hält HP.luft. dluft 0,38 statt 0,55: der freie Daumen liegt an.
 for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 : g2 === 1 ? 0.55 : 1) * (O[g2].yaw - RU[g2])'),
-             # Lehrer-Haltung (26.12.): Die Kuppe muss nicht mitten auf der Taste liegen. Mittelfinger eine Spur zum kleinen Finger hin, Daumen und kleiner Finger eine Spur zur Handmitte:
-             # so stehen die Finger im Fünftonraum fast parallel wie in der Ruhehaltung, statt sich zu ihren Tastenmitten aufzufächern
-             ('u: n.u, bl: n.bl, f: n.f,', 'u: n.u + sd * (n.bl ? 0.4 : 1) * HP.mitte[n.f], bl: n.bl, f: n.f,'),
              ('cl(0.55 + ry[2] - v, 0.55, 0.86)', 'cl(0.46 + ry[2] - v, 0.46, 0.82)'),
              # höchstens so weit stehen Nachbarfinger auseinander, wer frei ist, schließt auf (Prüfer 25.12.: Lücke zwischen Mittel- und Ringfinger)
              ('    /* dasselbe für die Kuppen', '''    for (z2 = 0; z2 < 2; z2++) for (f = 1; f < 4; f++) { var zu = O[f + 1].yaw - O[f].yaw - (f === 3 ? 0.62 : 0.20); if (zu > 0) { zu *= Math.min(1, 1.5 * Math.max(fw[f], fw[f + 1])); O[f].yaw += zu * fw[f] / (fw[f] + fw[f + 1]); O[f + 1].yaw -= zu * fw[f + 1] / (fw[f] + fw[f + 1]); } }
