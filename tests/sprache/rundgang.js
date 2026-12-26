@@ -14,19 +14,31 @@ const PIANO = () => {
 };
 const TAGE = () => { const d = {}, n = new Date(); for (let i = 0; i < 9; i++) { const x = new Date(n - i * 864e5); d[x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2)] = [620, 900, 0, 1300, 480, 960, 300, 1500, 700][i]; } return JSON.stringify(d); };
 
+/* Mikrofon, das still ist, bis der Rundgang einen Ton verlangt (wie tests/erste-minuten), und eines, das gesperrt ist */
+const STILL = () => {
+  navigator.mediaDevices.getUserMedia = () => { const c = new AudioContext(), ziel = c.createMediaStreamDestination(), g = c.createGain(); g.gain.value = 0; g.connect(ziel);
+    const O = [1, 2, 3, 4].map(k => { const x = c.createOscillator(), og = c.createGain(); og.gain.value = 1 / (k * k); x.connect(og); og.connect(g); x.start(); return x; });
+    window.__mik = midi => { const f = 440 * Math.pow(2, (midi - 69) / 12); O.forEach((x, k) => x.frequency.setValueAtTime(f * (k + 1), c.currentTime)); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.3, c.currentTime + 0.01); g.gain.exponentialRampToValueAtTime(0.02, c.currentTime + 1.2); g.gain.linearRampToValueAtTime(0, c.currentTime + 1.3); };
+    return Promise.resolve(ziel.stream); };
+};
+const GESPERRT = () => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('x', 'NotAllowedError')); };
+/* Angaben zum Anbieter nur für diesen Lauf, damit alle vier Rechtsseiten aufgehen */
+const ANBIETER = { name: 'Testfirma', anschrift: ['Testweg 1', '12345 Teststadt'], email: 'test@example.com', telefon: '000', adresse: 'https://example.com', stand: '2026-12-26', aufsicht: 'Testamt', webanbieter: 'github' };
+
 module.exports = async function lauf(o) {
   const R = path.resolve(o.app), W = o.breite || 384, H = o.hoehe || 782, halt = o.halt || (async () => {}), log = o.log || (() => {}), q = o.sprache === 'de' ? '' : 'sprache=' + o.sprache;
-  const srv = http.createServer((rq, a) => { const f = path.join(R, decodeURIComponent(rq.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(R) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { a.statusCode = 404; a.end(); return; } a.setHeader('Content-Type', TYP[path.extname(f)] || 'application/octet-stream'); a.end(fs.readFileSync(f)); });
+  const srv = http.createServer((rq, a) => { if (o.ohneSchicht && /\/ktsprache\.js(\?|$)/.test(rq.url)) { a.setHeader('Content-Type', 'text/javascript'); a.end(''); return; } const f = path.join(R, decodeURIComponent(rq.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(R) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { a.statusCode = 404; a.end(); return; } a.setHeader('Content-Type', TYP[path.extname(f)] || 'application/octet-stream'); a.end(fs.readFileSync(f)); });
   await new Promise(r => srv.listen(0, r));
   const basis = 'http://localhost:' + srv.address().port + '/index.html', b = await chromium.launch({ args: ARGS });
   const fehler = [], offen = new Map(), ernte = new Map(), stopps = [];
   const adr = extra => basis + (q || extra ? '?' + [q, extra].filter(Boolean).join('&') : '');
 
   /* eine Sitzung = ein frischer Browser-Speicher. sp: Startwerte für localStorage */
-  async function sitzung(name, sp, extra, fn, vp) {
+  async function sitzung(name, sp, extra, fn, vp, mikro) {
     const c = await b.newContext({ viewport: vp || { width: W, height: H }, deviceScaleFactor: o.dpr || 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: o.locale || 'de-DE' });
     await c.addInitScript(s => { if (!localStorage.getItem('__rg')) { localStorage.setItem('__rg', '1'); for (const k in s) localStorage.setItem(k, s[k]); } }, sp || {});
     await c.addInitScript(PIANO);
+    if (mikro) await c.addInitScript(mikro);
     const pg = await c.newPage(); pg.on('pageerror', e => fehler.push(name + ': ' + String(e).slice(0, 300))); pg.on('dialog', d => d.accept().catch(() => {}));
     const J = (f, a) => pg.evaluate(f, a), w = ms => pg.waitForTimeout(ms);
     const sammeln = async () => { const r = await J(() => window.KTSprache ? { o: KTSprache.offen(), e: KTSprache.ernte() } : { o: [], e: [] }).catch(() => ({ o: [], e: [] })); r.o.forEach(x => { if (!offen.has(x.text)) offen.set(x.text, { text: x.text, wo: x.wo, halt: name }); }); r.e.forEach(x => { if (!ernte.has(x.text)) ernte.set(x.text, Object.assign(x, { halt: name })); }); };
@@ -67,8 +79,12 @@ module.exports = async function lauf(o) {
       }
       /* 26.12. (Paket Erste Minuten): nach Lektion 5 steht einmal die Abschlussseite, ihr großer Knopf führt zum ersten Lied */
       await pg.waitForSelector('#lkende', { timeout: 8000 }).then(async () => { await stopp('lektionen-abschluss'); await J(() => document.querySelector('#lkende .go').click()); }, () => {});
-      await pg.waitForFunction(() => /entchen/.test(__kt.S.songId) && __kt.S.notes.length > 5, null, { timeout: 30000 }); await stopp('nach-lektionen');
-      await J(() => KTLektion.ohne && KTLektion.oeffnen(2)); await pg.waitForSelector('#lkarte', { timeout: 20000 }); await J(() => KTLektion.ohne()); await stopp('lektion-ohne-mikro');
+      await pg.waitForFunction(() => /entchen/.test(__kt.S.songId) && __kt.S.notes.length > 5, null, { timeout: 30000 });
+      await pg.waitForSelector('#lkarte.lk-lied', { timeout: 20000 }); await stopp('erstes-lied-karte');
+      await J(() => __ktImp.showHome()); await w(900); await stopp('start-nach-lektionen');
+      /* ohne Mikrofon wird die Lektion vorgespielt, danach steht die Karte mit „Nächste Lektion“ */
+      await J(() => KTLektion.oeffnen(2)); await pg.waitForSelector('#lkarte:not(.lk-lied)', { timeout: 20000 }); await J(() => KTLektion.ohne()); await w(900); await stopp('lektion-vorspielen');
+      await J(() => { document.querySelector('video').pause(); KTLektion.gehoert(); }); await pg.waitForSelector('#lkarte', { timeout: 8000 }); await stopp('lektion-vorgespielt-karte');
     });
   });
   if (o.nur === 'lektion') { await b.close(); srv.close(); return { offen: [...offen.values()], ernte: [...ernte.values()], fehler, stopps }; }
@@ -142,7 +158,85 @@ module.exports = async function lauf(o) {
     await schritt('abo-einst', async () => { await zurueck(J); await J(() => document.getElementById('setbtn').click()); await J(() => { const s = document.querySelector('#sheet .p'); if (s) s.scrollTop = 99999; }); await stopp('abo-einstellungen'); });
   });
 
-  /* ---- 5. Querformat ---- */
+  /* ---- 5. Erste Minuten: Mikrofon-Schritt, Hörtest, Hilfekarte „Ich höre nichts“ (kt:test:erste schaltet sie unter Automatik ein) ---- */
+  const karteDa = pg => pg.waitForSelector('#lkarte', { timeout: 30000 });
+  const bisSpielen = async (J, w) => { await J(() => KTLektion.ueben()); await w(200); };   /* springt zur letzten Karte der Lektion („Jetzt spielen“ oder „Ansehen“) */
+  const hoerk = (pg, klasse, ms) => pg.waitForFunction(k => { const e = document.querySelector('#hoerk'); return !!e && (k !== 'gut' || e.classList.contains('gut')); }, klasse, { timeout: ms || 12000 });
+  const titelAnders = (pg, alt, ms) => pg.waitForFunction(a => { const e = document.querySelector('#hoerk h3'); return !!e && e.textContent !== a; }, alt, { timeout: ms || 12000 });
+  await sitzung('mikro', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    await schritt('schritt-und-hoertest', async () => {
+      await J(() => KTLektion.oeffnen(1)); await karteDa(pg); await bisSpielen(J, w); await J(() => document.querySelector('#lkarte .go').click());
+      await pg.waitForSelector('.mikvor', { timeout: 8000 }); await stopp('mikrofon-schritt'); await J(() => document.querySelector('.mikvor .mdgo').click());
+      await hoerk(pg); await stopp('hoertest');
+      const t = await pg.textContent('#hoerk h3'); await titelAnders(pg, t, 14000); await stopp('hoertest-still');
+      await J(() => { const n = document.querySelector('#hoerk [data-w=nochmal]'); if (n) n.click(); }); await w(900); await J(() => __mik(69)); await hoerk(pg, 'gut', 6000); await w(100); await stopp('hoertest-gut');
+    });
+    await schritt('hilfekarte', async () => {
+      await pg.waitForFunction(() => !document.getElementById('hoerk'), null, { timeout: 8000 });
+      await hoerk(pg, '', 20000); await stopp('hilfe-still');
+      const t = await pg.textContent('#hoerk h3'); await J(() => __mik(62)); await titelAnders(pg, t, 6000); await stopp('hilfe-anderer-ton');
+    });
+  }, null, STILL);
+  await sitzung('kabel', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    await schritt('kabel-hoertest', async () => {
+      await J(() => KTLektion.oeffnen(1)); await karteDa(pg); await J(async () => { __p.an(); __kt.ui.openPractice(); document.getElementById('midigo').click(); await new Promise(r => setTimeout(r, 150)); }); await karteDa(pg); await bisSpielen(J, w); await J(() => document.querySelector('#lkarte .go').click());
+      await hoerk(pg); await stopp('kabel-hoertest'); const t = await pg.textContent('#hoerk h3'); await titelAnders(pg, t, 14000); await stopp('kabel-hoertest-still');
+      await J(() => { const n = document.querySelector('#hoerk [data-w=nochmal]'); if (n) n.click(); }); await w(300); await J(() => __p.druck(70)); await hoerk(pg, 'gut', 6000); await stopp('kabel-gut');
+    });
+    await schritt('kabel-hilfe', async () => {
+      await pg.waitForFunction(() => !document.getElementById('hoerk') && __kt.P.active, null, { timeout: 8000 });
+      await hoerk(pg, '', 20000); await stopp('kabel-keine-taste');
+      const t = await pg.textContent('#hoerk h3'); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 2)); await titelAnders(pg, t, 6000); await stopp('kabel-andere-taste');
+      await J(() => { ktBack(); }); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 1)); await w(400); await stopp('lektion-falsche-taste');
+    });
+    /* jede Rückmeldung auf eine falsche Taste einmal einblenden, damit die Sprachschicht sie sieht */
+    await schritt('lektion-saetze', async () => {
+      await J(() => { const d = document.createElement('div'); d.id = 'rg-saetze'; d.style.cssText = 'position:fixed;left:0;top:0;width:100%;z-index:1;font-size:12px;pointer-events:none';
+        [[[61], [60]], [[60], [61]], [[66], [60]], [[60], [66]], [[64], [67]], [[67], [64]], [[72], [60]], [[48], [60]], [[59], [60]], [[84], [65]], [[41], [65]], [[30], [66]], [[96], [66]]].forEach(q => { const p = document.createElement('p'); p.textContent = __kt.lektFalsch(q[0], q[1], []); d.appendChild(p); });
+        const p = document.createElement('p'); p.textContent = __kt.lektFalsch([60, 62], [64, 67], [64]); d.appendChild(p); document.body.appendChild(d); });
+      await stopp('lektion-saetze'); await J(() => document.getElementById('rg-saetze').remove());
+    });
+  });
+  await sitzung('gesperrt', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1', 'kt:hoertest': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    await schritt('gesperrt', async () => {
+      await J(() => KTLektion.oeffnen(1)); await karteDa(pg); await bisSpielen(J, w); await J(() => document.querySelector('#lkarte .go').click());
+      await pg.waitForSelector('.mikvor', { timeout: 8000 }); await J(() => document.querySelector('.mikvor .mdgo').click());
+      await pg.waitForSelector('.micdeny:not(.mikvor)', { timeout: 8000 }); await stopp('mikrofon-gesperrt'); await J(() => document.querySelector('.micdeny .mdno').click()); await w(900);
+      await J(() => { document.querySelector('video').pause(); KTLektion.oeffnen(2); }); await karteDa(pg); await bisSpielen(J, w); await stopp('lektion2-ohne-mikrofon');
+    });
+  }, null, GESPERRT);
+
+  /* ---- 6. Import-Rückfragen, Endkarten, Fehlerbericht, Rechtsseiten ---- */
+  await sitzung('rueckfragen', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:bkcard': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    const datei = () => pg.setInputFiles('#file2', { name: 'Mein Testlied.m4a', mimeType: 'audio/mp4', buffer: fs.readFileSync(BEISPIEL) });
+    await schritt('abbrechen-frage', async () => { await datei(); await w(900); await J(() => document.getElementById('igo').click()); await w(1100); await J(() => { __kt.bk.p = 0.6; document.getElementById('busycancel').click(); }); await stopp('analyse-abbrechen-frage'); await J(() => document.getElementById('cno').click()); });
+    await schritt('endkarten', async () => {
+      await pg.waitForFunction(() => __kt.S.notes.length > 20 && document.getElementById('busy').classList.contains('bkok'), null, { timeout: 120000 }); await J(() => document.getElementById('bkgo').click()); await w(600);
+      for (let i = 0; i < 3; i++) {
+        await J(() => { document.querySelector('video').pause(); __kt.ui.openPractice(); }); await w(300); await J(i => { document.querySelectorAll('#pmodes button')[i].click(); ktBack(); }, i); await w(500);
+        await J(() => { const e = document.getElementById('bspend'); if (e) e.remove(); document.querySelector('video').dispatchEvent(new Event('ended')); }); await pg.waitForSelector('#bspend', { timeout: 5000 }); await stopp('endkarte-art' + i); await J(() => document.getElementById('bspend').remove());
+      }
+    });
+    await schritt('fehlerbericht', async () => {
+      await J(() => { __ktImp.showHome(); }); await w(600); await J(() => document.getElementById('setbtn').click()); await w(300); await J(() => { const k = [...document.querySelectorAll('#sheet [data-go]')].find(e => { const p = document.querySelector('#sheet [data-pg="' + e.dataset.go + '"]'); return p && p.querySelector('#fbcopy'); }); if (k) k.click(); }); await w(300);
+      await J(() => { document.getElementById('fbcopy').click(); }); await w(400); await stopp('fehlerbericht-kopiert'); await zurueck(J);
+    });
+    await schritt('rechtsseiten', async () => {
+      for (const s of ['datenschutz', 'nutzung', 'impressum', 'lizenzen']) { await J(([a, s]) => { window.KT_ANBIETER = a; KTRecht.zeige(s); }, [ANBIETER, s]); await w(1200); await stopp('recht-' + s); await J(() => KTRecht.zu()); }
+    });
+  });
+  const voll = {}; { const L = []; for (let i = 0; i < 150; i++) L.push({ id: 'Altes Stück ' + i + '.mp4:' + i, name: 'Altes Stück ' + i, file: 'Altes Stück ' + i + '.mp4', size: i, type: 'video/mp4', t: i + 1, added: i + 1, got: i ? 0 : 3, tot: 9, saved: false }); voll['kt:lib'] = JSON.stringify(L); }
+  await sitzung('voll', Object.assign({ 'kt:onb': '1', 'kt:bsp:tipps': '1' }, voll), '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    await schritt('liste-voll', async () => { await pg.setInputFiles('#file2', { name: 'Mein Testlied.m4a', mimeType: 'audio/mp4', buffer: fs.readFileSync(BEISPIEL) }); await w(900); await stopp('liste-voll-frage'); await J(() => document.getElementById('cno').click()); });
+  });
+  for (const n of [1, 2]) await sitzung('ohnebib' + n, { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:lib': JSON.stringify([{ id: 7 }]) }, 'ohnebib=' + n, async ({ pg, stopp }) => { await bereit(pg); await pg.waitForFunction(() => document.getElementById('toast').style.display === 'block', null, { timeout: 8000 }).catch(() => {}); await stopp('gestartet-ohne'); });
+
+  /* ---- 7. Querformat ---- */
   if (!o.ohneQuer) await sitzung('quer', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:days': TAGE() }, '', async ({ pg, J, w, stopp, schritt }) => {
     await bereit(pg); await stopp('quer-start');
     await schritt('quer-spiel', async () => { await J(() => { const k = document.querySelector('#bsp button,#bsp [data-id],#welcome button'); if (k) k.click(); }); await w(2500); await stopp('quer-spiel'); await J(() => __kt.ui.openPractice()); await stopp('quer-ueben'); await zurueck(J); await J(() => document.getElementById('setbtn').click()); await stopp('quer-einstellungen'); });
