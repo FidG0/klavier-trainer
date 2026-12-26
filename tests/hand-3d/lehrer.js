@@ -6,7 +6,7 @@
    Ruck:       schnellste Bewegung der Hand rund um den Wechsel, in Tastenbreiten je Bild (1/60 s).
    Haltung:    Wölbung (Knöchel über Kuppe, in Tastenbreiten), Beugung im Mittel- und Endgelenk der Finger 2 bis 5 beim Anschlag (Grad, unter 0 = eingeknickt),
                Spreizung je Finger zum Mittelfinger (Grad), Drehung der Hand gegen den Unterarm (Grad).
-   Enge Lage:  alle Töne der Hand innerhalb von 0,55 s liegen in höchstens fünf Tasten (Fünftonraum oder Lauf). Dann je Anschlag: Richtung von Daumen, Zeige-, Ring- und kleinem Finger
+   Enge Lage:  alle Töne der Hand innerhalb von 0,55 s liegen in höchstens fünf Tasten (Fünftonraum oder Lauf), ohne die zwei Anschläge eines Unter- oder Übersatzes (dort liegt der Daumen mit Absicht unter der Hand). Dann je Anschlag: Richtung von Daumen, Zeige-, Ring- und kleinem Finger
                zum Mittelfinger (Grad, plus = nach außen gespreizt, minus = zur Handmitte), Daumenkuppe neben dem Zeigefingerknöchel und Spanne Daumenkuppe bis Kleinfingerkuppe (Tasten, Mitte zu Mitte:
                fünf Nachbartasten sind 4,0). Ziel aus dem Vorbild: Daumen 2 bis 23°, Zeige 2 bis 8°, Ring 2 bis 5° innen, Klein 2 bis 7°, Daumen neben Knöchel 1,2 bis 1,6, Spanne rund 4 (mit Fingerbreite 4,4 bis 5,6).
    Griff:      Oktave mit 1 und 5: Winkel zwischen Zeige- und Ringfinger (die mittleren bleiben beisammen: nicht größer als in enger Lage) und Drehung der Hand. */
@@ -29,6 +29,7 @@ for (const [name, h, n] of FAELLE) {
   let mid = 0; Nf.forEach(x => mid += x.u / Nf.length); const P = W.plan(Nf, sd, mid, HR);
   const bild = t => { const o = W.hand(P, { t, w: 0, kw: 1, kt: 0, kh: HR, SX: u => u }), J = W.joints(o).J; return { o, J, X: f => o.x + sd * J[f][3][0] * o.k }; };
   const Z = { u: 0, un: 0, ue: 0, uen: 0, be: [], ru: [], pip: [], dip: [], knick: 0, an: 0, woe: [], sp: [[], [], [], [], []], rot: [], eng: [[], [], [], [], [], []], em: [], gm: [], gr: [] }, aus = [];
+  const wx = (a, b) => a && b && b.s - a.s <= .6 && (b.f === 0 && a.f >= 1 && (b.u - a.u) * sd > 0 || a.f === 0 && b.f >= 1 && (b.u - a.u) * sd < 0), WX = Nf.map((b, i) => wx(Nf[i - 1], b) || wx(b, Nf[i + 1]));   /* Anschlag gehört zu einem Unter- oder Übersatz */
   const allein = i => !(Nf[i - 1] && Nf[i].s - Nf[i - 1].s < .06) && !(Nf[i + 1] && Nf[i + 1].s - Nf[i].s < .06);
   Nf.forEach((b, i) => { const a = Nf[i - 1];
     /* Haltung beim Anschlag, Finger 2 bis 5 */
@@ -36,7 +37,7 @@ for (const [name, h, n] of FAELLE) {
       Z.pip.push(pip); Z.dip.push(dip); Z.an++; if (dip < -3) Z.knick++; Z.woe.push((j[0][2] - j[3][2])); }
     const dir = f => Math.atan2(B.J[f][3][0] - B.J[f][0][0], B.J[f][3][1] - B.J[f][0][1]) * 57.3, dm = dir(2); for (const f of [1, 3, 4]) Z.sp[f].push(Math.abs(dir(f) - dm)); Z.sp[0].push(Math.abs(Math.atan2(B.J[0][3][0] - B.J[0][1][0], B.J[0][3][1] - B.J[0][1][1]) * 57.3 - dm)); Z.rot.push(Math.abs(B.o.rot * 57.3));
     { const dD = Math.atan2(B.J[0][3][0] - B.J[0][1][0], B.J[0][3][1] - B.J[0][1][1]) * 57.3; let lo = b.u, hi = b.u, gl = 0; for (const x of Nf) { if (Math.abs(x.s - b.s) < .55) { lo = Math.min(lo, x.u); hi = Math.max(hi, x.u); } if (x !== b && Math.abs(x.s - b.s) < .04) gl = Math.max(gl, Math.abs(x.u - b.u)); }
-      if (hi - lo <= 4.3) { Z.eng[0].push(dm - dD); Z.eng[1].push(dm - dir(1)); Z.eng[2].push(dir(3) - dm); Z.eng[3].push(dir(4) - dm); Z.eng[4].push((B.J[1][0][0] - B.J[0][3][0]) * B.o.k); Z.eng[5].push((B.J[4][3][0] - B.J[0][3][0]) * B.o.k); Z.em.push(dir(3) - dir(1)); }
+      if (hi - lo <= 4.3 && !WX[i]) { Z.eng[0].push(dm - dD); Z.eng[1].push(dm - dir(1)); Z.eng[2].push(dir(3) - dm); Z.eng[3].push(dir(4) - dm); Z.eng[4].push((B.J[1][0][0] - B.J[0][3][0]) * B.o.k); Z.eng[5].push((B.J[4][3][0] - B.J[0][3][0]) * B.o.k); Z.em.push(dir(3) - dir(1)); }
       if (gl >= 6.5) { Z.gm.push(dir(3) - dir(1)); Z.gr.push(Math.abs(B.o.rot * 57.3)); } }
     if (!a || !allein(i) || !allein(i - 1) || b.s - a.s > .6) return; const d = (b.u - a.u) * sd;
     const ruck = () => { let m = 0, x0 = bild(a.s - .05).o.x; for (let t = a.s - .05 + 1 / 60; t <= b.s + .1; t += 1 / 60) { const x = bild(t).o.x; m = Math.max(m, Math.abs(x - x0)); x0 = x; } return m; };
