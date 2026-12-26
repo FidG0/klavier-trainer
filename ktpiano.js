@@ -16,18 +16,38 @@ function Piano(ctx, dest) {
   this.rev = c.createConvolver(); this.rev.buffer = ir; this.bus.connect(this.rev); this.rev.connect(this.wet); this.wet.connect(comp);
   comp.connect(this.out); this.out.connect(dest || c.destination);
 }
-Piano.prototype.load = function (base, onProg) {
-  var self = this, done = 0;
-  return Promise.all(NAMES.map(function (n) {
-    return fetch(base + n + '.mp3').then(function (r) { if (!r.ok) throw new Error('piano ' + n); return r.arrayBuffer(); })
+/* 26.12. (Paket Technik, Fund 10): load wartete auf alle 30 Stützpunkte (2 MB), bevor der erste Ton kam. Lektion 1 braucht einen.
+   Mit zuerst (Liste von MIDI-Tönen des offenen Stücks) kommen nur dessen Stützpunkte sofort, das Versprechen erfüllt sich, sobald sie da sind, der Rest lädt danach still.
+   Ohne zuerst wie bisher: fertig, wenn alle da sind (Aufnahme). Jeder Stützpunkt wird nur einmal geholt, ein gescheiterter beim nächsten Aufruf neu. */
+var ALLE = NAMES.map(midiOf);
+function naechster(m, k) { var best = k[0], i; for (i = 0; i < k.length; i++) if (Math.abs(k[i] - m) < Math.abs(best - m)) best = k[i]; return best; }
+/* Namen der Stützpunkte, die diese Töne brauchen */
+Piano.prototype.fuer = function (toene) {
+  var z = {}; (toene || []).forEach(function (m) { if (typeof m === 'number' && isFinite(m)) z[naechster(m, ALLE)] = 1; });
+  return NAMES.filter(function (n) { return z[midiOf(n)] === 1; });
+};
+/* liegen alle Stützpunkte für diese Töne schon vor? */
+Piano.prototype.hat = function (toene) { var b = this.buf; return this.fuer(toene).every(function (n) { return !!b[midiOf(n)]; }); };
+Piano.prototype.load = function (base, onProg, zuerst) {
+  var self = this; self.lad = self.lad || {};
+  var eine = function (n) {
+    return self.lad[n] || (self.lad[n] = fetch(base + n + '.mp3').then(function (r) { if (!r.ok) throw new Error('piano ' + n); return r.arrayBuffer(); })
       .then(function (ab) { return new Promise(function (res, rej) { self.ctx.decodeAudioData(ab, res, rej); }); })
-      .then(function (b) { self.buf[midiOf(n)] = b; done++; if (onProg) onProg(done / NAMES.length); });
-  })).then(function () { self.keys = Object.keys(self.buf).map(Number).sort(function (a, b) { return a - b; }); self.ready = true; });
+      .then(function (b) { self.buf[midiOf(n)] = b; self.keys = Object.keys(self.buf).map(Number).sort(function (a, b) { return a - b; }); if (onProg) onProg(self.keys.length / NAMES.length); },
+        function (e) { delete self.lad[n]; throw e; }));
+  };
+  var alle = function () { return Promise.all(NAMES.map(eine)).then(function () { self.ganz = true; self.ready = true; }); };
+  var erst = zuerst && zuerst.length ? self.fuer(zuerst) : [];
+  if (!erst.length) return alle();
+  return Promise.all(erst.map(eine)).then(function () {
+    self.ready = true;
+    if (!self.ganz && !self.rest) { self.rest = true; setTimeout(function () { alle().then(function () { self.rest = false; }, function () { self.rest = false; }); }, 1200); }   /* der Rest danach, ohne dem ersten Ton die Leitung zu nehmen */
+  });
 };
 /* Ton m (MIDI) ab Zeitpunkt t (Zeit der Audio-Uhr), bis Zeitpunkt te losgelassen, Anschlagstärke vel 0..1 */
 Piano.prototype.note = function (m, t, te, vel) {
   if (!this.ready) return;
-  var k = this.keys, best = k[0], i; for (i = 0; i < k.length; i++) if (Math.abs(k[i] - m) < Math.abs(best - m)) best = k[i];
+  var k = this.keys, best = naechster(m, k);
   var c = this.ctx, s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter();
   s.buffer = this.buf[best]; s.playbackRate.value = Math.pow(2, (m - best) / 12);
   vel = Math.max(0.05, Math.min(1, vel)); var amp = 0.12 + 0.88 * Math.pow(vel, 1.5);

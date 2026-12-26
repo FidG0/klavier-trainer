@@ -6,13 +6,29 @@
 'use strict';
 var K = null, C = null, P = null, laden = null, L = [], N = null, E = null, i = 0, basis = null, rate = 1, uhr = 0, warte = null, ohne = false;
 var VOR = 0.24;   /* so weit im Voraus (Sekunden) werden Töne übergeben */
+var TN = null, TT = [], ruh = 0;
 
-function bereit() { return !!(P && P.ready); }
-function holen() {
-  if (laden) return laden;
+/* 26.12. (Paket Technik, Fund 10): Zuerst nur die Stützpunkte, die das offene Stück braucht (ktpiano.js, load mit zuerst), der Rest lädt danach.
+   Vorher kamen alle 30 (2 MB) vor dem ersten Ton. bereit heißt jetzt: alles für das offene Stück ist da. */
+function toene() {
+  var n = null; try { n = K && K.noten(); } catch (e) {}
+  if (n !== TN) { TN = n; var z = {}; (n || []).forEach(function (x) { z[x.p] = 1; }); TT = Object.keys(z).map(Number); }
+  return TT;
+}
+function bereit() { return !!(P && P.ready && (P.ganz || !P.hat || P.hat(toene()))); }
+function holen(vor) {
+  if (laden && P && P.ganz) return laden;
   var AC = root.AudioContext || root.webkitAudioContext; if (!AC || !root.KTPiano) return Promise.reject(new Error('kein Ton'));
   try { C = C || new AC(); P = P || new root.KTPiano.Piano(C); } catch (e) { return Promise.reject(e); }
-  laden = P.load('piano/'); laden.catch(function () { laden = null; }); return laden;
+  var t = toene();
+  if (vor && !t.length) return Promise.resolve();   /* nur vorladen und die Noten sind noch nicht da: nichts holen, neu() kommt gleich wieder (sonst kämen doch alle 30 auf einmal) */
+  laden = P.load('piano/', null, t); laden.then(function () { if (K && K.v.paused) ruhe(30000); }, function () { laden = null; }); return laden;
+}
+/* 26.12. (Paket Technik, Fund 15): Die Tonuhr lief in jeder Pause und im Hintergrund weiter (Akku). Sie hält jetzt 30 s nach der Pause an und gleich,
+   wenn die Seite versteckt wird und nichts spielt. Beim Abspielen weckt los() sie wieder. */
+function ruhe(ms) {
+  clearTimeout(ruh);
+  ruh = setTimeout(function () { try { if (C && C.state === 'running' && K && (K.v.paused || K.v.ended) && !warte) C.suspend(); } catch (e) {} }, ms);
 }
 function verzug() { return Math.min(0.3, (C.outputLatency || C.baseLatency || 0)); }
 
@@ -49,6 +65,7 @@ function takt() {
 }
 function los() {
   if (!K.an()) return;
+  clearTimeout(ruh);
   if (!bereit()) {
     if (ohne) { holen().then(function () { ohne = false; K.ton(); if (!K.v.paused) los(); }, function () {}); return; }
     /* erstes Mal: kurz warten, bis das Klavier da ist, statt stumm loszulaufen. Weiter geht es nur, wenn noch dasselbe Stück offen und zu sehen ist */
@@ -61,13 +78,13 @@ function los() {
   ohne = false;
   if (C.state !== 'running') C.resume(); clearInterval(uhr); uhr = setInterval(takt, 40); takt();
 }
-function halt() { clearInterval(uhr); uhr = 0; neu(); }
+function halt() { clearInterval(uhr); uhr = 0; neu(); ruhe(30000); }
 root.KTKlang = {
-  start: function (o) { K = o; var v = o.v; v.addEventListener('play', los); v.addEventListener('pause', halt); v.addEventListener('ended', halt); v.addEventListener('seeking', neu); v.addEventListener('ratechange', takt); },
+  start: function (o) { K = o; var v = o.v; v.addEventListener('play', los); v.addEventListener('pause', halt); v.addEventListener('ended', halt); v.addEventListener('seeking', neu); v.addEventListener('ratechange', takt); document.addEventListener('visibilitychange', function () { if (document.hidden) ruhe(500); }); },
   /* nach einem Wechsel von Stufe, Stück oder Stummschaltung */
-  neu: function () { neu(); if (K && K.an()) { holen().catch(function () {}); if (!K.v.paused) los(); } },
+  neu: function () { neu(); if (K && K.an()) { holen(true).catch(function () {}); if (!K.v.paused) los(); } },
   /* schon beim Antippen eines Stücks laden, dann ist der Klang beim ersten Abspielen da */
-  holen: function () { holen().catch(function () {}); }, ohne: function () { return ohne; },
+  holen: function () { holen(true).catch(function () {}); }, ohne: function () { return ohne; },
   enden: enden, bereit: bereit, stand: function () { return { an: !!(K && K.an()), bereit: bereit(), aktiv: L.length, i: i, zustand: C && C.state }; }
 };
 })(window);
