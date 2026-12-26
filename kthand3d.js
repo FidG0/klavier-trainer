@@ -233,7 +233,7 @@
     /* Daumen und Zeigefinger behalten Luft; es weicht, wer gerade frei ist */
     var wz = TA[0], du = ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
     var ld = 0.32 - (O[1].yaw - O[0].yaw); if (ld > 0) { ld *= Math.min(1, 1.5 * Math.max(fw[0], fw[1])); O[0].yaw -= ld * fw[0] / (fw[0] + fw[1]); O[1].yaw += ld * 0.6 * fw[1] / (fw[0] + fw[1]); }
-    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * (f ? 0.85 : 0.5) * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
+    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * (f ? 0.5 : 0.5) * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
     return { flug: flug, P: O, pr: pr, gl: gl, x: x, y: y, k: u, rot: rt, tilt: tl, roll: rl, mir: sd < 0 };
   }
   /* i: { t, kw Tastenbreite, kt Tastenoberkante, kh Tastenlaenge, SX(u) Bildschirm-x } -> Zeichenauftrag.

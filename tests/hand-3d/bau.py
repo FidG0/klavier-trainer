@@ -65,7 +65,7 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.30 
              ('    var ld = 0.34 -', '''    var wz = TA[0], du = ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
     var ld = 0.32 -'''),
              # weiter Weg ohne gedrückten Finger: Hand hebt ab und schließt sich leicht
-             ('    return { P: O, pr: pr, gl: gl, x: x, y: y, k: u,', '''    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * (f ? 0.85 : 0.5) * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
+             ('    return { P: O, pr: pr, gl: gl, x: x, y: y, k: u,', '''    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * (f ? 0.5 : 0.5) * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
     return { flug: flug, P: O, pr: pr, gl: gl, x: x, y: y, k: u,'''),
              # zwischen zwei Tönen schließt sich die Hand, die Finger spreizen erst kurz vor dem Anschlag wieder auf
              ('Math.min(0.60, Math.max(0.07, gap * 0.95))', 'Math.min(f ? 0.40 : 0.44, Math.max(0.07, gap * 0.8))'), ('var Tn = Math.min(0.60,', 'var Tn = Math.min(f ? 0.40 : 0.44,'),
