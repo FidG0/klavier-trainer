@@ -82,3 +82,10 @@ Runde 2 (26.12.2026, Paket G2b): Zuhören beim Mitspielen, Sicherheit der Hand s
 5. kiHalb in KTFollow (aus, Wert 99): fragt die Hör-KI auch nach den beiden Nachbartasten, wie kiOkt nach den Oktaven. Mit 3 änderte sich am Klavier der App nichts.
 6. Sicherheit der Hand je Ton (n.hs aus ktlr.js) steht jetzt als achter Wert im gespeicherten Stück. Alte Stücke mit sieben Werten laden wie bisher.
    Prüfen: node tests/erkennung/hs_speichern.js
+Ergebnis Runde 2 (Simulation, 3358 Griffe je Klavier, vorher -> nachher mit Vorgriff-Regel):
+   Alles einen Halbton zu hoch, trotzdem gezählt: Klavier der App 4,3 -> 3,3 %, Upright Piano KW (zurückgelegt) 4,2 -> 3,3 %,
+   KW mit Raumhall 3,9 -> 3,1 %, KW 20 Cent zu tief 8,0 -> 7,0 %, 20 Cent zu hoch 4,3 -> 3,3 %. Richtig gewertet, überhört, Zeit bis zur Wertung
+   und alle anderen Modi an beiden Klavieren gleich (KW: alle zehn Modi gemessen).
+   Oktave: der Fehler hat eine Richtung. Alles eine Oktave zu tief (danebentief) zählt im Bass oft (linke Hand Jingle Bells 19 von 97),
+   alles eine Oktave zu hoch (daneben12) fast nie. kiOkt 1 statt 3: Oktave daneben gezählt KW 7,3 -> 3,8 %, Klavier der App 7,0 -> 6,5 %,
+   aber am KW überhört 0,7 -> 1,0 % (8 richtige Griffe mehr). Nicht übernommen, kiOkt bleibt 3. Zwischenwert 2 nicht gemessen.
