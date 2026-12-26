@@ -91,4 +91,5 @@ Ergebnis Runde 2 (Simulation, 3358 Griffe je Klavier, vorher -> nachher mit Vorg
    aber am KW überhört 0,7 -> 1,0 % (8 richtige Griffe mehr). Nicht übernommen, kiOkt bleibt 3. Zwischenwert 2 nicht gemessen.
    Kleine Läufe (3 Stücke, 766 Griffe, Klavier der App, je Stück ein Aufruf mit KT_KIND): Modus spaet gezählt 746 -> 745, mit richtiger Zeit 696 -> 712 (KW: 749 -> 749 und 705 -> 718).
    E-Piano-Klang (Keim 9001): richtig gewertet 96,9 % vorher wie nachher (Klavier der App an denselben Stücken 99,9 %), alles einen Halbton zu hoch 72 -> 61 gezählt.
-   Die großen Läufe dazu (alle Stücke, fremdes Klavier) stehen aus.
+   Großer Lauf spaet (alle Stücke): richtig gewertet 91,6 -> 92,3 % an beiden Klavieren, überhört 2,8 -> 2,9 % (Klavier der App), 2,5 -> 2,5 % (KW).
+   Der große E-Piano-Lauf steht aus.
