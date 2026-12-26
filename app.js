@@ -282,6 +282,8 @@ function toastOrt(el) {
       y = $('stagewrap').getBoundingClientRect().top + 8;
       /* Lektion: nicht auf die Hinweiskarte, sondern knapp darunter. Ohne Karte unter die Zeile „Rechte Hand“ oben links auf der Bühne */
       var lk = $('lkarte'); if (lk) y = Math.max(y, lk.getBoundingClientRect().bottom + 8); else if (lekt() && innerWidth < 520) y += 30;
+      /* 26.12. (Prüfung 2, K3): im Querformat lag der Starthinweis genau auf der Hörleiste („C, Spiel jetzt, Ton 1 von 5“). Steht sie da, kommt der Hinweis darunter */
+      var mb = $('micbar'); if (mb && !lk && mb.style.display !== 'none' && mb.offsetHeight) y = Math.max(y, mb.getBoundingClientRect().bottom + 8);
     }
     if (y != null) { el.style.bottom = 'auto'; el.style.top = 'max(calc(env(safe-area-inset-top) + 6px), ' + Math.round(y) + 'px)'; }
   } catch (e) {}
@@ -307,23 +309,62 @@ function makeDemo() {
    Jetzt wird der unlesbare Text zuerst weggesichert (kt:lib:unlesbar) und die Liste aus den gespeicherten Noten (kt:song:v7:…) neu aufgebaut.
    Sterne zählen aus dem gespeicherten Fortschritt. Lektionen gehören nicht in die Liste. Läuft einmal beim Laden, vor jedem Speichern. */
 var LIBRETT = -1;
+/* 26.12. (Prüfung 2, W4): Die neu aufgebaute Liste sagte Falsches. a) Eigene Videos, die noch in der App liegen, standen als „Video fehlt“ da: Jetzt fragt die App
+   nach dem Aufbau, welche Videos gespeichert sind (libRettVideos). b) Sterne zählten „allB“ mit (8 statt 5) und kannten die Stufen nicht: jetzt wie libTouch und
+   besteStufe. c) Der eigene Name ging verloren, obwohl er im unlesbaren Text noch stand: Was dort lesbar ist (Name, zuletzt geöffnet), wird übernommen.
+   d) Bei vollem Speicher scheiterte der Aufbau ohne ein Wort: Jetzt macht die App Platz (Bühnenfotos entstehen neu) und sagt es, wenn es trotzdem nicht geht.
+   e) Eine ältere Rettung unter kt:lib:unlesbar wird nie überschrieben, ein neuer Schaden bekommt einen eigenen Schlüssel (kt:lib:unlesbar:2 bis :5). */
 (function () {
   try {
     var roh = localStorage.getItem('kt:lib'); if (roh == null) return;
     var heil = false; try { heil = Array.isArray(JSON.parse(roh)); } catch (e) {}
     if (heil) return;
-    try { localStorage.setItem('kt:lib:unlesbar', roh); } catch (e) {}
+    var RK = '', ri, rk;
+    for (ri = 1; ri <= 5 && !RK; ri++) { rk = 'kt:lib:unlesbar' + (ri > 1 ? ':' + ri : ''); var da = localStorage.getItem(rk); if (da === roh) RK = '-'; else if (da == null) RK = rk; }
+    var rett = function () { if (!RK || RK === '-') return RK === '-'; try { localStorage.setItem(RK, roh); return true; } catch (e) { return false; } }, gerettet = rett();
+    /* was im unlesbaren Text noch lesbar ist: ganze Einträge, und Kennung mit Name auch aus einem abgeschnittenen */
+    var ALT = {}, zahl = function (q) { return typeof q === 'number' && isFinite(q) && q > 0; };
+    try { (roh.match(/\{[^{}]*\}/g) || []).forEach(function (t) { try { var o = JSON.parse(t); if (o && typeof o.id === 'string' && !ALT[o.id]) ALT[o.id] = o; } catch (e) {} }); } catch (e) {}
+    try { roh.replace(/"id":"((?:[^"\\]|\\.)*)","name":"((?:[^"\\]|\\.)*)"/g, function (_, a, b) { try { var i = JSON.parse('"' + a + '"'), n = JSON.parse('"' + b + '"'); if (!ALT[i]) ALT[i] = { id: i, name: n }; } catch (e) {} return ''; }); } catch (e) {}
     var L = [], jetzt = Date.now();
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i); if (!k || k.indexOf('kt:song:v7:') !== 0) continue;
       var id = k.slice(11), m = /^(.+):(\d+)$/.exec(id); if (!m || /^Sammlung - lektion-\d/.test(id)) continue;
-      var got = 0; try { var pr = JSON.parse(localStorage.getItem('kt:prog:' + id) || 'null'); if (pr && pr.st) for (var q in pr.st) got += +pr.st[q] || 0; } catch (e) {}
-      L.push({ id: id, name: prettyName(m[1]), file: m[1], size: +m[2], type: 'video/mp4', t: jetzt, added: jetzt, got: got, tot: 0, saved: /^Sammlung - /.test(m[1]) });
+      var got = 0, tot = 0;
+      ['', 's1:', 's2:', 's3:'].forEach(function (st) {
+        try { var pr = JSON.parse(localStorage.getItem('kt:prog:' + st + id) || 'null'); if (!pr || !pr.st) return; var g = 0, t = pr.n > 0 ? pr.n * 9 : 0; for (var q in pr.st) if (q !== 'allB') g += +pr.st[q] || 0;
+          if (st === '') { got = g; tot = t; } else if (t > 0 && g / t > (tot ? got / tot : 0)) { got = g; tot = t; } } catch (e) {}
+      });
+      var o = ALT[id] || {}, nm = typeof o.name === 'string' && o.name ? o.name.slice(0, 200) : prettyName(m[1]);
+      L.push({ id: id, name: nm, file: m[1], size: +m[2], type: typeof o.type === 'string' && o.type ? o.type : 'video/mp4', t: zahl(o.t) ? o.t : jetzt, added: zahl(o.added) ? o.added : jetzt, got: got, tot: tot, saved: /^Sammlung - /.test(m[1]) });
     }
-    localStorage.setItem('kt:lib', JSON.stringify(L)); LIBRETT = L.length;
+    L.sort(function (a, b) { return b.t - a.t; });
+    var js = JSON.stringify(L), steht = false;
+    try { localStorage.setItem('kt:lib', js); steht = true; }
+    catch (e) {
+      /* Speicher voll: die eben geschriebene Rettung und die Bühnenfotos (entstehen neu) machen Platz, die Liste geht vor */
+      try { if (gerettet && RK !== '-') { localStorage.removeItem(RK); gerettet = false; } heroPurge(''); localStorage.setItem('kt:lib', js); steht = true; } catch (e2) {}
+      if (steht && !gerettet) gerettet = rett();
+    }
+    if (!steht) {
+      LIBRETT = -2;
+      setTimeout(function () { try { toast('Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App konnte sie deshalb nicht neu aufbauen. Deine Noten sind noch gespeichert.', 'OK'); } catch (e) {} }, 3000);
+      return;
+    }
+    LIBRETT = L.length;
+    setTimeout(libRettVideos, 0);
     setTimeout(function () { try { toast(LIBRETT === 1 ? 'Deine Liederliste war beschädigt. Die App hat sie neu aufgebaut: 1 Stück mit seinen Noten ist wieder da.' : 'Deine Liederliste war beschädigt. Die App hat sie neu aufgebaut: ' + LIBRETT + ' Stücke mit ihren Noten sind wieder da.', 'OK'); } catch (e) {} }, 3000);
   } catch (e) {}
 })();
+/* welche Videos liegen noch in der App? Nach dem Neuaufbau einmal nachsehen und in der Liste vermerken, sonst stünde dort „Video fehlt“ */
+function libRettVideos() {
+  try {
+    libDB().then(function (db) { return new Promise(function (res) { var q = db.transaction('v').objectStore('v').getAllKeys(); q.onsuccess = function () { res(q.result || []); }; q.onerror = function () { res([]); }; }); }).then(function (K) {
+      var L = libList(), n = 0; L.forEach(function (x) { if (!x.saved && K.indexOf(x.id) >= 0) { x.saved = true; n++; } });
+      if (n) { libSave(L); try { renderLib(); } catch (e) {} }
+    }).catch(function () {});
+  } catch (e) {}
+}
 /* ============ Datei laden ============ */
 var objUrl = null;
 function openFile(f, direct) {
@@ -435,9 +476,33 @@ function saveSong() {
     /* 13.12. (Prüfer): Bühnenfotos (je bis 150 KB) füllten den Speicher, dann fehlten nach dem Neustart die Noten neuer Stücke.
        Noten gehen vor: erst die Bühnenfotos anderer Stücke wegwerfen (werden bei Bedarf neu gemacht), dann nochmal. */
     if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e2) { e = e2; } }
+    if (isQuota(e) && libTausch(js)) return;
     storeFull(e); return;
   }
   libWegJetzt();   /* 26.12. (Endprüfung 1): erst jetzt, mit gespeicherten Noten, macht das alte Stück Platz */
+}
+/* 26.12. (Prüfung 2, W3): Volle Liste und voller Speicher. Das Ja zu „Entfernen“ wirkte nicht: Die neuen Noten passten nicht mehr in den Speicher, also blieb das alte
+   Stück liegen (es geht erst, wenn das neue sicher steht), die Liste hatte 151 Einträge und das neue Stück 0 Noten. Jetzt macht das alte Stück hier wirklich Platz:
+   alles, was zu ihm gespeichert ist, kurz im Arbeitsspeicher merken, entfernen und die neuen Noten speichern. Klappt das, geht das alte Stück ganz (Liste, Video).
+   Klappt es auch so nicht, kommt das alte vollständig zurück, das neue verlässt die Liste (sonst stünde es ohne Noten da) und die App sagt es ehrlich.
+   Nie beide verlieren, nie mehr als LIBMAX Einträge, nie ein Eintrag ohne Noten. Liefert true, wenn die neuen Noten gespeichert sind. */
+function libTausch(js) {
+  var w = LIBWEG; if (!w || !S.songId || w.fuer !== S.songId || w.weg === S.songId) return false;
+  var L = libList(), alt = L.filter(function (x) { return x.id === w.weg; })[0], neuDrin = L.some(function (x) { return x.id === w.fuer; }); if (!alt) return false;
+  var MK = {}, k, i, ok = false, neu = S.songId;
+  try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k && k.indexOf('kt:') === 0 && k !== 'kt:lib' && k.slice(-w.weg.length - 1) === ':' + w.weg) MK[k] = localStorage.getItem(k); } } catch (e) {}
+  try { for (k in MK) localStorage.removeItem(k); localStorage.setItem(S.key, js); ok = true; } catch (e) {}
+  if (ok) {
+    if (neuDrin) { libWegJetzt(); return true; }
+    LIBWEG = null; libRemove(w.weg); if (S.file) libAdd(S.file);   /* schon die Liste mit dem neuen Eintrag passte nicht in den Speicher: erst jetzt ist Platz dafür */
+    return true;
+  }
+  try { localStorage.removeItem(S.key); } catch (e) {}
+  for (k in MK) { try { localStorage.setItem(k, MK[k]); } catch (e) {} }
+  LIBWEG = null; if (neuDrin) libRemove(neu);
+  STF = Date.now();
+  toast('Der Speicher ist voll. „' + alt.name + '“ bleibt deshalb in deiner Liste. Das neue Stück kannst du jetzt spielen, gespeichert ist es aber nicht.', 'Lieder', function () { showHome(); homeView('lib'); });
+  return true;
 }
 function heroPurge(keepId) {
   var n = 0;
@@ -4323,7 +4388,7 @@ function micUrteil(r, t) {
   if (M.adv) return;
   if (r.status === 'ok' && flussStimme(t)) { M.ses.setTarget(M.E, t, M.prevE || null); return; }
   if (r.status === 'ok') {
-    recLog('ok', { k: M.i }); hhWeg();
+    recLog('ok', { k: M.i }); hhWeg(); HH.hat = M.midi ? 2 : 1;
     M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super'); flashKeys(M.E, true);
     P.combo = (M.fails ? 0 : (P.combo || 0) + 1); hitFx(P.combo >= 5 ? 'Stark' : 'Richtig', 'good');
     var k = M.i; M.hide = now + 400;
@@ -4333,7 +4398,7 @@ function micUrteil(r, t) {
     M.i = k;
   } else if (r.status === 'wrong') {
     recLog('wrong', { k: M.i, heard: r.wrong || [], missing: r.missing || [] });
-    M.bad++; M.fails = (M.fails || 0) + 1; HH.fa++; P.combo = 0; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
+    M.bad++; M.fails = (M.fails || 0) + 1; HH.fa++; HH.hat = M.midi ? 2 : 1; HH.ruh = now; P.combo = 0; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
     var msg = heard ? (M.midi ? 'Gedrückt: ' : 'Gehört: ') + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : (M.midi ? 'Es fehlt: ' : 'Nicht alles gehört. Es fehlt: ') + (miss || M.E.map(nmo).join(' + '));
     if (lekt()) micShow(M.E, r.ok, 'nah', lektFalsch(r.wrong || [], M.E, r.missing || []), 'Fast');   /* 26.12. (N17): kein rotes „Falsch“, sondern wohin es geht */
@@ -4352,7 +4417,7 @@ function micUrteil(r, t) {
    (Mikrofon hört nichts, oder es hört etwas anderes als gesucht) und die Wege weiter. Sie schließt sich von selbst, sobald der Ton kommt.
    Dieselbe Karte ist der Hörtest vor dem allerersten Ton von Lektion 1 („Spiel irgendeine Taste“). Mit E-Piano per Kabel gilt dieselbe Frist, ohne Pegel.
    Unter Automatik (navigator.webdriver) bleiben Hörtest, Hilfekarte und der Schritt vor der Mikrofon-Frage aus, außer mit kt:test:erste = 1. */
-var HH = { T: 8000, KN: 3000, ab: 0, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
+var HH = { T: 8000, KN: 3000, TR: 15000, ab: 0, ruh: 0, hat: 0, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
 var HHT = {
   test: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob die App dein Klavier hört.'],
   testKabel: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob dein E-Piano bei der App ankommt.'],
@@ -4362,6 +4427,7 @@ var HHT = {
   kabelStill: ['Es kommt keine Taste an', 'Dein E-Piano ist per Kabel verbunden, aber die App bekommt keinen Tastendruck. Ist es eingeschaltet und steckt das Kabel fest?'],
   kabelAnders: ['Das war eine andere Taste', 'Dein E-Piano kommt an, nur war es nicht die Taste, die gerade dran ist. Sie ist hier markiert und leuchtet auch im Bild.'],
   frage: 'Ton kommt nicht an?',
+  zeit1: 'Lass dir Zeit. Gesucht ist das {t}.', zeitN: 'Lass dir Zeit. Gesucht sind die Tasten {t}.',
   pegel: 'So laut kommt dein Klavier beim Handy an', nochmal: 'Nochmal versuchen', kabel: 'Per Kabel verbinden', weiter: 'Diesen Ton überspringen', ansehen: 'Nur ansehen', ohne: 'Ich habe gerade kein Klavier'
 };
 function testFalle(k) { try { return !!navigator.webdriver && localStorage.getItem('kt:test:erste') !== '1'; } catch (e) { return false; } }
@@ -4405,8 +4471,10 @@ function hhWeg() { if (!HH.el) return; clearInterval(HH.iv); clearTimeout(HH.okT
 /* Zurück und Tippen neben die Karte: an einer Stelle wie „Nochmal versuchen“, im Hörtest zurück zur Lektionskarte */
 function hhZu() { if (!HH.el) return false; if (HH.art === 'test') { hhWeg(); pracStop(); if (lekt()) KTLektion.ueben(); } else hhWeg(); return true; }
 function hhAnsehen() {
-  var sec = P.sec, hand = P.hand, spot = P.spot, art = PS.mode; hhWeg(); if (P.active) pracStop();
-  if (lekt()) { KTLektion.ansehen(); return; }
+  var sec = P.sec, hand = P.hand, spot = P.spot, art = PS.mode, test = HH.art === 'test'; hhWeg(); if (P.active) pracStop();
+  /* 26.12. (Prüfung 2, W2): Beide Wege führten in eine Sackgasse (zusehen, danach wieder nur „Jetzt spielen“, nichts gemerkt). Jetzt derselbe saubere Weg wie
+     „Ohne Mikrofon weiter“: zusehen, danach „Nächste Lektion“. „Ich habe gerade kein Klavier“ gilt für die ganze Sitzung (KTLektion.zusehen), der Hörtest ist damit bewusst übersprungen. */
+  if (lekt()) { if (test) merk('kt:hoertest', '1'); if (test && KTLektion.zusehen) KTLektion.zusehen(); else KTLektion.ohne(); return; }
   pracStart(sec, hand, 'watch', spot); PS.mode = art; savePS();
 }
 function hhZeigen(art) {
@@ -4449,7 +4517,7 @@ function hhLauf() {
   if (M.midi) da = HH.taste > HH.t0;
   else if (now - HH.t0 < 600) { HH.basis = Math.min(HH.basis, lv); HH.n = 0; }
   else { HH.n = lv >= Math.max(HH.LAUT + 0.08, Math.min(HH.basis, 0.6) + 0.15) ? HH.n + 1 : 0; da = HH.n >= 2; }
-  if (da) { hhStand('ok'); var T = HH.test; HH.okT = setTimeout(function () { hhWeg(); if (T && P.active) T(); }, 1300); return; }
+  if (da) { hhStand('ok'); HH.hat = M.midi ? 2 : 1; merk('kt:hoertest', '1'); var T = HH.test; HH.okT = setTimeout(function () { hhWeg(); if (T && P.active) T(); }, 1300); return; }
   if (now - HH.t0 > HH.T && /^test/.test(HH.zu)) hhStand(M.midi ? 'kabelStill' : 'still');
 }
 /* Wächter: läuft immer, rechnet fast nichts. Die Frist beginnt, wenn ein neuer Ton verlangt wird, ein falscher Ton verlängert sie nicht */
@@ -4467,15 +4535,26 @@ function hhKnopf(an) {
   }
   if (b.style.display !== '') b.style.display = '';
 }
+/* 26.12. (Prüfung 2, W1): Die Karte „Ich höre nichts“ legte sich übers Spiel, obwohl die App den Nutzer eben gehört hatte: HH.max und HH.fa beginnen bei jedem Ton
+   bei null, dass das Mikrofon schon funktioniert hat, zählte nicht. Ein Anfänger sucht aber oft länger als 8 Sekunden. Jetzt gilt: Hat die App in dieser Sitzung
+   schon einen Ton erkannt (richtig oder falsch) oder den Hörtest bestanden (HH.hat, getrennt für Mikrofon und Kabel), kommt die Karte nie von selbst. Stattdessen steht
+   nach HH.TR ms Ruhe einmal je Stelle ein kleiner Satz in der Hörleiste, der beim Suchen hilft. Kein Blatt, keine Sperre, kein Anhalten. Die Zeile „Ton kommt nicht an?“
+   öffnet die Karte weiter von Hand, und wer in dieser Sitzung noch nie gehört wurde, bekommt sie wie bisher nach HH.T. */
+function hhHat() { return HH.hat === (M.midi ? 2 : 1); }
+function hhZeit() {
+  var N = M.E.map(lekt() ? nmKurz : nmo), t = N.length > 1 ? N.slice(0, -1).join(', ') + ' und ' + N[N.length - 1] : N[0];
+  M.vT = 0; micShow(M.E, null, 'nah zeit', (N.length > 1 ? HHT.zeitN : HHT.zeit1).replace('{t}', t));
+}
 function hhWacht() {
   if (HH.el || testFalle()) { hhKnopf(false); return; }   /* unter Automatik nur mit kt:test:erste = 1: ältere Prüfabläufe warten unter Last auch mal länger als 8 s auf ihren nächsten Schritt */
   var ziel = M.on && P.active && !P.fin && !P.start && P.mode === 'wait' && v.paused && M.E.length && !M.adv && M.i <= P.k1 && !document.hidden;
   if (!ziel) { HH.k = -1; hhKnopf(false); return; }
   var now = performance.now();
-  if (HH.k !== M.i) { HH.k = M.i; HH.seit = HH.ab = now; HH.max = 0; HH.fa = 0; hhKnopf(false); return; }
+  if (HH.k !== M.i) { HH.k = M.i; HH.seit = HH.ab = HH.ruh = now; HH.max = 0; HH.fa = 0; hhKnopf(false); return; }
   hhKnopf(now - HH.ab >= HH.KN);
   if (HH.gez[M.i]) return;
-  if ($('lkarte') || $('resc').style.display === 'flex' || document.querySelector('.micdeny,.stfblatt,.smenu,.mikvor') || $('psheet').style.display === 'block' || $('sheet').style.display === 'block') { HH.seit = now; return; }   /* liegt etwas darüber, zählt die Zeit nicht */
+  if ($('lkarte') || $('resc').style.display === 'flex' || document.querySelector('.micdeny,.stfblatt,.smenu,.mikvor') || $('psheet').style.display === 'block' || $('sheet').style.display === 'block') { HH.seit = HH.ruh = now; return; }   /* liegt etwas darüber, zählt die Zeit nicht */
+  if (hhHat()) { if (now - HH.ruh >= HH.TR && !HH.gez['z' + M.i]) { HH.gez['z' + M.i] = 1; hhZeit(); } return; }
   if (now - HH.seit < HH.T) return;
   HH.gez[M.i] = 1; hhZeigen('stelle');
 }
@@ -4486,9 +4565,11 @@ setInterval(hhWacht, 400);
   /* 26.12. (Runde 2): im Querformat (782 x 384) lagen die Wege der Hilfekarte unter dem Rand, die Karte ließ sich nur schieben. Dort ist sie jetzt flacher: kleinere Schrift,
      Taste und Name nebeneinander, Knöpfe nebeneinander. Alles steht ohne Schieben im Bild. */
   '@media(orientation:landscape) and (max-height:480px){.hoerk .p{gap:6px;padding-top:2px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}.hoerk .grab{margin:4px auto 4px}.hoerk h3{margin:0;font-size:19px}.hoerk p{font-size:13.5px;line-height:1.35}.hh-pg{height:14px;border-radius:7px}.hh-pg i{border-radius:7px}.hh-pt{margin-top:-2px;font-size:12px}.hh-kl{flex-direction:row;justify-content:center;gap:14px}.hh-kl svg{height:36px;max-width:260px}.hh-b{flex-direction:row;flex-wrap:wrap;gap:6px}.hh-b .key,.hh-b .ghost{min-height:40px;width:auto;flex:1 1 30%}.hh-b .hh-2{flex:1 1 100%;gap:6px}.hh-2 .ghost{min-height:40px}}'; document.head.appendChild(st); })();
-/* Hörtest: nur beim allerersten Start von Lektion 1, danach nie wieder (kt:hoertest) */
+/* Hörtest: nur beim allerersten Start von Lektion 1, danach nie wieder (kt:hoertest).
+   26.12. (Prüfung 2, K8): gemerkt wird er erst, wenn er bestanden ist (hhLauf) oder bewusst übersprungen wurde („Ich habe gerade kein Klavier“, hhAnsehen).
+   Vorher galt er schon beim Öffnen als erledigt: Wer mit Zurück abbrach, sah ihn nie wieder. */
 function hoerTestFaellig() { return lekt() === 1 && !merk('kt:hoertest') && !testFalle(); }
-function hoerTest(dann) { merk('kt:hoertest', '1'); M.E = []; $('micbar').style.display = 'none'; hhZeigen('test'); HH.test = dann; }
+function hoerTest(dann) { M.E = []; $('micbar').style.display = 'none'; hhZeigen('test'); HH.test = dann; }
 /* 26.12. (Fund N10): eigener Schritt vor der Mikrofon-Frage des Handys. Einmal, und nur wenn das Handy gleich wirklich fragt */
 function mikVorherNoetig() { return !midiAn() && MICP.st !== 'granted' && MICP.st !== 'denied' && !merk('kt:mikerkl') && !testFalle(); }
 function mikVorher(ja, nein, zurueck) {
@@ -5140,7 +5221,7 @@ function pracStart(sec, hand, mode, spot) {
       if (hoerTestFaellig()) { tonAus(false); v.pause(); hoerTest(function () { if (P.active) begin(); }); return; }
       tonAus(false); v.pause();
       toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');
-      micTarget(k0, null);
+      micTarget(k0, null); toastOrt($('toast'));   /* die Hörleiste steht erst jetzt: den Hinweis darunter setzen (K3) */
     } else {
       /* Musik nur auf Wunsch (mit Kopfhörern), sonst hört das Mikro die Lautsprecher mit */
       tonAus(!PS.music); v.pause();
@@ -5160,7 +5241,7 @@ function pracStart(sec, hand, mode, spot) {
     var mikLos = function () { micStart(function () { merk('kt:ohnemik', null); P.begin(); }, function (why) {
       var sec = P.sec, hand = P.hand, spot = P.spot, keepMode = P.mode;
       if (P.active) { P.byMic = false; pracStop(); }
-      if (lekt()) { if (/nicht erlaubt/.test(why)) MICP.st = 'denied'; micDenyCard(why, function () { KTLektion.weg(); pracStart(-1, hand, 'wait'); }, function () { merk('kt:ohnemik', '1'); KTLektion.ohne(); }); return; }   /* ohne Mikrofon ansehen und trotzdem weiterkommen, keine endlose Schleife */
+      if (lekt()) { if (/nicht erlaubt/.test(why)) MICP.st = 'denied'; micDenyCard(why, function () { KTLektion.weg(); pracStart(-1, hand, 'wait'); }, function () { merk('kt:ohnemik', '1'); KTLektion.ohne(); }, function () { KTLektion.ueben(); }); return; }   /* ohne Mikrofon ansehen und trotzdem weiterkommen, keine endlose Schleife */
       pracStart(sec, hand, 'watch', spot); PS.mode = keepMode; savePS();
       if (/nicht erlaubt/.test(why)) MICP.st = 'denied';
       micDenyCard(why, function () { if (P.active) pracStop(); pracStart(sec, hand, keepMode, spot); });
@@ -5595,7 +5676,7 @@ var BLAETTER = [
   { id: 'sheet', zu: function () { if ($('sheet').dataset.pg && $('sheet').dataset.pg !== 'main') sheetPage('main'); else $('sheet').style.display = 'none'; } },
   { id: 'psheet', zu: function () { $('psheet').style.display = 'none'; } },
   { q: '.mikvor', da: function () { var m = document.querySelector('.mikvor'); return !!m && !!m.ktZu; }, zu: function () { document.querySelector('.mikvor').ktZu(); } },   /* Zurück vor der Mikrofon-Frage entscheidet nichts */
-  { q: '.micdeny', zu: function () { document.querySelector('.micdeny .mdno').click(); } },
+  { q: '.micdeny', zu: function () { var m = document.querySelector('.micdeny'); if (m.ktZu) m.ktZu(); else m.querySelector('.mdno').click(); } },
   { q: '.smenu', zu: function () { document.querySelector('.smenu .cl').click(); } }
 ];
 /* wirklich zu sehen (berechnete Anzeige), nicht nur das Attribut: ein per Stil versteckter Dialog zählt nicht */
@@ -5683,7 +5764,7 @@ function micHowTo() {
   return window.KTNative ? 'Erlauben: Handy-Einstellungen, Apps, Klavier Trainer, Berechtigungen, Mikrofon, „Zulassen“.' : 'Erlauben: oben neben der Adresse auf das Schloss tippen, dann Mikrofon „Zulassen“.';
 }
 /* Mikrofon verweigert beim Start: Karte mit dem Weg zum Erlauben, „Nochmal versuchen“ und „Erstmal ansehen“. Der Teil läuft dahinter schon zum Mitlesen. */
-function micDenyCard(why, again, ohne) {
+function micDenyCard(why, again, ohne, zurueck) {
   var old = document.querySelector('.micdeny'); if (old) old.remove();
   var deny = /nicht erlaubt/.test(why), el = document.createElement('div'); el.className = 'bsheet micdeny';
   el.innerHTML = '<div class="p" role="alertdialog" aria-modal="true" aria-label="Mikrofon"><div class="grab"></div><h3>' + (deny ? 'Das Mikrofon ist gesperrt' : 'Kein Mikrofon') + '</h3>' +
@@ -5693,7 +5774,9 @@ function micDenyCard(why, again, ohne) {
   document.body.appendChild(el);
   var close = function () { if (el.parentNode) el.parentNode.removeChild(el); };
   var nein = function () { close(); if (ohne) ohne(); };
-  el.querySelector('.mdno').onclick = nein; el.onclick = function (e) { if (e.target === el) nein(); };
+  /* 26.12. (Prüfung 2, K1): Zurück und Tippen daneben entscheiden nichts (in Lektionen setzte Zurück dauerhaft „ohne Mikrofon“ und spielte los) */
+  if (zurueck) el.ktZu = function () { close(); zurueck(); };
+  el.querySelector('.mdno').onclick = nein; el.onclick = function (e) { if (e.target === el) (el.ktZu || nein)(); };
   el.querySelector('.mdgo').onclick = function () { close(); again(); };
 }
 $('stufebtn').onclick = stufenWahl;

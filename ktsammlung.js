@@ -42,7 +42,7 @@ var L = [
   ['solace', 'Solace', 'Joplin', 3, 311, 'teich', 'k'], ['brindisi', 'Trinklied aus La Traviata', 'Verdi', 3, 292, 'klassik', 'k']
 ].forEach(function (r) { L.push({ id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6], basis: 3, noten: true }); });
 /* 26.12.: die fünf Lektionen für Anfänger (ktlektion.js), ohne Gruppe, stehen also nicht zwischen den Stücken */
-['Dein erster Ton', 'Finde jedes C', 'Fünf Finger', 'Dein erstes Lied', 'Beide Hände'].forEach(function (t, i) { L.push({ id: 'lektion-' + (i + 1), t: t, von: 'Lektion ' + (i + 1), st: 1, s: 20, th: 'klassik', g: '', basis: 3, noten: true, lekt: true }); });
+['Dein erster Ton', 'Finde jedes C', 'Fünf Finger', 'Deine erste Melodie', 'Beide Hände'].forEach(function (t, i) { L.push({ id: 'lektion-' + (i + 1), t: t, von: 'Lektion ' + (i + 1), st: 1, s: 20, th: 'klassik', g: '', basis: 3, noten: true, lekt: true }); });
 /* was zu sehen ist (ohne die ersetzten Ausschnitte) */
 var Z = L.filter(function (x) { return x.g; });
 /* Notensätze mit Namensnennung (Lizenztext verlangt Urheber, Lizenz und den Hinweis auf die Bearbeitung) */
@@ -231,8 +231,13 @@ function pruefen() {
   var e = neu.sort(function (a, b) { return b.r - a.r; })[0], x = document.getElementById('erneu'); if (x) x.remove();
   x = document.createElement('button'); x.id = 'erneu'; x.type = 'button'; x.setAttribute('role', 'status');
   x.innerHTML = orden(e, 1).replace(/(id="|url\(#)o/g, '$1n') + '<span><small>' + (neu.length > 1 ? neu.length + ' Erfolge geschafft' : 'Erfolg geschafft') + '</small><b>' + e.t + '</b><em>' + e.d + '</em></span>';
-  document.body.appendChild(x); var zu = function () { x.classList.add('weg'); setTimeout(function () { x.remove(); }, 400); }, tm = setTimeout(zu, 6000);
-  x.onclick = function () { clearTimeout(tm); x.remove(); A.view('prog'); };
+  /* 26.12. (Prüfung 2, K2): Die Blase lag nach Lektion 5 über der Abschlussseite und über der Liedkarte samt ihrem X. Jetzt wartet sie, solange eine dieser Karten
+     offen ist oder oben gerade der gesuchte Ton steht, und ihre 6 Sekunden zählen nur, während sie zu sehen ist. Nach 10 Minuten Warten entfällt sie (der Erfolg bleibt gemerkt). */
+  var frei = function () { var m = document.getElementById('micbar'); return !document.getElementById('lkende') && !document.getElementById('lkarte') && !(m && getComputedStyle(m).display !== 'none'); };
+  if (!frei()) x.style.display = 'none';
+  document.body.appendChild(x); var rest = 6000, wartet = 0, zu = function () { clearInterval(iv); x.classList.add('weg'); setTimeout(function () { x.remove(); }, 400); },
+    iv = setInterval(function () { if (!x.parentNode) { clearInterval(iv); return; } var f = frei(); if ((x.style.display === 'none') === f) x.style.display = f ? '' : 'none'; if (f) { if ((rest -= 250) <= 0) zu(); } else if ((wartet += 250) > 600000) { clearInterval(iv); x.remove(); } }, 250);
+  x.onclick = function () { clearInterval(iv); x.remove(); A.view('prog'); };
 }
 
 var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 14px;padding:4px;border-radius:16px;background:#141126;box-shadow:inset 0 0 0 1px #2C2650}' +

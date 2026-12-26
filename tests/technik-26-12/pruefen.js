@@ -3,6 +3,7 @@
 //   fehlerbericht  Fehler nach dem Start landen im Gerät (höchstens 20, mit Zeit, Fassung, Ansicht), „Kopieren“ unter Hilfe und Diagnose legt sie in die Zwischenablage
 //   dreier         drei Fehler in Folge in der Bildschleife: die einfache Ansicht übernimmt und sagt es, das Stück läuft weiter. Noch einmal drei: Bitte um Neuladen
 //   unlesbar       die Liederliste ist unlesbar: Text wird weggesichert, die Liste entsteht aus den gespeicherten Noten neu
+//   neuaufbau      die neu aufgebaute Liste stimmt: eigenes Video erkannt, Sterne ohne „allB“ und mit Stufen, eigener Name, ältere Rettung bleibt, voller Speicher wird gemeldet
 //   ohnelieder     ein Eintrag der Liederliste verhindert den Start: „Ohne Lieder starten“ lässt nur ihn weg, der Rest bleibt, nichts wird überschrieben. Zweite Stufe: ganz ohne Lieder
 // T26_PORT stellt den Port um (Standard 8844). Eigener kleiner Server, kein Service Worker.
 const { chromium } = require('playwright');
@@ -131,6 +132,49 @@ const FAELLE = {
     soll('der unlesbare Text liegt gesichert daneben, und die App sagt, was sie getan hat', s.roh > 20 && /Liederliste war beschädigt/.test(s.toast || ''), { roh: s.roh, toast: s.toast });
     await pg.evaluate(() => { const L = __kt.libList(); __kt.libSave(L); }); await pg.goto(BASIS + 'index.html'); await steht(pg, 45000);
     soll('nach Speichern und Neustart sind beide Stücke noch da', (await pg.evaluate(() => __kt.libList().map(x => x.name).sort().join())) === 'Eins,Zwei' && pg.__err.length === 0, pg.__err);
+    await c.close();
+  },
+  /* 26.12. (Prüfung 2, W4): Die neu aufgebaute Liste sagte Falsches (Video fehlt, 8 statt 5 Sterne, Name weg), überschrieb eine ältere Rettung und schwieg bei vollem Speicher */
+  async neuaufbau() {
+    const { c, pg } = await neu(); await pg.goto(BASIS + 'index.html'); await steht(pg, 45000);
+    const ID = 'VID_20261201.mp4:5', ID2 = 'Zweites.mp4:7';
+    await pg.evaluate(async ([id, id2]) => {
+      const db = await new Promise(r => { const q = indexedDB.open('kt-lib', 1); q.onupgradeneeded = () => q.result.createObjectStore('v'); q.onsuccess = () => r(q.result); });
+      await new Promise(r => { const t = db.transaction('v', 'readwrite'); t.objectStore('v').put(new File(['abcde'], 'VID_20261201.mp4', { type: 'video/mp4' }), id); t.oncomplete = r; });
+      const N = JSON.stringify({ v: 2, n: Array.from({ length: 40 }, (_, i) => [i * 0.25, i * 0.25 + 0.2, 60 + i % 12, 0.71, 'R', 1, 0, 1.5]) });
+      localStorage.setItem('kt:song:v7:' + id, N); localStorage.setItem('kt:song:v7:' + id2, N);
+      localStorage.setItem('kt:prog:' + id, JSON.stringify({ n: 3, st: { '0R': 3, '0L': 2, allB: 3 } }));
+      localStorage.setItem('kt:prog:' + id2, JSON.stringify({ n: 3, st: { '0R': 1 } })); localStorage.setItem('kt:prog:s2:' + id2, JSON.stringify({ n: 2, st: { '0R': 3, '0L': 3, '1R': 2, allB: 3 } }));
+      const L = [{ id: id2, name: 'Für "Mia"', file: 'Zweites.mp4', size: 7, type: 'video/mp4', t: 1790000000000, added: 1780000000000, got: 8, tot: 18, saved: false }, { id, name: 'Omas Walzer', file: 'VID_20261201.mp4', size: 5, type: 'video/mp4', t: 1780000000000, added: 1, got: 5, tot: 27, saved: true }];
+      localStorage.setItem('kt:lib', JSON.stringify(L).slice(0, -3)); localStorage.setItem('kt:lib:unlesbar', 'ältere Rettung');
+    }, [ID, ID2]);
+    const roh = await pg.evaluate(() => localStorage.getItem('kt:lib'));
+    await pg.goto(BASIS + 'index.html'); const z = await steht(pg, 45000); await pg.waitForTimeout(3600);
+    const s = await pg.evaluate(() => { let lib = null; try { lib = JSON.parse(localStorage.getItem('kt:lib')); } catch (e) {} return { lib: lib && lib.map(x => ({ id: x.id, name: x.name, got: x.got, tot: x.tot, saved: x.saved, t: x.t })), r1: localStorage.getItem('kt:lib:unlesbar'), r2: localStorage.getItem('kt:lib:unlesbar:2'), toast: document.getElementById('toast').textContent }; });
+    const a = (s.lib || []).find(x => x.id === ID) || {}, b = (s.lib || []).find(x => x.id === ID2) || {};
+    soll('Neuaufbau: App startet, beide Stücke sind da', z === 'bereit' && !!s.lib && s.lib.length === 2 && /Liederliste war beschädigt/.test(s.toast || ''), { lib: s.lib, toast: s.toast });
+    soll('W4 a: das eigene Video liegt noch in der App und steht in der Liste als gespeichert', a.saved === true && b.saved === false, { a: a.saved, b: b.saved });
+    soll('W4 b: Sterne ohne „allB“ (5 von 27, nicht 8), und die bessere Stufe zählt (8 von 18)', a.got === 5 && a.tot === 27 && b.got === 8 && b.tot === 18, { a: [a.got, a.tot], b: [b.got, b.tot] });
+    soll('W4 c: der eigene Name kommt aus dem unlesbaren Text zurück, auch aus dem abgeschnittenen Eintrag und mit Anführungszeichen', a.name === 'Omas Walzer' && b.name === 'Für "Mia"' && b.t === 1790000000000, { a: a.name, b: b.name, t: b.t });
+    soll('W4 e: die ältere Rettung bleibt, der neue Schaden liegt unter einem zweiten Schlüssel', s.r1 === 'ältere Rettung' && s.r2 === roh, { r1: s.r1, r2: (s.r2 || '').length });
+    await pg.evaluate(() => [].find.call(document.querySelectorAll('#bnav button'), x => /Lieder/.test(x.textContent)).click()); await pg.waitForTimeout(900);
+    const zeilen = await pg.evaluate(() => [...document.querySelectorAll('.srow')].map(x => x.innerText.replace(/\s+/g, ' ')).slice(0, 4));
+    soll('W4 a: die Liederliste zeigt bei „Omas Walzer“ nicht „Video fehlt“', zeilen.some(t => /Omas Walzer/.test(t) && !/Video fehlt/.test(t)), zeilen); await bild(pg, 'neuaufbau-lieder.png');
+    /* derselbe Schaden noch einmal: nichts wird doppelt abgelegt. Ein anderer Schaden: dritter Schlüssel */
+    await pg.evaluate(r => localStorage.setItem('kt:lib', r), roh); await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(600);
+    await pg.evaluate(() => localStorage.setItem('kt:lib', '[{"id":')); await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(600);
+    const r = await pg.evaluate(() => ['', ':2', ':3', ':4'].map(k => localStorage.getItem('kt:lib:unlesbar' + k)));
+    soll('W4 e: gleicher Schaden wird nicht doppelt abgelegt, ein weiterer bekommt den dritten Schlüssel', r[0] === 'ältere Rettung' && r[1] === roh && r[2] === '[{"id":' && r[3] === null, r.map(x => x && x.length));
+    /* d) voller Speicher: Platz machen (Bühnenfoto), sonst ehrlich melden */
+    await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); localStorage.setItem('kt:hero:Fremd.mp4:9', 'y'.repeat(3000)); let s = 'x'.repeat(1e6), k = 0; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
+    await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(3600);
+    const v1 = await pg.evaluate(() => { let n = -1; try { n = JSON.parse(localStorage.getItem('kt:lib')).length; } catch (e) {} return { n, foto: localStorage.getItem('kt:hero:Fremd.mp4:9') !== null, toast: document.getElementById('toast').textContent }; });
+    soll('W4 d: voller Speicher, ein Bühnenfoto macht Platz: Liste steht wieder (2 Stücke)', v1.n === 2 && !v1.foto && /neu aufgebaut/.test(v1.toast || ''), v1);
+    await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); let s = 'x'.repeat(1e6), k = 100; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
+    await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(3600);
+    const v2 = await pg.evaluate(() => ({ lib: localStorage.getItem('kt:lib'), noten: Object.keys(localStorage).filter(k => /^kt:song:v7:/.test(k)).length, toast: document.getElementById('toast').textContent }));
+    soll('W4 d: voller Speicher ohne Ausweg: die App sagt es, die Noten bleiben, nichts wird überschrieben', /Speicher ist voll/.test(v2.toast || '') && /nicht neu aufbauen/.test(v2.toast || '') && v2.noten === 2 && v2.lib === '[{"id":', v2);
+    soll('keine Skriptfehler (Neuaufbau)', pg.__err.length === 0, pg.__err);
     await c.close();
   },
   async ohnelieder() {

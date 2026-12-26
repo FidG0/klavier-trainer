@@ -17,16 +17,25 @@ var L = [
   { t: 'Fünf Finger', k: 'C, D, E, F, G hoch und runter', h: 'R', s: [
     ['Ein Finger je Taste', 'Daumen auf C, kleiner Finger auf G. Die drei anderen liegen auf den Tasten dazwischen.', [60, 62, 64, 65, 67]],
     ['Hoch und wieder runter', 'Lass alle Finger liegen und drück nur mit dem, der dran ist.', [60]]] },
-  { t: 'Dein erstes Lied', k: 'Ode an die Freude, rechte Hand', h: 'R', s: [
+  /* 26.12. (Prüfung 2, K4): „Dein erstes Lied“ gab es zweimal (Lektion 4 und nach Lektion 5). Die Lektionen üben eine Melodie, das erste Lied kommt danach */
+  { t: 'Deine erste Melodie', k: 'Ode an die Freude, rechte Hand', h: 'R', s: [
     ['Ode an die Freude', 'Du brauchst nur die fünf Tasten von eben. Los geht es mit dem Mittelfinger auf dem E.', [64]],
     ['In deinem Tempo', 'Die Noten warten auf dich. Lass dir Zeit, du kannst keinen Einsatz verpassen.', [64]]] },
-  { t: 'Beide Hände', k: 'Das ganze Lied zusammen', h: 'B', s: [
+  { t: 'Beide Hände', k: 'Die ganze Melodie zusammen', h: 'B', s: [
     ['Links kommt dazu', 'Die linke Hand spielt nur zwei Tasten: C mit dem kleinen Finger, G mit dem Daumen.', [48, 55]],
     ['Erst zusammen, dann allein', 'Leuchten links und rechts zugleich, drückst du beide. Danach spielt rechts weiter.', [48, 64]]] }
 ];
 var NACH = 'entchen';   /* danach: das leichteste Lied der Sammlung */
 var HAKEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 var LA = 0, SCH = 0, HOER = false, WEG = false, OHNE = false;
+/* 26.12. (Prüfung 2, W2): „Ich habe gerade kein Klavier“ im Hörtest und „Nur ansehen“ in der Hilfekarte führten in eine Sackgasse: Nach dem Zusehen stand wieder nur
+   „Jetzt spielen“, nichts war gemerkt. Jetzt gehen beide den Weg von „Ohne Mikrofon weiter“: zusehen, danach „Nächste Lektion“, kein Stern.
+   ZUS: kein Klavier zur Hand, gilt für diese Sitzung. Die nächsten Lektionen bieten dann „Ansehen“ und „Selbst spielen“ an. */
+var ZUS = false;
+var OT = { mik: ['Geht auch ohne Mikrofon', 'Schau zu und spiel mit. Sterne gibt es nur, wenn die App dich hört.'],
+  klav: ['Geht auch ohne Klavier', 'Schau zu und merk dir die Tasten. Sterne gibt es, wenn du selbst spielst.'],
+  zu: ['Gut zugeschaut', 'Spiel es jetzt selbst oder geh weiter. Sterne gibt es, wenn du selbst spielst.'],
+  nur: 'Du schaust gerade nur zu. Sterne gibt es, wenn du selbst spielst.' };
 
 function an() { return !!A && A.sammlung() && (Q ? Q === '1' : A.an()); }
 function von(sid) { var m = /^Sammlung - lektion-([1-5])\./.exec(sid || ''); return m ? +m[1] : 0; }
@@ -80,7 +89,7 @@ function abschluss() {
   e = document.createElement('div'); e.id = 'lkende'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-labelledby', 'lkeT');
   e.innerHTML = '<div class="lke-p"><svg class="lke-o" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="lkeA" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFF6CF"/><stop offset=".45" stop-color="#F6BE3B"/><stop offset="1" stop-color="#8C5608"/></linearGradient><radialGradient id="lkeB" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#9A5CF5"/><stop offset="1" stop-color="#3B1687"/></radialGradient></defs><path d="' + P + 'z" fill="url(#lkeA)" stroke="#FFF6CF" stroke-width="1" stroke-linejoin="round"/><circle cx="44" cy="44" r="27" fill="url(#lkeB)" stroke="#8C5608" stroke-width="2"/><path d="M30.500 55h6.5v-6.500h6.500V42h6.5v-6.500h7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
     '<small>Abzeichen: Erste Schritte</small><h3 id="lkeT">Alle fünf Lektionen geschafft</h3><p>' + (st === 0 ? 'Sterne gibt es, sobald die App dich spielen hört.' : st === 1 ? 'Du hast dabei einen Stern gesammelt.' : 'Du hast dabei ' + st + ' Sterne gesammelt.') + ' Das kannst du jetzt:</p>' +
-    '<ul><li>' + HAKEN + '<span>Du findest jedes C auf dem Klavier.</span></li><li>' + HAKEN + '<span>Du spielst mit fünf Fingern von C bis G.</span></li><li>' + HAKEN + '<span>Du spielst ein Lied mit beiden Händen.</span></li></ul>' +
+    '<ul><li>' + HAKEN + '<span>Du findest jedes C auf dem Klavier.</span></li><li>' + HAKEN + '<span>Du spielst mit fünf Fingern von C bis G.</span></li><li>' + HAKEN + '<span>Du spielst eine Melodie mit beiden Händen.</span></li></ul>' +
     '<button type="button" class="go"><b>Weiter zu deinem ersten Lied</b><span>' + A.lied(l) + '</span></button><button type="button" class="lke-h">Zur Startseite</button></div>';
   document.body.appendChild(e);
   e.querySelector('.go').onclick = function () { e.remove(); A.stopp(); liedOeffnen(l); };
@@ -99,14 +108,14 @@ function bereit(mal) {
 
 function karteWeg() { var k = document.getElementById('lkarte'); if (k) { k.remove(); A.leuchten(null); } document.body.classList.remove('lk-an'); }
 function zeigen(n) {
-  karteWeg(); LA = n; var x = L[n - 1], s = x.s[SCH], letzte = SCH === x.s.length - 1, ohne = OHNE && letzte, om = letzte && !ohne && !!A.ohnemik && A.ohnemik(), k = document.createElement('div'), p = '';   /* om: ohne Mikrofon entschieden (26.12., Fund N11) */
+  karteWeg(); LA = n; var x = L[n - 1], s = x.s[SCH], letzte = SCH === x.s.length - 1, ohne = OHNE && letzte, mikweg = !!A.ohnemik && A.ohnemik(), om = letzte && !ohne && mikweg, oz = letzte && !ohne && !om && ZUS, ot = mikweg ? OT.mik : ZUS ? OT.klav : OT.zu, selbst = ohne && !mikweg && !ZUS, k = document.createElement('div'), p = '';   /* om: ohne Mikrofon entschieden (26.12., Fund N11) */
   for (var i = 1; i <= L.length; i++) p += '<i class="' + (i <= n ? 'on' : '') + '"></i>';
   k.id = 'lkarte'; k.setAttribute('role', 'dialog'); k.setAttribute('aria-label', 'Lektion ' + n + ': ' + x.t);
-  k.innerHTML = '<div class="lk-o"><span class="n">' + p + '&nbsp;Lektion ' + n + ' von ' + L.length + '</span><button type="button" class="lk-x" aria-label="Hinweis schließen">' + A.ico.x + '</button></div><h4>' + (ohne ? 'Geht auch ohne Mikrofon' : s[0]) + '</h4><p>' + (ohne ? 'Schau zu und spiel mit. Sterne gibt es nur, wenn die App dich hört.' : s[1]) + '</p>' + (om ? '<p class="lk-m">Du übst gerade ohne Mikrofon: Schau zu und spiel mit.</p>' : letzte && !ohne && A.ohr() ? '<p class="lk-m">Die App hört übers Mikrofon zu. Leg das Handy nah ans Klavier.</p>' : '') +
-    '<div class="r">' + (ohne ? '<button type="button" class="lk-h">Nochmal ansehen</button><button type="button" class="go">' + (n < L.length ? 'Nächste Lektion' : 'Weiter') + '</button>' : om ? '<button type="button" class="lk-h">Mikrofon erlauben</button><button type="button" class="go">Ansehen</button>' : letzte ? '<button type="button" class="lk-h">Erst anhören</button><button type="button" class="go">Jetzt spielen</button>' : '<button type="button" class="lk-h"' + (SCH ? '' : ' style="visibility:hidden"') + '>Zurück</button><button type="button" class="go">Weiter</button>') + '</div>';
+  k.innerHTML = '<div class="lk-o"><span class="n">' + p + '&nbsp;Lektion ' + n + ' von ' + L.length + '</span><button type="button" class="lk-x" aria-label="Hinweis schließen">' + A.ico.x + '</button></div><h4>' + (ohne ? ot[0] : s[0]) + '</h4><p>' + (ohne ? ot[1] : s[1]) + '</p>' + (om ? '<p class="lk-m">Du übst gerade ohne Mikrofon: Schau zu und spiel mit.</p>' : oz ? '<p class="lk-m">' + OT.nur + '</p>' : letzte && !ohne && A.ohr() ? '<p class="lk-m">Die App hört übers Mikrofon zu. Leg das Handy nah ans Klavier.</p>' : '') +
+    '<div class="r">' + (ohne ? '<button type="button" class="lk-h">' + (selbst ? 'Jetzt spielen' : 'Nochmal ansehen') + '</button><button type="button" class="go">' + (n < L.length ? 'Nächste Lektion' : 'Weiter') + '</button>' : oz ? '<button type="button" class="lk-h">Selbst spielen</button><button type="button" class="go">Ansehen</button>' : om ? '<button type="button" class="lk-h">Mikrofon erlauben</button><button type="button" class="go">Ansehen</button>' : letzte ? '<button type="button" class="lk-h">Erst anhören</button><button type="button" class="go">Jetzt spielen</button>' : '<button type="button" class="lk-h"' + (SCH ? '' : ' style="visibility:hidden"') + '>Zurück</button><button type="button" class="go">Weiter</button>') + '</div>';
   document.body.appendChild(k); document.body.classList.add('lk-an'); A.leuchten(s[2] || null);
-  k.querySelector('.go').onclick = function () { if (!letzte) { SCH++; zeigen(n); return; } if (ohne) { gesehenMerken(n); weiter(); return; } if (om) { ansehen(true); return; } karteWeg(); A.ueben(x.h); };
-  k.querySelector('.lk-h').onclick = function () { if (!letzte) { SCH = Math.max(0, SCH - 1); zeigen(n); return; } if (om) { karteWeg(); A.mikAn(x.h); return; } karteWeg(); HOER = true; A.hoeren(); };
+  k.querySelector('.go').onclick = function () { if (!letzte) { SCH++; zeigen(n); return; } if (ohne) { gesehenMerken(n); weiter(); return; } if (om || oz) { ansehen(true); return; } karteWeg(); A.ueben(x.h); };
+  k.querySelector('.lk-h').onclick = function () { if (!letzte) { SCH = Math.max(0, SCH - 1); zeigen(n); return; } if (om) { karteWeg(); A.mikAn(x.h); return; } if (oz || selbst) { ZUS = false; OHNE = false; karteWeg(); A.ueben(x.h); return; } karteWeg(); HOER = true; A.hoeren(); };
   k.querySelector('.lk-x').onclick = function () { karteWeg(); WEG = true; };
   try { k.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
 }
@@ -125,8 +134,8 @@ function zurueck() { if (!document.getElementById('lkarte')) return false; if (L
 function ergebnis(r) {
   var n = jetzt(); if (!n || !an()) return null;
   if (!(r.stars >= 1)) return { offen: true, titel: 'Lektion ' + n + ': gleich hast du es', text: 'Das saß noch nicht ganz. Spiel die Lektion noch einmal in Ruhe, die Noten warten auf dich.', knopf: 'Nochmal' };
-  merken(n, r.stars); var alle = fertig() === L.length;
-  return { titel: alle && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes kommt dein erstes Lied.' : (n === 4 ? 'Das war dein erstes Lied!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
+  merken(n, r.stars); ZUS = false; var alle = fertig() === L.length;
+  return { titel: alle && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes kommt dein erstes Lied.' : (n === 4 ? 'Das war deine erste Melodie!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
     knopf: n === L.length ? (alle && !endeGesehen() ? 'Weiter' : 'Nächstes Lied') : 'Nächste Lektion' };
 }
 function weiter() { var n = jetzt(); if (!n) return false; if (n < L.length) oeffnen(n + 1); else if (fertig() === L.length && !endeGesehen()) abschluss(); else { A.stopp(); liedOeffnen(lied() || NACH); } return true; }
@@ -174,7 +183,7 @@ var CSS = '#lkarte{position:fixed;z-index:26;left:12px;right:12px;top:calc(env(s
 
 window.KTLektion = {
   start: function (a) { A = a; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); },
-  an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, ansehen: function () { ansehen(OHNE); },
+  an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, zusehen: function () { ZUS = true; ansehen(true); }, ansehen: function () { ansehen(OHNE); },
   ergebnis: ergebnis, weiter: weiter, startseite: startseite, karte: karte, binde: binde,
   /* 26.12.: Sterne der Lektionen für Ring, Fortschritt und Erfolge; Lernweg nach Lektion 5 */
   sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: fertig() }; }, gesehen: gesehen,

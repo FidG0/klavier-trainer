@@ -125,6 +125,41 @@ function wav(sek) {
   }
   H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (volle Liste)', pg.fehler.slice(0, 2)); await pg.zu();
 
+  // ---- Prüfung 2, W3: volle Liste UND voller Speicher. Das Ja zu „Entfernen“ muss wirken, und geht es nicht, bleibt das alte Stück ganz ----
+  // Fall „passt“: das alte Stück hat große Noten, sein Platz reicht für das neue. Fall „passt nicht“: das alte ist winzig, auch ohne es ist kein Platz.
+  for (const fall of ['passt', 'passt nicht']) {
+    pg = await frisch();
+    await pg.evaluate(gross => { const L = []; for (let i = 0; i < 150; i++) L.push({ id: 'S' + i + '.mp4:' + (1000 + i), name: 'Stück ' + i, file: 'S' + i + '.mp4', size: 1000 + i, type: 'video/mp4', t: 1700000000000 + i * 1000, added: 1, got: i ? 0 : 7, tot: 9, saved: false }); localStorage.setItem('kt:lib', JSON.stringify(L));
+      const note = n => JSON.stringify({ v: 2, n: Array.from({ length: n }, (_, i) => [i * 0.25, i * 0.25 + 0.2, 60 + i % 12, 0.71, 'R', 1, 0]) }); for (let i = 0; i < 150; i++) localStorage.setItem('kt:song:v7:S' + i + '.mp4:' + (1000 + i), note(gross));
+      localStorage.setItem('kt:prog:S0.mp4:1000', JSON.stringify({ st: { '0R': 3, '0L': 2, '0B': 2 }, n: 3 })); }, fall === 'passt' ? 900 : 3);
+    await pg.goto(pg.url()); await pg.waitForSelector('#splash', { state: 'detached', timeout: 60000 }); await pg.waitForTimeout(1500);
+    // Speicher füllen, dann rund 1500 Zeichen frei lassen: der Listeneintrag des neuen Stücks passt, seine Noten nicht
+    const altNoten = await pg.evaluate(() => { let s = 'x'.repeat(1e6), k = 0; while (s.length > 8) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } const w = localStorage.getItem('fuell0'); localStorage.setItem('fuell0', w.slice(0, w.length - 1500)); return localStorage.getItem('kt:song:v7:S0.mp4:1000'); });
+    const lage = () => pg.evaluate(() => { const L = JSON.parse(localStorage.getItem('kt:lib')), x = L.find(q => /^Neu/.test(q.id)); let n = -1; try { n = x ? JSON.parse(localStorage.getItem('kt:song:v7:' + x.id) || '{"n":[]}').n.length : -1; } catch (e) { n = -2; } return { lib: L.length, alt: L.some(q => q.id === 'S0.mp4:1000'), altNoten: localStorage.getItem('kt:song:v7:S0.mp4:1000'), altSterne: !!localStorage.getItem('kt:prog:S0.mp4:1000'), neu: !!x, neuNoten: n, lose: Object.keys(localStorage).filter(k => /^kt:song:v7:Neu/.test(k)).length, ohneNoten: L.filter(q => !localStorage.getItem('kt:song:v7:' + q.id)).length }; });
+    await pg.setInputFiles('#file2', { name: 'Neu.wav', mimeType: 'audio/wav', buffer: TON }); await pg.waitForFunction(() => !document.getElementById('cdlg').hidden, null, { timeout: 8000 }).catch(() => {});
+    const frage = await pg.evaluate(() => document.getElementById('cdlg').hidden ? '' : document.getElementById('ctext').textContent);
+    await pg.evaluate(() => document.getElementById('cyes').click()); await pg.waitForFunction(() => !document.getElementById('isheet').hidden, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { window.__T = []; new MutationObserver(() => { const t = document.getElementById('toast').textContent; if (t !== __T[__T.length - 1]) __T.push(t); }).observe(document.getElementById('toast'), { childList: true, subtree: true, characterData: true }); document.getElementById('igo').click(); });
+    await pg.waitForFunction(() => __kt.S.notes.length > 5 && !__kt.S.demo && document.getElementById('busy').style.display !== 'flex', null, { timeout: 200000 }).catch(() => {}); await pg.waitForTimeout(1500);
+    const n = await lage(), meld = await pg.evaluate(() => __T), offen = await pg.evaluate(() => __kt.S.notes.length);
+    await pg.goto(pg.url()); await pg.waitForSelector('#splash', { state: 'detached', timeout: 60000 }); await pg.waitForTimeout(1500); const r = await lage();
+    if (fall === 'passt') {
+      H.zeile(/Stück 0/.test(frage) && n.lib === 150 && !n.alt && n.altNoten === null && n.neu && n.neuNoten > 5 && n.ohneNoten === 0, 'W3 (Speicher voll, Platz reicht): das Ja wirkt, das alte Stück geht, das neue steht mit Noten da, 150 Einträge', Object.assign({}, n, { altNoten: n.altNoten && n.altNoten.length, meld }));
+      H.zeile(r.lib === 150 && !r.alt && r.neu && r.neuNoten > 5 && r.ohneNoten === 0, 'W3 (Platz reicht): nach dem Neustart unverändert, kein Eintrag ohne Noten', Object.assign({}, r, { altNoten: r.altNoten && r.altNoten.length }));
+    } else {
+      H.zeile(/Stück 0/.test(frage) && n.lib === 150 && n.alt && n.altNoten === altNoten && n.altSterne && !n.neu && n.lose === 0 && n.ohneNoten === 0 && offen > 5, 'W3 (Speicher voll, Platz reicht nicht): das alte Stück bleibt ganz mit Noten und Sternen, das neue steht nicht ohne Noten in der Liste, nie 151', Object.assign({}, n, { altNoten: n.altNoten && n.altNoten.length, offen }));
+      H.zeile(meld.some(t => /Der Speicher ist voll\. „Stück 0“ bleibt deshalb in deiner Liste\./.test(t)), 'W3 (Platz reicht nicht): die App sagt ehrlich, was bleibt und was nicht gespeichert ist', meld);
+      H.zeile(r.lib === 150 && r.alt && r.altNoten === altNoten && !r.neu && r.ohneNoten === 0, 'W3 (Platz reicht nicht): nach dem Neustart unverändert', Object.assign({}, r, { altNoten: r.altNoten && r.altNoten.length }));
+    }
+    H.zeile(pg.fehler.length === 0, 'keine Skriptfehler (W3 ' + fall + ')', pg.fehler.slice(0, 2)); await pg.zu();
+  }
+  // ---- Prüfung 2, K6: Sicherung mit mehr als 150 Einträgen sagt beim Zurückholen ehrlich, was wegfiel ----
+  pg = await frisch();
+  const k6 = await pg.evaluate(() => { const lieder = [], daten = {}; for (let i = 0; i < 160; i++) { const id = 'B' + i + '.mp4:' + (2000 + i); lieder.push({ id, name: 'Lied ' + i, file: 'B' + i + '.mp4', size: 2000 + i, type: 'video/mp4', t: 1700000000000 + i * 1000, added: 1700000000000, got: 0, tot: 9, saved: false }); daten['kt:song:v7:' + id] = JSON.stringify({ v: 2, n: [[0, 1, 60, 0.7, 'R', 1, 0], [1, 2, 62, 0.7, 'R', 1, 0]] }); }
+    const r = KTSicherung.einspielen({ art: 'klavier-trainer-sicherung', v: 1, lieder, daten, tage: {} }); return { r, lib: JSON.parse(localStorage.getItem('kt:lib') || '[]').length }; });
+  H.zeile(k6.r.neu === 150 && k6.r.aus === 10 && k6.lib === 150, 'K6: Sicherung mit 160 Liedern holt 150 zurück und meldet die 10, die fehlen', k6);
+  await pg.zu();
+
   // ---- N14, N31, F21: die Karte „Dein Stück ist bereit“ wirklich sehen (kt:test:bkcard) ----
   pg = await frisch({ 'kt:test:bkcard': '1' });
   await blatt(pg, 'Probe.wav', 'audio/wav', TON); await pg.evaluate(() => document.getElementById('igo').click());

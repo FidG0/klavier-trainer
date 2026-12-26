@@ -74,7 +74,10 @@ function einspielen(d) {
   var L = lib(), da = Object.create(null), neu = 0, besser = 0, aus = 0, voll = false; L.forEach(function (x) { da[x.id] = x; });
   var put = function (k, w) { try { localStorage.setItem(k, w); return true; } catch (e) { voll = true; return false; } };
   /* beiseitegelegte Lieder aus der Datei kommen wie die anderen durch die Prüfung (lied) und damit geheilt zurück in die Liste */
-  d.lieder.slice(0, 150).concat(Array.isArray(d.beiseite) ? d.beiseite.slice(0, 200) : []).map(lied).filter(Boolean).filter(function (x, i, a) { for (var j = 0; j < i; j++) if (a[j].id === x.id) return false; return true; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
+  /* 26.12. (Prüfung 2, K6): Hier stand slice(0, 150). Was in einer Sicherung mit mehr Einträgen dahinter lag, fiel weg, ohne gezählt zu werden („aus: 0“).
+     Jetzt gehen alle durch die Schleife (die neuesten zuerst), und was nicht mehr in die Liste passt, wird als fehlend gemeldet. Die Obergrenze schützt nur vor Unsinn */
+  aus += Math.max(0, d.lieder.length - 1000);
+  d.lieder.slice(0, 1000).concat(Array.isArray(d.beiseite) ? d.beiseite.slice(0, 200) : []).map(lied).filter(Boolean).filter(function (x, i, a) { for (var j = 0; j < i; j++) if (a[j].id === x.id) return false; return true; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
     var sk = 'kt:song:v7:' + x.id, pk = 'kt:prog:' + x.id, alt = da[x.id];
     if (!alt) {
       if (L.length >= 150 || !wertOk('kt:song:v7:', d.daten[sk]) || ((obj(d.daten[sk]) || {}).sm === 1 && !/^Sammlung - [a-z0-9-]+\.wav:/.test(x.id)) || !put(sk, d.daten[sk])) { aus++; return; }
