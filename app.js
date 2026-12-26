@@ -2341,13 +2341,13 @@ function heroOf(id) { try { return localStorage.getItem('kt:hero:' + id) || ''; 
 function heroSnap(G3, keyTop, keyBot, t) {
   if (HERO.o && (v.paused || S.demo)) heroPack(); if (!G3 || !S.songId || S.demo || !ST3.cv || !S.notes || (WARM && WARM.hit === 1)) { if (S.demo || !S.songId) HERO.t0 = 0; return; }
   if (HERO.id !== S.songId + '|' + THM.key) { HERO.id = S.songId + '|' + THM.key; HERO.t0 = 0; try { HERO.ok = localStorage.getItem('kt:heroT:' + S.songId) === THM.key; } catch (e) { HERO.ok = true; } }
-  if (HERO.ok) return;
+  if (HERO.ok || HERO.halt) return;
   /* 26.12. (Hänger am S24 Ultra, 2,5 s nach dem Abspielen 30 ms): Das Bühnenfoto für die Startkarte entstand mitten im laufenden Stück, das Kopieren der Bühne
      kostete ein Bild. Jetzt merkt sich die App nur, dass das Stück läuft, und macht das Foto beim nächsten Anhalten (Pause, Warten in der Übung, Zurück).
      Dann steht das Bild ohnehin, und es zeigt dieselbe Szene. */
   var now = performance.now(); if (!v.paused) { if (!HERO.t0) HERO.t0 = now; return; }
   if (!HERO.t0 || now - HERO.t0 < 2500) return;
-  var cnt = 0, fall = S.set.fall || 2.2; S.notes.forEach(function (n) { if (n.s > t && n.s < t + fall) cnt++; }); if (cnt < 5) return;
+  var cnt = 0, fall = S.set.fall || 2.2; S.notes.forEach(function (n) { if (n.s > t && n.s < t + fall) cnt++; }); if (cnt < (HERO.minN || 5)) return;
   HERO.ok = true;
   try {
     var a = ST3.cv, wC = a.clientWidth, hC = a.clientHeight; if (!wC || !hC) return;
@@ -2360,6 +2360,29 @@ function heroSnap(G3, keyTop, keyBot, t) {
     HERO.o = { o: o, sid: S.songId, tk: THM.key };   /* 25.12.: verpackt wird erst in der Pause oder beim Verlassen. Das Zurücklesen vom Grafikchip stand sonst als Ruck in den ersten Sekunden jedes neuen Lieds */
   } catch (e) {}
 }
+/* 26.12. (Runde 2): Wer ein Stück durchspielte, ohne je anzuhalten, bekam kein Bühnenfoto für die Startkarte: am Ende sind keine Noten mehr im Bild, beim Verlassen
+   zeichnet die Bühne nicht mehr. Jetzt zeichnet die App am Ende des Stücks und beim Verlassen einmal die Szene einer Stelle mit Noten (heroZeit: die erste, an der
+   mindestens 5 Noten im Bild sind) und nimmt davon das Foto. Ein paar Schritte vorher bringen die Hände an diese Stelle. Nie im laufenden Stück, nie in einer Übung,
+   einmal je Stück und Thema. Danach steht wieder das echte Bild. */
+function heroZeit() {
+  var N = S.notes, fall = S.set.fall || 2.2, i, j, c, t, best = null, bc = 2;
+  for (i = 0; i < N.length && i < 600; i++) { t = N[i].s - 0.12; if (t < 0.5) continue; c = 0; for (j = i; j < N.length && N[j].s < t + fall; j++) if (N[j].s > t) c++; if (c >= 5) return { t: t, n: 5 }; if (c > bc) { bc = c; best = { t: t, n: c }; } }
+  return best;   /* ruhige Stücke haben nie 5 Noten zugleich im Bild: dann die vollste Stelle, mindestens 3 Noten */
+}
+function heroSpaet() {
+  try {
+    if (S.demo || !S.songId || !S.notes || !S.notes.length || !v.paused || HERO.ok || HERO.o || P.active || PERF.test || TOV != null) return false;
+    if (HERO.id !== S.songId + '|' + THM.key || !HERO.t0 || performance.now() - HERO.t0 < 2500) return false;   /* das Stück lief in diesem Thema noch nicht */
+    if (!S.set.stage3d || ST3.fail || !ST3.cv || stageCovered() || !st3Ready()) return false;
+    var tg = heroZeit(); if (!tg) return false;
+    var pT = prevT;
+    try { HERO.halt = true; HERO.minN = tg.n; TOV = tg.t; for (var i = 0; i < 6; i++) frame(0.1); HERO.halt = false; frame(0.0001); }
+    finally { HERO.halt = false; HERO.minN = 0; TOV = null; prevT = pT; HL.force = true; }
+    frame(0.0001); prevT = pT; dirty();
+    return !!HERO.o;
+  } catch (e) { HERO.halt = false; TOV = null; return false; }
+}
+v.addEventListener('ended', function () { setTimeout(heroSpaet, 700); });
 function heroPack() {
   var q = HERO.o, o = q.o, sid = q.sid, tk = q.tk; HERO.o = null;
   try {
@@ -4329,7 +4352,7 @@ function micUrteil(r, t) {
    (Mikrofon hört nichts, oder es hört etwas anderes als gesucht) und die Wege weiter. Sie schließt sich von selbst, sobald der Ton kommt.
    Dieselbe Karte ist der Hörtest vor dem allerersten Ton von Lektion 1 („Spiel irgendeine Taste“). Mit E-Piano per Kabel gilt dieselbe Frist, ohne Pegel.
    Unter Automatik (navigator.webdriver) bleiben Hörtest, Hilfekarte und der Schritt vor der Mikrofon-Frage aus, außer mit kt:test:erste = 1. */
-var HH = { T: 8000, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
+var HH = { T: 8000, KN: 3000, ab: 0, LAUT: 0.32, k: -1, seit: 0, gez: {}, max: 0, fa: 0, iv: 0, el: null, art: '', zu: '', t0: 0, taste: 0, n: 0, basis: 1, test: null, zeig: 0 };
 var HHT = {
   test: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob die App dein Klavier hört.'],
   testKabel: ['Spiel irgendeine Taste', 'So prüfen wir kurz, ob dein E-Piano bei der App ankommt.'],
@@ -4338,6 +4361,7 @@ var HHT = {
   anders: ['Ich höre dich, aber nicht den gesuchten Ton', 'Das Mikrofon hört etwas, nur nicht die Taste, die gerade dran ist. Sie ist hier markiert und leuchtet auch im Bild.'],
   kabelStill: ['Es kommt keine Taste an', 'Dein E-Piano ist per Kabel verbunden, aber die App bekommt keinen Tastendruck. Ist es eingeschaltet und steckt das Kabel fest?'],
   kabelAnders: ['Das war eine andere Taste', 'Dein E-Piano kommt an, nur war es nicht die Taste, die gerade dran ist. Sie ist hier markiert und leuchtet auch im Bild.'],
+  frage: 'Ton kommt nicht an?',
   pegel: 'So laut kommt dein Klavier beim Handy an', nochmal: 'Nochmal versuchen', kabel: 'Per Kabel verbinden', weiter: 'Diesen Ton überspringen', ansehen: 'Nur ansehen', ohne: 'Ich habe gerade kein Klavier'
 };
 function testFalle(k) { try { return !!navigator.webdriver && localStorage.getItem('kt:test:erste') !== '1'; } catch (e) { return false; } }
@@ -4429,12 +4453,27 @@ function hhLauf() {
   if (now - HH.t0 > HH.T && /^test/.test(HH.zu)) hhStand(M.midi ? 'kabelStill' : 'still');
 }
 /* Wächter: läuft immer, rechnet fast nichts. Die Frist beginnt, wenn ein neuer Ton verlangt wird, ein falscher Ton verlängert sie nicht */
+/* 26.12. (Runde 2): fester kleiner Weg zur Hilfekarte. Die Karte kommt je Stelle nur einmal von selbst. Wer sie weggetippt hat und weiter nicht gehört wird,
+   fand sie nicht wieder. Jetzt steht in der Hörleiste, sobald die App an einer Stelle HH.KN ms auf den Ton wartet, eine kleine Zeile, die dieselbe Karte öffnet.
+   Sie entsteht hier (eine ältere Seite kennt sie nicht) und ist nur zu sehen, solange gewartet wird. Die Karte selbst steht in BLAETTER (.hoerk). */
+function hhKnopf(an) {
+  var b = $('mhilf');
+  if (!an) { if (b && b.style.display !== 'none') b.style.display = 'none'; return; }
+  if (!b) {
+    var mb = $('micbar'); if (!mb) return;
+    b = document.createElement('button'); b.type = 'button'; b.id = 'mhilf'; b.textContent = HHT.frage;
+    b.onclick = function (e) { e.stopPropagation(); if (HH.el || !M.on || !P.active || P.fin || P.mode !== 'wait') return; HH.gez[M.i] = 1; hhZeigen('stelle'); };
+    mb.appendChild(b);
+  }
+  if (b.style.display !== '') b.style.display = '';
+}
 function hhWacht() {
-  if (HH.el || testFalle()) return;   /* unter Automatik nur mit kt:test:erste = 1: ältere Prüfabläufe warten unter Last auch mal länger als 8 s auf ihren nächsten Schritt */
+  if (HH.el || testFalle()) { hhKnopf(false); return; }   /* unter Automatik nur mit kt:test:erste = 1: ältere Prüfabläufe warten unter Last auch mal länger als 8 s auf ihren nächsten Schritt */
   var ziel = M.on && P.active && !P.fin && !P.start && P.mode === 'wait' && v.paused && M.E.length && !M.adv && M.i <= P.k1 && !document.hidden;
-  if (!ziel) { HH.k = -1; return; }
+  if (!ziel) { HH.k = -1; hhKnopf(false); return; }
   var now = performance.now();
-  if (HH.k !== M.i) { HH.k = M.i; HH.seit = now; HH.max = 0; HH.fa = 0; return; }
+  if (HH.k !== M.i) { HH.k = M.i; HH.seit = HH.ab = now; HH.max = 0; HH.fa = 0; hhKnopf(false); return; }
+  hhKnopf(now - HH.ab >= HH.KN);
   if (HH.gez[M.i]) return;
   if ($('lkarte') || $('resc').style.display === 'flex' || document.querySelector('.micdeny,.stfblatt,.smenu,.mikvor') || $('psheet').style.display === 'block' || $('sheet').style.display === 'block') { HH.seit = now; return; }   /* liegt etwas darüber, zählt die Zeit nicht */
   if (now - HH.seit < HH.T) return;
@@ -4443,7 +4482,10 @@ function hhWacht() {
 setInterval(hhWacht, 400);
 /* 26.12. (Fund T21): die zwölf Stilschalter „Für Tüftler“ sind nichts für Käufer. Sie stehen nur noch mit ?dbg=1 in den Einstellungen, ihre gespeicherten Werte gelten weiter */
 (function () { if (/[?&]dbg=1\b/.test(location.search)) return; var t = document.querySelector('details.stuef'); if (t) { t.hidden = true; t.style.display = 'none'; } })();
-(function () { var st = document.createElement('style'); st.textContent = '.hoerk .p{gap:10px}.hoerk h3{margin:6px 0 0;font:600 24px/1.15 var(--serif);color:#F5F1FF}.hoerk.gut h3{color:#7BE7B0}.hoerk p{margin:0;font-size:15px;line-height:1.5;color:#D3CFDB}.hh-pg{flex:none;height:24px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;overflow:hidden;position:relative}.hh-pg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(.02);border-radius:12px;background:linear-gradient(90deg,#5A21BE,#C49AFF);transition:transform .1s linear}.hh-pg.an i{background:linear-gradient(90deg,#1E9E6A,#7BE7B0)}.hh-pt{display:block;margin-top:-4px;font-size:13px;color:#B9AECB}.hh-kl{display:flex;flex-direction:column;align-items:center;gap:6px}.hh-kl svg{width:100%;max-width:340px;height:60px;display:block}.hh-kl .w{fill:#F3EEFA;stroke:#2E2453;stroke-width:.3}.hh-kl .s{fill:#1A1529}.hh-kl .z{fill:#FFC857;stroke:#2E2453;stroke-width:.3}.hh-kl b{font:600 18px var(--ui);color:#FFC857}.hh-b{display:flex;flex-direction:column;gap:8px}.hh-b .key,.hh-b .ghost{min-height:48px;margin:0;width:100%}.hh-2{display:flex;gap:8px}.hh-2 .ghost{flex:1;min-width:0;padding:6px 8px;font-size:14.5px;line-height:1.2;white-space:normal}#hhead .hs-ring.mw{gap:0}#hhead .hs-ring.mw svg{width:20px;height:20px}#hhead .hs-ring.mw small{margin-top:2px;font:600 9.5px/1 var(--ui);color:#F0CFA6;letter-spacing:.02em}@media(max-width:350px){#bnav{padding-left:4px!important;padding-right:4px!important;gap:0!important}#bnav button,#bnav button b{font-size:9.800px!important;letter-spacing:-.1px}}'; document.head.appendChild(st); })();
+(function () { var st = document.createElement('style'); st.textContent = '#mhilf{flex:0 0 100%;width:0;min-width:100%;pointer-events:auto;background:none;border:0;margin:0;padding:6px 8px 4px;min-height:30px;font:500 12px/1.2 var(--ui);color:var(--mut);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}#mhilf:active{color:var(--elf)}.hoerk .p{gap:10px}.hoerk h3{margin:6px 0 0;font:600 24px/1.15 var(--serif);color:#F5F1FF}.hoerk.gut h3{color:#7BE7B0}.hoerk p{margin:0;font-size:15px;line-height:1.5;color:#D3CFDB}.hh-pg{flex:none;height:24px;border-radius:12px;background:#140E2A;border:1px solid #2E2453;overflow:hidden;position:relative}.hh-pg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(.02);border-radius:12px;background:linear-gradient(90deg,#5A21BE,#C49AFF);transition:transform .1s linear}.hh-pg.an i{background:linear-gradient(90deg,#1E9E6A,#7BE7B0)}.hh-pt{display:block;margin-top:-4px;font-size:13px;color:#B9AECB}.hh-kl{display:flex;flex-direction:column;align-items:center;gap:6px}.hh-kl svg{width:100%;max-width:340px;height:60px;display:block}.hh-kl .w{fill:#F3EEFA;stroke:#2E2453;stroke-width:.3}.hh-kl .s{fill:#1A1529}.hh-kl .z{fill:#FFC857;stroke:#2E2453;stroke-width:.3}.hh-kl b{font:600 18px var(--ui);color:#FFC857}.hh-b{display:flex;flex-direction:column;gap:8px}.hh-b .key,.hh-b .ghost{min-height:48px;margin:0;width:100%}.hh-2{display:flex;gap:8px}.hh-2 .ghost{flex:1;min-width:0;padding:6px 8px;font-size:14.5px;line-height:1.2;white-space:normal}#hhead .hs-ring.mw{gap:0}#hhead .hs-ring.mw svg{width:20px;height:20px}#hhead .hs-ring.mw small{margin-top:2px;font:600 9.5px/1 var(--ui);color:#F0CFA6;letter-spacing:.02em}@media(max-width:350px){#bnav{padding-left:4px!important;padding-right:4px!important;gap:0!important}#bnav button,#bnav button b{font-size:9.800px!important;letter-spacing:-.1px}}' +
+  /* 26.12. (Runde 2): im Querformat (782 x 384) lagen die Wege der Hilfekarte unter dem Rand, die Karte ließ sich nur schieben. Dort ist sie jetzt flacher: kleinere Schrift,
+     Taste und Name nebeneinander, Knöpfe nebeneinander. Alles steht ohne Schieben im Bild. */
+  '@media(orientation:landscape) and (max-height:480px){.hoerk .p{gap:6px;padding-top:2px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}.hoerk .grab{margin:4px auto 4px}.hoerk h3{margin:0;font-size:19px}.hoerk p{font-size:13.5px;line-height:1.35}.hh-pg{height:14px;border-radius:7px}.hh-pg i{border-radius:7px}.hh-pt{margin-top:-2px;font-size:12px}.hh-kl{flex-direction:row;justify-content:center;gap:14px}.hh-kl svg{height:36px;max-width:260px}.hh-b{flex-direction:row;flex-wrap:wrap;gap:6px}.hh-b .key,.hh-b .ghost{min-height:40px;width:auto;flex:1 1 30%}.hh-b .hh-2{flex:1 1 100%;gap:6px}.hh-2 .ghost{min-height:40px}}'; document.head.appendChild(st); })();
 /* Hörtest: nur beim allerersten Start von Lektion 1, danach nie wieder (kt:hoertest) */
 function hoerTestFaellig() { return lekt() === 1 && !merk('kt:hoertest') && !testFalle(); }
 function hoerTest(dann) { merk('kt:hoertest', '1'); M.E = []; $('micbar').style.display = 'none'; hhZeigen('test'); HH.test = dann; }
@@ -6508,6 +6550,7 @@ function showHome() {
   if (typeof perfTestStop === 'function' && perfTestStop()) toast('Leistungstest beendet');
   ptFlush();   /* F27: geübte Sekunden stehen, bevor die Startseite ihre Zahlen zeichnet */
   if (M.on) micStop(); if (!v.paused) v.pause();
+  if (heroSpaet() && HERO.o) heroPack();   /* 26.12. (Runde 2): ohne Anhalten durchgespielt und jetzt verlassen: das Foto für die Startkarte entsteht hier */
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
   $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false); if (window.KTSammlung) KTSammlung.pruefen();
   applyTheme(true, KTT.DEFAULT);   /* Startseite immer im Grundton, das Lied behält sein Thema */
@@ -7479,7 +7522,7 @@ window.KTCore = { progUm: progUm, ton: function (m) { if (m === undefined) retur
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
   layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
 window.__kt = { libList: libList, libSave: libSave, warm: WARM, takt: TAKT, taktSkip: taktSkip, uhr: function () { return UHR.off || UHR.t == null ? v.currentTime : UHR.t; }, applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
-window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch; window.__kt.hhZeigen = hhZeigen; window.__kt.blaetter = BLAETTER;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
+window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch; window.__kt.hhZeigen = hhZeigen; window.__kt.hero = HERO; window.__kt.heroSpaet = heroSpaet; window.__kt.heroZeit = heroZeit; window.__kt.blaetter = BLAETTER;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
 })();
 
 /* 24.12. In den Einstellungen und im Üben-Blatt schaltet die ganze Zeile, nicht nur der kleine Schalter am Rand */
