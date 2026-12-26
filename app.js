@@ -6057,7 +6057,8 @@ function aboSperre(f, direct) {
    Bewusst hier und nicht in libSave selbst, damit der Abo-Teil an einer Stelle bleibt. */
 if ((ABO.an || ABO.vorschau) && ABO.zaehlung === 'importe') {
   var aboLibSave = libSave;
-  libSave = function (L) { try { aboGezaehlt(L); } catch (e) {} return aboLibSave(L); };
+  libSave = function (L) { try { aboGezaehlt(); aboGezaehlt(L); } catch (e) {} return aboLibSave(L); };   /* erst der alte Stand (was gleich gelöscht wird), dann der neue */
+  try { aboGezaehlt(); } catch (e) {}   /* beim Start: was schon in der Bibliothek steht, zählt von Anfang an */
 }
 /* ---- Preise ---- */
 /* In der Android-App zählen nur die Preise und Testtage, die Google für genau diesen Nutzer meldet. Im Browser und in der Vorschau stehen die geplanten Werte. */
