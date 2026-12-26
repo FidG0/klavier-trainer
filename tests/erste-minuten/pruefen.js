@@ -82,7 +82,8 @@ srv.listen(0, async () => {
   /* c) Mikrofon gesperrt: Entscheidung gilt, sofort vorspielen, Weiter erst nach dem Zusehen, kein Sperrblatt in Lektion 2 */
   await lauf('c', async () => {
     const pg = await neu([GESPERRT], { 'kt:onb': '1' }); await pg.evaluate(() => KTLektion.oeffnen(1)); await karte(pg, 1); await bisSpielen(pg); await pg.click('#lkarte .go');
-    await pg.waitForSelector('.mikvor'); await pg.click('.mikvor .mdgo'); await pg.waitForSelector('.micdeny:not(.mikvor)', { timeout: 5000 });
+    await pg.waitForSelector('.mikvor'); pr('N10: Hintergrund gesperrt, Zurück schließt den Schritt und entscheidet nichts', await pg.evaluate(async () => { const s = __kt.sperre() === true, z = ktBack(); await new Promise(r => setTimeout(r, 400)); const k = document.querySelector('#lkarte .go'); return s && z === true && !document.querySelector('.mikvor') && !__kt.P.active && !localStorage.getItem('kt:ohnemik') && !!k && k.textContent === 'Jetzt spielen' && !window.__mikro; }));
+    await pg.click('#lkarte .go'); await pg.waitForSelector('.mikvor'); await pg.click('.mikvor .mdgo'); await pg.waitForSelector('.micdeny:not(.mikvor)', { timeout: 5000 });
     const t = await pg.textContent('.micdeny'); pr('N11: Sperrblatt ohne „Warten und Mitspielen“, mit dem Weg zum Erlauben', !/Warten und Mitspielen/.test(t) && /Zulassen/.test(t) && /Ohne Mikrofon weiter/.test(t) && !(await pg.$('#lkarte')), t.slice(0, 160));
     await pg.click('.micdeny .mdno');
     pr('N11: „Ohne Mikrofon weiter“ spielt sofort vor, keine zweite Karte', await pg.waitForFunction(() => !document.querySelector('video').paused, null, { timeout: 4000 }).then(() => true, () => false) && !(await pg.$('#lkarte')) && await pg.evaluate(() => localStorage.getItem('kt:ohnemik')) === '1');
