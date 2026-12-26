@@ -88,6 +88,7 @@ var isBlack = [], wl = [];
   for (m = FIRST; m <= LAST; m++) if (isBlack[m]) wl[m] = wl[m - 1] + 1 + shift[m % 12] - 0.29;
 })();
 var NAMES_DE = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'], NAMES_EN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'], NAMES = NAMES_DE;
+var KTS = window.KTSprache || {}, KTt = window.KTt || function (s) { return s; };   /* Sprachschicht (ktsprache.js): fehlt sie in einer alten Seite, bleibt alles deutsch */
 function mixc(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
 function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
 var WHITE = [255, 255, 255], BLACK = [0, 0, 0];
@@ -193,6 +194,7 @@ var S = {
 };
 var SKEY = 'kt:settings:v3';
 try { var ss = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (ss && typeof ss === 'object' && !Array.isArray(ss)) for (var k in ss) S.set[k] = ss[k]; } catch (e) {}
+if (KTS.en && !(ss && ss.nameStyle)) S.set.nameStyle = 'en';   /* Englisch: Notennamen C D E F G A B, solange nichts anderes gespeichert ist */
 S.set.fing = false;
 var NTV = { mhL: 5.5, mh: 3.4, gap: 6, fw: 0.9, fm: 0.82, mh2: 2.4, mhL2: 3.0, ww2: 1.0 };   /* Paket B 17.12. (nt2, an; Niveau-Tafel: Noten gedrängt und überlappend): kurze Töne kürzer (Referenz Thema 3 und 5 etwa 1,5 bis 3 Notenbreiten), weiße Noten 1,0 Tastenbreiten (0,92 war dem Blindprüfer zu dünn), damit Nachbarn eine Lücke behalten */   /* 15.12. Noten wie im Vorbild (nt15): Mindesthöhe in Notenbreiten, Abstand zur nächsten Note derselben Taste (pt), Buchstabe höchstens/mindestens so breit */
 var RSTV = { kh: 4.5, kc: 0.3, hz: 0.8, ps: 0.38, nf: 1.35, nk: 12, nkm: 2, nkx: 18, nkm2: 0.5, nkx2: 22, hs: 1.35, ty: 0.3, rim: 1.0, gl: 0.5 }, RSTON = false, RSTG = {};
@@ -2097,7 +2099,7 @@ function frame(dt) {
     cx.fillStyle = sg; cx.fillRect(gm - 0.6, 0, 1.2, H);
     cx.globalCompositeOperation = 'lighter'; var gl2 = cx.createRadialGradient(gm, keyTop, 0, gm, keyTop, kw * 1.4); gl2.addColorStop(0, rgba(uiC, 0.35)); gl2.addColorStop(1, rgba(uiC, 0)); cx.fillStyle = gl2; cx.fillRect(gm - kw * 1.4, keyTop - kw * 1.4, kw * 2.8, kw * 2.8); cx.globalCompositeOperation = 'source-over';
     var skip = Math.round(vis.b.s - (vis.a.s + vis.a.w));
-    if (skip >= 2 && keyTop > 60) { cx.font = '600 10px Outfit, sans-serif'; var tx0 = skip + ' Tasten', tw0 = cx.measureText(tx0).width + 12; cx.fillStyle = 'rgba(20,17,33,.85)'; rrect(cx, gm - tw0 / 2, keyTop - 26, tw0, 16, 8); cx.fill(); cx.strokeStyle = rgba(uiC, 0.6); cx.lineWidth = 1; cx.stroke(); cx.fillStyle = 'rgba(245,240,232,.9)'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tx0, gm, keyTop - 18); }
+    if (skip >= 2 && keyTop > 60) { cx.font = '600 10px Outfit, sans-serif'; var tx0 = KTt(skip + ' Tasten'), tw0 = cx.measureText(tx0).width + 12; cx.fillStyle = 'rgba(20,17,33,.85)'; rrect(cx, gm - tw0 / 2, keyTop - 26, tw0, 16, 8); cx.fill(); cx.strokeStyle = rgba(uiC, 0.6); cx.lineWidth = 1; cx.stroke(); cx.fillStyle = 'rgba(245,240,232,.9)'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tx0, gm, keyTop - 18); }
     cx.restore();
     hlGap(ga, gx, GAP, keyTop, H, uiC);
   } else hlGap(0);
@@ -5046,7 +5048,7 @@ function openWeek() {
   var mins = [], i, day;
   for (i = 0; i < 7; i++) { day = new Date(now); day.setDate(now.getDate() - wd + i); mins.push(Math.round((d[dayKey(day)] || 0) / 60)); day = new Date(now); day.setDate(now.getDate() - wd + i - 7); last += Math.round((d[dayKey(day)] || 0) / 60); }
   mins.forEach(function (m) { tot += m; if (m > mx) mx = m; if (m > best) best = m; });
-  ['M', 'D', 'M', 'D', 'F', 'S', 'S'].forEach(function (lb, i) {
+  (KTS.wochentage || ['M', 'D', 'M', 'D', 'F', 'S', 'S']).forEach(function (lb, i) {
     var m = mins[i], h = m ? Math.max(6, Math.round(m / mx * 100)) : 4;
     bars += '<div class="col' + (m >= goal ? ' on' : '') + (i === wd ? ' today' : '') + '"><em>' + (m || '') + '</em><i style="height:' + h + '%"></i><b>' + lb + '</b></div>';
   });
@@ -5182,7 +5184,7 @@ function weekHTML() {
   var st = streakInfo(), goal = getGoal(), mins = st.today, f = Math.min(1, mins / goal), C = 150.8, W = weekMins(), wk = 0;
   W.m.forEach(function (m) { wk += m; });
   var ring = '<svg class="gring" viewBox="0 0 58 58" role="img" aria-label="Heute ' + mins + ' von ' + goal + ' Minuten"><circle cx="29" cy="29" r="24" class="gb"/><circle cx="29" cy="29" r="24" class="gf" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - f)).toFixed(1) + '" transform="rotate(-90 29 29)"/>' + (f >= 1 ? '<path d="M20 29l6 6 12-13" class="gok"/>' : '<text x="29" y="34" text-anchor="middle">' + mins + '</text>') + '</svg>';
-  var week = '<div class="week">' + ['M', 'D', 'M', 'D', 'F', 'S', 'S'].map(function (lb, i) { return '<span class="wd' + (W.m[i] >= 1 ? ' on' : '') + (i === W.wd ? ' today' : '') + '"><i></i>' + lb + '</span>'; }).join('') + '</div>';
+  var week = '<div class="week">' + (KTS.wochentage || ['M', 'D', 'M', 'D', 'F', 'S', 'S']).map(function (lb, i) { return '<span class="wd' + (W.m[i] >= 1 ? ' on' : '') + (i === W.wd ? ' today' : '') + '"><i></i>' + lb + '</span>'; }).join('') + '</div>';
   var ls = libStats(), stars = ls.tot ? '<div class="pc-s"><span>Sterne</span><div class="pb"><i style="width:' + Math.round(ls.got / ls.tot * 100) + '%"></i></div><b>' + ls.got + ' von ' + ls.tot + '</b></div>' : '';
   return ring + '<div class="pc-t"><b>' + (f >= 1 ? 'Tagesziel geschafft' : mins + ' von ' + goal + ' min heute') + '</b><span>' + wk + ' min diese Woche</span></div>' + week + stars;
 }
@@ -5263,7 +5265,7 @@ function renderHWeek(L) {
   if (tp) tp.hidden = L.some(function (x) { return String(x.id).indexOf('Beispiel - Für Elise') !== 0; });
   if (!w) return;
   if (!L.length) { w.hidden = true; w.innerHTML = ''; return; }
-  var d = getDays(), now = new Date(), M = [], sum = 0, n = 0, mx = 1, lb = ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
+  var d = getDays(), now = new Date(), M = [], sum = 0, n = 0, mx = 1, lb = KTS.wochentage ? [KTS.wochentage[6]].concat(KTS.wochentage.slice(0, 6)) : ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
   var C = ['255,138,60', '255,120,110', '236,110,220', '190,110,255', '150,120,255', '100,150,255', '70,175,255'];
   for (var i = 6; i >= 0; i--) { var day = new Date(now); day.setDate(now.getDate() - i); var m = Math.round((d[dayKey(day)] || 0) / 60); M.push({ m: m, l: lb[day.getDay()], td: i === 0 }); sum += m; if (m >= 1) n++; if (m > mx) mx = m; }
   w.innerHTML = '<div class="hw-t"><span>Letzte 7 Tage</span><b>' + sum + '<small>min</small></b><em>an ' + n + ' von 7 Tagen geübt</em></div><div class="hw-d">' +
@@ -5428,7 +5430,7 @@ function renderLibViewX() {
     if (LV.f === 'work') return !done && (x.got || 0) > 0;
     return true;
   });
-  R.sort(LV.sort === 'name' ? function (a, b) { return String(a.name).localeCompare(String(b.name), 'de'); } : LV.sort === 'prog' ? function (a, b) { return songPct(b) - songPct(a); } : LV.sort === 'added' ? function (a, b) { return (b.added || 0) - (a.added || 0); } : function (a, b) { return (b.t || 0) - (a.t || 0); });
+  R.sort(LV.sort === 'name' ? function (a, b) { return KTS.titel ? KTS.titel(a.name).localeCompare(KTS.titel(b.name), 'en') : String(a.name).localeCompare(String(b.name), 'de'); } : LV.sort === 'prog' ? function (a, b) { return songPct(b) - songPct(a); } : LV.sort === 'added' ? function (a, b) { return (b.added || 0) - (a.added || 0); } : function (a, b) { return (b.t || 0) - (a.t || 0); });
   box.classList.toggle('grid', LV.grid); $('lvGrid').classList.toggle('on', LV.grid); $('lvList').classList.toggle('on', !LV.grid); $('lsort').value = LV.sort;
   Array.prototype.forEach.call(document.querySelectorAll('#lchips button'), function (b) { b.classList.toggle('on', b.dataset.f === LV.f); b.setAttribute('aria-selected', b.dataset.f === LV.f); });
   /* 14.12. (Masterprompt: leere Liste prüfen): leere Liste ist keine Sackgasse mehr. Oben das eingebaute Beispiel Für Elise als echte Zeile
@@ -6207,7 +6209,7 @@ function thPrev() {
     return '<i style="background:' + c + (L > 0.2 ? ';color:#1A1230;text-shadow:none' : '') + '">' + lab + '</i>'; };
   $('thprev').innerHTML = sw(T.bg, 'Bühne') + sw(T.L, 'Links') + sw(T.R, 'Rechts') + sw(T.sp || T.ui, 'Akzent');
 }
-function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; }
+function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; window.KTNoten = NAMES; }   /* KTNoten: die Bühne (ktstage3d.js) baut daraus ihre Buchstaben */
 function syncExtraUI() {
   [['tCam', 'cam'], ['tSplit', 'split'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb'], ['tHThru', 'hthru']].forEach(function (p) { $(p[0]).classList.toggle('on', S.set[p[1]] !== false); });
   $('sRM').value = S.set.rm || 'auto'; $('sNameStyle').value = S.set.nameStyle === 'en' ? 'en' : 'de'; $('sMode').value = PS.mode || 'wait';

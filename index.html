@@ -2312,6 +2312,7 @@ html.vt .h-enter>*{animation-name:hInM}
 /* 22.12.: Abspielknopf bleibt rund (Querformat und kleine Handys drückten ihn zum Oval) */
 body .trans .rb.play{flex:none!important;aspect-ratio:1}
 </style>
+<script src="ktsprache.js"></script>
 </head>
 <body>
 <div id="splash" role="status" aria-label="Klavier Trainer wird gestartet"><div id="spkb" aria-hidden="true"></div>
@@ -2840,6 +2841,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set col"><label for="sTheme">Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
     <div class="thprev" id="thprev" aria-hidden="true"></div>
     <div class="set col" id="rowgfx"><label>Grafik<small id="gfxinfo">Automatisch passt die Effekte deinem Handy an</small></label><div class="seg" id="sGfx" role="radiogroup" aria-label="Grafik"><button data-g="auto" role="radio">Automatisch</button><button data-g="spar" role="radio">Sparsam</button><button data-g="voll" role="radio">Volle Effekte</button></div></div>
+    <div class="set col" id="rowSprache" style="display:none"><label for="sSprache">Sprache</label><select id="sSprache"><option value="de">Deutsch</option><option value="en">English</option></select></div>
   </div>
   <h4><span data-i="eye"></span>Anzeige</h4>
   <div class="sgrp">

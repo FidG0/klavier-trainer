@@ -227,7 +227,7 @@ if (typeof module !== 'undefined') module.exports = root.KTVerify;
 (function (root) {
 'use strict';
 var V = root.KTVerify, D = root.KTDetect;
-var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
+var NAMES = (root.KTSprache && root.KTSprache.noten) || ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 function nm(p) { return NAMES[p % 12] + (Math.floor(p / 12) - 1); }
 /* Anschlag-Erkennung: Spektralfluss (log-Betrag, 1024er Fenster, 10-ms-Schritt) */
 function OnsetDetector(sr, th, kappe, ruhe) {   /* kappe: ein einzelner Knall (Klopfen) hebt die Schwelle höchstens auf dieses Vielfache des Üblichen, sonst wäre die App danach 0,6 s fast taub */

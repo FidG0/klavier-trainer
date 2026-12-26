@@ -16,7 +16,7 @@ import { FRAG_NB, FRAG_NB_SCHEIN } from './noten22.js';
 
 const CAP = { note: 1536, key: 96, grid: 160, label: 1600, arc: 64, veil: 16, spark: 600 };   /* Runde 59b (Koordinator nach Runde 59: Nachher dünner, die Obergrenze 300 verdrängte in Glut die Fächer): höchstens 600 Funken */   /* höchstens 300 Funken (Masterprompt 10.2) */
 const GLOW = 30;                       /* Rand um jede Note für ihren Schein, in Pixeln */
-const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
+const NAMES = window.KTNoten || ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 /* Schrift-Sammelbild: 12 Namen, dazu C0 bis C8 */
 const ATLAS = NAMES.concat(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', '1', '2', '3', '4', '5']);   /* 24.12. am Ende die Fingerzahlen, Platz 21 bis 25 */
 const SCENES = { klassik: 0, mondnacht: 1, glut: 2, teich: 3, kristall: 4 };
