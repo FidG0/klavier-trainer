@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1A1529">
+<title>Klavier Trainer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- Rechtstexte allein, ohne die App: öffentliche Adresse für Google Play und für Links von außen.
+     recht.html?s=datenschutz, ?s=nutzung, ?s=impressum, ?s=lizenzen, auf Englisch mit &l=en.
+     Texte: ktrecht-de.js und ktrecht-en.js. Angaben zum Anbieter: ktanbieter.js. Solange dort etwas fehlt, bleibt die Seite leer. -->
+<style>
+@font-face{font-family:'Outfit';src:url(f-outfit-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Outfit';src:url(f-outfit-600.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Cormorant';src:url(f-corm-600.woff2) format('woff2');font-weight:600;font-display:swap}
+:root{--tx:#F5F0E8;--tx2:#A9A2BB;--tx3:#756D8A;--pril:#CEB8FF;--stroke:rgba(206,184,255,.16);--stroke2:rgba(206,184,255,.26);--sans:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--ui:var(--sans);--serif:'Cormorant',Georgia,serif}
+html,body{margin:0;min-height:100%;background:#120F1D;color:var(--tx)}
+.krecht{position:static!important;min-height:100vh}
+.kr-text{overflow:visible!important}
+.kr-kopf{padding-left:20px!important}
+.kr-kopf a{color:var(--pril);font:600 13.5px var(--sans);text-decoration:none;margin-left:auto;padding:12px 0 12px 12px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="krecht"><div class="kr-kopf"><h3 id="rtitel"></h3><a href="./" id="rapp">Zur App</a></div><div class="kr-text" id="rtext"></div></div>
+<script src="ktanbieter.js"></script>
+<script src="ktrecht.js"></script>
+<script>
+(function () {
+  var q = function (n) { var m = new RegExp('[?&]' + n + '=([a-z]+)').exec(location.search); return m ? m[1] : ''; };
+  if (q('l') === 'en') { document.documentElement.lang = 'en'; document.getElementById('rapp').textContent = 'Open the app'; }
+  KTRecht.allein(document.getElementById('rtext'), q('s') || 'datenschutz', document.getElementById('rtitel'));
+})();
+</script>
+</body>
+</html>
