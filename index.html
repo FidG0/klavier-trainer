@@ -1617,6 +1617,18 @@ body.neon #tl{height:46px!important}
   body.neon.fullbar .trans .rb[data-cap]::after{font-size:8.5px;letter-spacing:0}
   body.neon.fullbar #speeds button{font-size:10.5px;padding:0 4px}body.neon.fullbar .row2{gap:4px}body.neon.fullbar .row2 .pill{padding:0 7px}body.neon.fullbar #loopT{padding:0 8px}
 }
+/* 26.12.: sind A und B gesetzt, ragten Schleife und Löschen rechts aus dem Bild (Zeile 429 statt 364 px breit bei 384). Die Zeit steht jetzt unter dem Buchstaben, auf schmalen Handys zeigt Schleife nur ihr Zeichen. */
+@media (orientation:portrait) and (min-height:700px),(min-height:701px){
+  body.neon.fullbar #setA,body.neon.fullbar #setB{width:38px;padding:0 1px;white-space:normal;word-spacing:40px;text-align:center;font-size:11px;line-height:1.1}
+  body.neon.fullbar .row2:has(#clrAB.vis){gap:4px}body.neon.fullbar #clrAB.vis{padding:0 7px;min-width:30px}
+  body.neon.fullbar .row2:has(#clrAB.vis) #loopT{padding:0 8px}
+}
+@media (orientation:portrait) and (max-width:383px) and (min-height:700px){
+  body.neon.fullbar .row2:has(#clrAB.vis) .lt{display:none}
+}
+@media (orientation:portrait) and (max-width:350px) and (min-height:700px){
+  body.neon.fullbar .lt{display:none}body.neon.fullbar #speeds button{padding:0 3px}
+}
 /* 6.5.0 Startseite nach Referenzbild: Begrüßung mit Wertzeile, Balken und Ring, Hero mit Bild oben, ruhige Kacheln, Leiste mit 5 Einträgen */
 #v-home>#hhead{order:0}
 #hhead{display:grid;grid-template-columns:1fr 71px;column-gap:14px;align-items:center;margin:2px 0 16px;position:relative}
