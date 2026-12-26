@@ -38,11 +38,12 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | H1 | Hand gewölbt, Knöchel tragen und liegen höher als die Kuppen. | Q5 Q6 | lehrer.js Wölbung |
 | H2 | Finger rund, Anschlag mit der Kuppe, Endgelenk knickt nicht nach innen ein. | Q5 Q6 | lehrer.js Mittel- und Endgelenk, kontakt.js |
 | H3 | Daumen leicht gebeugt, spielt mit der Seitenkante. | Q5 Q6 | daumen.js, haltung.js |
-| H4 | Finger liegen nah beieinander, gespreizt wird nur für echte Griffe. | Q5 | lehrer.js Spreizung je Finger |
+| H4 | Finger liegen nah beieinander, gespreizt wird nur für echte Griffe. | Q5 | lehrer.js „enge Lage“: Winkel je Finger, Spanne, Daumenkuppe neben dem Zeigefingerknöchel |
 | H5 | Handgelenk in Linie mit dem Unterarm, locker, geht seitlich mit. | Q5 | lehrer.js Handdrehung |
 | H6 | Untersetzen: der Daumen wandert vorbereitet unter die Handfläche, die Hand gleitet weiter, kein Ruck. | Q1 | lehrer.js Untersatz sichtbar, Daumen vorher, Ruck |
 | H7 | Übersetzen: der Daumen bleibt liegen, bis der Finger über ihm die Taste hat. | Q1 | lehrer.js Übersatz sichtbar |
 | H8 | Bei schwarzen Tasten rückt die Hand tiefer in die Tasten. | Lehrbuch | noch keine eigene Zahl (haltung.js „Lage längs“) |
+| H9 | Im weiten Griff (Sexte, Oktave, Akkord) gehen nur die Finger nach außen, die greifen. Die übrigen bleiben beisammen. | Messung am Vorbild-Film | lehrer.js „Griff“: Winkel Zeige- bis Ringfinger |
 
 ## Zahlen (selbst gemessen, 26.12.2026, Stand 6.6.55 gegen diesen Zweig)
 | Messung | vorher | nachher |
@@ -62,6 +63,30 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | daumen.js Daumen verdeckt (Revolution, Minutenwalzer, Arabesque) | 9,3 %, 3,6 %, 1,2 % | 9,3 %, 4,5 %, 1,2 % (Versuch: 11,5 %, 6,9 %, 3,9 %) |
 | ruhe.js (7 Stücke) | siehe Protokoll | gleich bis auf die dritte Stelle |
 | lehrer.js Wölbung, Endgelenk, Spreizung kleiner Finger | 1,52, 2,4°, 14,7° (p90 34,6°) | gleich |
+
+### Haltung, Runde 2 (26.12.2026, Stand 0142384 gegen Zweig paket/g1b)
+Enge Lage heißt: alle Töne der Hand innerhalb von 0,55 s liegen in höchstens fünf Tasten. Median über 278 Anschläge (Tonleitern, Fünftonraum, Für Elise), Winkel zum Mittelfinger, plus = nach außen.
+| Merkmal | Vorbild | vorher | nachher |
+|---|---|---|---|
+| Daumenrichtung | 2 bis 23° | 31,6° | 19,9° |
+| Zeigefinger | 2 bis 8° außen | 1,1° außen | 1,1° innen |
+| Ringfinger | 2 bis 5° innen | 6,5° außen | 1,8° außen |
+| kleiner Finger | 2 bis 7° außen | 14,0° | 9,6° |
+| Daumenkuppe neben Zeigefingerknöchel (Tasten) | 1,2 bis 1,6 | 1,92 | 1,33 |
+| Spanne Daumenkuppe bis Kleinfingerkuppe (Tasten, Mitte zu Mitte, fünf Tasten = 4,0) | 4,4 bis 5,6 mit Fingerbreite | 4,83 | 4,16 |
+| Oktavgriff: Winkel Zeige- bis Ringfinger | mittlere bleiben beisammen | 23,8° | 4,5° |
+| Oktavgriff: Drehung der Hand | 20 bis 27° | 5,9° | 5,9° (offen) |
+| daumen.js Daumen verdeckt ohne Unter- oder Übersetzen (Fantaisie, Revolution, Minutenwalzer) | | 0,4 %, 1,2 %, 0,7 % | 0,5 %, 1,3 %, 0,8 % |
+| daumen.js Daumen verdeckt beim Unter- oder Übersetzen | dort gehört er unter die Hand | 2,6 %, 8,1 %, 3,8 % | 2,7 %, 10,1 %, 4,2 % |
+| kontakt.js alle Stücke bis 40 s (14793 Töne): sofort, Anschlag, gehalten, Klang | | 98,9, 99,1, 98,7, 89,8 % | 98,9, 99,1, 98,7, 90,0 % |
+| kontakt.js leer, nie, Sprünge, kreuzt | | 15,8 %, 3, 10619, 0,00 % | 15,6 %, 3, 10203, 0,00 % |
+| ruhe.js Hand (7 Stücke) | | | auf drei Stellen gleich, die Bahn der Hand ist unverändert |
+| ruhe.js Finger Ruck99 (Sprung, Fantaisie, Revolution) | | 0,095, 0,119, 0,162 | 0,089, 0,106, 0,158 |
+| ruhe.js Finger, größter Einzelwert (Sprung, Rach, Fantaisie, Revolution) | | 0,212, 0,224, 0,315, 0,341 | 0,155, 0,194, 0,374, 0,378 (die letzten zwei schlechter, Zeigefinger, einzelne Bilder) |
+| Werkbank `--bewegung` gegen 0142384 (lehrer 0-34, sprung, Stück 0, minutenwalzer, rach-cis je 0-20) | | | fünfmal „nichts schlechter“, Treffer wie vorher (100 %, Minutenwalzer links 99 %) |
+
+Ursache des Fächers waren drei Regeln im Bewegungsteil, nicht die Ruhehaltung (die stand schon fast parallel): ein Mindestwinkel zwischen Nachbarfingern (`eng`), ein fester Abstand des freien Daumens zum Zeigefinger (`dluft`) und das Mitziehen von Ring- und Mittelfinger durch den kleinen Finger. Stellen: tests/hand-3d/bau.py.
+Offen bleibt: Untersetzen und Übersetzen sind weiter nicht sichtbar (0 und 1 von 21), die Hand dreht im Griff zu wenig mit, der kleine Finger steht in enger Lage noch rund 3° weiter ab als im Vorbild.
 
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
 Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
