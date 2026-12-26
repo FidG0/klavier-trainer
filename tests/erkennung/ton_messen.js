@@ -12,12 +12,15 @@ function fnSrc(name) {
   return appSrc.slice(i, k + 1);
 }
 const NAMES = ['sensTh', 'dedupe', 'buildFromRaw', 'cleanNotes', 'groupEvents', 'buildEvents', 'assignHands', 'splitHands', 'fixHands', 'handsFinal'];
-const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Object, Array };
+const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Int8Array, Map, Object, Array, atob: (x) => Buffer.from(x, 'base64').toString('binary') };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(appDir, 'ktnotes.js'), 'utf8').replace(/typeof self !== 'undefined' \? self : this/, 'this'), ctx);
 const extra = (appSrc.match(/\nvar BP_POST = [^\n]*/) || [''])[0];
 if (process.env.KT_LAENGE === '0') vm.runInContext('KTNotes.laenge = false;', ctx);   /* Tonlänge wie vor dem 26.12. (in der App ?laenge=0) */
-vm.runInContext('var window = { KTNotes: KTNotes }; var SORT24 = ' + (process.env.KT_SORT !== '0') + ', S = {}, ERK_VER = { v: 0, t: 0 }; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
+/* 26.12.2026: Hände wie in der App mit der Hand-KI (ktlr.js). KT_HANDKI=0 misst den alten Weg nur nach Logik. */
+const HANDKI = process.env.KT_HANDKI !== '0' && fs.existsSync(path.join(appDir, 'ktlr.js'));
+if (HANDKI) vm.runInContext(fs.readFileSync(path.join(appDir, 'ktlr.js'), 'utf8').replace("typeof self !== 'undefined' ? self : this", 'this'), ctx);
+vm.runInContext('var window = { KTNotes: KTNotes }; var SORT24 = ' + (process.env.KT_SORT !== '0') + ', LAENGE26 = ' + (process.env.KT_LAENGE !== '0') + ', S = {}, ERK_VER = { v: 0, t: 0 }; function finishNotes(){} function saveSong(){}' + extra + '\n' + NAMES.map(fnSrc).join('\n'), ctx);
 /* gleiche Hand-Schritte wie finishNotes */
 vm.runInContext(`function runApp(raw, backend, sens) {
   S = { raw: raw, demo: false, backend: backend, set: { sens: sens }, notes: [] };
@@ -26,14 +29,14 @@ vm.runInContext(`function runApp(raw, backend, sens) {
   buildEvents();
   S.notes.forEach(function (n) { if (n.h0 === undefined) n.h0 = n.h || ''; });
   var noHint = !S.notes.some(function (n) { return n.h0; });
-  assignHands(); if (noHint) S.notes.forEach(function (n) { n.hv = n.h; }); splitHands(); fixHands();
+  assignHands(); if (typeof KTHandKi !== 'undefined') KTHandKi.assign(S.notes, 2); else { if (noHint) S.notes.forEach(function (n) { n.hv = n.h; }); splitHands(); } fixHands();
   return S.notes;
 }
 function runHands(T, backend) {
   S = { demo: false, backend: backend, set: { sens: 50 }, notes: T.map(function (t) { return { s: t[0], e: t[1], p: t[2], a: 0.8 }; }) };
   S.notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
   buildEvents(); S.notes.forEach(function (n) { n.h0 = ''; });
-  assignHands(); S.notes.forEach(function (n) { n.hv = n.h; }); splitHands(); fixHands();
+  assignHands(); if (typeof KTHandKi !== 'undefined') KTHandKi.assign(S.notes, 2); else { S.notes.forEach(function (n) { n.hv = n.h; }); splitHands(); } fixHands();
   return S.notes;
 }`, ctx);
 
@@ -76,7 +79,7 @@ function evalOne(T, D) {
   const zeitFehlt = fn.filter(i => D.some(d => d.p === T[i][2] && Math.abs(d.s - T[i][0]) <= 0.2)).length;
   const dl = M.map(([i, j]) => (D[j].e - D[j].s) - (T[i][1] - T[i][0])).sort((x, y) => x - y), ql = (q) => dl.length ? Math.round(1000 * dl[Math.min(dl.length - 1, q * dl.length | 0)]) : 0;
   let lang = 0, kurz = 0; M.forEach(([i, j]) => { const soll = T[i][1] - T[i][0], ist = D[j].e - D[j].s, tol = Math.max(0.05, 0.2 * soll); if (ist - soll > tol) lang++; else if (soll - ist > tol) kurz++; });
-  return { arten, spaet, frueh, zeitFehlt, lang, kurz, laenge: [ql(0.1), ql(0.25), ql(0.5), ql(0.75), ql(0.9)], n: T.length, d: D.length, tp, P, R, F, hand: hand / Math.max(1, tp), fp: fp.length, fn: fn.length, fnLeise, kind, dtMed: dts.length ? dts[dts.length >> 1] : 0, off: offOK / Math.max(1, tp), fnList: fn.map(i => T[i]), fpList: fp.map(j => D[j]) };
+  return { sicher: D.map((d, j) => [d.a || 0, ud.has(j) ? 0 : 1]), arten, spaet, frueh, zeitFehlt, lang, kurz, laenge: [ql(0.1), ql(0.25), ql(0.5), ql(0.75), ql(0.9)], n: T.length, d: D.length, tp, P, R, F, hand: hand / Math.max(1, tp), fp: fp.length, fn: fn.length, fnLeise, kind, dtMed: dts.length ? dts[dts.length >> 1] : 0, off: offOK / Math.max(1, tp), fnList: fn.map(i => T[i]), fpList: fp.map(j => D[j]) };
 }
 const files = fs.readdirSync(rohDir).filter(f => f.endsWith('.json')).sort();
 const rows = []; let sum = { F: 0, hand: 0, n: 0, P: 0, R: 0, off: 0 };
@@ -109,6 +112,9 @@ if (process.argv.includes('--arten')) {
   const G = {}, add = (k, o) => { const g = G[k] = G[k] || {}; Object.keys(o).forEach((x) => { g[x] = (g[x] || 0) + o[x]; }); };
   rows.forEach(([f, e]) => { const art = /__handy/.test(f) ? 'handy' : 'sauber'; [art, 'beide'].forEach((a) => { Object.keys(e.arten).forEach((k) => add(a + ' fehlt ' + k, e.arten[k])); add(a + ' zuviel', { n: e.d, doppelt: e.kind.doppelt, oktave: e.kind.oktave, halbton: e.kind.halbton, zeit: e.kind.zeit, sonst: e.kind.sonst, alle: e.fp }); add(a + ' getroffen', { n: e.tp, 'frueh>30ms': e.frueh, 'spaet>30ms': e.spaet, 'zu lang': e.lang, 'zu kurz': e.kurz }); add(a + ' zeit', { n: e.n, 'da, aber 50 bis 200 ms daneben': e.zeitFehlt }); }); });
   console.log('\nTonlänge erkannt minus richtig in ms (jeder zehnte, vierte, mittlere, dritte von vier, neun von zehn):'); rows.forEach(([f, e]) => console.log('  ' + f.padEnd(30), e.laenge.join(' '), ' zu lang ' + e.lang + ', zu kurz ' + e.kurz + ' von ' + e.tp));
+  /* Weiß die App, wo sie unsicher ist? Sicherheit je Ton (n.a) gegen die Geistertöne */
+  const alleS = [].concat(...rows.map(([f, e]) => e.sicher)).sort((x, y) => x[0] - y[0]), gF = alleS.filter((x) => x[1]).length;
+  console.log('\nSicherheit je Ton (a): ' + [0.05, 0.1, 0.2].map((q) => { const k = Math.round(q * alleS.length), f = alleS.slice(0, k).filter((x) => x[1]).length; return 'die unsichersten ' + (100 * q) + ' % der Töne (a bis ' + (alleS[k] || [1])[0].toFixed(2) + ') enthalten ' + f + ' von ' + gF + ' Geistertönen'; }).join('; '));
   console.log('\nFehlerarten (Summe über alle Dateien)');
   Object.keys(G).sort().forEach((k) => { const g = G[k]; console.log(k.padEnd(28), 'von ' + String(g.n).padStart(5) + ': ' + Object.keys(g).filter((x) => x !== 'n').map((x) => x + ' ' + g[x] + ' (' + (100 * g[x] / Math.max(1, g.n)).toFixed(1) + ' %)').join(', ')); });
 }
