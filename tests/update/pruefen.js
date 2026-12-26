@@ -137,6 +137,8 @@ const FAELLE = {
     soll('zweiter Start: keine Datei der App aus dem Netz', kernAnfragen(l).length === 0 && s.bereit && s.version === jetzt.version, { anfragen: l.map(x => x.p + ' ' + x.status), ms: pg.__ms });
     await pg.close(); await c2.setOffline(true); pg = await seite(c2); s = await stand(pg);
     soll('zweiter Start ohne Netz', s.bereit && !s.startfehler && s.version === jetzt.version && !pg.__err.length, { fehlertext: s.fehlertext, err: pg.__err, ms: pg.__ms });
+    const off = await pg.evaluate(async () => { const t = async (u) => { try { const x = await fetch(u); return x.status + ' ' + (await x.arrayBuffer()).byteLength; } catch (e) { return 'Fehler'; } }; return { klang: await t('piano/C4.mp3'), klangTief: await t('piano/A0.mp3'), schrift: await t('f-ui.woff2'), einfuehrung: await t('onb/einfuehrung-1.webp'), finger: await t('fingers/index.json') }; });
+    soll('ohne Netz, nie ein Stück gespielt: Klavierklang, Schrift f-ui und Standbild der Einführung sind da', Object.keys(off).every(k => /^200 [1-9]/.test(off[k])), off);
     const alt = await seite(c2, { adresse: '?hand=alt' }); const sa = await stand(alt);
     soll('ohne Netz mit Adress-Schalter (?hand=alt)', sa.bereit && !sa.startfehler, { fehlertext: sa.fehlertext, err: alt.__err });
     await c2.setOffline(false); await c2.close();
@@ -172,7 +174,8 @@ const FAELLE = {
   },
   async offen() {
     jetzt = stufe('A'); const c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500); logNeu();
-    jetzt = stufe('B'); await update(pg); const w = await wartet(pg); await ruhe(pg, 800); let s = await stand(pg), l = logNeu();
+    jetzt = stufe('B'); await update(pg); const w = await wartet(pg); await ruhe(pg, 800); await bis(pg, () => window.__m.toast.some(t => /Neue Version ist da/.test(t)), null, 10000);   /* der Hinweis kommt, sobald die wartende Fassung ihre Nummer genannt hat */
+    let s = await stand(pg), l = logNeu();
     soll('Update bei offener App: neue Fassung wartet', w && s.caches['kt-v947'] && s.caches['kt-v947'].ganz && s.caches['kt-v946'].ganz, s.caches);
     soll('offene Seite läuft mit ihrer Fassung weiter, nichts gemischt', s.version === '9.9.946' && s.marke['ktthemes.js'] === 'A' && s.marke['kthandplan.js'] === 'A', { v: s.version, marke: s.marke });
     soll('nur geänderte Dateien geladen', volle(l).length <= 4, volle(l).map(x => x.p));
@@ -308,7 +311,7 @@ const FAELLE = {
     soll('ohne Netz: „Update prüfen“ sagt „Keine Verbindung“', /Keine Verbindung/.test(txt), txt);
     await c.setOffline(false); await pg.evaluate(() => document.getElementById('upd').click()); await ruhe(pg, 2000);
     soll('mit Netz: „Du hast die neueste Version“', /neueste Version/.test(await pg.evaluate(() => document.getElementById('updinfo').textContent)));
-    jetzt = stufe('B'); await pg.evaluate(() => document.getElementById('upd').click()); const w = await wartet(pg, 30000); await ruhe(pg, 500);
+    jetzt = stufe('B'); await pg.evaluate(() => document.getElementById('upd').click()); const w = await wartet(pg, 30000); await bis(pg, () => /bereit/.test(document.getElementById('updinfo').textContent), null, 10000);
     soll('neue Fassung da: „Update prüfen“ holt sie und meldet „bereit“', w && /bereit/.test(await pg.evaluate(() => document.getElementById('updinfo').textContent)), await pg.evaluate(() => document.getElementById('updinfo').textContent));
     await c.close();
   }

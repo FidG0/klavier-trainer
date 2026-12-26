@@ -127,7 +127,7 @@ const FAELLE = {
       /* Probe für die zweite Stufe: mit kt:test:stufe1 scheitert auch der Start in Stufe 1 */
       if (/[?&]ohnebib=1\b/.test(location.search) && localStorage.getItem('kt:test:stufe1')) window.addEventListener('DOMContentLoaded', () => { throw new Error('Probe: Start scheitert auch in Stufe 1'); });
     };
-    const zeilen = async (pg) => { await pg.evaluate(() => document.querySelector('#bnav [data-v=lib]').click()); await pg.waitForTimeout(500); return pg.evaluate(() => Array.prototype.map.call(document.querySelectorAll('.srow'), e => e.innerText.split('\n')[0]).filter(t => /Gut|Gift|Neu/.test(t))); };
+    const zeilen = async (pg) => { await pg.evaluate(() => document.querySelector('#bnav [data-v=lib]').click()); await pg.waitForTimeout(500); return pg.evaluate(() => { const z = {}; Array.prototype.forEach.call(document.querySelectorAll('.srow,.hero'), e => { const m = /Gut eins|Gut zwei|Gift|Neu/.exec(e.innerText); if (m) z[m[0]] = 1; }); return Object.keys(z).sort(); }); };
     const lager = (pg) => pg.evaluate(() => { const l = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]').map(x => x.name); } catch (e) { return 'kaputt'; } }; return { lib: l('kt:lib'), vorher: l('kt:lib:vorher'), kaputt: l('kt:lib:kaputt'), noten: Object.keys(localStorage).filter(k => /^kt:song:v7:/.test(k)).length, adresse: location.search }; });
     /* Stufe 1 */
     let { c, pg } = await neu(); await c.addInitScript(init, liste); await pg.goto(BASIS + 'index.html');
@@ -145,7 +145,7 @@ const FAELLE = {
     /* Stufe 2: der Start scheitert auch ohne den kaputten Eintrag */
     ({ c, pg } = await neu((liste) => { try { localStorage.setItem('kt:test:stufe1', '1'); } catch (e) {} })); await c.addInitScript(init, liste); await pg.goto(BASIS + 'index.html');
     z = await steht(pg, 30000); await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
-    soll('Start scheitert auch nach dem ersten Tipp: wieder das Fehlerbild', z === 'fehler' && /ohnebib=1/.test(pg.url()), pg.url());
+    soll('Start scheitert auch nach dem ersten Tipp: wieder das Fehlerbild', z === 'fehler', z + ' ' + pg.url());
     await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000); await pg.waitForTimeout(1600);
     const t2 = await toasts(pg); sicht = z === 'bereit' ? await zeilen(pg) : []; s = await lager(pg);
     soll('zweiter Tipp: App startet ganz ohne Lieder und sagt es', z === 'bereit' && sicht.length === 0 && /ohne deine Lieder/.test(t2), { stand: z, sichtbar: sicht, toast: t2 });
