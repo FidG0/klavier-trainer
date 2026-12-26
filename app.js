@@ -6099,7 +6099,7 @@ function aboZeige(f, direct) {
   aboSetz('afreiv', aboT('freiVid', { m: ABO.frei })); aboSetz('amax', aboT('max', { x: LIBMAX, v: VIDMAX }));
   aboPlan(ABO.plan); rechtUI();
   $('arest').style.display = aboNative() ? '' : 'none';
-  $('asheet').hidden = false; setTimeout(function () { try { $('ago').focus({ focusVisible: false }); } catch (e) {} }, 50);
+  $('asheet').hidden = false; setTimeout(function () { try { $('ago').focus({ preventScroll: true, focusVisible: false }); } catch (e) {} }, 50);
 }
 function aboZu() { $('asheet').hidden = true; ABO.f = null; }
 /* nach 8 Sekunden ohne Antwort von Google etwas sagen, statt ewig zu warten */
