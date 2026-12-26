@@ -72,7 +72,7 @@ var ICO = {
   cal: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')   /* Fortschritt: Tage mit Übung */
 };
 Array.prototype.forEach.call(document.querySelectorAll('[data-i]'), function (el) { el.insertAdjacentHTML('afterbegin', ICO[el.dataset.i] || ''); });
-function setPlayIcon(paused) { $('play').innerHTML = paused ? ICO.play : ICO.pause; }
+function setPlayIcon(paused) { var b = $('play'), n = paused ? 'Abspielen' : 'Pause'; b.innerHTML = paused ? ICO.play : ICO.pause; if (b.title !== n) { b.title = n; b.setAttribute('aria-label', n); } }   /* 26.12. (Fund F41): hieß für Vorleseprogramme auch beim Spielen „Abspielen“ */
 
 /* ============ Tastatur-Geometrie (88 Tasten) ============ */
 var FIRST = 21, LAST = 108, TW = 52;
@@ -1056,11 +1056,33 @@ function applyFocusUI() {
 }
 function setFocus(f) {
   if (S.focus === f) return;
+  if (uebLaeuft() && !P.start && f !== P.hand) return;   /* 26.12. (Fund F1): mitten in einer Übung wechselt die Hand nie, auch nicht über einen anderen Weg als die drei Knöpfe */
   S.focus = f; applyFocusUI(); applyView(); armStop(); updateUI(); if (M.on) { $('chip').style.display = 'none'; micResync(); }
   hands.L.x = hands.R.x = null; hands.L.tips = []; hands.R.tips = []; AV.s = null;
   if (S.demo) return;
 }
-Array.prototype.forEach.call(document.querySelectorAll('#focus button'), function (b) { b.onclick = function () { setFocus(this.dataset.f); }; });
+Array.prototype.forEach.call(document.querySelectorAll('#focus button'), function (b) { b.onclick = function () { if (handFest(this.dataset.f)) return; setFocus(this.dataset.f); }; });
+/* 26.12. (Funde F1, F43): Hand, A, B und Schleife stehen fest, solange eine Übung läuft. Vorher zählte die App nach einem Tipp auf „Links“ mit den Tönen der
+   anderen Hand weiter: Lektion sofort „geschafft, 0 %“, beim Stück Sterne für eine Hand, die nicht gespielt hat. Die Knöpfe sind dabei sichtbar blasser,
+   ein Tipp sagt in einem Satz, warum. Ist die Übung vorbei und nur das Ergebnis weggetippt, endet sie hier ganz und alles ist wieder frei. */
+function uebLaeuft() { return P.active && !P.fin; }
+var HAND_FEST = { R: 'In dieser Lektion spielst du mit der rechten Hand.', L: 'In dieser Lektion spielst du mit der linken Hand.', B: 'In dieser Lektion spielst du mit beiden Händen.' };
+function handFest(f) {
+  if (!P.active) return false;
+  if (P.fin) { pracStop(); return false; }
+  if (f !== P.hand) toast(lekt() ? HAND_FEST[P.hand] : 'Die Hand steht für diese Übung fest. Zum Wechseln tippe oben auf Üben.');
+  return true;
+}
+function abFest() {
+  if (!P.active) return false;
+  if (P.fin) { pracStop(); return false; }
+  toast('Anfang und Ende stehen für diese Übung fest.'); return true;
+}
+function pracSperre() {
+  var an = uebLaeuft(); $('focus').classList.toggle('zu', an); document.body.classList.toggle('ueb-fest', an);
+  Array.prototype.forEach.call(document.querySelectorAll('#focus button'), function (b) { if (an && b.dataset.f !== P.hand) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); });
+  ['setA', 'setB', 'loopT', 'clrAB', 'abc', 'abc2'].forEach(function (i) { var e = $(i); if (!e) return; if (an) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled'); });
+}
 
 /* ============ Wiedergabe-Steuerung ============ */
 var demoT = 0;
@@ -1081,6 +1103,8 @@ function armStop() {
 function play() { if (S.demo) return; armStop(); var p = v.play(); if (p && p.catch) p.catch(function () {}); }
 $('play').onclick = function () { if (S.demo) { $('file').click(); return; } if (v.paused) play(); else v.pause(); };
 $('next').onclick = function () {
+  /* 26.12. (Fund N2): im Warten überspringt „Weiter“ den verlangten Ton. Beim letzten Ton tat es nichts, die Übung hing ohne Ergebnis fest */
+  if (uebLaeuft() && P.mode === 'wait' && M.on && M.E.length && M.i >= P.k1) { P.bad[M.i] = true; pracFinish(); return; }
   var i = evIdx(T()), E = S.vevents; if (i + 1 >= E.length) return;
   seekDisp(E[i + 1].t + (v.paused ? 0.015 : -0.02)); if (!v.paused) armStop(); if (M.on) setTimeout(micResync, 60);
 };
@@ -1102,17 +1126,33 @@ $('repeat').onclick = function () {
   if (M.on && FLUSS) { if (was) v.pause(); M.i = -1; setTimeout(micResync, 60); } else if (was) play(); else if (M.on) setTimeout(micResync, 60);
   toast('Von vorne');
 };
-$('stepmode').onclick = function () { S.stepOn = !S.stepOn; armStop(); updateUI(); toast(S.stepOn ? 'Warten an: stoppt nach jedem Ton, du tippst auf Play' : 'Warten aus'); };
+$('stepmode').onclick = function () { S.stepOn = !S.stepOn; armStop(); updateUI(); toast(S.stepOn ? 'Schritt für Schritt an: Das Stück hält nach jedem Ton an. Mit Play geht es weiter.' : 'Schritt für Schritt aus'); };   /* 26.12. (Funde F29, N16): „Warten“ heißt nur die Übungsart */
 var spBtns = document.querySelectorAll('#speeds button');
-function syncSpeedUI() { Array.prototype.forEach.call(spBtns, function (b) { b.classList.toggle('on', parseFloat(b.dataset.s) === S.speed); }); var sc2 = $('spdc'); if (sc2) sc2.textContent = (S.speed || 1) + 'x'; var sc3 = $('spdc2'); if (sc3) { sc3.textContent = Math.round((S.speed || 1) * 100) + '\u202F%'; sc3.classList.toggle('on', (S.speed || 1) < 1); } }
+function syncSpeedUI() { Array.prototype.forEach.call(spBtns, function (b) { b.classList.toggle('on', parseFloat(b.dataset.s) === S.speed); }); var sc2 = $('spdc'); if (sc2) sc2.textContent = Math.round((S.speed || 1) * 100) + '\u202F%'; var sc3 = $('spdc2'); if (sc3) { sc3.textContent = Math.round((S.speed || 1) * 100) + '\u202F%'; sc3.classList.toggle('on', (S.speed || 1) < 1); } }
 Array.prototype.forEach.call(spBtns, function (b) { b.onclick = function () { S.speed = parseFloat(this.dataset.s); v.playbackRate = S.speed; syncSpeedUI(); }; });
-$('setA').onclick = function () { S.A = v.currentTime; if (S.B != null && S.B <= S.A) S.B = null; saveSong(); updateUI(); renderTimelineLayer(); };
-$('setB').onclick = function () {
-  if (S.A == null) S.A = Math.max(0, v.currentTime - 4);
-  S.B = v.currentTime; if (S.B <= S.A) S.A = Math.max(0, S.B - 3);
-  S.loopOn = true; saveSong(); updateUI(); renderTimelineLayer();
+/* 26.12. (Funde F23, N36): A und B an derselben Stelle gab eine Schleife der Länge 0, und B vor A verschob A stillschweigend. Jetzt gilt B nur hinter A
+   (mindestens eine halbe Sekunde), sonst sagt ein Satz, was zu tun ist. Beim ersten Tipp auf A oder B erklärt ein Satz, was die beiden sind. */
+var AB_MIN = 0.5;
+function abErklaert() { try { if (localStorage.getItem('kt:ab:erkl')) return true; localStorage.setItem('kt:ab:erkl', '1'); } catch (e) { return true; } return false; }
+$('setA').onclick = function () {
+  if (abFest()) return;
+  S.A = v.currentTime; if (S.B != null && S.B < S.A + AB_MIN) { S.B = null; S.loopOn = false; } saveSong(); updateUI(); renderTimelineLayer();
+  if (!abErklaert()) toast('A ist der Anfang der Stelle, die du wiederholen willst. Spiel weiter und tippe am Ende auf B.');
+  else if (S.B == null) toast('Anfang gesetzt. Tippe am Ende der Stelle auf B.');
 };
-$('loopT').onclick = function () { S.loopOn = !S.loopOn; updateUI(); };
+$('setB').onclick = function () {
+  if (abFest()) return;
+  var neu = !abErklaert();
+  if (S.A == null) {
+    if (v.currentTime < AB_MIN) { toast(neu ? 'A ist der Anfang einer Stelle, B ihr Ende. Spiel erst ein Stück und tippe am Ende der Stelle auf B.' : 'Spiel erst ein Stück und tippe am Ende der Stelle auf B.'); return; }
+    S.A = Math.max(0, v.currentTime - 4);
+  }
+  if (v.currentTime < S.A + AB_MIN) { toast(neu ? 'A ist der Anfang einer Stelle, B ihr Ende. B muss hinter A liegen: spiel weiter und tippe dann auf B.' : 'B muss hinter A liegen. Spiel weiter und tippe dann auf B.'); return; }
+  S.B = v.currentTime;
+  S.loopOn = true; saveSong(); updateUI(); renderTimelineLayer();
+  if (neu) toast('B ist das Ende der Stelle. Sie wiederholt sich jetzt von A bis B.');
+};
+$('loopT').onclick = function () { if (abFest()) return; S.loopOn = !S.loopOn; updateUI(); };
 $('spdc').onclick = function () {
   var L = [1, 0.75, 0.5, 0.25], cur = S.speed || 1, k = L.indexOf(cur), nx = L[(k + 1) % L.length];
   var b = document.querySelector('#speeds button[data-s="' + nx + '"]'); if (b) b.click();
@@ -1122,7 +1162,7 @@ $('abc2').onclick = function () { $('abc').click(); updateUI(); };
 $('abc').onclick = function () {
   if (S.A == null) $('setA').click(); else if (S.B == null) $('setB').click(); else $('clrAB').click();
 };
-$('clrAB').onclick = function () { S.A = S.B = null; S.loopOn = false; saveSong(); updateUI(); renderTimelineLayer(); };
+$('clrAB').onclick = function () { if (abFest()) return; S.A = S.B = null; S.loopOn = false; saveSong(); updateUI(); renderTimelineLayer(); };
 v.onplay = v.onpause = v.onseeked = function () { updateUI(); renderTimelineLayer(); dirty(); };
 /* Beim Spielen treten die Knöpfe nach 3 s zurück (30 %), jede Berührung holt sie für 3 s wieder */
 var CALM = { t: 0 };
@@ -1162,7 +1202,7 @@ function updateUI() {
   $('loopT').classList.toggle('on', S.loopOn);
   $('setA').textContent = S.A != null ? 'A ' + fmt(S.A, 0) : 'A';
   $('setB').textContent = S.B != null ? 'B ' + fmt(S.B, 0) : 'B';
-  $('spdc').textContent = (S.speed || 1) + 'x';
+  $('spdc').textContent = Math.round((S.speed || 1) * 100) + '\u202F%';   /* 26.12. (Fund F42): quer dieselbe Schreibweise wie hoch */
   if (S.A == null || S.B == null) $('abc').textContent = S.A == null ? 'A' : 'B'; else $('abc').innerHTML = 'A·B' + ICO.x; $('abc').classList.toggle('on', S.A != null && S.B != null);
   /* Zeitzeile (Hochformat): Tempo und Wiederholen als kleine Glas-Chips statt eigener Reihe, wie im Referenzbild */
   $('spdc2').textContent = Math.round((S.speed || 1) * 100) + '\u202F%'; $('spdc2').classList.toggle('on', (S.speed || 1) < 1);
@@ -3658,7 +3698,7 @@ function st3Level(dt) {
   if (!(dt > 0) || dt > 0.25) return;
   if (v.paused || S.demo || document.body.classList.contains('home-on') || document.hidden || (PERF.test && PERF.test.gp)) { ST3.slow = 0; return; }   /* Paket B: die Grafikprobe darf die Effektstufe nicht absenken */   /* Runde 10 (Prüfer r15): nur beim echten Spielen messen; im Hintergrund der Startseite sprang die Absenkung an und der Hinweis lag über den Kacheln */
   ST3.slow = dt > 1 / 50 ? ST3.slow + dt : Math.max(0, ST3.slow - dt * 0.5);
-  if (ST3.slow > 2 && ST3.lvl > 1) { ST3.lvl--; ST3.slow = 0; toast('Effekte etwas sparsamer, damit es flüssig bleibt'); }
+  if (ST3.slow > 2 && ST3.lvl > 1) { ST3.lvl--; ST3.slow = 0; }   /* 26.12. (Fund N34): still umschalten, die Meldung stand mitten im Stück über den Noten */
 }
 function st3Hide() { if (ST3.cv) ST3.cv.style.display = 'none'; }
 
@@ -3965,8 +4005,8 @@ function micShow(E, okf, cls, hear, title) {
   $('mhear').textContent = hear === 'Spiele die leuchtenden Tasten' ? '' : (hear || '');
 }
 function micTarget(k, prevK) {
-  if (k < 0) k = 0; if (k >= S.vevents.length) return P.active ? pracFinish() : micDone();
-  if (P.active && P.mode === 'wait' && k > P.k1) return pracFinish();
+  if (k < 0) k = 0; if (k >= S.vevents.length) return P.start ? null : P.active ? pracFinish() : micDone();
+  if (P.active && !P.start && P.mode === 'wait' && k > P.k1) return pracFinish();
   if (prevK == null) flussAus(); M.fails = 0; M.adv = false; M.i = k; M.E = evPitches(k); M.prevE = prevK != null ? evPitches(prevK) : null; M.ses.setTarget(M.E, M.total / M.sr, M.prevE);
   recLog('target', { k: k, E: M.E, vt: +S.vevents[k].t.toFixed(3) });
   if (!v.paused) v.pause();
@@ -4260,7 +4300,7 @@ $('sens').onchange = function () {
 };
 $('erkcopy').onclick = function () { $('sheet').style.display = 'none'; $('perftxt').textContent = diagText(S.diag && S.diag.weg ? S.diag : null); $('perfres').style.display = 'block'; };
 $('reanalyze').onclick = function () { $('sheet').style.display = 'none'; reanalyzeNow(); };
-$('setbtn').onclick = function () { applySettingsUI(); $('sheet').style.display = 'block'; };
+$('setbtn').onclick = function () { if (!S.demo && !v.paused && !(window.KTExport && KTExport.state.busy)) v.pause();   /* 26.12. (Fund F52): das Stück lief hinter den Einstellungen weiter */ applySettingsUI(); $('sheet').style.display = 'block'; };
 $('sheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
 $('file').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
 $('file2').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
@@ -4490,8 +4530,9 @@ function pracStart(sec, hand, mode, spot) {
   if (S.demo || !S.notes.length) { toast('Erst ein Video wählen'); return; }
   if (!SEC.length) buildSections();
   hideRes(); $('psheet').style.display = 'none';
+  if (!P.active) P.ab = [S.A, S.B, S.songId];   /* 26.12. (Fund F22): die eigene Schleife des Nutzers kommt nach der Übung zurück */
   P.sec = sec; P.hand = hand; P.mode = mode; P.spot = spot || null; if (!lekt()) { PS.mode = mode; savePS(); }
-  if (S.focus !== hand) setFocus(hand);
+  P.start = true; if (S.focus !== hand) setFocus(hand); P.start = false;   /* P.start: der Handwechsel gehört zum Start. Ohne das konnte micResync mit den Grenzen der vorigen Übung sofort ein Ergebnis auslösen */
   var A = sec >= 0 && SEC[sec] ? SEC[sec].s : 0, B = sec >= 0 && SEC[sec] ? SEC[sec].e : (v.duration || 1e9);
   if (spot) { A = spot.A; B = spot.B; }
   var E = S.vevents, k0 = -1, k1 = -1;
@@ -4502,7 +4543,7 @@ function pracStart(sec, hand, mode, spot) {
   clearTimeout(P.ausT); P.aus = null; P.halt = null;
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
   clearTimeout(P.auto); P.auto = null;
-  $('pracbtn').classList.add('on'); updateUI();
+  $('pracbtn').classList.add('on'); pracSperre(); updateUI();
   if (mode === 'watch') {
     tonAus(false); seekDisp(A);
     play();
@@ -4545,8 +4586,9 @@ function pracStop() {
   countInStop(); flussAus();
   P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null; clearTimeout(P.ausT); P.aus = null;
   tonAus(false); S.loopOn = false; hideRes(); $('pracbtn').classList.remove('on');
+  if (P.ab) { if (P.ab[2] === S.songId) { S.A = P.ab[0]; S.B = P.ab[1]; } P.ab = null; }   /* Anfang und Ende der Übung gehören nicht zum Stück (vorher standen sie beim nächsten Öffnen als „A 0:00 B 0:09“ da) */
   if (P.byMic && M.on) micStop(); P.byMic = false;
-  updateUI(); renderTimelineLayer();
+  pracSperre(); updateUI(); renderTimelineLayer();
 }
 /* Warte-Modus mit Musik: nach dem richtigen Ton läuft das Video bis kurz vor den nächsten Ton */
 function pracFlow(k) {
@@ -4825,6 +4867,8 @@ function pracTick() {
   if (P.mode === 'play' && !v.paused && T() >= S.B - 0.02 && P.nextK >= P.ev.length) {
     v.pause(); pracEnde();
   }
+  /* 26.12. (Fund N2): im Warten von Hand abgespielt und über das Ende des Teils hinaus: Ergebnis zeigen, nicht ins nächste Stück Musik laufen */
+  if (P.mode === 'wait' && !P.fin && !v.paused && P.flowTo == null && T() > S.B + 0.35 && !(M.fl && M.fl.bis != null)) { v.pause(); pracFinish(); }
 }
 /* 13.12. (Prüfer): beim „Ganzen Stück“ ist B die Videolänge. Die erreicht currentTime erst, wenn das Video endet und damit schon pausiert:
    Schleife und Ergebnis kamen dann nie. Darum hier am Ende nachholen. */
@@ -4832,14 +4876,16 @@ v.addEventListener('pause', pracHalt);
 v.addEventListener('ended', function () {
   if (S.loopOn && S.A != null && !(P.active && P.mode === 'play')) { seekDisp(S.A); var p0 = v.play(); if (p0 && p0.catch) p0.catch(function () {}); return; }
   if (P.active && P.mode === 'play') pracEnde();
+  if (P.active && P.mode === 'wait') pracFinish();   /* 26.12. (Fund N2): wer im Warten selbst auf Play tippt und bis zum Ende hört, bekommt ein Ergebnis statt eines stehenden Bilds */
 });
 function pracFinish() {
   if (!P.active || P.fin) return; flussAus(); P.fin = true;   /* 13.12.: Videoende und letzte Bildprüfung riefen es sonst zweimal */
+  pracSperre();
   v.pause(); P.flowTo = null; M.E = []; $('micbar').style.display = 'none';
   var n = P.ev.length, good = 0;
   for (var j = 0; j < n; j++) { var k = P.mode === 'play' ? j : P.ev[j].k; if (P.hit[k]) good++; }
   var pct = n ? good / n : 0, stars = pct >= 0.95 ? 3 : pct >= 0.8 ? 2 : pct >= 0.5 ? 1 : 0;
-  if (!P.spot) setStars(P.sec, P.hand, stars);
+  if (!P.spot && S.focus === P.hand) setStars(P.sec, P.hand, stars);   /* 26.12. (Fund F1): nie Sterne für eine Hand, die nicht gespielt hat */
   var det = P.mode === 'play' ? good + ' von ' + n + ' Tönen im Takt getroffen' : good + ' von ' + n + ' Tönen beim ersten Versuch richtig';
   var det2 = '';
   if (P.mode === 'play' && P.offs.length) {
@@ -4894,20 +4940,32 @@ function showRes(r) {
   /* 14.12.: ohne nächsten Schritt standen „Nochmal“ und „Nochmal üben“ nebeneinander. Jetzt: unter 2 Sternen „Langsamer nochmal“ (15 % langsamer),
      sonst nur ein Knopf „Nochmal“. */
   $('ragain').style.display = '';
+  /* 26.12. (Funde F9, N18): Die Karte startete beim Mitspielen nach 4 s von selbst neu, auch bei 3 Sternen und während man noch las.
+     Jetzt: bei 3 Sternen nie, beim ersten Ergebnis seit dem Start der App nicht, sonst nach 8 s mit einem Satz dazu. Jede Berührung der Karte hält den Zähler an. */
+  if (P.mode === 'play') RESN++;
+  var selbst = P.mode === 'play' && PS.auto && r.stars < 3 && RESN > 1 && !(window.KTLektion && KTLektion.jetzt());
   if (!P.spot && !nx) {
     if (r.stars < 2 && P.mode !== 'watch' && (S.speed || 1) > 0.55) { var ns = Math.max(0.5, Math.round(((S.speed || 1) - 0.15) * 20) / 20); $('rnext').textContent = 'Langsamer nochmal (' + Math.round(ns * 100) + ' %)'; $('rnext').dataset.mode = 'slow'; $('rnext').dataset.sp = ns; }
-    else if (!(P.mode === 'play' && PS.auto)) { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }   /* mit Auto-Tempo zählt „Nochmal (4)“ in diesem Knopf, der bleibt */
+    else if (!selbst) { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }   /* zählt die Karte herunter, steht „Nochmal (8)“ im linken Knopf, der bleibt dann */
   }
   $('rmsg').textContent = P.spot ? (r.stars >= 2 ? 'Die Stelle sitzt. Jetzt im Zusammenhang.' : 'Nochmal nur die Stelle, ohne Druck.') : r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
   var le = window.KTLektion && KTLektion.ergebnis(r); $('rdone').textContent = le ? 'Zur Startseite' : 'Zum Lernweg';
-  if (le) { $('rtitle').textContent = le.titel; $('rmsg').textContent = le.text; $('rnext').textContent = le.knopf; $('rnext').dataset.mode = 'lektion'; $('ragain').style.display = ''; $('rtricky').innerHTML = ''; $('resc').classList.add('win'); }
+  /* 26.12. (Fund F13): unter einem Stern ist die Lektion noch offen. Dann kein Feuerwerk, ein Knopf „Nochmal“ */
+  if (le) { $('rtitle').textContent = le.titel; $('rmsg').textContent = le.text; $('rnext').textContent = le.knopf; $('rnext').dataset.mode = le.offen ? 'again' : 'lektion'; $('ragain').style.display = le.offen ? 'none' : ''; $('rtricky').innerHTML = ''; $('resc').classList.toggle('win', !le.offen); }
   $('resc').style.display = 'flex';
-  /* Mitspielen mit Auto-Tempo: nach kurzer Pause automatisch weiter, Hände bleiben auf den Tasten */
-  if (P.mode === 'play' && PS.auto) {
-    var left = 4, b = $('ragain'); b.textContent = 'Nochmal (' + left + ')';
-    clearInterval(P.auto); P.auto = setInterval(function () { left--; if (left <= 0) { clearInterval(P.auto); P.auto = null; pracStart(P.sec, P.hand, P.mode, P.spot); } else b.textContent = 'Nochmal (' + left + ')'; }, 1000);
+  /* Mitspielen mit Auto-Tempo: nach einer Pause automatisch weiter, Hände bleiben auf den Tasten */
+  clearInterval(P.auto); P.auto = null; $('rauto').textContent = '';
+  if (selbst) {
+    var left = 8, b = $('ragain'); b.textContent = 'Nochmal (' + left + ')'; $('rauto').textContent = 'Gleich geht es von selbst weiter. Tippe auf die Karte, um anzuhalten.';
+    P.auto = setInterval(function () { left--; if (left <= 0) { clearInterval(P.auto); P.auto = null; pracStart(P.sec, P.hand, P.mode, P.spot); } else b.textContent = 'Nochmal (' + left + ')'; }, 1000);
   } else $('ragain').textContent = 'Nochmal';
+  /* 26.12. (Funde F17, N19): passt ein Knopftext nicht in die halbe Breite („Langsamer nochmal (85 %)“ ragte über den Rand), stehen die Knöpfe untereinander */
+  var rb = $('rnext').parentNode; rb.classList.remove('lang');
+  if ($('ragain').style.display !== 'none' && [$('rnext'), $('ragain')].some(function (k) { var g = document.createRange(), cs = getComputedStyle(k); g.selectNodeContents(k); return g.getBoundingClientRect().width > k.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4; })) rb.classList.add('lang');
 }
+var RESN = 0;
+function resHalt() { if (!P.auto) return; clearInterval(P.auto); P.auto = null; $('ragain').textContent = 'Nochmal'; $('rauto').textContent = ''; }
+$('resc').addEventListener('pointerdown', resHalt, true); $('resc').addEventListener('keydown', resHalt, true);
 /* Zurück-Taste (Android-App): erst offene Fenster schließen, dann zur Startseite, auf der Startseite die App verlassen */
 /* Hinweis auf die Android-App: nur auf Android im Browser, nicht in der App selbst */
 try { if (/Android/i.test(navigator.userAgent) && !window.KTNative) $('rowapk').style.display = ''; } catch (e) {}
@@ -5356,7 +5414,9 @@ if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', '
 });
 /* Prüfer 17.12.: Menüs, Mikrofon-Hinweis und Abschluss werden in body eingefügt und entfernt, auch das muss den Hinweis zurückholen */
 if (window.MutationObserver) new MutationObserver(function () { if (BSP && BSP.pend) setTimeout(bspBlatt, 0); }).observe(document.body, { childList: true });
-function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
+/* 26.12. (Fund N35): „Überspringen“ beim ersten Tipp startete das Abspielen, obwohl man nur die Tipps loswerden wollte. Jetzt schließt es nur.
+   Hat ein späterer Tipp das laufende Stück angehalten, läuft es danach weiter wie vorher */
+function bspSkip() { var lief = BSP.step === 2; bspMark('tipps'); BSP.step = 9; bspClose(); if (lief && bspOn() && v.paused) play(); }
 function bspTip(n, sel, above, h, p, btn, go) {
   bspClose();
   if (!bspFrei()) { BSP.pend = Array.prototype.slice.call(arguments); return; }   /* 17.12. Paket U: erst zeigen, wenn das Blatt zu ist */
@@ -5393,7 +5453,9 @@ v.addEventListener('timeupdate', function () {
   if (BSP.step !== 1 || bspMitten() || v.paused || v.currentTime < 6 || !bspOn() || bspSeen('tipps')) return;
   BSP.step = 2; v.pause();
   setTimeout(function () {
-    bspTip(2, '#spdc2', true, 'Zu schnell?', 'Tippe hier, dann wird es langsamer. Gerade läuft es mit ' + Math.round((S.speed || 1) * 100) + ' %. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
+    /* 26.12. (Fund F14): in der Ansicht mit voller Leiste ist #spdc2 unsichtbar, der Tipp „2 von 3“ fiel dann stillschweigend aus. Jetzt zeigt er auf die Tempo-Zeile, die gerade zu sehen ist */
+    var z2 = ['#spdc2', '#speeds', '#spdc'].filter(function (q) { var e = document.querySelector(q); return e && e.offsetParent; })[0] || '#spdc2';
+    bspTip(2, z2, true, 'Zu schnell?', z2 === '#speeds' ? 'Tippe hier auf eine kleinere Zahl, dann wird es langsamer. Gerade läuft es mit ' + Math.round((S.speed || 1) * 100) + ' %. Die Noten bleiben genau auf ihren Tasten.' : 'Tippe hier, dann wird es langsamer. Gerade läuft es mit ' + Math.round((S.speed || 1) * 100) + ' %. Die Noten bleiben genau auf ihren Tasten.', 'Weiter', function () {
       bspTip(3, '#focus button[data-f="B"]', false, 'Eine Hand nach der anderen.', 'Übe erst Rechts, dann Links. Wenn beide sitzen, nimm Beide.', 'Verstanden', function () { bspMark('tipps'); BSP.step = 9; if (bspOn()) play(); });
     });
   }, 250);
@@ -5538,7 +5600,7 @@ if (window.KTSammlung) KTSammlung.start({
 function neuling() { var l = null; try { l = localStorage.getItem('kt:level'); } catch (e) {} return (!l || l === '1') && libList().reduce(function (a, x) { return a + (+x.got || 0); }, 0) <= 10; }
 if (window.KTLektion) KTLektion.start({
   an: function () { return S.set.lekt !== false; }, daheim: function () { return document.body.classList.contains('home-on'); }, ohr: function () { return !(midiAn() || MICP.st === 'granted'); }, leer: function () { return !libList().length; }, sammlung: smOn, ico: ICO, neuling: neuling, song: function () { return S.demo ? '' : S.songId; }, oeffnen: function (id) { KTSammlung.oeffnen(id); }, heim: function () { heimSanft(); },
-  vorbereiten: function (h) { S.speed = 1; v.playbackRate = 1; syncSpeedUI(); SEC = []; buildSections(); if (S.focus !== h) setFocus(h); updateUI(); },
+  vorbereiten: function (h) { if (P.active) pracStop(); S.speed = 1; v.playbackRate = 1; syncSpeedUI(); SEC = []; buildSections(); if (S.focus !== h) setFocus(h); updateUI(); },
   leuchten: function (ps) { ZIEL = ps; dirty(); }, anfang: function () { seekDisp(0); updateUI(); }, hoeren: function () { seekDisp(0); play(); },
   ueben: function (h) { pracStart(-1, h, 'wait'); }, stueck: function (id, st) { KTSammlung.oeffnen(id, st); }
 });
@@ -5696,6 +5758,7 @@ function closeSongLayers() {
 }
 function showHome() {
   closeSongLayers();
+  if (P.active) pracStop();   /* 26.12. (Fund F22): „Beenden“ ließ die Übung im Hintergrund aktiv */
   if (M.on) micStop(); if (!v.paused) v.pause();
   try { if (!S.demo && S.songId && S.notes && S.notes.length) { if (!SEC.length) buildSections(); libTouch(); } } catch (e) {}
   $('empty').style.display = 'block'; homeOn(true); $('empty').scrollTop = 0; $('empty').scrollLeft = 0; renderLib(); if (HV !== 'home') homeView(HV); awakeSet(false); if (window.KTSammlung) KTSammlung.pruefen();
@@ -5782,19 +5845,34 @@ $('fsbtn').onclick = function () {
   setTimeout(function () { renderTimelineLayer(); dirty(); }, 120);
 };
 /* 20.12. VP20 Stufe 2: wie im Video füllt die Bühne beim Spielen den Bildschirm. 1,5 s nach dem Start verschwinden Kopf, Leisten und Knöpfe,
-   ein Tipp auf die Bühne holt sie zurück, Pause zeigt sie sofort. Nur mit S.set.vp20 >= 2 */
+   ein Tipp auf die Bühne holt sie zurück, Pause zeigt sie sofort. Nur mit S.set.vp20 >= 2
+   26.12. (Funde F2, N3): Der Tipp zählte nur auf der unteren Bildhälfte (#stage), über den fallenden Noten liegt #stage3d. Jetzt zählt jeder Tipp auf
+   die Seite, die Bedienung bleibt danach 4 Sekunden und so lange, wie man sie benutzt. Tippen hält nicht an (in den Übungen wäre das falsch),
+   dafür bleibt oben rechts ein kleiner Knopf zum Anhalten stehen: vorher lief „Ansehen“ ohne sichtbaren Stopp in Schleife. */
 (function () {
   var tm = null;
   function re() { setTimeout(function () { renderTimelineLayer(); dirty(); }, 60); }
-  function css() { if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss'; el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}html.kt-klar23 body.vpclean{background:rgb(var(--swT,9,6,20))!important}'; document.head.appendChild(el); }   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
-  function upd() {
+  function css() {
+    if (document.getElementById('vpcss')) return; var el = document.createElement('style'); el.id = 'vpcss';
+    el.textContent = 'body.vpclean .top,body.vpclean #secbar,body.vpclean #focus,body.vpclean #controls{display:none!important}html.kt-klar23 body.vpclean{background:rgb(var(--swT,9,6,20))!important}' +
+      '#vppause{display:none;position:absolute;z-index:6;right:10px;top:calc(10px + env(safe-area-inset-top,0px));width:48px;height:48px;padding:0;margin:0;border-radius:50%;place-items:center;color:#fff;background:rgba(14,9,32,.5);border:1px solid rgba(255,255,255,.26);box-shadow:0 2px 10px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}#vppause svg{width:20px;height:20px;opacity:.92}body.vpclean #vppause{display:grid}';
+    document.head.appendChild(el);   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
+    var b = document.createElement('button'); b.id = 'vppause'; b.type = 'button'; b.title = 'Pause'; b.setAttribute('aria-label', 'Pause'); b.innerHTML = ICO.pause;
+    b.onclick = function () { if (!v.paused) v.pause(); }; $('stagewrap').appendChild(b);
+  }
+  function upd(ms) {
     clearTimeout(tm);
     if (vpLv() >= 2) css();
     if (!(vpLv() >= 2 && !v.paused && innerHeight > innerWidth)) {   /* Querformat: die Bühne wächst dort nicht mit, also Leisten behalten */ if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); } return; }
-    tm = setTimeout(function () { document.body.classList.add('vpclean'); re(); }, 1500);
+    tm = setTimeout(function () { document.body.classList.add('vpclean'); re(); }, ms > 0 ? ms : 1500);
   }
-  v.addEventListener('play', upd); v.addEventListener('pause', upd);
-  var st = $('stage'); if (st) st.addEventListener('pointerdown', function () { if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); upd(); } });
+  v.addEventListener('play', function () { upd(); }); v.addEventListener('pause', function () { upd(); });
+  /* in der Einfangphase am Dokument: so zählt der Tipp, egal welche Ebene der Bühne ihn bekommt */
+  document.addEventListener('pointerdown', function (e) {
+    if (v.paused || !(vpLv() >= 2)) return;
+    if (document.body.classList.contains('vpclean')) { if (e.target && e.target.closest && e.target.closest('#vppause')) return; document.body.classList.remove('vpclean'); re(); upd(4000); }
+    else upd(4000);   /* wer gerade Tempo, Hand oder Schleife bedient, dem verschwindet die Leiste nicht unter dem Finger */
+  }, true);
   window.__vpupd = upd; window.__vpcss = css;
 })();
 document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && document.body.classList.contains('fsmode')) { document.body.classList.remove('fsmode'); setTimeout(function () { renderTimelineLayer(); dirty(); }, 120); } });

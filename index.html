@@ -2505,6 +2505,15 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </header>
   <div id="secbar" aria-label="Teile des Stücks"></div>
 
+  <style id="b1spiel">
+  /* 26.12. Paket Spielansicht und Üben. Hand, A, B und Schleife stehen während einer Übung fest und sind dann sichtbar blasser (Funde F1, F43) */
+  #focus.zu button:not(.on){opacity:.38!important}
+  body.ueb-fest #setA,body.ueb-fest #setB,body.ueb-fest #loopT,body.ueb-fest #clrAB,body.ueb-fest #abc,body.ueb-fest #abc2{opacity:.38!important}
+  /* Ergebnis: lange Knopftexte untereinander, Hauptknopf oben (Funde F17, N19). Satz zum Weiterlaufen (Funde F9, N18) */
+  #resc .rbtns.lang{flex-direction:column-reverse!important}
+  #resc .rbtns.lang button{flex:none!important;width:100%;min-height:50px}
+  #rauto{margin-top:10px;font:400 13.5px/1.4 var(--ui);color:#CFC5E6;text-align:center}#rauto:empty{display:none}
+  </style>
   <nav class="seg" id="focus" aria-label="Welche Hand">
     <button data-f="L"><span data-i="handL"></span>Links</button>
     <button data-f="B" class="on"><span data-i="hands"></span>Beide</button>
@@ -2533,7 +2542,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
       <button class="rb" id="next" title="Nächster Ton" aria-label="Nächster Ton" data-cap="Weiter" data-i="next"></button>
       <button class="rb sm" id="micbtn" title="Mithören" aria-label="Mithören" data-cap="Mithören" data-i="listen"></button>
       <button class="rb sm" id="fsbtn" title="Vollbild" aria-label="Vollbild" data-cap="Vollbild" data-i="expand"></button>
-      <button class="rb sm" id="spdc" title="Tempo">1x</button>
+      <button class="rb sm" id="spdc" title="Tempo" aria-label="Tempo wechseln">100&#8239;%</button>
       <button class="rb sm" id="abc" title="Abschnitt wiederholen">A·B</button>
     </div>
     <div class="row2">
@@ -3002,6 +3011,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div id="rhands"></div>
   <div id="rtricky"></div>
   <div class="rbtns"><button id="ragain" class="ghost">Nochmal</button><button id="rnext" class="key">Weiter</button></div>
+  <div id="rauto" aria-live="polite"></div>
   <button id="rdone" class="link">Zum Lernweg</button>
 </div></div>
 <div id="toast"></div>
