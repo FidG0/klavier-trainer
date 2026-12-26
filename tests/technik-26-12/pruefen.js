@@ -1,0 +1,175 @@
+// Robustheit, Paket Technik vom 26.12.2026: Fehlerbericht, drei Fehler in Folge in der Bildschleife, „Ohne Lieder starten“.
+// Aufruf: node tests/technik-26-12/pruefen.js [fall ...] [--ordner <App-Ordner>] [--bilder <Ausgabeordner>]     ohne Angabe alle Fälle, Rückgabe 1 bei Rot
+//   fehlerbericht  Fehler nach dem Start landen im Gerät (höchstens 20, mit Zeit, Fassung, Ansicht), „Kopieren“ unter Hilfe und Diagnose legt sie in die Zwischenablage
+//   dreier         drei Fehler in Folge in der Bildschleife: die einfache Ansicht übernimmt und sagt es, das Stück läuft weiter. Noch einmal drei: Bitte um Neuladen
+//   ohnelieder     ein Eintrag der Liederliste verhindert den Start: „Ohne Lieder starten“ lässt nur ihn weg, der Rest bleibt, nichts wird überschrieben. Zweite Stufe: ganz ohne Lieder
+// T26_PORT stellt den Port um (Standard 8844). Eigener kleiner Server, kein Service Worker.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const arg = process.argv.slice(2), nach = (k) => { const i = arg.indexOf(k); return i >= 0 ? arg.splice(i, 2)[1] : null; };
+const W = path.resolve(nach('--ordner') || path.resolve(__dirname, '../..')), BILDER = nach('--bilder');
+const PORT = +(process.env.T26_PORT || 8844), BASIS = 'http://127.0.0.1:' + PORT + '/';
+const MIME = { html: 'text/html; charset=utf-8', js: 'application/javascript; charset=utf-8', json: 'application/json; charset=utf-8', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', wasm: 'application/wasm', glb: 'model/gltf-binary', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, BASIS).pathname).slice(1); if (p === '' || p.endsWith('/')) p += 'index.html';
+  let b = null; try { const f = path.join(W, p); if (f.startsWith(W) && fs.statSync(f).isFile()) b = fs.readFileSync(f); } catch (e) {}
+  if (!b) { res.statusCode = 404; return res.end('404'); }
+  const typ = MIME[path.extname(p).slice(1).toLowerCase()] || 'application/octet-stream', r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  res.setHeader('content-type', typ); res.setHeader('cache-control', 'no-store'); res.setHeader('accept-ranges', 'bytes');
+  if (r) { const a = +r[1], e = r[2] ? Math.min(+r[2], b.length - 1) : b.length - 1; res.statusCode = 206; res.setHeader('content-range', 'bytes ' + a + '-' + e + '/' + b.length); b = b.subarray(a, e + 1); }
+  res.setHeader('content-length', b.length); res.end(req.method === 'HEAD' ? undefined : b);
+});
+let rot = 0;
+function soll(was, ok, zeig) { if (!ok) rot++; console.log((ok ? '  ok   ' : '  ROT  ') + was + (zeig === undefined || (ok && zeig === '') ? '' : '   ' + (typeof zeig === 'string' ? zeig : JSON.stringify(zeig)))); }
+const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
+let browser;
+async function neu(init, opt) {
+  const c = await browser.newContext(Object.assign({ viewport: { width: 384, height: 782 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'de-DE' }, opt || {}));
+  await c.addInitScript(() => { try { if (!localStorage.getItem('kt:onb')) localStorage.setItem('kt:onb', '1'); } catch (e) {} });
+  if (init) await c.addInitScript(init);
+  const pg = await c.newPage(); pg.__err = []; pg.on('pageerror', e => pg.__err.push(String(e).slice(0, 200)));
+  return { c, pg };
+}
+/* wartet, bis die Seite steht: 'bereit' (Ladebild weg) oder 'fehler' (Startfehler-Bild) */
+async function steht(pg, frist) {
+  const bis = Date.now() + (frist || 45000);
+  while (Date.now() < bis) {
+    const z = await pg.evaluate(() => { const e = document.getElementById('sperr'); return e && !e.hidden ? 'fehler' : !document.getElementById('splash') && document.readyState === 'complete' ? 'bereit' : ''; }).catch(() => '');
+    if (z) return z; await pg.waitForTimeout(200);
+  }
+  return 'haengt';
+}
+const toasts = (pg) => pg.evaluate(() => { const t = document.getElementById('toast'); return t && t.style.display === 'block' ? t.textContent : ''; });
+const bild = async (pg, name) => { if (BILDER) { fs.mkdirSync(BILDER, { recursive: true }); await pg.screenshot({ path: path.join(BILDER, name) }); console.log('         Bild ' + path.join(BILDER, name)); } };
+
+const FAELLE = {
+  async fehlerbericht() {
+    const { c, pg } = await neu(null, { permissions: ['clipboard-read', 'clipboard-write'] });
+    await pg.goto(BASIS + 'index.html'); soll('App startet', await steht(pg) === 'bereit'); await pg.waitForTimeout(600);
+    soll('am Anfang sind keine Fehler gespeichert', await pg.evaluate(() => !!window.KTFehler && KTFehler.liste().length === 0));
+    /* ohne Fehler: Kopieren sagt das ehrlich */
+    const zuDiag = async () => { await pg.evaluate(() => document.getElementById('hset').click()); await pg.waitForTimeout(500); await pg.evaluate(() => document.querySelector('#sheet .snav[data-go="diag"]').click()); await pg.waitForTimeout(400); await pg.evaluate(() => document.getElementById('fbcopy').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(200); };
+    await zuDiag();
+    const sicht = await pg.evaluate(() => { const r = document.getElementById('fbcopy').getBoundingClientRect(); return { b: Math.round(r.width), h: Math.round(r.height), drin: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, zeile: document.getElementById('fbcopy').closest('.set').innerText.replace(/\s+/g, ' ') }; });
+    soll('Zeile „Fehlerbericht“ steht unter Hilfe und Diagnose, Knopf sichtbar', sicht.drin && sicht.h >= 28 && /Fehlerbericht/.test(sicht.zeile), sicht);
+    await bild(pg, 'fehlerbericht-384.png');
+    await pg.click('#fbcopy'); await pg.waitForTimeout(500);
+    soll('ohne Fehler: „Kopiert. Es sind keine Fehler gespeichert.“', /keine Fehler gespeichert/.test(await toasts(pg)), await toasts(pg));
+    await pg.evaluate(() => { for (let i = 0; i < 4 && getComputedStyle(document.getElementById('sheet')).display !== 'none'; i++) ktBack(); }); await pg.waitForTimeout(400);
+    /* zwei verschiedene Fehler nach dem Start, einer davon dreimal */
+    await pg.evaluate(() => { setTimeout(() => { throw new Error('Probe eins'); }, 0); setTimeout(() => { Promise.reject(new Error('Probe zwei')); }, 30); for (let i = 0; i < 2; i++) setTimeout(() => { Promise.reject(new Error('Probe zwei')); }, 60 + i * 30); });
+    await pg.waitForTimeout(600);
+    let L = await pg.evaluate(() => KTFehler.liste());
+    soll('zwei Einträge, der wiederholte Fehler zählt mit (3 mal)', L.length === 2 && /Probe eins/.test(L[0].m) && /Probe zwei/.test(L[1].m) && L[1].n === 3, L.map(f => f.art + ': ' + f.m + ' x' + (f.n || 1)));
+    const ver = await pg.evaluate(() => localStorage.getItem('kt:ver'));
+    soll('je Eintrag Zeit, Fassung, Ansicht und Art', L.every(f => /^\d{4}-\d\d-\d\dT/.test(f.t) && f.v === ver && /^Start/.test(f.a)) && L[0].art === 'Skript' && L[1].art === 'Ablauf', L.map(f => [f.t, f.v, f.a, f.art]));
+    /* im Spiel: Ansicht steht dabei */
+    await pg.evaluate(() => document.querySelector('.bsp,.hero').click()); await pg.waitForFunction(() => window.__kt && !__kt.S.demo && __kt.S.vevents.length > 5, null, { timeout: 30000 }).catch(() => {}); await pg.waitForTimeout(1200);
+    await pg.evaluate(() => { setTimeout(() => { throw new Error('Probe im Spiel'); }, 0); }); await pg.waitForTimeout(400);
+    L = await pg.evaluate(() => KTFehler.liste());
+    soll('Fehler im Spiel nennt die Ansicht', L.length === 3 && /Probe im Spiel/.test(L[2].m) && /Spiel|Üben|Demo/.test(L[2].a), L[2] && [L[2].a, L[2].m]);
+    /* höchstens 20 */
+    await pg.evaluate(() => { for (let i = 0; i < 30; i++) KTFehler.merke(new Error('Reihe ' + i), 'Skript'); });
+    L = await pg.evaluate(() => KTFehler.liste());
+    soll('höchstens 20 Einträge, die neuesten bleiben', L.length === 20 && /Reihe 29/.test(L[19].m) && /Reihe 10/.test(L[0].m), { n: L.length, erster: L[0].m, letzter: L[19].m, zeichen: JSON.stringify(L).length });
+    /* kopieren */
+    await pg.evaluate(() => document.getElementById('setbtn').click()); await pg.waitForTimeout(500); await pg.evaluate(() => document.querySelector('#sheet .snav[data-go="diag"]').click()); await pg.waitForTimeout(400);
+    await pg.evaluate(() => document.getElementById('fbcopy').scrollIntoView({ block: 'center' })); await pg.click('#fbcopy'); await pg.waitForTimeout(500);
+    const kopie = await pg.evaluate(() => navigator.clipboard.readText()).catch(e => 'LESEN GEHT NICHT ' + e), t2 = await toasts(pg);
+    soll('„Kopieren“: Bericht liegt in der Zwischenablage, Meldung „Fehlerbericht kopiert“', /^Klavier Trainer Fehlerbericht/.test(kopie) && /Reihe 29/.test(kopie) && /Fehlerbericht kopiert/.test(t2), { toast: t2, anfang: kopie.slice(0, 90), zeilen: kopie.split('\n').length });
+    soll('im Bericht steht keine Adresse der Seite und nichts aus den Liedern', !/127\.0\.0\.1|https?:\/\//.test(kopie.split('\n').slice(2).join('\n')), kopie.split('\n').slice(2, 5));
+    /* bleibt über einen Neustart */
+    await pg.reload(); await steht(pg);
+    soll('nach dem Neustart sind die Einträge noch da', await pg.evaluate(() => KTFehler.liste().length === 20));
+    await c.close();
+  },
+  async dreier() {
+    const { c, pg } = await neu(() => {
+      /* Probe: wirft in der Bildschleife (tickBild) beim ersten Zeichnen je Bild, solange __wirf > 0 */
+      window.__wirf = 0; window.__bildNr = 0; window.__geworfen = 0;
+      const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((ts) => { window.__bildNr++; cb(ts); });
+      const P = CanvasRenderingContext2D.prototype; let letzter = -1;
+      ['clearRect', 'fillRect', 'drawImage', 'beginPath', 'save', 'setTransform'].forEach((n) => { const o = P[n]; P[n] = function () { if (window.__wirf > 0 && letzter !== window.__bildNr && /tickBild/.test(new Error().stack || '')) { letzter = window.__bildNr; window.__wirf--; window.__geworfen++; throw new Error('Probe: Fehler in einem Bild'); } return o.apply(this, arguments); }; });
+    });
+    await pg.goto(BASIS + 'index.html'); soll('App startet', await steht(pg) === 'bereit'); await pg.waitForTimeout(600);
+    await pg.evaluate(() => document.querySelector('.bsp,.hero').click()); await pg.waitForFunction(() => window.__kt && !__kt.S.demo && __kt.S.vevents.length > 5, null, { timeout: 30000 }).catch(() => {}); await pg.waitForTimeout(2500);
+    await pg.evaluate(() => { const t = document.getElementById('bsptip'); if (t && window.ktBack) ktBack(); }); await pg.waitForTimeout(300);
+    await pg.evaluate(() => { const v = document.querySelector('video,audio'); if (v && v.paused) document.getElementById('play').click(); }); await pg.waitForTimeout(2500);
+    const mess = () => pg.evaluate(async () => { const n0 = window.__bildNr, v = document.querySelector('video,audio'), t0 = v ? v.currentTime : -1; await new Promise(r => setTimeout(r, 2000)); return { bilder: window.__bildNr - n0, zeit: v ? +(v.currentTime - t0).toFixed(2) : -1, einfach: !!__kt.st3.fail, buehneWeg: !__kt.st3.cv || __kt.st3.cv.style.display === 'none' }; });
+    const vor = await mess();
+    soll('vorher: Bilder laufen, Bühne an', vor.bilder > 3 && !vor.einfach, vor);
+    /* ein einzelner Fehler: nichts passiert, es läuft weiter */
+    await pg.evaluate(() => { window.__wirf = 1; }); await pg.waitForTimeout(600); const eins = await mess();
+    soll('ein Fehler: Bildschleife läuft weiter, Bühne bleibt, keine Meldung', eins.bilder > 3 && !eins.einfach && !/Fehler/.test(await toasts(pg)) && await pg.evaluate(() => window.__geworfen === 1), eins);
+    /* drei in Folge */
+    await pg.evaluate(() => { window.__wirf = 3; }); await pg.waitForFunction(() => window.__wirf === 0, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(400);
+    const t1 = await toasts(pg); await bild(pg, 'dreier-einfache-ansicht.png'); const drei = await mess();
+    soll('drei Fehler in Folge: Meldung, die einfache Ansicht übernimmt', /einfache Ansicht übernimmt/.test(t1) && drei.einfach && drei.buehneWeg, { toast: t1, stand: drei });
+    soll('danach läuft das Stück weiter (Bilder und Zeit)', drei.bilder > 3 && drei.zeit > 0.5, drei);
+    const L = await pg.evaluate(() => KTFehler.liste());
+    soll('die Fehler stehen im Fehlerbericht (Art Bild)', L.some(f => f.art === 'Bild' && /Probe/.test(f.m)), L.map(f => f.art + ': ' + f.m + ' x' + (f.n || 1)));
+    /* noch einmal drei, jetzt in der einfachen Ansicht */
+    await pg.evaluate(() => { window.__wirf = 3; }); await pg.waitForFunction(() => window.__wirf === 0, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(400);
+    const t2 = await toasts(pg), nochmal = await mess();
+    soll('wieder drei in Folge: Bitte um Neuladen mit Knopf', /Lade die App bitte neu/.test(t2) && /Neu laden/.test(t2), t2);
+    soll('auch dann bleibt die Bildschleife am Leben', nochmal.bilder > 3, nochmal);
+    soll('keine Fehler außerhalb der Bildschleife', pg.__err.length === 0, pg.__err);
+    await c.close();
+  },
+  async ohnelieder() {
+    const lied = (id, name, mehr) => Object.assign({ id, name, file: id.split(':')[0], size: 1000, type: 'video/mp4', t: Date.now() - 5000, added: Date.now() - 9000, got: 3, tot: 9, saved: false, secs: [1, 0], secT: [0, 9] }, mehr || {});
+    const liste = [lied('Gut eins.mp4:1000', 'Gut eins'), lied('Gift.mp4:1001', 'Gift', { gift: { a: 1 } }), lied('Gut zwei.mp4:1002', 'Gut zwei')];
+    liste.forEach(x => { if (x.gift) delete x.got; });
+    const init = (liste) => {
+      try { if (!localStorage.getItem('kt:test:voll')) { localStorage.setItem('kt:test:voll', '1'); localStorage.setItem('kt:lib', JSON.stringify(liste)); liste.forEach(x => localStorage.setItem('kt:song:v7:' + x.id, JSON.stringify({ v: 2, n: [[0, 0.5, 60, 0.7, 'R', 1, 0], [1, 1.5, 62, 0.7, 'R', 2, 0]] }))); } } catch (e) {}
+      /* Probe: ein Eintrag, an dem die App beim Lesen scheitert (Feld „got“ wirft, wenn der Eintrag das Zeichen „gift“ trägt) */
+      Object.defineProperty(Object.prototype, 'got', { configurable: true, get() { if (this && this.gift) throw new Error('Probe: kaputter Eintrag in der Liederliste'); return undefined; }, set(w) { Object.defineProperty(this, 'got', { value: w, writable: true, enumerable: true, configurable: true }); } });
+      /* Probe für die zweite Stufe: mit kt:test:stufe1 scheitert auch der Start in Stufe 1 */
+      if (/[?&]ohnebib=1\b/.test(location.search) && localStorage.getItem('kt:test:stufe1')) window.addEventListener('DOMContentLoaded', () => { throw new Error('Probe: Start scheitert auch in Stufe 1'); });
+    };
+    const zeilen = async (pg) => { await pg.evaluate(() => document.querySelector('#bnav [data-v=lib]').click()); await pg.waitForTimeout(500); return pg.evaluate(() => Array.prototype.map.call(document.querySelectorAll('.srow'), e => e.innerText.split('\n')[0]).filter(t => /Gut|Gift|Neu/.test(t))); };
+    const lager = (pg) => pg.evaluate(() => { const l = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]').map(x => x.name); } catch (e) { return 'kaputt'; } }; return { lib: l('kt:lib'), vorher: l('kt:lib:vorher'), kaputt: l('kt:lib:kaputt'), noten: Object.keys(localStorage).filter(k => /^kt:song:v7:/.test(k)).length, adresse: location.search }; });
+    /* Stufe 1 */
+    let { c, pg } = await neu(); await c.addInitScript(init, liste); await pg.goto(BASIS + 'index.html');
+    let z = await steht(pg, 30000);
+    soll('kaputter Eintrag: Startfehler-Bild mit „Ohne Lieder starten“', z === 'fehler' && await pg.evaluate(() => { const b = document.getElementById('spohne'); return !!b && b.offsetHeight > 30; }), await pg.evaluate(() => (document.getElementById('sperrmsg') || {}).textContent).catch(() => z));
+    await bild(pg, 'ohnelieder-fehlerbild.png');
+    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000); await pg.waitForTimeout(1600);
+    const t1 = await toasts(pg); let s = await lager(pg), sicht = await zeilen(pg);
+    soll('erster Tipp: App startet, nur der kaputte Eintrag fehlt, die anderen sind da', z === 'bereit' && sicht.length === 2 && sicht.every(t => /Gut/.test(t)), { stand: z, sichtbar: sicht });
+    soll('Meldung sagt es', /ohne ein Lied, bei dem etwas nicht stimmt/.test(t1), t1);
+    soll('gespeichert: Liste ohne den Eintrag, Rohfassung der alten Liste, der Eintrag selbst, alle Noten', s.lib.join() === 'Gut eins,Gut zwei' && s.vorher.length === 3 && s.kaputt.join() === 'Gift' && s.noten === 3 && s.adresse === '', s);
+    await pg.goto(BASIS + 'index.html'); z = await steht(pg, 30000); sicht = z === 'bereit' ? await zeilen(pg) : [];
+    soll('gewohnter Start danach läuft wieder, zwei Lieder', z === 'bereit' && sicht.length === 2 && pg.__err.length <= 1, { stand: z, sichtbar: sicht, err: pg.__err });
+    await c.close();
+    /* Stufe 2: der Start scheitert auch ohne den kaputten Eintrag */
+    ({ c, pg } = await neu((liste) => { try { localStorage.setItem('kt:test:stufe1', '1'); } catch (e) {} })); await c.addInitScript(init, liste); await pg.goto(BASIS + 'index.html');
+    z = await steht(pg, 30000); await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000);
+    soll('Start scheitert auch nach dem ersten Tipp: wieder das Fehlerbild', z === 'fehler' && /ohnebib=1/.test(pg.url()), pg.url());
+    await pg.click('#spohne'); await pg.waitForTimeout(800); z = await steht(pg, 30000); await pg.waitForTimeout(1600);
+    const t2 = await toasts(pg); sicht = z === 'bereit' ? await zeilen(pg) : []; s = await lager(pg);
+    soll('zweiter Tipp: App startet ganz ohne Lieder und sagt es', z === 'bereit' && sicht.length === 0 && /ohne deine Lieder/.test(t2), { stand: z, sichtbar: sicht, toast: t2 });
+    soll('die gespeicherte Liste ist unberührt (3 Lieder), Rohfassung liegt daneben', s.lib.length === 3 && s.vorher.length === 3 && s.noten === 3, s);
+    /* neues Lied in dieser Sitzung (wie nach einem Import): es kommt dazu, die alte Liste bleibt */
+    await pg.evaluate((x) => { const L = __kt.libList(); L.unshift(x); __kt.libSave(L); }, lied('Neu.mp4:1003', 'Neu'));
+    s = await lager(pg); sicht = await pg.evaluate(() => __kt.libList().map(x => x.name));
+    soll('neues Lied in dieser Sitzung: sichtbar, und die alte Liste wird nicht überschrieben (4 Einträge)', sicht.join() === 'Neu' && s.lib.length === 4 && s.lib[0] === 'Neu' && s.lib.indexOf('Gift') > 0 && s.lib.indexOf('Gut zwei') > 0, { sichtbar: sicht, gespeichert: s.lib });
+    await pg.evaluate(() => { __kt.libSave(__kt.libList().filter(x => x.name !== 'Neu')); }); s = await lager(pg);
+    soll('das neue Lied wieder gelöscht: die drei alten bleiben', s.lib.length === 3 && s.lib.indexOf('Neu') < 0, s.lib);
+    await c.close();
+  }
+};
+
+(async () => {
+  await new Promise((ok, no) => server.on('error', no).listen(PORT, '127.0.0.1', ok));
+  browser = await chromium.launch({ args: ARGS });
+  const wahl = arg.filter(x => FAELLE[x]), liste = wahl.length ? wahl : Object.keys(FAELLE);
+  for (const f of liste) {
+    console.log('\n' + f); const vor = rot;
+    try { await FAELLE[f](); } catch (e) { rot++; console.log('  ROT  Abbruch im Fall ' + f + ': ' + String(e && e.stack || e).slice(0, 500)); }
+    if (rot === vor) console.log('  ' + f + ': grün');
+  }
+  await browser.close(); server.close(); if (server.closeAllConnections) server.closeAllConnections();
+  console.log('\n' + (rot ? 'ROT: ' + rot + ' Prüfzeilen' : 'Technik 26.12.: alles grün (' + liste.length + ' Fälle)'));
+  process.exit(rot ? 1 : 0);
+})().catch(e => { console.error('FEHLER', e); process.exit(1); });

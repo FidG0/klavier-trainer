@@ -3,6 +3,7 @@
 //   erst      Erstinstallation: alles geprüft im Speicher, nichts doppelt geladen, zweiter Start ohne eine Anfrage an die App-Dateien, ohne Netz
 //   live      Update von der sw.js, die am 26.12.2026 live lief (Stand 3f5bd2f), auf die neue: über „Neu laden“ und über den nächsten Start
 //   offen     Update von der neuen auf eine noch neuere bei offener App: nichts gemischt, „Neu laden“ übernimmt, danach ohne Netz
+//   zurueck   Zurück aus dem Hintergrund: wartet eine neue Fassung, lädt die Startseite von selbst neu. Im Spiel und mit offenem Blatt nicht
 //   start     Update bei offener App, Browser beendet: der nächste Start läuft mit der neuen Fassung, auch ohne Netz
 //   haengt    Server hängt bei einer Datei: Start kommt trotzdem sofort. Hängt er beim Update, bleibt die alte Fassung, später klappt es
 //   fehler    Server liefert 503: Start heil. Beim Update: nichts Halbes bleibt liegen, alte Fassung heil, später klappt es
@@ -156,9 +157,13 @@ const FAELLE = {
     await c.close();
     /* Weg 2: alte Fassung, App geschlossen, neue Fassung erscheint, zwei Starts später */
     jetzt = stufe('live'); c = await browser(); pg = await seite(c); await eingerichtet(pg, 'kt-v245'); await ruhe(pg, 1500); await c.close();
-    jetzt = stufe('A'); c = await browser(c.__dir); logNeu(); const t2 = Date.now(); pg = await seite(c); const w2 = await wartet(pg); await fertig(pg); s = await stand(pg);
+    jetzt = stufe('A'); c = await browser(c.__dir); logNeu(); const t2 = Date.now(); pg = await seite(c); await ruhe(pg, 1200); await fertig(pg); await pg.evaluate(() => { window.__bleibt = 1; });
+    const w2 = await bis(pg, async (v) => { const r = await navigator.serviceWorker.getRegistration(); if (r && r.waiting) return 'wartet'; const ks = (await caches.keys()).filter(k => /^kt-v/.test(k)); return ks.length === 1 && ks[0] === v && !!navigator.serviceWorker.controller ? 'da' : false; }, jetzt.v, 90000); s = await stand(pg);
     if (process.env.UPD_PROTOKOLL) { console.log('  Protokoll Weg 2 (ms seit Start, Datei, Antwort, Art, Fassung des Servers):'); log.filter(x => /^(index\.html|app\.js|sw\.js|ktthemes\.js)$/.test(x.p)).forEach(x => console.log('    ' + (x.t - t2) + ' ' + x.p + x.q + ' ' + x.status + ' ' + x.art + ' ' + (x.cc || '-') + (x.bedingt ? ' bedingt' : '') + (x.sw ? ' sw' : '') + ' ' + x.stufe)); console.log('    Seite: ' + JSON.stringify(await pg.evaluate(() => { const n = performance.getEntriesByType('navigation')[0] || {}, a = performance.getEntriesByName(new URL('app.js', location.href).href)[0] || {}; return { neueSeite: !!document.getElementById('spneu'), navArt: n.type, navUebertragen: n.transferSize, navWorker: Math.round(n.workerStart || 0), navAntwort: Math.round(n.responseStart || 0), appUebertragen: a.transferSize, appStart: Math.round(a.startTime || 0), appAntwort: Math.round(a.responseStart || 0) }; }).catch(e => String(e)))); }
     soll('Start nach der Freigabe: läuft, neue Fassung wartet oder ist schon da', s.bereit && !s.startfehler && (w2 || nurGanz(s, jetzt.v)), { v: s.version, caches: s.caches, wartet: w2, bereit: s.bereit, fehlertext: s.fehlertext, err: pg.__err, fehler: s.fehler });
+    /* Die Seite läuft schon mit der neuen Fassung (aus dem Netz). Die wartende Fassung ist dieselbe: kein Hinweis, sie übernimmt still, die Seite lädt nicht neu. */
+    const still = await bis(pg, async (v) => { const r = await navigator.serviceWorker.getRegistration(); const ks = (await caches.keys()).filter(k => /^kt-v/.test(k)); return !!r && !r.waiting && !r.installing && ks.length === 1 && ks[0] === v; }, jetzt.v, 30000); await ruhe(pg, 1500); s = await stand(pg);
+    soll('Umstieg: kein Hinweis „Neue Version“, dieselbe Fassung übernimmt still, die Seite lädt nicht neu', still && s.version === jetzt.version && nurGanz(s, jetzt.v) && !s.toast.some(t => /Neue Version/.test(t)) && await pg.evaluate(() => window.__bleibt === 1), { still, v: s.version, caches: s.caches, toast: s.toast });
     await c.close(); c = await browser(c.__dir); logNeu(); pg = await seite(c); await ruhe(pg, 3000); s = await stand(pg); l = logNeu();
     soll('Start danach: neue Fassung aus dem Speicher, alter Speicher weg, Daten da', s.version === jetzt.version && nurGanz(s, jetzt.v) && kernAnfragen(l).length === 0 && s.daten === 'meine Daten', { v: s.version, caches: s.caches, anfragen: kernAnfragen(l) });
     await c.setOffline(true); await pg.close(); pg = await seite(c); s = await stand(pg);
@@ -180,6 +185,32 @@ const FAELLE = {
     await pg.close(); await c.setOffline(true); pg = await seite(c); s = await stand(pg);
     soll('zurück ohne Netz nach dem Update', s.bereit && s.version === '9.9.947' && !s.startfehler && !pg.__err.length, { v: s.version, err: pg.__err });
     await c.setOffline(false); await c.close();
+  },
+  async zurueck() {
+    const sicht = (pg, weg) => pg.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, weg);
+    const hinUndHer = async (pg) => { await sicht(pg, true); await ruhe(pg, 700); await sicht(pg, false); await ruhe(pg, 3500); };
+    jetzt = stufe('A'); const c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);
+    /* ohne wartende Fassung: Zurückkehren lädt nichts neu */
+    await pg.evaluate(() => { window.__bleibt = 1; }); await hinUndHer(pg);
+    soll('keine neue Fassung: Zurückkehren lädt nicht neu', await pg.evaluate(() => window.__bleibt === 1));
+    jetzt = stufe('B'); await update(pg); const w = await wartet(pg); await ruhe(pg, 1200);
+    /* im Spiel */
+    await pg.evaluate(() => document.querySelector('.bsp,.hero').click()); await pg.waitForFunction(() => window.__kt && !__kt.S.demo && __kt.S.vevents.length > 5, null, { timeout: 30000 }).catch(() => {}); await ruhe(pg, 1200);
+    await hinUndHer(pg); let s = await stand(pg);
+    soll('neue Fassung wartet, Stück offen: Zurückkehren lädt nicht neu', w && s.wartet && s.version === '9.9.946' && await pg.evaluate(() => window.__bleibt === 1 && !document.body.classList.contains('home-on')), { v: s.version, wartet: s.wartet });
+    /* Startseite, Einstellungen offen */
+    await pg.evaluate(() => { for (let i = 0; i < 5 && !document.body.classList.contains('home-on'); i++) ktBack(); }); await ruhe(pg, 900);
+    await pg.evaluate(() => document.getElementById('hset').click()); await ruhe(pg, 600);
+    const blatt = await pg.evaluate(() => getComputedStyle(document.getElementById('sheet')).display !== 'none');
+    await hinUndHer(pg); s = await stand(pg);
+    soll('Startseite mit offenen Einstellungen: Zurückkehren lädt nicht neu', blatt && s.wartet && s.version === '9.9.946' && await pg.evaluate(() => window.__bleibt === 1), { blatt, v: s.version, wartet: s.wartet });
+    /* Startseite, nichts offen */
+    await pg.evaluate(() => { for (let i = 0; i < 3 && getComputedStyle(document.getElementById('sheet')).display !== 'none'; i++) ktBack(); }); await ruhe(pg, 600);
+    await sicht(pg, true); await ruhe(pg, 700); await sicht(pg, false);
+    await ruhe(pg, 600); await bis(pg, () => !!window.__m && !!window.__m.marken.ladebildWeg && window.__m.version === '9.9.947', null, 30000); s = await stand(pg);
+    soll('Startseite, nichts offen: Zurückkehren lädt von selbst neu, neue Fassung, alter Speicher weg, Daten da', s.version === '9.9.947' && nurGanz(s, 'kt-v947') && s.marke['ktthemes.js'] === 'B' && s.daten === 'meine Daten' && s.bereit && !pg.__err.length, { v: s.version, caches: s.caches, marke: s.marke, err: pg.__err });
+    soll('danach steht die Startseite, kein Hinweis', await pg.evaluate(() => document.body.classList.contains('home-on')) && !s.toast.some(t => /Neue Version/.test(t)), s.toast);
+    await c.close();
   },
   async start() {
     jetzt = stufe('A'); let c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);

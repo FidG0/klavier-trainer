@@ -2348,7 +2348,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
       <button id="spohne">Ohne Lieder starten</button>
       <button id="spcopy">Fehlertext kopieren</button>
     </div>
-    <p class="sp-hilfe" id="spneumsg">„App neu holen“ lädt die App frisch aus dem Internet. „Ohne Lieder starten“ lässt deine Liste einmal weg. Deine Stücke, Sterne und Einstellungen bleiben in beiden Fällen gespeichert.</p>
+    <p class="sp-hilfe" id="spneumsg">„App neu holen“ lädt die App frisch aus dem Internet. „Ohne Lieder starten“ lässt einmal die Lieder weg, bei denen etwas nicht stimmt, beim zweiten Mal alle. Deine Stücke, Sterne und Einstellungen bleiben in beiden Fällen gespeichert.</p>
   </div>
 </div>
 <script src="ktfx.js"></script>
@@ -2478,8 +2478,9 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
       } catch (e) { hin.textContent = 'Die Sicherung hat nicht geklappt.'; }
     };
     d.getElementById('spohne').onclick = function () {
+      /* Erster Tipp: nur Einträge weglassen, an denen etwas nicht stimmt. Scheitert der Start auch so, lässt der zweite Tipp alle Lieder weg. Die Liste bleibt in beiden Fällen gespeichert, roh zusätzlich unter kt:lib:vorher. */
       try { var l = localStorage.getItem('kt:lib'); if (l != null) localStorage.setItem('kt:lib:vorher', l); } catch (e) {}
-      location.replace(location.pathname + '?ohnebib=1');
+      location.replace(location.pathname + '?ohnebib=' + (/[?&]ohnebib=1\b/.test(location.search) ? 2 : 1));
     };
     d.getElementById('spcopy').onclick = function () { try { navigator.clipboard.writeText('Klavier Trainer Startfehler: ' + text + '\n' + navigator.userAgent); this.textContent = 'Kopiert'; } catch (e) {} };
   }

@@ -72,13 +72,18 @@ async function update(b, art) {
   await new Promise((r) => s.listen(0, r)); const c = await b.newContext(), p = await c.newPage(); await p.goto(`http://localhost:${s.address().port}/leer.html`);
   await p.evaluate(async () => { await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); await navigator.serviceWorker.ready; });
   await warte(p, async () => !!navigator.serviceWorker.controller);
-  const erst = log.length, hole = async () => {
-    log = []; v++; await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
-    await p.waitForTimeout(300); await warte(p, `(async () => { const k = (await caches.keys()).filter((x) => /kt-v\\d/.test(x)); return k.length === 1 && k[0] === 'kt-v999${v}'; })()`);
+  /* 26.12. (Paket Technik): die neue sw.js übernimmt nicht mehr von selbst, sie wartet auf „kt-jetzt“ der Seite („Neu laden“ in der App) oder den nächsten Start.
+     Passt eine Datei nicht zu ihrem Fingerabdruck, wird die Fassung gar nicht erst eingerichtet (vorher: benutzt und beim nächsten Update nachgeholt). */
+  const erst = log.length, hole = async (scheitert) => {
+    log = []; v++; await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update().catch(() => {}); });
+    await p.waitForTimeout(300);
+    if (scheitert) { await p.waitForTimeout(3000); return p.evaluate(async (n) => { const r = await navigator.serviceWorker.getRegistration(), k = (await caches.keys()).filter((x) => /kt-v\d/.test(x)); return !r.waiting && !r.installing && k.length === 1 && k[0] !== n; }, 'kt-v999' + v); }
+    await warte(p, `(async () => { const r = await navigator.serviceWorker.getRegistration(); if (r && r.waiting) r.waiting.postMessage('kt-jetzt'); const k = (await caches.keys()).filter((x) => /kt-v\\d/.test(x)); return k.length === 1 && k[0] === 'kt-v999${v}'; })()`);
   };
-  await hole(); if (art === 'alt') await hole();
+  if (art === 'alt') melde(await hole(true), 'Veraltet gelieferte Datei: die neue Fassung wird nicht eingerichtet, die alte bleibt allein und ganz', log.filter((f) => f === 'app.js').length + ' Versuche für app.js');
+  await hole();
   const da = await p.evaluate(async (n) => { const c = await caches.open(n); return { n: (await c.keys()).length, app: (await (await c.match('app.js')).text()).slice(-9) }; }, 'kt-v999' + v);
-  const name = { liste: 'Update lädt nur die geänderte Datei', ohne: 'Update ohne neue Liste lädt vorsichtshalber alles', alt: 'Veraltet gelieferte Datei wird beim nächsten Update nachgeholt' }[art];
+  const name = { liste: 'Update lädt nur die geänderte Datei', ohne: 'Update ohne neue Liste lädt vorsichtshalber alles', alt: 'Veraltet gelieferte Datei: das nächste Update holt sie richtig' }[art];
   melde(art === 'ohne' ? log.length === erst : log.length === 1 && log[0] === 'app.js', name, `${log.length} statt ${erst}`);
   melde(da.n === erst + 1 && da.app === '/* neu */', 'Offline-Speicher danach vollständig und neu (' + art + ')', `${da.n} Einträge`); await c.close(); s.close();
 }
