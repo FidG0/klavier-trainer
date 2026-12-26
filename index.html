@@ -2512,6 +2512,13 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   /* Ergebnis: lange Knopftexte untereinander, Hauptknopf oben (Funde F17, N19). Satz zum Weiterlaufen (Funde F9, N18) */
   #resc .rbtns.lang{flex-direction:column-reverse!important}
   #resc .rbtns.lang button{flex:none!important;width:100%;min-height:50px}
+  /* Lernweg: der Teil, bei dem es weitergeht, heißt wie die anderen und trägt eine kleine Marke (Fund F40) */
+  .pbody .pt b .hier{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font:600 12px/1.5 var(--ui);font-style:normal;color:#fff;background:rgba(164,120,255,.34);box-shadow:inset 0 0 0 1px rgba(196,154,255,.6);vertical-align:1px}
+  /* Ergebnis passt immer ins Bild: auf kleinen Handys enger, und notfalls lässt sich die Karte schieben (bei 320 x 568 ragten Titel und „Zum Lernweg“ hinaus) */
+  #resc .rcard{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#resc .rcard::-webkit-scrollbar{display:none}
+  @media (max-height:640px){#resc{padding:12px}#resc .rcard{padding:16px 18px 12px}#resc #rstars{margin:8px 0 2px;min-height:38px}#resc #rstars i{width:34px;height:34px}#resc #rstars i:nth-child(2){width:46px;height:46px;margin-bottom:6px}#resc #rpct{font-size:44px;margin:2px 0 2px}#resc #rmsg{margin-bottom:8px;font-size:15px}#resc #rtricky{margin-top:8px}#resc #rtricky p{margin-bottom:6px}#resc .tk{min-height:44px}#resc .rbtns{margin-top:12px;gap:8px!important}#resc .rbtns button{min-height:44px}#resc #rdone{margin-top:8px;padding:10px 0}#rauto{margin-top:8px}}
+  /* Video eingeblendet (Fund F8): im Hochformat nur so hoch, dass Bühne und Bedienleiste im Bild bleiben. Vorher ragte die Leiste bei 384 x 782 um 48 px hinaus */
+  @media (orientation:portrait){#vwrap:not(.hide) #v{max-height:max(120px,min(34dvh,calc(100dvh - 568px)))}#vwrap:not(.hide)~#stagewrap{min-height:150px}}
   #rauto{margin-top:10px;font:400 13.5px/1.4 var(--ui);color:#CFC5E6;text-align:center}#rauto:empty{display:none}
   </style>
   <nav class="seg" id="focus" aria-label="Welche Hand">

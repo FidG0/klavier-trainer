@@ -86,6 +86,24 @@ srv.listen(0, async () => {
     pr('F2 in Pause bleibt die Bedienung dauerhaft', await sichtbar() && await js(() => document.getElementById('v').paused));
     await pg.tap('#play'); await w(2300); await js(() => document.getElementById('vppause').click()); await w(400);
     pr('F2 der kleine Knopf hält an und zeigt die Bedienung', await sichtbar() && await js(() => document.getElementById('v').paused));
+
+    /* ---- kleinere Funde: Wörter, Schleife, Beenden, Bedienhilfe ---- */
+    const meld = () => js(() => { const e = document.getElementById('toast'); return getComputedStyle(e).display === 'none' ? '' : e.textContent; }), ab = () => js(() => ({ A: __kt.S.A, B: __kt.S.B, an: __kt.S.loopOn, t: document.getElementById('v').currentTime }));
+    pr('F41 der Abspielknopf heißt beim Stehen „Abspielen“', await js(() => document.getElementById('play').getAttribute('aria-label')) === 'Abspielen');
+    await pg.tap('#play'); await w(500); pr('F41 und beim Spielen „Pause“', await js(() => document.getElementById('play').getAttribute('aria-label')) === 'Pause');
+    await pg.tap('#setbtn'); await w(400); pr('F52 Einstellungen öffnen hält das Stück an', await js(() => document.getElementById('v').paused && getComputedStyle(document.getElementById('sheet')).display !== 'none')); await js(() => { document.getElementById('sheet').style.display = 'none'; });
+    await pg.tap('#stepmode'); await w(200); x = await meld(); await pg.tap('#stepmode'); await w(200); y = await meld(); pr('F29 „Schritt“ meldet nicht mehr „Warten“', x && y && !/Warten/.test(x + y) && /Schritt/.test(x) && /Schritt/.test(y), [x, y]);
+    await js(() => { document.getElementById('v').currentTime = 0; localStorage.removeItem('kt:ab:erkl'); }); await w(300); await pg.tap('#setA'); await w(200); x = await meld(); await pg.tap('#setB'); await w(200); y = await meld(); let z = await ab();
+    pr('N36 der erste Tipp auf A erklärt A und B', /Anfang/.test(x) && /B/.test(x), x);
+    pr('F23 B an derselben Stelle wie A gibt keine Schleife der Länge 0', z.A != null && z.B == null && !z.an && /hinter A/.test(y), [z, y]);
+    await js(() => { document.getElementById('v').currentTime = 4; }); await w(400); await pg.tap('#setB'); await w(200); z = await ab(); pr('F23 B hinter A wird angenommen, die Schleife ist an', z.B > z.A + 0.4 && z.an, z);
+    await js(() => { document.getElementById('v').currentTime = 2; }); await w(400); await pg.tap('#setA'); await w(200); const z2 = await ab(); pr('eigene Schleife: A lässt sich nachstellen', Math.abs(z2.A - 2) < 0.3 && z2.B === z.B, z2);
+    /* F43, F22: in der Übung stehen A und B fest, danach ist die eigene Schleife wieder da, „Beenden“ beendet die Übung */
+    await js(() => __ueben(1, 'R', 'watch', false)); await pg.waitForFunction(() => __kt.P.active); await w(300); const u1 = await ab();
+    await pg.evaluate(() => { document.body.classList.remove('vpclean'); document.getElementById('setA').click(); document.getElementById('setB').click(); document.getElementById('loopT').click(); }); await w(200); const u2 = await ab();
+    pr('F43 A, B und Schleife lassen sich in der Übung nicht verstellen', u1.A === u2.A && u1.B === u2.B && u2.an && u1.A !== z2.A, [u1, u2]);
+    await js(() => { document.getElementById('endbtn').click(); }); await w(1200); x = await js(() => ({ aktiv: __kt.P.active, heim: document.body.classList.contains('home-on'), A: __kt.S.A, B: __kt.S.B, zu: document.getElementById('focus').classList.contains('zu') }));
+    pr('F22 „Beenden“ beendet die Übung, die eigene Schleife ist wieder da', !x.aktiv && x.heim && !x.zu && Math.abs(x.A - z2.A) < 0.01 && x.B === z2.B, x);
     pr('keine Skriptfehler', !err.length, err);
   } catch (e) { pr('Ablauf', false, String(e).slice(0, 500)); pr('Skriptfehler', !err.length, err); }
   console.log(rot ? rot + ' Fehler' : 'alles gut'); await b.close(); srv.close(); process.exitCode = rot ? 1 : 0;

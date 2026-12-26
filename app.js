@@ -1070,7 +1070,7 @@ var HAND_FEST = { R: 'In dieser Lektion spielst du mit der rechten Hand.', L: 'I
 function handFest(f) {
   if (!P.active) return false;
   if (P.fin) { pracStop(); return false; }
-  if (f !== P.hand) toast(lekt() ? HAND_FEST[P.hand] : 'Die Hand steht für diese Übung fest. Zum Wechseln tippe oben auf Üben.');
+  if (f !== P.hand) { if (lekt()) toast(HAND_FEST[P.hand]); else toast('Die Hand steht für diese Übung fest.', 'Andere Hand', function () { $('pracbtn').click(); }); }
   return true;
 }
 function abFest() {
@@ -4218,6 +4218,9 @@ function midiZeile(p) {
   });
   Array.prototype.forEach.call(document.querySelectorAll('#pmodes .mtag.mic'), function (e) { e.textContent = on ? 'mit E-Piano' : 'mit Mikrofon'; });
   var m = document.querySelector('#rowmusic small'); if (m) m.textContent = on ? 'Das Stück läuft leise mit' : 'Nur mit Kopfhörern, sonst hört das Mikrofon die Musik mit';
+  /* 26.12. (Fund F31): beim Ansehen hört niemand zu, die Zeile zum E-Piano gehört dort nicht hin. Und der Tipp darüber („Stell das Handy nah ans Klavier“) blieb nach dem Verbinden stehen */
+  var r2 = $('rowmidi2'), ps = $('psheet'); if (r2 && typeof PS === 'object' && PS && PS.mode === 'watch') r2.style.display = 'none';
+  if (ps && ps.style.display === 'block' && typeof PS === 'object' && PS) pmHelp();
 }
 function midiTipp() {
   if (KTMidi.bereit()) { S.set.midi = S.set.midi === false; saveSettings(); if (M.on && !P.active) micStop(); midiZeile(); toast(midiAn() ? 'Jetzt zählt, was du auf dem E-Piano drückst' : 'Jetzt hört das Mikrofon zu'); return; }
@@ -4887,15 +4890,6 @@ function pracFinish() {
   var pct = n ? good / n : 0, stars = pct >= 0.95 ? 3 : pct >= 0.8 ? 2 : pct >= 0.5 ? 1 : 0;
   if (!P.spot && S.focus === P.hand) setStars(P.sec, P.hand, stars);   /* 26.12. (Fund F1): nie Sterne für eine Hand, die nicht gespielt hat */
   var det = P.mode === 'play' ? good + ' von ' + n + ' Tönen im Takt getroffen' : good + ' von ' + n + ' Tönen beim ersten Versuch richtig';
-  var det2 = '';
-  if (P.mode === 'play' && P.offs.length) {
-    var early = P.offs.filter(function (o) { return o < -0.12; }).length, late = P.offs.filter(function (o) { return o > 0.12; }).length;
-    det2 = 'Timing: ' + (P.offs.length - early - late) + ' genau, ' + early + ' zu früh, ' + late + ' zu spät';
-    var mean = P.offs.reduce(function (a, b) { return a + b; }, 0) / P.offs.length, off = (early + late) / P.offs.length, tip = '';
-    if (Math.abs(mean) >= 0.05 && (early + late) >= 3) tip = 'Im Schnitt ' + Math.round(Math.abs(mean) * 1000) + ' ms ' + (mean < 0 ? 'zu früh.' : 'zu spät.');
-    if (off > 0.4 && (S.speed || 1) > 0.55) tip += (tip ? ' ' : '') + 'Probier ' + Math.round(Math.max(0.5, (S.speed || 1) - 0.15) * 100) + ' % Tempo' + (PS.metro ? '.' : ' mit Metronom.');
-    if (tip) det2 += '. ' + tip;
-  }
   var sp = S.speed || 1, tempoMsg = '';
   if (P.mode === 'play' && PS.auto) {
     var ns = sp;
@@ -4903,6 +4897,16 @@ function pracFinish() {
     if (ns !== sp) { S.speed = ns; v.playbackRate = ns; syncSpeedUI(); tempoMsg = 'Tempo jetzt ' + Math.round(ns * 100) + ' %'; }
     else tempoMsg = 'Tempo ' + Math.round(sp * 100) + ' %';
   } else if (P.mode === 'play') tempoMsg = 'Tempo ' + Math.round(sp * 100) + ' %';
+  var det2 = '';
+  if (P.mode === 'play' && P.offs.length) {
+    var early = P.offs.filter(function (o) { return o < -0.12; }).length, late = P.offs.filter(function (o) { return o > 0.12; }).length;
+    det2 = 'Timing: ' + (P.offs.length - early - late) + ' genau, ' + early + ' zu früh, ' + late + ' zu spät';
+    var mean = P.offs.reduce(function (a, b) { return a + b; }, 0) / P.offs.length, off = (early + late) / P.offs.length, tip = '';
+    if (Math.abs(mean) >= 0.05 && (early + late) >= 3) tip = 'Im Schnitt ' + Math.round(Math.abs(mean) * 1000) + ' ms ' + (mean < 0 ? 'zu früh.' : 'zu spät.');
+    /* 26.12.: derselbe Wert wie auf dem Knopf „Langsamer nochmal“. Vorher standen drei Zahlen auf einer Karte („Probier 80 %“, „Tempo jetzt 90 %“, Knopf „75 %“) */
+    if (off > 0.4 && (S.speed || 1) > 0.55) tip += (tip ? ' ' : '') + 'Probier ' + Math.round(Math.max(0.5, Math.round(((S.speed || 1) - 0.15) * 20) / 20) * 100) + ' % Tempo' + (PS.metro ? '.' : ' mit Metronom.');
+    if (tip) det2 += '. ' + tip;
+  }
   /* je Hand zählen und die kniffligen Stellen merken */
   var hs = { L: [0, 0], R: [0, 0] }, tricky = [];
   for (var j2 = 0; j2 < n; j2++) {
@@ -5024,14 +5028,14 @@ function openPractice() {
   $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle, wie du übst.';
   var tEl = $('toast'); if (tEl) tEl.style.display = 'none';
   ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) { b.classList.toggle('on', PS.mode === m); b.setAttribute('aria-checked', PS.mode === m ? 'true' : 'false'); } });
-  pmHelp();
+  pmHelp(); midiZeile();
   $('pflow').classList.toggle('on', PS.flow); $('pauto').classList.toggle('on', PS.auto); $('pcount').classList.toggle('on', PS.count); $('pmetro').classList.toggle('on', PS.metro); $('pmusic').classList.toggle('on', PS.music);
   $('rowflow').style.display = PS.mode === 'wait' ? '' : 'none'; $('rowauto').style.display = PS.mode === 'play' ? '' : 'none'; $('rowmusic').style.display = PS.mode === 'play' ? '' : 'none'; $('rowcount').style.display = PS.mode === 'watch' ? 'none' : '';
   var tot = 0, got = 0, fo = firstOpenStep();
   SEC.forEach(function (s, i) {
     var sum = 0; STEPS.forEach(function (hd) { sum += starsOf(i, hd); });
     var done = STEPS.every(function (hd) { return starsOf(i, hd) >= 2; }), cur = fo.sec === i;
-    h += '<div class="prow' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><div class="node">' + (i + 1) + '</div><div class="pbody"><div class="pt"><b>' + (cur ? 'Hier geht es weiter' : 'Teil ' + (i + 1)) + '</b><small>' + fmt(s.s, 0) + ' bis ' + fmt(s.e, 0) + '</small></div><div class="ps">';
+    h += '<div class="prow' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><div class="node">' + (i + 1) + '</div><div class="pbody"><div class="pt"><b>Teil ' + (i + 1) + (cur ? '<i class="hier">Hier weiter</i>' : '') + '</b><small>' + fmt(s.s, 0) + ' bis ' + fmt(s.e, 0) + '</small></div><div class="ps">';
     STEPS.forEach(function (hd) { var n = starsOf(i, hd); tot += 3; got += n; h += '<button class="stp' + (cur && fo.hand === hd ? ' go' : '') + '" data-s="' + i + '" data-h="' + hd + '"><span>' + ICO[hd === 'L' ? 'handL' : hd === 'R' ? 'handR' : 'hands'] + HS[hd] + '</span>' + starStr(n) + '</button>'; });
     h += '</div></div></div>';
   });
@@ -5039,7 +5043,7 @@ function openPractice() {
   h += '<div class="prow all' + (nAll >= 2 ? ' done' : '') + '"><div class="node">' + ICO.star + '</div><div class="pbody"><div class="pt"><b>Ganzes Stück</b><small>mit beiden Händen</small></div><div class="ps"><button class="stp wide" data-s="-1" data-h="B"><span>Durchspielen</span>' + starStr(nAll) + '</button></div></div></div>';
   $('plist').innerHTML = h;
   $('pprog').style.width = (tot ? Math.round(got / tot * 100) : 0) + '%'; $('pprogt').textContent = got + ' von ' + tot + ' Sternen gesammelt'; $('pprog').parentNode.classList.toggle('z0', !got); $('pprogt').style.display = got ? '' : 'none';   /* 15.12.: leerer Balken wirkte tot, ohne Sterne nur der Text */
-  $('pgo').textContent = secName(fo.sec) + ' üben, ' + (fo.hand === 'B' ? 'beide Hände' : HN[fo.hand].replace('Rechte', 'rechte').replace('Linke', 'linke')); $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
+  $('pgo').textContent = secName(fo.sec) + (PS.mode === 'watch' ? ' ansehen, ' : ' üben, ') + (fo.hand === 'B' ? 'beide Hände' : HN[fo.hand].replace('Rechte', 'rechte').replace('Linke', 'linke')); $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
   Array.prototype.forEach.call(document.querySelectorAll('#plist .stp'), function (b) { b.onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); }; });
   $('psheet').style.display = 'block';
 }
