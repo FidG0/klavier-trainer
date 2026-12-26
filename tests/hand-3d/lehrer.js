@@ -1,8 +1,8 @@
 /* Was ein Klavierlehrer an der Hand prüft, in Zahlen und ohne Browser (26.12.2026). Regeln und Quellen: tests/fingersatz/REGELN.md
    node tests/hand-3d/lehrer.js [liste]        KT_HAND=<andere kthand3d.js>, KT_APP=<anderer App-Ordner für den Fingersatz>, SCHULE=0 ohne Schulfingersatz
-   Untersatz:  Daumen spielt nach Finger 2, 3 oder 4 die nächste Taste in Laufrichtung. „unter“: beim Anschlag liegt die Daumenkuppe jenseits der Kuppe des Fingers davor
-               (sonst ist die ganze Hand gesprungen). „bereit“: Abstand der Daumenkuppe zu ihrer Taste in dem Moment, in dem der Finger davor anschlägt (klein = vorbereitet).
-   Übersatz:   Finger 3 oder 4 spielt nach dem Daumen die Taste jenseits des Daumens. „über“: die Fingerkuppe liegt beim Anschlag jenseits der Daumenkuppe.
+   Untersatz:  Daumen spielt nach Finger 2, 3 oder 4 die nächste Taste in Laufrichtung. „unter“: beim Anschlag liegt die Daumenkuppe unter der Handfläche, also jenseits des Zeigefingerknöchels
+               (sonst ist die ganze Hand gesprungen und der Daumen steht wie immer neben der Hand). „bereit“: Abstand der Daumenkuppe zu ihrer Taste in dem Moment, in dem der Finger davor anschlägt (klein = vorbereitet).
+   Übersatz:   Finger 3 oder 4 spielt nach dem Daumen die Taste jenseits des Daumens. „über“: der Daumen liegt beim Anschlag des Fingers noch unter der Handfläche.
    Ruck:       schnellste Bewegung der Hand rund um den Wechsel, in Tastenbreiten je Bild (1/60 s).
    Haltung:    Wölbung (Knöchel über Kuppe, in Tastenbreiten), Beugung im Mittel- und Endgelenk der Finger 2 bis 5 beim Anschlag (Grad, unter 0 = eingeknickt),
                Spreizung je Finger zum Mittelfinger (Grad), Drehung der Hand gegen den Unterarm (Grad). */
@@ -31,8 +31,8 @@ for (const [name, h, n] of FAELLE) {
     const dir = f => Math.atan2(B.J[f][3][0] - B.J[f][0][0], B.J[f][3][1] - B.J[f][0][1]) * 57.3, dm = dir(2); for (const f of [1, 3, 4]) Z.sp[f].push(Math.abs(dir(f) - dm)); Z.sp[0].push(Math.abs(Math.atan2(B.J[0][3][0] - B.J[0][1][0], B.J[0][3][1] - B.J[0][1][1]) * 57.3 - dm)); Z.rot.push(Math.abs(B.o.rot * 57.3));
     if (!a || !allein(i) || !allein(i - 1) || b.s - a.s > .6) return; const d = (b.u - a.u) * sd;
     const ruck = () => { let m = 0, x0 = bild(a.s - .05).o.x; for (let t = a.s - .05 + 1 / 60; t <= b.s + .1; t += 1 / 60) { const x = bild(t).o.x; m = Math.max(m, Math.abs(x - x0)); x0 = x; } return m; };
-    if (b.f === 0 && a.f >= 1 && d > 0) { Z.un++; const ok = sd * (B.X(0) - B.X(a.f)) > 0; if (ok) Z.u++; const vor = Math.abs(bild(a.s).X(0) - b.u); Z.be.push(vor); const r = ruck(); Z.ru.push(r); aus.push(`unter ${a.f + 1}>1 bei ${b.s.toFixed(2)} s: ${ok ? 'unter' : 'HAND SPRINGT'}, Daumen vorher ${vor.toFixed(2)} Tasten weg, Ruck ${r.toFixed(3)}`); }
-    if (a.f === 0 && b.f >= 1 && d < 0) { Z.uen++; const ok = sd * (B.X(b.f) - B.X(0)) < 0; if (ok) Z.ue++; const r = ruck(); Z.ru.push(r); aus.push(`über 1>${b.f + 1} bei ${b.s.toFixed(2)} s: ${ok ? 'über' : 'HAND SPRINGT'}, Ruck ${r.toFixed(3)}`); } });
+    if (b.f === 0 && a.f >= 1 && d > 0) { Z.un++; const ok = B.J[0][3][0] - B.J[1][0][0] > 0; if (ok) Z.u++; const vor = Math.abs(bild(a.s).X(0) - b.u); Z.be.push(vor); const r = ruck(); Z.ru.push(r); aus.push(`unter ${a.f + 1}>1 bei ${b.s.toFixed(2)} s: ${ok ? 'unter' : 'HAND SPRINGT'}, Daumen vorher ${vor.toFixed(2)} Tasten weg, Ruck ${r.toFixed(3)}`); }
+    if (a.f === 0 && b.f >= 1 && d < 0) { Z.uen++; const ok = B.J[0][3][0] - B.J[1][0][0] > 0; if (ok) Z.ue++; const r = ruck(); Z.ru.push(r); aus.push(`über 1>${b.f + 1} bei ${b.s.toFixed(2)} s: ${ok ? 'über' : 'HAND SPRINGT'}, Ruck ${r.toFixed(3)}`); } });
   console.log(`${name.padEnd(18)} Untersatz ${Z.u}/${Z.un} sichtbar, Daumen vorher ${z2(q(Z.be, .5))} Tasten vom Ziel   Übersatz ${Z.ue}/${Z.uen}   Ruck med ${z2(q(Z.ru, .5))} max ${z2(q(Z.ru, .999))}   Wölbung ${z2(q(Z.woe, .5))}  Mittelgelenk ${z1(q(Z.pip, .5))}°  Endgelenk ${z1(q(Z.dip, .5))}° (min ${z1(q(Z.dip, 0))}°)  Spreizung D ${z1(q(Z.sp[0], .5))} Z ${z1(q(Z.sp[1], .5))} R ${z1(q(Z.sp[3], .5))} K ${z1(q(Z.sp[4], .5))} (K p90 ${z1(q(Z.sp[4], .9))})  Handdrehung med ${z1(q(Z.rot, .5))}° p95 ${z1(q(Z.rot, .95))}°`);
   if (liste) aus.forEach(x => console.log('     ' + x));
   for (const k in G) { if (Array.isArray(G[k])) { if (k === 'sp') G.sp.forEach((x, f) => x.push(...Z.sp[f])); else G[k].push(...Z[k]); } else G[k] += Z[k]; }
