@@ -171,16 +171,19 @@ function werte() {
     if (!s) w.eigen++; else if (x.got > 0 || x.pos > 5) { w.samml++; if (s.g === 'w') w.weih++; }
     if (x.diff === 3 && x.got > 0) w.schwer++;
   });
+  /* 26.12. (Fund N6): Sterne und Abschluss der fünf Lektionen zählen mit (stehen in kt:lekt, gelten also auch rückwirkend) */
+  if (window.KTLektion && KTLektion.sterne) { var ls = KTLektion.sterne(); w.stern += ls.got; w.lekt = ls.fertig; } else w.lekt = 0;
   return w;
 }
 var E = [
-  ['min', 1, 'Erster Ton', 'Eine Minute gespielt', 1, 'note'], ['stern', 1, 'Erster Stern', 'Einen Stern gesammelt', 1, 'star'], ['serie', 3, 'Dranbleiber', '3 Tage hintereinander geübt', 1, 'flamme'],
+  ['min', 1, 'Erster Ton', 'Eine Minute gespielt', 1, 'note'], ['stern', 1, 'Erster Stern', 'Einen Stern gesammelt', 1, 'star'], ['lekt', 5, 'Erste Schritte', 'Alle fünf Lektionen geschafft', 1, 'stufen'], ['serie', 3, 'Dranbleiber', '3 Tage hintereinander geübt', 1, 'flamme'],
   ['samml', 5, 'Entdecker', '5 Stücke der Sammlung gespielt', 1, 'kompass'], ['eigen', 1, 'Eigenes Lied', 'Ein eigenes Video importiert', 1, 'video'], ['teile', 1, 'Teil geschafft', 'Einen Teil mit beiden Händen gemeistert', 1, 'haken'],
   ['min', 60, 'Volle Stunde', '60 Minuten geübt', 2, 'uhr'], ['serie', 7, 'Ganze Woche', '7 Tage hintereinander geübt', 2, 'flamme'], ['stern', 25, 'Sternensammler', '25 Sterne gesammelt', 2, 'star'],
   ['weih', 4, 'Weihnachtskonzert', 'Alle 4 Weihnachtslieder gespielt', 2, 'tanne'], ['ganz', 1, 'Konzertreif', 'Ein ganzes Stück gemeistert', 3, 'krone'], ['schwer', 1, 'Mutprobe', 'Ein schweres Stück mit Stern geschafft', 3, 'berg'],
   ['min', 600, 'Zehn Stunden', '600 Minuten geübt', 3, 'uhr'], ['serie', 30, 'Unaufhaltsam', '30 Tage hintereinander geübt', 3, 'flamme'], ['stern', 100, 'Sternenhimmel', '100 Sterne gesammelt', 3, 'star']
 ].map(function (r) { return { k: r[0], z: r[1], t: r[2], d: r[3], r: r[4], i: r[5], id: r[0] + r[1] }; });
 var SYM = {
+  stufen: '<path d="M3.5 19h4.2v-4.3h4.2v-4.300h4.2V6.1h4.4"/>',
   note: '<path d="M9 17.5V6l9-2v11.5"/><circle cx="6.8" cy="17.5" r="2.3"/><circle cx="15.8" cy="15.5" r="2.3"/>', star: '<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 17l-5.3 2.8 1.1-5.9L3.500 9.8l5.900-.8z"/>',
   flamme: '<path d="M12 3c.6 3.6 5.2 5.4 5.2 10.2A5.200 5.2 0 0 1 6.8 13.4c0-2.2 1.2-3.5 2-5 .9 1 1.4 1.7 1.7 2.6C11.600 8.7 12.3 6 12 3z"/>', kompass: '<circle cx="12" cy="12" r="8.5"/><path d="M15.500 8.5l-2 5-5 2 2-5z"/>',
   video: '<rect x="3.5" y="6" width="11.5" height="12" rx="3"/><path d="M15 10.5l5.500-3v9l-5.5-3"/>', haken: '<path d="M4.500 12.5l5 5 10-11"/>', uhr: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.200l3.400 2"/>',

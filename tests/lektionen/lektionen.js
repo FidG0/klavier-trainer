@@ -29,13 +29,16 @@ srv.listen(0, async () => {
       const x = await pg.evaluate(async n => { const P = __kt.P, w = ms => new Promise(r => setTimeout(r, ms)); await w(200); const ev = P.ev, m = P.mode, L = document.body.innerText.indexOf('Lernweg') >= 0;
         for (let j = 0; j < ev.length; j++) { for (let q = 0; q < 60 && (document.getElementById('mstat').textContent || '').indexOf('Ton ' + (j + 1) + ' ') !== 0; q++) await w(25); await w(n === 5 ? 130 : 60); if (n === 2 && j === 1) { __p.druck(ev[j].ps[0] + 1); await w(140); } for (const p of ev[j].ps) __p.druck(p, 90); }
         await w(900); return { ton: ev.length, art: m, gut: Object.keys(P.hit).length, titel: document.getElementById('rtitle').textContent, knopf: document.getElementById('rnext').textContent, zu: document.getElementById('rdone').textContent, da: document.getElementById('resc').style.display, stufe: document.getElementById('stufebtn').style.display, st: KTLektion.stand() }; }, n);
-      pr('Lektion ' + n, x.da === 'flex' && x.art === 'wait' && x.gut === x.ton - (n === 2 ? 1 : 0) && /geschafft/.test(x.titel) && /^Nächste/.test(x.knopf) && x.stufe === 'none' && x.st[n - 1] > 0, x);
+      pr('Lektion ' + n, x.da === 'flex' && x.art === 'wait' && x.gut === x.ton - (n === 2 ? 1 : 0) && /geschafft/.test(x.titel) && /^(Nächste|Weiter)/.test(x.knopf) && x.stufe === 'none' && x.st[n - 1] > 0, x);
       if (n === 3) { await pg.evaluate(() => document.getElementById('rdone').click()); await pg.waitForSelector('#lkhome', { timeout: 5000 }); pr('Startseite: weiter mit Lektion 4', /Weiter mit Lektion 4/.test(await pg.textContent('#lkhome'))); await pg.click('#lkhome .lk-los'); }
       else await pg.evaluate(() => document.getElementById('rnext').click());
     }
+    /* 26.12. (Paket Erste Minuten): nach Lektion 5 kommt einmal die Abschlussseite, ihr großer Knopf führt zum ersten Lied */
+    await pg.waitForSelector('#lkende', { timeout: 5000 }); pr('nach Lektion 5: Abschlussseite mit drei Punkten und Abzeichen', await pg.evaluate(() => document.querySelectorAll('#lkende li').length === 3 && !!document.querySelector('#lkende svg.lke-o') && /Alle meine Entchen/.test(document.querySelector('#lkende .go').textContent)));
+    await pg.click('#lkende .go');
     await pg.waitForFunction(() => /entchen/.test(__kt.S.songId) && __kt.S.notes.length > 5, null, { timeout: 30000 }); pr('danach: Alle meine Entchen, leicht', await pg.evaluate(() => __kt.S.stufe) === 1);
-    pr('das Lied hat wieder Teile und Stufen', await pg.evaluate(() => document.getElementById('stufebtn').style.display !== 'none' && !document.getElementById('lkarte')));
-    await pg.evaluate(() => { __ktImp.showHome(); }); pr('alle geschafft: Karte weg von der Startseite', !(await pg.$('#lkhome')));
+    await pg.waitForSelector('#lkarte.lk-lied', { timeout: 8000 }); pr('das Lied hat wieder Teile und Stufen, und eine Karte wie die Lektionen', await pg.evaluate(() => document.getElementById('stufebtn').style.display !== 'none' && /Dein erstes Lied/.test(document.getElementById('lkarte').textContent) && document.querySelector('#lkarte .go').textContent === 'Jetzt spielen'));
+    await pg.evaluate(() => { __ktImp.showHome(); }); pr('alle geschafft: Karte bleibt und zeigt das erste Lied', /Dein erstes Lied/.test(await pg.textContent('#lkhome')) && /Alle meine Entchen/.test(await pg.textContent('#lkhome')));
     await pg.evaluate(() => KTLektion.oeffnen(2)); await karte(2); pr('Zurück aus der Karte führt zur Startseite', await pg.evaluate(async () => { const a = ktBack(); await new Promise(r => setTimeout(r, 900)); return a && document.body.classList.contains('home-on') && !document.getElementById('lkarte'); }));
     pr('keine Skriptfehler', !err.length, err);
   } catch (e) { pr('Ablauf', false, String(e).slice(0, 400)); pr('Skriptfehler', !err.length, err); await pg.screenshot({ path: '/tmp/lekt-fehler.png' }); }

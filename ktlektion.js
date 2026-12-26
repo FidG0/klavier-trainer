@@ -37,7 +37,50 @@ function fertig() { return stand().filter(Boolean).length; }
 /* die erste offene Lektion, sind alle geschafft die erste */
 function naechste() { var a = stand(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 1; }
 
-function oeffnen(n) { SCH = 0; LA = 0; A.oeffnen('lektion-' + n); }
+/* 26.12. (Funde N4, N5, N24): Nach Lektion 5 geht der Lernteil mit Liedern weiter. Reihenfolge: zuerst das leichteste, dann Ode an die Freude (kennt man aus Lektion 4),
+   danach die übrigen leichten Lieder der Sammlung. Offen ist das erste ohne Stern. */
+function lieder() { var a = [NACH, 'ode'], x = A.leichte ? A.leichte() : []; x.forEach(function (id) { if (a.indexOf(id) < 0) a.push(id); }); return a.filter(function (id) { return x.indexOf(id) >= 0; }); }
+function lied() { var a = lieder(); for (var i = 0; i < a.length; i++) if (!A.liedSterne(a[i])) return a[i]; return ''; }
+function erstes() { return !lieder().some(function (id) { return A.liedSterne(id) > 0; }); }
+function offen() { var a = stand(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 0; }
+function zeigHeim() { return an() && (A.neuling() || fertig() > 0); }
+/* „Üben“ führt zum nächsten Schritt, solange der Lernteil das ist, womit man zuletzt gespielt hat (wer ein eigenes Stück offen hatte, übt das weiter) */
+function lernt() { if (!zeigHeim() || !A.letztes) return false; if (offen()) return A.leer(); if (!lied()) return false; var l = A.letztes(); return !l || lieder().some(function (id) { return l.indexOf('Sammlung - ' + id + '.') === 0; }); }
+function weiterlernen() { var n = offen(), l = lied(); if (n) oeffnen(n); else if (l) liedOeffnen(l); else A.lieder(); }
+/* ein Lied des Lernwegs öffnen: Es bekommt dieselbe Art Karte wie die Lektionen („Erst anhören“, „Jetzt spielen“), statt pausiert ohne Hinweis dazustehen */
+var LT = 0;
+function liedOeffnen(id) {
+  var erst = erstes(), mal = 0; clearTimeout(LT); karteWeg(); A.stueck(id, 1);
+  (function warte() { if (A.song().indexOf('Sammlung - ' + id + '.') === 0 && A.geladen()) { liedKarte(id, erst); return; } if (++mal < 200) LT = setTimeout(warte, 150); })();
+}
+function liedKarte(id, erst) {
+  karteWeg(); LA = 0; var k = document.createElement('div'); k.id = 'lkarte'; k.className = 'lk-lied'; k.setAttribute('role', 'dialog'); k.setAttribute('aria-label', A.lied(id));
+  k.innerHTML = '<div class="lk-o"><span class="n">' + (erst ? 'Dein erstes Lied' : 'Dein nächstes Lied') + '</span><button type="button" class="lk-x" aria-label="Hinweis schließen">' + A.ico.x + '</button></div><h4>' + A.lied(id) + '</h4><p>Wir fangen klein an: der erste Teil, nur die rechte Hand. Die Noten warten auf dich.</p>' +
+    '<div class="r"><button type="button" class="lk-h">Erst anhören</button><button type="button" class="go">Jetzt spielen</button></div>';
+  document.body.appendChild(k); document.body.classList.add('lk-an');
+  k.querySelector('.go').onclick = function () { karteWeg(); A.liedUeben(); };
+  k.querySelector('.lk-h').onclick = function () { karteWeg(); A.hoeren(); };
+  k.querySelector('.lk-x').onclick = function () { karteWeg(); WEG = true; };
+  try { k.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
+}
+/* Abschlussseite nach Lektion 5 (Fund N24): was man jetzt kann, ein Abzeichen, ein großer Knopf zum ersten Lied. Erscheint einmal (kt:lekt:ende) */
+function endeGesehen() { try { return localStorage.getItem('kt:lekt:ende') === '1'; } catch (e) { return false; } }
+function endeZu() { var e = document.getElementById('lkende'); if (!e) return false; e.remove(); A.stopp(); A.heim(); return true; }
+function abschluss() {
+  var e = document.getElementById('lkende'); if (e) e.remove(); try { localStorage.setItem('kt:lekt:ende', '1'); } catch (x) {}
+  var l = lied() || NACH, st = stand().reduce(function (a, b) { return a + b; }, 0), P = '';
+  for (var i = 0; i < 24; i++) { var w = i * Math.PI / 12, r = i % 2 ? 33 : 38; P += (i ? 'L' : 'M') + (44 + r * Math.sin(w)).toFixed(1) + ' ' + (44 - r * Math.cos(w)).toFixed(1); }
+  e = document.createElement('div'); e.id = 'lkende'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-labelledby', 'lkeT');
+  e.innerHTML = '<div class="lke-p"><svg class="lke-o" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="lkeA" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFF6CF"/><stop offset=".45" stop-color="#F6BE3B"/><stop offset="1" stop-color="#8C5608"/></linearGradient><radialGradient id="lkeB" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#9A5CF5"/><stop offset="1" stop-color="#3B1687"/></radialGradient></defs><path d="' + P + 'z" fill="url(#lkeA)" stroke="#FFF6CF" stroke-width="1" stroke-linejoin="round"/><circle cx="44" cy="44" r="27" fill="url(#lkeB)" stroke="#8C5608" stroke-width="2"/><path d="M30.500 55h6.5v-6.500h6.500V42h6.5v-6.500h7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+    '<small>Abzeichen: Erste Schritte</small><h3 id="lkeT">Alle fünf Lektionen geschafft</h3><p>' + (st === 1 ? 'Du hast dabei einen Stern gesammelt.' : 'Du hast dabei ' + st + ' Sterne gesammelt.') + ' Das kannst du jetzt:</p>' +
+    '<ul><li>' + HAKEN + '<span>Du findest jedes C auf dem Klavier.</span></li><li>' + HAKEN + '<span>Du spielst mit fünf Fingern von C bis G.</span></li><li>' + HAKEN + '<span>Du spielst ein Lied mit beiden Händen.</span></li></ul>' +
+    '<button type="button" class="go"><b>Weiter zu deinem ersten Lied</b><span>' + A.lied(l) + '</span></button><button type="button" class="lke-h">Zur Startseite</button></div>';
+  document.body.appendChild(e);
+  e.querySelector('.go').onclick = function () { e.remove(); A.stopp(); liedOeffnen(l); };
+  e.querySelector('.lke-h').onclick = endeZu;
+  try { e.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (x) {}
+}
+function oeffnen(n) { SCH = 0; LA = 0; clearTimeout(LT); A.oeffnen('lektion-' + n); }
 /* ruft app.js, sobald Noten und Bühne einer Lektion stehen */
 /* 26.12. (Fund F51): Stand die Startseite beim Aufruf noch (Übergang läuft), blieb die Lektion ohne Karte. Jetzt wartet bereit() kurz auf die Spielansicht */
 var BT = 0;
@@ -49,24 +92,26 @@ function bereit(mal) {
 
 function karteWeg() { var k = document.getElementById('lkarte'); if (k) { k.remove(); A.leuchten(null); } document.body.classList.remove('lk-an'); }
 function zeigen(n) {
-  karteWeg(); LA = n; var x = L[n - 1], s = x.s[SCH], letzte = SCH === x.s.length - 1, ohne = OHNE && letzte, k = document.createElement('div'), p = '';
+  karteWeg(); LA = n; var x = L[n - 1], s = x.s[SCH], letzte = SCH === x.s.length - 1, ohne = OHNE && letzte, om = letzte && !ohne && !!A.ohnemik && A.ohnemik(), k = document.createElement('div'), p = '';   /* om: ohne Mikrofon entschieden (26.12., Fund N11) */
   for (var i = 1; i <= L.length; i++) p += '<i class="' + (i <= n ? 'on' : '') + '"></i>';
   k.id = 'lkarte'; k.setAttribute('role', 'dialog'); k.setAttribute('aria-label', 'Lektion ' + n + ': ' + x.t);
-  k.innerHTML = '<div class="lk-o"><span class="n">' + p + '&nbsp;Lektion ' + n + ' von ' + L.length + '</span><button type="button" class="lk-x" aria-label="Hinweis schließen">' + A.ico.x + '</button></div><h4>' + (ohne ? 'Geht auch ohne Mikrofon' : s[0]) + '</h4><p>' + (ohne ? 'Schau zu und spiel mit. Sterne gibt es nur, wenn die App dich hört.' : s[1]) + '</p>' + (letzte && !ohne && A.ohr() ? '<p class="lk-m">Die App hört übers Mikrofon zu. Leg das Handy nah ans Klavier.</p>' : '') +
-    '<div class="r">' + (ohne ? '<button type="button" class="lk-h">Ansehen</button><button type="button" class="go">' + (n < L.length ? 'Nächste Lektion' : 'Nächstes Lied') + '</button>' : letzte ? '<button type="button" class="lk-h">Erst anhören</button><button type="button" class="go">Jetzt spielen</button>' : '<button type="button" class="lk-h"' + (SCH ? '' : ' style="visibility:hidden"') + '>Zurück</button><button type="button" class="go">Weiter</button>') + '</div>';
+  k.innerHTML = '<div class="lk-o"><span class="n">' + p + '&nbsp;Lektion ' + n + ' von ' + L.length + '</span><button type="button" class="lk-x" aria-label="Hinweis schließen">' + A.ico.x + '</button></div><h4>' + (ohne ? 'Geht auch ohne Mikrofon' : s[0]) + '</h4><p>' + (ohne ? 'Schau zu und spiel mit. Sterne gibt es nur, wenn die App dich hört.' : s[1]) + '</p>' + (om ? '<p class="lk-m">Du übst gerade ohne Mikrofon: Schau zu und spiel mit.</p>' : letzte && !ohne && A.ohr() ? '<p class="lk-m">Die App hört übers Mikrofon zu. Leg das Handy nah ans Klavier.</p>' : '') +
+    '<div class="r">' + (ohne ? '<button type="button" class="lk-h">Nochmal ansehen</button><button type="button" class="go">' + (n < L.length ? 'Nächste Lektion' : 'Weiter') + '</button>' : om ? '<button type="button" class="lk-h">Mikrofon erlauben</button><button type="button" class="go">Ansehen</button>' : letzte ? '<button type="button" class="lk-h">Erst anhören</button><button type="button" class="go">Jetzt spielen</button>' : '<button type="button" class="lk-h"' + (SCH ? '' : ' style="visibility:hidden"') + '>Zurück</button><button type="button" class="go">Weiter</button>') + '</div>';
   document.body.appendChild(k); document.body.classList.add('lk-an'); A.leuchten(s[2] || null);
-  k.querySelector('.go').onclick = function () { if (!letzte) { SCH++; zeigen(n); return; } if (ohne) { merken(n, 1); weiter(); return; } karteWeg(); A.ueben(x.h); };
-  k.querySelector('.lk-h').onclick = function () { if (!letzte) { SCH = Math.max(0, SCH - 1); zeigen(n); return; } karteWeg(); HOER = true; A.hoeren(); };
+  k.querySelector('.go').onclick = function () { if (!letzte) { SCH++; zeigen(n); return; } if (ohne) { merken(n, 1); weiter(); return; } if (om) { ansehen(true); return; } karteWeg(); A.ueben(x.h); };
+  k.querySelector('.lk-h').onclick = function () { if (!letzte) { SCH = Math.max(0, SCH - 1); zeigen(n); return; } if (om) { karteWeg(); A.mikAn(x.h); return; } karteWeg(); HOER = true; A.hoeren(); };
   k.querySelector('.lk-x').onclick = function () { karteWeg(); WEG = true; };
   try { k.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
 }
+/* vorspielen statt selbst spielen. ohne = true: ohne Mikrofon, danach kommt die Karte mit „Nächste Lektion“ (erst nach einmal Zusehen) */
+function ansehen(ohne) { if (!jetzt()) return; karteWeg(); OHNE = ohne === true; HOER = true; A.hoeren(); }
 /* „Üben“ und das Ende einer Übung führen in einer Lektion zur Karte statt zum Lernweg mit Teilen */
 function ueben(ohne) { var n = jetzt(); if (!n || !an()) return false; OHNE = ohne === true; SCH = L[n - 1].s.length - 1; zeigen(n); return true; }
 /* zu Ende angehört: Jetzt ist der Nutzer dran */
 function gehoert() { if (!jetzt() || document.getElementById('lkarte')) return; HOER = false; A.anfang(); ueben(OHNE); }
 /* Abspielen von Hand schließt die Karte */
 function laeuft() { if (document.getElementById('lkarte')) { karteWeg(); HOER = true; } }
-function zurueck() { if (!document.getElementById('lkarte')) return false; if (SCH > 0 && !WEG) { SCH--; zeigen(LA); return true; } karteWeg(); A.heim(); return true; }
+function zurueck() { if (!document.getElementById('lkarte')) return false; if (LA && SCH > 0 && !WEG) { SCH--; zeigen(LA); return true; } karteWeg(); A.heim(); return true; }
 
 /* Ergebnis: Lektion ist geschafft ab einem Stern (26.12., Fund F13: vorher auch bei 0 % und nur übersprungenen Tönen). Sterne zeigen, wie gut.
    Einträge von vorher bleiben, wie sie sind: merken() senkt nie */
@@ -74,20 +119,23 @@ function ergebnis(r) {
   var n = jetzt(); if (!n || !an()) return null;
   if (!(r.stars >= 1)) return { offen: true, titel: 'Lektion ' + n + ': gleich hast du es', text: 'Das saß noch nicht ganz. Spiel die Lektion noch einmal in Ruhe, die Noten warten auf dich.', knopf: 'Nochmal' };
   merken(n, r.stars); var alle = fertig() === L.length;
-  return { titel: alle && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes: Alle meine Entchen.' : (n === 4 ? 'Das war dein erstes Lied!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
-    knopf: n === L.length ? 'Nächstes Lied' : 'Nächste Lektion' };
+  return { titel: alle && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes kommt dein erstes Lied.' : (n === 4 ? 'Das war dein erstes Lied!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
+    knopf: n === L.length ? (alle && !endeGesehen() ? 'Weiter' : 'Nächstes Lied') : 'Nächste Lektion' };
 }
-function weiter() { var n = jetzt(); if (!n) return false; if (n < L.length) oeffnen(n + 1); else A.stueck(NACH, 1); return true; }
+function weiter() { var n = jetzt(); if (!n) return false; if (n < L.length) oeffnen(n + 1); else if (fertig() === L.length && !endeGesehen()) abschluss(); else { A.stopp(); liedOeffnen(lied() || NACH); } return true; }
 
 /* ---------- Karte „Erste Schritte“: Startseite (Anfänger, noch nicht fertig) und Sammlung ---------- */
 function karte() {
-  var a = stand(), f = fertig(), n = naechste(), x = L[n - 1];
+  var a = stand(), f = fertig(), n = naechste(), x = L[n - 1], l = f === L.length ? lied() : '';
+  /* 26.12. (Fund N5): alle fünf geschafft, dann zeigt die Karte das nächste Lied. Die Zahlen darunter bleiben zum Wiederholen */
+  if (l) return '<div class="lk-b"><div class="lk-k"><div><small>Weiter lernen</small><b>' + (erstes() ? 'Dein erstes Lied' : 'Dein nächstes Lied') + '</b><span>' + A.lied(l) + ', leicht</span></div><button type="button" class="lk-los" data-l="' + l + '" aria-label="' + A.lied(l) + ' starten">' + A.ico.play + '</button></div>' +
+    '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="da" aria-label="Lektion ' + (i + 1) + ' wiederholen: ' + y.t + '">' + HAKEN + '</button>'; }).join('<i></i>') + '</div></div>';
   return '<div class="lk-b"><div class="lk-k"><div><small>Erste Schritte</small><b>' + (f === L.length ? 'Alle fünf geschafft' : f ? 'Weiter mit Lektion ' + n : 'Vom ersten Ton zum Lied') + '</b><span>' + (f === L.length ? 'Tippe auf eine Zahl, um sie zu wiederholen' : f ? x.t + ': ' + x.k : 'Fünf kurze Lektionen ohne Vorwissen') + '</span></div><button type="button" class="lk-los" data-n="' + n + '" aria-label="Lektion ' + n + ' starten: ' + x.t + '">' + A.ico.play + '</button></div>' +
     '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="' + (a[i] ? 'da' : i + 1 === n ? 'jz' : '') + '" aria-label="Lektion ' + (i + 1) + ': ' + y.t + (a[i] ? ', geschafft' : '') + '">' + (a[i] ? HAKEN : i + 1) + '</button>'; }).join('<i></i>') + '</div></div>';
 }
-function binde(e) { Array.prototype.forEach.call(e.querySelectorAll('[data-n]'), function (b) { b.onclick = function () { oeffnen(+this.dataset.n); }; }); }
+function binde(e) { Array.prototype.forEach.call(e.querySelectorAll('[data-n]'), function (b) { b.onclick = function () { oeffnen(+this.dataset.n); }; }); Array.prototype.forEach.call(e.querySelectorAll('[data-l]'), function (b) { b.onclick = function () { liedOeffnen(this.dataset.l); }; }); }
 function startseite() {
-  var e = document.getElementById('lkhome'), zeig = an() && A.neuling() && fertig() < L.length;
+  var e = document.getElementById('lkhome'), zeig = zeigHeim();   /* 26.12. (Fund N5): die Karte bleibt, auch nach Lektion 5 */
   if (!zeig) { if (e) e.remove(); return; }
   if (!e) { e = document.createElement('div'); e.id = 'lkhome'; document.getElementById('welcome').insertAdjacentElement('beforebegin', e); }
   var vor = document.getElementById(A.leer() ? 'welcome' : 'recent'); if (e.nextElementSibling !== vor) vor.insertAdjacentElement('beforebegin', e);   /* wer schon Stücke hat, sieht zuerst seine */
@@ -101,6 +149,14 @@ var CSS = '#lkarte{position:fixed;z-index:26;left:12px;right:12px;top:calc(env(s
 '#lkarte .lk-m{min-height:0;margin-top:6px;font-size:13.5px;color:#C9A8FF}#lkarte .r{display:flex;justify-content:space-between;align-items:center;margin-top:12px}#lkarte .r button{min-height:46px;margin:0;width:auto;font:600 15px var(--ui);border-radius:999px}#lkarte .lk-h{padding:0 16px;color:#E3D9F7;border:1px solid rgba(185,162,255,.4);background:rgba(139,92,246,.12)}#lkarte .go{padding:0 24px;color:#fff;border:1px solid #C69DEA;background:linear-gradient(180deg,#9A3CE9,#5A21BE);box-shadow:0 0 16px rgba(165,68,230,.5)}' +
 '@media (orientation:landscape) and (max-height:520px){#lkarte{top:calc(env(safe-area-inset-top,0px) + 8px);max-width:560px;padding:8px 16px 10px}#lkarte p{min-height:0}#lkarte .r{margin-top:8px}#lkarte .r button{min-height:44px}}' +
 '.rm #lkarte{animation:none}' +
+'.lk-nur #focus,.lk-nur .top .acts,.lk-nur #secbar,.lk-nur #controls,.lk-nur #vppause{display:none!important}.lk-nur #lkleiste{display:flex}' +
+'#lkleiste{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;gap:8px;padding:22px 12px calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;background:linear-gradient(180deg,rgba(9,6,20,0),rgba(9,6,20,.9) 42%)}#lkleiste button{flex:1 1 0;min-width:0;max-width:190px;min-height:52px;margin:0;padding:6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;color:#E3D9F7;font:600 13.500px/1.15 var(--ui);border:1px solid rgba(185,162,255,.4);background:rgba(38,24,82,.92)}#lkleiste svg{width:20px;height:20px;flex:none}#lkleiste span{display:block}' +
+'#micbar.nah{box-shadow:0 0 0 2px #C49AFF,0 10px 30px rgba(5,3,20,.5)}#micbar.nah #mhear{color:#F1E8FF;font-weight:600}' +
+'#lkende{position:fixed;inset:0;z-index:47;overflow:auto;display:flex;background:radial-gradient(90% 60% at 50% 0%,rgba(168,84,255,.38),rgba(168,84,255,0) 70%),linear-gradient(180deg,#241A4E,#0D0626);color:#F5F1FF;font-family:var(--ui);animation:bspUp .32s cubic-bezier(.2,.8,.2,1) both}.rm #lkende{animation:none}' +
+'.lke-p{margin:auto;width:100%;max-width:460px;padding:calc(env(safe-area-inset-top,0px) + 20px) 22px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;align-items:center;text-align:center}.lke-o{width:112px;height:112px;filter:drop-shadow(0 8px 22px rgba(246,190,59,.35))}.lke-p small{margin-top:10px;font:600 13px var(--ui);color:#F6BE3B}.lke-p h3{margin:6px 0 8px;font:600 26px/1.15 var(--serif)}.lke-p p{margin:0;font:400 15px/1.45 var(--ui);color:#D3CBE3}' +
+'.lke-p ul{list-style:none;margin:14px 0 20px;padding:0;width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}.lke-p li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(139,92,246,.14);border:1px solid rgba(185,162,255,.28);font:500 15px/1.35 var(--ui)}.lke-p li svg{flex:none;width:20px;height:20px;color:#7BE7B0}' +
+'.lke-p .go{width:100%;min-height:60px;margin:0;padding:8px 16px;border-radius:18px;color:#fff;border:1px solid #C69DEA;background:linear-gradient(180deg,#9A3CE9,#5A21BE);box-shadow:0 0 18px rgba(165,68,230,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.lke-p .go b{font:600 16.500px var(--ui)}.lke-p .go span{font:400 13.5px var(--ui);color:#E9DCFF}.lke-h{width:100%;min-height:48px;margin:8px 0 0;border:0;background:none;color:#C9A8FF;font:600 15px var(--ui)}' +
+'@media (orientation:landscape) and (max-height:520px){.lke-o{width:64px;height:64px}.lke-p ul{margin:8px 0 10px;gap:5px}.lke-p li{padding:6px 12px}}' +
 '.lk-b{margin:0 0 18px;padding:16px;border-radius:22px;color:#F2EEF6;font-family:var(--ui);background:radial-gradient(80% 130% at 100% 0%,rgba(168,84,255,.32),rgba(168,84,255,0) 62%),linear-gradient(180deg,#241A4E,#15103A);box-shadow:inset 0 0 0 1px #3A2E6E,inset 0 1px 0 rgba(255,255,255,.18),0 12px 30px rgba(0,0,0,.4)}' +
 '.lk-k{display:flex;align-items:center;gap:14px}.lk-k>div{flex:1;min-width:0}.lk-k small{display:block;font-size:13px;font-weight:600;color:#C9A8FF}.lk-k b{display:block;margin:3px 0 4px;font-size:19px;font-weight:600;line-height:1.2}.lk-k span{display:block;font-size:14px;line-height:1.35;color:#BDB3D2}' +
 '.lk-los{flex:none;width:56px;height:56px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,#8E4DF5,#5A21BE);box-shadow:0 0 0 2px rgba(255,255,255,.22),0 8px 22px rgba(90,33,190,.6)}.lk-los svg{width:24px;height:24px;margin-left:3px}' +
@@ -108,7 +164,10 @@ var CSS = '#lkarte{position:fixed;z-index:26;left:12px;right:12px;top:calc(env(s
 
 window.KTLektion = {
   start: function (a) { A = a; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); },
-  an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ueben(true); },
-  ergebnis: ergebnis, weiter: weiter, startseite: startseite, karte: karte, binde: binde
+  an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, ansehen: function () { ansehen(OHNE); },
+  ergebnis: ergebnis, weiter: weiter, startseite: startseite, karte: karte, binde: binde,
+  /* 26.12.: Sterne der Lektionen für Ring, Fortschritt und Erfolge; Lernweg nach Lektion 5 */
+  sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: a.filter(Boolean).length }; },
+  lernt: function () { return !!A && lernt(); }, weiterlernen: weiterlernen, endeZu: endeZu, abschluss: abschluss, lied: function () { return A ? lied() : ''; }
 };
 })();
