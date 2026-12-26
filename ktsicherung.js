@@ -80,12 +80,14 @@ function einspielen(d) {
     ['kt:stufe:', 'kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
   });
   L.sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); put('kt:lib', JSON.stringify(L));
-  var T = obj(get('kt:days')) || {}; Object.keys(d.tage || {}).forEach(function (k) { if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)) T[k] = Math.max(+T[k] || 0, num(d.tage[k], 0, 86400, 0)); }); put('kt:days', JSON.stringify(T));
+  /* 26.12. (F33): mitzählen, was außer den Liedern dazukam. Vorher hieß es „Alles war schon da“, obwohl Übungszeit und Lektions-Sterne kamen */
+  var tage = 0, lekt = false;
+  var T = obj(get('kt:days')) || {}; Object.keys(d.tage || {}).forEach(function (k) { if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)) { var w = num(d.tage[k], 0, 86400, 0); if (w > (+T[k] || 0) + 0.5) tage++; T[k] = Math.max(+T[k] || 0, w); } }); put('kt:days', JSON.stringify(T));
   var F = obj(get('kt:fav')); F = Array.isArray(F) ? F : []; (Array.isArray(d.favoriten) ? d.favoriten : []).forEach(function (id) { if (typeof id === 'string' && da[id] && F.indexOf(id) < 0) F.push(id); }); put('kt:fav', JSON.stringify(F.slice(0, 100)));
   var E = obj(get('kt:erfolge')); if (Array.isArray(d.erfolge) && d.erfolge.length) { E = Array.isArray(E) ? E : []; d.erfolge.slice(0, 100).forEach(function (e) { if (typeof e === 'string' && /^[a-z]+\d+$/.test(e) && E.indexOf(e) < 0) E.push(e); }); put('kt:erfolge', JSON.stringify(E)); }
-  var K = obj(get('kt:lekt')), M = Array.isArray(d.lektionen) ? d.lektionen : []; K = Array.isArray(K) ? K : []; if (M.length) put('kt:lekt', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { return Math.max(num(K[i], 0, 3, 0), Math.round(num(M[i], 0, 3, 0))); })));
+  var K = obj(get('kt:lekt')), M = Array.isArray(d.lektionen) ? d.lektionen : []; K = Array.isArray(K) ? K : []; if (M.length) put('kt:lekt', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { var a = num(K[i], 0, 3, 0), b = Math.round(num(M[i], 0, 3, 0)); if (b > a) lekt = true; return Math.max(a, b); })));
   if (!get('kt:goal') && /^(5|10|15|20|30)$/.test(d.ziel)) put('kt:goal', d.ziel);
-  return { neu: neu, besser: besser, aus: aus, voll: voll };
+  return { neu: neu, besser: besser, aus: aus, voll: voll, tage: tage, lekt: lekt };
 }
 
 function sagen(t) { $('sichinfo').textContent = t; }
@@ -102,7 +104,7 @@ function holen(f) {
   fr.onload = function () {
     var r; try { r = einspielen(obj(String(fr.result))); } catch (e) { sagen(/Sicherung/.test(e.message) ? e.message : 'Die Sicherung ist beschädigt und wurde nicht ganz übernommen.'); return; }
     window.KTCore.libNeu();
-    var t = [r.neu ? r.neu + (r.neu === 1 ? ' Lied' : ' Lieder') + ' zurückgeholt' : '', r.besser ? r.besser + '-mal bessere Sterne übernommen' : ''].filter(Boolean).join(', ') || (r.aus ? 'Nichts Neues übernommen' : 'Alles war schon da');
+    var t = [r.neu ? r.neu + (r.neu === 1 ? ' Lied' : ' Lieder') + ' zurückgeholt' : '', r.besser ? r.besser + '-mal bessere Sterne übernommen' : '', r.tage ? (r.tage === 1 ? 'Übungszeit von einem Tag ergänzt' : 'Übungszeit von ' + r.tage + ' Tagen ergänzt') : '', r.lekt ? 'Sterne aus den Lektionen übernommen' : ''].filter(Boolean).join(', ') || (r.aus ? 'Nichts Neues übernommen' : 'Alles war schon da');
     sagen(t + '.' + (r.neu ? ' Wähle das Video beim Öffnen einmal neu aus, die Noten sind schon da.' : '') + (r.aus ? ' ' + r.aus + (r.aus === 1 ? ' Lied fehlt' : ' Lieder fehlen') + ', weil höchstens 150 Platz haben oder die Noten dazu nicht in der Datei sind.' : '') + (r.voll ? ' Der Speicher ist voll, ein Teil fehlt.' : ''));
   };
   fr.readAsText(f);

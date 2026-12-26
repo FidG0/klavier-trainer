@@ -221,8 +221,25 @@ var toastT = null;
 function toast(msg, action, fn) {
   var el = $('toast'); el.textContent = msg;
   if (action) { var b = document.createElement('button'); b.textContent = action; b.onclick = function () { el.style.display = 'none'; if (fn) fn(); }; el.appendChild(b); }
-  el.style.display = 'block'; clearTimeout(toastT);
+  el.style.display = 'block'; clearTimeout(toastT); toastOrt(el);
   toastT = setTimeout(function () { el.style.display = 'none'; }, action ? 9000 : 3600);
+}
+/* 26.12. (F30): Meldungen lagen im Spiel über der Handwahl und bei offenem Blatt über dessen Kopf. Jetzt: im Spiel am oberen Rand der Bühne
+   (dort sind die Noten noch weit weg), bei einem offenen Blatt im freien Streifen darüber, auf der Startseite wie bisher über der Leiste unten */
+function toastOrt(el) {
+  el.style.top = ''; el.style.bottom = '';
+  try {
+    var blatt = null, y = null;
+    ['xsheet', 'wsheet', 'psheet', 'sheet'].some(function (i) { var e = $(i); if (e && e.style.display === 'block') { blatt = e.querySelector('.p'); return true; } return false; });
+    if (blatt) {
+      var bt = blatt.getBoundingClientRect().top;
+      /* Blatt über die ganze Höhe (Einstellungen): oben stünde die Meldung auf Pfeil und Titel, also unten wie auf der Startseite */
+      if (bt < 40) { el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (PERF.hud ? 70 : 18) + 'px)'; return; }
+      y = bt - el.offsetHeight - 8;
+    }
+    else if (!document.body.classList.contains('home-on')) y = $('stagewrap').getBoundingClientRect().top + 8;
+    if (y != null) { el.style.bottom = 'auto'; el.style.top = 'max(calc(env(safe-area-inset-top) + 6px), ' + Math.round(y) + 'px)'; }
+  } catch (e) {}
 }
 var wake = 120;
 function dirty() { wake = 120; }
@@ -850,7 +867,7 @@ function stufenBlatt(o) {
   var alt = document.querySelector('.stfblatt'); if (alt) alt.remove();
   var TX = ['', 'Die Melodie und einzelne ruhige Bässe', 'Melodie mit Begleitton, einfache Griffe links', o.basis === 2 ? 'Volle Griffe rechts, weite Figuren links' : 'Alle Töne, nichts vereinfacht'], el = document.createElement('div');
   el.className = 'bsheet stfblatt';
-  el.innerHTML = '<div class="p" role="dialog" aria-label="Schwierigkeit wählen"><div class="grab"></div><div class="smhead"><span class="sth"' + (o.bild ? ' style="background-image:url(\'' + o.bild + '\')"' : '') + '></span><div><h3>' + esc(o.name) + '</h3><small>' + esc(o.klein || '') + '</small></div></div><div class="stf-l" role="radiogroup" aria-label="Schwierigkeit">' +
+  el.innerHTML = '<div class="p" role="dialog" aria-modal="true" aria-label="Schwierigkeit wählen"><div class="grab"></div><div class="smhead"><span class="sth"' + (o.bild ? ' style="background-image:url(\'' + o.bild + '\')"' : '') + '></span><div><h3>' + esc(o.name) + '</h3><small>' + esc(o.klein || '') + '</small></div></div><div class="stf-l" role="radiogroup" aria-label="Schwierigkeit">' +
     [1, 2, 3].map(function (st) {
       return '<button type="button" role="radio" aria-checked="' + (st === o.jetzt) + '" class="stf-k' + (st === o.jetzt ? ' on' : '') + '" data-st="' + st + '">' + stufePunkte(st) + '<span><b>' + KTStufen.NAMEN[st] + '</b><small>' + TX[st] + '</small><em></em></span></button>';
     }).join('') + '</div></div>';
@@ -1169,10 +1186,13 @@ document.addEventListener('keydown', function (e) {
   else if (e.code === 'ArrowLeft') $('prev').click();
   else if (e.code === 'KeyR') $('repeat').click();
 });
+/* 26.12. (N33): die Leiste zählte Anschläge (ein Griff aus drei Tönen = 1), Karte und Stufenblatt zählen Töne: „Ton 0 von 209“ gegen „261 Töne“.
+   Jetzt zählt die Leiste dieselben Töne. tonNr(i) = wie viele Töne bis einschließlich Anschlag i erklungen sind */
+function tonNr(i) { var E = S.vevents; if (i < 0 || !E.length) return 0; var e = E[Math.min(i, E.length - 1)]; return e.idx[e.idx.length - 1] + 1; }
 function updateUI() {
   updateSub();
-  $('ntot').textContent = S.vevents.length;
-  $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
+  $('ntot').textContent = S.vnotes ? S.vnotes.length : S.vevents.length;
+  $('ncur').textContent = tonNr(evIdx(T()));
   $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime); TXT.tc = TXT.nc = '';
   $('tdur').textContent = v.duration || S.set.fullbar === false ? fmt(v.duration || 0, 0) : fmt(S.notes.length ? S.notes[S.notes.length - 1].e : 0, 0);   /* Paket U 17.12. (Planer: „0:00.0 / 0:00“ wirkt billig): ohne Videolänge die Länge aus dem letzten Ton (Planer 6.6.18: der Platzhalter „–:––“ wirkte im Blindtest kaputt) */
   $('clrAB').classList.toggle('vis', S.A != null || S.B != null); $('clrAB').parentNode.classList.toggle('ab', S.A != null || S.B != null);
@@ -3716,6 +3736,8 @@ function perfProbe() {
 }
 function perfTestStart() {
   if (PERF.test) return;
+  /* 26.12.: von der Startseite gestartet lief der Test unsichtbar an und erst im nächsten Stück weiter. Er misst die Spielansicht, also dort starten */
+  if (S.demo || $('empty').style.display !== 'none') { toast('Öffne zuerst ein Stück und starte den Leistungstest dann von dort.'); return; }
   $('sheet').style.display = 'none';
   var started = false;
   if (!S.demo && v.paused && S.notes.length) { v.play().catch(function () {}); started = true; }
@@ -3799,7 +3821,7 @@ function perfTestTick(ts) {
   PERF.test = null; if (T0.started) v.pause();
   var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
   var lines = [
-    'Klavier Trainer ' + VERSION + (/fidg0\.github\.io$/i.test(location.hostname) ? '' : ' (Testfassung, ' + location.hostname + ')') + ', Leistungstest 30 s',
+    'Klavier Trainer ' + VERSION + (/fidg0\.github\.io$/i.test(location.hostname) ? '' : ' (Testfassung, ' + location.hostname + ')') + ', Leistungstest ' + Math.round((performance.now() - T0.t0) / 1000) + ' s (30 s Spiel, danach Proben)',
     'Gerät: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160),
     'Bildschirm: ' + innerWidth + ' x ' + innerHeight + ' bei Pixeldichte ' + (devicePixelRatio || 1).toFixed(2),
     'Thema: ' + THM.key + ', Effekte ' + (S.set.fx ? 'an' : 'aus') + ', Hände ' + (S.set.hands ? 'an' : 'aus') + ', ' + (S.demo ? 'Demo' : S.notes.length + ' Töne'),
@@ -3938,7 +3960,7 @@ function tick(ts) {
     var tt = T();
     if (S.stepOn && S.stopAt != null && tt >= S.stopAt - 0.012) { v.pause(); seekDisp(S.stopAt + 0.015); S.stopAt = null; updateUI(); }
     else if (S.loopOn && S.A != null && S.B != null && S.B > S.A && v.currentTime >= S.B) { v.currentTime = S.A; armStop(); }
-    var tc1 = fmt(v.currentTime), nc1 = String(Math.max(0, evIdx(T()) + 1));   /* 13.12.: nur bei Änderung schreiben, sonst jedes Bild neues Layout */
+    var tc1 = fmt(v.currentTime), nc1 = String(tonNr(evIdx(T())));   /* 13.12.: nur bei Änderung schreiben, sonst jedes Bild neues Layout */
     if (tc1 !== TXT.tc) { TXT.tc = tc1; $('tcur').textContent = tc1; } if (nc1 !== TXT.nc) { TXT.nc = nc1; $('ncur').textContent = nc1; }
     if (SEC.length && !P.active) { var si = curSecIdx(); if (si >= 0 && si !== secSeen) { secSeen = si; updateSub(); } }   /* Runde 13 (Prüfer r18): "Teil x von y" und die Teilleiste laufen beim Spielen mit, nicht nur beim Anhalten */
     wake = 120;
@@ -4137,7 +4159,7 @@ function micQuelle(ctx, src, g) {
 }
 /* 13.12.: onFail(Text) wird bei jedem Scheitern gerufen (auch ohne Mikrofon auf dem Gerät), damit eine Übung nie halb gestartet hängen bleibt */
 function micStart(cb, onFail) {
-  var fail = function (t) { if (onFail) onFail(t); else toast(t); };
+  var fail = function (t) { if (onFail) onFail(t); else if (/nicht erlaubt/.test(t)) toast(t, 'OK'); else toast(t); };   /* die Anleitung bleibt stehen, bis man sie gelesen hat */
   if (S.demo || !S.vevents.length) { toast('Erst ein Video wählen'); return; }
   if (midiAn() && !M.on && !MR.will) { midiStart(cb); return; }
   if (!window.KTListen || !window.KTSession) { fail('Mithören nicht geladen.'); return; }
@@ -4165,7 +4187,7 @@ function micStart(cb, onFail) {
     if (fuerUeb && !(P.active && P.byMic)) return;   /* Übung schon verlassen: nicht hinterher noch „Ansehen“ starten */
     if (P.active && P.byMic) { P.byMic = false; pracStop(); }   /* sonst blieb die Übung „an“, obwohl nichts lief */
     var m = (err && err.name) || ''; 
-    fail(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. Erlaube es in den Einstellungen deines Handys für diese App.' : 'Mikrofon nicht verfügbar.');
+    fail(m === 'NotAllowedError' || m === 'SecurityError' ? 'Mikrofon nicht erlaubt. ' + micHowTo() : 'Mikrofon nicht verfügbar.');   /* 26.12. (F32): derselbe Weg wie auf der Karte (vorher hier „Einstellungen deines Handys“, dort „Schloss neben der Adresse“) */
   });
 }
 /* ---- E-Piano per Kabel (26.12.2026, ktmidi.js) ---- Statt des Mikrofons liefern die Tasten selbst. Alles danach (Warten, Fluss, Mitspielen, Sterne) bleibt gleich:
@@ -4245,7 +4267,7 @@ $('micbtn').onclick = function () { if (P.active) { pracStop(); if (M.on) micSto
 /* ============ Einstellungen ============ */
 function applySettingsUI() {
   $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : S.set.handStyle === 'ref' ? 'ref' : 'photo'; $('sSkin').value = S.set.skin || 'warm'; $('sLook').value = S.set.look === 'classic' ? 'classic' : 'neon'; $('rowskin').style.display = S.set.handStyle === 'crystal' ? 'none' : '';
-  $('sens').value = S.set.sens; $('sWidth').value = String(S.set.width); $('sFall').value = String(S.set.fall); if ($('sFall').selectedIndex < 0) { var fo = Array.prototype.map.call($('sFall').options, function (o) { return +o.value; }); $('sFall').value = String(fo.reduce(function (b, x) { return Math.abs(x - S.set.fall) < Math.abs(b - S.set.fall) ? x : b; })); } $('sSync').value = S.set.sync;
+  $('sens').value = S.set.sens; $('sWidth').value = String(S.set.width); $('sFall').value = String(S.set.fall); if ($('sFall').selectedIndex < 0) { var fo = Array.prototype.map.call($('sFall').options, function (o) { return +o.value; }); $('sFall').value = String(fo.reduce(function (b, x) { return Math.abs(x - S.set.fall) < Math.abs(b - S.set.fall) ? x : b; })); } $('sSync').value = S.set.sync; syncText();
   [['tHands', 'hands'], ['tNames', 'names'], ['tFzahl', 'fzahl'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
   $('vidbtn').classList.toggle('on', !!S.set.video); setTimeout(function () { renderTimelineLayer(); dirty(); }, 60);
@@ -4281,7 +4303,14 @@ $('sFxq').onchange = function () { S.set.fxq = +this.value || 0; if (!S.set.fxq)
 $('tPerf').onclick = function () { PERF.hud = !PERF.hud; this.classList.toggle('on', PERF.hud); $('perfhud').style.display = PERF.hud ? 'block' : 'none'; PERF.hudT = 0; dirty(); };
 $('sSkin').onchange = function () { S.set.skin = this.value; saveSettings(); dirty(); };
 $('sFall').onchange = function () { S.set.fall = parseFloat(this.value); saveSettings(); dirty(); };
-$('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); };
+$('sSync').oninput = function () { S.set.sync = parseInt(this.value, 10); saveSettings(); dirty(); syncText(); };
+/* 26.12. (F37): der Regler zeigte keinen Wert und ließ sich nicht zurücksetzen */
+function syncText() {
+  var x = parseInt(S.set.sync, 10) || 0;
+  $('sSyncT').textContent = x > 0 ? 'Die Tasten leuchten jetzt ' + x + ' ms früher.' : x < 0 ? 'Die Tasten leuchten jetzt ' + (-x) + ' ms später.' : 'Schieb den Regler, wenn die Tasten zu früh oder zu spät leuchten. Jetzt steht er auf 0.';
+  $('sSync0').hidden = x === 0;
+}
+$('sSync0').onclick = function () { S.set.sync = 0; $('sSync').value = 0; $('sSync').dispatchEvent(new Event('input', { bubbles: true })); };
 $('sens').onchange = function () {
   S.set.sens = parseInt(this.value, 10); saveSettings();
   if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
@@ -5046,7 +5075,7 @@ function micHowTo() {
 function micDenyCard(why, again) {
   var old = document.querySelector('.micdeny'); if (old) old.remove();
   var deny = /nicht erlaubt/.test(why), el = document.createElement('div'); el.className = 'bsheet micdeny';
-  el.innerHTML = '<div class="p" role="alertdialog" aria-label="Mikrofon"><div class="grab"></div><h3>' + (deny ? 'Das Mikrofon ist gesperrt' : 'Kein Mikrofon') + '</h3>' +
+  el.innerHTML = '<div class="p" role="alertdialog" aria-modal="true" aria-label="Mikrofon"><div class="grab"></div><h3>' + (deny ? 'Das Mikrofon ist gesperrt' : 'Kein Mikrofon') + '</h3>' +
     '<p>Für Warten und Mitspielen hört die App über das Mikrofon, welche Taste du spielst. ' + (lekt() ? 'Bis dahin schaust du zu und spielst mit.' : 'Bis dahin läuft der Teil zum Mitlesen.') + '</p>' +
     (deny ? '<ol>' + (window.KTNative ? '<li>Handy-<b>Einstellungen</b> öffnen</li><li><b>Apps</b>, dann <b>Klavier Trainer</b></li><li><b>Berechtigungen</b>, dann <b>Mikrofon</b>: „Zulassen“</li>' : '<li>Oben neben der Adresse auf das <b>Schloss</b> tippen</li><li><b>Mikrofon</b> auf „Zulassen“ stellen</li><li>Hier auf „Nochmal versuchen“ tippen</li>') + '</ol>' : '<p>' + esc(why) + '</p>') +
     '<button class="key mdgo" type="button">Nochmal versuchen</button><button class="ghost mdno" type="button">Erstmal ansehen</button></div>';
@@ -5140,6 +5169,10 @@ function vidPurge(id) { libDB().then(function (db) { db.transaction('v', 'readwr
 /* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
 function libPurge(id) {
   if (!id) return;
+  /* 26.12. (F44): die Kennung gelöschter Stücke blieb in den Favoriten stehen */
+  try { var fv0 = favList(), fv1 = fv0.filter(function (x) { return x !== id; }); if (fv1.length !== fv0.length) localStorage.setItem('kt:fav', JSON.stringify(fv1)); } catch (e) {}
+  /* und „zuletzt offen“ zeigte nach einem abgebrochenen Import auf ein Stück, das es nicht mehr gibt */
+  try { var lv0 = readObj('kt:lastView'); if (lv0 && lv0.id === id) localStorage.setItem('kt:lastView', JSON.stringify({ home: 1, at: Date.now() })); } catch (e) {}
   try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kt:') === 0 && k !== 'kt:lib' && k.slice(-id.length - 1) === ':' + id) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
   vidPurge(id);
 }
@@ -5398,6 +5431,17 @@ function bspBlatt() {
 if (window.MutationObserver) ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg', 'onb'].forEach(function (id) {
   var e = $(id); if (e) new MutationObserver(function () { setTimeout(bspBlatt, 0); }).observe(e, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
 });
+/* 26.12. (T41): solange ein Blatt, eine Rückfrage, die Analyse oder die Einführung offen ist, ist der Hintergrund für Tastatur und Vorleser gesperrt.
+   Alle diese Ebenen decken den ganzen Bildschirm, für Finger ändert sich nichts. Vorher konnte der Fokus hinter ein offenes Blatt wandern */
+function hintergrundSperre() {
+  var vis = function (id) { var e = $(id); return !!e && e.style.display !== 'none' && e.style.display !== '' && getComputedStyle(e).display !== 'none'; };
+  var offen = vis('sheet') || vis('psheet') || vis('wsheet') || vis('xsheet') || vis('busy') || !$('isheet').hidden || !$('asheet').hidden || !$('cdlg').hidden || !$('onb').hidden || !!document.querySelector('.stfblatt,.smenu,.micdeny');
+  ['app', 'empty', 'bnav'].forEach(function (id) { var e = $(id); if (!e) return; if (offen) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
+}
+if (window.MutationObserver) {
+  ['sheet', 'psheet', 'wsheet', 'xsheet', 'isheet', 'asheet', 'cdlg', 'onb', 'busy'].forEach(function (id) { var e = $(id); if (e) new MutationObserver(hintergrundSperre).observe(e, { attributes: true, attributeFilter: ['style', 'hidden'] }); });
+  new MutationObserver(hintergrundSperre).observe(document.body, { childList: true });
+}
 /* Prüfer 17.12.: Menüs, Mikrofon-Hinweis und Abschluss werden in body eingefügt und entfernt, auch das muss den Hinweis zurückholen */
 if (window.MutationObserver) new MutationObserver(function () { if (BSP && BSP.pend) setTimeout(bspBlatt, 0); }).observe(document.body, { childList: true });
 function bspSkip() { bspMark('tipps'); BSP.step = 9; bspClose(); if (bspOn() && v.paused) play(); }
@@ -5472,7 +5516,8 @@ function renderLibViewX() {
     if (LV.f === 'work') return !done && (x.got || 0) > 0;
     return true;
   });
-  R.sort(LV.sort === 'name' ? function (a, b) { return String(a.name).localeCompare(String(b.name), 'de'); } : LV.sort === 'prog' ? function (a, b) { return songPct(b) - songPct(a); } : LV.sort === 'added' ? function (a, b) { return (b.added || 0) - (a.added || 0); } : function (a, b) { return (b.t || 0) - (a.t || 0); });
+  /* 26.12. (F45): nach dem Titel sortieren, der auf der Karte steht („Für Elise“), nicht nach dem vollen Namen („Beethoven: Für Elise“) */
+  R.sort(LV.sort === 'name' ? function (a, b) { return String(shortName(a.name)).localeCompare(String(shortName(b.name)), 'de') || String(a.name).localeCompare(String(b.name), 'de'); } : LV.sort === 'prog' ? function (a, b) { return songPct(b) - songPct(a); } : LV.sort === 'added' ? function (a, b) { return (b.added || 0) - (a.added || 0); } : function (a, b) { return (b.t || 0) - (a.t || 0); });
   box.classList.toggle('grid', LV.grid); $('lvGrid').classList.toggle('on', LV.grid); $('lvList').classList.toggle('on', !LV.grid); $('lsort').value = LV.sort;
   Array.prototype.forEach.call(document.querySelectorAll('#lchips button'), function (b) { b.classList.toggle('on', b.dataset.f === LV.f); b.setAttribute('aria-selected', b.dataset.f === LV.f); });
   /* 14.12. (Masterprompt: leere Liste prüfen): leere Liste ist keine Sackgasse mehr. Oben das eingebaute Beispiel Für Elise als echte Zeile
@@ -5500,7 +5545,7 @@ function songMenu(id) {
   try { own = localStorage.getItem('kt:theme:' + id) || ''; au = localStorage.getItem('kt:themeauto:' + id) || ''; } catch (e) {}
   var TH = KTT.THEMES, opts = '<option value="">Automatisch (' + esc((TH[au] || TH[KTT.DEFAULT] || {}).name || '') + ')</option>' + Object.keys(TH).map(function (k) { return '<option value="' + k + '"' + (own === k ? ' selected' : '') + '>' + esc(TH[k].name) + '</option>'; }).join('');
   var el = document.createElement('div'); el.className = 'bsheet smenu';
-  el.innerHTML = '<div class="p" role="dialog" aria-label="' + esc(it.name) + '"><div class="grab"></div>' +
+  el.innerHTML = '<div class="p" role="dialog" aria-modal="true" aria-label="' + esc(it.name) + '"><div class="grab"></div>' +
     '<div class="smhead" style="--hg:' + songGlow(id) + '"><span class="sth"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '></span><div><h3>' + esc(it.name) + '</h3><small>' + esc(songMeta(it)) + (it.tot ? ' · ' + it.got + ' von ' + it.tot + ' Sternen' : '') + '</small></div></div>' +
     '<button class="key so">' + ICO.play + (open ? 'Weiter üben' : 'Öffnen') + '</button>' +
     '<label class="ilab">Name<input type="text" maxlength="80" value="' + esc(it.name) + '"></label>' +
@@ -6174,7 +6219,7 @@ function bkResult(msg) {
     '<p class="bkd-tip">Stimmt etwas nicht? Das passt du hier an:</p>' +
     '<button class="link" id="bkfix" type="button">' + ICO.sliders + 'Analyse korrigieren</button>';
   $('busy').classList.add('bkok'); var kk = document.querySelector('#busy .bk-kick'); if (kk) kk.textContent = 'Dein Stück ist bereit';
-  var shut = BK.zu = function () { BK.zu = null; $('busy').classList.remove('bkok'); if (kk) kk.textContent = BK.kick || 'Video importieren'; busy(false); };
+  var shut = BK.zu = function () { BK.zu = null; $('busy').classList.remove('bkok'); if (kk) kk.textContent = BK.kick || 'Video importieren'; busy(false); erfolgNachImport(); };
   /* 26.12. (N14): „Jetzt üben“ schloss nur die Karte, man stand pausiert bei 0:00. Jetzt zwei Knöpfe, die tun, was sie sagen */
   $('bkgo').onclick = function () { shut(); setTimeout(function () { if (!S.demo && v.paused) play(); }, 60); };
   $('bkprac').onclick = function () { shut(); setTimeout(openPractice, 60); };
@@ -6191,8 +6236,10 @@ function busyDone(msg) {
      (wer nur üben will, soll nicht aufgehalten werden). Automatische Testläufe (navigator.webdriver) überspringen sie, außer kt:test:bkcard ist 1. */
   var auto = BK.auto, tst = false; BK.auto = false; try { tst = navigator.webdriver && localStorage.getItem('kt:test:bkcard') !== '1'; } catch (e) {}
   if (!auto && !tst && S.songId && S.songId.indexOf('Beispiel - ') !== 0 && S.notes.length) { $('busyh').textContent = 'Dein Stück ist bereit'; setTimeout(function () { bkResult(msg); }, document.body.classList.contains('rm') ? 0 : 450); return; }
-  setTimeout(function () { busy(false); }, document.body.classList.contains('rm') ? 300 : 900);
+  setTimeout(function () { busy(false); erfolgNachImport(); }, document.body.classList.contains('rm') ? 300 : 900);
 }
+/* 26.12. (F53): der Erfolg „Eigenes Lied“ kam erst beim nächsten Besuch der Startseite. Jetzt gleich, sobald das Import-Fenster zu ist */
+function erfolgNachImport() { setTimeout(function () { try { if (window.KTSammlung && !S.demo && S.notes.length) KTSammlung.pruefen(); } catch (e) {} }, 400); }
 /* 12.12. (Import härten): Fehler in Klartext. Vorher stand „schick mir den Text unten“, englische Technik und die Version da.
    Jetzt: was passiert ist und was man tun kann; die Technik nur aufklappbar. Der Eintrag eines gescheiterten neuen Stücks verschwindet wieder. */
 function impErrText(e) {
@@ -6295,7 +6342,8 @@ function thPrev() {
   /* Runde 13 (Prüfer r18: Weiß auf Hellblau 2,1:1): Schrift dunkel auf hellen Feldern, hell auf dunklen, jeweils mindestens 4,5:1 */
   var sw = function (c, lab) { var a = KTT.rgb(c).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }), L = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
     return '<i style="background:' + c + (L > 0.2 ? ';color:#1A1230;text-shadow:none' : '') + '">' + lab + '</i>'; };
-  $('thprev').innerHTML = sw(T.bg, 'Bühne') + sw(T.L, 'Links') + sw(T.R, 'Rechts') + sw(T.sp || T.ui, 'Akzent');
+  $('thprev').innerHTML = sw(T.bg, 'Bühne') + sw(T.L, 'Links') + sw(T.R, 'Rechts') + sw(T.sp || T.ui, 'Leiste');
+  var tc = $('thcap'); if (tc) tc.hidden = false;   /* 26.12. (N37): ein Satz, was die vier Farbfelder zeigen */
 }
 function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; }
 function syncExtraUI() {
@@ -6398,7 +6446,7 @@ function syncSheetPages() {
   $('navstueckt').textContent = nm ? nm : 'Erkennung, Video, Thema für dieses Lied';
   $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
   var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
-  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || !!S.file); show('xopen', song);
+  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
   /* Alte Handstile nur, wenn sie in der aktiven Ansicht wirken */
   var spr = S.set.rstage === true && S.set.hspr === true, hon = !!S.set.hands;
   show('tHSpr', hon && S.set.rstage === true); show('rowhpart', hon && spr); show('sHandStyle', hon && !spr); show('tHThru', hon && !spr); show('t3dh', hon && !spr && !!S.set.stage3d);
@@ -6584,5 +6632,9 @@ window.__kt.bk = BK;   /* 26.12.: Stand des Import-Fensters für tests/rundum (S
 /* Lieder: Suche und Sortierung erst auf Tipp auf die Lupe (Kopf wie im Referenzbild) */
 (function () {
   var b = document.getElementById('lsearchbtn'), sec = document.getElementById('v-lib'); if (!b || !sec) return;
-  b.onclick = function () { var on = !sec.classList.contains('lsearch'); sec.classList.toggle('lsearch', on); b.setAttribute('aria-expanded', on); if (on) setTimeout(function () { var q = document.getElementById('lq'); if (q) q.focus(); }, 60); };
+  b.onclick = function () {
+    var on = !sec.classList.contains('lsearch'), q = document.getElementById('lq'); sec.classList.toggle('lsearch', on); b.setAttribute('aria-expanded', on);
+    if (on) setTimeout(function () { if (q) q.focus(); }, 60);
+    else if (q && q.value) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }   /* 26.12.: beim Schließen der Suche blieb die Liste gefiltert, ohne dass man sah warum */
+  };
 })();

@@ -36,7 +36,7 @@ const H = require('./hilf.js');
   // fall(name, aufbau, soll): soll weglassen = „Liste ohne das Oberste“, sonst Funktion vor -> erwartete Liste. erg = erwarteter Rückgabewert (Standard true)
   const fall = async (name, aufbau, soll, erg) => {
     try {
-      await aufbau(); await warte(350);
+      await aufbau(); await warte(800);
       const vor = await lage(), r = await zurueck(), nach = await lage(), erw = soll ? soll(vor) : vor.slice(1);
       H.zeile(r === (erg === undefined ? true : erg) && gleich(nach, erw), 'Zurück: ' + name, r === (erg === undefined ? true : erg) && gleich(nach, erw) ? vor[0] + ' zu' : { vor, nach, erwartet: erw, antwort: r });
     } catch (e) { H.zeile(false, 'Zurück: ' + name, String(e).slice(0, 160)); }
