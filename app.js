@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.53';
+var VERSION = '6.6.54';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -1156,7 +1156,7 @@ function updateUI() {
   $('ncur').textContent = Math.max(0, evIdx(T()) + 1);
   $('tcur').textContent = fmt(S.demo ? 0 : v.currentTime); TXT.tc = TXT.nc = '';
   $('tdur').textContent = v.duration || S.set.fullbar === false ? fmt(v.duration || 0, 0) : fmt(S.notes.length ? S.notes[S.notes.length - 1].e : 0, 0);   /* Paket U 17.12. (Planer: „0:00.0 / 0:00“ wirkt billig): ohne Videolänge die Länge aus dem letzten Ton (Planer 6.6.18: der Platzhalter „–:––“ wirkte im Blindtest kaputt) */
-  $('clrAB').classList.toggle('vis', S.A != null || S.B != null);
+  $('clrAB').classList.toggle('vis', S.A != null || S.B != null); $('clrAB').parentNode.classList.toggle('ab', S.A != null || S.B != null);
   setPlayIcon(S.demo ? true : v.paused);
   $('stepmode').classList.toggle('on', S.stepOn);
   $('loopT').classList.toggle('on', S.loopOn);
