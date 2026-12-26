@@ -123,7 +123,7 @@ Anlass: Der unabhängige Prüfer fand den Daumen auf Ais (cis-Moll melodisch rec
 
 Der Daumen auf Schwarz in echten Stücken ist selten: von 2922 Tönen war es vorher ein Lauf (Menuett rechts, Fis als tiefster Ton einer Wendung) und sieben gebrochene Akkorde oder Terzen. In Tonleitern kam er nur aus den drei Tabellenfehlern.
 Die Regel „gleiche Figur“ ist begrenzt stark (FIGUR5.fest 8 Punkte). Mit 1000 Punkten blieben 13 statt 20 Figuren verschieden, dafür kamen ein weiter Griff und eine Kreuzung langer Finger dazu. Gewählt wurde der Stand ohne diese Verschlechterung.
-Rechenzeit der Planung (Container unter Last, schnellster von drei Läufen, schwankt stark): Troldhaugen 3828 Töne 274 auf rund 600 ms, Fantaisie 3010 Töne 209 auf rund 300 ms, Entertainer 2621 Töne 178 auf rund 290 ms. Am Handy nicht gemessen.
+Rechenzeit der Planung für die drei längsten Beispielstücke (Container unter Last, die Messung schwankt um das Zwei- bis Dreifache, jeweils schnellster von 15 Läufen vorher und 18 nachher): Troldhaugen 3828 Töne 185 auf 197 ms, Fantaisie 3010 Töne 143 auf 87 ms, Entertainer 2621 Töne 109 auf 114 ms. Der dritte Durchgang ist also in der Streuung nicht zu sehen. Langsamste Läufe: 460 ms vorher, 600 ms nachher. Am Handy nicht gemessen.
 
 ## Was nie immer richtig sein kann
 - Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
