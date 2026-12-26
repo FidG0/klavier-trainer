@@ -46,3 +46,23 @@ Sortier-Netz gegen Geistertöne (24.12.2026)
 1. Lernen und einbauen: tests/erkennung/sortier_ki.py mit sortier_kandidaten.js (Aufrufe im Kopf). Vergleich ohne Netz: KT_SORT=0 vor ton_messen.js, in der App ?sort=0
 Ergebnis (fremdes Klavier, nur Ton): Testsatz 95,0 -> 96,1 %, freie Pedalstücke 90,1 -> 91,5 %, Old Doll praktisch gleich (93,5 -> 93,6 %).
 Testsatz und Lernstücke kommen aus demselben Erzeuger, die freien Pedalstücke sind die ehrlichere Zahl. Weder echtes Klavier noch Handy.
+
+Fehlerarten, Tonlänge, Hände ohne Ton (26.12.2026, Paket G2)
+1. Prüfklavier Upright Piano KW (FreePats, CC0, https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html, Archiv UprightPianoKW-SFZ+FLAC-20220221.7z, 33 MB):
+   python3 tests/erkennung/un7z.py <archiv.7z> <ordner>          (nur nötig, wenn kein 7z da ist)
+   python3 tests/erkennung/kw_bank.py <ordner>/…/samples <bank>  ergibt <midi>_<stärke>.f32 für KT_KLAVIER (Mitspielen) und testset.py
+   python3 tests/erkennung/testset.py <satz-kw> - <bank>         derselbe Testsatz mit dem fremden Klavier
+2. Töne nach Fehlerart:  node tests/erkennung/ton_messen.js <roh> <satz> --arten
+   fehlt nach Lage (bass, mitte, diskant, leise, akkord, lauf, wiederholung), zuviel nach Art, Einsatz früh oder spät, Länge zu lang oder zu kurz
+   (Toleranz 50 ms oder 20 % der Länge), dazu: Wie viele Geistertöne stecken in den unsichersten Tönen (Sicherheit a je Ton).
+   KT_LAENGE=0 davor rechnet die Tonlänge wie vor dem 26.12. (in der App ?laenge=0). Die Spalte Hand nutzt jetzt wie die App die Hand-KI (KT_HANDKI=0: alter Weg).
+3. Hände ohne Ton:       node tests/erkennung/hand_messen.js [--satz zurueck|alle] [--pedal] [--stuecke] [--ohne-ki]
+   Richtige Töne aus beispiel/s-*.json und songs.js hinein, Hände wie in der App heraus, Fehler nach Lage (kreuz, allein, weit, mitte, sonst).
+   Jedes dritte Stück ist zurückgelegt (--satz zurueck) und wird beim Entwickeln nicht einzeln angesehen. KT_WEG=<datei.js> lädt zum Ausprobieren eine eigene handWeg().
+Ergebnis 26.12. (Container, 9 Stücke je sauber und Handy, 3610 Töne je Klavier):
+   Tonlänge richtig: Klavier der App 49,0 -> 65,2 %, fremdes Klavier (KW, zurückgelegt) 49,1 -> 62,1 %.
+   Schnelle Tonwiederholungen: fehlende Töne 103 -> 97 und 97 -> 90, Geistertöne 39 -> 39 und 152 -> 151, F1 97,5 -> 97,6 und 96,1 -> 96,3 %.
+   Hand auf erkannten Tönen (mit Hand-KI): 98,3 -> 98,9 % und 98,5 -> 98,6 %. Mit KT_LAENGE=0 kommen genau die Zahlen von vorher heraus.
+   Hände auf richtigen Tönen, echte Stücke: falsch 4,1 % (46 angesehene Stücke), 3,0 % (26 zurückgelegte), mit Pedal-Längen 5,5 und 4,5 %. Unverändert:
+   vier Regel-Versuche (Spielbarkeit über das ganze Stück, Netz mehrfach fragen, Längen kappen, Haltedauer in fixHands begrenzen) maßen nicht besser.
+   Sicherheit: Die unsichersten 5 % der Töne enthalten 72 % (App-Klavier) und 70 % (KW) aller Geistertöne. Bei den Händen stecken 51 % der Fehler in den 7,6 % Tönen mit |hs| unter 2.
