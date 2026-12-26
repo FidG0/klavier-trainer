@@ -5,6 +5,7 @@
 //   Modi: genau auf den Schlag, mensch bis 60 ms daneben, luecken jeder fünfte Griff fehlt, jeder fünfte Griff ist
 //   falsch einen Halbton daneben, oktave eine Oktave daneben, quinte eine Quinte daneben, akkord ein Ton des Griffs fehlt, klopfen nur ein dumpfer Schlag statt Ton,
 //   daneben alles einen Halbton zu hoch, daneben2 zwei (nur auf Wunsch: daraus darf die App kein verstimmtes Klavier lernen), pause hält 0,12 s nach jedem fünften Griff für eine Sekunde an
+//   daneben12 und danebentief (nur auf Wunsch, 26.12.): alles eine Oktave zu hoch oder zu tief, zum Auszählen, in welcher Richtung die Hör-KI Oktaven verwechselt
 //   spaet (nur auf Wunsch, 26.12.): jeder Griff kommt 140 bis 240 ms zu spät, wie bei jemandem, der hinterherhinkt. Schützt Regeln, die nach der Zeit entscheiden: diese Griffe müssen weiter zählen
 //   Davor möglich: KT_HOER=0 ohne Hör-KI, KT_KLAVIER=<Ordner> anderes Klavier (Dateien <Taste>_<Stärke>.f32, Mono, 48 kHz), KT_CENT=-50 verstimmt, KT_SR=44100 andere Abtastrate
 //   Immer auch an einem Klavier messen, von dem die Hör-KI nichts gelernt hat (Upright Piano KW, siehe LIZENZ-HoerKI.txt), sonst sind die Zahlen geschönt
@@ -22,7 +23,7 @@ function kind(ids) {
   netz(); require(R + '/ktlisten.js'); const app = fs.readFileSync(R + '/app.js', 'utf8');
   const teil = (von, bis) => { const i = app.indexOf(von), j = app.indexOf(bis, i); if (i < 0 || j < 0) throw new Error('app.js: ' + von + ' nicht gefunden'); return app.slice(i, j); };
   const code = ALT ? teil('function followTick(', '/* 23.12.2026: neue Auswertung').trim() + ';followTick' : (/function andereHand.*/.exec(app) || [''])[0] + '\n' + teil('function micStueck(', '/* Ende beim Mitspielen').trim() + ';followNeu.halt = pracHalt;followNeu';
-  const STATT = { daneben: 1, daneben2: 2, falsch: 1, oktave: 12, quinte: 7 }; const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const STATT = { daneben: 1, daneben2: 2, daneben12: 12, danebentief: -12, falsch: 1, oktave: 12, quinte: 7 }; const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   for (const id of ids) for (const hand of ['R', 'L', 'B']) for (const modus of MODI) {
     saat(7); const ev = griffe(LIEDER.find((s) => s.id === id).n.filter((n) => hand === 'B' || n[3] === hand).map((n) => n.slice())).filter((e) => e.t < 32); if (ev.length < 4) continue;
     /* uhr: Zeit im Stück in echte Zeit, um die Pausen verschoben */
