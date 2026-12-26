@@ -1336,7 +1336,7 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
    und alle schon sichtbaren Noten zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
    Die Breite ändert sich nur sehr langsam, damit die Hände nicht größer und kleiner werden. Ergebnis hängt nur von der Zeit ab, keine Federn, kein Nachlaufen.
    Vorher: Für Elise begann mit halb abgeschnittener rechter Hand und geteilter Klaviatur. */
-var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 36, rand: 3.6, weit: false };   /* rand: Tasten von der Handmitte bis zum Bildrand. max: mehr Tasten zeigt sie nicht, nur solche Stellen nimmt der alte Weg mit Teilung */
+var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 32, rand: 3.0, weit: false };   /* rand: Tasten von der Handmitte bis zum Bildrand. max: mehr Tasten zeigt sie nicht, nur solche Stellen nimmt der alte Weg mit Teilung */
 function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
 function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
 function camPlan(q) {
@@ -2102,6 +2102,8 @@ function frame(dt) {
     hlGap(ga, gx, GAP, keyTop, H, uiC);
   } else hlGap(0);
   drawFeedback(X, Wd, keyTop, keyH);
+  /* 26.12. Leiste an der Tastenunterkante wie im Vorbild (0,7 Tasten hoch, Farbe des Themas): auf ihr läuft das Handgelenk der räumlichen Hand aus, statt als Stumpf auf dem dunklen Boden zu enden */
+  if (handsOn && RST && vpOn() && window.KTHand3d && window.KTHandWeich === window.KTHand3d) { var lsH = kw * 0.7, lsG = cx.createLinearGradient(0, keyBot, 0, keyBot + lsH * 1.45); lsG.addColorStop(0, rgba(mixc(THM.ui, WHITE, 0.30), 0.96)); lsG.addColorStop(0.10, rgba(mixc(THM.ui, BLACK, 0.12), 0.94)); lsG.addColorStop(0.62, rgba(mixc(THM.ui, BLACK, 0.42), 0.92)); lsG.addColorStop(0.70, rgba(mixc(THM.ui, BLACK, 0.80), 0.70)); lsG.addColorStop(1, rgba(mixc(THM.ui, BLACK, 0.90), 0)); cx.fillStyle = lsG; cx.fillRect(0, keyBot, W, lsH * 1.45); }
   /* Hände */
   function HXU(u, hk) { return hk === 'L' ? (u - vis.a.s) * kw : vis.a.w * kw + GAP + (u - vis.b.s) * kw; } RSTG.X = HXU;
   var _p1 = performance.now();
@@ -3221,6 +3223,7 @@ if (S.set.hd2 !== false) { RSTW.hw = RSTW2.hw; RSTW.ty = RSTW2.ty; RSTV.hz = RST
 var VP20 = { kh: 6.9, kc: 0.36, ps: 0, nk: 19, nkx: 22, nkx2: 22, hz: 1.1, hzm: 0.45, fz: 0.25, hw: 4.8, fl: 1.04, ty: 0.34, sg: 0.5, si: 0.13 }, VPK = null;   /* Hände: Blindprüfer 20.12. „um ein Drittel zu kurz, hängen nicht unter die Tastatur“, im Video Kuppe bis Handgelenk 1,2 Tastenlängen */
 var VPKV = ['kh', 'kc', 'ps', 'nk', 'nkx', 'nkx2', 'hz', 'hzm'], VPKW = ['slv', 'tint', 'gl', 'rim', 'glC', 'rimC', 'sm', 'gcol', 'sglo'];
 var VP20U = /[?&]vp20=0/.test(location.search);   /* Rückfall nur für diesen Aufruf: ?vp20=0 zeigt die Spielansicht wie 6.6.25 */
+if (/[?&]linie=tief\b/.test(location.search)) VP20.fz = 0.13;   /* 26.12. nur zum Vergleichen, Standard aus: Klaviatur tiefer (Boden 13 statt 25 % der Höhe, Trefferlinie bei rund 72 %). Kehrt die Aufteilung vom 20.12. um, deshalb entscheidet Marvin */
 function vpLv() { return VP20U ? 0 : (S.set.vp20 | 0); }
 function vpOn() { return vpLv() > 0; }
 /* Handwerte gehören zum Handblatt (applyHandSheet setzt hw, fl, ty, Farben neu), darum legt vpHands sie nach jedem Blattwechsel obendrauf */

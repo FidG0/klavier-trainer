@@ -7,7 +7,7 @@
   /* Daumen sitzt tiefer an der Hand als im Modell (Prüfer 25.12.: „liegt fast auf Höhe des kleinen Fingers“). RUH: Gelenke im Modell, J0: im Bild */
   var RUH = J0.map(function (q) { return q.map(function (p) { return p.slice(); }); }); J0[0].forEach(function (p) { p[0] += 0.03; p[1] -= 0.09; });
   /* Laenge je Glied (Comic: Finger etwas laenger und schlanker als im Modell) */
-  var K = { len: [1.12, 1.30, 1.28, 1.30, 1.32], slim: -0.010, tilt: 0.30, ol: 1.15, troll: 0.55 };
+  var K = { len: [1.12, 1.40, 1.28, 1.36, 1.50], slim: -0.010, tilt: 0.30, ol: 1.15, troll: 0.55 };
   var SEG = J0.map(function (q, f) { var r = []; for (var s = 0; s < 3; s++) { var d = [q[s + 1][0] - q[s][0], q[s + 1][1] - q[s][1], q[s + 1][2] - q[s][2]], h = Math.hypot(d[0], d[1]); r.push({ L: Math.hypot(h, d[2]) * K.len[f], yaw: Math.atan2(d[0], d[1]), pit: Math.atan2(-d[2], h) }); } return r; });
   function mul(a, b) { var r = new Array(9); for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return r; }
   function mv(a, v) { return [a[0] * v[0] + a[1] * v[1] + a[2] * v[2], a[3] * v[0] + a[4] * v[1] + a[5] * v[2], a[6] * v[0] + a[7] * v[1] + a[8] * v[2]]; }
@@ -20,8 +20,8 @@
   /* Winkel je Glied gegen die Handebene (Tabellen statt Formeln, weil reach beim Planen hunderttausendfach läuft) */
   var A0 = [[0.30, 0.28, 0.30], [0.03, 0.14, 0.12]], AC = [[0, 0.55, 1.0], [0.50, 1.55, 1.75]], AU = [[0.55, 0.30, 0.15], [1, 0.22, 0.08]];
 /*PITS*/
-  function yawS(f, s, q) { return f === 0 ? q.yaw + [-0.18, 0.02, 0.22][s] * (1 - q.c * 0.3) : q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * 0.5; }
-  var YAW0 = [-0.46, -0.05, 0.0, 0.03, 0.14], YMIN = [-1.00, -0.62, -0.38, -0.12, 0.02], YMAX = [0.0, 0.30, 0.34, 0.50, 0.68];
+  function yawS(f, s, q) { return f === 0 ? q.yaw + [-0.36, 0.06, 0.34][s] * (1 - q.c * 0.3) : q.yaw + (SEG[f][s].yaw - SEG[f][0].yaw) * 0.5; }
+  var YAW0 = [-0.40, -0.05, 0.0, 0.0, 0.10], YMIN = [-1.00, -0.62, -0.38, -0.12, 0.02], YMAX = [0.0, 0.30, 0.34, 0.50, 0.68];
 /*KNOCHEN*/
   function bones(P, out) {
     out.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], 0); var tips = [];
