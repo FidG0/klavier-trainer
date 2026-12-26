@@ -79,7 +79,7 @@ function evalOne(T, D) {
   const zeitFehlt = fn.filter(i => D.some(d => d.p === T[i][2] && Math.abs(d.s - T[i][0]) <= 0.2)).length;
   const dl = M.map(([i, j]) => (D[j].e - D[j].s) - (T[i][1] - T[i][0])).sort((x, y) => x - y), ql = (q) => dl.length ? Math.round(1000 * dl[Math.min(dl.length - 1, q * dl.length | 0)]) : 0;
   let lang = 0, kurz = 0; M.forEach(([i, j]) => { const soll = T[i][1] - T[i][0], ist = D[j].e - D[j].s, tol = Math.max(0.05, 0.2 * soll); if (ist - soll > tol) lang++; else if (soll - ist > tol) kurz++; });
-  return { sicher: D.map((d, j) => [d.a || 0, ud.has(j) ? 0 : 1]), arten, spaet, frueh, zeitFehlt, lang, kurz, laenge: [ql(0.1), ql(0.25), ql(0.5), ql(0.75), ql(0.9)], n: T.length, d: D.length, tp, P, R, F, hand: hand / Math.max(1, tp), fp: fp.length, fn: fn.length, fnLeise, kind, dtMed: dts.length ? dts[dts.length >> 1] : 0, off: offOK / Math.max(1, tp), fnList: fn.map(i => T[i]), fpList: fp.map(j => D[j]) };
+  return { oben: D.map((d, j) => { let rel = ''; for (const o of D) { if (o === d || Math.abs(o.s - d.s) > 0.045 || (o.a || 0) < 0.99) continue; const iv = d.p - o.p; if ([12, 19, 24, 28, 31, -12].includes(iv)) { rel = String(iv); break; } } return [d.a || 0, ud.has(j) ? 0 : 1, rel, d.e - d.s]; }), sicher: D.map((d, j) => [d.a || 0, ud.has(j) ? 0 : 1]), arten, spaet, frueh, zeitFehlt, lang, kurz, laenge: [ql(0.1), ql(0.25), ql(0.5), ql(0.75), ql(0.9)], n: T.length, d: D.length, tp, P, R, F, hand: hand / Math.max(1, tp), fp: fp.length, fn: fn.length, fnLeise, kind, dtMed: dts.length ? dts[dts.length >> 1] : 0, off: offOK / Math.max(1, tp), fnList: fn.map(i => T[i]), fpList: fp.map(j => D[j]) };
 }
 const files = fs.readdirSync(rohDir).filter(f => f.endsWith('.json')).sort();
 const rows = []; let sum = { F: 0, hand: 0, n: 0, P: 0, R: 0, off: 0 };
@@ -115,6 +115,9 @@ if (process.argv.includes('--arten')) {
   /* Weiß die App, wo sie unsicher ist? Sicherheit je Ton (n.a) gegen die Geistertöne */
   const alleS = [].concat(...rows.map(([f, e]) => e.sicher)).sort((x, y) => x[0] - y[0]), gF = alleS.filter((x) => x[1]).length;
   console.log('\nSicherheit je Ton (a): ' + [0.05, 0.1, 0.2].map((q) => { const k = Math.round(q * alleS.length), f = alleS.slice(0, k).filter((x) => x[1]).length; return 'die unsichersten ' + (100 * q) + ' % der Töne (a bis ' + (alleS[k] || [1])[0].toFixed(2) + ') enthalten ' + f + ' von ' + gF + ' Geistertönen'; }).join('; '));
+  /* KT_OBEN=1: Wie viele unsichere Töne liegen auf einem Oberton (Oktave, Duodezime …) eines starken gleichzeitigen Tons, getrennt nach echt und Geist.
+     Ergebnis 26.12.: eine Regel daraus würde mehr echte als falsche Töne löschen. */
+  if (process.env.KT_OBEN) { const al = [].concat(...rows.map(([f, e]) => e.oben)); [0.6, 0.8, 0.9, 0.97, 0.99].forEach((T) => { const g = {}; al.filter((x) => x[0] < T).forEach((x) => { const k = x[2] || 'ohne'; g[k] = g[k] || [0, 0]; g[k][x[1]]++; }); console.log('a unter ' + T + ': ' + Object.keys(g).map((k) => k + ' echt ' + g[k][0] + ' Geist ' + g[k][1]).join(' | ')); }); }
   console.log('\nFehlerarten (Summe über alle Dateien)');
   Object.keys(G).sort().forEach((k) => { const g = G[k]; console.log(k.padEnd(28), 'von ' + String(g.n).padStart(5) + ': ' + Object.keys(g).filter((x) => x !== 'n').map((x) => x + ' ' + g[x] + ' (' + (100 * g[x] / Math.max(1, g.n)).toFixed(1) + ' %)').join(', ')); });
 }
