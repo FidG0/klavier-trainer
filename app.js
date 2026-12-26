@@ -5626,7 +5626,7 @@ function renderProgX() {
   var sti = function (ic, cl) { return '<i class="sti' + (cl ? ' ' + cl : '') + '" aria-hidden="true">' + ICO[ic] + '</i>'; };
   var stb = function (a, b) { return b ? '<div class="stb" aria-hidden="true"><i style="width:' + Math.round(Math.min(1, a / b) * 100) + '%"></i></div>' : ''; };
   $('pgbody').innerHTML = '<div class="stgrid">' +
-    '<div class="stc">' + sti('chart') + '<b>' + wk + ' min</b><span>diese Woche</span></div><div class="stc">' + sti('hourglass') + '<b>' + (h ? h + ' h ' : '') + mi + ' min</b><span>insgesamt geübt</span></div>' +
+    '<div class="stc">' + sti('chart') + '<b>' + wk + ' min</b><span>diese Woche</span></div><div class="stc">' + sti('hourglass') + '<b>' + (h ? h + ' h' + (mi ? ' ' + mi + ' min' : '') : mi + ' min') + '</b><span>insgesamt geübt</span></div>' +
     '<div class="stc">' + sti('star', 'gold') + '<b>' + ls.got + (ls.tot ? ' / ' + ls.tot : '') + '</b><span>Sterne</span>' + stb(ls.got, ls.tot) + '</div><div class="stc">' + sti('target') + '<b>' + ls.done + (ls.parts ? ' / ' + ls.parts : '') + '</b><span>Teile geschafft</span>' + stb(ls.done, ls.parts) + '</div>' +
     '<div class="stc">' + sti('cal') + '<b>' + days + '</b><span>' + (days === 1 ? 'Tag mit Übung' : 'Tage mit Übung') + '</span></div><div class="stc">' + sti('bolt') + '<b>' + best + (best === 1 ? ' Tag' : ' Tage') + '</b><span>längste Serie</span></div></div>' +
     '<div class="gcard pg-week"><h4>' + ICO.chart + 'Diese Woche</h4><div class="wbars">' + bars + '</div></div>' +
