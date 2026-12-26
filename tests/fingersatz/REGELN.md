@@ -103,10 +103,11 @@ Der Daumen bekommt dafür eine eigene Lage unter der Handfläche (`c.rt`). Beim 
 | kontakt.js, 8 Stücke (b504a2c): leer, nie, Sprünge, kreuzt | 20,6 %, 2, 4286, 0,01 % | 21,0 %, 2, 4286, 0,00 % |
 | kontakt.js einzelne Stücke (b504a2c), schlechter | | Revolution sofort 96,5 auf 95,5 %, Sprung „leer“ 43,5 auf 52,0 % |
 | ruhe.js Hand Ruck99 (Sprung, Fantaisie, Revolution) | 0,094, 0,101, 0,179 | 0,093, 0,097, 0,167 (größter Einzelwert Sprung 0,105 auf 0,115 schlechter, Fantaisie 0,158 auf 0,139 besser) |
-| ruhe.js Finger Ruck99 (Sprung, Fantaisie, Revolution) | 0,089, 0,106, 0,158 | 0,092, 0,114, 0,170 (schlechter: der Daumen legt jetzt mehr Weg zurück) |
-| ruhe.js Finger, größter Einzelwert (Sprung, Entertainer, Fantaisie, Revolution) | 0,155, 0,128, 0,374, 0,378 | 0,235, 0,148, 0,386, 0,368 (die ersten drei schlechter) |
-| daumen.js verdeckt beim Unter- oder Übersetzen (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 2,7, 10,1, 4,2, 1,3 % | 3,1, 11,6, 5,7, 6,7 % (dort gehört er unter die Hand) |
-| daumen.js verdeckt sonst (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 0,5, 1,3, 0,8, 0,0 % | 1,1, 1,7, 2,2, 0,3 % (schlechter: Stellen direkt vor oder nach einem Wechsel, außerhalb des Fensters von daumen.js) |
+| ruhe.js Finger Ruck99 (Sprung, Fantaisie, Revolution) | 0,089, 0,106, 0,158 | 0,087, 0,114, 0,170 (Fantaisie und Revolution schlechter: der Daumen legt jetzt mehr Weg zurück) |
+| ruhe.js Finger, größter Einzelwert (Sprung, Entertainer, Fantaisie, Revolution) | 0,155, 0,128, 0,374, 0,378 | 0,175, 0,148, 0,386, 0,368 (die ersten drei schlechter) |
+| daumen.js verdeckt beim Unter- oder Übersetzen (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 2,7, 10,1, 4,2, 1,3 % | 3,1, 11,6, 5,7, 7,4 % (dort gehört er unter die Hand) |
+| daumen.js verdeckt sonst (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 0,5, 1,3, 0,8, 0,0 % | 1,1, 1,7, 2,2, 0,4 % (schlechter: Stellen direkt vor oder nach einem Wechsel, außerhalb des Fensters von daumen.js) |
+| Kuppen am Übungsstück 0 bis 34 s, aus der Rechnung statt vom Bildschirm (links, rechts): Sprünge, Tempo99, Ruck99, Ruckmax | 169 und 266, 0,377 und 0,420, 0,075 und 0,081, 0,128 und 0,166 | 61 und 62, 0,311 und 0,335, 0,061 und 0,060, 0,142 und 0,105 (links Ruckmax schlechter, Daumen beim Arpeggio bei 26,2 s); kein Bild mit zwei Kuppen enger als 0,10 |
 | gemalte Hand (`?hand=alt`): Bahn und Haltung an C-Dur, zwei Oktaven, beide Hände | | 9786 Werte verglichen, Abweichung 0 |
 
 Offen nach Runde 3: Drehung der Hand im weiten Griff (5,9° statt 20 bis 27°), seitliches Mitgehen des Handgelenks, schnelle Läufe (unter 0,15 s je Ton springt die Hand weiter), und der Daumen bleibt nach seinem Ton noch rund 0,2 s unter der Hand.
