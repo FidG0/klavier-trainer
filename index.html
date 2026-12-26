@@ -2075,6 +2075,10 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 .bsp-card p{margin:0 0 18px;font:400 15px/1.45 var(--sans);color:#C5BCD3}
 .bsp-card .key{border-radius:999px!important;min-height:56px}
 .bsp-card .gh{display:block;margin:12px auto 0;font:500 14.5px var(--sans);color:#C4BEC8;background:none;border:0;padding:6px 10px}
+/* 26.12.: Karte am Ende jedes Stücks (endKarte in app.js), gleiche Karte wie beim Beispiel, ohne Sterne und Feuerwerk */
+.endk .bsp-card{padding-top:22px}.endk-n{font:500 14px/1.35 var(--sans);color:#C9A8FF;margin-bottom:8px;overflow-wrap:anywhere}
+.endk-r{display:flex;justify-content:center;gap:8px;margin-top:10px}.endk-r .gh{margin:0;min-height:44px;padding:6px 16px}
+@media (orientation:landscape) and (max-height:520px){.endk .bsp-card{max-width:520px;padding:14px 20px 8px}.endk .bsp-card h3{font-size:24px}.endk .bsp-card p{margin-bottom:12px}.endk .bsp-card .key{min-height:48px}.endk-r{margin-top:4px}}
 @media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
 @media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
 html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!important}   /* Paket B Teil 3: nur für die Grafikprobe im Leistungstest */
@@ -2622,6 +2626,26 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </header>
   <div id="secbar" aria-label="Teile des Stücks"></div>
 
+  <style id="b1spiel">
+  /* 26.12. Paket Spielansicht und Üben. Hand, A, B und Schleife stehen während einer Übung fest und sind dann sichtbar blasser (Funde F1, F43) */
+  #focus.zu button:not(.on){opacity:.38!important}
+  body.ueb-fest #setA,body.ueb-fest #setB,body.ueb-fest #loopT,body.ueb-fest #clrAB,body.ueb-fest #abc,body.ueb-fest #abc2{opacity:.38!important}
+  /* Ergebnis: lange Knopftexte untereinander, Hauptknopf oben (Funde F17, N19). Satz zum Weiterlaufen (Funde F9, N18) */
+  #resc .rbtns.lang{flex-direction:column-reverse!important}
+  #resc .rbtns.lang button{flex:none!important;width:100%;min-height:50px}
+  /* Lernweg: der Teil, bei dem es weitergeht, heißt wie die anderen und trägt eine kleine Marke (Fund F40) */
+  .pbody .pt b .hier{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font:600 12px/1.5 var(--ui);font-style:normal;color:#fff;background:rgba(164,120,255,.34);box-shadow:inset 0 0 0 1px rgba(196,154,255,.6);vertical-align:1px}
+  /* Ergebnis passt immer ins Bild: auf kleinen Handys enger, und notfalls lässt sich die Karte schieben (bei 320 x 568 ragten Titel und „Zum Lernweg“ hinaus) */
+  #resc .rcard{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#resc .rcard::-webkit-scrollbar{display:none}
+  @media (max-height:640px){#resc{padding:12px}#resc .rcard{padding:16px 18px 12px}#resc #rstars{margin:8px 0 2px;min-height:38px}#resc #rstars i{width:34px;height:34px}#resc #rstars i:nth-child(2){width:46px;height:46px;margin-bottom:6px}#resc #rpct{font-size:44px;margin:2px 0 2px}#resc #rmsg{margin-bottom:8px;font-size:15px}#resc #rtricky{margin-top:8px}#resc #rtricky p{margin-bottom:6px}#resc .tk{min-height:44px}#resc .rbtns{margin-top:12px;gap:8px!important}#resc .rbtns button{min-height:44px}#resc #rdone{margin-top:8px;padding:10px 0}#rauto{margin-top:8px}}
+  /* Video eingeblendet (Fund F8): im Hochformat nur so hoch, dass Bühne und Bedienleiste im Bild bleiben. Vorher ragte die Leiste bei 384 x 782 um 48 px hinaus */
+  @media (orientation:portrait){#vwrap:not(.hide) #v{max-height:max(120px,min(34dvh,calc(100dvh - 568px)))}#vwrap:not(.hide)~#stagewrap{min-height:150px}}
+  #rauto{margin-top:10px;font:400 13.5px/1.4 var(--ui);color:#CFC5E6;text-align:center}#rauto:empty{display:none}
+  /* Ergebnis im Querformat: zwei Spalten, links das Ergebnis, rechts die Knöpfe. Vorher lagen „Nochmal“ und „Zum Lernweg“ unter dem Bildrand und kamen nur durch Schieben */
+  @media (orientation:landscape) and (max-height:520px){#resc{padding:10px 16px}#resc .rcard{width:min(700px,100%);display:flex;align-items:center;gap:22px;padding:12px 22px}#resc .rl,#resc .rr{flex:1 1 0;min-width:0}#resc #rstars{margin:4px 0 0}#resc #rpct{font-size:40px}#resc #rmsg{margin-bottom:4px}#resc #rtricky{margin-top:0}#resc .rbtns{margin-top:10px}#resc .rr>.rbtns:first-child,#resc #rtricky:empty+.rbtns{margin-top:0}#resc #rdone{margin-top:6px}}
+  /* schmale Handys: der Pause-Knopf sitzt unter der Zeile „Spiel jetzt“ statt daneben (bei 320 px stießen beide aneinander), die Überschrift der Karte am Ende bleibt einzeilig */
+  @media (max-width:350px){#vppause{top:calc(58px + env(safe-area-inset-top,0px))!important}.endk .bsp-card h3{font-size:26px}}
+  </style>
   <nav class="seg" id="focus" aria-label="Welche Hand">
     <button data-f="L"><span data-i="handL"></span>Links</button>
     <button data-f="B" class="on"><span data-i="hands"></span>Beide</button>
@@ -2650,7 +2674,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
       <button class="rb" id="next" title="Nächster Ton" aria-label="Nächster Ton" data-cap="Weiter" data-i="next"></button>
       <button class="rb sm" id="micbtn" title="Mithören" aria-label="Mithören" data-cap="Mithören" data-i="listen"></button>
       <button class="rb sm" id="fsbtn" title="Vollbild" aria-label="Vollbild" data-cap="Vollbild" data-i="expand"></button>
-      <button class="rb sm" id="spdc" title="Tempo">1x</button>
+      <button class="rb sm" id="spdc" title="Tempo" aria-label="Tempo wechseln">100&#8239;%</button>
       <button class="rb sm" id="abc" title="Abschnitt wiederholen">A·B</button>
     </div>
     <div class="row2">
@@ -3111,17 +3135,19 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div id="xres"><button class="mini" id="xsave">Speichern</button><button class="mini" id="xshare">Teilen</button><button class="mini" id="xcopy">Beschreibung kopieren</button></div>
 </div></div>
 <div id="xstop"><span id="xtime"></span><button id="xend">Fertig</button><button id="xcancel" class="xc">Abbrechen</button></div>
-<div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite">
+<div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite"><div class="rl">
   <div id="rtitle"></div>
   <div id="rstars"></div>
   <div id="rpct"></div>
   <div id="rmsg"></div>
   <div class="rdets"><div id="rdet"></div><div id="rdet2"></div><div id="rdet3"></div></div>
   <div id="rhands"></div>
+  </div><div class="rr">
   <div id="rtricky"></div>
   <div class="rbtns"><button id="ragain" class="ghost">Nochmal</button><button id="rnext" class="key">Weiter</button></div>
+  <div id="rauto" aria-live="polite"></div>
   <button id="rdone" class="link">Zum Lernweg</button>
-</div></div>
+</div></div></div>
 <div id="toast"></div>
 <div id="perfhud"></div><div id="perfres"><pre id="perftxt"></pre><button class="mini" id="perfcopy">Kopieren</button><button class="mini" id="perfclose">Schließen</button></div>
 <script src="kthoer.js"></script>

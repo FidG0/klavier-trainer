@@ -32,14 +32,20 @@ function an() { return !!A && A.sammlung() && (Q ? Q === '1' : A.an()); }
 function von(sid) { var m = /^Sammlung - lektion-([1-5])\./.exec(sid || ''); return m ? +m[1] : 0; }
 function jetzt() { return A ? von(A.song()) : 0; }
 function stand() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return L.map(function (_, i) { return Math.max(0, Math.min(3, +(Array.isArray(a) && a[i]) || 0)); }); } catch (e) { return L.map(function () { return 0; }); } }
-function merken(n, st) { var a = stand(); a[n - 1] = Math.max(a[n - 1], st, 1); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
+function merken(n, st) { if (!(st >= 1)) return; var a = stand(); a[n - 1] = Math.max(a[n - 1], st); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
 function fertig() { return stand().filter(Boolean).length; }
 /* die erste offene Lektion, sind alle geschafft die erste */
 function naechste() { var a = stand(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 1; }
 
 function oeffnen(n) { SCH = 0; LA = 0; A.oeffnen('lektion-' + n); }
 /* ruft app.js, sobald Noten und Bühne einer Lektion stehen */
-function bereit() { var n = jetzt(); if (!n || !an() || A.daheim()) return; HOER = false; WEG = false; OHNE = false; SCH = 0; A.vorbereiten(L[n - 1].h); zeigen(n); }
+/* 26.12. (Fund F51): Stand die Startseite beim Aufruf noch (Übergang läuft), blieb die Lektion ohne Karte. Jetzt wartet bereit() kurz auf die Spielansicht */
+var BT = 0;
+function bereit(mal) {
+  var n = jetzt(); clearTimeout(BT); if (!n || !an()) return;
+  if (A.daheim()) { if ((mal | 0) < 30) BT = setTimeout(function () { bereit((mal | 0) + 1); }, 100); return; }
+  HOER = false; WEG = false; OHNE = false; SCH = 0; A.vorbereiten(L[n - 1].h); zeigen(n);
+}
 
 function karteWeg() { var k = document.getElementById('lkarte'); if (k) { k.remove(); A.leuchten(null); } document.body.classList.remove('lk-an'); }
 function zeigen(n) {
@@ -57,14 +63,17 @@ function zeigen(n) {
 /* „Üben“ und das Ende einer Übung führen in einer Lektion zur Karte statt zum Lernweg mit Teilen */
 function ueben(ohne) { var n = jetzt(); if (!n || !an()) return false; OHNE = ohne === true; SCH = L[n - 1].s.length - 1; zeigen(n); return true; }
 /* zu Ende angehört: Jetzt ist der Nutzer dran */
-function gehoert() { if (!HOER || !jetzt()) return; HOER = false; A.anfang(); ueben(OHNE); }
+function gehoert() { if (!jetzt() || document.getElementById('lkarte')) return; HOER = false; A.anfang(); ueben(OHNE); }
 /* Abspielen von Hand schließt die Karte */
 function laeuft() { if (document.getElementById('lkarte')) { karteWeg(); HOER = true; } }
 function zurueck() { if (!document.getElementById('lkarte')) return false; if (SCH > 0 && !WEG) { SCH--; zeigen(LA); return true; } karteWeg(); A.heim(); return true; }
 
-/* Ergebnis: Lektion ist geschafft, sobald sie zu Ende gespielt ist. Sterne zeigen, wie gut */
+/* Ergebnis: Lektion ist geschafft ab einem Stern (26.12., Fund F13: vorher auch bei 0 % und nur übersprungenen Tönen). Sterne zeigen, wie gut.
+   Einträge von vorher bleiben, wie sie sind: merken() senkt nie */
 function ergebnis(r) {
-  var n = jetzt(); if (!n || !an()) return null; merken(n, r.stars); var alle = fertig() === L.length;
+  var n = jetzt(); if (!n || !an()) return null;
+  if (!(r.stars >= 1)) return { offen: true, titel: 'Lektion ' + n + ': gleich hast du es', text: 'Das saß noch nicht ganz. Spiel die Lektion noch einmal in Ruhe, die Noten warten auf dich.', knopf: 'Nochmal' };
+  merken(n, r.stars); var alle = fertig() === L.length;
   return { titel: alle && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes: Alle meine Entchen.' : (n === 4 ? 'Das war dein erstes Lied!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
     knopf: n === L.length ? 'Nächstes Lied' : 'Nächste Lektion' };
 }
