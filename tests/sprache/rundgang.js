@@ -54,7 +54,6 @@ module.exports = async function lauf(o) {
     await schritt('lektionen', async () => {
       await pg.waitForSelector('#lkarte', { timeout: 30000 }); await stopp('lektion1-karte');
       await J(() => { __p.an(); }); await J(async () => { __kt.ui.openPractice(); const m = document.getElementById('midigo'); if (m) m.click(); await new Promise(r => setTimeout(r, 120)); }); await stopp('lektion1-ueben-blatt');
-      await zurueck(J);
       for (let n = 1; n <= 5; n++) {
         await pg.waitForSelector('#lkarte', { timeout: 30000 }); await stopp('lektion' + n + '-karte1');
         for (let i = 0; i < 6; i++) { const mehr = await J(() => { const k = document.getElementById('lkarte'); if (!k) return false; k.querySelector('.go').click(); return !!document.getElementById('lkarte'); }); if (!mehr) break; await stopp('lektion' + n + '-karte' + (i + 2)); }

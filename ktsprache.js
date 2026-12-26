@@ -120,7 +120,7 @@ function zerlegt(k) {
 }
 var TEILFEHL = '';
 function merk(r) { if (AUSG.size > 20000) AUSG.clear(); AUSG.add(r); }
-function fehl(k, wo) { if (!OFFEN.has(k) && OFFEN.size < 4000) OFFEN.set(k, typeof wo === 'string' ? wo : ort(wo)); }
+function fehl(k, wo) { var z = k.replace(/\d+([.,:]\d+)*/g, '0'); if (!OFFEN.has(z) && OFFEN.size < 2000) OFFEN.set(z, { text: k, wo: typeof wo === 'string' ? wo : ort(wo) }); }   /* Zahlen zählen nicht als neuer Text */
 function ort(el) {
   if (!el || !el.tagName) return '';
   var s = '', n = 0;
@@ -246,7 +246,7 @@ K.woerterbuch = function (sprache, d) {
   new MutationObserver(beob).observe(doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
 };
 K.eigen = function (liste) { (liste || []).forEach(function (e) { EIGEN.add(norm(String(e))); }); CACHE.clear(); };
-K.offen = function () { var o = []; OFFEN.forEach(function (wo, k) { if (!EIGEN.has(k)) o.push({ text: k, wo: wo }); }); return o; };
+K.offen = function () { var o = []; OFFEN.forEach(function (e) { if (!EIGEN.has(e.text)) o.push({ text: e.text, wo: e.wo }); }); return o; };
 K.ernte = function () { var o = []; ERNTE.forEach(function (e) { o.push(e); }); return o; };
 K.kennt = function (s) { return ueb(norm(String(s))) !== null; };
 K.ueb = function (s) { return ueb(norm(String(s))); };
