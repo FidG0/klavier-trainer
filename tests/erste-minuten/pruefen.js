@@ -168,19 +168,23 @@ srv.listen(0, async () => {
     return null;
   });
 
-  /* f) 26.12. (Prüfung 2, W1): der feste Testfall „langsamer Anfänger“. Neuer Nutzer, Hörtest bestanden, dann 10 bis 20 s je Ton, sonst alles richtig, über die ganze Lektion 1 */
+  /* f) 26.12. (Prüfung 2, W1): der feste Testfall „langsamer Anfänger“. Neuer Nutzer, Hörtest bestanden, dann 10 bis 20 s je Ton, sonst alles richtig, über die ganze Lektion 1.
+     Gespielt wird über das nachgemachte E-Piano: Das nachgemachte Mikrofon liefert in den Pausen völlige Stille, danach erkennt die Tonerkennung im Container unter Last
+     einen Ton mal gar nicht, mal doppelt (auch am Stand vor dieser Änderung). Die Regel, um die es hier geht (keine Karte, keine Sperre, kleiner Satz), ist für beide Wege dieselbe;
+     mit Mikrofon prüft sie Abschnitt a (Ruhe nach bestandenem Hörtest). */
   await lauf('f', async () => {
-    const pg = await neu([MIKRO], { 'kt:onb': '1' }); await pg.evaluate(() => KTLektion.oeffnen(1)); await karte(pg, 1); await bisSpielen(pg); await pg.click('#lkarte .go');
-    await pg.waitForSelector('.mikvor', { timeout: 5000 }); await pg.click('.mikvor .mdgo'); await wT(pg, 'Spiel irgendeine Taste', 5000); await pg.waitForTimeout(900); await pg.evaluate(() => __mik.ton(69)); await wT(pg, 'Ich höre dich', 4000);
+    const pg = await neu([PIANO, GESPERRT], { 'kt:onb': '1' }); await pg.evaluate(() => KTLektion.oeffnen(1)); await karte(pg, 1);
+    await pg.evaluate(async () => { __p.an(); __kt.ui.openPractice(); document.getElementById('midigo').click(); await new Promise(r => setTimeout(r, 120)); }); await karte(pg, 1); await bisSpielen(pg); await pg.click('#lkarte .go');
+    await wT(pg, 'Spiel irgendeine Taste', 5000); await pg.evaluate(() => __p.druck(70)); await wT(pg, 'Ich höre dich', 4000);
     pr('f: Hörtest bestanden, die Lektion beginnt mit Ton 1', await ton1(pg));
     const r = await pg.evaluate(async WART => { const w = ms => new Promise(r => setTimeout(r, ms)), P = __kt.P, stat = () => document.getElementById('mstat').textContent, erg = () => document.getElementById('resc').style.display === 'flex', o = { karte: 0, sperre: 0, frueh: 0, satz: [], toene: 0 };
       for (let i = 0; i < WART.length && !erg(); i++) {
         const m = /^Ton (\d+)/.exec(stat()), k = m ? +m[1] - 1 : 0, t0 = Date.now(); let satz = '';
         while (Date.now() - t0 < WART[i] * 1000) { await w(250); if (document.getElementById('hoerk')) o.karte++; if (__kt.sperre() === true) o.sperre++; const h = document.getElementById('mhear').textContent; if (/^Lass dir Zeit/.test(h)) { if (!satz && Date.now() - t0 < 14500) o.frueh++; satz = h; } }
-        o.satz.push(satz); __mik.ton(P.ev[k].ps[0]); const z = Date.now(); while (Date.now() - z < 6000 && !erg() && !new RegExp('^Ton ' + (k + 2) + ' ').test(stat())) await w(100);
+        o.satz.push(satz); __p.druck(P.ev[k].ps[0]); const z = Date.now(); while (Date.now() - z < 6000 && !erg() && !new RegExp('^Ton ' + (k + 2) + ' ').test(stat())) await w(100);
         if (erg() || new RegExp('^Ton ' + (k + 2) + ' ').test(stat())) o.toene++;
       }
-      await w(2500); o.erg = erg() ? document.getElementById('resc').innerText.replace(/\s+/g, ' ').slice(0, 110) : ''; o.sterne = KTLektion.stand()[0]; o.karteEnde = !!document.getElementById('hoerk'); return o; }, [10, 16, 20, 12, 17]);
+      await w(2500); o.erg = erg() ? document.getElementById('resc').innerText.replace(/\s+/g, ' ').slice(0, 110) : ''; o.sterne = KTLektion.stand()[0]; o.karteEnde = !!document.getElementById('hoerk'); return o; }, [10, 18, 20, 12, 18]);   /* 18 statt 16: der Satz kommt 15 s nach Beginn der Stelle, die Uhr dafür läuft bis zu einer Sekunde später an als die Wartezeit hier */
     pr('W1 langsamer Anfänger: 10 bis 20 s je Ton über die ganze Lektion, nie eine Hilfekarte, nie gesperrt', r.karte === 0 && r.sperre === 0 && !r.karteEnde && r.toene === 5, r);
     pr('W1 langsamer Anfänger: ab 15 s Ruhe steht „Lass dir Zeit. Gesucht ist das C.“ da, vorher nicht', r.frueh === 0 && r.satz[0] === '' && r.satz[3] === '' && [1, 2, 4].every(i => r.satz[i] === 'Lass dir Zeit. Gesucht ist das C.'), r.satz);
     pr('W1 langsamer Anfänger: die Lektion endet mit Ergebnis und Stern', /Lektion 1 geschafft/.test(r.erg) && r.sterne >= 1, [r.erg, r.sterne]);
@@ -199,7 +203,7 @@ srv.listen(0, async () => {
     await pg.evaluate(() => __mik.still());
     pr('N1: an derselben Stelle kommt die Karte kein zweites Mal', await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 9500)); return !document.getElementById('hoerk'); }));
     await pg.evaluate(() => document.getElementById('next').click()); await pg.waitForFunction(() => /^Ton 2 /.test(document.getElementById('mstat').textContent), null, { timeout: 3000 }).catch(() => {});
-    pr('W1: ein Ton wurde erkannt (auch ein falscher), danach kommt die Karte nicht mehr von selbst (9,5 s an der nächsten Stelle)', await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 9500)); return !document.getElementById('hoerk') && /^Ton 2 /.test(document.getElementById('mstat').textContent); }));
+    pr('W1: die Karte hat „Ich höre dich“ gesagt, danach kommt sie nicht mehr von selbst (9,5 s an der nächsten Stelle)', await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 9500)); return !document.getElementById('hoerk') && /^Ton 2 /.test(document.getElementById('mstat').textContent); }));
     return pg;
   });
 

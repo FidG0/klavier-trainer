@@ -4488,6 +4488,7 @@ function hhZeigen(art) {
 function hhFall() { var hoert = HH.fa > 0 || (!M.midi && HH.max >= HH.LAUT); return M.midi ? (hoert ? 'kabelAnders' : 'kabelStill') : hoert ? 'anders' : 'still'; }
 function hhStand(z) {
   var el = HH.el; if (!el || HH.zu === z) return; HH.zu = z;
+  if (/nders$/.test(z)) HH.hat = M.midi ? 2 : 1;   /* die Karte sagt gerade „Ich höre dich“: Danach darf sie nie mehr von selbst „kein Ton“ behaupten (W1) */
   var T = HHT[z], wartet = z === 'test' || z === 'testKabel', gut = z === 'ok', kn = '';
   el.querySelector('h3').textContent = T[0]; el.querySelector('#hhP').textContent = T[1]; el.classList.toggle('gut', gut);
   el.querySelector('.hh-pg').style.display = el.querySelector('.hh-pt').style.display = M.midi ? 'none' : ''; el.querySelector('.hh-pt').textContent = HHT.pegel;
