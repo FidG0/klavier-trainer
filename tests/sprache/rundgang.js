@@ -35,6 +35,7 @@ module.exports = async function lauf(o) {
 
   /* eine Sitzung = ein frischer Browser-Speicher. sp: Startwerte für localStorage */
   async function sitzung(name, sp, extra, fn, vp, mikro) {
+    if (o.sitzungen && !o.sitzungen.includes(name)) return;
     const c = await b.newContext({ viewport: vp || { width: W, height: H }, deviceScaleFactor: o.dpr || 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: o.locale || 'de-DE' });
     await c.addInitScript(s => { if (!localStorage.getItem('__rg')) { localStorage.setItem('__rg', '1'); for (const k in s) localStorage.setItem(k, s[k]); } }, sp || {});
     await c.addInitScript(PIANO);
