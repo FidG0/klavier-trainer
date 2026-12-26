@@ -2524,6 +2524,10 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   /* Video eingeblendet (Fund F8): im Hochformat nur so hoch, dass Bühne und Bedienleiste im Bild bleiben. Vorher ragte die Leiste bei 384 x 782 um 48 px hinaus */
   @media (orientation:portrait){#vwrap:not(.hide) #v{max-height:max(120px,min(34dvh,calc(100dvh - 568px)))}#vwrap:not(.hide)~#stagewrap{min-height:150px}}
   #rauto{margin-top:10px;font:400 13.5px/1.4 var(--ui);color:#CFC5E6;text-align:center}#rauto:empty{display:none}
+  /* Ergebnis im Querformat: zwei Spalten, links das Ergebnis, rechts die Knöpfe. Vorher lagen „Nochmal“ und „Zum Lernweg“ unter dem Bildrand und kamen nur durch Schieben */
+  @media (orientation:landscape) and (max-height:520px){#resc{padding:10px 16px}#resc .rcard{width:min(700px,100%);display:flex;align-items:center;gap:22px;padding:12px 22px}#resc .rl,#resc .rr{flex:1 1 0;min-width:0}#resc #rstars{margin:4px 0 0}#resc #rpct{font-size:40px}#resc #rmsg{margin-bottom:4px}#resc #rtricky{margin-top:0}#resc .rbtns{margin-top:10px}#resc .rr>.rbtns:first-child,#resc #rtricky:empty+.rbtns{margin-top:0}#resc #rdone{margin-top:6px}}
+  /* schmale Handys: der Pause-Knopf sitzt unter der Zeile „Spiel jetzt“ statt daneben (bei 320 px stießen beide aneinander), die Überschrift der Karte am Ende bleibt einzeilig */
+  @media (max-width:350px){#vppause{top:calc(58px + env(safe-area-inset-top,0px))!important}.endk .bsp-card h3{font-size:26px}}
   </style>
   <nav class="seg" id="focus" aria-label="Welche Hand">
     <button data-f="L"><span data-i="handL"></span>Links</button>
@@ -3013,18 +3017,19 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div id="xres"><button class="mini" id="xsave">Speichern</button><button class="mini" id="xshare">Teilen</button><button class="mini" id="xcopy">Beschreibung kopieren</button></div>
 </div></div>
 <div id="xstop"><span id="xtime"></span><button id="xend">Fertig</button><button id="xcancel" class="xc">Abbrechen</button></div>
-<div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite">
+<div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite"><div class="rl">
   <div id="rtitle"></div>
   <div id="rstars"></div>
   <div id="rpct"></div>
   <div id="rmsg"></div>
   <div class="rdets"><div id="rdet"></div><div id="rdet2"></div><div id="rdet3"></div></div>
   <div id="rhands"></div>
+  </div><div class="rr">
   <div id="rtricky"></div>
   <div class="rbtns"><button id="ragain" class="ghost">Nochmal</button><button id="rnext" class="key">Weiter</button></div>
   <div id="rauto" aria-live="polite"></div>
   <button id="rdone" class="link">Zum Lernweg</button>
-</div></div>
+</div></div></div>
 <div id="toast"></div>
 <div id="perfhud"></div><div id="perfres"><pre id="perftxt"></pre><button class="mini" id="perfcopy">Kopieren</button><button class="mini" id="perfclose">Schließen</button></div>
 <script src="kthoer.js"></script>

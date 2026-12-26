@@ -49,25 +49,33 @@ srv.listen(0, async () => {
   const meld = () => js(() => { const e = document.getElementById('toast'); return !e || getComputedStyle(e).display === 'none' ? '' : e.textContent; }), ab = () => js(() => ({ A: __kt.S.A, B: __kt.S.B, an: __kt.S.loopOn, t: document.getElementById('v').currentTime }));
   const zeigen = async () => { if (!(await sichtbar())) { await pg.touchscreen.tap(190, 250); await w(350); } };   /* Bedienung holen wie ein Nutzer: ein Tipp auf die Bühne */
 
-  await abschnitt('Lektion', async () => {
+  const lektion1 = async () => { await js(() => KTLektion.oeffnen(1)); await karte(1); await pg.click('#lkarte .go'); await pg.click('#lkarte .go'); await pg.waitForFunction(() => __kt.P.active && __kt.M.on && __kt.M.E.length); await w(300); };
+  await abschnitt('Lektion Hand', async () => {
 
     /* ---- F1: Handwechsel in laufender Übung (Lektion) ---- */
-    await js(() => KTLektion.oeffnen(1)); await karte(1); await pg.click('#lkarte .go'); await pg.click('#lkarte .go'); await pg.waitForFunction(() => __kt.P.active && __kt.M.on && __kt.M.E.length); await w(300);
+    await lektion1();
     await pg.tap('#focus button[data-f="L"]', { force: true }); await w(900); x = await res();
     pr('F1 Lektion: Tipp auf „Links“ mitten in der Übung beendet sie nicht und speichert nichts', !x.da && x.fokus === 'R' && x.hand === 'R' && x.aktiv && !/[1-3]/.test(x.lekt || ''), x);
     pr('F1 Lektion: Handwahl ist sichtbar gesperrt', await js(() => document.getElementById('focus').classList.contains('zu') && document.querySelector('#focus button[data-f="L"]').getAttribute('aria-disabled') === 'true'));
+  });
 
-    /* ---- N2 und F13: letzter Ton überspringen gibt ein Ergebnis, 0 Sterne ist nicht geschafft ---- */
-    for (let i = 0; i < 5; i++) { await pg.tap('#next'); await w(350); } await w(900); x = await res();
+  /* ---- N2 und F13: letzter Ton überspringen gibt ein Ergebnis, 0 Sterne ist nicht geschafft ---- */
+  const weiter5 = async () => { for (let i = 0; i < 5; i++) { await js(() => document.getElementById('next').click()); await w(350); } await w(900); };   /* Klick statt Tipp: liegt auf dem alten Stand schon eine Karte darüber, bricht der Abschnitt nicht ab */
+  await abschnitt('Lektion letzter Ton', async () => {
+    await lektion1(); await weiter5(); x = await res();
     pr('N2 Lektion: „Weiter“ am letzten Ton endet mit einem Ergebnis statt in der Sackgasse', x.da, x);
     pr('F13 Lektion: 0 Sterne heißt nicht geschafft, die Karte bietet „Nochmal“ an', x.da && !/geschafft/.test(x.titel) && /Nochmal/.test(x.knopf) && !x.win && !/[1-3]/.test(x.lekt || ''), x);
     pr('F13 Startseite: Lektion 1 bleibt offen', await js(() => KTLektion.stand()[0] === 0 && /Lektion 1/.test(KTLektion.karte())));
-    await pg.tap('#rnext'); await pg.waitForFunction(() => __kt.P.active && !__kt.P.fin && __kt.M.E.length); await js(() => __bot()); await pg.waitForFunction(() => document.getElementById('resc').style.display === 'flex', null, { timeout: 20000 }); x = await res();
+  });
+  await abschnitt('Lektion geschafft', async () => {
+    await lektion1(); await js(() => __bot()); await pg.waitForFunction(() => document.getElementById('resc').style.display === 'flex', null, { timeout: 20000 }); x = await res();
     pr('F13 Lektion: richtig gespielt ist geschafft, mit Sternen', /Lektion 1 geschafft/.test(x.titel) && x.win && /^\[3,0,0,0,0\]$/.test(x.lekt) && /Nächste Lektion/.test(x.knopf), x);
-    await js(() => { clearInterval(window.__botT); localStorage.setItem('kt:lekt', '[1,1,0,0,0]'); }); await pg.tap('#ragain'); await pg.waitForFunction(() => __kt.P.active && !__kt.P.fin && __kt.M.E.length); for (let i = 0; i < 5; i++) { await pg.tap('#next'); await w(350); } await w(900); x = await res();
+    await js(() => { clearInterval(window.__botT); localStorage.setItem('kt:lekt', '[1,1,0,0,0]'); }); await pg.tap('#ragain'); await pg.waitForFunction(() => __kt.P.active && !__kt.P.fin && __kt.M.E.length); await weiter5(); x = await res();
     pr('F13 alte Einträge bleiben: eine früher geschaffte Lektion verliert nichts', x.da && x.lekt === '[1,1,0,0,0]', x);
-    /* Play im Warten bis zum Ende des Stücks: auch dann steht ein Ergebnis */
-    await pg.tap('#rnext'); await pg.waitForFunction(() => __kt.P.active && !__kt.P.fin && __kt.M.E.length); await js(() => { __ktImp.play(); }); await pg.waitForFunction(() => document.getElementById('v').ended || document.getElementById('resc').style.display === 'flex', null, { timeout: 30000 }); await w(1200); x = await res();
+  });
+  /* Play im Warten bis zum Ende des Stücks: auch dann steht ein Ergebnis */
+  await abschnitt('Lektion Play', async () => {
+    await lektion1(); await js(() => { __ktImp.play(); }); await pg.waitForFunction(() => document.getElementById('v').ended || document.getElementById('resc').style.display === 'flex', null, { timeout: 30000 }); await w(1200); x = await res();
     pr('N2 Lektion: läuft das Stück im Warten bis zum Ende, steht ein Ergebnis oder die Karte', x.da || await js(() => !!document.getElementById('lkarte')), x);
   });
 
@@ -95,6 +103,17 @@ srv.listen(0, async () => {
     const zaehlt = await js(() => /\(\d\)/.test(document.getElementById('ragain').textContent) || /gleich/.test(document.getElementById('resc').innerText));
     if (zaehlt) { await pg.tap('#rdet'); await w(9000); y = await res(); pr('F9 Mitspielen: eine Berührung der Karte hält den Zähler an', y.da && !/\(\d\)/.test(y.nochmal), y); }
     else pr('F9 Mitspielen: zweites Ergebnis der Sitzung zählt herunter', false, y);
+  });
+
+  /* ---- Ergebnis im Querformat: alle Knöpfe im Bild, ohne Schieben ---- */
+  await abschnitt('Ergebnis quer', async () => {
+    await stueck('ode', 1); await js(() => __ueben(0, 'R', 'wait', false)); await pg.waitForFunction(() => __kt.P.active && __kt.M.on && __kt.M.E.length); await js(() => __bot({ fehler: 0.5 }));
+    await pg.waitForFunction(() => document.getElementById('resc').style.display === 'flex', null, { timeout: 40000 }); await js(() => clearInterval(window.__botT));
+    for (const g of [[782, 384], [568, 320]]) {
+      await pg.setViewportSize({ width: g[0], height: g[1] }); await w(500);
+      x = await js(() => { const k = document.querySelector('#resc .rcard'), r = k.getBoundingClientRect(); return { oben: Math.round(r.top), unten: Math.round(r.bottom), h: innerHeight, schieben: k.scrollHeight > k.clientHeight + 1, knoepfe: ['rnext', 'ragain', 'rdone'].map(i => { const e = document.getElementById(i), q = e.getBoundingClientRect(); return getComputedStyle(e).display === 'none' || (q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth); }) }; });
+      pr('Ergebnis quer ' + g[0] + ' x ' + g[1] + ': Karte und alle Knöpfe im Bild, ohne Schieben', x.oben >= 0 && x.unten <= x.h && !x.schieben && x.knoepfe.every(Boolean), x);
+    }
   });
 
   /* ---- F2 und N3: Bedienung im Hochformat ---- */
