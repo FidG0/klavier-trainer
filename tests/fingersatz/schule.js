@@ -87,11 +87,25 @@ function regeln() {
   }
   return { Z, wo };
 }
-module.exports = { A, B, pruefe, regeln };
+/* ---- Fingerzahl auf der Note (?fz=1, Schalter fzahl) gegen den Finger, mit dem die gezeichnete Hand den Ton wirklich spielt.
+   Die Zahl auf der Note ist n.hf (app.js, frame). Die Hand bekommt denselben Wert als f = hf - 1 (weichPlan) und plant damit ihre Anschläge (P.F je Finger).
+   Hier läuft derselbe Weg ohne Browser: jeder geplante Anschlag muss am Finger hängen, der auf der Note steht. „ohne“: Töne, die die Hand nicht eigens anschlägt
+   (derselbe Finger zweimal innerhalb von 0,03 s), dort steht eine Zahl auf der Note, aber kein eigener Anschlag der Hand. ---- */
+function fzahl() {
+  global.window = global.window || {}; if (!window.KT_SONGS) eval(fs.readFileSync(path.join(__dirname, '../../songs.js'), 'utf8'));
+  const fen = global.window; delete global.window; require(path.join(__dirname, '../../kthand3d.js')); global.window = fen; const W = globalThis.KTHand3d, SW = [1, 3, 6, 8, 10], bl = p => SW.includes(p % 12), wl = []; let w0 = 0; for (let p = 0; p < 128; p++) { wl[p] = bl(p) ? w0 - .29 : w0; if (!bl(p)) w0++; } const kU = p => wl[p] + (bl(p) ? 0 : .5);
+  const Z = { toene: 0, gleich: 0, falsch: 0, ohne: 0 };
+  for (const s of window.KT_SONGS) { const alle = s.n.filter(r => r[0] < 45); let mid = 0; alle.forEach(r => mid += kU(r[2]) / alle.length);
+    for (const h of 'RL') { const N = K.rechne(alle.filter(r => r[3] === h).map(r => ({ s: r[0], e: r[1], p: r[2] })), h).filter(n => n.hf), Q = N.map(n => ({ s: n.s, e: n.e, u: kU(n.p), bl: bl(n.p), f: n.hf - 1, o: n })); if (Q.length < 2) continue;
+      const P = W.plan(Q, h === 'R' ? 1 : -1, mid, 6.9); let da = 0; P.F.forEach((L, f) => L.forEach(c => { da++; if (c.o && c.o.hf === f + 1) Z.gleich++; else Z.falsch++; })); Z.toene += Q.length; Z.ohne += Q.length - da; } }
+  return Z;
+}
+module.exports = { A, B, pruefe, regeln, fzahl };
 if (require.main === module) {
   const a = pruefe(A), b = pruefe(B), z = n => (100 * n.gut / n.ges).toFixed(1);
   console.log(`Schule (A):     ${a.gut} von ${a.ges} Tönen (${z(a)} %), ${a.ganz} von ${a.n} Fällen ganz richtig`);
   console.log(`Gegenprobe (B): ${b.gut} von ${b.ges} Tönen (${z(b)} %), ${b.ganz} von ${b.n} Fällen ganz richtig`);
   const r = regeln(); console.log('Regeln an den Stücken (soll 0 sein, außer wo REGELN.md es anders sagt): ' + JSON.stringify(r.Z));
   if (alle) for (const k in r.wo) console.log('  ' + k + ': ' + r.wo[k].slice(0, 12).join(' | '));
+  const f = fzahl(); console.log(`Fingerzahl auf der Note gegen Finger der Hand (erste 45 s je Stück): ${f.gleich} von ${f.toene} Tönen gleich, ${f.falsch} abweichend (soll 0 sein), ${f.ohne} ohne eigenen Anschlag der Hand`);
 }
