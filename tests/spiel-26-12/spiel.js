@@ -54,9 +54,10 @@ srv.listen(0, async () => {
 
     /* ---- F1: Handwechsel in laufender Übung (Lektion) ---- */
     await lektion1();
-    await pg.tap('#focus button[data-f="L"]', { force: true }); await w(900); x = await res();
-    pr('F1 Lektion: Tipp auf „Links“ mitten in der Übung beendet sie nicht und speichert nichts', !x.da && x.fokus === 'R' && x.hand === 'R' && x.aktiv && !/[1-3]/.test(x.lekt || ''), x);
-    pr('F1 Lektion: Handwahl ist sichtbar gesperrt', await js(() => document.getElementById('focus').classList.contains('zu') && document.querySelector('#focus button[data-f="L"]').getAttribute('aria-disabled') === 'true'));
+    /* 26.12. (Paket Erste Minuten, N15): in der Lektion ist die Handwahl ausgeblendet, antippen geht nicht mehr. Der Klick per Skript prüft weiter, dass sie auch dann nichts beendet */
+    await pg.evaluate(() => document.querySelector('#focus button[data-f="L"]').click()); await w(900); x = await res();
+    pr('F1 Lektion: Klick auf „Links“ mitten in der Übung beendet sie nicht und speichert nichts', !x.da && x.fokus === 'R' && x.hand === 'R' && x.aktiv && !/[1-3]/.test(x.lekt || ''), x);
+    pr('F1 Lektion: Handwahl ist gesperrt und in der Lektion nicht zu sehen', await js(() => document.getElementById('focus').classList.contains('zu') && document.querySelector('#focus button[data-f="L"]').getAttribute('aria-disabled') === 'true' && getComputedStyle(document.getElementById('focus')).display === 'none'));
   });
 
   /* ---- N2 und F13: letzter Ton überspringen gibt ein Ergebnis, 0 Sterne ist nicht geschafft ---- */

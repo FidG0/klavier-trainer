@@ -65,6 +65,8 @@ module.exports = async function lauf(o) {
         if (n === 3) { await J(() => document.getElementById('rdone').click()); await pg.waitForSelector('#lkhome', { timeout: 8000 }); await stopp('start-weiter-mit-lektion'); await J(() => document.querySelector('#lkhome .lk-los').click()); }
         else await J(() => document.getElementById('rnext').click());
       }
+      /* 26.12. (Paket Erste Minuten): nach Lektion 5 steht einmal die Abschlussseite, ihr großer Knopf führt zum ersten Lied */
+      await pg.waitForSelector('#lkende', { timeout: 8000 }).then(async () => { await stopp('lektionen-abschluss'); await J(() => document.querySelector('#lkende .go').click()); }, () => {});
       await pg.waitForFunction(() => /entchen/.test(__kt.S.songId) && __kt.S.notes.length > 5, null, { timeout: 30000 }); await stopp('nach-lektionen');
       await J(() => KTLektion.ohne && KTLektion.oeffnen(2)); await pg.waitForSelector('#lkarte', { timeout: 20000 }); await J(() => KTLektion.ohne()); await stopp('lektion-ohne-mikro');
     });
