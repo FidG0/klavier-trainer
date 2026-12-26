@@ -1057,8 +1057,9 @@ function applyFocusUI() {
 }
 function setFocus(f) {
   if (S.focus === f) return;
-  if (uebLaeuft() && !P.start && f !== P.hand) return;   /* 26.12. (Fund F1): mitten in einer Übung wechselt die Hand nie, auch nicht über einen anderen Weg als die drei Knöpfe */
-  S.focus = f; applyFocusUI(); applyView(); armStop(); updateUI(); if (M.on) { $('chip').style.display = 'none'; micResync(); }
+  if (uebLaeuft() && P.mode !== 'watch' && !P.start && f !== P.hand) return;   /* 26.12. (Fund F1): mitten in einer Übung wechselt die Hand nie, auch nicht über einen anderen Weg als die drei Knöpfe */
+  S.focus = f; applyFocusUI(); applyView(); armStop(); updateUI();
+  if (uebLaeuft() && P.mode === 'watch' && !P.start) ansehenHand(f); if (M.on) { $('chip').style.display = 'none'; micResync(); }
   hands.L.x = hands.R.x = null; hands.L.tips = []; hands.R.tips = []; AV.s = null;
   if (S.demo) return;
 }
@@ -1071,8 +1072,17 @@ var HAND_FEST = { R: 'In dieser Lektion spielst du mit der rechten Hand.', L: 'I
 function handFest(f) {
   if (!P.active) return false;
   if (P.fin) { pracStop(); return false; }
+  if (P.mode === 'watch') return false;   /* beim Ansehen zählt nichts, dort darf die Hand wechseln */
   if (f !== P.hand) { if (lekt()) toast(HAND_FEST[P.hand]); else toast('Die Hand steht für diese Übung fest.', 'Andere Hand', function () { $('pracbtn').click(); }); }
   return true;
+}
+/* 26.12. (Entscheidung zum Paket): Beim Ansehen gibt es kein Ergebnis und keine Sterne, Anfang und Ende hängen nicht an der Hand. Die Hand wechselt dort frei,
+   die Schleife läuft weiter. Spielt die neue Hand in diesem Teil nichts, sagt es ein Satz. */
+function ansehenHand(f) {
+  P.hand = f; var E = S.vevents, k0 = -1, k1 = -1;
+  for (var i = 0; i < E.length; i++) if (E[i].t >= S.A - 0.01 && E[i].t < S.B) { if (k0 < 0) k0 = i; k1 = i; }
+  P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; k0 >= 0 && i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
+  if (k0 < 0) toast(HN[f] + ' spielt in ' + (P.spot ? 'dieser Stelle' : secName(P.sec)) + ' nichts');
 }
 function abFest() {
   if (!P.active) return false;
@@ -1080,8 +1090,9 @@ function abFest() {
   toast('Anfang und Ende stehen für diese Übung fest.'); return true;
 }
 function pracSperre() {
-  var an = uebLaeuft(); $('focus').classList.toggle('zu', an); document.body.classList.toggle('ueb-fest', an);
-  Array.prototype.forEach.call(document.querySelectorAll('#focus button'), function (b) { if (an && b.dataset.f !== P.hand) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); });
+  var an = uebLaeuft(), hf = an && P.mode !== 'watch'; $('focus').classList.toggle('zu', hf); document.body.classList.toggle('ueb-fest', an);
+  if (window.__vpupd) window.__vpupd();   /* Bedienung passend zum neuen Zustand zeigen oder zurücknehmen */
+  Array.prototype.forEach.call(document.querySelectorAll('#focus button'), function (b) { if (hf && b.dataset.f !== P.hand) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); });
   ['setA', 'setB', 'loopT', 'clrAB', 'abc', 'abc2'].forEach(function (i) { var e = $(i); if (!e) return; if (an) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled'); });
 }
 
@@ -5480,6 +5491,26 @@ v.addEventListener('ended', function () {
   $('bspown').onclick = function () { d.remove(); $('file').click(); };
   $('bspself').onclick = function () { d.remove(); if (!v.paused) v.pause(); pracStart(0, 'R', 'wait'); };
 });
+/* 26.12. (Fund des Prüfers): Nach einem ganz gehörten Stück blieb das Bild am Ende stehen, ohne nächsten Schritt. Jetzt kommt bei jedem Stück der Sammlung
+   und jedem eigenen Video eine Karte mit genau einem Hauptknopf. Nicht nach Übungen (die haben ihr Ergebnis), nicht in der Schleife, nicht bei der Aufnahme,
+   nicht in Lektionen, nicht mit offenem Mikrofon. Sie trägt die Kennung der Beispiel-Karte: Zurück-Taste und Startseite schließen sie auf demselben Weg. */
+function endKarte() {
+  if (S.demo || !S.notes.length || lekt() || M.on || !bspFrei() || document.body.classList.contains('home-on')) return;
+  if (S.loopOn && S.A != null) return;
+  if (!SEC.length) buildSections();
+  var fo = firstOpenStep(), got = 0; SEC.forEach(function (s, i) { STEPS.forEach(function (hd) { got += starsOf(i, hd); }); });
+  var nm = shortName(SONGNAME || ''), txt = fo.sec < 0 ? 'Alle Teile sitzen schon. Spiel es jetzt einmal ganz durch.' : got ? 'Mach da weiter, wo du aufgehört hast. Die App wartet auf jeden richtigen Ton.' : 'Jetzt spielst du es selbst, Teil für Teil. Die App wartet auf jeden richtigen Ton.';
+  var d = document.createElement('div'); d.id = 'bspend'; d.className = 'bsp-end endk'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Stück zu Ende');
+  d.innerHTML = '<div class="bsp-card"><div class="endk-n"></div><h3>Jetzt bist du dran!</h3><p>' + txt + '</p><button class="key" id="endself" type="button">Jetzt selbst spielen</button><div class="endk-r"><button class="gh" id="endagain" type="button">Nochmal</button><button class="gh" id="endlist" type="button">Zu den Liedern</button></div></div>';
+  d.querySelector('.endk-n').textContent = nm ? 'Du hast „' + nm + '“ gehört.' : 'Du hast das Stück gehört.';
+  document.body.appendChild(d);
+  d.onclick = function (e) { if (e.target === d) d.remove(); };   /* ein Tipp neben die Karte schließt sie */
+  $('endself').onclick = function () { d.remove(); openPractice(); };
+  $('endagain').onclick = function () { d.remove(); seekDisp(0); play(); };
+  $('endlist').onclick = function () { d.remove(); sanft(function () { showHome(); homeView('lib'); }); };
+  try { $('endself').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
+}
+v.addEventListener('ended', endKarte);
 /* ---------- Bibliothek ---------- */
 var LV = { f: 'all', q: '', sort: 'recent', grid: false };
 try { var _lv = JSON.parse(localStorage.getItem('kt:lv') || 'null'); if (_lv) { LV.sort = _lv.sort || 'recent'; LV.grid = !!_lv.grid; } } catch (e) {}
@@ -5863,18 +5894,25 @@ $('fsbtn').onclick = function () {
       '#vppause{display:none;position:absolute;z-index:6;right:10px;top:calc(10px + env(safe-area-inset-top,0px));width:48px;height:48px;padding:0;margin:0;border-radius:50%;place-items:center;color:#fff;background:rgba(14,9,32,.5);border:1px solid rgba(255,255,255,.26);box-shadow:0 2px 10px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}#vppause svg{width:20px;height:20px;opacity:.92}body.vpclean #vppause{display:grid}';
     document.head.appendChild(el);   /* erst bei Stufe 2 anlegen: eine feste Regel in index.html verschob schon bei ausgeschaltetem Schalter die Bühne (gemessen 23.000 Pixel Abweichung) */
     var b = document.createElement('button'); b.id = 'vppause'; b.type = 'button'; b.title = 'Pause'; b.setAttribute('aria-label', 'Pause'); b.innerHTML = ICO.pause;
-    b.onclick = function () { if (!v.paused) v.pause(); }; $('stagewrap').appendChild(b);
+    b.onclick = function () { if (wartet()) { fest = true; if (!v.paused) v.pause(); upd(); } else if (!v.paused) v.pause(); }; $('stagewrap').appendChild(b);
   }
+  /* 26.12. (Entscheidung zum Paket): Im Warten hält das Stück bei jedem Ton von selbst an. Dabei kam jedes Mal die ganze Bedienung zurück und verschob die Bühne.
+     Jetzt bleibt sie dort weg, bis man tippt (4 Sekunden) oder den kleinen Pause-Knopf nimmt (bleibt, bis es weitergeht). */
+  var fest = false, bis = 0;
+  function wartet() { return P.active && !P.fin && P.mode === 'wait'; }
   function upd(ms) {
     clearTimeout(tm);
     if (vpLv() >= 2) css();
-    if (!(vpLv() >= 2 && !v.paused && innerHeight > innerWidth)) {   /* Querformat: die Bühne wächst dort nicht mit, also Leisten behalten */ if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); } return; }
-    tm = setTimeout(function () { document.body.classList.add('vpclean'); re(); }, ms > 0 ? ms : 1500);
+    var w = wartet(); if (!w) { fest = false; bis = 0; }
+    if (!(vpLv() >= 2 && (w ? !fest : !v.paused) && innerHeight > innerWidth)) {   /* Querformat: die Bühne wächst dort nicht mit, also Leisten behalten */ if (document.body.classList.contains('vpclean')) { document.body.classList.remove('vpclean'); re(); } return; }
+    var d = ms > 0 ? ms : 1500, jetzt = Date.now(); if (w) { bis = Math.max(bis, jetzt + d); d = bis - jetzt; }   /* ein Halt des Stücks verkürzt die 4 Sekunden nach einem Tipp nicht */
+    tm = setTimeout(function () { if (!document.body.classList.contains('vpclean')) { document.body.classList.add('vpclean'); re(); } }, d);
   }
-  v.addEventListener('play', function () { upd(); }); v.addEventListener('pause', function () { upd(); });
+  v.addEventListener('play', function () { fest = false; upd(); }); v.addEventListener('pause', function () { upd(); });
+  v.addEventListener('seeked', function () { if (wartet()) { fest = false; upd(); } });   /* der nächste Ton ist dran: es geht weiter */
   /* in der Einfangphase am Dokument: so zählt der Tipp, egal welche Ebene der Bühne ihn bekommt */
   document.addEventListener('pointerdown', function (e) {
-    if (v.paused || !(vpLv() >= 2)) return;
+    if ((v.paused && !wartet()) || !(vpLv() >= 2)) return;
     if (document.body.classList.contains('vpclean')) { if (e.target && e.target.closest && e.target.closest('#vppause')) return; document.body.classList.remove('vpclean'); re(); upd(4000); }
     else upd(4000);   /* wer gerade Tempo, Hand oder Schleife bedient, dem verschwindet die Leiste nicht unter dem Finger */
   }, true);

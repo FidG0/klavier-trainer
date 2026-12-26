@@ -2067,6 +2067,10 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 .bsp-card p{margin:0 0 18px;font:400 15px/1.45 var(--sans);color:#C5BCD3}
 .bsp-card .key{border-radius:999px!important;min-height:56px}
 .bsp-card .gh{display:block;margin:12px auto 0;font:500 14.5px var(--sans);color:#C4BEC8;background:none;border:0;padding:6px 10px}
+/* 26.12.: Karte am Ende jedes Stücks (endKarte in app.js), gleiche Karte wie beim Beispiel, ohne Sterne und Feuerwerk */
+.endk .bsp-card{padding-top:22px}.endk-n{font:500 14px/1.35 var(--sans);color:#C9A8FF;margin-bottom:8px;overflow-wrap:anywhere}
+.endk-r{display:flex;justify-content:center;gap:8px;margin-top:10px}.endk-r .gh{margin:0;min-height:44px;padding:6px 16px}
+@media (orientation:landscape) and (max-height:520px){.endk .bsp-card{max-width:520px;padding:14px 20px 8px}.endk .bsp-card h3{font-size:24px}.endk .bsp-card p{margin-bottom:12px}.endk .bsp-card .key{min-height:48px}.endk-r{margin-top:4px}}
 @media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
 @media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
 html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!important}   /* Paket B Teil 3: nur für die Grafikprobe im Leistungstest */
