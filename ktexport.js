@@ -45,6 +45,8 @@ function refresh() {
   $('xinfo').textContent = tip + 'Spielt das Stück einmal ganz durch' + (S.speed && S.speed !== 1 ? ', im eingestellten Tempo von ' + Math.round(S.speed * 100) + ' %. ' : '. ') + (isMobile() ? 'Bildschirm dabei anlassen.' : 'Im Vollbild (F11) am schärfsten.');
 }
 function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); preview(); }
+/* 26.12. (F49): 0,47 MB hieß „1 MB“. Unter 1 MB in KB, darunter mit einer Kommastelle */
+function groesse(b) { return b < 1e6 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1e6).toFixed(b < 1e7 ? 1 : 0).replace('.', ',') + ' MB'; }
 function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }
 /* 14.12. (Masterprompt Export: „Vorschau prüfen“): vor der Aufnahme ein Standbild, so wie das Video aussehen wird (Format, Titel, Bühne, Namensnennung).
    Ein einziges Bild direkt nach dem nächsten gezeichneten Bild der App (nur dann ist die 3D-Bühne lesbar), danach läuft nichts weiter mit. */
@@ -197,7 +199,7 @@ function start() {
       recLayout(false); awake(false); X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
       $('xprog').classList.remove('err');
-      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB).' : 'Fertig (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).') + ' Tippe auf „Speichern“, dann liegt das Video ' + (isNative() ? 'in deiner Galerie.' : 'in deinen Downloads.');
+      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + groesse(blob.size) + ').' : 'Fertig (' + groesse(blob.size) + ', ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).') + ' Tippe auf „Speichern“, dann liegt das Video ' + (isNative() ? 'in deiner Galerie.' : 'in deinen Downloads.');
       openSheet();
     };
     $('xprev').style.display = 'none'; $('xres').style.display = 'none';

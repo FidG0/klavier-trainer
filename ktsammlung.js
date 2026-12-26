@@ -157,7 +157,8 @@ function startseite() {
 /* einmal geschafft bleibt geschafft, auch wenn das Lied später gelöscht wird */
 function gemerkt() { try { var a = JSON.parse(localStorage.getItem('kt:erfolge') || 'null'); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
 function werte() {
-  var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 60; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
+  /* 26.12. (F26): 30 s wie TAGSEK in app.js, eine Schwelle für alle Anzeigen */
+  var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 30; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
   Object.keys(d).forEach(function (k) { sec += +d[k] || 0; });
   ks.forEach(function (k) { var t = new Date(k + 'T12:00:00').getTime(); run = prev && t - prev < 1.5 * 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
   var G = A.lib(), w = { min: Math.floor(sec / 60), serie: best, stern: 0, teile: 0, ganz: 0, eigen: 0, samml: 0, weih: 0, schwer: 0 };
@@ -196,7 +197,7 @@ function kalender() {
   var o = '', n = 0, M = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'], kopf = '', lm = -1;
   for (var w = 0; w < 12; w++) { var c = new Date(mo); c.setDate(mo.getDate() + w * 7); kopf += '<em>' + (c.getMonth() !== lm ? M[c.getMonth()] : '') + '</em>'; lm = c.getMonth(); }
   for (var t = 0; t < 7; t++) for (var k = 0; k < 12; k++) {
-    var x = new Date(mo); x.setDate(mo.getDate() + k * 7 + t); var m = (d[A.key(x)] || 0) / 60, st = x > h ? 'f' : m < 1 ? '0' : m >= z ? '3' : m >= z / 2 ? '2' : '1'; if (m >= 1) n++;
+    var x = new Date(mo); x.setDate(mo.getDate() + k * 7 + t); var m = (d[A.key(x)] || 0) / 60, st = x > h ? 'f' : m < 0.5 ? '0' : m >= z ? '3' : m >= z / 2 ? '2' : '1'; if (m >= 0.5) n++;   /* 26.12. (F26): 30 s wie überall */
     o += '<i class="k' + st + (+x === +h ? ' h' : '') + '"></i>';
   }
   return '<div class="gcard er-kal"><h4>' + A.ico.cal + 'Übungskalender</h4><div class="er-km">' + kopf + '</div><div class="er-kg" role="img" aria-label="In den letzten 12 Wochen an ' + n + ' Tagen geübt">' + o + '</div><p><span>' + (n ? (n === 1 ? 'An einem Tag' : 'An ' + n + ' Tagen') + ' in 12 Wochen geübt' : 'Der erste Tag leuchtet, sobald du spielst') + '</span><span class="er-kl">wenig<i class="k1"></i><i class="k2"></i><i class="k3"></i>Tagesziel</span></p></div>';
@@ -230,7 +231,7 @@ function pruefen() {
 
 var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 14px;padding:4px;border-radius:16px;background:#141126;box-shadow:inset 0 0 0 1px #2C2650}' +
 '#smseg button{flex:1;min-height:42px;border:0;border-radius:12px;background:none;color:#ABA4C2;font:600 14.5px var(--ui)}#smseg button.on{color:#fff;background:linear-gradient(180deg,#7C3BEB,#5A21BE);box-shadow:0 2px 14px rgba(124,59,235,.5),inset 0 1px 0 rgba(255,255,255,.25)}' +
-'#smbox{display:none}.sm-tab #smbox{display:block}.sm-tab #llist,.sm-tab #lchips,.sm-tab .ltools{display:none!important}' +
+'#smbox{display:none}.sm-tab #smbox{display:block}.sm-tab #llist,.sm-tab #lchips,.sm-tab .ltools,#v-lib.sm-an.sm-tab.lsearch .ltools{display:none!important}' +
 '.sm-kopf{display:flex;align-items:baseline;gap:10px;margin:22px 2px 10px}.sm-kopf h3{margin:0;font:600 18px/1.2 var(--ui);color:#F2EEF6}.sm-kopf small{font-size:13px;color:#A6A3BF}' +
 '.sm-alle{margin-left:auto;border:0;background:none;color:#C9B5FF;font:600 14px var(--ui);padding:12px 4px;margin-block:-12px}' +
 '.sm-g{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.sm-r{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -16px;padding:2px 16px 10px}.sm-r::-webkit-scrollbar{display:none}.sm-r .sm-k{flex:0 0 148px;scroll-snap-align:start;scroll-margin-left:16px}' +
