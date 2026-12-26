@@ -137,6 +137,19 @@ Zwei Fassungen, beim Bau wählbar (`KT_VARIANTE=A` oder `B`, kein Schalter in de
 | grundsatz.js: Hände ohne Wechsel gleich wie heute (7 Stücke, 14 Hände) | | nein (Spielraum für alle offen) | 10 von 10 gleich | 10 von 10 gleich |
 | zeit.js Planung Revolution, Rechenzeit des Kerns, bester von 7, drei Durchgänge | 310 bis 347 ms | 312 bis 338 ms | 302 bis 322 ms | nicht einzeln gemessen (gleicher Code wie A) |
 | gemalte Hand (`?hand=alt`), 9786 Werte | | | Abweichung 0 | Abweichung 0 (dieselbe kthandweich.js) |
+| Werkbank `--bewegung` am Übungsstück 0 bis 34 s, echte App, links und rechts: Sprünge | 201, 217 | 72, 62 | 70, 60 | 98, 78 |
+| dasselbe: Tempo99, Ruck99 | 0,391 und 0,389, 0,076 und 0,078 | 0,325 und 0,322, 0,063 und 0,059 | 0,318 und 0,313, 0,062 und 0,059 | 0,348 und 0,338, 0,066 und 0,063 |
+| dasselbe: Ruckmax, Treffer | 0,146 und 0,133, 100 % | 0,144 und 0,102, 100 % | 0,144 und 0,102, 100 % | 0,141 und 0,102, 100 % |
+| dasselbe: Öffnen der Hand (99 %) | 0,209, 0,221 | 0,315, 0,315 | 0,319, 0,319 | 0,313, 0,307 (Urteil der Werkbank: SCHLECHTER; der Daumen wandert jetzt zur Hand hin und wieder weg) |
+| kontakt.js, 8 Stücke bis 40 s (3506 Töne): sofort, Anschlag, gehalten, Klang | 97,5, 97,9, 96,0, 83,0 % | 97,6, 98,1, 96,3, 83,5 % | 97,5, 97,9, 96,1, 83,2 % | 97,5, 97,9, 96,1, 83,2 % |
+| kontakt.js: leer, nie, Sprünge, kreuzt | 20,6 %, 2, 4286, 0,01 % | 20,5 %, 2, 4245, 0,00 % | 20,6 %, 2, 4246, 0,01 % | 20,6 %, 2, 4257, 0,01 % |
+| kontakt.js Revolution sofort (kein Wechsel im Stück) | 96,5 % | 95,5 % | 96,5 % | 96,5 % |
+| ruhe.js Fantaisie und Revolution (kein Wechsel): Hand Ruck99, Finger Ruck99 | 0,101 und 0,179, 0,106 und 0,158 | 0,097 und 0,167, 0,114 und 0,170 | wie heute | wie heute |
+| ruhe.js Sprung (linke Hand 12 Wechsel): Hand max, Finger max | 0,105, 0,155 | 0,115, 0,175 | 0,115, 0,175 | 0,115, 0,175 (schlechter als heute) |
+
+Filme (heute, A, B nebeneinander, halbes Tempo) liegen außerhalb des Repos. Darin zu sehen und NICHT behoben: In A lugt die Daumenkuppe kurz zwischen Zeige- und Mittelfinger hervor und der Daumen kommt als kleine Beule wieder,
+in A zoomt die Kamera in Es-Dur näher (sie folgt der Handbahn). In B ist die Kuppe bei 4 dann 1 nicht zu sehen und die Hand fährt am Wechsel fast so ruppig wie beim alten Sprung.
+Vorgabe im Bau ist B, bis der Eigentümer entschieden hat.
 
 ## Was nie immer richtig sein kann
 - Fingersatz in Stücken ist zum Teil Geschmack. Für denselben Lauf stehen in guten Ausgaben verschiedene Finger (B-Dur rechts beginnt mit 2 oder 4, Arpeggio in der Quartsextlage 1 2 4 oder 1 2 3). schule.js lässt solche Paare zu.
