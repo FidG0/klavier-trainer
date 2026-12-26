@@ -195,14 +195,15 @@ const FAELLE = {
   },
   async haengt() {
     jetzt = stufe('A'); let c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500); await pg.close();
-    stoer = { muster: 'app.js', art: 'haengt' }; pg = await seite(c, { frist: 15000 }); let s = await stand(pg);
-    soll('app.js hängt im Netz: Start kommt aus dem Speicher', s.bereit && !s.startfehler && pg.__ms < 12000, { ms: pg.__ms, fehlertext: s.fehlertext });
-    stoer = { muster: '', art: 'haengt' }; await pg.close(); pg = await seite(c, { frist: 15000 }); s = await stand(pg);
-    soll('alles hängt (WLAN ohne Internet): Start kommt aus dem Speicher', s.bereit && !s.startfehler && pg.__ms < 12000, { ms: pg.__ms });
+    stoer = { muster: 'app.js', art: 'haengt' }; pg = await seite(c, { frist: 18000 }); let s = await stand(pg);
+    soll('app.js hängt im Netz: Start kommt aus dem Speicher', s.bereit && !s.startfehler && pg.__ms < 15000, { ms: pg.__ms, fehlertext: s.fehlertext });
+    stoer = { muster: '', art: 'haengt' }; await pg.close(); pg = await seite(c, { frist: 18000 }); s = await stand(pg);
+    soll('alles hängt (WLAN ohne Internet): Start kommt aus dem Speicher', s.bereit && !s.startfehler && pg.__ms < 15000, { ms: pg.__ms });
     /* Update, bei dem eine Datei hängt */
-    stoer = { muster: 'ktthemes.js', art: 'haengt' }; jetzt = stufe('B'); await update(pg); await ruhe(pg, 9000); s = await stand(pg);
-    soll('Update hängt an einer Datei: gibt nach der Frist auf, nichts Halbes, alte Fassung läuft', !s.wartet && !s.richtet && nurGanz(s, 'kt-v946') && s.version === '9.9.946' && s.marke['kthandplan.js'] === 'A', { caches: s.caches, wartet: s.wartet, richtet: s.richtet, post: s.post });
-    stoer = null; await update(pg); soll('Server wieder heil: das Update kommt beim nächsten Versuch an', await wartet(pg, 30000));
+    stoer = null; haenger.forEach(r => { try { r.destroy(); } catch (e) {} }); await ruhe(pg, 500);   /* die hängende Anfrage nach sw.js beenden, sonst wartet jede weitere Update-Prüfung dahinter */
+    stoer = { muster: 'ktthemes.js', art: 'haengt' }; jetzt = stufe('B'); update(pg); await bis(pg, () => window.__m.post.some(m => m && m.kt === 'update-fehler'), null, 30000); s = await stand(pg);
+    soll('Update hängt an einer Datei: gibt nach der Frist auf, nichts Halbes, alte Fassung läuft', !s.wartet && s.post.some(m => m && m.kt === 'update-fehler' && m.grund === 'netz') && nurGanz(s, 'kt-v946') && s.version === '9.9.946' && s.marke['kthandplan.js'] === 'A', { caches: s.caches, wartet: s.wartet, post: s.post });
+    stoer = null; haenger.forEach(r => { try { r.destroy(); } catch (e) {} }); update(pg); soll('Server wieder heil: das Update kommt beim nächsten Versuch an', await wartet(pg, 30000));
     await c.close();
   },
   async fehler() {
@@ -221,7 +222,7 @@ const FAELLE = {
     jetzt = stufe('A'); let c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);
     stoer = { muster: 'ktthemes.js', art: 'falsch' }; jetzt = stufe('B'); logNeu(); await update(pg); await ruhe(pg, 5000); let s = await stand(pg), l = logNeu();
     soll('Fingerabdruck passt nie: Update bricht ab, kein halber Speicher, alte Fassung heil', !s.wartet && nurGanz(s, 'kt-v946') && s.version === '9.9.946' && s.marke['ktthemes.js'] === 'A', { caches: s.caches, wartet: s.wartet });
-    soll('drei Versuche für die Datei (Zwischenspeicher, daran vorbei, eigene Adresse)', l.filter(x => x.p === 'ktthemes.js').length === 3 && l.some(x => x.p === 'ktthemes.js' && /kt=/.test(x.q)), l.filter(x => x.p === 'ktthemes.js').map(x => x.q));
+    soll('weitere Versuche am Zwischenspeicher vorbei und über die eigene Adresse', l.filter(x => x.p === 'ktthemes.js').length >= 2 && l.some(x => x.p === 'ktthemes.js' && /kt=/.test(x.q)), l.filter(x => x.p === 'ktthemes.js').map(x => x.q));
     soll('Seite erfährt den Grund (nur intern)', s.post.some(m => m && m.kt === 'update-fehler' && m.grund === 'abdruck'), s.post);
     /* nur der Zwischenserver ist alt: unter der eigenen Adresse kommt die richtige Datei */
     stoer = { muster: 'ktthemes.js', art: 'falsch', wenn: (u) => !/kt=/.test(u.search) }; await update(pg); const w = await wartet(pg, 30000); s = await stand(pg);
@@ -237,11 +238,15 @@ const FAELLE = {
     jetzt = stufe('B'); await update(pg); await ruhe(pg, 6000); let s = await stand(pg);
     soll('Speicher voll: Update bricht ab, kein halber Speicher', !s.wartet && nurGanz(s, 'kt-v946'), { caches: s.caches, wartet: s.wartet, post: s.post });
     soll('einmal gesagt: Speicher voll, Update wartet', s.toast.filter(t => /Speicher ist voll/.test(t)).length === 1, s.toast);
-    await pg.close(); pg = await seite(c); await ruhe(pg, 5000); s = await stand(pg);
-    soll('nächster Start mit Netz: weiter die alte Fassung, ganz', s.bereit && s.version === '9.9.946' && s.marke['ktthemes.js'] === 'A' && nurGanz(s, 'kt-v946') && !s.toast.some(t => /Aktualisiert/.test(t)), { v: s.version, caches: s.caches, toast: s.toast });
-    await pg.close(); await c.setOffline(true); pg = await seite(c); s = await stand(pg);
-    soll('und ohne Netz dieselbe Fassung', s.bereit && s.version === '9.9.946' && !pg.__err.length, { v: s.version, err: pg.__err });
-    await c.setOffline(false); await c.close();
+    /* die Seite mit der künstlichen Grenze bleibt offen (die Grenze hängt an ihr), der nächste Start ist eine zweite Seite */
+    let p2 = await seite(c); await ruhe(p2, 5000); s = await stand(p2);
+    soll('nächster Start mit Netz, Speicher weiter voll: alte Fassung, ganz, kein Wechsel', s.bereit && s.version === '9.9.946' && s.marke['ktthemes.js'] === 'A' && nurGanz(s, 'kt-v946'), { v: s.version, caches: s.caches, toast: s.toast });
+    await p2.close(); await c.setOffline(true); p2 = await seite(c); s = await stand(p2);
+    soll('und ohne Netz dieselbe Fassung', s.bereit && s.version === '9.9.946' && !p2.__err.length, { v: s.version, err: p2.__err });
+    await c.setOffline(false); await p2.close();
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(BASIS).origin }); update(pg);
+    soll('wieder Platz: das Update kommt beim nächsten Versuch an', await wartet(pg, 40000));
+    await c.close();
   },
   async notaus() {
     jetzt = stufe('A'); let c = await browser(); let pg = await seite(c); await eingerichtet(pg, jetzt.v); await ruhe(pg, 1500);

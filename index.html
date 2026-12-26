@@ -53,6 +53,11 @@
 #splash .sp-err p{color:#A9A2BB;font-size:14px;margin:0 0 16px;word-break:break-word}
 #splash .sp-err p.sp-hilfe{font-size:12.5px;line-height:1.35;margin:12px 0 0}
 #splash .sp-err button:disabled{opacity:.6}
+/* 26.12. (Paket Technik): Im Fehlerzustand steht die Meldung auf einer eigenen dunklen Fläche. Auf kleinen Handys und im Querformat lag sie sonst unlesbar über Zeichen und Schriftzug. */
+#splash.sp-fail .sp-err{z-index:5;box-sizing:border-box;max-height:calc(100% - 24px - env(safe-area-inset-bottom));overflow-y:auto;padding:18px 16px 16px;border-radius:22px;background:rgba(12,9,24,.93);border:1px solid rgba(206,184,255,.16);box-shadow:0 18px 50px rgba(0,0,0,.55);bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px}
+@media (orientation:landscape) and (max-height:520px){#splash.sp-fail .sp-err{max-width:560px;padding:12px 16px}#splash.sp-fail .sp-err h2{font-size:22px}#splash.sp-fail .sp-err p{margin-bottom:8px}#splash.sp-fail .sp-err button{min-height:44px}#splash.sp-fail .sp-err .sp-mehr{grid-template-columns:repeat(4,1fr)}#splash.sp-fail .sp-err .sp-mehr button{font-size:12.5px}}
+#splash .sp-err .sp-mehr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#splash .sp-err .sp-mehr button{margin-top:0;min-height:46px;font-size:13.5px;padding:4px 6px;border-radius:13px}
 #splash .sp-err button{width:100%;min-height:50px;border-radius:15px;font:600 15.5px 'Outfit',system-ui,sans-serif;margin-top:8px;border:1px solid rgba(206,184,255,.2);background:transparent;color:#F5F0E8}
 #splash .sp-err button.p{border:0;color:#fff;background:linear-gradient(180deg,#B28BFF,#8A5BF0);box-shadow:0 8px 26px rgba(140,90,240,.35)}
 #splash.sp-warm *{animation-delay:0s!important;animation-duration:.16s!important}
@@ -2336,9 +2341,13 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <h2>Der Start hat nicht geklappt</h2>
     <p id="sperrmsg"></p>
     <button class="p" id="spretry">Nochmal versuchen</button>
-    <button id="spneu">App neu holen</button>
-    <button id="spcopy">Fehlertext kopieren</button>
-    <p class="sp-hilfe" id="spneumsg">„App neu holen“ lädt die App frisch aus dem Internet. Deine Stücke, Sterne und Einstellungen bleiben.</p>
+    <div class="sp-mehr">
+      <button id="spneu">App neu holen</button>
+      <button id="spsich">Sicherung speichern</button>
+      <button id="spohne">Ohne Lieder starten</button>
+      <button id="spcopy">Fehlertext kopieren</button>
+    </div>
+    <p class="sp-hilfe" id="spneumsg">„App neu holen“ lädt die App frisch aus dem Internet. „Ohne Lieder starten“ lässt deine Liste einmal weg. Deine Stücke, Sterne und Einstellungen bleiben in beiden Fällen gespeichert.</p>
   </div>
 </div>
 <script src="ktfx.js"></script>
@@ -2452,6 +2461,25 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
         setTimeout(ziel, 4000); return Promise.all(p).then(ziel, ziel);
       }).catch(function () { b.disabled = false; b.textContent = 'App neu holen'; hin.textContent = 'Dafür brauchst du Internet. Verbinde dich und tippe dann nochmal.'; });
     };
+    /* 26.12. (Paket Technik, Fund 4): zwei weitere Auswege, falls die gespeicherte Liederliste den Start verhindert. Beide laufen ohne app.js.
+       Die Sicherung hat dasselbe Format wie „Lieder sichern“ in den Einstellungen (ktsicherung.js, bauen) und lässt sich dort zurückholen. */
+    d.getElementById('spsich').onclick = function () {
+      var b = this, hin = d.getElementById('spneumsg');
+      try {
+        var lies = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, obj = function (t, er) { try { var o = JSON.parse(t); return o && typeof o === 'object' ? o : er; } catch (e) { return er; } };
+        var L = obj(lies('kt:lib'), []); L = Array.isArray(L) ? L.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : [];
+        var s = { art: 'klavier-trainer-sicherung', v: 1, am: new Date().toISOString(), lieder: L, tage: obj(lies('kt:days'), {}), ziel: lies('kt:goal'), favoriten: obj(lies('kt:fav'), []), erfolge: obj(lies('kt:erfolge'), []), lektionen: obj(lies('kt:lekt'), []), daten: {} };
+        L.forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
+        var name = 'Klavier-Trainer-Sicherung-' + s.am.slice(0, 10) + '.json', txt = JSON.stringify(s);
+        if (window.KTNative && KTNative.shareFile) { KTNative.shareFile(btoa(unescape(encodeURIComponent(txt))), name, 'application/json'); }
+        else { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = d.createElement('a'); a.href = u; a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
+        b.textContent = 'Gesichert'; hin.textContent = (L.length === 1 ? '1 Lied' : L.length + ' Lieder') + ' mit Noten und Sternen gesichert. Videos sind nicht dabei. Zurückholen kannst du die Datei in den Einstellungen unter „Über die App“.';
+      } catch (e) { hin.textContent = 'Die Sicherung hat nicht geklappt.'; }
+    };
+    d.getElementById('spohne').onclick = function () {
+      try { var l = localStorage.getItem('kt:lib'); if (l != null) localStorage.setItem('kt:lib:vorher', l); } catch (e) {}
+      location.replace(location.pathname + '?ohnebib=1');
+    };
     d.getElementById('spcopy').onclick = function () { try { navigator.clipboard.writeText('Klavier Trainer Startfehler: ' + text + '\n' + navigator.userAgent); this.textContent = 'Kopiert'; } catch (e) {} };
   }
   /* 26.12. (Paket Technik): Liegt beim Start eine neue Fassung fertig bereit (sie kam, während die App offen war, und die Seite wurde nur neu geladen),
@@ -2472,6 +2500,31 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     } catch (e) { if (sonst) sonst(); }
   }
   swNeu(null);
+  /* 26.12. (Paket Technik): Nach dem Start gab es keinen Fehlerlauscher mehr. Jetzt werden die letzten 20 Fehler mit Zeit, Version und Ansicht im Gerät gemerkt.
+     Einstellungen, Hilfe und Diagnose: „Fehlerbericht kopieren“. Nichts davon verlässt das Gerät von selbst. */
+  var FK = 'kt:fehler';
+  window.KTFehler = {
+    wo: null,
+    liste: function () { try { var a = JSON.parse(localStorage.getItem(FK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+    merke: function (e, art) {
+      try {
+        var m = e && (e.message || (e.reason && (e.reason.message || String(e.reason)))) || String(e || 'unbekannter Fehler');
+        if (e && e.filename) m += ' in ' + String(e.filename).split('/').pop() + ':' + e.lineno;
+        var st = e && (e.stack || (e.error && e.error.stack) || (e.reason && e.reason.stack)), a = this.liste(), ver = '', an = '';
+        try { ver = localStorage.getItem('kt:ver') || ''; } catch (x) {}
+        try { an = (this.wo && this.wo()) || ''; } catch (x) {}
+        var ein = { t: new Date().toISOString(), v: ver, a: an, art: art || '', m: String(m).slice(0, 300), s: st ? String(st).split('\n').slice(0, 4).join(' | ').replace(/https?:\/\/[^\s)]*\//g, '').slice(0, 400) : '' }, lz = a[a.length - 1];
+        if (lz && lz.m === ein.m && lz.a === ein.a) { lz.n = (lz.n || 1) + 1; lz.t = ein.t; } else a.push(ein);
+        localStorage.setItem(FK, JSON.stringify(a.slice(-20)));
+      } catch (x) {}
+    },
+    text: function () {
+      var a = this.liste();
+      return 'Klavier Trainer Fehlerbericht\n' + navigator.userAgent + '\n' + (a.length ? a.map(function (f) { return f.t + ' v' + f.v + ' [' + f.a + '] ' + (f.art ? f.art + ': ' : '') + f.m + (f.n ? ' (' + f.n + ' mal)' : '') + (f.s ? '\n  ' + f.s : ''); }).join('\n') : 'Keine Fehler gespeichert.');
+    }
+  };
+  window.addEventListener('error', function (e) { KTFehler.merke(e, done ? 'Skript' : 'Start'); });
+  window.addEventListener('unhandledrejection', function (e) { KTFehler.merke(e, done ? 'Ablauf' : 'Start'); });
   function onErr(e) { if (done) return; var m = e && (e.message || (e.reason && (e.reason.message || String(e.reason)))) || 'unbekannter Fehler'; if (e && e.filename) m += ' in ' + String(e.filename).split('/').pop() + ':' + e.lineno; fail(m); }
   window.addEventListener('error', onErr); window.addEventListener('unhandledrejection', onErr);
   var guard = setTimeout(function () { if (!done) fail('Der Start dauert ungewöhnlich lange'); }, 20000);
@@ -2963,6 +3016,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
     <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
     <div class="set col" id="rowruckel"><label>Hilfe bei Ruckeln<small>1. Grafik auf „Sparsam“ stellen.<br>2. Andere Apps schließen, Stromsparmodus aus.<br>3. Leistungstest machen und das Ergebnis schicken.</small></label><button class="mini" id="gfxspar">Grafik auf Sparsam stellen</button></div>
+    <div class="set"><label>Fehlerbericht<small id="fbinfo">Die letzten Fehler der App. Sie bleiben auf diesem Gerät, bis du sie kopierst und schickst.</small></label><button class="mini" id="fbcopy">Kopieren</button></div>
     <div class="set"><label>Einführung<small>Die vier Seiten vom ersten Start</small></label><button class="mini" id="onbagain">Ansehen</button></div>
     <div class="set dev"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
   </div>

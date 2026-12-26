@@ -3842,6 +3842,14 @@ function perfTestTick(ts) {
 }
 $('perftest').onclick = perfTestStart;
 $('perfclose').onclick = function () { $('perfres').style.display = 'none'; };
+/* 26.12. (Paket Technik): Fehlerbericht aus index.html (KTFehler) zum Kopieren. Die Ansicht kommt von hier. */
+try { if (window.KTFehler) KTFehler.wo = function () { var b = document.body.classList, o = $('onb'), sh = $('sheet'); return (o && !o.hidden ? 'Einführung' : b.contains('home-on') ? 'Start ' + HV : P.active ? 'Üben' : S.demo ? 'Demo' : 'Spiel') + (sh && sh.style.display === 'block' ? ', Einstellungen' : ''); }; } catch (e) {}
+$('fbcopy').onclick = function () {
+  var t = window.KTFehler ? KTFehler.text() : 'Keine Fehler gespeichert.', n = window.KTFehler ? KTFehler.liste().length : 0, fertig = function () { toast(n ? 'Fehlerbericht kopiert' : 'Kopiert. Es sind keine Fehler gespeichert.'); };
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(fertig).catch(function () {
+    try { var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); ta.remove(); if (ok) fertig(); else toast('Kopieren geht hier nicht.'); } catch (e) { toast('Kopieren geht hier nicht.'); }
+  });
+};
 $('perfcopy').onclick = function () {
   var t = $('perftxt').textContent;
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Ergebnis kopiert'); }).catch(function () {
@@ -3901,8 +3909,19 @@ function taktSkip(ts, laeuft) {
   }
   return false;
 }
+/* 26.12. (Paket Technik): Ein einziger Fehler in einem Bild beendete die Bildschleife für immer (Spielbild und Zeit standen, keine Meldung, nur Neuladen half).
+   Jetzt wird das nächste Bild immer angefordert. Drei Fehler in Folge: die einfache Ansicht übernimmt für diese Sitzung, mit Meldung. Jeder Fehler steht im Fehlerbericht. */
+var TICKF = 0, TICKM = 0;
 function tick(ts) {
-  if (taktSkip(ts, !S.demo && !v.paused && !PERF.test && !stageCov)) { requestAnimationFrame(tick); return; }
+  try { tickBild(ts); TICKF = 0; }
+  catch (e) {
+    TICKF++; if (TICKM < 6) { TICKM++; try { KTFehler.merke(e, 'Bild'); } catch (x) {} }
+    if (TICKF === 3) { try { TOV = null; if (!ST3.fail) { ST3.fail = true; if (ST3.cv) ST3.cv.style.display = 'none'; toast('Die Bühne hatte einen Fehler. Die einfache Ansicht übernimmt.'); } else toast('Die Ansicht hat einen Fehler. Lade die App bitte neu.', 'Neu laden', function () { location.reload(); }); wake = 120; } catch (x) {} }
+  }
+  requestAnimationFrame(tick);
+}
+function tickBild(ts) {
+  if (taktSkip(ts, !S.demo && !v.paused && !PERF.test && !stageCov)) return;
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; nowS = ts / 1000;
   uhrStep(ts);
   if (S.demo) { demoT = (ts / 1000) % DEMO_LEN; wake = 10; }
@@ -3933,7 +3952,6 @@ function tick(ts) {
     else { if (GF) { PERF.test.gp.ld = ts; if (GF.vid) TOV = PERF.test.gp.vt0 + (performance.now() - PERF.test.gp.vts) / 1000; }
     var uh = TOV == null && !S.demo && (!v.paused || UHR.sanft > performance.now()) && !UHR.off && UHR.t != null; if (uh) TOV = UHR.t + S.set.sync / 1000;
     frame(dt); if (uh) TOV = null; if (POSTF) { try { POSTF(); } catch (e) { POSTF = null; } } if (GF && GF.vid) TOV = null; if (PERF.test && !PERF.test.gp) { var _q = performance.now(); drawTimeline(); PERF.test.tl.push(performance.now() - _q); perfPaint(); } else drawTimeline(); perfIv(ts); } } else PERF.lastTs = 0; }
-  requestAnimationFrame(tick);
 }
 /* Paket B: was nach dem Zeichnen auf der Seite noch Zeit kostet (Stil, Layout, Malen, Übergabe an den Bildschirm). Eine Nachricht an sich selbst kommt erst danach an */
 var PAINT_MC = null, PAINT_T = 0;
@@ -5124,7 +5142,20 @@ function libDB() {
     r.onerror = function () { rej(r.error); };
   });
 }
-function libList() { return readArr('kt:lib').filter(function (x) { return x && typeof x === 'object' && typeof x.id === 'string' && x.id; }); }
+/* 26.12. (Paket Technik): Ein falsches Feld in einem Eintrag (secs kein Feld von Zahlen) ließ jeden Start scheitern. Jeder Eintrag wird beim Lesen geprüft und geheilt,
+   unbekannte Felder bleiben. ?ohnebib=1 (Knopf im Startfehler-Bild) startet einmal mit leerer Liste, die gespeicherte Liste liegt dann zusätzlich unter kt:lib:vorher. */
+var OHNEBIB = /[?&]ohnebib=1\b/.test(location.search);
+function libHeil(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x.id !== 'string' || !x.id) return null;
+  var zahl = function (q) { return typeof q === 'number' && isFinite(q); };
+  if (typeof x.name !== 'string' || !x.name) x.name = x.name == null || x.name === '' ? 'Ohne Namen' : String(x.name).slice(0, 200);
+  if (x.file != null && typeof x.file !== 'string') x.file = String(x.file);
+  if (x.type != null && typeof x.type !== 'string') x.type = 'video/mp4';
+  ['size', 't', 'added', 'got', 'tot', 'diff', 'cur', 'dur', 'pos'].forEach(function (k) { if (x[k] != null && !zahl(x[k])) x[k] = 0; });
+  ['secs', 'secT'].forEach(function (k) { if (x[k] == null) return; if (!Array.isArray(x[k])) delete x[k]; else if (!x[k].every(zahl)) x[k] = x[k].map(function (q) { return zahl(q) ? q : 0; }); });
+  return x;
+}
+function libList() { return OHNEBIB ? [] : readArr('kt:lib').map(libHeil).filter(Boolean); }
 /* 22.12.: Beim 31. Stück verschwand bisher das zuerst importierte still, samt Noten und Sternen, auch wenn es jeden Tag geübt wurde; Favoriten fielen aus der Liste.
    Jetzt: 60 Stücke in der Liste. Ab 30 gespeicherten Videos macht das am längsten nicht geöffnete Platz, seine Noten und Sterne bleiben („Video fehlt“, einmal neu wählen).
    Erst über 60 fällt das am längsten nicht geöffnete Stück ganz heraus. Favoriten und das offene Stück sind immer sicher. */
@@ -6480,6 +6511,7 @@ netCheck();
     if (hm) hm.style.visibility = '';
     if (!onbSeen) { if ($('onb').hidden) onbOpen(); return; }
     if (IMPCRASH) setTimeout(function () { toast('Der letzte Import wurde nicht fertig. Wähle das Video nochmal. Bricht er wieder ab, ist das Video zu groß für den freien Speicher, nimm dann ein kürzeres.', 'OK'); }, 600);
+    if (OHNEBIB) setTimeout(function () { toast('Gestartet ohne deine Lieder. Sie sind weiter gespeichert.'); }, 1200);
     else if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
     if (warm && lv && lv.id && Date.now() - lv.at < 30 * 60e3 && libList().some(function (x) { return x.id === lv.id; })) { RESTORE = { id: lv.id, t: lv.t || 0 }; libOpen(lv.id); }
   };
