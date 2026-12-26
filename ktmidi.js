@@ -63,7 +63,7 @@ Session.prototype.taste = function (p, t, an) {
 };
 Session.prototype.push = function (L, t) {
   var g = this.got, E = this.E, ok = E.map(function (p) { return g[p] != null && t - g[p] < 1.5; }), r = { status: 'listen', ok: ok, heard: [], wrong: [], missing: [] }; if (!E.length) return r;
-  if (ok.every(Boolean)) { r.status = 'ok'; this.got = {}; this.falsch = null; return r; }
+  if (ok.every(Boolean)) { r.status = 'ok'; r.t = Math.max.apply(null, E.map(function (p) { return g[p]; })); this.got = {}; this.falsch = null; return r; }
   if (this.falsch && t - this.falsch.t >= GRIFF) { r.status = 'wrong'; r.wrong = [this.falsch.p]; r.missing = E.filter(function (p, i) { return !ok[i]; }); this.falsch = null; }
   return r;
 };

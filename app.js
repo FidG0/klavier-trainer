@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.51';
+var VERSION = '6.6.52';
 /* 6.5.5 (Marvin 12.12.: "Notenbezeichnungen in den Noten selbst ganz unten, einfach verschwinden mit der Note"): Name sitzt unten in der fallenden Note; ?nm=row holt die feste Reihe von 6.4.0 zurück, ?nm=txt zeigt nur den Buchstaben ohne Plättchen */
 var NMV = ((/[?&]nm=(\w+)/.exec(location.search) || [])[1]) || 'in';
 if (window.KTSplash) KTSplash.status('Einstellungen werden wiederhergestellt …');
@@ -425,13 +425,15 @@ function usePreset(p) {
 }
 /* 22.12.: Für Elise ist eingebaut. Vorher lief trotzdem der ganze Import („Video importieren“, „Tastatur im Video wird gesucht“) und der Ton wurde
    entschlüsselt, nur um die Länge zu vergleichen. Jetzt kommt die Tonliste direkt, die Bühne steht sofort. Fehlt die Liste, läuft der alte Weg. */
+/* 26.12.: Lektion erst vorstellen, wenn auch die Spur zum Springen bereit ist */
+function bspBereit(f) { var los = function () { if (S.file === f) KTLektion.bereit(); }; if (v.readyState >= 1 && v.duration) los(); else v.addEventListener('loadedmetadata', los, { once: true }); }
 function bspLoad(f) {
   songsP = songsP || loadScript('songs.js').catch(function () { songsP = null; });
   (S.still ? KTSammlung.noten(smVon(f.name).id) : songsP).then(function (d) {
     if (S.file !== f) return;
     var sm = window.KTSammlung && KTSammlung.ausId(f.name), pid = sm ? sm.id : 'fuer-elise', p = d && d.n ? d : (window.KT_SONGS || []).filter(function (x) { return x.id === pid; })[0];
     if (!p) { analyze(); return; }
-    usePreset(p); finishNotes(true); progStempel(); saveSong(); dirty(); stufeTempo();
+    usePreset(p); finishNotes(true); progStempel(); saveSong(); dirty(); stufeTempo(); if (lekt()) { bspBereit(f); return; }
     if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); }
   }).catch(function () { toast('Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); });
 }
@@ -819,7 +821,7 @@ function stufeSetzen(st) {
   if (S.speed < 1 || S.um) toast(KTStufen.NAMEN[st] + (S.speed < 1 ? ', Tempo ' + Math.round(S.speed * 100) + ' Prozent' : '') + (S.um ? ', in einer leichteren Tonart' : ''));
 }
 function stufeZeigen() {
-  var b = $('stufebtn'); if (!b) return; var an = !S.demo && S.notes.length > 0; b.style.display = an ? '' : 'none'; if (!an) return;
+  var b = $('stufebtn'); if (!b) return; var an = !S.demo && S.notes.length > 0 && !lekt(); b.style.display = an ? '' : 'none'; if (!an) return;
   b.innerHTML = stufePunkte(S.stufe) + '<b>' + KTStufen.NAMEN[S.stufe] + '</b>'; b.setAttribute('aria-label', 'Schwierigkeit: ' + KTStufen.NAMEN[S.stufe] + ', ändern');
 }
 function stufePunkte(n) { return '<span class="stf-p p' + n + '" aria-hidden="true"><i></i><i></i><i></i></span>'; }
@@ -4014,7 +4016,7 @@ function micUrteil(r, t) {
     M.ok++; M.adv = true; micShow(M.E, M.E.map(function () { return true; }), 'good', 'Richtig', 'Super'); flashKeys(M.E, true);
     P.combo = (M.fails ? 0 : (P.combo || 0) + 1); hitFx(P.combo >= 5 ? 'Stark' : 'Richtig', 'good');
     var k = M.i; M.hide = now + 400;
-    if (flussStart(k, t)) return;
+    if (flussStart(k, t, r.t)) return;
     if (pracOnOk(k)) return;
     setTimeout(function () { if (M.on && M.i === k) micTarget(k + 1, k); }, 260);
     M.i = k;
@@ -4277,7 +4279,7 @@ try { var _ps = JSON.parse(localStorage.getItem('kt:pset') || 'null'); if (_ps &
 function savePS() { try { localStorage.setItem('kt:pset', JSON.stringify(PS)); } catch (e) {} }
 var SEC = [];
 /* Abschnitte: an natürlichen Pausen trennen, etwa 8 bis 16 Sekunden lang */
-function buildSections() { SEC = S.demo ? [] : teileVon(S.notes); }
+function buildSections() { SEC = S.demo ? [] : teileVon(S.notes); if (SEC.length > 1 && lekt()) SEC = [{ i: 0, s: SEC[0].s, e: SEC[SEC.length - 1].e }]; }   /* eine Lektion ist ein Stück, keine Teile */
 function teileVon(N) {
   var SEC = [];
   if (!N.length) return SEC;
@@ -4371,7 +4373,7 @@ function firstOpenStep() {
   for (var i = 0; i < SEC.length; i++) for (var j = 0; j < 3; j++) if (starsOf(i, STEPS[j]) < 2) return { sec: i, hand: STEPS[j] };
   return { sec: -1, hand: 'B' };
 }
-function secName(sec) { return sec < 0 ? 'Ganzes Stück' : 'Teil ' + (sec + 1); }
+function secName(sec) { return lekt() ? 'Lektion ' + lekt() : sec < 0 ? 'Ganzes Stück' : 'Teil ' + (sec + 1); }
 
 /* ---- Tempo-Raster für Einzähler und Metronom ---- */
 function beatGrid() {
@@ -4447,8 +4449,15 @@ function flashKeys(ps, ok, dur) {
   /* Mitspielen auf der neuen Bühne: goldener Funkenkranz bei richtig */
   if (ok && ST3.on && ST3.cx && window.KTStage3D) ps.forEach(function (p) { var x = ST3.cx(p); KTStage3D.hit(x, ST3.kt, [255, 206, 92], ST3.kw, 3, false, 1, true, false); });
   var t = performance.now() / 1000; ps.forEach(function (p) { FB.push({ p: p, ok: ok, t0: t, t1: t + (dur || (ok ? 0.5 : 0.9)) }); }); dirty(); }
+var ZIEL = null;
 function drawFeedback(X, Wd, keyTop, keyH) {
   var now = performance.now() / 1000; FB = FB.filter(function (f) { return f.t1 > now; });
+  if (ZIEL) ZIEL.forEach(function (p) {   /* 26.12.: Tasten, von denen die Lektion gerade spricht. Steht still, kostet also keine laufenden Bilder */
+    var x = X(p), w = Wd(p), h = isBlack[p] ? keyH * 0.62 : keyH, g = cx.createLinearGradient(0, keyTop, 0, keyTop + h); g.addColorStop(0, 'rgba(255,214,120,.35)'); g.addColorStop(1, 'rgba(255,186,64,.95)');
+    cx.save();
+    if (!isBlack[p]) { cx.beginPath(); cx.rect(x - 40, keyTop, w + 80, keyH + 40); [p - 1, p + 1].forEach(function (q) { if (isBlack[q]) cx.rect(X(q), keyTop, Wd(q), keyH * 0.618); }); cx.clip('evenodd'); }   /* die schwarzen Nachbarn bleiben schwarz */
+    cx.shadowColor = 'rgba(255,190,80,1)'; cx.shadowBlur = 20; cx.fillStyle = g; cx.fillRect(x + 1, keyTop + 1, w - 2, h - 2); cx.restore();
+  });
   FB.forEach(function (f) {
     var x = X(f.p), w = Wd(f.p); if (x < -w || x > cv.clientWidth + w) return;
     var a = 1 - (now - f.t0) / (f.t1 - f.t0), col = f.ok ? '61,220,151' : '255,92,110', h = isBlack[f.p] ? keyH * 0.62 : keyH;
@@ -4589,7 +4598,7 @@ function flussWieder(tm) {
 function flussSchritt(tm) {
   var F = M.fl, E = S.vevents, k = M.i, sp = S.speed || 1; if (F.last == null || M.adv || !M.E.length || k !== F.k + 1 || k > flussEnde()) return false;
   var soll = (E[k].t - E[k - 1].t) / sp; if (tm - F.last > Math.max(0.6, soll / Math.min(1, F.tempo) * 1.6 + 0.25) + 0.13) { F.seit = F.last + 0.1; F.last = null; return false; }   /* Denkpause: ab hier wieder die vorsichtige Prüfung */
-  var got = {}, ab = F.last + clamp(soll / Math.max(1, F.tempo) * 0.35, 0.05, 0.2), ps = M.E, weiter = k < flussEnde() ? evPitches(k + 1) : null;
+  var got = {}, ab = F.last + (M.midi ? (evPitches(k - 1).length > 1 && evPitches(k - 1).some(function (p) { return M.E.indexOf(p) >= 0; }) ? 0.1 : 0.03) : clamp(soll / Math.max(1, F.tempo) * 0.35, 0.05, 0.2)), ps = M.E, weiter = k < flussEnde() ? evPitches(k + 1) : null;   /* per Kabel ist jeder Anschlag echt, da zählt auch ein sehr schnell wiederholter Ton. Nach einem Griff mit demselben Ton etwas Abstand, seine Tasten kommen selten ganz zugleich */
   for (var i = 0; i < F.ons.length; i++) {
     var o = F.ons[i]; if (o.t < ab) continue;
     var echo = flussEcho(o.t, ps); if (echo && F.wart && o.t > F.laut.bis) F.eilig = true;
@@ -4628,11 +4637,12 @@ function flussStimme(t) {
   return o.length > 0 && o.every(function (o) { flussHoert(o, E)(); return o.rein < 0.4; });
 }
 /* erster Ton oder Ton nach einer Pause, von KTSession bestätigt: ab hier im Fluss */
-function flussStart(k, t) {
+function flussStart(k, t, von) {   /* von: Zeitpunkt des Tastendrucks, bekannt nur beim E-Piano per Kabel */
   if (!FLUSS || !M.fl) return false;
   if (P.active ? P.mode !== 'wait' : false) return false;
   var F = M.fl, tm = M.total / M.sr, on = null, E = evPitches(k), i;
   for (i = 0; i < F.ons.length && on == null; i++) if (F.ons[i].t > t - 0.8 && (F.last == null || F.ons[i].t > F.last + 0.05) && flussHoert(F.ons[i], E)().every(Boolean)) on = F.ons[i].t;
+  if (von != null) on = von;   /* 26.12.: sonst galt der nächste schnelle Druck noch als Rest dieses Tons und ging verloren */
   var sicher = on != null; if (!sicher) on = t - 0.2;
   if (P.active && !P.bad[k]) P.hit[k] = true;
   F.k = k; F.last = on; F.ons = F.ons.filter(function (o) { return o.t > on; }); flussWeiter(k, tm);
@@ -4871,6 +4881,8 @@ function showRes(r) {
     else if (!(P.mode === 'play' && PS.auto)) { $('rnext').textContent = 'Nochmal'; $('ragain').style.display = 'none'; }   /* mit Auto-Tempo zählt „Nochmal (4)“ in diesem Knopf, der bleibt */
   }
   $('rmsg').textContent = P.spot ? (r.stars >= 2 ? 'Die Stelle sitzt. Jetzt im Zusammenhang.' : 'Nochmal nur die Stelle, ohne Druck.') : r.stars === 3 ? 'Super gespielt!' : r.stars === 2 ? 'Gut! Weiter geht es.' : r.stars === 1 ? 'Fast. Noch einmal, dann sitzt es.' : 'Langsamer probieren, das wird.';
+  var le = window.KTLektion && KTLektion.ergebnis(r); $('rdone').textContent = le ? 'Zur Startseite' : 'Zum Lernweg';
+  if (le) { $('rtitle').textContent = le.titel; $('rmsg').textContent = le.text; $('rnext').textContent = le.knopf; $('rnext').dataset.mode = 'lektion'; $('ragain').style.display = ''; $('rtricky').innerHTML = ''; $('resc').classList.add('win'); }
   $('resc').style.display = 'flex';
   /* Mitspielen mit Auto-Tempo: nach kurzer Pause automatisch weiter, Hände bleiben auf den Tasten */
   if (P.mode === 'play' && PS.auto) {
@@ -4911,22 +4923,25 @@ window.ktBack = function () {
   /* 14.12. (Masterprompt Üben: „Android-Zurück beim Einzählen, Rückkehr zum Lernweg“): Zurück während einer Übung oder beim Einzählen
      beendet die Übung und zeigt den Lernweg. Vorher sprang es mitten aus dem Einzählen auf die Startseite. */
   if (P.active) { pracStop(); v.pause(); openPractice(); return true; }
+  if (window.KTLektion && KTLektion.zurueck()) return true;
   heimSanft(); return true;
 };
 function hideRes() { $('resc').style.display = 'none'; clearInterval(P.auto); P.auto = null; }
 $('ragain').onclick = function () { hideRes(); pracStart(P.sec, P.hand, P.mode, P.spot); };
 $('rnext').onclick = function () {
   hideRes();
+  if (this.dataset.mode === 'lektion') { pracStop(); if (KTLektion.weiter()) return; }
   if (this.dataset.mode === 'whole') { pracStart(P.sec, P.hand, P.mode === 'play' ? 'wait' : P.mode); return; }
   if (this.dataset.mode === 'slow') { S.speed = +this.dataset.sp || 0.75; v.playbackRate = S.speed; syncSpeedUI(); pracStart(P.sec, P.hand, P.mode); return; }
   if (this.dataset.mode === 'next') { var nx = nextStep(P.sec, P.hand); if (nx) { pracStart(nx.sec, nx.hand, P.mode); return; } }
   pracStart(P.sec, P.hand, P.mode);
 };
-$('rdone').onclick = function () { pracStop(); openPractice(); };
+$('rdone').onclick = function () { pracStop(); if (lekt()) { heimSanft(); return; } openPractice(); };
 
 /* ---- Übungs-Blatt ---- */
 function openPractice() {
   if (S.demo) { toast('Erst ein Video wählen'); return; }
+  if (lekt() && KTLektion.ueben()) return;
   if (!SEC.length) buildSections();
   var h = '', st = streakInfo();
   stufenReihe();
@@ -5068,7 +5083,9 @@ function libPurge(id) {
   try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kt:') === 0 && k !== 'kt:lib' && k.slice(-id.length - 1) === ':' + id) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
   vidPurge(id);
 }
+function lekt() { return window.KTLektion ? KTLektion.jetzt() : 0; }   /* 26.12.: Nummer der offenen Lektion, sonst 0 */
 function libAdd(file) {
+  if (window.KTLektion && KTLektion.von(S.songId)) return;   /* Lektionen sind keine eigenen Stücke: nicht in der Bibliothek, nicht bei den Erfolgen, nicht bei der Gratis-Grenze */
   var id = S.songId, L0 = libList(), L = L0.filter(function (x) { return x.id !== id; });
   var _old = L0.filter(function (x) { return x.id === id; })[0];
   L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
@@ -5197,7 +5214,7 @@ function toggleFav(id) {
 }
 function homeOn(on) {
   var was = document.body.classList.contains('home-on');
-  document.body.classList.toggle('home-on', !!on); if (on) bspClose();
+  document.body.classList.toggle('home-on', !!on); if (on) { bspClose(); if (window.KTLektion) KTLektion.weg(); }
   /* 14.12. (Befund Startseite): Hinweise aus der Spielansicht wie „200 Töne aus der geprüften Notenliste“ blieben nach Zurück noch
      3,6 s als Blase über den Karten der Startseite stehen. Beim Wechsel zur Startseite gehen reine Hinweise zu, Meldungen mit Knopf bleiben. */
   if (on && !was) { var tt = $('toast'); if (tt && tt.style.display !== 'none' && !tt.querySelector('button')) { clearTimeout(toastT); tt.style.display = 'none'; } }
@@ -5236,7 +5253,7 @@ function renderHWeek(L) {
   w.setAttribute('aria-label', 'Letzte 7 Tage: ' + sum + ' Minuten, an ' + n + ' von 7 Tagen geübt');
   w.hidden = false;
 }
-function renderLib() { renderLibX(); if (window.KTSammlung) KTSammlung.startseite(); }
+function renderLib() { renderLibX(); if (window.KTSammlung) KTSammlung.startseite(); if (window.KTLektion) KTLektion.startseite(); }
 function renderLibX() {
   var L = libSorted(), box = $('lib');
   $('streak').innerHTML = weekHTML(); var gr = $('greet'); if (gr) gr.textContent = greet(L.length); renderHHead();
@@ -5499,6 +5516,16 @@ if (window.KTSammlung) KTSammlung.start({
   stufen: stufenBlatt, stufeLesen: stufeLesen, stufeMerken: stufeMerken, offen: function (id) { return !S.demo && S.songId === id; }, stufeSetzen: stufeSetzen, punkte: stufePunkte,
   open: function (f, name) { S.nameOverride = name; BSP.own = true; try { openFileGo(f); } finally { BSP.own = false; } }
 });
+/* Anfänger laut Einführung und noch kaum Sterne: dann stehen die ersten Lektionen auf der Startseite */
+function neuling() { var l = null; try { l = localStorage.getItem('kt:level'); } catch (e) {} return (!l || l === '1') && libList().reduce(function (a, x) { return a + (+x.got || 0); }, 0) <= 10; }
+if (window.KTLektion) KTLektion.start({
+  an: function () { return S.set.lekt !== false; }, leer: function () { return !libList().length; }, sammlung: smOn, ico: ICO, neuling: neuling, song: function () { return S.demo ? '' : S.songId; }, oeffnen: function (id) { KTSammlung.oeffnen(id); }, heim: function () { heimSanft(); },
+  vorbereiten: function (h) { S.speed = 1; v.playbackRate = 1; syncSpeedUI(); SEC = []; buildSections(); if (S.focus !== h) setFocus(h); updateUI(); },
+  leuchten: function (ps) { ZIEL = ps; dirty(); }, anfang: function () { seekDisp(0); updateUI(); }, hoeren: function () { seekDisp(0); play(); },
+  ueben: function (h) { var m = PS.mode; pracStart(-1, h, 'wait'); PS.mode = m; savePS(); }, stueck: function (id, st) { KTSammlung.oeffnen(id, st); }
+});
+v.addEventListener('play', function () { if (lekt() && !P.active) KTLektion.laeuft(); });
+v.addEventListener('ended', function () { if (lekt() && !P.active) KTLektion.gehoert(); });
 /* ---------- Bereiche der Startseite ---------- */
 var HV = 'home';
 /* 22.12. (Marvin: „extrem flüssig und smooth“): Bildschirme blenden ineinander statt kurz leer zu sein. Vorher verschwand der alte Inhalt sofort, und der neue kam erst nach und nach.
@@ -5529,7 +5556,7 @@ function homeView(v) {
   $('empty').scrollTop = 0;
 }
 function pracFromHome() {
-  var L = libSorted(); if (!L.length) { openBeispiel(); return; }   /* 13.12.: leere Bibliothek, dann üben mit Für Elise statt Sackgasse */
+  var L = libSorted(); if (!L.length) { if (neuling() && window.KTLektion && KTLektion.an()) KTLektion.oeffnen(); else openBeispiel(); return; }   /* 13.12.: leere Bibliothek, dann üben mit Für Elise statt Sackgasse */
   var id = L[0].id;
   if (!S.demo && S.songId === id && S.notes.length) { goSong(id); openPractice(); return; }
   goSong(id); var n = 0;
@@ -5636,6 +5663,7 @@ function updateSub() {
   secBar();
   var el = $('fsub'); if (!el) return;
   if (S.demo) { el.textContent = ''; return; }
+  if (lekt()) { el.textContent = 'Lektion ' + lekt() + ' von ' + KTLektion.zahl; return; }
   if (P.active) { el.textContent = secName(P.sec) + ', ' + HN[P.hand]; return; }
   var i = curSecIdx();
   if (i < 0 && SEC.length) { var t = T(); i = SEC.length - 1; for (var k = 0; k < SEC.length; k++) if (t < SEC[k].e) { i = k; break; } }   /* Runde 10 (Prüfer r14): vor dem ersten Teil und in Lücken zählt der nächste Teil, nie "5 Teile" */
@@ -5812,7 +5840,8 @@ function onbLevelDefault() { var st = null; try { st = localStorage.getItem('kt:
 $('onbskip').onclick = function () { onbLevelDefault(); onbClose(); };   /* 13.12.: vorher spielte, wer übersprang, mit 100 % statt der markierten Stufe */ $('onblater').onclick = function () { onbLevelDefault(); onbClose(); };
 /* 13.12.: „Jetzt starten“ öffnete die Dateiauswahl. Ein neuer Nutzer hat meist noch kein Video mit fallenden Noten und blieb hängen.
    Jetzt startet es direkt das Beispiel Für Elise mit den drei Hinweisen (Wunsch aus dem Beispielkarten-Paket 12.12.). Eigene Videos gehen danach über „Neues Video“. */
-$('onbgo').onclick = function () { onbLevelDefault(); onbClose(); openBeispiel(); };
+/* 26.12. (Prüfung, Einstieg für Anfänger): Wer „Ich starte neu“ gewählt hat, beginnt mit Lektion 1 statt mitten in Für Elise. */
+$('onbgo').onclick = function () { onbLevelDefault(); onbClose(); if (neuling() && window.KTLektion && KTLektion.an()) KTLektion.oeffnen(); else openBeispiel(); };
 $('onbagain').onclick = function () { $('sheet').style.display = 'none'; onbOpen(); };
 /* Erfahrung wirkt wirklich: Starttempo und Übungsart */
 var LEVELS = { 1: { speed: 0.5, mode: 'wait', names: true }, 2: { speed: 0.75, mode: 'wait' }, 3: { speed: 1, mode: 'play' } };

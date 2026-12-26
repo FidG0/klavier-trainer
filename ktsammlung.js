@@ -41,6 +41,8 @@ var L = [
   ['moment-musical', 'Moment musical f-Moll', 'Schubert', 3, 121, 'glut', 'k'], ['prelude-c', 'Prélude c-Moll', 'Chopin', 3, 78, 'mondnacht', 'k'],
   ['solace', 'Solace', 'Joplin', 3, 311, 'teich', 'k'], ['brindisi', 'Trinklied aus La Traviata', 'Verdi', 3, 292, 'klassik', 'k']
 ].forEach(function (r) { L.push({ id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6], basis: 3, noten: true }); });
+/* 26.12.: die fünf Lektionen für Anfänger (ktlektion.js), ohne Gruppe, stehen also nicht zwischen den Stücken */
+['Dein erster Ton', 'Finde jedes C', 'Fünf Finger', 'Dein erstes Lied', 'Beide Hände'].forEach(function (t, i) { L.push({ id: 'lektion-' + (i + 1), t: t, von: 'Lektion ' + (i + 1), st: 1, s: 20, th: 'klassik', g: '', basis: 3, noten: true, lekt: true }); });
 /* was zu sehen ist (ohne die ersetzten Ausschnitte) */
 var Z = L.filter(function (x) { return x.g; });
 /* Notensätze mit Namensnennung (Lizenztext verlangt Urheber, Lizenz und den Hinweis auf die Bearbeitung) */
@@ -50,7 +52,7 @@ var GRP = { w: ['Weihnachten', 'Für die nächsten Tage'], t: ['Gerade beliebt',
 function hol(id) { return L.filter(function (x) { return x.id === id; })[0]; }
 /* Namensnennung der fünf Notensätze unter CC, steht in der Sammlung und unter Einstellungen, Über die App */
 function nennung() { return SATZ.map(function (z) { var y = hol(z[0]); return y.von + ', ' + y.t + ': Satz ' + z[1] + ', <a href="https://creativecommons.org/licenses/' + z[2] + '/deed.de" target="_blank" rel="noopener">CC ' + z[2].toUpperCase().replace('/', ' ') + '</a>'; }).join('; '); }
-function bild(x) { return 'beispiel/s-' + x.id + '.webp'; }
+function bild(x) { return 'beispiel/s-' + (x.lekt ? 'lektion' : x.id) + '.webp'; }
 function datei(x) { return x.id === 'fuer-elise' ? A.bsp : VOR + x.id + (x.noten ? '.wav' : '.m4a'); }
 /* aus einem Lied-Schlüssel der Bibliothek (Dateiname:Größe) das Stück der Sammlung */
 function ausId(sid) { var m = /^Sammlung - ([a-z0-9-]+)\.(?:m4a|wav)/.exec(sid || ''); return m ? hol(m[1]) : null; }
@@ -135,10 +137,10 @@ function lieder() {
   } else {
     var x = tagesstueck(), g = advent() ? ['w', 't', 'a', 'r', 'v', 'e', 'k'] : ['t', 'a', 'r', 'v', 'e', 'k', 'w'];
     h = '<button class="sm-h" type="button" data-s="' + x.id + '" style="background-image:url(' + bild(x) + ')" aria-label="' + x.t + ' spielen"><span class="sm-hp">' + (advent() ? 'Zum Fest' : 'Stück des Tages') + '</span><span class="sm-ht"><b>' + x.t + '</b><small>' + x.von + ' · ' + min(x.s) + ' · in drei Stufen</small></span><i class="sm-pl">' + A.ico.play + '</i></button>' +
-      g.map(function (k) { return '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-r">' + Z.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
+      g.map(function (k) { return (k === 'a' && window.KTLektion && KTLektion.an() ? '<div class="lk-samml">' + KTLektion.karte() + '</div>' : '') + '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-r">' + Z.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
       '<p class="sm-fuss">Alle Stücke sind frei von Rechten, die Komponisten sind über 70 Jahre tot. Air und das Trinklied sind Fassungen für Klavier. Die langen Stücke stammen aus freien Notensätzen des <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia-Projekts</a>, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: ' + nennung() + '. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
   }
-  bx.innerHTML = h; binde(bx);
+  bx.innerHTML = h; binde(bx); if (window.KTLektion) KTLektion.binde(bx);
 }
 /* ---------- Startseite: eine Reihe aus der Sammlung ---------- */
 function startseite() {

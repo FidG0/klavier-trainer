@@ -14,7 +14,7 @@ function txt(x, n) { return typeof x === 'string' ? x.slice(0, n) : ''; }
 function lib() { var a = obj(get('kt:lib')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : []; }
 
 function bauen() {
-  var L = lib(), d = { art: KENN, v: 1, am: new Date().toISOString(), lieder: L, tage: obj(get('kt:days')) || {}, ziel: get('kt:goal'), favoriten: obj(get('kt:fav')) || [], erfolge: obj(get('kt:erfolge')) || [], daten: {} };
+  var L = lib(), d = { art: KENN, v: 1, am: new Date().toISOString(), lieder: L, tage: obj(get('kt:days')) || {}, ziel: get('kt:goal'), favoriten: obj(get('kt:fav')) || [], erfolge: obj(get('kt:erfolge')) || [], lektionen: obj(get('kt:lekt')) || [], daten: {} };
   L.forEach(function (x) { PRO.forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
   return d;
 }
@@ -83,6 +83,7 @@ function einspielen(d) {
   var T = obj(get('kt:days')) || {}; Object.keys(d.tage || {}).forEach(function (k) { if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)) T[k] = Math.max(+T[k] || 0, num(d.tage[k], 0, 86400, 0)); }); put('kt:days', JSON.stringify(T));
   var F = obj(get('kt:fav')); F = Array.isArray(F) ? F : []; (Array.isArray(d.favoriten) ? d.favoriten : []).forEach(function (id) { if (typeof id === 'string' && da[id] && F.indexOf(id) < 0) F.push(id); }); put('kt:fav', JSON.stringify(F.slice(0, 100)));
   var E = obj(get('kt:erfolge')); if (Array.isArray(d.erfolge) && d.erfolge.length) { E = Array.isArray(E) ? E : []; d.erfolge.slice(0, 100).forEach(function (e) { if (typeof e === 'string' && /^[a-z]+\d+$/.test(e) && E.indexOf(e) < 0) E.push(e); }); put('kt:erfolge', JSON.stringify(E)); }
+  var K = obj(get('kt:lekt')), M = Array.isArray(d.lektionen) ? d.lektionen : []; K = Array.isArray(K) ? K : []; if (M.length) put('kt:lekt', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { return Math.max(num(K[i], 0, 3, 0), Math.round(num(M[i], 0, 3, 0))); })));
   if (!get('kt:goal') && /^(5|10|15|20|30)$/.test(d.ziel)) put('kt:goal', d.ziel);
   return { neu: neu, besser: besser, aus: aus, voll: voll };
 }

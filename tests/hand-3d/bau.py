@@ -6,6 +6,37 @@ lies = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 w, m, z = lies(APP, 'kthandweich.js'), lies(HIER, 'modell.js'), lies(HIER, 'zeichnen.js')
 
 
+TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe). Je Ton einmal: was fehlt dem Finger im Augenblick des Anschlags bis zu seiner Taste? Dieser feste Rest (dazu der beim Loslassen)
+     schwillt vor dem Ton an und danach wieder ab. Jedes Bild neu zu zielen träfe genauso gut, die Finger zuckten aber dreimal so stark (gemessen mit ruhe.js) */
+  function rest(P, i, f, c, en) {
+    var V = i.kh / i.kw, r = c.nst; if (r && Math.abs(r[2] / V - 1) < 0.02) return r; var A = messe(P, i, f, c, c.s), E = en > c.s + 0.05 ? messe(P, i, f, c, en) : A; return (c.nst = [A, E, V]);
+  }
+  function messe(P, i, f, c, T) {
+    var o = glatt(P, { t: T, w: i.w, kw: i.kw, kt: i.kt, kh: i.kh, SX: i.SX }), q = o.P[f], y0 = q.yaw, c0 = q.c, sd = P.sd, k = o.k, cr = Math.cos(o.rot), sr = Math.sin(o.rot), m = i.SX(c.u), w = i.kw * (c.bl ? 0.26 : 0.36), H = 0.01; setTilt(o.tilt);
+    function an(y, z) { return tipAt(f, { yaw: y, c: z, up: q.up }, o.roll); }
+    for (var n = 0; n < 5; n++) {
+      var p = an(q.yaw, q.c), b = p[1] * CT, X = o.x + sd * k * (p[0] * cr + b * sr), Y = o.y - k * (b * cr - p[0] * sr), ex = (cl(X, m - w, m + w) - X) * sd / k, ey = -(cl(Y, i.kt + i.kh * 0.16, i.kt + i.kh * (c.bl ? 0.60 : 0.92)) - Y) / k, e = ex * cr - ey * sr, g = (ex * sr + ey * cr) / CT;
+      if (Math.abs(e) + Math.abs(g) < 0.004) break;
+      var a1 = an(q.yaw + H, q.c), b1 = an(q.yaw, q.c + H), A = (a1[0] - p[0]) / H, C = (a1[1] - p[1]) / H, B = (b1[0] - p[0]) / H, G = (b1[1] - p[1]) / H, p1 = A * A + C * C + 0.02, r1 = B * B + G * G + 0.02, s1 = A * B + C * G, u1 = A * e + C * g, v1 = B * e + G * g, de = p1 * r1 - s1 * s1;
+      q.yaw = cl(q.yaw + (u1 * r1 - v1 * s1) / de, YMIN[f] - HP.uber, YMAX[f] + HP.uber); q.c = cl(q.c + (v1 * p1 - u1 * s1) / de, Math.min(c0, 0.16), f ? HP.fmax : HP.dmax); }
+    return [cl(q.yaw - y0, -HP.rmax, HP.rmax), cl(q.c - c0, -0.4, 0.4)];
+  }
+  function hand(P, i) {
+    var o = glatt(P, i), t = i.t, W = [], f, n; if (!HP.tvor || !HP.weich) return o;
+    for (f = 0; f < 5; f++) {
+      var L = P.F[f], j = find(L, t), y = 0, c = 0; W[f] = 0;
+      for (n = Math.max(0, j - 1); n <= j + 1; n++) if (L[n]) {   /* zwei Töne kurz hintereinander: der alte Rest geht genau so schnell, wie der neue kommt */
+        var q = L[n], v = L[n - 1], z = L[n + 1], ve = Math.min(HP.tvor, v ? Math.max(0.05, q.s - v.s) : 9), na = Math.min(HP.tnach, z ? Math.max(0.05, z.s - q.s) : 9), en = Math.max(q.s, Math.min(q.e, z ? z.s - na : 1e9));
+        var h = t < q.s ? ss((t - q.s + ve) / ve) : 1 - ss((t - en) / na); if (h > 0) { var r = rest(P, i, f, q, en), x = en > q.s + 0.05 ? ss((t - q.s) / (en - q.s)) : 0; y += (r[0][0] + (r[1][0] - r[0][0]) * x) * h; c += (r[0][1] + (r[1][1] - r[0][1]) * x) * h; W[f] = Math.max(W[f], h); } }
+      o.P[f].yaw += y; o.P[f].c = cl(o.P[f].c + c, 0, f ? HP.fmax : HP.dmax);
+    }
+    /* wer gerade nicht spielt, macht dem nachgestellten Nachbarn Platz, sonst liegen zwei Finger übereinander */
+    setTilt(o.tilt); for (n = 0; n < 2; n++) for (f = 1; f < 4; f++) { var a = tipAt(f, o.P[f], 0), b = tipAt(f + 1, o.P[f + 1], 0), lk = HP.luft * 0.6 - (b[0] - a[0]), fa = 1.02 - W[f], fb = 1.02 - W[f + 1]; if (lk > 0) { lk *= Math.min(1, 1.5 * Math.max(fa, fb)) / (fa + fb); o.P[f].yaw -= lk * fa / Math.max(0.5, a[1] - J0[f][0][1]); o.P[f + 1].yaw += lk * fb / Math.max(0.5, b[1] - J0[f + 1][0][1]); } }
+    return o;
+  }
+'''
+
+
 def teil(s, a, b):
     i = s.index(a)
     return s[i:s.index(b, i)]
@@ -15,11 +46,12 @@ kopf, rest = m.split('/*KOPF*/\n')[1].split('/*PITS*/\n')
 grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
-for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 3.20,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('nick: 0.03', 'nick: 0.06'), ('weich: .030', 'weich: .027'), ('lam: 12000', 'lam: 5000'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.10'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'),
+for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 3.20,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('nick: 0.03', 'nick: 0.06'), ('lam: 12000', 'lam: 5000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.10'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.42, 0.38, 0.42, 0.44]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.55, 0.55, 0.55, 0.50]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
+hp = hp.replace('hz: 60 }', 'hz: 60, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.55, rmax: 0.18, uber: 0.02, runden: 4 }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.30 : g2 === 1 ? 0.55 : 1) * (O[g2].yaw - RU[g2])'),
@@ -27,6 +59,11 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.30 
              # höchstens so weit stehen Nachbarfinger auseinander, wer frei ist, schließt auf (Prüfer 25.12.: Lücke zwischen Mittel- und Ringfinger)
              ('    /* dasselbe für die Kuppen', '''    for (z2 = 0; z2 < 2; z2++) for (f = 1; f < 4; f++) { var zu = O[f + 1].yaw - O[f].yaw - (f === 3 ? 0.42 : 0.24); if (zu > 0) { zu *= Math.min(1, 1.5 * Math.max(fw[f], fw[f + 1])); O[f].yaw += zu * fw[f] / (fw[f] + fw[f + 1]); O[f + 1].yaw -= zu * fw[f + 1] / (fw[f] + fw[f + 1]); } }
     /* dasselbe für die Kuppen'''),
+             # mehr Runden: nach den Griffen holt die Hand selbst nach, was ein Finger nicht erreicht, statt dass er sich verrenkt
+             ('it < 7', 'it < 6 + HP.runden'), ('it === 6', 'it === 5 + HP.runden'),
+             # greifen andere Finger über den Daumen, tritt er zwischen seinen Tönen zur Seite, statt unter der Hand zu verschwinden
+             ('    var ld = 0.34 -', '''    var wz = TA[0], du = ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
+    var ld = 0.34 -'''),
              # weiter Weg ohne gedrückten Finger: Hand hebt ab und schließt sich leicht
              ('    return { P: O, pr: pr, gl: gl, x: x, y: y, k: u,', '''    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * 0.85 * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
     return { flug: flug, P: O, pr: pr, gl: gl, x: x, y: y, k: u,'''),
@@ -39,7 +76,12 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.30 
              ('0.010 * Math.sin(tw * 1.15 + 2 * sd)', '0.022 * Math.sin(tw * 1.15 + 2 * sd)'), ('(0.035 + 0.035 * idle)', '(0.06 + 0.02 * idle)'), ('(0.035 + 0.035 * (1 - lin(P, P.ten, T)))', '(0.06 + 0.02 * (1 - lin(P, P.ten, T)))'),
              # Daumen auf schwarzer Taste weiter vorn, sonst verschwindet er hinter dem Zeigefinger
              ('(c.f % 4 ? 0.46 : 0.52)', '(c.f ? c.f < 4 ? 0.46 : 0.52 : 0.60)'), ('c.bl ? 0.54 : 0.93', 'c.bl ? (f ? 0.54 : 0.61) : 0.93'),
-             ('(c.mb ? 0.20 : 0.60) : 0.74', '(c.mb ? 0.20 : 0.46) : 0.62')]:
+             ('(c.mb ? 0.20 : 0.60) : 0.74', '(c.mb ? 0.20 : 0.46) : 0.62'),
+             # Die Glättung verwischt schnelle Läufe: danach wird jeder spielende Finger um den Rest nachgestellt, der bis zu seiner Taste fehlt (Prüfer 25.12.: „zu späte Töne“)
+('  function hand(P, i) {', TREFF + '  function glatt(P, i) {'),
+             # der Daumen hat die weitesten Wege: er wird breiter geglättet, sonst klappt er beim Untersetzen in fünf Bildern auf (Prüfer 26.12.)
+             ('q.forEach(function (p) { p.yaw *= w0; p.c *= w0; p.up *= w0; });', 'q.forEach(function (p, f) { var v = f ? w0 : 0.20; p.yaw *= v; p.c *= v; p.up *= v; });'),
+             ('q[f].yaw += p.yaw * w; q[f].c += p.c * w; q[f].up += p.up * w;', 'var v = f ? w : 0.20; q[f].yaw += p.yaw * v; q[f].c += p.c * v; q[f].up += p.up * v;')]:
     assert a in plan, a
     plan = plan.replace(a, b)
 s = ("/* KTHand3d (25.12.2026): räumliche Hand (MakeHuman, CC0) mit gezeichnetem Aussehen, Marvin 25.12. 17:02 „So sollte die hand nicht aussehen“.\n"
