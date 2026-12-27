@@ -67,13 +67,15 @@ for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.8
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, offen: ' + os.environ.get('KT_OFFEN', '1') + ' }')
+hp = hp.replace('hz: 60 }', 'hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, offen: ' + os.environ.get('KT_OFFEN', '0') + ' }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 # Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
 # gespreizt wird nur mit den Fingern, die greifen. eng 0,01 statt 0,10: Nachbarfinger dürfen parallel stehen, den Abstand der Kuppen hält HP.luft. dluft 0,38 statt 0,55: der freie Daumen liegt an.
 # Weiter Griff (27.12., REGELN.md H9): „offen“ 0..1 misst, wie weit Zeige- und kleiner Finger auseinander greifen (ab 0,55 im Bogenmaß, enge Lage liegt bei 0,15 bis 0,35 und bleibt unberührt).
 # Dann zieht der Zeigefinger den Mittelfinger nicht mehr mit und darf weiter von ihm abstehen (0,20 auf 0,36): Mittel- und Ringfinger bleiben locker beieinander, statt den Fächer gleichmäßig aufzufüllen.
+# HP.offen ist die Stärke dieser Regel und steht auf 0 (aus): Mit 1 blieben Mittel- und Ringfinger im Fächer beisammen (Für Elise 12,9 s: 16° auf 6°), der Mittelfinger schnappte dafür bei Sprüngen um
+# (Werkbank Minutenwalzer links Ruckmax 0,285 auf 0,381, „SCHLECHTER“). Versuch: KT_OFFEN=0.35 python3 tests/hand-3d/bau.py (12°, Ruck in der Probe ohne Browser wie vorher, in der Werkbank noch nicht gemessen).
 for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 : g2 === 1 ? 0.55 * (O[1].yaw < RU[1] ? 1 - offen : 1) : 1) * (O[g2].yaw - RU[g2])'),
              ('if (HP.folg) { var DY = [];', 'var offen = HP.weit ? HP.offen * ss((O[4].yaw - O[1].yaw - 0.55) / 0.3) : 0; if (HP.folg) { var DY = [];'),
              ('cl(0.55 + ry[2] - v, 0.55, 0.86)', 'cl(0.46 + ry[2] - v, 0.46, 0.82)'),

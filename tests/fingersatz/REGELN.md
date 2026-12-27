@@ -54,7 +54,7 @@ Hier steht jede Regel in eigenen Worten, woher sie stammt, und welche Prüfung s
 | H6 | Untersetzen: der Daumen wandert vorbereitet unter die Handfläche, die Hand gleitet weiter, kein Ruck. | Q1 | lehrer.js Untersatz sichtbar, Daumen vorher, Ruck |
 | H7 | Übersetzen: der Daumen bleibt liegen, bis der Finger über ihm die Taste hat. | Q1 | lehrer.js Übersatz sichtbar |
 | H8 | Bei schwarzen Tasten rückt die Hand tiefer in die Tasten. | Lehrbuch | noch keine eigene Zahl (haltung.js „Lage längs“) |
-| H9 | Im weiten Griff (Sexte, Oktave, Akkord) gehen nur die Finger nach außen, die greifen. Die übrigen bleiben beisammen. | Messung am Vorbild-Film | lehrer.js „Griff“: Winkel Zeige- bis Ringfinger |
+| H9 | Im weiten Griff (Sexte, Oktave, Akkord) gehen nur die Finger nach außen, die greifen. Die übrigen bleiben beisammen. Die Hand öffnet sich zwischen Daumen und kleinem Finger, das Handgelenk dreht dabei zum kleinen Finger mit (Vorbild 20 bis 27°). | Messung am Vorbild-Film | lehrer.js „GRIFF“ und „WEITER GRIFF GEHALTEN“: Winkel Zeige- bis Ringfinger, Mittel- bis Ringfinger, Drehung zum kleinen Finger |
 
 ## Zahlen (selbst gemessen, 26.12.2026, Stand 6.6.55 gegen diesen Zweig)
 | Messung | vorher | nachher |
