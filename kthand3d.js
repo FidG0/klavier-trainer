@@ -384,13 +384,20 @@
   }
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
-  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8 };
+  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.25, rb: 0.0 };
   /* Schlagschatten (26.12., Vorbild in weißen Tasten gemessen): weich (Rand 0,15 bis 0,2 Tasten), am Handrücken 0,37 rechts und 0,28 hoch, 34 % dunkler, im Sprung löst er sich auf rund das Vierfache.
      sw: Radius des Weichzeichners in Handeinheiten (0 = harter Schatten wie bis 6.6.54, auch ?schatten=hart), sf: so viel höher steht die ganze Hand im Flug.
      Handgelenk: deckend bis y1, bei hoch liegender Hand bis zur Tastenunterkante (yk darunter), dann Verlauf über y1 - y0. ymin: dort endet das Netz */
-  var VS = '#version 300 es\nin vec3 p;in vec3 n;in vec3 q;in vec4 b;in vec4 w;uniform vec4 B[48];uniform mat3 V;uniform vec4 S;uniform vec2 T;uniform float O,M,Z,HF;uniform vec3 D;uniform float ZK;out vec3 vn,vq,vr;out float vh,vf;' +
+  /* Handrand beim untergesetzten Daumen (27.12., Runde 8): Das Netz ist mit weit abgespreiztem Daumen gebunden (Mittelhandknochen 73 Grad nach außen). Setzt der Daumen unter (bis 85 Grad Drehung
+     um das Sattelgelenk, das innerhalb der Handfläche liegt), zieht er die Haut zwischen Daumen und Zeigefinger mit nach innen (Punkte am Rand hängen zu rund 45 % am Daumen: Kerbe),
+     und die Außenseite seines Ballens schwenkt unter dem Handrücken nach außen (Beule). UT (0..1, aus der Daumenrichtung, LK.ra bis LK.rb) blendet deshalb zwei Dinge ein:
+     Haut, die nur zum Teil am Daumen hängt, bleibt am Handrücken (gebundene Lage, höchstens bis zur Randlinie RE), und kein Punkt des Daumens steht über die Randlinie hinaus.
+     RE: Gerade vom Ansatz des Zeigefingers zum Handgelenk, nach unten hin leicht unter die Hand geneigt, damit auch bei gerollter Hand nichts hervorschaut. LK.rand 0 = aus (Stand bis Runde 7) */
+  var VS = '#version 300 es\nin vec3 p;in vec3 n;in vec3 q;in vec4 b;in vec4 w;uniform vec4 B[48];uniform mat3 V;uniform vec4 S;uniform vec2 T;uniform float O,M,Z,HF,UT;uniform vec3 D;uniform float ZK;out vec3 vn,vq,vr;out float vh,vf;' +
+    'float RE(vec3 a){return -.535-.06*(clamp(a.y,-1.15,-.15)+.15)+.30*max(0.,-a.z);}' +
     'void main(){vec3 r=vec3(0.),m=vec3(0.);float pb=0.,tb=0.;vec4 P=vec4(p,1.);P.x=.12+(P.x-.12)*(1.+mix(1.05*smoothstep(-.90,-1.36,P.y),.42*smoothstep(-.75,-1.50,P.y),smoothstep(-.1,.3,P.x)));for(int i=0;i<4;i++){float k=b[i],e=w[i];int a=int(k+.5)*3;if(a==0)pb+=e;else if(a<12)tb+=e;r+=e*vec3(dot(B[a],P),dot(B[a+1],P),dot(B[a+2],P));m+=e*vec3(dot(B[a].xyz,n),dot(B[a+1].xyz,n),dot(B[a+2].xyz,n));}' +
-    'm=normalize(m);float fb=max(0.,1.-pb-tb);r-=m*(Z*(1.-pb)-tb*(.014+.020*smoothstep(1.7,.7,q.x))-(.004-.004*smoothstep(.8,2.7,q.x))*fb);r.x-=pb*.05*(r.x-.12)*smoothstep(-.1,-.6,r.y);vr=r;r=V*r;vh=r.y/.94;m=V*m;' +
+    'float ub=UT*step(.001,tb);if(ub>0.){float h=ub*(1.-smoothstep(.45,.85,tb));vec3 t=P.xyz;t.x=max(t.x,RE(t));r=mix(r,t,h);m=mix(m,n,h);}' +
+    'm=normalize(m);float fb=max(0.,1.-pb-tb);r-=m*(Z*(1.-pb)-tb*(.014+.020*smoothstep(1.7,.7,q.x))-(.004-.004*smoothstep(.8,2.7,q.x))*fb);r.x-=pb*.05*(r.x-.12)*smoothstep(-.1,-.6,r.y);if(ub>0.)r.x=mix(r.x,max(r.x,RE(r)),ub*smoothstep(0.,.08,tb)*smoothstep(.10,-.15,r.y));vr=r;r=V*r;vh=r.y/.94;m=V*m;' +
     'vec2 e=r.xy;if(D.z>0.)e+=D.xy*(min(1.15,max(0.,r.z-ZK))+HF);vec2 c=e*S.xy+S.zw;c+=normalize(m.xy+1e-5)*O*T*smoothstep(-.2,.35,length(m.xy));c.x*=M;vn=m;vq=q;vf=floor((b.x-.5)/3.);gl_Position=vec4(c,D.z>0.?0.:-r.z*.18+(O>0.?.010:0.),1.);}';
   var FS = '#version 300 es\nprecision highp float;in vec3 vn,vq,vr;in float vh,vf;uniform float O;uniform vec3 D,C0,C1,C2,CL,NC,L,N;uniform vec4 X;uniform vec2 F;uniform vec3 E[5];uniform vec4 A;uniform vec2 KN[4];uniform vec2 R;out vec4 o;' +
     'float ln(float d,float w){float a=fwidth(d);return 1.-smoothstep(w,w+a*1.2,abs(d));}' +
@@ -416,7 +423,7 @@
     /* geht der Weichzeichner auf einem Gerät nicht, bleibt der harte Schatten */
     pb = null; fs = [0, 0]; try { var b2 = g.createProgram(); g.attachShader(b2, sh(g.VERTEX_SHADER, VB)); g.attachShader(b2, sh(g.FRAGMENT_SHADER, FB)); g.linkProgram(b2); if (g.getProgramParameter(b2, g.LINK_STATUS)) { pb = b2; UB.t = g.getUniformLocation(pb, 't'); UB.R = g.getUniformLocation(pb, 'R'); fb = g.createFramebuffer(); ft = g.createTexture(); } } catch (e) { pb = null; }
     g.useProgram(pr);
-    ['B', 'V', 'S', 'T', 'O', 'M', 'Z', 'HF', 'D', 'ZK', 'C0', 'C1', 'C2', 'CL', 'NC', 'L', 'N', 'X', 'F', 'E', 'A', 'KN'].forEach(function (k) { U[k] = g.getUniformLocation(pr, k); });
+    ['B', 'V', 'S', 'T', 'O', 'M', 'Z', 'HF', 'UT', 'D', 'ZK', 'C0', 'C1', 'C2', 'CL', 'NC', 'L', 'N', 'X', 'F', 'E', 'A', 'KN'].forEach(function (k) { U[k] = g.getUniformLocation(pr, k); });
     var h = new DataView(buf), nv = h.getUint32(4, true), o = 16; nI = h.getUint32(8, true);
     function at(n, k, ty, norm, st, off) { var l = g.getAttribLocation(pr, n); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, k, ty, norm, st, off); }
     var pq = new Int16Array(buf.slice(o, o + nv * 12)), fl = new Float32Array(nv * 6); for (var i = 0; i < pq.length; i++) fl[i] = pq[i] / 8000;
@@ -444,7 +451,7 @@
       h.tips = vt.map(function (t) { return [ox + mr * t[0] * k, oy - t[1] * k]; }); for (f = 0; f < 5; f++) ll.push(mw * i + h.tips[f][0], mh - h.tips[f][1], h.fx ? h.gl[f] || 0 : 0);
       g.viewport(mw * i, 0, mw, mh); g.scissor(mw * i, 0, mw, mh); g.uniform4fv(U.B, BM); g.uniformMatrix3fv(U.V, false, [V[0], V[3], V[6], V[1], V[4], V[7], V[2], V[5], V[8]]);
       g.uniform4f(U.S, 2 * k / mw, 2 * k / mh, mr * (2 * ox / mw - 1), 1 - 2 * oy / mh); g.uniform2f(U.T, 2 * dpr / mw, 2 * dpr / mh); g.uniform1f(U.M, mr); l = mv(mul(V, tr(mul(rz(-(h.rot || 0)), rx(h.tilt)))), [mr * l[0], l[1], l[2]]); g.uniform3f(U.L, l[0], l[1], l[2]);   /* Licht rollt mit der Hand mit, sonst springt die Schattenkante über den Handrücken */
-      f3(U.N, c); g.uniform3fv(U.E, ll); g.uniform4f(U.A, h.fx ? LK.amb : 0, h.fx ? LK.lit : 0, 0, 1 / (k * 0.62)); g.uniform1f(U.ZK, zk);
+      f3(U.N, c); g.uniform3fv(U.E, ll); g.uniform4f(U.A, h.fx ? LK.amb : 0, h.fx ? LK.lit : 0, 0, 1 / (k * 0.62)); g.uniform1f(U.ZK, zk); var ut = Math.max(0, Math.min(1, (h.P[0].yaw - LK.ra) / (LK.rb - LK.ra))); g.uniform1f(U.UT, LK.rand * ut * ut * (3 - 2 * ut));
       var vl = LK.y1 - LK.y0, yb = h.kb == null ? LK.y1 : Math.max(LK.ymin + vl, Math.min(LK.y1, -(h.kb - h.y) / h.k / 0.94 - LK.yk)); g.uniform2f(U.F, yb - vl, yb); g.frontFace(h.mir ? g.CW : g.CCW);
       var fg = h.flug || 0; g.disable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE); g.cullFace(g.BACK); g.uniform1f(U.O, 0);
       if (sw) { g.uniform1f(U.HF, LK.sf * fg); g.uniform3f(U.D, mr * LK.sx * (1 + 0.6 * fg), -LK.sy * (1 + 0.9 * fg), LK.sa);
