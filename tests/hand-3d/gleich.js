@@ -4,7 +4,7 @@
    Verglichen wird je Stück und Hand, für die räumliche Hand (kthand3d.js) und die gemalte (kthandweich.js, ?hand=alt):
      alles, was planG zurückgibt (hr, t0, n, h, X, Y, O, R, dip, ten, rol, sd, K mit t0, n, h, X, dazu jede Berührung in F mit allen Feldern und dem Zeitpunkt des Loslassens an der Note),
      und die Haltung, die daraus gezeichnet wird (hand(): Ort, Drehung, je Finger Richtung, Beugung, Heben), viermal je Sekunde über die ersten 20 Sekunden. Damit ist auch pin() beim Zeichnen geprüft.
-   Die Noten (Fingersatz) kommen für beide Stände aus dieser Arbeitskopie. Ohne Angabe: alle eingebauten Stücke (beispiel/s-*.json) und die zwei Übungsstücke. --schnell: nur die ersten 30 Sekunden je Stück.
+   Die Noten (Fingersatz) kommen für beide Stände aus dieser Arbeitskopie. Ohne Angabe: alle eingebauten Stücke (beispiel/s-*.json und songs.js) und die zwei Übungsstücke. --schnell: nur die ersten 30 Sekunden je Stück.
    Am Ende wird das erste Stück noch einmal gerechnet: Bleibt zwischen zwei Stücken etwas im Speicher hängen, weicht es von seinem ersten Ergebnis ab.
    Ende mit Fehler (Code 1) bei der ersten Abweichung je Hand (genannt wird das Feld), Code 2, wenn KT_ALT fehlt. */
 const fs = require('fs'), path = require('path'), R = path.join(__dirname, '../..'), ALT = process.env.KT_ALT ? path.resolve(process.env.KT_ALT) : null;
@@ -23,6 +23,7 @@ function anders(a, b, pfad) {
 function rechne(W, N, sd, mid) { const M = N.map((x, i) => ({ ...x, o: { i } })), G = W.planG(M, sd, mid, 7.6); let q; do q = G.next(); while (!q.done); return q.value; }
 function haltung(W, P) { const L = []; if (!P) return L; for (let t = P.t0 + 1.5; t < P.t0 + 21.5; t += 0.25) { const o = W.hand(P, { t, w: 0, kw: 1, kt: 0, kh: 7.6, SX: u => u }); L.push([o.x, o.y, o.rot, o.k, o.tilt, o.roll, o.P.map(p => [p.yaw, p.c, p.up])]); } return L; }
 const L = []; for (const f of fs.readdirSync(R + '/beispiel').sort()) if (/^s-.*\.json$/.test(f)) { const j = JSON.parse(fs.readFileSync(R + '/beispiel/' + f)); if (j.n) L.push([f.slice(2, -5), j.n]); }
+{ const w = {}; new Function('window', fs.readFileSync(R + '/songs.js', 'utf8'))(w); (w.KT_SONGS || []).forEach(q => L.push([q.id, q.n.map(r => [r[0], r[1], r[2], r[3] === 'R' ? 1 : 0])])); }   /* die fest eingebauten Lieder */
 for (const id of ['lehrer', 'sprung']) { const f = R + '/tests/hand-weich/' + id + '.json'; if (fs.existsSync(f)) L.push([id, JSON.parse(fs.readFileSync(f)).n]); }
 const liste = nur ? nur.split(',').map(id => L.find(q => q[0] === id) || [id, null]) : L;
 let rot = 0, haende = 0, punkte = 0, ber = 0, mitK = 0, erst = null;
