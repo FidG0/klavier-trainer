@@ -5597,12 +5597,19 @@ function followNeu(tm) {
   }
   /* 26.12.2026 (Runde 4, Fund M1): Wer vorauseilt, darf durch die Vorgriff-Regel nichts verlieren. Kamen von den letzten drei gewerteten Griffen vor Griff k (nicht älter als 4 s)
      mindestens zwei über 0,1 s zu früh, spielt hier jemand das Richtige zu früh und nicht den falschen Ton. Gemessen mit tests/mitspielen/mitspielen.js --modi frueh */
-  function eilt(k) {
+  function eilt(k, spaet) {   /* spaet (27.12.): dasselbe für Leute, die hinterherhinken (über 0,1 s zu spät) */
     for (var n = 0, f = 0, i = k - 1; i >= 0 && n < 3 && E[k].t - E[i].t < 4 * sp; i--) {
       var g = E[i].got, q = E[i].ps; if (!g || !q.every(function (p) { return g[p] != null; })) continue;
-      n++; if (Math.min.apply(null, q.map(function (p) { return g[p]; })) - E[i].t < -0.1 * sp) f++;
+      n++; if ((spaet ? -1 : 1) * (Math.min.apply(null, q.map(function (p) { return g[p]; })) - E[i].t) < -0.1 * sp) f++;
     }
     return f >= 2;
+  }
+  /* die letzten zwei gewerteten Griffe vor Griff k (höchstens 1,5 s her) kamen beide höchstens 0,1 s daneben */
+  function imTakt(k) {
+    for (var n = 0, i = k - 1; i >= 0 && n < 2 && E[k].t - E[i].t < 1.5 * sp; i--) {
+      if (!P.hit[i]) continue; var g = E[i].got; n++; if (Math.abs(Math.min.apply(null, E[i].ps.map(function (p) { return g[p]; })) - E[i].t) > 0.1 * sp) return false;
+    }
+    return true;
   }
   while (fo && (on = fo.next(tm)) != null) {
     /* Einzählen, Pause, Mikro fährt hoch, oder das Handy hing so lange, dass der Ton davor nicht mehr im Puffer liegt */
@@ -5620,16 +5627,29 @@ function followNeu(tm) {
     /* 26.12.2026 (Erkennung Runde 2, Vorgriff): Der Anschlag sitzt auf einem anderen Griff, der noch offen ist und von dem nichts zu hören war, und käme für einen späteren Griff über 0,12 s zu früh.
        Dann war es ein falscher Ton für den Griff, der gerade dran ist. Wer alles einen Halbton daneben spielt, traf sonst in jeder Tonleiter den Nachbarton, der gleich danach dran ist
        (gemessen: 122 von 146 falsch gezählten Stellen). Gilt nur nach vorn: wer hinterherhinkt, sieht weiter „zu spät“. Rückfall: KTFollow-Wert vorgriff 0.
-       Das E-Piano per Kabel (KTMidi.Follow) hat keine solchen Werte und bleibt bei der alten Regel, dort ist sie nicht gemessen.
+       Seit 27.12. gilt sie auch am E-Piano per Kabel (KTMidi.Follow.o, gemessen mit tests/midi/kabel.js, Rückfall ?kabelnah=0).
        Runde 4: nicht, wenn der Spieler nachweislich vorauseilt (eilt), sonst riss ein einziger überhörter Ton die ganze folgende Tonleiter mit. */
-    var vg = fo.o && fo.o.vorgriff && c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; }) && !eilt(E.indexOf(nah));
+    var sitzt = c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; }), vg = fo.o && fo.o.vorgriff && sitzt && !eilt(E.indexOf(nah));
+    /* 27.12.2026 (Erkennung Runde 6, Rückgriff): dieselbe Regel nach hinten. Der Anschlag sitzt auf dem offenen Griff nah und passt nur zu einem FRÜHEREN Griff, für den er über 0,12 s zu spät käme.
+       Er zählt dort nicht, wenn auf dem früheren Griff schon ein Anschlag saß, der zu nichts Verlangtem passte (e.leer): dann hat der Spieler dort schon etwas Falsches gespielt, und das hier ist
+       der falsche Ton für nah. Wer nur hinterherhinkt, hat auf dem früheren Griff nichts Falsches gespielt und behält sein „zu spät“. Wert rueck in KTFollow (Mikrofon: aus, mit Raumhall gingen Zuspätspielern Griffe verloren, zum Messen ?rueck=1) und KTMidi.Follow (Kabel: an, Rückfall ?kabelnah=0). */
+    /* Derselbe Ton wird zum zweiten Mal zurückgestellt (Für Elise e dis e dis, gespielt mit 0,2 s Verspätung): Dann zählt der erste doch für seinen Griff, wenn dort nichts Falsches gespielt wurde */
+    var rett = function (e, p) { for (var i = E.indexOf(e) - 1, a; i >= 0 && e.t - E[i].t < sp; i--) { a = E[i]; if (!P.hit[i] && !P.bad[i] && a.vor && a.vor[p] != null && a.got[p] == null && a.leer == null) { a.got[p] = a.vor[p]; break; } } };
+    var rg = fo.o && fo.o.rueck && sitzt && !eilt(E.indexOf(nah), true), nach = function (e, p) { return e !== nah && vt - e.t > 0.12 * sp && e.leer != null && nah.ps.indexOf(p) < 0; }, gut = 0, abg = false;
     var vor = function (e, p) { return e !== nah && e.t - vt > 0.12 * sp && nah.ps.indexOf(p) < 0; };
     /* Runde 4: Zurückgestellte Töne werden gemerkt (e.vor). Sitzt der nächste Anschlag wieder einen Griff zu früh und war der Griff, auf dem er sitzt, selbst schon zurückgestellt,
        dann eilt der Spieler voraus: der zurückgestellte Griff zählt doch noch, und ab hier wird nichts mehr zurückgestellt */
-    if (vg && nah.vor && c.some(function (e) { return e.ps.some(function (p) { return neu[ps.indexOf(p)] && vor(e, p); }); })) {
+    if ((vg || fo.o && fo.o.rueck && fo.o.vorgriff && sitzt) && nah.vor && c.some(function (e) { return e.ps.some(function (p) { return neu[ps.indexOf(p)] && vor(e, p); }); })) {   /* 27.12., nur mit rueck (Kabel): auch wenn eilt() inzwischen gilt, sonst blieb der zuletzt zurückgestellte Griff liegen */
       nah.ps.forEach(function (p) { if (nah.got[p] == null && nah.vor[p] != null) nah.got[p] = nah.vor[p]; }); vg = false;
     }
-    c.forEach(function (e) { e.ps.forEach(function (p) { if (!neu[ps.indexOf(p)]) return; if (vg && vor(e, p)) { (e.vor = e.vor || {})[p] = vt; return; } if (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t)) e.got[p] = vt; }); });
+    c.forEach(function (e) { e.ps.forEach(function (p) { if (!neu[ps.indexOf(p)]) return; if (vg && vor(e, p)) { if (fo.o.rueck) rett(e, p); (e.vor = e.vor || {})[p] = vt; gut++; return; } if (rg && nach(e, p)) { abg = true; return; } gut++; if (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t)) e.got[p] = vt; }); });
+    /* Ein Anschlag der eigenen Hand, der auf nah sitzt und nirgends zählt: nah gilt als falsch angespielt. Am Kabel ist das sicher (fo.eigen: eine Taste, die nicht zur anderen Hand gehört).
+       Am Mikrofon nur, wenn der Anschlag kräftig war und entweder kaum etwas vom neuen Klang zu den gefragten Tönen oder zur anderen Hand passt (fo.rein unter der Grenze)
+       oder gerade als Ton eines schon falsch angespielten Griffs erkannt wurde. Ein bloß überhörter richtiger Ton setzt die Marke nicht.
+       Und nur, solange der Spieler im Takt ist (imTakt): Das Mikrofon meldet denselben Anschlag oft zweimal, und wer zu spät oder zu früh spielt, dessen Ton wird manchmal schon
+       dem nächsten gleichen Ton gutgeschrieben. Der echte Anschlag kommt dann ohne Abnehmer an und sähe wie ein falscher Ton aus (gemessen: Für Elise, zu spät gespielt, 30 Griffe verloren) */
+    if (gut) P.gutT = vt;   /* höchstens 0,12 s nach einem gewerteten Anschlag ist ein Anschlag ohne Abnehmer meist derselbe noch einmal (Für Elise B, 29,45 s) */
+    if (fo.o && fo.o.rueck && sitzt && !gut && nah.leer == null && (fo.eigen != null ? fo.eigen : fo.wucht(on) >= 0.3 && (abg || fo.rein < fo.o.rein) && !(vt - P.gutT < 0.12 * sp) && imTakt(E.indexOf(nah)))) nah.leer = vt;
   }
   if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
   for (j = 0; j < E.length && win(j).w0 <= tv; j++) {

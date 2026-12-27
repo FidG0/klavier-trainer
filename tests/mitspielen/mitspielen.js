@@ -10,7 +10,7 @@
 //   frueh (nur auf Wunsch, 26.12.): jeder Griff kommt 130 bis 220 ms zu früh, wie bei jemandem, der vorauseilt. Maßstab für die Vorgriff-Regel: richtiges Spiel darf mit Regel nie schlechter gewertet werden als ohne (KT_O='{"vorgriff":0}')
 //   Davor möglich: KT_HOER=0 ohne Hör-KI, KT_KLAVIER=<Ordner> anderes Klavier (Dateien <Taste>_<Stärke>.f32, Mono, 48 kHz), KT_CENT=-50 verstimmt, KT_SR=44100 andere Abtastrate
 //   Immer auch an einem Klavier messen, von dem die Hör-KI nichts gelernt hat (Upright Piano KW, siehe LIZENZ-HoerKI.txt), sonst sind die Zahlen geschönt
-//   E-Piano-Klang zum Gegenprüfen: python3 tests/mitspielen/epiano_bank.py <ordner> 9001, dann KT_KLAVIER=<ordner>. KT_O='{"vorgriff":0}' rechnet ohne die Vorgriff-Regel vom 26.12. (in der App ?vorgriff=0)
+//   E-Piano-Klang zum Gegenprüfen: python3 tests/mitspielen/epiano_bank.py <ordner> 9001, dann KT_KLAVIER=<ordner>. KT_O='{"vorgriff":0}' rechnet ohne die Vorgriff-Regel vom 26.12. (in der App ?vorgriff=0), KT_O='{"rueck":0}' ohne die Rückgriff-Regel vom 27.12. (?rueck=0)
 // Braucht ffmpeg. Vier Rechenkerne: rund 2,5 Minuten für alles, --modi grenzt ein. Simulation, kein echtes Handy.
 const fs = require('fs'), { spawn } = require('child_process'), { R, SR, klang, raumNeu, handyNeu, wie, ton, klopf, griffe, rnd, saat, lieder, netz } = require('./klang.js'), A = process.argv.slice(2);
 const hat = (n) => A.includes('--' + n), wert = (n, d) => A.includes('--' + n) ? A[A.indexOf('--' + n) + 1] : d;

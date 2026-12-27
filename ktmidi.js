@@ -37,7 +37,10 @@ function still() {
 
 /* ---------- Auswertung: dieselben Aufrufe wie KTFollow, nur aus Tasten statt aus Klang ---------- */
 var GRIFF = 0.035;   /* Tasten eines Griffs kommen nie ganz gleichzeitig an */
-function Follow() { this.ev = []; this.i = 0; this.hoer = true; this.sicher = 9; this.eng = 1; this.rein = 1; this.gleit = 0; this.takt = false; this.mit = null; }
+/* 27.12.2026: Am Kabel ist jede Taste sicher bekannt, darum gelten beim Mitspielen im Takt die Regeln gegen den Nachbarton (followNeu in app.js) hier ohne Ausnahme für die Hör-KI.
+   Vorher zählte ein falscher Ton, wenn er zufällig der Ton des Griffs davor oder danach war (gemessen mit tests/midi/kabel.js). Rückfall ?kabelnah=0 */
+var NAH = !/[?&]kabelnah=0/.test(location.search);
+function Follow() { this.ev = []; this.i = 0; this.hoer = true; this.sicher = 9; this.eng = 1; this.rein = 1; this.gleit = 0; this.takt = false; this.mit = null; this.eigen = false; this.o = NAH ? { vorgriff: 1, rueck: 1 } : null; }
 Follow.prototype.taste = function (p, t) { this.ev.push({ p: p, t: t }); if (this.ev.length > 400) { this.ev.splice(0, 200); this.i = Math.max(0, this.i - 200); } };
 Follow.prototype.next = function (tm) {
   var a = this.ev[this.i]; if (!a || tm - a.t < GRIFF) return null;
@@ -49,6 +52,7 @@ Follow.prototype.wucht = function () { return 9; };
 Follow.prototype.strike = function (hol, on, E) {
   var ab = this.takt ? on - 0.002 : on - 0.12, bis = on + GRIFF + 0.001, mit = this.mit || [], neu = this.ev.filter(function (x) { return x.t >= on - 0.002 && x.t <= bis; });
   this.rein = neu.length ? neu.filter(function (x) { return E.indexOf(x.p) >= 0 || mit.indexOf(x.p) >= 0; }).length / neu.length : 0; this.eng = this.rein;
+  this.eigen = neu.some(function (x) { return mit.indexOf(x.p) < 0; });   /* mindestens eine Taste gehört nicht zur anderen Hand */
   var ev = this.ev; return E.map(function (p) { return ev.some(function (x) { return x.p === p && x.t >= ab && x.t <= bis; }) ? 1 : 0; });
 };
 

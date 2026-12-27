@@ -417,8 +417,11 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
 var OKT_TIEF_ALT = typeof location !== 'undefined' && /[?&]okttief=0/.test(location.search || '');   /* 26.12.2026 (Runde 3): Rückfall für die strengere Prüfung der tieferen Oktave */
+/* 27.12.2026 (Runde 6): Rückgriff-Regel beim Mitspielen (followNeu in app.js, Wert rueck). Am Mikrofon AUS: ohne Hall kein Griff Verlust (fremdes Klavier, alles einen Halbton zu hoch 110 auf 74 gezählt),
+   mit Raumhall gingen bei zu spätem Spiel 6 von 1150 richtigen Griffen verloren (Für Elise, Anfang). Zum Weitermessen ?rueck=1 oder KT_O='{"rueck":1}'. Am Kabel ist sie an (ktmidi.js) */
+var RUECK_AN = typeof location !== 'undefined' && /[?&]rueck=1/.test(location.search || '');
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6, kiOkt: 3, kiOktTief: OKT_TIEF_ALT ? 3 : 1, oktBass: 109, oktKlingt: 2.5, kiHalb: 99, vorgriff: 1 }, o || {});
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6, kiOkt: 3, kiOktTief: OKT_TIEF_ALT ? 3 : 1, oktBass: 109, oktKlingt: 2.5, kiHalb: 99, vorgriff: 1, rueck: RUECK_AN ? 1 : 0 }, o || {});
   /* mit Hör-KI darf die Anschlag-Suche viel empfindlicher sein: Fehlalarme sortiert das Netz aus */
   this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(45); this.stT = []; this.stF = [];
   if (this.hoer) this.o.th = this.o.kiTh;
