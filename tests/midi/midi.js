@@ -25,7 +25,10 @@ srv.listen(0, async () => {
     const ev = P.ev, erst = ev.length; if (TAKT) { const da = {}; while (P.active && !P.fin && performance.now() - t0 < 45000) { const t = document.querySelector('video').currentTime + __kt.S.set.sync / 1000; ev.forEach((e, j) => { if (!da[j] && !S.demo && t >= e.t - 0.01 && !document.querySelector('video').paused) { da[j] = 1; const ts = art === 'takt' ? 0 : performance.now() - Math.min(900, Math.max(0, t - e.t) / (document.querySelector('video').playbackRate || 1) * 1000); (art === 'takt-fehlt' && e.ps.length > 1 ? e.ps.slice(1) : e.ps).forEach(p => __p.druck(p + DP, 120, ts)); } }); await w(4); } }
     else for (let j = 0; j < ev.length && performance.now() - t0 < 45000; j++) {
       const e = ev[j]; if (j) await w(Math.min(900, Math.max(60, (ev[j].t - ev[j - 1].t) * 1000)));
-      for (const p of e.ps) { __p.druck(art === 'oktave' ? p + 12 : art === 'halb' ? p + 1 : p); if (art === 'gerollt') await w(60); }
+      /* halb: immer einen Halbton über dem Ton, den die App gerade sucht (M.E), nicht über dem j-ten Ton des Stücks. Nach einem Fehler geht die App im Fluss weiter,
+         und in Für Elise (e dis e dis) ist „dis plus Halbton“ dann genau das gesuchte e: Das zählte zu Recht und machte die Zeile je nach Takt des Rechners rot */
+      const such = art === 'halb' && __kt.M && __kt.M.E && __kt.M.E.length ? __kt.M.E.slice() : e.ps;
+      for (const p of such) { __p.druck(art === 'oktave' ? p + 12 : art === 'halb' ? p + 1 : p); if (art === 'gerollt') await w(60); }
       if ((art === 'oktave' || art === 'halb') && j > 5) break;
     }
     await w(900); const g = Object.keys(P.hit).length, bad = Object.keys(P.bad).length; return { ton: erst, richtig: g, falsch: bad, fertig: !!P.fin, karte: document.getElementById('resc').style.display === 'flex', stern: document.querySelectorAll('#rstars .on').length, mikro: !!window.__mikro, sek: +((performance.now() - t0) / 1000).toFixed(1), mehr: ev.filter(e => e.ps.length > 1).length, mehrGut: ev.filter((e, j) => e.ps.length > 1 && P.hit[j]).length };
