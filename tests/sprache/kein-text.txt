@@ -252,3 +252,5 @@ Alles war schon da
 Lied fehlt
 Lieder fehlen
 , weil höchstens 150 Platz haben oder die Noten dazu nicht in der Datei sind.
+Lieder sind wieder da.
+Lieder wurden beim Start beiseitegelegt
