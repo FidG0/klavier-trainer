@@ -51,7 +51,9 @@
     /* Android nimmt der App im Hintergrund den Grafikspeicher weg: beim Zurückkommen alles neu anlegen, sonst bliebe die Ersatzhand stehen */
     if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); g = null; }); cv.addEventListener('webglcontextrestored', function () { try { init(buf); if (Q.da) Q.da(); } catch (e) { Q.st = -1; Q.err = String(e); } }); }
     g = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, preserveDrawingBuffer: false }); if (!g) throw new Error('KTHand3d ohne WebGL2');
-    var sd = LK.durch ? durchS(VS, FS) : [VS, FS]; pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, sd[0])); g.attachShader(pr, sh(g.FRAGMENT_SHADER, sd[1])); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error('KTHand3d Link ' + g.getProgramInfoLog(pr));
+    /* geht das Zeichenprogramm mit durchscheinendem Daumen auf einem Gerät nicht, zeichnet die Hand ohne ihn weiter (Q.durchErr nennt den Grund) */
+    var mk = function (sd) { var p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, sd[0])); g.attachShader(p, sh(g.FRAGMENT_SHADER, sd[1])); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error('KTHand3d Link ' + g.getProgramInfoLog(p)); return p; };
+    try { pr = mk(LK.durch ? durchS(VS, FS) : [VS, FS]); } catch (e) { if (!LK.durch) throw e; LK.durch = 0; Q.durchErr = String(e); pr = mk([VS, FS]); }
     /* geht der Weichzeichner auf einem Gerät nicht, bleibt der harte Schatten */
     pb = null; fs = [0, 0]; try { var b2 = g.createProgram(); g.attachShader(b2, sh(g.VERTEX_SHADER, VB)); g.attachShader(b2, sh(g.FRAGMENT_SHADER, FB)); g.linkProgram(b2); if (g.getProgramParameter(b2, g.LINK_STATUS)) { pb = b2; UB.t = g.getUniformLocation(pb, 't'); UB.R = g.getUniformLocation(pb, 'R'); fb = g.createFramebuffer(); ft = g.createTexture(); } } catch (e) { pb = null; }
     g.useProgram(pr);
@@ -133,5 +135,6 @@
      Ohne die räumliche Zeichnung (WebGL2) greift die Ersatzhand wie bisher. Der Rechenstrang bekommt dieselbe Wahl über seine Adresse */
   if (root.location && /[?&]schatten=hart\b/.test(root.location.search)) LK.sw = 0;
   /* ?daumen=durch: der verdeckte Daumen scheint durch die Hand (Standard aus), &dd=0.35 stellt die Deckkraft */
-  if (root.location && /[?&]daumen=durch\b/.test(root.location.search)) { LK.durch = 1; var mdd = /[?&]dd=([0-9.]+)/.exec(root.location.search); if (mdd) LK.dd = Math.max(0, Math.min(1, +mdd[1])); }
+  /* Standard seit 27.12.: an, Deckkraft 0,6 (Marvins Wahl am Film). Rückfall ?daumen=weg */
+  if (root.location && !/[?&]daumen=weg\b/.test(root.location.search)) { LK.durch = 1; LK.dd = 0.6; var mdd = /[?&]dd=([0-9.]+)/.exec(root.location.search); if (mdd) LK.dd = Math.max(0, Math.min(1, +mdd[1])); }
   if (!(root.location && /[?&]hand=alt\b/.test(root.location.search))) root.KTHandWeich = root.KTHand3d;
