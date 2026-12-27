@@ -172,8 +172,28 @@ const FAELLE = {
     soll('W4 d: voller Speicher, ein Bühnenfoto macht Platz: Liste steht wieder (2 Stücke)', v1.n === 2 && !v1.foto && /neu aufgebaut/.test(v1.toast || ''), v1);
     await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); let s = 'x'.repeat(1e6), k = 100; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
     await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(3600);
+    await pg.waitForFunction(() => /Speicher ist voll/.test(document.getElementById('toast').textContent), null, { timeout: 8000 }).catch(() => {});   /* die Meldung kommt 3 s nach dem Start, unter Last später */
     const v2 = await pg.evaluate(() => ({ lib: localStorage.getItem('kt:lib'), noten: Object.keys(localStorage).filter(k => /^kt:song:v7:/.test(k)).length, toast: document.getElementById('toast').textContent }));
-    soll('W4 d: voller Speicher ohne Ausweg: die App sagt es, die Noten bleiben, nichts wird überschrieben', /Speicher ist voll/.test(v2.toast || '') && /nicht neu aufbauen/.test(v2.toast || '') && v2.noten === 2 && v2.lib === '[{"id":', v2);
+    soll('W4 d: voller Speicher ohne Ausweg: die App sagt es, die Noten bleiben, nichts wird überschrieben', /Speicher ist voll/.test(v2.toast || '') && /erst speichern, wenn Platz ist/.test(v2.toast || '') && v2.noten === 2 && v2.lib === '[{"id":', v2);
+    /* 27.12. (Runde 6): Die neu aufgebaute Liste gilt in dieser Sitzung weiter (Arbeitsspeicher). Kein späteres Speichern schreibt eine Teilliste über den unlesbaren Text. */
+    await pg.evaluate(() => [].find.call(document.querySelectorAll('#bnav button'), x => /Lieder/.test(x.textContent)).click()); await pg.waitForTimeout(900);
+    const z2 = await pg.evaluate(() => [...document.querySelectorAll('.srow')].map(x => x.innerText.replace(/\s+/g, ' ')).slice(0, 4));
+    soll('R6: voller Speicher, Liste nicht speicherbar: die Sitzung zeigt trotzdem beide Stücke, das eigene Video ist erkannt', z2.some(t => /VID 20261201/.test(t) && !/Video fehlt/.test(t)) && z2.some(t => /Zweites/.test(t)), z2);
+    /* ein Speichern der Liste in derselben Sitzung (hier: Entfernen einer Kennung, die es nicht gibt): vorher stand danach „[]“ in kt:lib, ohne Rettung */
+    await pg.evaluate(() => __ktImp.libRemove('gibt es nicht.mp4:1')); await pg.waitForTimeout(1800);
+    const v3 = await pg.evaluate(() => ({ lib: localStorage.getItem('kt:lib'), r: Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).length, noten: Object.keys(localStorage).filter(k => /^kt:song:v7:/.test(k)).length }));
+    soll('R6: späteres Speichern bei vollem Speicher überschreibt den unlesbaren Text nicht mit einer Teilliste', v3.lib === '[{"id":' && v3.noten === 2, v3);
+    /* ein Stück löschen: die kürzere Liste kommt erst in den Speicher, wenn die Rettung des unlesbaren Texts liegt (das Löschen macht dafür Platz) */
+    await pg.evaluate(id => __ktImp.libRemove(id), ID2); await pg.waitForTimeout(2200);
+    const v4 = await pg.evaluate(() => { let l = null; try { l = JSON.parse(localStorage.getItem('kt:lib')); } catch (e) {} return { lib: l && l.map(x => x.name), roh: l ? '' : localStorage.getItem('kt:lib'), r: localStorage.getItem('kt:lib:unlesbar') }; });
+    soll('R6: ein Stück gelöscht: die kürzere Liste steht nur zusammen mit der Rettung im Speicher', (!!v4.lib && v4.lib.length === 1 && v4.lib[0] === 'VID 20261201' && v4.r === '[{"id":') || (!v4.lib && v4.roh === '[{"id":'), v4);
+    soll('R6: nach dem Löschen ist Platz, Liste und Rettung sind gesichert', !!v4.lib && v4.lib.length === 1 && v4.r === '[{"id":', v4);
+    /* und wenn Platz frei wird, ohne dass etwas gelöscht wurde: vollständige Liste und Rettung */
+    await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); let s = 'x'.repeat(1e6), k = 200; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
+    await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { Object.keys(localStorage).filter(k => /^fuell/.test(k)).forEach(k => localStorage.removeItem(k)); __ktImp.libRemove('gibt es nicht.mp4:1'); });
+    const v5 = await pg.evaluate(() => { let l = null; try { l = JSON.parse(localStorage.getItem('kt:lib')); } catch (e) {} return { n: l ? l.length : -1, r: localStorage.getItem('kt:lib:unlesbar') }; });
+    soll('R6: sobald Platz ist, sichert das nächste Speichern die ganze Liste und die Rettung', v5.n === 1 && v5.r === '[{"id":', v5);
     soll('keine Skriptfehler (Neuaufbau)', pg.__err.length === 0, pg.__err);
     await c.close();
   },

@@ -309,6 +309,12 @@ function makeDemo() {
    Jetzt wird der unlesbare Text zuerst weggesichert (kt:lib:unlesbar) und die Liste aus den gespeicherten Noten (kt:song:v7:…) neu aufgebaut.
    Sterne zählen aus dem gespeicherten Fortschritt. Lektionen gehören nicht in die Liste. Läuft einmal beim Laden, vor jedem Speichern. */
 var LIBRETT = -1;
+/* 27.12. (Runde 6, W4 d): Scheiterte der Neuaufbau am vollen Speicher, blieb kt:lib unlesbar, die App zeigte eine leere Liste, und das nächste Speichern (ein Import,
+   ein Löschen) schrieb eine Teilliste über den unlesbaren Text, ohne dass er gerettet war. Jetzt bleibt die neu aufgebaute Liste im Arbeitsspeicher (LIBNEU) und gilt
+   für die Sitzung: libList liest sie, libSave ändert sie und versucht sie zu sichern. Dabei gilt: erst die Rettung des unlesbaren Texts (kt:lib:unlesbar), dann die Liste.
+   Eine kürzere Liste als die neu aufgebaute wird nie ohne Rettung geschrieben. Passt es nicht, bleibt kt:lib unberührt, und der nächste Start baut wieder neu auf.
+   LIBROH: der unlesbare Text, LIBRK: freier Rettungsschlüssel ('-' = liegt schon gerettet, '' = alle fünf belegt), LIBNEU0: Kennungen der neu aufgebauten Liste. */
+var LIBNEU = null, LIBROH = '', LIBRK = '', LIBNEU0 = [], LIBNT = 0;
 /* 26.12. (Prüfung 2, W4): Die neu aufgebaute Liste sagte Falsches. a) Eigene Videos, die noch in der App liegen, standen als „Video fehlt“ da: Jetzt fragt die App
    nach dem Aufbau, welche Videos gespeichert sind (libRettVideos). b) Sterne zählten „allB“ mit (8 statt 5) und kannten die Stufen nicht: jetzt wie libTouch und
    besteStufe. c) Der eigene Name ging verloren, obwohl er im unlesbaren Text noch stand: Was dort lesbar ist (Name, zuletzt geöffnet), wird übernommen.
@@ -348,7 +354,9 @@ var LIBRETT = -1;
     }
     if (!steht) {
       LIBRETT = -2; SPSAGT = true;   /* die allgemeine Meldung „Speicher voll“ käme sonst gleich danach und würde diese hier verdecken */
-      setTimeout(function () { try { toast('Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App konnte sie deshalb nicht neu aufbauen. Deine Noten sind noch gespeichert.', 'OK'); } catch (e) {} }, 3000);
+      LIBNEU = L; LIBROH = roh; LIBRK = gerettet ? '-' : RK; LIBNEU0 = L.map(function (x) { return x.id; });
+      setTimeout(libRettVideos, 0);
+      setTimeout(function () { try { toast('Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App zeigt sie neu aufgebaut, kann sie aber erst speichern, wenn Platz ist. Deine Noten sind noch gespeichert.', 'Lieder', function () { showHome(); homeView('lib'); }); } catch (e) {} }, 3000);
       return;
     }
     LIBRETT = L.length;
@@ -356,12 +364,30 @@ var LIBRETT = -1;
     setTimeout(function () { try { toast(LIBRETT === 1 ? 'Deine Liederliste war beschädigt. Die App hat sie neu aufgebaut: 1 Stück mit seinen Noten ist wieder da.' : 'Deine Liederliste war beschädigt. Die App hat sie neu aufgebaut: ' + LIBRETT + ' Stücke mit ihren Noten sind wieder da.', 'OK'); } catch (e) {} }, 3000);
   } catch (e) {}
 })();
+/* gilt die Liste aus dem Arbeitsspeicher noch? Nur solange kt:lib der unlesbare Text von vorhin ist (eine eingespielte Sicherung schreibt kt:lib selbst) */
+function libNeuAn() { if (!LIBNEU) return false; var r = null; try { r = localStorage.getItem('kt:lib'); } catch (e) {} if (r !== LIBROH) { LIBNEU = null; return false; } return true; }
+function libLies() { return libNeuAn() ? JSON.parse(JSON.stringify(LIBNEU)) : readArr('kt:lib'); }
+/* die Liste aus dem Arbeitsspeicher sichern. Liefert true, wenn sie in kt:lib steht */
+function libNeuSichern() {
+  if (!libNeuAn()) return true;
+  var js = JSON.stringify(LIBNEU), da = {}, ok = false, hatte = LIBRK === '-' || !LIBRK, key = LIBRK;
+  LIBNEU.forEach(function (x) { da[x.id] = 1; }); var kurz = LIBNEU0.some(function (id) { return !da[id]; });
+  var rett = function () { if (LIBRK === '-' || !LIBRK) return true; try { localStorage.setItem(LIBRK, LIBROH); LIBRK = '-'; return true; } catch (e) { return false; } }, ger = rett();
+  if (!ger && kurz) return false;   /* eine kürzere Liste nie ohne Rettung */
+  try { localStorage.setItem('kt:lib', js); ok = true; } catch (e) {}
+  if (!ok && ger && !hatte && !kurz) {   /* vollständige Liste: sie geht vor (wie beim Start). Rettung kurz weg, Liste schreiben, Rettung wieder versuchen */
+    try { localStorage.removeItem(key); LIBRK = key; localStorage.setItem('kt:lib', js); ok = true; } catch (e) {}
+    rett();
+  }
+  if (!ok) return false;
+  LIBRETT = LIBNEU.length; LIBNEU = null; return true;
+}
 /* welche Videos liegen noch in der App? Nach dem Neuaufbau einmal nachsehen und in der Liste vermerken, sonst stünde dort „Video fehlt“ */
 function libRettVideos() {
   try {
     libDB().then(function (db) { return new Promise(function (res) { var q = db.transaction('v').objectStore('v').getAllKeys(); q.onsuccess = function () { res(q.result || []); }; q.onerror = function () { res([]); }; }); }).then(function (K) {
       var L = libList(), n = 0; L.forEach(function (x) { if (!x.saved && K.indexOf(x.id) >= 0) { x.saved = true; n++; } });
-      if (n) { libSave(L); try { renderLib(); } catch (e) {} }
+      if (n) { if (libNeuAn()) LIBNEU = L; else libSave(L); try { renderLib(); } catch (e) {} }
     }).catch(function () {});
   } catch (e) {}
 }
@@ -471,15 +497,32 @@ function saveSong() {
   var js = JSON.stringify({
     v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { var r = [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; if (typeof n.hs === 'number' && isFinite(n.hs)) r.push(+n.hs.toFixed(1)); return r; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0
   });
+  /* 27.12. (Runde 6, W3): Das offene Stück hat keinen Platz bekommen (UNGES). Solange die Liste voll ist, werden seine Noten nicht lose gespeichert */
+  if (UNGES === S.songId && !libList().some(function (x) { return x.id === S.songId; }) && libList().length >= LIBMAX) { ungesSag(); return; }
   try { localStorage.setItem(S.key, js); }
   catch (e) {
     /* 13.12. (Prüfer): Bühnenfotos (je bis 150 KB) füllten den Speicher, dann fehlten nach dem Neustart die Noten neuer Stücke.
        Noten gehen vor: erst die Bühnenfotos anderer Stücke wegwerfen (werden bei Bedarf neu gemacht), dann nochmal. */
     if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e2) { e = e2; } }
     if (isQuota(e) && libTausch(js)) return;
+    if (isQuota(e) && UNGES === S.songId) { ungesSag(); return; }
     storeFull(e); return;
   }
   libWegJetzt();   /* 26.12. (Endprüfung 1): erst jetzt, mit gespeicherten Noten, macht das alte Stück Platz */
+  if (UNGES === S.songId) {   /* jetzt war Platz: das Stück kommt mit seinem Namen in die Liste. Passt der Eintrag nicht, bleiben auch die Noten nicht lose liegen */
+    var drin = function () { return libList().some(function (x) { return x.id === S.songId; }); };
+    if (!drin() && S.file) libAdd(S.file);
+    if (!drin()) { try { localStorage.removeItem(S.key); } catch (e3) {} ungesSag(); return; }
+    UNGES = ''; try { renderLib(); } catch (e4) {}
+    toast('Jetzt ist Platz: „' + SONGNAME + '“ ist gespeichert.');
+  }
+}
+/* 27.12. (Runde 6, W3): Kennung des offenen Stücks, das keinen Platz im Speicher bekommen hat. Es lebt nur im Arbeitsspeicher, bis Platz ist.
+   Die Meldung sagt das klar und führt zur Liederliste. Wird dort ein Stück gelöscht, speichert die App das offene sofort nach (libRemove). */
+var UNGES = '';
+function ungesSag() {
+  if (Date.now() - STF < 20000) return; STF = Date.now();
+  toast('Der Speicher ist voll. Dieses Stück bleibt nur, bis du die App schließt oder ein anderes Stück öffnest. Schaff Platz, dann speichert die App es.', 'Platz schaffen', function () { showHome(); homeView('lib'); });
 }
 /* 26.12. (Prüfung 2, W3): Volle Liste und voller Speicher. Das Ja zu „Entfernen“ wirkte nicht: Die neuen Noten passten nicht mehr in den Speicher, also blieb das alte
    Stück liegen (es geht erst, wenn das neue sicher steht), die Liste hatte 151 Einträge und das neue Stück 0 Noten. Jetzt macht das alte Stück hier wirklich Platz:
@@ -500,8 +543,8 @@ function libTausch(js) {
   try { localStorage.removeItem(S.key); } catch (e) {}
   for (k in MK) { try { localStorage.setItem(k, MK[k]); } catch (e) {} }
   LIBWEG = null; if (neuDrin) libRemove(neu);
-  STF = Date.now();
-  toast('Der Speicher ist voll. „' + alt.name + '“ bleibt deshalb in deiner Liste. Das neue Stück kannst du jetzt spielen, gespeichert ist es aber nicht.', 'Lieder', function () { showHome(); homeView('lib'); });
+  STF = Date.now(); UNGES = neu;
+  toast('Der Speicher ist voll. „' + alt.name + '“ bleibt deshalb in deiner Liste. Das neue Stück bleibt nur, bis du die App schließt oder ein anderes Stück öffnest. Schaff Platz, dann speichert die App es.', 'Platz schaffen', function () { showHome(); homeView('lib'); });
   return true;
 }
 function heroPurge(keepId) {
@@ -2865,9 +2908,12 @@ function f24Schule(st, side) {
    Abweichen kostet danach fest Punkte (FIGUR5.fest), ein dritter Durchgang rechnet neu. Die Strafe ist mit Absicht begrenzt: Wo derselbe Fingersatz an einer Stelle einen weiten Griff,
    einen doppelten Finger oder eine Kreuzung erzwänge, bleibt die Stelle anders (gemessen: bei 1000 Punkten 13 statt 20 Abweichungen, aber ein weiter Griff und eine Kreuzung mehr).
    Versucht und verworfen: den Gewinner nach den Kosten über alle Stellen wählen (33 statt 20 Abweichungen, Gegenprobe echt.js 97,0 auf 96,3 %).
-   Preis: die Hand wandert etwas mehr (weg.js 0,795 auf 0,837). Prüfung: tests/fingersatz/stuecke.js figurAnders. Im Test schaltet FIGUR5=0 ab, in der App FIGUR5.an = false. ---- */
-var FIGUR5 = { an: true, vor: 0.5, fest: 8 };
-function f24Gleich(st) {
+   Preis: die Hand wandert etwas mehr (weg.js 0,795 auf 0,837). Prüfung: tests/fingersatz/stuecke.js figurAnders. Im Test schaltet FIGUR5=0 ab, in der App FIGUR5.an = false.
+   27.12. (Runde 6): verfeinert, siehe unten in f24Gleich. hart: Strafe, wenn der dritte Durchgang einen Daumen neu auf Schwarz in einen Lauf brächte. wegV: Einspruch, wenn die
+   Hand mit dem Fingersatz der Mehrheit je Stelle um mehr als so viel weiter wanderte als mit den eigenen. guete: dann gilt der Fingersatz mit dem kürzesten Handweg (wegT: Mindestabstand).
+   Gemessen (wegV 2,2 bis 2,8 gleich gut, darunter mehr Fingerwechsel, darüber mehr Handweg): Daumen auf Schwarz neben Weiß 10 auf 7, weg.js 0,828 auf 0,793, figurAnders 20 auf 24, wechsel 131 auf 147. ---- */
+var FIGUR5 = { an: true, vor: 0.5, fest: 8, wegT: 0.05, wegV: 2.5, guete: true, hart: 20 };
+function f24Gleich(st, side) {
   var n = st.length, U = [], T = [], I = [], B = {}, k, d, any = false;
   if (n < 10) return false;
   function find(x) { while (U[x] !== x) x = U[x] = U[U[x]]; return x; }
@@ -2882,14 +2928,31 @@ function f24Gleich(st) {
   var C = {}, r, f, w, q, ch = false;
   for (k = 0; k < n; k++) { r = find(k); q = C[r] || (C[r] = { m: 0, v: {} }); f = st[k].ps.map(function (x) { return x.hf; }).join('');
     w = 1 + (k && st[k].s - st[k - 1].s < 0.6 ? FIGUR5.vor : 0); q.m++; q.v[f] = (q.v[f] || 0) + w; q.l = f; }
-  for (k = 0; k < n; k++) { q = C[find(k)]; if (q.m < 2 || Object.keys(q.v).length < 2) continue; ch = true;
-    var b = q.l, x; for (x in q.v) if (q.v[x] > q.v[b]) b = x; st[k].K.forEach(function (g) { if (g.f.join('') !== b) g.c += FIGUR5.fest; }); }
+  /* 27.12. (Runde 6): Gewinner nach Güte, nicht nach Mehrheit. Die Mehrheit setzte im Bergkönig rechts (f cis f) den Daumen an vier statt einer Stelle auf Cis und
+     ließ die Hand weiter wandern (weg.js 0,795 auf 0,837). Jetzt zählt je Gruppe zuerst die harte Regel (kein Daumen auf Schwarz neben Weiß im Lauf, gezählt wie in
+     tests/fingersatz/schule.js), dann der Handweg zu den Nachbarn über alle Stellen der Gruppe (gemessen wie tests/fingersatz/weg.js). Erst bei gleichem Handweg
+     entscheidet die Mehrheit wie bisher. */
+  var cur = function (j) { return st[j].ps.map(function (x) { return x.hf; }).join(''); };
+  var pos = function (j, f) { var s = st[j], a = 0, i; for (i = 0; i < s.ps.length; i++) a += keyU(s.ps[i].p) - side * F24X[+f.charAt(i) || 3]; return a / s.ps.length; };
+  var weg = function (j, f) { var c = 0, a = pos(j, f); [j - 1, j + 1].forEach(function (i) { var o = st[i]; if (!o) return; c += Math.max(0, Math.min(40, Math.abs(pos(i, cur(i)) - a) / Math.max(0.08, Math.abs(o.s - st[j].s))) - 5); }); return c; };
+  var hart = function (j, f) { var s = st[j], o = st[j - 1], y = st[j + 1]; if (f !== '1' || !isBlack[s.ps[0].p] || !o || !y || o.ps.length !== 1 || y.ps.length !== 1) return 0;
+    var d1 = Math.abs(s.ps[0].p - o.ps[0].p), d2 = Math.abs(y.ps[0].p - s.ps[0].p); return d1 >= 1 && d1 <= 4 && d2 >= 1 && d2 <= 4 && s.s - o.s < 0.5 && y.s - s.s < 0.5 && (!isBlack[o.ps[0].p] || !isBlack[y.ps[0].p]) ? 1 : 0; };
+  var x; for (k = 0; k < n; k++) { q = C[find(k)]; if (q.m < 2 || Object.keys(q.v).length < 2) continue; if (!q.g) { q.g = {}; q.w0 = 0; } q.w0 += weg(k, cur(k)); for (x in q.v) { r = q.g[x] || (q.g[x] = { h: 0, w: 0 }); r.h += hart(k, x); r.w += weg(k, x); } }
+  for (k = 0; k < n; k++) { q = C[find(k)];
+    if (st[k].ps.length === 1 && st[k].ps[0].hf !== 1 && hart(k, '1')) st[k].K.forEach(function (g) { if (g.f[0] === 1) g.c += FIGUR5.hart; });   /* der neue Durchgang bringt keinen Daumen auf Schwarz neu in einen Lauf */
+    if (q.m < 2 || Object.keys(q.v).length < 2) continue;
+    if (q.b == null) { var b = q.l; for (x in q.v) if (q.v[x] > q.v[b]) b = x;   /* b: Mehrheit */
+      for (x in q.v) if (q.g[x].h < q.g[b].h) b = x;
+      if (q.g[b].w > q.w0 + FIGUR5.wegV * q.m && FIGUR5.guete) for (x in q.v) if (q.g[x].h === q.g[b].h && q.g[x].w < q.g[b].w - FIGUR5.wegT * q.m) b = x;   /* die Mehrheit ließe die Hand weiter wandern: dann der Fingersatz mit dem kürzesten Handweg */
+      q.b = q.g[b].w > q.w0 + FIGUR5.wegV * q.m ? '' : b; }   /* '' = Einspruch: vereinheitlicht wanderte die Hand an diesen Stellen weiter als mit den eigenen Fingersätzen */
+    if (!q.b) continue; ch = true;
+    st[k].K.forEach(function (g) { if (g.f.join('') !== q.b) g.c += FIGUR5.fest; }); }
   return ch;
 }
 function finger24(ev, side) {
   /* zwei Durchgänge: der zweite kennt die Figuren des Stücks und greift dieselbe Figur (auch eine Oktave höher) immer gleich, wie es ein Mensch übt */
   var G = {}, M = f24Weg(ev, side, null, G); if (M && F24.figur) f24Weg(ev, side, M, G);   /* G: Griffe und Übergänge des ersten Durchgangs, der zweite rechnet sie nicht noch einmal */
-  if (M && FIGUR5.an && f24Gleich(G.st)) f24Weg(ev, side, {}, G);   /* dritter Durchgang nur, wenn gleiche Stellen verschieden gegriffen sind */
+  if (M && FIGUR5.an && f24Gleich(G.st, side)) f24Weg(ev, side, {}, G);   /* dritter Durchgang nur, wenn gleiche Stellen verschieden gegriffen sind */
 }
 function f24Weg(ev, side, FM, G) {
   var W = F24, KB = {}, st = G.st || [], k, i, j;
@@ -5919,7 +5982,7 @@ function libDB() {
    Klappt der Start damit, ziehen diese Einträge aus der Liste nach kt:lib:kaputt um und der nächste gewohnte Start läuft wieder. Stufe 2 (?ohnebib=2, zweiter Tipp im
    Fehlerbild) zeigt gar keine Lieder. Geschrieben wird in beiden Stufen nie über die versteckten Einträge hinweg (vorher ersetzte der erste neue Import die ganze alte Liste). */
 var OHNEBIB = +((/[?&]ohnebib=([12])\b/.exec(location.search) || [])[1] || 0), OHNEID = {};
-function libRoh() { return readArr('kt:lib').filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && x.id; }); }
+function libRoh() { return libLies().filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && x.id; }); }
 /* stimmt an dem Eintrag alles? Nichts musste geheilt werden und kein Feld enthält etwas Verschachteltes */
 function libGanz(x) {
   try {
@@ -6001,7 +6064,7 @@ function libHeil(x) {
   ['secs', 'secT'].forEach(function (k) { if (x[k] == null) return; if (!Array.isArray(x[k])) delete x[k]; else if (!x[k].every(zahl)) x[k] = x[k].map(function (q) { return zahl(q) ? q : 0; }); });
   return x;
 }
-function libList() { return (OHNEBIB ? libRoh().filter(libSicht) : readArr('kt:lib')).map(libHeil).filter(Boolean); }
+function libList() { return (OHNEBIB ? libRoh().filter(libSicht) : libLies()).map(libHeil).filter(Boolean); }
 /* 22.12.: Beim 31. Stück verschwand bisher das zuerst importierte still, samt Noten und Sternen, auch wenn es jeden Tag geübt wurde; Favoriten fielen aus der Liste.
    Jetzt: 150 Stücke in der Liste (bis 24.12. waren es 60). Ab 30 gespeicherten Videos macht das am längsten nicht geöffnete Platz, seine Noten und Sterne bleiben („Video fehlt“, einmal neu wählen).
    Über 150 fragt die App vor dem Hinzufügen, ob das am längsten nicht geöffnete Stück gehen soll (26.12.). Favoriten und das offene Stück sind immer sicher. */
@@ -6017,7 +6080,11 @@ function libSave(L) {
     L.forEach(function (x) { neu[x.id] = 1; if (!sicht[x.id]) OHNEID[x.id] = 1; });
     ganz = L.concat(libRoh().filter(function (x) { return !sicht[x.id] && !neu[x.id]; }));
   }
-  try { localStorage.setItem('kt:lib', JSON.stringify(ganz)); } catch (e) { storeFull(e); return; }   /* erst wenn die Liste sicher steht, wird Platz gemacht */
+  if (libNeuAn()) {   /* 27.12. (Runde 6): kt:lib ist noch der unlesbare Text. Die Liste gilt im Arbeitsspeicher, gesichert wird nur mit Rettung (libNeuSichern) */
+    LIBNEU = JSON.parse(JSON.stringify(ganz)); clearTimeout(LIBNT);
+    if (!libNeuSichern()) { LIBNT = setTimeout(function () { if (!libNeuSichern()) storeFull(); }, 1200); return; }   /* gleich noch einmal: ein Löschen macht direkt danach Platz */
+  } else
+  try { localStorage.setItem('kt:lib', JSON.stringify(ganz)); } catch (e) { if (!(LIBWEG && LIBWEG.fuer === S.songId)) storeFull(e); return; }   /* erst wenn die Liste sicher steht, wird Platz gemacht. 27.12. (Runde 6): Steht der Tausch mit einem alten Stück noch aus (LIBWEG), macht er gleich Platz, „Speicher voll“ wäre hier falsch */
   ohne.forEach(function (x) { vidPurge(x.id); });
   if (ohne.length) toast('Platz gemacht: Das Video von „' + ohne[0].name + '“ ist weg, Noten und Sterne bleiben.');
 }
@@ -6037,7 +6104,9 @@ function libAdd(file) {
   if (window.KTLektion && KTLektion.von(S.songId)) return;   /* Lektionen sind keine eigenen Stücke: nicht in der Bibliothek, nicht bei den Erfolgen, nicht bei der Gratis-Grenze */
   var id = S.songId, L0 = libList(), L = L0.filter(function (x) { return x.id !== id; });
   var _old = L0.filter(function (x) { return x.id === id; })[0];
-  L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
+  /* 27.12. (Runde 6, W3): Passte der Eintrag beim Öffnen nicht in den Speicher, legte ihn libTausch später neu an, da war der im Import-Dialog vergebene Name
+     (S.nameOverride) schon verbraucht. Der Name des offenen Stücks steht aber in der Kopfzeile (SONGNAME) und gilt hier vor dem Dateinamen */
+  L.unshift({ id: id, name: S.nameOverride || (_old && _old.name) || (SONGNAME && file === S.file ? SONGNAME : '') || prettyName(file.name), file: file.name, size: file.size, type: file.type || 'video/mp4', t: Date.now(), added: Date.now(), got: 0, tot: 0, saved: false });
   /* 25.12. (Prüfung): Öffnen setzte Sterne, Teile und die Stelle zum Weiterüben in der Liste zurück. Wer dann ohne neuen Stern schloss, sah auf der Startseite 0 Sterne */
   if (_old) ['got', 'tot', 'diff', 'secs', 'cur', 'pos', 'dur', 'secT', 'added'].forEach(function (k) { if (_old[k] != null) L[0][k] = _old[k]; });
   if (KTStill(file.name)) { L[0].saved = true; libSave(L); libWegJetzt(); return; }   /* besteht nur aus Noten, da ist nichts zu speichern */
@@ -6094,6 +6163,7 @@ function libRemove(id) {
   libSave(libList().filter(function (x) { return x.id !== id; }));
   libPurge(id);   /* 12.12.: Noten, Fortschritt, Bilder und Video mit entfernen (vorher blieben Noten und Bilder liegen) */
   renderLib();
+  if (UNGES && UNGES === S.songId && id !== UNGES) setTimeout(function () { if (UNGES === S.songId) { STF = 0; saveSong(); } }, 0);   /* 27.12. (Runde 6, W3): jetzt ist Platz für das offene Stück */
 }
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 function hexRgb(h) { h = String(h || '#A478FF').replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(','); }

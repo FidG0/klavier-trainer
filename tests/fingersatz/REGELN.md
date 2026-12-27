@@ -125,10 +125,30 @@ Der Daumen auf Schwarz in echten Stücken ist selten: von 2922 Tönen war es vor
 Die Regel „gleiche Figur“ ist begrenzt stark (FIGUR5.fest 8 Punkte). Mit 1000 Punkten blieben 13 statt 20 Figuren verschieden, dafür kamen ein weiter Griff und eine Kreuzung langer Finger dazu. Gewählt wurde der Stand ohne diese Verschlechterung.
 Rechenzeit der Planung für die drei längsten Beispielstücke (Container unter Last, die Messung schwankt um das Zwei- bis Dreifache, jeweils schnellster von 15 Läufen vorher und 18 nachher): Troldhaugen 3828 Töne 185 auf 197 ms, Fantaisie 3010 Töne 143 auf 87 ms, Entertainer 2621 Töne 109 auf 114 ms. Der dritte Durchgang ist also in der Streuung nicht zu sehen. Langsamste Läufe: 460 ms vorher, 600 ms nachher. Am Handy nicht gemessen.
 
+### Fingersatz, Runde 6 (27.12.2026, Stand 10da4f8 gegen Zweig paket/r6)
+- **Für Elise, Anfang rechts** endet auf dem A jetzt mit dem Daumen (5 4 5 4 5 2 4 3 1, überall im Stück). Zwei Ursachen, zwei Regeln:
+  - Neu ansetzen (`F24.los`): Ist der Ton davor schon losgelassen (mindestens 0,12 s Pause, Abstand ab 0,4 s), kostet derselbe Finger auf einer anderen Taste nur noch ein Viertel. Vorher galt Daumen A, Pause, Daumen C als Hüpfen, deshalb wich die App auf 2 aus.
+  - Fünf-Finger-Lage (`SCHULE.lk`, weich): Eine gebundene Folge aus mindestens 7 einzelnen Tönen, die genau fünf weiße Tasten nebeneinander braucht, bleibt in einer Lage. Die schwarze Taste nimmt der Finger der weißen darunter. Gilt nicht, wenn Daumen oder kleiner Finger dabei auf Schwarz kämen, und nicht in erkannten Leitern und Dreiklängen.
+- **Gleiche Figur** (`f24Gleich`): Der Gewinner je Gruppe ist nicht mehr immer die Mehrheit. Erst die harte Regel (kein Daumen auf Schwarz neben Weiß im Lauf), dann der Handweg: Wanderte die Hand mit dem Fingersatz der Mehrheit deutlich weiter als mit den eigenen Fingersätzen der Stellen (`FIGUR5.wegV`), gilt der Fingersatz mit dem kürzesten Handweg, und hilft auch der nicht, bleibt die Gruppe ohne Vorgabe. Der dritte Durchgang darf außerdem keinen Daumen neu auf Schwarz in einen Lauf bringen (`FIGUR5.hart`).
+
+| | vorher (10da4f8) | nach Für Elise | Endstand |
+|---|---|---|---|
+| lehrbuch.js | 77 von 78 | 78 von 78 | 78 von 78 |
+| echt.js | 97,7 % | 98,0 % | 98,0 % |
+| schule.js A, B, C | 100 %, 100 %, 720 sauber | gleich | gleich |
+| Daumen auf Schwarz neben Weiß (Stücke) | 10 | 10 | 7 (Kanon links 6, Bergkönig rechts 1) |
+| Strecken über Spanne | 40 | 34 | 34 |
+| weg.js | 0,837 | 0,828 | 0,793 |
+| figurAnders von 471 | 20 | 20 | 24 |
+| wechsel | 136 | 131 | 147 |
+| weit, doppelt, kreuz, hüpfen | 22, 1, 0, 1 | gleich | gleich |
+
+`FIGUR5.wegV` ist ausprobiert, nicht hergeleitet: 2,2 bis 2,8 geben fast dieselben Zahlen, bei 1,8 steigt wechsel auf 162, bei 3,2 der Handweg auf 0,824.
+
 ## Was nie immer richtig sein kann
 - Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
-- „Gleiche Figur gleich gegriffen“ gilt nicht ausnahmslos: 20 von 471 wiederholten Figuren bleiben verschieden, weil derselbe Fingersatz an einer der Stellen einen schlechteren Griff erzwänge. Welcher Fingersatz „der bessere“ ist, entscheidet die Mehrheit der Stellen, kein Lehrer.
-- Für Elise endet die Anfangsfigur in der App auf 2 (A), üblich ist 1. Die App nimmt 2, weil gleich danach das tiefe C mit dem Daumen kommt.
+- „Gleiche Figur gleich gegriffen“ gilt nicht ausnahmslos: 20 von 471 wiederholten Figuren bleiben verschieden, weil derselbe Fingersatz an einer der Stellen einen schlechteren Griff erzwänge. Welcher Fingersatz „der bessere“ ist, entscheiden harte Regel, Handweg und dann die Mehrheit der Stellen, kein Lehrer (seit Runde 6: 24 von 471).
+- Für Elise endete die Anfangsfigur bis Runde 5 auf 2 (A), seit Runde 6 auf 1 wie üblich (siehe oben).
 - Fingersatz in Stücken ist zum Teil Geschmack. Für denselben Lauf stehen in guten Ausgaben verschiedene Finger (B-Dur rechts beginnt mit 2 oder 4, Arpeggio in der Quartsextlage 1 2 4 oder 1 2 3). schule.js lässt solche Paare zu.
 - Kleine und große Hände greifen anders. Die App rechnet mit einer mittleren Erwachsenenhand, ein Kind setzt früher um und lässt Oktaven aus.
 - Ein Lauf, der mitten in der Tonleiter beginnt, bekommt hier den Fingersatz der Tonart. Ein Lehrer beginnt je nach Zusammenhang auch einfach mit dem Daumen.
