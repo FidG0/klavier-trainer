@@ -3,7 +3,8 @@
    Wechsel:  „unter“ = Daumen spielt nach Finger 2 bis 4 die Taste jenseits davon, „über“ = Finger 2 bis 4 spielt nach dem Daumen die Taste diesseits (aus den Noten erkannt, Abstand bis 0,7 s).
    verdeckt: die Daumenkuppe liegt unter dem Zeigefinger oder jenseits seiner Linie (dieselbe Regel wie daumen.js), gemessen 60 mal je Sekunde. Jede verdeckte Strecke zählt zum nächsten Wechsel (bis 0,8 s Abstand).
    Je Richtung: Zahl der Wechsel, verdeckte Zeit je Wechsel, längste Strecke am Stück. Ziel des Auftrags vom 27.12.: höchstens 0,25 s je Wechsel, abwärts kommt der Daumen sofort wieder seitlich hervor.
-   Stand 27.12. (Fassung A): rechts abwärts 0,61 s je Wechsel und 1,47 s am Stück, rechts aufwärts 0,62 s. Ohne Untersetzen (fff2e93): 0,06 und 0,02 s. */
+   Stand 27.12. Runde 6 (Fassung A): rechts abwärts 0,61 s je Wechsel und 1,47 s am Stück, rechts aufwärts 0,62 s. Ohne Untersetzen (fff2e93): 0,06 und 0,02 s.
+   Runde 7: rechts abwärts 0,38 s (0,50 s am Stück), aufwärts 0,43 s, links 0,38 und 0,35 s. Was noch fehlt und warum, steht in LIES-MICH.txt. */
 const fs = require('fs'), path = require('path'), R = path.join(__dirname, '../..'); require(process.env.KT_HAND ? path.resolve(process.env.KT_HAND) : R + '/kthand3d.js'); const W = globalThis.KTHand3d; Object.assign(W.HP, JSON.parse(process.env.KT_HP || '{}'));
 const K = require(R + '/tests/fingersatz/kern.js')(), S = [1, 3, 6, 8, 10], bl = p => S.includes(p % 12), wl = []; let w0 = 0; for (let p = 0; p < 128; p++) { wl[p] = bl(p) ? w0 - .29 : w0; if (!bl(p)) w0++; } const kU = p => wl[p] + (bl(p) ? 0 : .5);
 function seg(p, a, b) { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y))); return Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y); }

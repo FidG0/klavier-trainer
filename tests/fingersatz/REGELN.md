@@ -269,6 +269,30 @@ weil der Mittelfinger damit bei Sprüngen umschnappte (Werkbank Minutenwalzer li
 Nicht behoben. Gemessen, nicht eingebaut: `ueber` 0 bringt abwärts 0,42 s und 0,52 s am Stück, kostet aber Ruck der Hand (C-Dur rechts 0,17 auf 0,25, Es-Dur 0,22 auf 0,32) und zwei sichtbare Übersätze.
 Aufwärts gehört der vorbereitete Daumen unter die Hand (H6): 0,25 s sind dort nur zu erreichen, wenn er später losgeht, und dann ist er schlechter vorbereitet.
 
+### Daumen im Lauf und Schwenk in den weiten Griff, Runde 7 (27.12., Stand fe6e0cd)
+| Messung | heute | Vorgänger (a6c5c0a) | neu | Ziel |
+|---|---|---|---|---|
+| lauf.js rechts abwärts (Übersetzen): verdeckt je Wechsel, längste Strecke | 0,06 s, 0,12 s | 0,61 s, 1,47 s | 0,38 s, 0,50 s | 0,25 s, 0,35 s |
+| rechts aufwärts (Untersetzen) | 0,02 s, 0,12 s | 0,62 s, 0,70 s | 0,43 s, 0,47 s | 0,25 s, 0,35 s |
+| links abwärts (Untersetzen) | 0,02 s, 0,12 s | 0,55 s, 0,70 s | 0,38 s, 0,48 s | 0,25 s, 0,35 s |
+| links aufwärts (Übersetzen) | 0,06 s, 0,12 s | 0,52 s, 1,45 s | 0,35 s, 0,50 s | 0,25 s, 0,35 s |
+| lehrer.js Untersatz und Übersatz sichtbar, Ruck Median und größter | 0 und 1 von 21, 0,22 und 0,53 | 17 und 18, 0,12 und 0,34 | 18 und 19, 0,12 und 0,32 | Ruck nicht über Vorgänger |
+| lehrer.js Daumen vorher (Tasten vom Ziel) | 3,33 | 2,35 | 3,18 | |
+| größte Drehung je Bild: Rach rechts, Entertainer links, Revolution rechts | 0,80, 0,70, 0,47° | 1,32, 1,23, 1,01° | 0,87, 0,76, 0,46° | höchstens 10 % über heute |
+| lehrer.js Oktavgriff und gehaltener weiter Griff (Für Elise links), Drehung zum kleinen Finger | −5,0° und −9,2° | 20,8° und 20,9° (−13,7 bis 21,6) | 19,1° und 10,1° (−0,3 bis 12,2) | Oktavgriff mindestens 15° |
+| daumen.js verdeckt gesamt: Revolution, Minutenwalzer, Arabesque-1 | 12,0, 4,7, 1,7 % | 18,4, 12,6, 9,1 % | 16,6, 10,8, 6,5 % | |
+| kontakt.js alle Stücke bis 40 s (14793 Töne): sofort, Anschlag, gehalten, Klang, Sprünge, kreuzt | | 99,0, 99,3, 98,9, 90,3, 9956, 0,00 % | 99,1, 99,3, 98,9, 90,3, 10188, 0,01 % | sofort und Anschlag nicht schlechter |
+| ruhe.js Finger max: Sprung, Entertainer, Fantaisie | 0,155, 0,122, 0,374 | 0,175, 0,142, 0,387 | 0,181, 0,120, 0,387 | nicht schlechter als heute |
+| Werkbank `--bewegung` gegen fff2e93 (lehrer 0-34, sprung, Stück 0, minutenwalzer, rach-cis je 0-20) | | | fünfmal „nichts schlechter“; Lehrstück rechts Ruckmax 0,133 auf 0,123 (Vorgänger 0,105) | |
+Das Ziel 0,25 s ist nicht erreicht. Behoben ist die Ursache beim Übersetzen (die Hand stand beim Daumenton schon über ihm, er spielte verdeckt und blieb es bis zum nächsten Ton).
+Nicht behoben ist die zweite Ursache: Glättung und `griff()` verteilen den Lagenwechsel gleichmäßig über die Tonleiter (rund 3 bis 4 Tasten je Sekunde). Nach dem Daumenton fehlen der Hand noch rund 1,2 Tasten bis zur neuen Lage,
+der Zeigefinger greift über den Daumen. Kürzer verdeckt heißt schnellere Hand: gemessen rund 0,03 s je 0,01 Ruck. `uwu` 0,06 (steht auf 0): 0,33 und 0,29 s, Ruck im Untersatz 0,112 auf 0,165, Untersatz sichtbar 10 statt 18 von 21.
+Der Daumen kommt nach dem Wechsel in 0,20 s hervor (uaus), seine Lage wechselt in 0,34 s zurück (unach). Schneller ruckt die Daumenkuppe: uaus und unach 0,14 gaben Werkbank Lehrstück rechts Ruckmax 0,207 („SCHLECHTER“),
+unach 0,20 gab ruhe.js Sprung 0,211.
+Schwenk: Die Drehung des weiten Griffs läuft als eigene Bahn, 64-mal steifer geglättet (HP.weitL). Preis: mehr Sprünge in kontakt.js, und in Prelude A links liegen Ring- und kleiner Finger zweimal für 0,2 s um 0,17 bis 0,25 Tasten vertauscht
+(kreuzt 0,60 %, vorher 0). weitL 4 hat das nicht, dreht aber 0,99 und 0,85° je Bild.
+Beule am Handrand, solange der Daumen untergesetzt ist: unverändert (Grundglied und Daumenballen im Netz, nicht die Beugung der Endglieder). Der Knubbel beim Hervorkommen ist weg (HP.uauf).
+
 ## Was nie immer richtig sein kann
 - Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
 - „Gleiche Figur gleich gegriffen“ gilt nicht ausnahmslos: 20 von 471 wiederholten Figuren bleiben verschieden, weil derselbe Fingersatz an einer der Stellen einen schlechteren Griff erzwänge. Welcher Fingersatz „der bessere“ ist, entscheiden harte Regel, Handweg und dann die Mehrheit der Stellen, kein Lehrer (seit Runde 6: 24 von 471).
