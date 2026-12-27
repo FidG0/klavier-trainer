@@ -389,7 +389,7 @@
   }
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
-  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.17, db: -0.07, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002 };
+  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.17, db: -0.07, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002, dt: 0.12 };
   /* Schlagschatten (26.12., Vorbild in weißen Tasten gemessen): weich (Rand 0,15 bis 0,2 Tasten), am Handrücken 0,37 rechts und 0,28 hoch, 34 % dunkler, im Sprung löst er sich auf rund das Vierfache.
      sw: Radius des Weichzeichners in Handeinheiten (0 = harter Schatten wie bis 6.6.54, auch ?schatten=hart), sf: so viel höher steht die ganze Hand im Flug.
      Handgelenk: deckend bis y1, bei hoch liegender Hand bis zur Tastenunterkante (yk darunter), dann Verlauf über y1 - y0. ymin: dort endet das Netz */
@@ -464,7 +464,17 @@
      hervorschauen (Nagelreste, LK.dn 0 = aus): nur oberhalb des Knöchels, nur ab dem Grundgelenk, nur solange der Daumen untergesetzt ist, nicht mit ?daumen=durch (dort gehört der Rest zum Schemen) */
   function durchG(h) { var J = joints(h).J, d = J[0][3], q = J[1], nah = 9, i, x, y, t;
     for (i = 0; i < 3; i++) { x = q[i + 1][0] - q[i][0]; y = q[i + 1][1] - q[i][1]; t = Math.max(0, Math.min(1, ((d[0] - q[i][0]) * x + (d[1] - q[i][1]) * y) / (x * x + y * y))); nah = Math.min(nah, Math.hypot(d[0] - q[i][0] - t * x, d[1] - q[i][1] - t * y)); }
-    var sl = (q[3][0] - q[0][0]) / (q[3][1] - q[0][1]), v = Math.max(d[0] - (q[0][0] + (d[1] - q[0][1]) * sl), -nah), s = Math.max(0, Math.min(1, (v - LK.da) / (LK.db - LK.da))); return [s * s * (3 - 2 * s), q[0][0], q[0][1], sl]; }
+    var sl = (q[3][0] - q[0][0]) / (q[3][1] - q[0][1]), v = Math.max(d[0] - (q[0][0] + (d[1] - q[0][1]) * sl), -nah), s = Math.max(0, Math.min(1, (v - LK.da) / (LK.db - LK.da))); return [s * s * (3 - 2 * s), q[0][0], q[0][1], sl, v]; }
+  /* Runde 10 (27.12.): Der Schemen kommt und geht weich über die Zeit (LK.dt Sekunden, 0 = wie vorher), statt in zwei Bildern aufzublitzen. Nur mit ?daumen=durch: die Stärke ist das Mittel aus fünf Zeitpunkten
+     (jetzt, je LK.dt / 4 und LK.dt / 2 davor und danach), sie hängt also weiter nur an der Zeit (Springen und Wiederholen geben dasselbe Bild). Liegt der Daumen klar frei neben der Hand (0,25 vor der Blende),
+     wird nichts zusätzlich gerechnet und nichts gezeichnet. Die Zusatzrechnung lässt Neigung und Daumengrenze so zurück, wie sie nach dem einen Aufruf stehen. */
+  function handD(P, i) {
+    var o = hand(P, i); if (!LK.durch || !(LK.dt > 0) || !i || i.t == null) return o;
+    var a = durchG(o); if (a[4] < LK.da - 0.25) return o;
+    var c0 = CT, s0 = ST, y0 = YMAX[0], d0 = DMU, z = a[0], n, j = {}, k; for (k in i) j[k] = i[k];
+    for (n = -2; n <= 2; n++) if (n) { j.t = i.t + n * LK.dt / 4; z += durchG(hand(P, j))[0]; }
+    CT = c0; ST = s0; YMAX[0] = y0; DMU = d0; o.dgz = z / 5; return o;
+  }
   function f3(u, c) { g.uniform3f(u, c[0] / 255, c[1] / 255, c[2] / 255); }
   function paint(cx, L, dpr) {
     if (!L.length || !g || g.isContextLost()) return false; dpr = Math.min(dpr, LK.dpr); var K0 = 0; L.forEach(function (h) { K0 = Math.max(K0, h.k * dpr); });
@@ -495,7 +505,7 @@
       } else { g.uniform1f(U.HF, 0); g.uniform3f(U.D, mr * 0.21 * (1 + 0.9 * fg), 0.20 * (1 + 0.6 * fg), 0.24); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0); g.blendEquation(g.FUNC_ADD); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); }
       g.enable(g.DEPTH_TEST); g.uniform3f(U.D, 0, 0, 0); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0);
       g.cullFace(g.FRONT); g.uniform1f(U.O, LK.ol); g.drawElements(g.TRIANGLES, nI, g.UNSIGNED_SHORT, 0);
-      if (LK.durch && nD) { var gd = LK.dd * dg[0], io = nI * 2; h.gd = gd; if (gd > 0.004) { g.uniform1f(U.GD, gd); g.uniform3f(U.GP, LK.du, LK.dl, LK.df);
+      if (LK.durch && nD) { var gd = LK.dd * (h.dgz != null ? h.dgz : dg[0]), io = nI * 2; h.gd = gd; if (gd > 0.004) { g.uniform1f(U.GD, gd); g.uniform3f(U.GP, LK.du, LK.dl, LK.df);
         /* 1 merken: Daumen von vorn, nur wo er hinter der Hand liegt, ohne Farbe; 2 füllen: genau diese Schicht */
         g.cullFace(g.BACK); g.uniform1f(U.O, 0); g.uniform1f(U.GZ, LK.dz); g.depthFunc(g.GREATER); g.colorMask(false, false, false, false); g.drawElements(g.TRIANGLES, nD, g.UNSIGNED_SHORT, io);
         g.colorMask(true, true, true, true); g.depthFunc(g.EQUAL); g.drawElements(g.TRIANGLES, nD, g.UNSIGNED_SHORT, io);
@@ -507,7 +517,7 @@
     });
     L.forEach(function (h, i) { cx.globalAlpha = h.alpha == null ? 1 : h.alpha; cx.drawImage(cv, mw * i, H - mh, mw, mh, h.bx, h.by, mw / dpr, mh / dpr); }); cx.globalAlpha = 1; return true;
   }
-  root.KTHand3d = { start: start, ready: function () { return Q.st === 2 && !!g && !g.isContextLost(); }, Q: Q, HP: HP, LK: LK, K: K, J0: J0, SEG: SEG, YAW0: YAW0, plan: plan, planG: planG, tipAt: tipAt, solve: solve, hand: hand, pose: pose, paint: paint, joints: joints, reach: reach, canvas: function () { return cv; } };
+  root.KTHand3d = { start: start, ready: function () { return Q.st === 2 && !!g && !g.isContextLost(); }, Q: Q, HP: HP, LK: LK, K: K, J0: J0, SEG: SEG, YAW0: YAW0, plan: plan, planG: planG, tipAt: tipAt, solve: solve, hand: handD, pose: pose, paint: paint, joints: joints, reach: reach, canvas: function () { return cv; } };
   /* Seit 25.12. für alle an (Marvin per Karte 23:51 Berlin: „Ja, live schalten“). Rückfall auf die gemalte Hand für einen Aufruf: ?hand=alt.
      Ohne die räumliche Zeichnung (WebGL2) greift die Ersatzhand wie bisher. Der Rechenstrang bekommt dieselbe Wahl über seine Adresse */
   if (root.location && /[?&]schatten=hart\b/.test(root.location.search)) LK.sw = 0;
