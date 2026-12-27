@@ -97,7 +97,32 @@ Enge Lage heißt: alle Töne der Hand innerhalb von 0,55 s liegen in höchstens 
 | Werkbank `--bewegung` gegen 0142384 (lehrer 0-34, sprung, Stück 0, minutenwalzer, rach-cis je 0-20) | | | fünfmal „nichts schlechter“, Treffer wie vorher (100 %, Minutenwalzer links 99 %) |
 
 Ursache des Fächers waren drei Regeln im Bewegungsteil, nicht die Ruhehaltung (die stand schon fast parallel): ein Mindestwinkel zwischen Nachbarfingern (`eng`), ein fester Abstand des freien Daumens zum Zeigefinger (`dluft`) und das Mitziehen von Ring- und Mittelfinger durch den kleinen Finger. Stellen: tests/hand-3d/bau.py.
-Offen bleibt: Untersetzen und Übersetzen sind weiter nicht sichtbar (0 und 1 von 21), die Hand dreht im Griff zu wenig mit, der kleine Finger steht in enger Lage noch rund 3° weiter ab als im Vorbild.
+Stand nach Runde 2: Untersetzen und Übersetzen waren noch nicht sichtbar (0 und 1 von 21, gelöst in Runde 3, siehe unten), die Hand dreht im Griff zu wenig mit, der kleine Finger steht in enger Lage noch rund 3° weiter ab als im Vorbild.
+
+### Unter- und Übersetzen, Runde 3 (26.12.2026, Stand 2f9f6b7 gegen Zweig paket/g1c)
+Vorher sprang bei jedem Untersatz die ganze Hand zum Daumen. Jetzt plant `planG` in kthandweich.js den Wechsel als gleichmäßiges Gleiten: von der Lage des Fingers davor in die Lage des Fingers danach.
+Der Daumen bekommt dafür eine eigene Lage unter der Handfläche (`c.rt`). Beim Übersetzen spielt er aus seiner normalen Lage und bleibt liegen, bis der Finger über ihm unten ist (`c.ue`), erst dann kommt er wieder hervor. Schalter `HP.unter` (gemalte Hand 0 = wie vorher, räumliche Hand 0,8 in bau.py), `HP.ueber` 0.
+| Messung | vorher | nachher |
+|---|---|---|
+| lehrer.js Untersatz sichtbar (C-, H-, Es-Dur, beide Hände, auf und ab, Arpeggio, schneller Lauf) | 0 von 21 | 18 von 21 (die drei übrigen: H-Dur rechts einmal knapp, zweimal im schnellen Lauf mit 0,12 s je Ton) |
+| lehrer.js Übersatz sichtbar | 1 von 21 | 17 von 21 (übrig: zweimal schneller Lauf, je einmal H-Dur und Es-Dur rechts) |
+| lehrer.js Ruck der Hand beim Wechsel (Tasten je Bild) | med 0,22, max 0,53 | med 0,15, max 0,39 (ohne den schnellen Lauf 0,42 auf 0,37; C-Dur 0,32 auf 0,29) |
+| lehrer.js Daumen beim Anschlag des Fingers davor | 3,33 Tasten vom Ziel | 2,54 |
+| lehrer.js enge Lage ohne Unter- und Übersatz (214 Anschläge): Daumen, Zeige, Ring, Klein, Spanne | 21,0°, 0,7° innen, 1,7°, 8,8°, 4,20 | 20,6°, 1,0° innen, 1,5°, 8,4°, 4,15 |
+| lehrer.js Oktavgriff: Zeige bis Ring, Handdrehung | 4,5°, 5,9° | 4,5°, 5,9° (Drehung im weiten Griff weiter offen) |
+| kontakt.js, 8 Stücke bis 40 s (3506 Töne), gemessen am ersten Commit der Runde (b504a2c): sofort, Anschlag, gehalten, Klang | 97,5, 97,9, 96,0, 83,0 % | 97,6, 98,1, 96,2, 83,4 % |
+| kontakt.js, 8 Stücke (b504a2c): leer, nie, Sprünge, kreuzt | 20,6 %, 2, 4286, 0,01 % | 21,0 %, 2, 4286, 0,00 % |
+| kontakt.js einzelne Stücke (b504a2c), schlechter | | Revolution sofort 96,5 auf 95,5 %, Sprung „leer“ 43,5 auf 52,0 % |
+| ruhe.js Hand Ruck99 (Sprung, Fantaisie, Revolution) | 0,094, 0,101, 0,179 | 0,093, 0,097, 0,167 (größter Einzelwert Sprung 0,105 auf 0,115 schlechter, Fantaisie 0,158 auf 0,139 besser) |
+| ruhe.js Finger Ruck99 (Sprung, Fantaisie, Revolution) | 0,089, 0,106, 0,158 | 0,087, 0,114, 0,170 (Fantaisie und Revolution schlechter: der Daumen legt jetzt mehr Weg zurück) |
+| ruhe.js Finger, größter Einzelwert (Sprung, Entertainer, Fantaisie, Revolution) | 0,155, 0,128, 0,374, 0,378 | 0,175, 0,148, 0,386, 0,368 (die ersten drei schlechter) |
+| daumen.js verdeckt beim Unter- oder Übersetzen (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 2,7, 10,1, 4,2, 1,3 % | 3,1, 11,6, 5,7, 7,4 % (dort gehört er unter die Hand) |
+| daumen.js verdeckt sonst (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 0,5, 1,3, 0,8, 0,0 % | 1,1, 1,7, 2,2, 0,4 % (schlechter: Stellen direkt vor oder nach einem Wechsel, außerhalb des Fensters von daumen.js) |
+| Kuppen am Übungsstück 0 bis 34 s, aus der Rechnung statt vom Bildschirm (links, rechts): Sprünge, Tempo99, Ruck99, Ruckmax | 169 und 266, 0,377 und 0,420, 0,075 und 0,081, 0,128 und 0,166 | 61 und 62, 0,311 und 0,335, 0,061 und 0,060, 0,142 und 0,105 (links Ruckmax schlechter, Daumen beim Arpeggio bei 26,2 s); kein Bild mit zwei Kuppen enger als 0,10 |
+| gemalte Hand (`?hand=alt`): Bahn und Haltung an C-Dur, zwei Oktaven, beide Hände | | 9786 Werte verglichen, Abweichung 0 |
+
+Offen nach Runde 3: Drehung der Hand im weiten Griff (5,9° statt 20 bis 27°), seitliches Mitgehen des Handgelenks, schnelle Läufe (unter 0,15 s je Ton springt die Hand weiter), und der Daumen bleibt nach seinem Ton noch rund 0,2 s unter der Hand.
+
 
 Die Gegenprobe B ist nicht völlig unabhängig: Tabellen stehen in app.js nur für Dur und harmonisch Moll, die Regeln für Läufe und Arpeggien habe ich aber mit Blick auf B gebaut.
 Wirklich unabhängig sind echt.js und die Stücke. In die Wertesuche (abgleich.js) ging nichts davon ein.
@@ -125,6 +150,78 @@ Der Daumen auf Schwarz in echten Stücken ist selten: von 2922 Tönen war es vor
 Die Regel „gleiche Figur“ ist begrenzt stark (FIGUR5.fest 8 Punkte). Mit 1000 Punkten blieben 13 statt 20 Figuren verschieden, dafür kamen ein weiter Griff und eine Kreuzung langer Finger dazu. Gewählt wurde der Stand ohne diese Verschlechterung.
 Rechenzeit der Planung für die drei längsten Beispielstücke (Container unter Last, die Messung schwankt um das Zwei- bis Dreifache, jeweils schnellster von 15 Läufen vorher und 18 nachher): Troldhaugen 3828 Töne 185 auf 197 ms, Fantaisie 3010 Töne 143 auf 87 ms, Entertainer 2621 Töne 109 auf 114 ms. Der dritte Durchgang ist also in der Streuung nicht zu sehen. Langsamste Läufe: 460 ms vorher, 600 ms nachher. Am Handy nicht gemessen.
 
+### Unter- und Übersetzen, Runde 4 (26.12.2026, heute = de07cbf, Vorgänger = Runde 3, dann zwei Fassungen)
+Grundsatz: Der Daumen bekommt seinen größeren Spielraum nur an einem erkannten Wechsel (Berührung mit `c.ub`). Eine Hand ohne Wechsel ist Punkt für Punkt gleich wie ohne Untersetzen (`node tests/hand-3d/grundsatz.js`).
+Runde 3 hatte den Spielraum für alle Töne geöffnet (`YMAX[0]` 0,60): dadurch lag die Bahn auch in Stücken ohne Wechsel anders, die Kamera zoomte anders und der Daumen war öfter verdeckt.
+Zwei Fassungen, beim Bau wählbar (`KT_VARIANTE=A` oder `B`, kein Schalter in der App). Der Eigentümer entscheidet am Film.
+- A „Daumen ganz unter der Hand“ (H6 wörtlich): Die Hand gleitet ruhig, von oben fehlt der Daumen rund 0,5 s, auch bei seinem Anschlag. Das widerspricht der Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“.
+- B „Daumenkuppe bleibt sichtbar“: Der Daumen geht nur bis an die Handkante, das Handgelenk dreht mit, die Hand fährt weiter. Bei 3 dann 1 bleibt die Kuppe zu sehen, bei 4 dann 1 nicht. Der Weg der Hand ist fast so ruppig wie beim alten Sprung.
+| Messung | heute | Vorgänger (Runde 3) | A | B |
+|---|---|---|---|---|
+| lehrer.js Untersatz: Daumen unter der Handfläche | 0 von 21 | 18 von 21 | 17 von 21 | 0 von 21 (so gewollt) |
+| lehrer.js Untersatz: Kuppe beim Daumen-Anschlag sichtbar | 16 von 21 | 0 von 21 | 1 von 21 | 11 von 21 |
+| lehrer.js Übersatz sichtbar | 1 von 21 | 17 von 21 | 17 von 21 | 17 von 21 |
+| lehrer.js Ruck der Hand am Wechsel, Median aller 42 | 0,22 | 0,15 | 0,12 | 0,21 |
+| lehrer.js Ruck max C-Dur rechts, Es-Dur rechts, H-Dur rechts | 0,32, 0,42, 0,30 | 0,29, 0,32, 0,24 | 0,15, 0,19, 0,16 | 0,29, 0,40, 0,27 |
+| lehrer.js Ruck max Arpeggio rechts, links | 0,33, 0,41 | 0,32, 0,37 | 0,32, 0,37 | 0,32, 0,38 |
+| lehrer.js schneller Lauf (0,12 s je Ton, kein erkannter Wechsel): Ruck max | 0,53 | 0,39 | 0,53 | 0,53 |
+| daumen.js verdeckt sonst (Fantaisie, Revolution, Minutenwalzer, Arabesque) | 0,5, 1,3, 0,8, 0,0 % | 1,1, 1,7, 2,2, 0,4 % | 0,5, 1,3, 0,8, 1,3 % (Arabesque: der Daumen liegt um die 11 Wechsel länger unter der Hand, als das Fenster von daumen.js reicht) | 0,5, 1,3, 0,8, 0,4 % |
+| daumen.js verdeckt gesamt (Arabesque, Entertainer) | 1,3, 0,3 % | 7,8, 3,4 % | 8,7, 3,4 % | 6,7, 0,8 % |
+| daumen.js Untersatz: Kuppe beim Daumen-Anschlag sichtbar (Arabesque, Entertainer) | kein erkannter Wechsel | 0 von 4, 0 von 4 | 0 von 4, 0 von 4 | 0 von 4, 3 von 4 |
+| grundsatz.js: Hände ohne Wechsel gleich wie heute (7 Stücke, 14 Hände) | | nein (Spielraum für alle offen) | 10 von 10 gleich | 10 von 10 gleich |
+| zeit.js Planung Revolution, Rechenzeit des Kerns, bester von 7, drei Durchgänge | 310 bis 347 ms | 312 bis 338 ms | 302 bis 322 ms | nicht einzeln gemessen (gleicher Code wie A) |
+| gemalte Hand (`?hand=alt`), 9786 Werte | | | Abweichung 0 | Abweichung 0 (dieselbe kthandweich.js) |
+| Werkbank `--bewegung` am Übungsstück 0 bis 34 s, echte App, links und rechts: Sprünge | 201, 217 | 72, 62 | 70, 60 | 98, 78 |
+| dasselbe: Tempo99, Ruck99 | 0,391 und 0,389, 0,076 und 0,078 | 0,325 und 0,322, 0,063 und 0,059 | 0,318 und 0,313, 0,062 und 0,059 | 0,348 und 0,338, 0,066 und 0,063 |
+| dasselbe: Ruckmax, Treffer | 0,146 und 0,133, 100 % | 0,144 und 0,102, 100 % | 0,144 und 0,102, 100 % | 0,141 und 0,102, 100 % |
+| dasselbe: Öffnen der Hand (99 %) | 0,209, 0,221 | 0,315, 0,315 | 0,319, 0,319 | 0,313, 0,307 (Urteil der Werkbank: SCHLECHTER; der Daumen wandert jetzt zur Hand hin und wieder weg) |
+| Werkbank `--bewegung` Minutenwalzer 0 bis 20 s (kein Wechsel), rechts: Sprünge, Tempo99, Ruckmax | 171, 0,476, 0,264 | 71, 0,362, 0,236 (der offene Spielraum half hier, änderte aber Kamera und Bahn überall) | 171, 0,476, 0,264 (alle Werte wie heute) | 171, 0,476, 0,264 (alle Werte wie heute) |
+| Werkbank `--bewegung` Sprung 0 bis 20 s, links (12 Wechsel): Sprünge, Ruck99, Ruckmax, Öffnen99 | 653, 0,132, 0,215, 0,400 | 526, 0,110, 0,191, 0,474 | wie Vorgänger | wie Vorgänger (Urteil: nichts schlechter) |
+| Werkbank `--bewegung` Für Elise und Rach cis-Moll 0 bis 20 s (kein Wechsel) | | wie heute | wie heute | wie heute (Urteil: nichts schlechter) |
+| kontakt.js, 8 Stücke bis 40 s (3506 Töne): sofort, Anschlag, gehalten, Klang | 97,5, 97,9, 96,0, 83,0 % | 97,6, 98,1, 96,3, 83,5 % | 97,5, 97,9, 96,1, 83,2 % | 97,5, 97,9, 96,1, 83,2 % |
+| kontakt.js: leer, nie, Sprünge, kreuzt | 20,6 %, 2, 4286, 0,01 % | 20,5 %, 2, 4245, 0,00 % | 20,6 %, 2, 4246, 0,01 % | 20,6 %, 2, 4257, 0,01 % |
+| kontakt.js Revolution sofort (kein Wechsel im Stück) | 96,5 % | 95,5 % | 96,5 % | 96,5 % |
+| ruhe.js Fantaisie und Revolution (kein Wechsel): Hand Ruck99, Finger Ruck99 | 0,101 und 0,179, 0,106 und 0,158 | 0,097 und 0,167, 0,114 und 0,170 | wie heute | wie heute |
+| ruhe.js Sprung (linke Hand 12 Wechsel): Hand max, Finger max | 0,105, 0,155 | 0,115, 0,175 | 0,115, 0,175 | 0,115, 0,175 (schlechter als heute) |
+
+Filme (heute, A, B nebeneinander, halbes Tempo) liegen außerhalb des Repos. Darin zu sehen und NICHT behoben: In A lugt die Daumenkuppe kurz zwischen Zeige- und Mittelfinger hervor und der Daumen kommt als kleine Beule wieder,
+in A zoomt die Kamera in Es-Dur näher (sie folgt der Handbahn). In B ist die Kuppe bei 4 dann 1 nicht zu sehen und die Hand fährt am Wechsel fast so ruppig wie beim alten Sprung.
+Vorgabe im Bau ist B, bis der Eigentümer entschieden hat.
+
+### Unter- und Übersetzen, Runde 5 (27.12.2026, heute = fff2e93, Vorgänger A = 6d62cd8, neu = ed245a7)
+A ist jetzt Vorgabe im Bau, B bleibt baubar und unverändert. Vier Änderungen an A:
+- Die Kamera plant mit der Bahn ohne Gleiten (`P.K`, nur `camPlan`). `grundsatz.js` prüft das je Hand: bei 22 Händen aus 11 Stücken gleich wie ohne Untersetzen.
+- Die Daumenkuppe bleibt beim Untersetzen unter der Handfläche (`HP.utc` 0,9, `HP.dmu` 1,0, nur an Berührungen mit `c.ub`), sie lugt nicht mehr zwischen Zeige- und Mittelfinger hervor.
+- Der Daumen streckt sich beim Zurückkommen schneller (`HP.ubz` 0,12). Die Beule an der Handkante ist dadurch nur kleiner.
+- Auch Läufe bis 0,10 s je Ton setzen unter (`HP.unterT` 0,10, B bleibt bei 0,15).
+| Messung | heute | Vorgänger A | neu |
+|---|---|---|---|
+| lehrer.js Untersatz: Daumen unter der Handfläche, Übersatz sichtbar | 0 und 1 von 21 | 17 und 17 von 21 | 17 und 18 von 21 |
+| lehrer.js Untersatz: Kuppe beim Daumen-Anschlag sichtbar | 16 von 21 | 1 von 21 | 0 von 21 |
+| lehrer.js Ruck der Hand am Wechsel: Median, größter | 0,22, 0,53 | 0,12, 0,53 | 0,12, 0,34 |
+| lehrer.js Ruck max C-Dur rechts, Es-Dur rechts, H-Dur rechts und links | 0,32, 0,42, 0,30, 0,36 | 0,15, 0,19, 0,16, 0,16 | 0,17, 0,22, 0,16, 0,20 |
+| lehrer.js Ruck max C-Dur schnell, Arpeggio rechts und links | 0,53, 0,33, 0,41 | 0,53, 0,32, 0,37 | 0,31, 0,27, 0,34 |
+| Werkbank `--bewegung` Übungsstück 0 bis 34 s, links und rechts: Sprünge | 201, 217 | 70, 60 | 75, 63 |
+| dasselbe: Tempo99, Ruck99 | 0,391 und 0,389, 0,076 und 0,078 | 0,318 und 0,313, 0,062 und 0,059 | 0,325 und 0,322, 0,064 und 0,059 |
+| dasselbe: Ruckmax, Treffer | 0,146 und 0,133, 100 % | 0,144 und 0,102, 100 % | 0,140 und 0,105, 100 % |
+| dasselbe: Öffnen der Hand (99 %), seit Runde 5 ohne die 0,45 s um einen Daumenwechsel | 0,069, 0,071 | 0,083, 0,071 | 0,086, 0,076 (Urteil: nichts schlechter) |
+| Werkbank `--bewegung` Minutenwalzer 0 bis 20 s, rechts: Sprünge, Tempo99, Ruckmax | 171, 0,476, 0,264 | wie heute | 60, 0,348, 0,234 |
+| Werkbank `--bewegung` Sprung links: Sprünge, Ruck99, Ruckmax | 653, 0,132, 0,215 | | 552, 0,120, 0,190 |
+| Werkbank `--bewegung` Für Elise und Rach cis-Moll 0 bis 20 s | | | alle Werte wie heute |
+| kontakt.js, alle Stücke bis 40 s (14793 Töne): sofort, Anschlag, gehalten, Klang | 98,9, 99,2, 98,8, 90,0 % | 98,9, 99,2, 98,8, 90,2 % | 98,9, 99,2, 98,8, 90,3 % |
+| kontakt.js: leer, nie, Sprünge, kreuzt | 15,6 %, 3, 10168, 0,00 % | 15,4 %, 3, 10059, 0,00 % | 15,4 %, 3, 9926, 0,00 % |
+| kontakt.js Revolution: sofort, Anschlag, Klang | 96,5, 94,8, 87,8 % | | 96,2, 95,7, 89,0 % |
+| ruhe.js Sprung: Hand max, Finger max | 0,105, 0,155 | 0,115, 0,175 | 0,115, 0,175 (schlechter als heute, nicht behoben: linker Daumen beim Untersetzen bei 11,3 und 15,2 s) |
+| ruhe.js Revolution: Finger Ruck99, Finger max | 0,161, 0,378 | 0,161, 0,378 | 0,167, 0,334 |
+| daumen.js verdeckt gesamt (Fantaisie, Revolution, Minutenwalzer, Arabesque, Türkischer Marsch) | 3,2, 12,6, 4,9, 1,5, 0,9 % | 3,2, 12,6, 4,9, 10,3, 1,5 % | 3,7, 18,9, 12,8, 10,2, 2,0 % |
+| daumen.js verdeckt sonst, also außerhalb der Wechsel (dieselben Stücke) | 0,5, 1,4, 0,7, 0,0, 0,0 % | 0,5, 1,4, 0,7, 1,3, 0,0 % | 1,0, 3,0, 4,7, 1,1, 0,1 % (über dem heutigen Wert, Preis für `unterT` 0,10. Nachgemessen: fast alles davon liegt in den 0,5 s vor oder 0,45 s nach einem Wechsel, der Daumen geht 0,42 s vorher los und das Fenster von daumen.js beginnt erst beim Ton davor. Weiter weg von jedem Wechsel bleiben 0,5, 0,2, 0,4, 0,0, 0,0 %, also der heutige Wert oder weniger) |
+| grundsatz.js, 11 Stücke: Hände ohne Wechsel gleich, Kamera-Bahn gleich | | Kamera folgte der Handbahn | 11 von 11 gleich, Kamera-Bahn bei 22 von 22 gleich |
+| zeit.js Planung Revolution, bester von 7 | 314 ms | | 635 ms (Hände mit Wechsel werden für die Kamera ein zweites Mal geplant) |
+| gemalte Hand (`?hand=alt`): kontakt.js mit Liste für 4 Stücke, Bilder Übungsstück und Minutenwalzer | | | Zeichen für Zeichen gleich, Bilder gleich |
+
+Offen nach Runde 5: Die Beule beim Zurückkommen des Daumens ist noch da. In Es-Dur und H-Dur steht das Bild in A näher als heute, weil dort die alte Kamera (`autoView`) die echten Fingerkuppen misst, das liegt außerhalb von `camPlan`.
+Im Lauf abwärts liegt der rechte Daumen fast die ganze Zeit unter der Hand. Der weite Griff links (Handdrehung 5,9°) ist nicht angefasst.
+
 ## Was nie immer richtig sein kann
 - Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
 - „Gleiche Figur gleich gegriffen“ gilt nicht ausnahmslos: 20 von 471 wiederholten Figuren bleiben verschieden, weil derselbe Fingersatz an einer der Stellen einen schlechteren Griff erzwänge. Welcher Fingersatz „der bessere“ ist, entscheidet die Mehrheit der Stellen, kein Lehrer.
@@ -135,7 +232,7 @@ Rechenzeit der Planung für die drei längsten Beispielstücke (Container unter 
 - Welche Tonart ein Lauf hat, wird aus seinen Tönen geraten (ab 7 Tönen). Kürzere Läufe und Läufe mit fremden Tönen rechnet weiter die Wertesuche.
 - Begleitfiguren mit Pedal (Für Elise links 5 2 1 über eine Oktave) zählt die Prüfung als „Strecken“, sie sind aber der übliche Fingersatz.
 - Verzierungen, stummer Fingerwechsel und Fingersatz nach Phrasierung erkennt die App nicht.
-- Die gezeichnete Hand setzt noch nicht sichtbar unter: bei jedem Untersatz springt die ganze Hand, der Daumen steht bis kurz vor seinem Ton abgespreizt daneben (lehrer.js 0 von 21). Das Modell ließ den Daumen bisher nur bis unter den Zeigefinger schwenken.
-- Versuch vom 26.12. (Commit 90ce1dc, wieder herausgenommen): Daumen darf unter die Handfläche, startet früher, die Hand wartet. Ergebnis 7 von 21 sichtbar und Kontakt etwas besser, aber die Werkbank urteilte am Lauf-Stück schlechter (Ruckmax der Kuppen 0,154 auf 0,289), an 4 von 2340 Bildern lagen zwei Fingerkuppen fast aufeinander, der Daumen war öfter verdeckt.
+- Unter- und Übersetzen zeigt die Hand seit Runde 3 (siehe oben). Schneller als 0,10 s je Ton (Fassung A seit Runde 5, vorher und in B 0,15 s) versetzt sie weiter die ganze Hand (`HP.unterT`), wie es auch ein Pianist im schnellen Lauf tut.
+- Der erste Versuch vom 26.12. (Commit 90ce1dc, wieder herausgenommen) ließ die Hand beim Untersatz warten und danach springen (Ruck der Kuppen 0,154 auf 0,289). Runde 3 lässt sie stattdessen gleichmäßig gleiten.
 - Ein Daumen unter der Hand ist von oben zum Teil verdeckt. Mehr Untersetzen heißt also mehr verdeckter Daumen (daumen.js). Beides zugleich ganz richtig geht nicht.
-- Beim Übersetzen (Finger 3 oder 4 über den Daumen) lässt der Daumen seine Taste zu früh los. Das ist offen.
+- Von oben gesehen liegt der Daumen beim Untersetzen rund 0,3 bis 0,5 s ganz unter der Hand, sie sieht dann aus wie eine Hand mit vier Fingern. Welcher Finger spielt, zeigt in dem Moment nur die Fingerzahl auf der Note.
