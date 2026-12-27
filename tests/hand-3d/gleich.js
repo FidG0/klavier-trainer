@@ -26,17 +26,19 @@ const L = []; for (const f of fs.readdirSync(R + '/beispiel').sort()) if (/^s-.*
 { const w = {}; new Function('window', fs.readFileSync(R + '/songs.js', 'utf8'))(w); (w.KT_SONGS || []).forEach(q => L.push([q.id, q.n.map(r => [r[0], r[1], r[2], r[3] === 'R' ? 1 : 0])])); }   /* die fest eingebauten Lieder */
 for (const id of ['lehrer', 'sprung']) { const f = R + '/tests/hand-weich/' + id + '.json'; if (fs.existsSync(f)) L.push([id, JSON.parse(fs.readFileSync(f)).n]); }
 const liste = nur ? nur.split(',').map(id => L.find(q => q[0] === id) || [id, null]) : L;
-let rot = 0, haende = 0, punkte = 0, ber = 0, mitK = 0, erst = null;
+let rot = 0, haende = 0, punkte = 0, ber = 0, mitK = 0, erst = null, mehrK = null;
 function stueck(id, n, merk) {
   if (!n) { console.log(id.padEnd(22), 'Stück nicht gefunden'); rot++; return; }
   if (schnell) n = n.filter(q => q[0] < 30); let mid = 0; n.forEach(q => mid += kU(q[2]) / n.length);
   for (const h of [0, 1]) { const N = K.rechne(n.filter(q => q[3] === h).map(q => ({ s: q[0], e: q[1], p: q[2] })), h ? 'R' : 'L').filter(q => q.hf).map(q => ({ s: q.s, e: q.e, u: kU(q.p), bl: bl(q.p), f: q.hf - 1 })); if (N.length < 2) continue;
     for (let m = 0; m < 2; m++) { const A = rechne(NEU[m][1], N, h ? 1 : -1, mid), B = rechne(VOR[m][1], N, h ? 1 : -1, mid);
-      let d = anders(A, B, 'P') || anders(haltung(NEU[m][1], A), haltung(VOR[m][1], B), 'Haltung');
+      /* P.K (die Hand ohne Unter- und Übersetzen, für die Kamera) trägt seit 27.12. die ganze Planung, vorher nur t0, n, h, X: Hat der Vergleichsstand weniger Felder, zählen die gemeinsamen */
+      let AV = A; if (A && B && A.K && B.K && Object.keys(A.K).some(k => !(k in B.K))) { const KK = {}; Object.keys(B.K).forEach(k => KK[k] = A.K[k]); AV = { ...A, K: KK }; mehrK = Object.keys(A.K).filter(k => !(k in B.K)); }
+      let d = anders(AV, B, 'P') || anders(haltung(NEU[m][1], A), haltung(VOR[m][1], B), 'Haltung');
       if (merk && !d) { const key = h + ':' + m; if (merk[key]) d = anders(A, merk[key], 'zweiter Lauf P'); else merk[key] = A; }
       haende++; if (A) { punkte += A.n; A.F.forEach(q => ber += q.length); if (A.K) mitK++; }
       if (d) { rot++; console.log(id.padEnd(22), h ? 'rechts' : 'links ', NEU[m][0].padEnd(8), 'ABWEICHUNG', d); } } } }
 const t0 = Date.now(); liste.forEach((q, i) => stueck(q[0], q[1], i ? null : (erst = {})));
 if (liste.length > 1 && liste[0][1]) stueck(liste[0][0], liste[0][1], erst);   /* noch einmal das erste Stück: nichts darf zwischen zwei Stücken hängenbleiben */
-console.log(rot ? `NICHT GLEICH: ${rot} Abweichungen` : `gleich: ${liste.length} Stücke${schnell ? ' (je 30 s)' : ''}, ${haende} Planungen (beide Hände, räumlich und gemalt), ${punkte} Stützpunkte, ${ber} Berührungen, ${mitK} Planungen mit eigener Kamera-Bahn, Bit für Bit wie ${path.relative(process.cwd(), ALT) || ALT} (${((Date.now() - t0) / 1e3).toFixed(0)} s)`);
+console.log(rot ? `NICHT GLEICH: ${rot} Abweichungen` : `gleich: ${liste.length} Stücke${schnell ? ' (je 30 s)' : ''}, ${haende} Planungen (beide Hände, räumlich und gemalt), ${punkte} Stützpunkte, ${ber} Berührungen, ${mitK} Planungen mit eigener Kamera-Bahn, Bit für Bit wie ${path.relative(process.cwd(), ALT) || ALT} (${((Date.now() - t0) / 1e3).toFixed(0)} s)` + (mehrK ? `\nHinweis: P.K hat hier zusätzlich ${mehrK.join(', ')} (für autoView). Verglichen sind die Felder, die es in beiden Ständen gibt. Dass P.K ganz der Planung ohne Untersetzen gleicht, prüft grundsatz.js.` : ''));
 process.exit(rot ? 1 : 0);

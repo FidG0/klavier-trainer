@@ -103,8 +103,8 @@
   var RT0 = [0, 1, 2, 3, 4].map(function (f) { var q = restTip(f, HP.c1[f]); return tipAt(f, solve(f, q[0], q[1], 0), 0); });
   function ss(x) { x = cl(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); }
   /* kleinste Quadrate mit Kruemmungsstrafe: (W + lam D2'D2) x = W a, fuenf Diagonalen, direkt geloest. B = mehrere rechte Seiten (schon mit w malgenommen) */
-  function smooth(w, B, lam) {
-    var n = w.length, d = new Float64Array(n), e = new Float64Array(n), f = new Float64Array(n), k, X = B;
+  function smooth(w, B, lam, T) {   /* T: drei Arbeitsfelder der Länge n zum Wiederverwenden (27.12., die Planung ruft das je Runde zweimal) */
+    var n = w.length, d = T ? T[0] : new Float64Array(n), e = T ? T[1] : new Float64Array(n), f = T ? T[2] : new Float64Array(n), k, X = B;
     for (k = 0; k < n; k++) { var a0 = w[k] + 1e-7 + lam * ((k < n - 2 ? 1 : 0) + (k > 0 && k < n - 1 ? 4 : 0) + (k > 1 ? 1 : 0)), a1 = k < n - 1 ? -2 * lam * ((k < n - 2 ? 1 : 0) + (k > 0 ? 1 : 0)) : 0, a2 = k < n - 2 ? lam : 0;
       if (k > 0) { a0 -= e[k - 1] * e[k - 1] * d[k - 1]; a1 -= f[k - 1] * e[k - 1] * d[k - 1]; } if (k > 1) a0 -= f[k - 2] * f[k - 2] * d[k - 2]; d[k] = a0; e[k] = a1 / a0; f[k] = a2 / a0; }
     X.forEach(function (x) { for (k = 0; k < n; k++) x[k] -= (k > 0 ? e[k - 1] * x[k - 1] : 0) + (k > 1 ? f[k - 2] * x[k - 2] : 0); for (k = 0; k < n; k++) x[k] /= d[k]; for (k = n - 2; k >= 0; k--) x[k] -= e[k] * x[k + 1] + (k < n - 2 ? f[k] * x[k + 2] : 0); });
@@ -113,7 +113,7 @@
   /* N: Noten einer Hand [{ s, e, u Ort in weissen Tasten, bl, f Finger 0..4 }], sd 1 rechts -1 links, mid Koerpermitte, hr Tastenlaenge geteilt durch Tastenbreite */
   function plan(N, sd, mid, hr) { var G = planG(N, sd, mid, hr), q; do q = G.next(); while (!q.done); return q.value; }
   /* dasselbe in Haeppchen von wenigen Millisekunden (yield), damit lange Stuecke beim Oeffnen nicht haengen */
-  function* planG(N, sd, mid, hr, kam) {   /* kam: nur die Bahn für die Kamera, ohne Unter- und Übersetzen (siehe P.K am Ende) */
+  function* planG(N, sd, mid, hr, kam) {   /* kam: dieselbe Planung ohne Unter- und Übersetzen, für die Kamera (siehe P.K am Ende). Sie fasst die Noten nicht an (_los) */
     var C = [], F = [[], [], [], [], []], i, j, f, k, u = HP.u; setTilt(HP.tilt); pinNeu();
     /* Anschlagpunkte im natuerlichen Bogen der Hand: Daumen vorn, Mittelfinger am tiefsten in den Tasten. So muss die Hand zwischen den Fingern nicht vor und zurueck */
     var ry = RT0.map(function (q) { return q[1] * CT * u / hr; }), YWH = ry.map(function (v) { return cl(0.46 + ry[2] - v, 0.46, 0.82); }), YBL = ry.map(function (v) { return cl(0.36 + (ry[2] - v) * 0.5, 0.32, 0.46); });
@@ -206,15 +206,17 @@
       ymx(H[H.length - 1]);
       g.i.forEach(function (i) { var c = C[i], q = c.rt || RT0[c.f]; res[i] = [bx - (c.u - sd * u * (q[0] * cr + q[1] * CT * sr)), bo - c.y * hr - u * (-q[0] * sr + q[1] * CT * cr), HP.gw]; });
     }
+    /* 27.12. Rechenzeit: die Felder der Runden einmal anlegen und je Runde leeren statt neu anlegen (gleiche Werte, weniger Aufräumarbeit für den Browser) */
+    var FW = new Float64Array(n), FX = new Float64Array(n), FY = new Float64Array(n), FO = new Float64Array(n), FT = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
     for (var it = 0; it < 6 + HP.runden; it++) {
-      W = new Float64Array(n); ax = new Float64Array(n); ay = new Float64Array(n); ao = new Float64Array(n);
+      W = FW.fill(0); ax = FX.fill(0); ay = FY.fill(0); ao = FO.fill(0);
       C.forEach(function (c, ci) { var a = K(c.s - HP.vorab), b = K(c.we || c.e), q = c.rt || RT0[c.f], z = res[ci];
         for (k = a; k <= b; k++) { var cr = CR[k], sr = SR[k], dt = k * h + t0 - c.s, g = dt < 0.12 ? 1 : HP.hold + (1 - HP.hold) * Math.exp(-(dt - 0.12) / 0.10); g *= z[2] * (c.f === 0 || c.f === 4 ? HP.out : 1);   /* Daumen und kleiner Finger fuehren die Hand, die mittleren gleichen mit dem Winkel aus */
           W[k] += g; ax[k] += g * (c.u - sd * u * (q[0] * cr + q[1] * CT * sr) + z[0]); ay[k] += g * c.y; ao[k] += g * (u * (-q[0] * sr + q[1] * CT * cr) + z[1]); } });
       /* lange Pausen: Hand bleibt liegen und faehrt erst rechtzeitig los */
       var last = -1; for (k = 0; k < n; k++) if (W[k] > 0) { if (last >= 0 && k - last > 60) { var m0 = ax[last] / W[last], m1 = ay[last] / W[last], m2 = ao[last] / W[last]; for (j = last + 12; j < k - 42; j++) { W[j] = 0.004; ax[j] = 0.004 * m0; ay[j] = 0.004 * m1; ao[j] = 0.004 * (m2 + 0.25); } } last = k; }
       rand(W, ax, 0.02, 0); rand(W, ay, 0.02, 0); randW(W, rand(W, ao, 0.02, 0.30), 0.02);
-      yield; var Wy = W.slice(); smooth(W, [ax], HP.lam); yield; if (!(kam && it === 5 + HP.runden)) smooth(Wy, [ay, ao], HP.lamY); yield; setTilt(HP.tilt);   /* die Kamera-Bahn braucht in der letzten Runde nur X */   /* zwischen den Haeppchen zeichnet pose() und stellt die Neigung um */
+      yield; smooth(W, [ax], HP.lam, FT); yield; smooth(W, [ay, ao], HP.lamY, FT); yield; setTilt(HP.tilt);   /* zwischen den Haeppchen zeichnet pose() und stellt die Neigung um */
       /* Tiefe auf der Taste: die Hand bleibt ruhig, der Finger trifft dort, wo er von ihr aus natuerlich hinkommt (weiss vorn bis knapp zwischen die schwarzen, schwarz auf der Kuppe) */
       if (it < 5) C.forEach(function (c) { k = K(c.s + 0.03); var q = c.rt || RT0[c.f], y = (ay[k] * hr + ao[k] - u * (-q[0] * SR[k] + q[1] * CT * CR[k])) / hr; c.y += (cl(y, c.bl ? 0.30 : c.f ? (c.mb ? 0.20 : 0.46) : 0.62, c.bl ? (c.f ? c.f < 4 ? 0.46 : 0.52 : 0.60) : c.f ? 0.86 : 0.93) - c.y) * 0.6; });
       /* dieselbe Taste gleich noch einmal: an derselben Stelle, sonst rutscht der Finger auf ihr hin und her */
@@ -224,7 +226,6 @@
       for (i = 0; i < C.length; i++) { hol(C[i], i); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
       yield; setTilt(HP.tilt);
     }
-    if (kam) return { t0: t0, n: n, h: h, X: ax };
     for (i = 0; i < C.length; i++) { drop(C[i]); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
     yield; setTilt(HP.tilt);
     /* Einsinken und Ausholen der ganzen Hand, Spannung der freien Finger */
@@ -233,10 +234,11 @@
     yield; for (k = 0; k < n; k++) if (rw[k]) rol[k] /= rw[k];
     [[dip, 2, 2], [ten, 9, 3], [rol, 4, 3]].forEach(function (q) { for (var z = 0; z < q[2]; z++) { var s = 0, A = q[0], o = new Float32Array(A), m = 2 * q[1] + 1; for (k = -q[1]; k < n; k++) { s += k + q[1] < n ? o[k + q[1]] : 0; s -= k - q[1] - 1 >= 0 ? o[k - q[1] - 1] : 0; if (k >= 0) A[k] = s / m; } } });
     yield; setTilt(HP.tilt);
-    C.forEach(function (c) { if (c.o) c.o._los = c.e; });   /* wann der Finger wirklich loslaesst, fuer das Tastenlicht */
-    /* 27.12. Die Kamera (camPlan in app.js) rechnet ihren Ausschnitt aus der Bahn der Hand. Sie soll vom Daumenwechsel nichts merken:
-       Hat diese Hand einen Unter- oder Übersatz, wird die Bahn ohne Gleiten ein zweites Mal gerechnet und als P.K mitgegeben (t0, n, h, X). Ohne Wechsel ist P.K leer und die Kamera nimmt P.X. */
-    var KA = null; if (HP.unter && C.some(function (c) { return c.ub; })) { var G2 = planG(N, sd, mid, hr, 1), q2; while (!(q2 = G2.next()).done) yield; KA = q2.value; setTilt(HP.tilt); }
+    if (!kam) C.forEach(function (c) { if (c.o) c.o._los = c.e; });   /* wann der Finger wirklich loslaesst, fuer das Tastenlicht */
+    /* 27.12. Die Kamera rechnet ihren Ausschnitt aus der Bahn der Hand (camPlan in app.js) und an sehr weiten Stellen aus den Fingerkuppen (autoView). Sie soll vom Daumenwechsel nichts merken:
+       Hat diese Hand einen Unter- oder Übersatz, wird sie ohne ihn ein zweites Mal geplant und als P.K mitgegeben: die ganze Planung (X für camPlan, alles Übrige für die Kuppen in autoView).
+       P.K ist Punkt für Punkt die Planung mit HP.unter 0 (tests/hand-3d/grundsatz.js prüft das). Ohne Wechsel ist P.K leer und die Kamera nimmt P. */
+    var KA = null; if (!kam && HP.unter && C.some(function (c) { return c.ub; })) { var G2 = planG(N, sd, mid, hr, 1), q2; while (!(q2 = G2.next()).done) yield; KA = q2.value; setTilt(HP.tilt); }
     return { hr: hr, t0: t0, n: n, h: h, X: ax, Y: ay, O: ao, R: rot, dip: dip, ten: ten, rol: rol, F: F, sd: sd, K: KA };
   }
   function lin(P, A, t) { var x = cl((t - P.t0) / P.h, 0, P.n - 1.001), k = x | 0; return A[k] + (A[k + 1] - A[k]) * (x - k); }
