@@ -54,11 +54,13 @@ VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'A')]
 # Runde 7 (27.12., nur A): der Daumen ist beim Wechsel kürzer verdeckt, ohne dass die Hand schneller fährt (Messung tests/hand-3d/lauf.js).
 #   ueber 0 (VARIANTEN): vor dem Übersetzen spielt der Daumen sichtbar neben der Hand und ohne die starke Beugung (utc gilt nur noch für den Untersatz, c.ub 1).
 #   ulag 0,30: der Finger, der übersetzt, greift selbst hinüber (eigene Lage c.rt wie beim Daumen), die Hand muss bis zu seinem Ton weniger weit. uwe 0,06: der übersetzte Daumen hält die Hand nur kurz fest, sie gleitet früher los.
-#   unterH 0,02 und uaus 0,20, unach 0,20: sobald der Finger unten ist, lässt der Daumen los und kommt in 0,20 s seitlich hervor (vorher 0,06 s Halten, dann bis 0,44 s).
+#   unterH 0,02 und uaus 0,20: sobald der Finger unten ist, lässt der Daumen los und kommt in 0,20 s seitlich hervor (vorher 0,06 s Halten, dann bis 0,44 s).
 #   Mit 0,14 s war der Daumen zu hastig: größter Ruck der Daumenkuppe rechts im Lehrstück 0,207 (heute 0,133, Vorgänger 0,105), die Werkbank urteilte SCHLECHTER. Mit 0,20 s: 0,164.
+#   unach (Dauer, in der die Lage des Daumens nach dem Wechsel zurück zur gewöhnlichen wechselt) steht wieder auf 0,34: mit 0,20 stieg ruhe.js beim Sprung-Stück (weite Übersätze links) auf Finger max 0,211
+#   (Vorgänger 0,175), mit 0,34: 0,181 und Daumenkuppe im Lehrstück 0,124. Kostet 0,02 s verdeckt beim Übersetzen.
 #   utn 0,20 und uvor 0,24: der Daumen taucht erst in den letzten 0,2 s vor seinem Ton unter (vorher ab 0,44 s). uauf 0,15: nach seinem Anschlag streckt er sich wieder, während die Hand über ihn rückt.
 # NEU je Fassung: (Stellwerte, unterH, uvor, unach). B bleibt wie vorher.
-NEU = {'A': ('ulag: ' + os.environ.get('KT_ULAG', '0.30') + ', uwe: ' + os.environ.get('KT_UWE', '0.08') + ', uwu: ' + os.environ.get('KT_UWU', '0') + ', utn: ' + os.environ.get('KT_UTN', '0.20') + ', uaus: ' + os.environ.get('KT_UAUS', '0.20') + ', uauf: ' + os.environ.get('KT_UAUF', '0.15') + ',', '0.02', os.environ.get('KT_UVOR', '0.24'), os.environ.get('KT_UNACH', '0.20')),
+NEU = {'A': ('ulag: ' + os.environ.get('KT_ULAG', '0.30') + ', uwe: ' + os.environ.get('KT_UWE', '0.08') + ', uwu: ' + os.environ.get('KT_UWU', '0') + ', utn: ' + os.environ.get('KT_UTN', '0.20') + ', uaus: ' + os.environ.get('KT_UAUS', '0.20') + ', uauf: ' + os.environ.get('KT_UAUF', '0.15') + ',', '0.02', os.environ.get('KT_UVOR', '0.24'), os.environ.get('KT_UNACH', '0.34')),
        'B': ('ulag: 0, uwe: 0, uwu: 0, utn: 0, uaus: 0, uauf: 0,', '0.06', '0.42', '0.34')}[os.environ.get('KT_VARIANTE', 'A')]
 
 
