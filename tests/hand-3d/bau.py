@@ -64,6 +64,10 @@ NEU = {'A': ('ulag: ' + os.environ.get('KT_ULAG', '0.30') + ', uwe: ' + os.envir
        'B': ('ulag: 0, uwe: 0, uwu: 0, utn: 0, uaus: 0, uauf: 0,', '0.06', '0.42', '0.34')}[os.environ.get('KT_VARIANTE', 'A')]
 
 
+# Runde 10 (27.12., nur A): schneller Lauf mit Übersätzen kurz nacheinander (Minutenwalzer rechts 19,0 bis 20,7 s). Stellwerte zum Probieren: KT_ULT, KT_ULH, KT_ULX, KT_ULDREH, KT_ULM.
+LAUF = ('ulT: ' + os.environ.get('KT_ULT', '0.16') + ', ulH: ' + os.environ.get('KT_ULH', '0.05') + ', ulx: ' + os.environ.get('KT_ULX', '0.12') + ', uldreh: ' + os.environ.get('KT_ULDREH', '0.15') + ', ulM: ' + os.environ.get('KT_ULM', '0.30') + ',') if os.environ.get('KT_VARIANTE', 'A') == 'A' else 'ulT: 0, ulH: 0, ulx: 0, uldreh: 0, ulM: 0,'
+
+
 def teil(s, a, b):
     i = s.index(a)
     return s[i:s.index(b, i)]
@@ -74,6 +78,7 @@ grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
 for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('unterT: 0.15,', 'unterT: ' + VAR[8] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0, dmu: 0, ubz: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ', dmu: ' + VAR[6] + ', ubz: ' + VAR[7] + ','), ('ulag: 0, uwe: 0, uwu: 0, utn: 0, uaus: 0, uauf: 0,', NEU[0]), ('unterH: 0.06,', 'unterH: ' + NEU[1] + ','),
+             ('ulT: 0, ulH: 0, ulx: 0, uldreh: 0, ulM: 0,', LAUF),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.36, 0.38, 0.40, 0.36]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
