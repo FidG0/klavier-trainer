@@ -122,3 +122,24 @@ Runde 9 (27.12., nur zeichnen.js): Daumen scheint durch, Daumenreste zwischen de
              Verworfen: Rand des Schemens aus der Blickrichtung der Fläche statt echter Umrisslinie (dunkler, ausgefranster Fleck), Schemen schon ab dem Ballen (Striche am Ansatz), Stärke schon ab -0,38
              (zeichnete im Minutenwalzer 30,0 s eine Linie am sichtbaren, eng anliegenden Daumen), Daumenpunkte innerhalb der Randlinie ausblenden (Türkischer Marsch 2,3 s: Loch statt Stummel).
              Offen: der kleine Stummel am Handrand im Bild des Abtauchens (Türkischer Marsch 2,3 s), der verkürzte Zeigefinger im Minutenwalzer 19,1 und 20,0 s (Bewegung, siehe Übergabe g1k).
+
+Runde 10 (27.12., nur Fassung A): Der Daumen im schnellen Lauf (Minutenwalzer rechts 19,0 bis 20,7 s, Des-Dur abwärts, 0,126 s je Ton, vier Übersätze in 1,5 s).
+             Ursache: Der übersetzte Daumen blieb liegen, bis der Finger über ihm unten war (c.ue), während die Hand in denselben 0,13 s rund drei Tasten zur nächsten Lage fuhr (Finger 4 setzt eine große Sekunde
+             weiter auf eine schwarze Taste). Seine Taste lag dann 2,7 Tasten unter der Hand, er griff quer bis unter den kleinen Finger. Dazu spielt er in Des-Dur seinen Ton einen Halbton neben dem Zeigefinger,
+             also schon halb unter ihm, und kam zwischen zwei Wechseln (0,38 bis 0,5 s) nie hervor: 1,77 s am Stück verdeckt.
+             Jetzt, nur an Übersätzen mit weniger als HP.ulT (0,16 s) je Ton und bis 2 Tasten (c.uf: 2 Daumen, 3 Finger, 1 die bis zu drei Töne danach zum Daumen hin), alles in planG von kthandweich.js:
+             1. drop(): Der Daumen lässt los, sobald seine Taste weiter als HP.ulx (0,12, quer vom Mittelfingerknöchel aus, das sind rund 1,4 Tasten jenseits des Zeigefingers) unter der Hand liegt,
+                frühestens HP.ulH (0,05 s) nach dem Anschlag, und geht mit der Hand mit. Übersätze, bei denen er nicht so tief kommt (Finger 3, C-Dur schnell), bleiben gebunden wie vorher.
+             2. Drehbahn: Die Hand steht in diesen Tönen HP.uldreh (0,15 im Bogenmaß) weiter zum Daumen gedreht, insgesamt höchstens HP.ulM (0,30, rund 17 Grad). Die Finger greifen damit schräg über den Daumen,
+                die Hand muss je Wechsel rund eine halbe Taste weniger weit fahren und der Daumen liegt neben statt unter dem Zeigefinger.
+             Gemessen (lauf.js minutenwalzer 40): längste Strecke 1,77 auf 0,80 s, je Wechsel 0,40 auf 0,36 s, größte Tiefe 2,7 auf 1,4 Tasten, die Hand fährt dabei nicht schneller (schnellstes Bild 0,30 auf 0,29 Tasten).
+             Preis: Der Daumen hält seinen Ton im Lauf kürzer (kontakt.js Minutenwalzer gehalten 93,1 auf 92,8, Klang 86,6 auf 86,2).
+             Ziel 0,6 s NICHT erreicht: Nach einem Übersatz mit Finger 3 folgt der nächste Daumenton schon nach 0,38 s und liegt wieder halb unter dem Zeigefinger, dazwischen müsste der Daumen hinaus- und zurückschnellen.
+             Gemessen und verworfen: uldreh 0,25 (lehrer.js C-Dur schnell zählt einen Übersatz weniger als „über“: 19 auf 18 von 21, kontakt.js Revolution sofort 96,2 auf 96,0), ohne ulM (Revolution links kreuzt 0,76 %,
+             die Hand steht bis 35 Grad schräg), uldreh 0,55 (0,42 s, aber 40 Grad schräg), fester früher Schluss für jeden schnellen Übersatz statt der Tiefengrenze (gleich gut, nimmt aber auch flachen Übersätzen die Bindung),
+             auch weite Übersätze (c.uq) einbeziehen (ruhe.js Revolution Finger max 0,324 auf 0,392: der Daumen schnappt). Ein Gewicht in der Griffsuche, das die Hand beim Daumenton zurückhält, änderte nichts:
+             die Griffsuche stellt sie dort schon neben den Daumen, die Glättung fährt darüber hinweg.
+             Versuch: KT_ULT=0 python3 tests/hand-3d/bau.py baut wie vorher, KT_ULX, KT_ULH, KT_ULDREH, KT_ULM stellen einzeln.
+             Schemen (zeichnen.js): Mit ?daumen=durch kommt und geht er jetzt weich über LK.dt (0,12 s): Mittel der Stärke aus fünf Zeitpunkten (handD rechnet dafür vier Haltungen mehr, nur mit Schalter und nur,
+             wenn der Daumen näher als 0,25 an der Blende liegt). LK.dt 0 zeichnet wie vorher. Daumen frei neben der Hand: kein Bildpunkt anders.
+             Offen: der verkürzte Zeigefinger im selben Lauf (er spielt seine schwarze Taste stark gebeugt, 0,79 bis 0,82 lang, in jedem Paar 2 dann 1, unverändert), das plötzliche Auftauchen ohne Schalter und der Stummel (Türkischer Marsch 2,3 bis 2,45 s).
