@@ -214,7 +214,7 @@ A ist jetzt Vorgabe im Bau, B bleibt baubar und unverändert. Vier Änderungen a
 | ruhe.js Sprung: Hand max, Finger max | 0,105, 0,155 | 0,115, 0,175 | 0,115, 0,175 (schlechter als heute, nicht behoben: linker Daumen beim Untersetzen bei 11,3 und 15,2 s) |
 | ruhe.js Revolution: Finger Ruck99, Finger max | 0,161, 0,378 | 0,161, 0,378 | 0,167, 0,334 |
 | daumen.js verdeckt gesamt (Fantaisie, Revolution, Minutenwalzer, Arabesque, Türkischer Marsch) | 3,2, 12,6, 4,9, 1,5, 0,9 % | 3,2, 12,6, 4,9, 10,3, 1,5 % | 3,7, 18,9, 12,8, 10,2, 2,0 % |
-| daumen.js verdeckt sonst, also außerhalb der Wechsel (dieselben Stücke) | 0,5, 1,4, 0,7, 0,0, 0,0 % | 0,5, 1,4, 0,7, 1,3, 0,0 % | 1,0, 3,0, 4,7, 1,1, 0,1 % (über dem heutigen Wert, Preis für `unterT` 0,10) |
+| daumen.js verdeckt sonst, also außerhalb der Wechsel (dieselben Stücke) | 0,5, 1,4, 0,7, 0,0, 0,0 % | 0,5, 1,4, 0,7, 1,3, 0,0 % | 1,0, 3,0, 4,7, 1,1, 0,1 % (über dem heutigen Wert, Preis für `unterT` 0,10. Nachgemessen: fast alles davon liegt in den 0,5 s vor oder 0,45 s nach einem Wechsel, der Daumen geht 0,42 s vorher los und das Fenster von daumen.js beginnt erst beim Ton davor. Weiter weg von jedem Wechsel bleiben 0,5, 0,2, 0,4, 0,0, 0,0 %, also der heutige Wert oder weniger) |
 | grundsatz.js, 11 Stücke: Hände ohne Wechsel gleich, Kamera-Bahn gleich | | Kamera folgte der Handbahn | 11 von 11 gleich, Kamera-Bahn bei 22 von 22 gleich |
 | zeit.js Planung Revolution, bester von 7 | 314 ms | | 635 ms (Hände mit Wechsel werden für die Kamera ein zweites Mal geplant) |
 | gemalte Hand (`?hand=alt`): kontakt.js mit Liste für 4 Stücke, Bilder Übungsstück und Minutenwalzer | | | Zeichen für Zeichen gleich, Bilder gleich |
