@@ -438,7 +438,7 @@ function openFileGo(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
-  S.noPreset = false; S.demo = false; S.presetRev = null; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
+  VORP = null; S.noPreset = false; S.demo = false; S.presetRev = null; S.presetWeg = false; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.stufe = stufeLesen(f.name + ':' + f.size) || (f.name === BSP_FILE ? bspStufe(f.name + ':' + f.size) : S.basis); S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   setSongName(S.nameOverride || (_known && _known.name) || prettyName(f.name)); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
@@ -482,14 +482,46 @@ function erkAlt() {
   return !m || +m[2] < ERK_VER[m[1]];
 }
 function erkHinweis() {
-  if (!erkAlt() || !S.file) return false;
+  if (ERKRUHE && ERKRUHE !== S.songId) ERKRUHE = '';
+  if (ERKRUHE || !erkAlt() || !S.file) return false;
   var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '');
   try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
   var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
   setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; reanalyzeNow(); } }, 1200);
   return true;
 }
-function reanalyzeNow() { if (S.file) { S.noPreset = true; try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
+function reanalyzeNow() { if (S.file) { S.noPreset = true; vorMerk(); try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
+/* 27.12. (Marvin 05:07: „Wieso kann ich aria math nicht neu analysieren lassen?“): Bis zum 12.12. lieferte die App für zwei Videos eine eingebaute Notenliste mit
+   (Paket F hat sie entfernt). Wer so ein Video davor geladen hatte, trägt die Liste noch im Speicher, mit der Marke „eingebaut“. Für eingebaute Listen
+   versteckt die Seite „Dieses Stück“ das Neu-Analysieren, hier also bei einem eigenen Video, dessen Liste es gar nicht mehr gibt. Solche Stücke gelten
+   jetzt als eigene: „Neu analysieren“ ist da. Von selbst neu erkannt werden sie nicht, die alten Noten bleiben, bis man es selbst anstößt. */
+var PRESET_WEG = { 'aria-math': 1, 'beanie': 1 };
+/* Vorige Noten: Neu analysieren ersetzte die Noten ohne Weg zurück, auch wenn das Ergebnis schlechter war (bei den entfernten Listen wären die alten Noten
+   für immer weg). Jetzt merkt sich die App vor jedem Neu-Analysieren die gespeicherten Noten des Stücks (ein Platz, das zuletzt neu analysierte Stück) und
+   zeigt auf der Seite „Dieses Stück“ die Zeile „Vorige Noten“, solange sie sich von den jetzigen unterscheiden. Zurückholen tauscht: der Weg geht in beide Richtungen. */
+function vorLies() { try { var o = JSON.parse(localStorage.getItem('kt:vor') || 'null'); return o && typeof o.id === 'string' && typeof o.d === 'string' ? o : null; } catch (e) { return null; } }
+/* Gemerkt wird beim Start (VORP), festgehalten erst, wenn wirklich andere Noten gespeichert werden (vorFest aus saveSong). Bricht man die Analyse ab
+   oder scheitert sie, bleibt der Platz, wie er war: sonst überschriebe ein abgebrochener zweiter Versuch die einzigen alten Noten mit den jetzigen */
+var VORP = null;
+function vorMerk() { VORP = null; if (S.still || S.demo || !S.songId) return; try { var d = localStorage.getItem(S.key); if (d) VORP = { id: S.songId, d: d }; } catch (e) {} }
+function vorFest(js) {
+  var p = VORP; if (!p || p.id !== S.songId) return;
+  try { if (JSON.stringify(JSON.parse(p.d).n) === JSON.stringify(JSON.parse(js).n)) return; VORP = null; localStorage.setItem('kt:vor', JSON.stringify({ id: p.id, t: Date.now(), d: p.d })); } catch (e) { VORP = null; }
+}
+function vorDa() {
+  var o = vorLies(); if (!o || o.id !== S.songId || S.still || S.demo) return false;
+  try { var a = JSON.parse(o.d), b = JSON.parse(localStorage.getItem(S.key) || 'null'); return !!(a && a.n && a.n.length && b && b.n && JSON.stringify(a.n) !== JSON.stringify(b.n)); } catch (e) { return false; }
+}
+var ERKRUHE = '';   /* dieses Stück hat seine vorigen Noten zurück: nicht von selbst wieder neu erkennen */
+function vorTausch() {
+  var o = vorLies(), f = S.file, jetzt = null; if (!o || o.id !== S.songId || !f) return;
+  try { jetzt = localStorage.getItem(S.key); } catch (e) {}
+  try { localStorage.setItem(S.key, o.d); } catch (e) { storeFull(e); return; }
+  try { if (jetzt) localStorage.setItem('kt:vor', JSON.stringify({ id: S.songId, t: Date.now(), d: jetzt })); } catch (e) {}
+  VORP = null; ERKRUHE = S.songId; openFileGo(f);
+  try { localStorage.setItem('kt:erkHint:' + S.songId, ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '')); } catch (e) {}
+  toast('Die vorigen Noten sind wieder da.');
+}
 /* Stand der eingebauten Tonlisten (songs.js). Wird eine Liste korrigiert, steigt die Zahl: gespeicherte alte Fassungen werden dann ersetzt. */
 /* 12.12. (Paket F): nur noch gemeinfreie Beispiel-Stücke mit selbst erzeugten Noten (tests/beispiel-lieder). Ältere Speicher ohne Marke werden nicht mehr zugeordnet. */
 var PRESET_REV = { 'fuer-elise': 1, 'praeludium-c': 1 }, PRESET_OLD_N = {};
@@ -502,10 +534,12 @@ function saveSong() {
   });
   /* 27.12. (Runde 6, W3): Das offene Stück hat keinen Platz bekommen (UNGES). Solange die Liste voll ist, werden seine Noten nicht lose gespeichert */
   if (UNGES === S.songId && !libList().some(function (x) { return x.id === S.songId; }) && libList().length >= LIBMAX) { ungesSag(); return; }
+  vorFest(js);
   try { localStorage.setItem(S.key, js); }
   catch (e) {
     /* 13.12. (Prüfer): Bühnenfotos (je bis 150 KB) füllten den Speicher, dann fehlten nach dem Neustart die Noten neuer Stücke.
        Noten gehen vor: erst die Bühnenfotos anderer Stücke wegwerfen (werden bei Bedarf neu gemacht), dann nochmal. */
+    if (isQuota(e) && vorLies()) { try { localStorage.removeItem('kt:vor'); localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e0) { e = e0; } }   /* 27.12.: die gemerkten vorigen Noten machen zuerst Platz */
     if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e2) { e = e2; } }
     if (isQuota(e) && libTausch(js)) return;
     if (isQuota(e) && UNGES === S.songId) { ungesSag(); return; }
@@ -571,7 +605,7 @@ function loadSong() {
     /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
-    S.presetRev = d.pr || null; S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk;
+    S.presetRev = d.pr || null; S.presetWeg = !!(d.pr && PRESET_WEG[d.pr.split(':')[0]]); S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk;
     S.notes = d.n.map(function (r) { var n = { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; if (typeof r[7] === 'number') n.hs = r[7]; return n; });   /* 26.12.: achter Wert = Sicherheit der Hand (über 0 rechts, unter 0 links), fehlt bei älteren Stücken */
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
@@ -733,7 +767,7 @@ function analyze() {
     if (S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
       if (res && res.raw && res.raw.ki) { var nOut = addCut(sc, res.raw); } if (S.diag && kiOn()) S.diag.rand = nOut || 0;
-      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands;
+      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands; S.presetRev = null; S.presetWeg = false;
       diagEnd('video', sc.hands === 'video' ? 'aus dem Video' : sc.hands === 'color' ? 'nach Farbe' : 'nach Logik');
       finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : '') + (nOut ? ', ' + nOut + ' außerhalb des Bildes ergänzt' : ''));
       return 'done';
@@ -963,6 +997,7 @@ function dedupe(notes, win) {
 function buildFromRaw() {
   if (!S.raw || S.demo) return;
   var sv = S.set.sens / 100, th = sensTh();
+  S.presetRev = null; S.presetWeg = false;   /* frisch erkannte Noten sind nie eine eingebaute Liste (27.12., entfernte Listen) */
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
   if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? (LAENGE26 ? 't6' : 't5') : 't4'; }
@@ -1627,6 +1662,7 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
   var nb = ST3.on;   /* neue Bühne: enger am Geschehen wie auf den Bildern */
   lo -= padL == null ? (nb ? 1.1 : 1.7) : padL; hi += padR == null ? (nb ? 1.1 : 1.7) : padR;   /* Rand: gut eine Taste Luft links und rechts, damit Hand und Finger nicht am Rand kleben */
   maxW = Math.max(maxW, Math.min(maxW * (tight ? 1.04 : 1.2), hi - lo));   /* lieber etwas kleiner als einen Ton am Rand abschneiden (16.12. Referenz-Bühne mit Händen: Ränder sind schon eingerechnet, höchstens 4 % mehr) */
+  if (CAMWEIT) maxW = Math.max(maxW, Math.min(TW, hi - lo));   /* 27.12.: nie schmaler, als die Noten im Bild brauchen (eine Hand üben zeigte höchstens rund 19 Tasten, weite Läufe lagen daneben) */
   var need = Math.max(minW, Math.min(maxW, hi - lo)), ctr = (lo + hi) / 2;
   if (st.s == null) { st.w = need; st.s = ctr - need / 2; st.shrink = null; }
   else if (lo < st.s || hi > st.s + st.w) {
@@ -1644,7 +1680,7 @@ function fitSeg(st, lo, hi, minW, maxW, t, padL, padR, tight) {
    und alle schon sichtbaren Noten zeigt, davon das Weiteste rundum, dann weich gemittelt (nie enger als nötig, weil weniger gemittelt als vorher geweitet wird).
    Die Breite ändert sich nur sehr langsam, damit die Hände nicht größer und kleiner werden. Ergebnis hängt nur von der Zeit ab, keine Federn, kein Nachlaufen.
    Vorher: Für Elise begann mit halb abgeschnittener rechter Hand und geteilter Klaviatur. */
-var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 32, rand: 3.0, weit: false };   /* rand: Tasten von der Handmitte bis zum Bildrand. max: mehr Tasten zeigt sie nicht, nur solche Stellen nimmt der alte Weg mit Teilung */
+var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 32, rand: 3.0, weit: false }, CAMWEIT = !/[?&]camweit=0\b/.test(location.search);   /* rand: Tasten von der Handmitte bis zum Bildrand. max: mehr Tasten zeigt sie nicht, nur solche Stellen nimmt der alte Weg mit Teilung */
 function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
 function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
 function camPlan(q) {
@@ -1663,7 +1699,11 @@ function camPlan(q) {
 }
 function camAt(t, q) { var P = camPlan(!!q); if (!P) return null; var x = clamp((t - P.t0) / CAM23.h, 1, P.n - 2.001), k = x | 0, f = x - k;
   function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
-  var w = cr(P.w), mx = q ? TW : CAM23.max; CAM23.weit = w > (CAM23.weit ? mx - 1.5 : mx); return CAM23.weit ? null : { s: cr(P.s), w: w }; }   /* sehr weite Stelle: alter Weg mit Teilung, sonst würden Tasten und Hände winzig */
+  /* 27.12. (Marvin 04:59: „Kamera … abgeschnitten (also die noten)“): Bis heute gab die geplante Kamera sehr weite Stellen (über CAM23.max Tasten) an den alten Weg ab,
+     „sonst würden Tasten und Hände winzig“. Der alte Weg zeigte dort aber höchstens rund 27 Tasten und teilte fast nie: Noten, die schon fielen, lagen neben dem Bild
+     (gemessen 0 bis 45 s: Revolution in 28 % der Bilder, mit der kleineren Obergrenze 32 in 78 %). Eine Note, die man nicht sieht, kann man nicht spielen, das wiegt
+     schwerer als kleine Tasten. Die geplante Kamera zeigt jetzt jede Breite selbst. Rückfall ?camweit=0. Messen: node tests/kamera/noten.js (alle Stücke, live gegen neu) */
+  var w = cr(P.w), mx = q || CAMWEIT ? TW : CAM23.max; CAM23.weit = w > (CAM23.weit ? mx - 1.5 : mx); return CAM23.weit ? null : { s: cr(P.s), w: w }; }
 /* Beide Bahnen vor der Kamera rechnen, sonst zeigt das erste Bild eines Lieds noch den alten Ausschnitt */
 function weichCam(t, q) {
   var hr = q ? 6.4 : 6.9; ['L', 'R'].forEach(function (k) { var h = hands[k]; if (h) weichPlan(h, k, h.wP ? h.wP.hr : hr); });   /* 6,9 hoch und 6,4 quer: Tastenlänge durch Breite, gemessen; sonst wird die Bahn beim ersten Bild doppelt gerechnet */
@@ -4962,10 +5002,11 @@ $('sens').onchange = function () {
 };
 $('erkcopy').onclick = function () { $('sheet').style.display = 'none'; $('perftxt').textContent = diagText(S.diag && S.diag.weg ? S.diag : null); $('perfres').style.display = 'block'; };
 $('reanalyze').onclick = function () { $('sheet').style.display = 'none'; reanalyzeNow(); };
+if ($('vornoten')) $('vornoten').onclick = function () { $('sheet').style.display = 'none'; vorTausch(); };
 $('setbtn').onclick = function () { if (!S.demo && !v.paused && !(window.KTExport && KTExport.state.busy)) v.pause();   /* 26.12. (Fund F52): das Stück lief hinter den Einstellungen weiter */ applySettingsUI(); $('sheet').style.display = 'block'; };
 $('sheet').onclick = function (e) { if (e.target === this) this.style.display = 'none'; };
 $('file').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
-$('file2').onchange = function (e) { openFile(e.target.files[0]); e.target.value = ''; };
+$('file2').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; openFile(f); neuWahl(f); };
 
 /* ============ Updates (Service Worker) ============ */
 /* 26.12. (Paket Technik): Die App startet jetzt immer aus dem geprüften Speicher ihrer Fassung (sw.js). Eine neue Fassung richtet sich im Hintergrund ein und wartet.
@@ -6117,6 +6158,7 @@ function vidPurge(id) { libDB().then(function (db) { db.transaction('v', 'readwr
 /* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
 function libPurge(id) {
   if (!id) return;
+  try { var vo = vorLies(); if (vo && vo.id === id) localStorage.removeItem('kt:vor'); } catch (e) {}
   /* 26.12. (F44): die Kennung gelöschter Stücke blieb in den Favoriten stehen */
   try { var fv0 = favList(), fv1 = fv0.filter(function (x) { return x !== id; }); if (fv1.length !== fv0.length) localStorage.setItem('kt:fav', JSON.stringify(fv1)); } catch (e) {}
   /* und „zuletzt offen“ zeigte nach einem abgebrochenen Import auf ein Stück, das es nicht mehr gibt */
@@ -6545,7 +6587,7 @@ function songMenu(id) {
     '<button class="key so">' + ICO.play + (open ? 'Weiter üben' : 'Öffnen') + '</button>' +
     '<label class="ilab">Name<input type="text" maxlength="80" value="' + esc(it.name) + '"></label>' +
     (fixed ? '' : '<label class="ilab">Thema für dieses Lied<select class="sth2">' + opts + '</select></label>') +   /* bei fest gewähltem Thema in den Einstellungen wirkt die Wahl je Lied nicht */
-    (it.saved ? '<button class="ghost sa">' + ICO.sliders + 'Analyse korrigieren</button>' : '<p class="smnote">Das Video ist nicht mehr auf diesem Handy. Neu analysieren und aufnehmen geht, wenn du es nochmal importierst.</p>') +
+    (it.saved ? '<button class="ghost sa">' + ICO.sliders + 'Analyse korrigieren</button>' : '<p class="smnote">Das Video liegt nicht mehr in der App. Wähle es noch einmal aus, dann kannst du es neu analysieren und aufnehmen. Noten und Sterne bleiben.</p><button class="ghost sv">' + ICO.plus + 'Video neu wählen</button>') +
     '<button class="ghost dl" style="color:var(--err)">' + ICO.trash + 'Stück löschen</button><button class="ghost cl">Schließen</button></div>';
   document.body.appendChild(el);
   var close = function () { saveName(); if (el.parentNode) el.parentNode.removeChild(el); };
@@ -6567,6 +6609,10 @@ function songMenu(id) {
     var t2 = songThumb(id), sh = el.querySelector('.smhead'); sh.style.setProperty('--hg', songGlow(id)); if (t2) sh.querySelector('.sth').style.backgroundImage = 'url(' + t2 + ')';
     renderLib();
   };
+  /* 27.12. (Marvin 05:07: „Wieso kann ich aria math nicht neu analysieren lassen?“): Liegt das Video nicht mehr in der App, stand hier nur ein Satz, kein Weg.
+     Jetzt wählt man es hier neu aus. Dieselbe Datei findet ihre Noten und Sterne wieder, und die Seite „Dieses Stück“ mit „Neu analysieren“ geht auf (neuWahl) */
+  var sv = el.querySelector('.sv');
+  if (sv) sv.onclick = function () { close(); NEUWAHL = { id: id, name: it.name, t: Date.now() }; NWKLICK = true; try { $('file2').click(); } finally { NWKLICK = false; } };
   var sa = el.querySelector('.sa');
   if (sa) sa.onclick = function () {
     close();
@@ -6576,6 +6622,17 @@ function songMenu(id) {
     (function wait() { if (S.songId === id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(go, 200); return; } if (++n < 80) setTimeout(wait, 250); })();
   };
   el.querySelector('.dl').onclick = function () { close(); confirmDlg('„' + it.name + '“ löschen?', 'Video, Noten und Sterne werden von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.', 'Löschen', function () { libRemove(id); toast('Stück gelöscht'); }); };
+}
+/* Die Absicht „für dieses Stück neu wählen“ gilt nur für die Dateiauswahl, die der Knopf selbst öffnet: bricht man sie ab oder öffnet die Auswahl
+   danach auf einem anderen Weg (Plus-Knopf, Tipp auf einen Eintrag), ist sie vergessen. Sonst hieße es beim nächsten Import „eine andere Datei als bei …“ */
+var NEUWAHL = null, NWKLICK = false;
+$('file2').addEventListener('click', function () { if (!NWKLICK) NEUWAHL = null; });
+$('file2').addEventListener('cancel', function () { NEUWAHL = null; });
+function neuWahl(f) {
+  var nw = NEUWAHL; NEUWAHL = null; if (!nw || !f || Date.now() - nw.t > 600000) return;
+  if (f.name + ':' + f.size !== nw.id) { toast('Das ist eine andere Datei als bei „' + nw.name + '“. Die App nimmt sie als neues Stück auf.'); return; }
+  var n = 0;
+  (function wait() { if (S.songId === nw.id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 300); return; } if (++n < 80) setTimeout(wait, 250); })();
 }
 function confirmDlg(title, text, yes, fn, no) {
   $('ctitle').textContent = title; $('ctext').textContent = text; $('cyes').textContent = yes; $('cno').textContent = no || 'Abbrechen'; $('cdlg').hidden = false; $('cyes').focus();
@@ -7589,13 +7646,13 @@ function syncSheetPages() {
   Array.prototype.forEach.call(document.querySelectorAll('#sGfx button'), function (b) { var on = b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
   $('gfxinfo').textContent = g === 'auto' ? 'Passt die Effekte deinem Handy an' : g === 'spar' ? 'Weniger Funken, Schleier und Spiegelung, schont den Akku' : g === 'voll' ? 'Alle Effekte immer an' : 'Eigene Auswahl, einzeln unter „Weitere Anzeigeoptionen“';
   /* Dieses Stück: nur, wenn ein Stück geladen ist, und darin nur, was bei diesem Stück geht */
-  var song = !S.demo && S.notes.length > 0, own = song && !S.presetRev, vid = !!(v && v.videoWidth);
+  var song = !S.demo && S.notes.length > 0, own = song && (!S.presetRev || !!S.presetWeg), vid = !!(v && v.videoWidth);
   $('navstueckw').style.display = song ? '' : 'none';
   var nm = songName().trim();
   $('navstueckt').textContent = nm ? nm : 'Erkennung, Video, Thema für dieses Lied';
   $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
   var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
-  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
+  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('vornoten', own && !!S.file && vorDa()); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
   /* Alte Handstile nur, wenn sie in der aktiven Ansicht wirken */
   var spr = S.set.rstage === true && S.set.hspr === true, hon = !!S.set.hands;
   show('tHSpr', hon && S.set.rstage === true); show('rowhpart', hon && spr); show('sHandStyle', hon && !spr); show('tHThru', hon && !spr); show('t3dh', hon && !spr && !!S.set.stage3d);

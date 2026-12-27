@@ -1501,6 +1501,12 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Der Speicher ist voll. „{=x}“ bleibt deshalb in deiner Liste. Das neue Stück bleibt nur, bis du die App schließt oder ein anderes Stück öffnest. Schaff Platz, dann speichert die App es.": "Storage is full, so “{x}” stays in your list. The new piece only stays until you close the app or open another piece. Free up space and the app will save it.",
     "Der Speicher ist voll. Dieses Stück bleibt nur, bis du die App schließt oder ein anderes Stück öffnest. Schaff Platz, dann speichert die App es.": "Storage is full. This piece only stays until you close the app or open another piece. Free up space and the app will save it.",
     "Platz schaffen": "Free up space",
-    "Jetzt ist Platz: „{=x}“ ist gespeichert.": "There's room now: “{x}” is saved."
+    "Jetzt ist Platz: „{=x}“ ist gespeichert.": "There's room now: “{x}” is saved.",
+    "Das Video liegt nicht mehr in der App. Wähle es noch einmal aus, dann kannst du es neu analysieren und aufnehmen. Noten und Sterne bleiben.": "The video is no longer in the app. Choose it once more and you can analyze it again or record. Notes and stars stay.",
+    "Video neu wählen": "Choose the video again",
+    "Das ist eine andere Datei als bei „{=x}“. Die App nimmt sie als neues Stück auf.": "That's a different file than for “{x}”. The app adds it as a new piece.",
+    "Vorige Noten": "Previous notes",
+    "Die Noten von vor dem letzten Neu-Analysieren": "The notes from before the last re-analysis",
+    "Die vorigen Noten sind wieder da.": "The previous notes are back."
   }
 });
