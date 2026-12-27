@@ -78,7 +78,7 @@ for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.8
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, uvor: ' + NEU[2] + ', unach: ' + NEU[3] + ', unachT: 0.45, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, weitL: ' + os.environ.get('KT_WEITL', '64') + ', offen: ' + os.environ.get('KT_OFFEN', '0') + ' }')
+hp = hp.replace('hz: 60 }', 'hz: 60, uvor: ' + NEU[2] + ', unach: ' + NEU[3] + ', unachT: 0.45, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, weitL: ' + os.environ.get('KT_WEITL', '64') + ', offen: ' + os.environ.get('KT_OFFEN', '0') + ', ubr: ' + (os.environ.get('KT_UBR', '0.6') if os.environ.get('KT_VARIANTE', 'A') == 'A' else '0') + ', udl: ' + os.environ.get('KT_UDL', '0') + ' }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 # Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
@@ -96,8 +96,11 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 
              # mehr Runden: nach den Griffen holt die Hand selbst nach, was ein Finger nicht erreicht, statt dass er sich verrenkt
              ('it < 7', 'it < 6 + HP.runden'), ('it === 6', 'it === 5 + HP.runden'),
              # greifen andere Finger über den Daumen, tritt er zwischen seinen Tönen zur Seite, statt unter der Hand zu verschwinden
-             ('    var ld = 0.34 -', '''    var wz = TA[0], ut = Math.max(wz[1] && wz[1].ub ? ss((t - wz[1].s + (wz[2] < HP.unachT ? 0.42 : HP.uvor)) / ((wz[2] < HP.unachT ? 0.42 : HP.uvor) * 0.6)) : 0, wz[0] && wz[0].ub ? 1 - ss((t - wz[0].e) / (wz[2] < HP.unachT ? 0.34 : HP.unach)) : 0), du = (1 - ut) * ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
-    var ld = 0.32 -'''),
+             ('    var ld = 0.34 -', '''    var wz = TA[0], ut = Math.max(wz[1] && wz[1].ub ? ss((t - wz[1].s + (wz[2] < HP.unachT ? 0.42 : HP.uvor)) / ((wz[2] < HP.unachT ? 0.42 : HP.uvor) * 0.6)) : 0, wz[0] && wz[0].ub ? 1 - ss((t - wz[0].e) / (wz[2] < HP.unachT ? 0.34 : HP.unach)) : 0), br = HP.ubr && wz[0] && wz[0].ub === 2 && wz[1] && wz[2] < HP.ubr ? ss((wz[1].s - t) / HP.dweg) : 0, du = (1 - ut) * ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - (HP.dluft - (HP.dluft - HP.udl) * br)); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
+    var ld = 0.32 - Math.max(0, 0.32 - HP.udl) * br -'''),
+             # Runde 8 (27.12., nur A, HP.ubr 0,6 und HP.udl 0): Nach dem Übersetzen schnippte der Daumen weit zur Seite und wanderte wieder zurück (C-Dur abwärts 5,95 bis 6,15 s). Ursache: Der Zeigefinger greift
+             # dort noch zum Daumen hin (die Hand gleitet nach), und der freie Daumen hielt zu ihm den vollen Abstand (dluft 0,38 und die 0,32 darunter), genau in der Lücke zwischen zwei Wechseln.
+             # Folgt der nächste Daumenton in weniger als HP.ubr Sekunden, hält er jetzt nur noch HP.udl Abstand (br läuft bis zum nächsten Daumenton stetig aus): er kommt hervor und bleibt neben dem Zeigefinger.
              # weiter Weg ohne gedrückten Finger: Hand hebt ab und schließt sich leicht
              ('ld *= Math.min(1, 1.5 * Math.max(fw[0], fw[1]))', 'ld *= (1 - ut) * Math.min(1, 1.5 * Math.max(fw[0], fw[1]))'),
              ('    return { P: O, pr: pr, gl: gl, x: x, y: y, k: u,', '''    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * (f ? 0.5 : 0.5) * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
