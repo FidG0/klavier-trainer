@@ -220,7 +220,34 @@ A ist jetzt Vorgabe im Bau, B bleibt baubar und unverändert. Vier Änderungen a
 | gemalte Hand (`?hand=alt`): kontakt.js mit Liste für 4 Stücke, Bilder Übungsstück und Minutenwalzer | | | Zeichen für Zeichen gleich, Bilder gleich |
 
 Offen nach Runde 5: Die Beule beim Zurückkommen des Daumens ist noch da. In Es-Dur und H-Dur steht das Bild in A näher als heute, weil dort die alte Kamera (`autoView`) die echten Fingerkuppen misst, das liegt außerhalb von `camPlan`.
-Im Lauf abwärts liegt der rechte Daumen fast die ganze Zeit unter der Hand. Der weite Griff links (Handdrehung 5,9°) ist nicht angefasst.
+Im Lauf abwärts liegt der rechte Daumen fast die ganze Zeit unter der Hand. Der weite Griff links (Handdrehung 5,9°) ist nicht angefasst. (Der weite Griff ist seit Runde 6 behoben, siehe unten.)
+
+### Weiter Griff, Runde 6 (27.12.2026, „heute“ fff2e93 ohne Untersetzen, Vorgänger db59961 Fassung A, neu 52b9e01)
+Ursache gefunden: Die Hand dreht sich in der Planung immer zum gerade spielenden Finger. Im gehaltenen Griff 5 2 1 über die Oktave kippte sie deshalb beim Daumenton zum Daumen (rund 9°), und alle anderen Finger hielten gegen.
+Jetzt erkennt die Planung den gehaltenen weiten Griff (Daumen und Ring- oder kleiner Finger halten zusammen Tasten, die weiter auseinander liegen als die geschlossene Hand) und dreht das Handgelenk dort zum kleinen Finger (`HP.weit` 0,45 in bau.py).
+| Messung (lehrer.js) | heute | Vorgänger | neu |
+|---|---|---|---|
+| Oktavgriff (28 Anschläge): Drehung der Hand, Betrag | 5,9° | 5,9° | 20,8° (17,9 bis 22,8) |
+| Oktavgriff: Drehung zum kleinen Finger hin | -5,0° (zum Daumen) | -5,0° | +20,8° |
+| Oktavgriff: Zeige- bis Ringfinger | 4,5° | 4,5° | 3,4° |
+| Gehaltener weiter Griff (Für Elise links, 22 Anschläge): Drehung zum kleinen Finger | -9,2° | -9,2° | +20,9° |
+| Gehaltener weiter Griff: Mittel- bis Ringfinger | 1,3° | 1,3° | 2,1° |
+| Enge Lage (214 Anschläge): Daumen, Spanne | 21,4°, 4,22 | 21,4°, 4,17 | 21,4°, 4,17 (gegen den Vorgänger unverändert) |
+| Untersatz und Übersatz sichtbar, Ruck Median und größter | 0 und 1 von 21, 0,22 und 0,53 | 17 und 18, 0,12 und 0,34 | 17 und 18, 0,12 und 0,34 |
+Offen: Die Hand schwenkt beim Wechsel zwischen weitem Griff und enger Lage schneller als vorher (größte Drehung je Bild, Probe ohne Browser: Rach rechts 0,80 auf 1,32°, Entertainer links 0,70 auf 1,23°).
+Eine längere Haltezeit als Bedingung nimmt dem Oktavgriff die Drehung wieder (10° statt 21°) und hilft kaum: nicht eingebaut.
+Für Elise links E, E, Gis mit 5 2 1 ist eine Dezime und kein Griff: Die Hand wandert und fächert bei 12,9 s kurz auf. Die Regel „offen“ (Mittel- und Ringfinger bleiben dabei beisammen, 16° auf 6°) ist gebaut, steht aber auf 0,
+weil der Mittelfinger damit bei Sprüngen umschnappte (Werkbank Minutenwalzer links Ruckmax 0,285 auf 0,381).
+
+### Daumen im Lauf, Runde 6 (lauf.js am Übungsstück, verdeckte Zeit je Daumenwechsel)
+| Richtung | heute | Vorgänger und neu | Ziel |
+|---|---|---|---|
+| rechts aufwärts (Untersetzen): je Wechsel, längste Strecke | 0,02 s, 0,12 s | 0,62 s, 0,70 s | 0,25 s |
+| rechts abwärts (Übersetzen) | 0,06 s, 0,12 s | 0,61 s, 1,47 s | 0,25 s |
+| links abwärts (Untersetzen) | 0,02 s, 0,12 s | 0,55 s, 0,70 s | 0,25 s |
+| links aufwärts (Übersetzen) | 0,06 s, 0,12 s | 0,52 s, 1,45 s | 0,25 s |
+Nicht behoben. Gemessen, nicht eingebaut: `ueber` 0 bringt abwärts 0,42 s und 0,52 s am Stück, kostet aber Ruck der Hand (C-Dur rechts 0,17 auf 0,25, Es-Dur 0,22 auf 0,32) und zwei sichtbare Übersätze.
+Aufwärts gehört der vorbereitete Daumen unter die Hand (H6): 0,25 s sind dort nur zu erreichen, wenn er später losgeht, und dann ist er schlechter vorbereitet.
 
 ## Was nie immer richtig sein kann
 - Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
