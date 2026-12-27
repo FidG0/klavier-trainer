@@ -231,6 +231,12 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "{n} Teile · {x}": "{n} {n|part|parts} · {x}",
     "{x} · {n} Teile · {y}": "{x} · {n} {n|part|parts} · {y}",
     "{x} · {n} Teile": "{x} · {n} {n|part|parts}",
+    "{x} · Video fehlt · Neu": "{x} · Video missing · New",
+    "{x} · Video fehlt": "{x} · Video missing",
+    "{x} · Neu": "{x} · New",
+    "{x} · Leicht": "{x} · Easy",
+    "{x} · Mittel": "{x} · Medium",
+    "{x} · Schwer": "{x} · Hard",
 
     /* ---------- Tipps beim ersten Spielen ---------- */
     "Drück auf Play.": "Press Play.",
@@ -271,6 +277,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Hier landen Stücke, die du angefangen hast.": "Pieces you've started show up here.",
     "Teile": "Parts",
     "Video fehlt": "Video missing",
+    "Video fehlt · Neu": "Video missing · New",
     "Leicht": "Easy",
     "Mittel": "Medium",
     "Schwer": "Hard",
