@@ -384,7 +384,7 @@
   }
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
-  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.19, db: -0.09, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002 };
+  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.17, db: -0.07, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002 };
   /* Schlagschatten (26.12., Vorbild in weißen Tasten gemessen): weich (Rand 0,15 bis 0,2 Tasten), am Handrücken 0,37 rechts und 0,28 hoch, 34 % dunkler, im Sprung löst er sich auf rund das Vierfache.
      sw: Radius des Weichzeichners in Handeinheiten (0 = harter Schatten wie bis 6.6.54, auch ?schatten=hart), sf: so viel höher steht die ganze Hand im Flug.
      Handgelenk: deckend bis y1, bei hoch liegender Hand bis zur Tastenunterkante (yk darunter), dann Verlauf über y1 - y0. ymin: dort endet das Netz */
@@ -420,8 +420,8 @@
      noch einmal gezeichnet, und zwar nur dort, wo er hinter der Hand liegt (Tiefenprüfung GREATER): Hautfarbe zum Schattenton gemischt (LK.df), feine Linie am Rand (aus der Blickrichtung der Fläche,
      LK.dk CSS-Pixel breit), Nagel und Falten wie sonst, Deckkraft LK.dd (?dd=0.35). Erster Durchgang ohne Farbe legt je Bildpunkt genau eine Schicht fest, der zweite malt sie (EQUAL), damit sich
      der gebeugte Daumen nicht doppelt überblendet. Gezeichnet werden nur die Dreiecke des Daumens (eigene Liste hinter den Dreiecken der Hand, nD Stück).
-     Stärke: gd in paint, 0 solange die Kuppe frei neben dem Zeigefinger steht (Maß v wie in lauf.js: Abstand zur Mittellinie des Zeigefingers, LK.da bis LK.db: ab -0,19 beginnt es, ab -0,09 gilt es ganz;
-     lauf.js nennt den Daumen ab -0,17 verdeckt. Mit -0,38 bis -0,20 zeichnete es im Minutenwalzer 30,0 s eine Linie am sichtbaren, eng anliegenden Daumen), dann wird nichts gezeichnet.
+     Stärke: gd in paint, 0 solange die Kuppe frei neben dem Zeigefinger steht (Maß v wie in lauf.js: Abstand zur Mittellinie des Zeigefingers, LK.da bis LK.db: ab -0,17 beginnt es, ab -0,07 gilt es ganz;
+     -0,17 ist die Grenze, ab der lauf.js und daumen.js den Daumen verdeckt nennen: solange sie ihn sichtbar nennen, ändert sich kein Bildpunkt. Mit -0,38 bis -0,20 zeichnete es im Minutenwalzer 30,0 s eine Linie am sichtbaren, eng anliegenden Daumen), dann wird nichts gezeichnet.
      Ohne Schalter bleiben beide Shader Zeichen für Zeichen wie vorher (VSD und FSD entstehen erst in init) */
   var nD = 0, nW = 0, GM = 'if(GP.x>-5.&&(vf<0.||vf>=.5))discard;float gm=smoothstep(GP.x,GP.x+.5,vq.x);if(gm<.01)discard;';
   function durchS(v, f) { function er(t, a, b) { if (t.indexOf(a) < 0) throw new Error('KTHand3d durch: ' + a); return t.replace(a, b); }

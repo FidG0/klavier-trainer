@@ -110,3 +110,15 @@ Runde 8 (27.12., nur Fassung A, alles in bau.py, kthandweich.js nur drei Zeilen 
              weitS 8,3 (nacheinander angeschlagen und ab der Dezime auseinander ist kein Griff: Air rechts 85,3 s; zusammen angeschlagene Dezimen bleiben ein Griff).
              Für Elise links, lehrer.js „weiter Griff gehalten“: 10,1 auf 13,0 Grad (Ziel 15, die echten Griffe 14,4 bis 15,2). Von den 22 Anschlägen dort sind 8 die Dezime E E Gis, bei der der kleine Finger loslässt (rund 0 Grad, kein Griff).
              Stärker (KT_WEIT): 0,47 gibt 13,8 Grad, aber ruhe.js Brindisi Finger max 0,118 auf 0,128; 0,50 gibt 15,0 Grad, aber Entertainer 0,120 auf 0,147 (links 13,5 s). Deshalb unverändert 0,45. Verworfen: weitM 0,55 und doppeltes Gewicht der Töne im Griff (Prelude A verliert einen Ton), weitL 32 (kreuzt 0,28 %).
+
+Runde 9 (27.12., nur zeichnen.js): Daumen scheint durch, Daumenreste zwischen den Fingern.
+             Schalter: ?daumen=durch (Standard aus, LK.durch), Deckkraft &dd=0.45 (LK.dd). Liegt die Daumenkuppe unter der Hand, wird der verdeckte Daumen ab dem Grundgelenk nach Hand und Umrisslinie
+             noch einmal gezeichnet, nur dort, wo er hinter der Hand liegt: flacher Hautton zum Schattenton gemischt (LK.df), Umrisslinie wie die der Hand (LK.dl mal so deckend wie die Fläche), Nagel und Falten wie sonst.
+             Vier Durchgänge nur über die Dreiecke des Daumens (rund ein Achtel des Netzes): merken (Tiefe GREATER, ohne Farbe), füllen (EQUAL), alle Bildpunkte des Daumens weit nach hinten stellen, Umrisslinie (Rückseiten).
+             Stärke 0..1 aus durchG(): Abstand der Kuppe zur Mittellinie des Zeigefingers wie in lauf.js, LK.da -0,17 (ab dort nennen lauf.js und daumen.js den Daumen verdeckt) bis LK.db -0,07. Bei 0 wird nichts gezeichnet: Daumen neben der Hand = kein Bildpunkt anders.
+             Mit Schalter bekommen beide Shader Zusätze (durchS in init), ohne Schalter nicht. Prüfen: bild.js --url '?fz=1&daumen=durch' --gegen <Stand ohne Schalter>.
+             Daumenreste (gilt ohne Schalter, LK.dn 0 = aus): Schaut der untergesetzte Daumen jenseits des Zeigefingers zwischen den Fingern hervor (Nagelrest, C-Dur abwärts 5,7 s), blendet der Grundshader
+             diese Bildpunkte aus (NR: Linie des Zeigefingers, nur oberhalb des Knöchels, nur ab dem Grundgelenk). Mit ?daumen=durch bleibt der Rest stehen, er gehört dort zum Schemen.
+             Verworfen: Rand des Schemens aus der Blickrichtung der Fläche statt echter Umrisslinie (dunkler, ausgefranster Fleck), Schemen schon ab dem Ballen (Striche am Ansatz), Stärke schon ab -0,38
+             (zeichnete im Minutenwalzer 30,0 s eine Linie am sichtbaren, eng anliegenden Daumen), Daumenpunkte innerhalb der Randlinie ausblenden (Türkischer Marsch 2,3 s: Loch statt Stummel).
+             Offen: der kleine Stummel am Handrand im Bild des Abtauchens (Türkischer Marsch 2,3 s), der verkürzte Zeigefinger im Minutenwalzer 19,1 und 20,0 s (Bewegung, siehe Übergabe g1k).
