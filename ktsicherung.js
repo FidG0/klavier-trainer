@@ -11,7 +11,9 @@ function obj(t) { try { var o = JSON.parse(t); return o && typeof o === 'object'
 function z(x) { return typeof x === 'number' && isFinite(x); }
 function num(x, lo, hi, d) { x = +x; return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; }
 function txt(x, n) { return typeof x === 'string' ? x.slice(0, n) : ''; }
-function lib() { var a = obj(get('kt:lib')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : []; }
+/* 27.12. (Runde 7): Die Liste kommt von der App (KTCore.libLies). Ist kt:lib unlesbar und der Speicher voll, zeigt die App eine neu aufgebaute Liste aus dem
+   Arbeitsspeicher: Vorher las die Sicherung dann eine leere Liste, und ein Einspielen schrieb nur die Lieder der Datei zurück (die übrigen fehlten in der Liste). */
+function lib() { var a = null; try { if (window.KTCore && window.KTCore.libLies) a = window.KTCore.libLies(); } catch (e) { a = null; } if (!Array.isArray(a)) a = obj(get('kt:lib')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : []; }
 
 function beiseite() { var a = obj(get('kt:lib:kaputt')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === 'object' && typeof x.id === 'string' && x.id; }).slice(0, 200) : []; }
 function bauen() {
