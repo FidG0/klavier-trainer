@@ -68,3 +68,28 @@ Daumenwechsel, Runde 7 (27.12.): Der Daumen war je Wechsel rund 0,6 s verdeckt. 
 Weiter Griff, Runde 7 (27.12.): Die Hand schwenkte in wenigen Bildern in den Griff und zurück (größte Drehung je Bild Rach cis rechts 0,80 auf 1,32 Grad). Jetzt läuft die Drehung des Griffs als eigene Bahn,
              die HP.weitL (64) mal steifer geglättet wird als die Grunddrehung; die Grunddrehung ist damit wieder Punkt für Punkt die ohne weiten Griff. Rach 0,87, Entertainer links 0,76 (ohne Griff 0,70), Revolution rechts 0,46 (0,47).
              Oktavgriff in lehrer.js 19,1 Grad zum kleinen Finger (vorher 20,8), gehaltener weiter Griff in Für Elise links 10,1 Grad (vorher 20,9, aber mit Rückschwung bis minus 13,7; jetzt minus 0,3 bis 12,2). KT_WEITL=0 baut wie vorher.
+
+Rechenzeit und Kamera (27.12., Runde 7): Die Planung rechnet wieder etwa so lang wie ohne Untersetzen, bei Bit für Bit gleichem Ergebnis. Bewegung, Pose und Stellwerte sind unberührt.
+             Beweis: KT_ALT=<Ordner des Stands vorher> node tests/hand-3d/gleich.js [Stück,Stück] [--schnell]     vergleicht alles, was planG zurückgibt (jede Bahn, jede Berührung, die Kamera-Bahn),
+             und die Haltung aus hand() für alle 67 eingebauten Stücke, beide Hände, räumliche und gemalte Hand. Wer an der Rechenzeit dreht, lässt das laufen (rund eine Minute).
+             Was schneller wurde (alles in kthandweich.js): pin() rechnete je Runde drei ganze Fingerkuppen. Jetzt hält es Beugung und Richtung getrennt (kpB, kpR, kup), merkt sich den Anfang je Finger
+             (KP ab Platz 36, pinNeu() verwirft ihn zu Beginn jeder Planung) und rechnet die Proben nach einem verworfenen Schritt nicht neu. hol() rechnet Messzeiten auf demselben Stützpunkt nur einmal.
+             Die Griffsuche (griff, wert) hört auf, sobald eine Stelle sicher schlechter ist, und rechnet den Schritt zurück nicht neu. Kosinus und Sinus der Drehbahn stehen je Stützpunkt in CR und SR,
+             die Felder der Runden werden wiederverwendet. Nichts davon bleibt zwischen zwei Stücken hängen (gleich.js rechnet das erste Stück am Ende noch einmal).
+             FALLE: kpB, kpR und kup wiederholen die Formeln von tipAt, pits und yawS in derselben Reihenfolge. Wer dort etwas ändert, zieht sie mit, sonst zielt die Planung auf eine andere Kuppe als die Zeichnung.
+             Billigere Wege, die NICHT gleich sind und verworfen bleiben: die zweite Planung nähern (Runde 6), sie nur um die Wechsel rechnen (die Glättung wirkt über das ganze Stück, jeder Stützpunkt ändert sich).
+             Kamera: P.K ist jetzt die ganze Planung ohne Unter- und Übersetzen (vorher nur X). camPlan nimmt daraus weiter X. autoView (sehr weite Stellen, Bild breiter als CAM23.max) rechnet die gemessenen
+             Fingerkuppen um: je Finger gemessene Kuppe plus (Kuppe aus P.K minus Kuppe aus P), beides aus hand() zur Zeit der Messung. Ein Finger auf seiner Taste bleibt, wo er ist, freie Finger wandern mit der Hand.
+             Der Versuch der Runde 5 (Finger 2 bis 5 um den Abstand der Bahnen verschieben) schadete, weil er auch Finger verschob, die auf ihrer Taste stehen.
+             Messen: node tests/hand-3d/grundsatz.js (Zeile „Kuppen für autoView: gleich“ heißt: P.K ist Punkt für Punkt die Planung mit HP.unter 0, samt Haltung). Im Spiel: Werkbank-Dienst und
+             tests/kamera/kamera.js, Übungsstück 0 bis 44 s: Breite und Mitte des Bildes wie ohne Untersetzen (vorher bis 5,8 Tasten näher, ab 12 s).
+             Der Rechenstrang (kthandplan.js) übergibt P.K mit. Preis: je Hand mit Wechsel 7 Felder mehr im Speicher, und an weiten Stellen zwei Aufrufe von hand() je Bild und Hand,
+             aber nur 1,5 s um einen Wechsel herum oder solange die beiden Bahnen noch auseinander liegen (kamKuppen in autoView, merkt sich die Zeiten der Wechsel in P.kU).
+             Ein Aufruf von hand() kostete auf dem Bau-Rechner rund 0,17 bis 0,28 ms. Am Handy ist das nicht gemessen.
+             Rechenzeit, zeit.js, je bester Wert aus 5 Runden in der Schlusskette, der Rechner war dabei belastet (Last 4 bis 16), also keine Messung in Ruhe:
+             heute (ohne Untersetzen) / Vorgänger / neu: Revolution 293 / 701 / 301 ms, Fantaisie 412 / 871 / 367, Minutenwalzer 200 / 311 / 169, Entertainer 394 / 804 / 384,
+             Troldhaugen (längstes Stück, 3828 Töne) 603 / 1339 / 746. Troldhaugen liegt damit über dem Ziel von 15 % (lange Töne: viele Messpunkte je Ton in drop() und hol()),
+             eine zweite Messung direkt danach ergab dort 737 gegen 677 ms. Die Zeit wächst gleichmäßig mit der Zahl der Töne (Fantaisie einmal, doppelt, dreifach: 151, 156, 148 ms je 1000 Töne).
+             Weiter Griff und Kamera: Der weite Griff (Runde 6) verschiebt die Bahn, der die Kamera folgt (Rachmaninow cis links 25,35 s: 2,12 Tasten). Im Spiel gemessen gegen den Stand ohne Untersetzen:
+             Rachmaninow cis 26 bis 29 s Bildmitte bis 2,2 Tasten daneben, Minutenwalzer 66 bis 76 s zeigt 32 statt 26 Tasten (die Breite kippt dort an der Schwelle CAM23.max auf die andere Kamera).
+             Mit HP.weit 0 ist beides weg. Nicht geändert: Abhilfe wäre, P.K auch ohne weiten Griff zu planen, das kostet für jede Hand mit weitem Griff eine zweite Planung.
