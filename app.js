@@ -2729,7 +2729,7 @@ function fingerDP(ev, side) {
 /* Spannen wie oben, aber „entspannt“ nach Lehrbuch: ab der Quinte nimmt man außen den fünften Finger, der dritte reicht bis zur Quarte */
 var SPAN24 = Object.assign({}, FSPAN, { '12': [-5, -3, 1, 5, 8, 10], '13': [-4, -2, 3, 5, 8, 11], '14': [-3, -1, 4, 7, 9, 12], '24': [1, 1, 3, 5, 6, 7], '25': [2, 2, 4, 8, 9, 10], '34': [1, 1, 1, 2, 3, 4], '45': [1, 1, 1, 2, 4, 5] });
 var SP24 = []; Object.keys(SPAN24).forEach(function (k) { SP24[+k] = SPAN24[k]; });
-var F24 = { eng: 1.51, weit: 0.58, zwang: 0.49, unter: 3.78, uebS: 3.19, kreuz: 20, gleich: 14, wdh: 5, dS: 4.09, kS: 4.99, dSg: 0.32, kSg: 1.04, schwach: 0.47, lage: 0.48, huepf: 4.19, um: 2, halt: 15.19, vier: 0.69, frei: 0.3, dreh: 4.88, gE: 0.73, gW: 0.74, gW2: 0.74, lE: 1.55, lW: 1.82, weich: 0.03, u4: 1.41, quart: 1.19, drei5: 0.73, lageE: 0.73, lageW: 0.39, form: 2.8, form2: 0.46, figur: 2, ruhU: 0.8, chrom: 10.69, terz: 0.8, griffS: 0.39, weg: 0.5 };
+var F24 = { eng: 1.51, weit: 0.58, zwang: 0.49, unter: 3.78, uebS: 3.19, kreuz: 20, gleich: 14, wdh: 5, dS: 4.09, kS: 4.99, dSg: 0.32, kSg: 1.04, schwach: 0.47, lage: 0.48, huepf: 4.19, um: 2, halt: 15.19, vier: 0.69, frei: 0.3, dreh: 4.88, gE: 0.73, gW: 0.74, gW2: 0.74, lE: 1.55, lW: 1.82, weich: 0.03, u4: 1.41, quart: 1.19, drei5: 0.73, lageE: 0.73, lageW: 0.39, form: 2.8, form2: 0.46, figur: 2, ruhU: 0.8, chrom: 10.69, terz: 0.8, griffS: 0.39, weg: 0.5, los: 0.25 };
 function f24Griff(fa, pa, fb, pb, side) {   /* zwei Töne zugleich: tieferer Finger zuerst */
   var T = SP24[fa * 10 + fb], d = (pb - pa) * side, c = 0;
   if (d < T[2]) c += (T[2] - d) * F24.gE; if (d > T[3]) c += (d - T[3]) * (fa === 1 ? F24.gW : F24.gW2);
@@ -2742,8 +2742,8 @@ var F24X = [0, 0, 1.15, 2.05, 2.95, 4];   /* wo die Finger in Ruhe liegen, in we
 function f24Weg1(fa, pa, fb, pb, side, gap) {   /* Weg der ganzen Hand zwischen zwei Anschlägen, je schneller desto teurer. Eine Taste Spielraum gleichen die Finger aus */
   var d = Math.abs((keyU(pb) - keyU(pa)) * side - F24X[fb] + F24X[fa]) - 1; return d <= 0 ? 0 : F24.weg * Math.min(14, d * Math.min(3, 0.25 / Math.max(0.06, gap)));
 }
-function f24Folge(fa, pa, fb, pb, side, eil) {   /* zwei Töne nacheinander. eil 0 (Zeit genug) bis 1 (schnell) */
-  var W = F24; if (fa === fb) return pa === pb ? 0 : W.gleich * (0.35 + 0.65 * eil) + 0.25 * Math.abs(pa - pb);
+function f24Folge(fa, pa, fb, pb, side, eil, los) {   /* zwei Töne nacheinander. eil 0 (Zeit genug) bis 1 (schnell). los: der erste Ton ist schon losgelassen (27.12., Runde 6) */
+  var W = F24; if (fa === fb) return pa === pb ? 0 : W.gleich * (0.35 + 0.65 * eil) * (los ? W.los : 1) + 0.25 * Math.abs(pa - pb);
   if (pa === pb) return W.wdh;
   var auf = fa < fb, f1 = auf ? fa : fb, f2 = auf ? fb : fa, d = (auf ? pb - pa : pa - pb) * side, T = SP24[f1 * 10 + f2], c = 0;
   if (d < 0) {
@@ -2786,7 +2786,7 @@ function f24Drei(fa, pa, fb, pb, fc, pc, side, eil) {   /* Lage der Hand über d
 /* ---- 26.12. Schule: erkannte Tonleitern, chromatische Läufe und Dreiklang-Arpeggien bekommen den Fingersatz der Klavierschulen.
    Anlass (Marvin 26.12. 20:33 Berlin): „so wie ein Klavierlehrer es einem beibringen würde“. Regeln und Quellen: tests/fingersatz/REGELN.md, Prüfung: tests/fingersatz/schule.js.
    dur und moll: Finger je Stufe 1 bis 7 für rechts und links, nach Grundton C bis H. Die Wertesuche (abgleich.js) kennt diese Tabellen nicht. ---- */
-var SCHULE = { an: true, k: 40, min: 7, minA: 5, gap: 0.75,
+var SCHULE = { an: true, k: 40, min: 7, minA: 5, gap: 0.75, minL: 7, lk: 0.5,
   dur: ['1231234 1432132', '2312341 3214321', '1231234 1432132', '3123412 3214321', '1231234 1432132', '1234123 1432132', '2341231 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 3214321', '1231234 1321432'],
   moll: ['1231234 1432132', '3412312 3214321', '1231234 1432132', '3123412 2143213', '1231234 1432132', '1234123 1432132', '3412312 4321321', '1231234 1432132', '3412312 3214321', '1231234 1432132', '4123123 2132143', '1231234 1321432'],
   /* 26.12. Runde 4 (Fund des Prüfers): melodisch aufwärts (erhöhte 6. Stufe) greift rechts ab Cis und Fis anders als harmonisch, natürlich (tiefe 7. Stufe) links ab Gis, sonst läge der Daumen auf Ais, Dis oder Fis. Quellen: tests/fingersatz/REGELN.md F5a bis F5c */
@@ -2844,7 +2844,20 @@ function f24Schule(st, side) {
     if (!F) { j = lauf(i, r, 3, 5); if (j - i + 1 >= SCHULE.minA) F = f24Arp(toene(i, j), r, side); }
     if (F) { for (k = i; k <= j; k++) st[k].sf = F[k - i]; i = j; } else i++;
   }
-  st.forEach(function (s) { if (s.sf) s.K.forEach(function (g) { if (g.f[0] !== s.sf) g.c += SCHULE.k; }); });
+  /* 27.12. (Runde 6): Fünf-Finger-Lage. Eine gebundene Folge einzelner Töne, die genau fünf weiße Tasten nebeneinander braucht (Für Elise: E Dis E Dis E H D C A),
+     spielt die Schule in einer Lage: jeder Finger hat seine Taste, die schwarze nimmt der Finger der weißen darunter. Weich (SCHULE.lk je Ton), damit der Zusammenhang
+     davor und danach weiter mitreden kann. Nicht, wenn dabei Daumen oder kleiner Finger auf Schwarz kämen, und nicht in erkannten Leitern und Dreiklängen. */
+  var wt = function (q) { return Math.floor(q / 12) * 7 + [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][q % 12]; };
+  for (i = 0; i < n; i = j + 1) {
+    j = i; if (!ein(i)) continue;
+    while (ein(j + 1) && st[j + 1].s - st[j].s < SCHULE.gap && st[j + 1].s - st[j].ps[0].e < 0.12) j++;
+    if (j - i + 1 < SCHULE.minL) continue;
+    var lo = 1e9, hi = -1e9, gut = true; for (k = i; k <= j; k++) { var u = wt(P(k)); if (u < lo) lo = u; if (u > hi) hi = u; if (st[k].sf) gut = false; }
+    if (!gut || hi - lo !== 4) continue;
+    for (k = i; k <= j; k++) { u = wt(P(k)) - lo; if (isBlack[P(k)] && (u === 0 || u === 4)) gut = false; }
+    if (gut) for (k = i; k <= j; k++) st[k].lf = side > 0 ? wt(P(k)) - lo + 1 : 5 - (wt(P(k)) - lo);
+  }
+  st.forEach(function (s) { if (s.sf) s.K.forEach(function (g) { if (g.f[0] !== s.sf) g.c += SCHULE.k; }); else if (s.lf) s.K.forEach(function (g) { if (g.f[0] !== s.lf) g.c += SCHULE.lk; }); });
 }
 /* ---- 26.12. Runde 4 (Fund K7, Für Elise begann 3 2 3 2 3 1 und kam später als 5 4 5 4 5 2): Dieselbe Tonfolge (gleiche Tasten, gleicher Rhythmus, gleiche gehaltene Töne, mindestens 5 Anschläge)
    bekommt überall im Stück denselben Fingersatz. Gleiche Stellen werden zu Gruppen verbunden, jede Stelle stimmt mit ihrem Fingersatz aus dem zweiten Durchgang ab.
@@ -2908,7 +2921,10 @@ function f24Weg(ev, side, FM, G) {
   st[0].V = [st[0].K.map(function (q) { return q.c; })]; st[0].Z = null;
   for (k = 1; k < st.length; k++) {
     var A = st[k - 1], B = st[k], C = st[k - 2], gap = B.s - A.s, eil = clamp(1.25 - gap * 1.1, 0.15, 1) * (A.ps.length > 1 && B.ps.length > 1 ? W.griffS : 1), ruh = Math.max.apply(null, A.ps.map(function (n) { return n.e; })) < B.s - 0.35 || gap > 1.2;
-    var w = ruh ? W.frei : 1, P1 = B.P1 || A.K.map(function (qa, a) { return B.K.map(function (qb, b) { var t = 0; B.ps.forEach(function (n, y) { var z = nah(A, n.p); t += f24Folge(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, eil) + f24Weg1(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, gap); }); return t / B.ps.length * w + halt(A, a, B, b); }); });
+    /* 27.12. (Runde 6, Für Elise endete rechts auf dem A mit 2 statt 1): Ist der Ton davor schon losgelassen und Zeit bis zum nächsten (Atempause zwischen zwei Figuren),
+       setzt die Hand neu an. Derselbe Finger auf einer anderen Taste ist dann kein Hüpfen, er kostet nur noch einen Teil (F24.los) */
+    var los = gap >= 0.4 && Math.max.apply(null, A.ps.map(function (n) { return n.e; })) < B.s - 0.12;
+    var w = ruh ? W.frei : 1, P1 = B.P1 || A.K.map(function (qa, a) { return B.K.map(function (qb, b) { var t = 0; B.ps.forEach(function (n, y) { var z = nah(A, n.p); t += f24Folge(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, eil, los) + f24Weg1(qa.f[z], A.ps[z].p, qb.f[y], n.p, side, gap); }); return t / B.ps.length * w + halt(A, a, B, b); }); });
     var g2 = C && !ruh && !A.ruh && B.s - C.s < 1.3 ? clamp(1.3 - (B.s - C.s) * 0.7, 0.3, 1) : 0, P2 = B.P2 || null;
     if (g2 && !P2) {
       var J = B.ps.map(function (n) { var z = nah(A, n.p), x = nah(C, C.ps.length > 1 ? n.p : A.ps[z].p); return [x, C.ps[x].p, z, A.ps[z].p, n.p, new Array(216)]; });   /* je Finger-Dreier nur einmal rechnen */
