@@ -212,11 +212,13 @@
       g.i.forEach(function (i) { var c = C[i], q = c.rt || RT0[c.f]; res[i] = [bx - (c.u - sd * u * (q[0] * cr + q[1] * CT * sr)), bo - c.y * hr - u * (-q[0] * sr + q[1] * CT * cr), HP.gw]; });
     }
     /* 27.12. Rechenzeit: die Felder der Runden einmal anlegen und je Runde leeren statt neu anlegen (gleiche Werte, weniger Aufräumarbeit für den Browser) */
-    var FW = new Float64Array(n), FX = new Float64Array(n), FY = new Float64Array(n), FO = new Float64Array(n), FT = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+    var GO = null, GG = null, FW = new Float64Array(n), FX = new Float64Array(n), FY = new Float64Array(n), FO = new Float64Array(n), FT = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
     for (var it = 0; it < 7; it++) {
       W = FW.fill(0); ax = FX.fill(0); ay = FY.fill(0); ao = FO.fill(0);
-      C.forEach(function (c, ci) { var a = K(c.s - HP.vorab), b = K(c.we || c.e), q = c.rt || RT0[c.f], z = res[ci];
-        for (k = a; k <= b; k++) { var cr = CR[k], sr = SR[k], dt = k * h + t0 - c.s, g = dt < 0.12 ? 1 : HP.hold + (1 - HP.hold) * Math.exp(-(dt - 0.12) / 0.10); g *= z[2] * (c.f === 0 || c.f === 4 ? HP.out : 1);   /* Daumen und kleiner Finger fuehren die Hand, die mittleren gleichen mit dem Winkel aus */
+      /* 27.12. Rechenzeit: Wie schwer ein Stützpunkt für eine Berührung wiegt, hängt nur an seiner Zeit nach dem Anschlag, nicht an der Runde. Die erste Runde merkt es sich (GG ab GO[ci]), die weiteren lesen es dort */
+      if (!GO) { GO = new Int32Array(C.length + 1); for (i = 0; i < C.length; i++) GO[i + 1] = GO[i] + K(C[i].we || C[i].e) - K(C[i].s - HP.vorab) + 1; GG = new Float64Array(GO[C.length]); }
+      C.forEach(function (c, ci) { var a = K(c.s - HP.vorab), b = K(c.we || c.e), q = c.rt || RT0[c.f], z = res[ci], go = GO[ci] - a, gm = GO[ci + 1] - GO[ci];
+        for (k = a; k <= b; k++) { var cr = CR[k], sr = SR[k], g; if (it > 0 && k - a < gm) g = GG[go + k]; else { var dt = k * h + t0 - c.s; g = dt < 0.12 ? 1 : HP.hold + (1 - HP.hold) * Math.exp(-(dt - 0.12) / 0.10); if (k - a < gm) GG[go + k] = g; } g *= z[2] * (c.f === 0 || c.f === 4 ? HP.out : 1);   /* Daumen und kleiner Finger fuehren die Hand, die mittleren gleichen mit dem Winkel aus */
           W[k] += g; ax[k] += g * (c.u - sd * u * (q[0] * cr + q[1] * CT * sr) + z[0]); ay[k] += g * c.y; ao[k] += g * (u * (-q[0] * sr + q[1] * CT * cr) + z[1]); } });
       /* lange Pausen: Hand bleibt liegen und faehrt erst rechtzeitig los */
       var last = -1; for (k = 0; k < n; k++) if (W[k] > 0) { if (last >= 0 && k - last > 60) { var m0 = ax[last] / W[last], m1 = ay[last] / W[last], m2 = ao[last] / W[last]; for (j = last + 12; j < k - 42; j++) { W[j] = 0.004; ax[j] = 0.004 * m0; ay[j] = 0.004 * m1; ao[j] = 0.004 * (m2 + 0.25); } } last = k; }
