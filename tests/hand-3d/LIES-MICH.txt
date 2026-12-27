@@ -27,3 +27,12 @@ Untersetzen, Runde 4 (26.12.): Grundsatz und zwei Fassungen.
              Noch sichtbarer (utk -0,36, ukw 60, udreh 0,12: 19 von 21) heißt praktisch kein Untersetzen mehr, die Hand springt dann wie vor Runde 3.
              Messen: lehrer.js (Zeile KUPPE: Daumen-Anschläge im Untersatz mit sichtbarer Kuppe), daumen.js (Spalte „Untersatz: Kuppe sichtbar“), grundsatz.js.
              Stellwerte dazu: HP.ymu, HP.utk (Suchgrenze in tuck()), HP.ukw (Gewicht in griff()), HP.udreh (Drehung in der Drehbahn und in tuck()), HP.utc (Beugung beim Untersetzen, 0 = aus, brachte nichts).
+Untersetzen, Runde 5 (27.12.): A ist Vorgabe im Bau (python3 tests/hand-3d/bau.py ohne KT_VARIANTE), B bleibt baubar und unverändert (lehrer.js Ausgabe Zeichen für Zeichen wie vorher).
+             Kamera: planG rechnet für Hände mit Wechsel eine zweite Bahn ohne Gleiten (P.K: t0, n, h, X), camPlan in app.js nimmt P.K statt P. grundsatz.js prüft je Hand „Kamera-Bahn: gleich“ gegen HP.unter 0.
+             Das kostet Rechenzeit: zeit.js Revolution 314 ms (heute, kein erkannter Wechsel) gegen 635 ms (neu, 309 Wechsel-Berührungen, beide Hände doppelt geplant).
+             NICHT behoben: Ist das Bild breiter als CAM23.max, zeichnet die alte Kamera (autoView in app.js) und die misst die echten Fingerkuppen des letzten Bildes. Dort (Übungsstück 14 bis 18 s, Es-Dur, H-Dur) steht das Bild in A näher als heute.
+             Daumenkuppe: lugte in A zwischen Zeige- und Mittelfinger hervor. Jetzt beugt sich der Daumen nur am Wechsel stärker: HP.utc 0,9 (Zielbeugung in greif() und griff() statt HP.c1[0]), HP.dmu 1,0 (Beugegrenze statt HP.dmax, über ymx() nur bei c.ub).
+             utc 1,0 hob den Ruck (C-Dur 0,20, Es-Dur 0,32), 0,9 liegt bei 0,17 und 0,22. HP.ubz 0,12: der Daumen streckt sich beim Zurückkommen schneller. Die kleine Beule an der Handkante danach ist damit nur kleiner, nicht weg.
+             Schnelle Läufe: HP.unterT 0,10 für A (B 0,15). lehrer.js C-Dur schnell Ruck max 0,53 auf 0,31, Werkbank Minutenwalzer rechts Sprünge 171 auf 60. Preis: der Daumen ist dort öfter verdeckt (daumen.js Minutenwalzer gesamt 4,9 auf 12,8 %).
+             Stellwerte zum Probieren ohne Datei zu ändern: KT_UTC, KT_DMU, KT_UBZ, KT_UNTERT vor bau.py (nur Fassung A). Zurück auf 0,15: KT_UNTERT=0.15 python3 tests/hand-3d/bau.py
+             bewegung.py (Werkbank): „Öffnen“ zählt die 0,45 s um einen Daumenwechsel nicht mehr mit (dort wandert der Daumen mit Absicht zur Hand und zurück).
