@@ -19,7 +19,7 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
       var p = an(q.yaw, q.c), b = p[1] * CT, X = o.x + sd * k * (p[0] * cr + b * sr), Y = o.y - k * (b * cr - p[0] * sr), ex = (cl(X, m - w, m + w) - X) * sd / k, ey = -(cl(Y, i.kt + i.kh * 0.16, i.kt + i.kh * (c.bl ? 0.60 : 0.92)) - Y) / k, e = ex * cr - ey * sr, g = (ex * sr + ey * cr) / CT;
       if (Math.abs(e) + Math.abs(g) < 0.004) break;
       var a1 = an(q.yaw + H, q.c), b1 = an(q.yaw, q.c + H), A = (a1[0] - p[0]) / H, C = (a1[1] - p[1]) / H, B = (b1[0] - p[0]) / H, G = (b1[1] - p[1]) / H, p1 = A * A + C * C + 0.02, r1 = B * B + G * G + 0.02, s1 = A * B + C * G, u1 = A * e + C * g, v1 = B * e + G * g, de = p1 * r1 - s1 * s1;
-      q.yaw = cl(q.yaw + (u1 * r1 - v1 * s1) / de, YMIN[f] - HP.uber, YMAX[f] + HP.uber); q.c = cl(q.c + (v1 * p1 - u1 * s1) / de, Math.min(c0, 0.16), f ? HP.fmax : HP.dmax); }
+      q.yaw = cl(q.yaw + (u1 * r1 - v1 * s1) / de, YMIN[f] - HP.uber, YMAX[f] + HP.uber); q.c = cl(q.c + (v1 * p1 - u1 * s1) / de, Math.min(c0, 0.16), f ? HP.fmax : DMU || HP.dmax); }
     return [cl(q.yaw - y0, -HP.rmax, HP.rmax), cl(q.c - c0, -0.4, 0.4)];
   }
   function hand(P, i) {
@@ -29,7 +29,7 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
       for (n = Math.max(0, j - 1); n <= j + 1; n++) if (L[n]) {   /* zwei Töne kurz hintereinander: der alte Rest geht genau so schnell, wie der neue kommt */
         var q = L[n], v = L[n - 1], z = L[n + 1], ve = Math.min(HP.tvor, v ? Math.max(0.05, q.s - v.s) : 9), na = Math.min(HP.tnach, z ? Math.max(0.05, z.s - q.s) : 9), en = Math.max(q.s, Math.min(q.e, z ? z.s - na : 1e9));
         var h = t < q.s ? ss((t - q.s + ve) / ve) : 1 - ss((t - en) / na); if (h > 0) { var r = rest(P, i, f, q, en), x = en > q.s + 0.05 ? ss((t - q.s) / (en - q.s)) : 0; y += (r[0][0] + (r[1][0] - r[0][0]) * x) * h; c += (r[0][1] + (r[1][1] - r[0][1]) * x) * h; W[f] = Math.max(W[f], h); } }
-      o.P[f].yaw += y; o.P[f].c = cl(o.P[f].c + c, 0, f ? HP.fmax : HP.dmax);
+      o.P[f].yaw += y; o.P[f].c = cl(o.P[f].c + c, 0, f ? HP.fmax : DMU || HP.dmax);
     }
     /* wer gerade nicht spielt, macht dem nachgestellten Nachbarn Platz, sonst liegen zwei Finger übereinander */
     setTilt(o.tilt); for (n = 0; n < 2; n++) for (f = 1; f < 4; f++) { var a = tipAt(f, o.P[f], 0), b = tipAt(f + 1, o.P[f + 1], 0), lk = HP.luft * 0.6 - (b[0] - a[0]), fa = 1.02 - W[f], fb = 1.02 - W[f + 1]; if (lk > 0) { lk *= Math.min(1, 1.5 * Math.max(fa, fb)) / (fa + fb); o.P[f].yaw -= lk * fa / Math.max(0.5, a[1] - J0[f][0][1]); o.P[f + 1].yaw += lk * fb / Math.max(0.5, b[1] - J0[f + 1][0][1]); } }
@@ -45,7 +45,7 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
 # ueber (Übersetzen: wie weit die Hand beim Daumenton schon unterwegs ist; 0,3 nimmt der Hand den Ruck, der Daumen liegt dafür beim Anschlag schon halb unter der Hand),
 # utc (Beugung des Daumens beim Untersetzen, 0 = wie sonst),
 # udreh (zusätzliche Drehung des Handgelenks beim Untersatz, im Bogenmaß), ukw (wie stark die Griffsuche die Hand nachrückt, damit der Daumen nicht weiter als utk untersetzen muss). ymu 0,60 ist die Grenze des Daumens an einem Wechsel, sonst gilt YMAX[0] aus modell.js.
-VARIANTEN = {'A': ('0.8', '0.60', '0', '0', '0', '0.3'), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0')}
+VARIANTEN = {'A': ('0.8', '0.60', '0', '0', os.environ.get('KT_UTC', '0.9'), '0.3', os.environ.get('KT_DMU', '1.0'), os.environ.get('KT_UBZ', '0.12')), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0', '0', '0')}
 # Vorgabe A (27.12., Empfehlung des Hauptfadens, der Eigentümer wählt am Film): Die Hand gleitet ruhig (Ruck am Wechsel C-Dur 0,15 statt 0,29), der Daumen liegt rund 0,5 s ganz unter der Hand.
 # B bleibt mit KT_VARIANTE=B baubar: Von oben sieht man die Daumenkuppe an der Handkante (Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“), die Hand ruckt dafür fast wie ohne Untersetzen.
 VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'A')]
@@ -60,7 +60,7 @@ kopf, rest = m.split('/*KOPF*/\n')[1].split('/*PITS*/\n')
 grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
-for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ','),
+for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0, dmu: 0, ubz: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ', dmu: ' + VAR[6] + ', ubz: ' + VAR[7] + ','),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.36, 0.38, 0.40, 0.36]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
