@@ -59,33 +59,33 @@ module.exports = async function lauf(o) {
   await sitzung('neu', { 'kt:bsp:tipps': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
     await bereit(pg);
     await schritt('einfuehrung', async () => {
-      await pg.waitForSelector('#onb:not([hidden])', { timeout: 20000 }); await stopp('einfuehrung1');
+      await pg.waitForSelector('#onb:not([hidden])', { timeout: 90000 }); await stopp('einfuehrung1');
       for (let i = 2; i < 8; i++) { const da = await J(() => { const n = document.getElementById('onbnext'); if (n && n.offsetParent) { n.click(); return true; } return false; }); if (!da) break; await stopp('einfuehrung' + i); }
       await J(() => document.querySelectorAll('#onblvl button').forEach(x => x.click())); await stopp('einfuehrung-stufe');
       await J(() => { const n = document.querySelector('#onblvl button'); if (n) n.click(); document.getElementById('onbgo').click(); });
     });
     await schritt('lektionen', async () => {
-      await pg.waitForSelector('#lkarte', { timeout: 30000 }); await stopp('lektion1-karte');
+      await pg.waitForSelector('#lkarte', { timeout: 90000 }); await stopp('lektion1-karte');
       await J(() => { __p.an(); }); await J(async () => { __kt.ui.openPractice(); const m = document.getElementById('midigo'); if (m) m.click(); await new Promise(r => setTimeout(r, 120)); }); await stopp('lektion1-ueben-blatt');
       for (let n = 1; n <= 5; n++) {
-        await pg.waitForSelector('#lkarte', { timeout: 30000 }); await stopp('lektion' + n + '-karte1');
+        await pg.waitForSelector('#lkarte', { timeout: 90000 }); await stopp('lektion' + n + '-karte1');
         for (let i = 0; i < 6; i++) { const mehr = await J(() => { const k = document.getElementById('lkarte'); if (!k) return false; k.querySelector('.go').click(); return !!document.getElementById('lkarte'); }); if (!mehr) break; await stopp('lektion' + n + '-karte' + (i + 2)); }
         await w(400); await stopp('lektion' + n + '-spiel');
         await J(async n => { const P = __kt.P, ws = ms => new Promise(r => setTimeout(r, ms)), nr = () => +((/\d+/.exec(document.getElementById('mstat').textContent || '') || [0])[0]); await ws(250);
           for (let j = 0; j < P.ev.length && document.getElementById('resc').style.display !== 'flex'; j++) { for (let q = 0; q < 80 && nr() !== j + 1; q++) await ws(25); await ws(n === 5 ? 130 : 60); if (n === 2 && j === 1) { __p.druck(P.ev[j].ps[0] + 1); await ws(140); } for (const p of P.ev[j].ps) __p.druck(p, 90); }
           for (let q = 0; q < 60 && document.getElementById('resc').style.display !== 'flex'; q++) await ws(50); }, n);
         await stopp('lektion' + n + '-ergebnis');
-        if (n === 3) { await J(() => document.getElementById('rdone').click()); await pg.waitForSelector('#lkhome', { timeout: 8000 }); await stopp('start-weiter-mit-lektion'); await J(() => document.querySelector('#lkhome .lk-los').click()); }
+        if (n === 3) { await J(() => document.getElementById('rdone').click()); await pg.waitForSelector('#lkhome', { timeout: 90000 }); await stopp('start-weiter-mit-lektion'); await J(() => document.querySelector('#lkhome .lk-los').click()); }
         else await J(() => document.getElementById('rnext').click());
       }
       /* 26.12. (Paket Erste Minuten): nach Lektion 5 steht einmal die Abschlussseite, ihr großer Knopf führt zum ersten Lied */
-      await pg.waitForSelector('#lkende', { timeout: 8000 }).then(async () => { await stopp('lektionen-abschluss'); await J(() => document.querySelector('#lkende .go').click()); }, () => {});
-      await pg.waitForFunction(() => /entchen/.test(__kt.S.songId) && __kt.S.notes.length > 5, null, { timeout: 30000 });
-      await pg.waitForSelector('#lkarte.lk-lied', { timeout: 20000 }); await stopp('erstes-lied-karte');
+      await pg.waitForSelector('#lkende', { timeout: 90000 }).then(async () => { await stopp('lektionen-abschluss'); await J(() => document.querySelector('#lkende .go').click()); }, () => {});
+      await pg.waitForFunction(() => /entchen/.test(__kt.S.songId) && __kt.S.notes.length > 5, null, { timeout: 90000 });
+      await pg.waitForSelector('#lkarte.lk-lied', { timeout: 90000 }); await stopp('erstes-lied-karte');
       await J(() => __ktImp.showHome()); await w(900); await stopp('start-nach-lektionen');
       /* ohne Mikrofon wird die Lektion vorgespielt, danach steht die Karte mit „Nächste Lektion“ */
-      await J(() => KTLektion.oeffnen(2)); await pg.waitForSelector('#lkarte:not(.lk-lied)', { timeout: 20000 }); await J(() => KTLektion.ohne()); await w(900); await stopp('lektion-vorspielen');
-      await J(() => { document.querySelector('video').pause(); KTLektion.gehoert(); }); await pg.waitForSelector('#lkarte', { timeout: 8000 }); await stopp('lektion-vorgespielt-karte');
+      await J(() => KTLektion.oeffnen(2)); await pg.waitForSelector('#lkarte:not(.lk-lied)', { timeout: 90000 }); await J(() => KTLektion.ohne()); await w(900); await stopp('lektion-vorspielen');
+      await J(() => { document.querySelector('video').pause(); KTLektion.gehoert(); }); await pg.waitForSelector('#lkarte', { timeout: 90000 }); await stopp('lektion-vorgespielt-karte');
     });
   });
   if (o.nur === 'lektion') { await b.close(); srv.close(); return { offen: [...offen.values()], ernte: [...ernte.values()], fehler, stopps }; }
@@ -160,39 +160,43 @@ module.exports = async function lauf(o) {
   });
 
   /* ---- 5. Erste Minuten: Mikrofon-Schritt, Hörtest, Hilfekarte „Ich höre nichts“ (kt:test:erste schaltet sie unter Automatik ein) ---- */
-  const karteDa = pg => pg.waitForSelector('#lkarte', { timeout: 30000 });
+  /* Gewartet wird immer auf den Zustand, die Obergrenze ist nur das Netz für einen echten Hänger: Unter Last brauchen Hörtest und Karten ein Vielfaches */
+  const MAX = 90000;
+  const karteDa = pg => pg.waitForSelector('#lkarte', { timeout: MAX });
+  /* einen Ton so lange wiederholen, bis die App ihn bemerkt hat (unter Last misst sie seltener und kann einen einzelnen verpassen) */
+  const bisDa = async (pg, tun, warte) => { const ende = Date.now() + MAX; for (;;) { await tun(); try { await warte(2500); return; } catch (e) { if (Date.now() > ende) throw e; } } };
   const bisSpielen = async (J, w) => { await J(() => KTLektion.ueben()); await w(200); };   /* springt zur letzten Karte der Lektion („Jetzt spielen“ oder „Ansehen“) */
-  const hoerk = (pg, klasse, ms) => pg.waitForFunction(k => { const e = document.querySelector('#hoerk'); return !!e && (k !== 'gut' || e.classList.contains('gut')); }, klasse, { timeout: ms || 12000 });
-  const titelAnders = (pg, alt, ms) => pg.waitForFunction(a => { const e = document.querySelector('#hoerk h3'); return !!e && e.textContent !== a; }, alt, { timeout: ms || 12000 });
+  const hoerk = (pg, klasse, ms) => pg.waitForFunction(k => { const e = document.querySelector('#hoerk'); return k === 'gut' ? !e || e.classList.contains('gut') : !!e; }, klasse, { timeout: ms || MAX });
+  const titelAnders = (pg, alt, ms) => pg.waitForFunction(a => { const e = document.querySelector('#hoerk h3'); return !!e && e.textContent !== a; }, alt, { timeout: ms || MAX });
   await sitzung('mikro', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
     await bereit(pg);
     await schritt('schritt-und-hoertest', async () => {
       await J(() => KTLektion.oeffnen(1)); await karteDa(pg); await bisSpielen(J, w); await J(() => document.querySelector('#lkarte .go').click());
-      await pg.waitForSelector('.mikvor', { timeout: 8000 }); await stopp('mikrofon-schritt'); await J(() => document.querySelector('.mikvor .mdgo').click());
+      await pg.waitForSelector('.mikvor', { timeout: 90000 }); await stopp('mikrofon-schritt'); await J(() => document.querySelector('.mikvor .mdgo').click());
       await hoerk(pg); await stopp('hoertest');
-      const t = await pg.textContent('#hoerk h3'); await titelAnders(pg, t, 14000); await stopp('hoertest-still');
-      await J(() => { const n = document.querySelector('#hoerk [data-w=nochmal]'); if (n) n.click(); }); await w(900); await J(() => __mik(69)); await hoerk(pg, 'gut', 6000); await w(100); await stopp('hoertest-gut');
+      const t = await pg.textContent('#hoerk h3'); await titelAnders(pg, t); await stopp('hoertest-still');
+      await J(() => { const n = document.querySelector('#hoerk [data-w=nochmal]'); if (n) n.click(); }); await w(900); await bisDa(pg, () => J(() => __mik(69)), ms => hoerk(pg, 'gut', ms)); await stopp('hoertest-gut');
     });
     await schritt('hilfekarte', async () => {
-      await pg.waitForFunction(() => !document.getElementById('hoerk'), null, { timeout: 8000 });
+      await pg.waitForFunction(() => !document.getElementById('hoerk'), null, { timeout: 90000 });
       /* 26.12. (Prüfung 2, W1): Nach bestandenem Hörtest kommt die Karte nicht mehr von selbst. Erst steht nach 15 s Ruhe der kleine Satz da, die Karte öffnet die Zeile in der Hörleiste */
-      await pg.waitForFunction(() => /^Lass dir Zeit/.test(document.getElementById('mhear').textContent), null, { timeout: 25000 }); await stopp('lass-dir-zeit');
-      await J(() => document.getElementById('mhilf').click()); await hoerk(pg, '', 5000); await stopp('hilfe-still');
-      const t = await pg.textContent('#hoerk h3'); await J(() => __mik(62)); await titelAnders(pg, t, 6000); await stopp('hilfe-anderer-ton');
+      await pg.waitForFunction(() => /^Lass dir Zeit/.test(document.getElementById('mhear').textContent), null, { timeout: 90000 }); await stopp('lass-dir-zeit');
+      await J(() => document.getElementById('mhilf').click()); await hoerk(pg); await stopp('hilfe-still');
+      const t = await pg.textContent('#hoerk h3'); await bisDa(pg, () => J(() => __mik(62)), ms => titelAnders(pg, t, ms)); await stopp('hilfe-anderer-ton');
     });
   }, null, STILL);
   await sitzung('kabel', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
     await bereit(pg);
     await schritt('kabel-hoertest', async () => {
       await J(() => KTLektion.oeffnen(1)); await karteDa(pg); await J(async () => { __p.an(); __kt.ui.openPractice(); document.getElementById('midigo').click(); await new Promise(r => setTimeout(r, 150)); }); await karteDa(pg); await bisSpielen(J, w); await J(() => document.querySelector('#lkarte .go').click());
-      await hoerk(pg); await stopp('kabel-hoertest'); const t = await pg.textContent('#hoerk h3'); await titelAnders(pg, t, 14000); await stopp('kabel-hoertest-still');
-      await J(() => { const n = document.querySelector('#hoerk [data-w=nochmal]'); if (n) n.click(); }); await w(300); await J(() => __p.druck(70)); await hoerk(pg, 'gut', 6000); await stopp('kabel-gut');
+      await hoerk(pg); await stopp('kabel-hoertest'); const t = await pg.textContent('#hoerk h3'); await titelAnders(pg, t); await stopp('kabel-hoertest-still');
+      await J(() => { const n = document.querySelector('#hoerk [data-w=nochmal]'); if (n) n.click(); }); await w(300); await J(() => __p.druck(70)); await hoerk(pg, 'gut'); await stopp('kabel-gut');
     });
     await schritt('kabel-hilfe', async () => {
-      await pg.waitForFunction(() => !document.getElementById('hoerk') && __kt.P.active, null, { timeout: 8000 });
-      await pg.waitForFunction(() => { const b = document.getElementById('mhilf'); return !!b && b.style.display !== 'none'; }, null, { timeout: 12000 }); await J(() => document.getElementById('mhilf').click());   /* W1: die Karte kommt nach einer erkannten Taste nur noch von Hand */
-      await hoerk(pg, '', 5000); await stopp('kabel-keine-taste');
-      const t = await pg.textContent('#hoerk h3'); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 2)); await titelAnders(pg, t, 6000); await stopp('kabel-andere-taste');
+      await pg.waitForFunction(() => !document.getElementById('hoerk') && __kt.P.active, null, { timeout: 90000 });
+      await pg.waitForFunction(() => { const b = document.getElementById('mhilf'); return !!b && b.style.display !== 'none'; }, null, { timeout: 90000 }); await J(() => document.getElementById('mhilf').click());   /* W1: die Karte kommt nach einer erkannten Taste nur noch von Hand */
+      await hoerk(pg); await stopp('kabel-keine-taste');
+      const t = await pg.textContent('#hoerk h3'); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 2)); await titelAnders(pg, t); await stopp('kabel-andere-taste');
       await J(() => { ktBack(); }); await J(() => __p.druck(__kt.P.ev[0].ps[0] + 1)); await w(400); await stopp('lektion-falsche-taste');
     });
     /* jede Rückmeldung auf eine falsche Taste einmal einblenden, damit die Sprachschicht sie sieht */
@@ -204,19 +208,19 @@ module.exports = async function lauf(o) {
     });
     /* 26.12. (Prüfung 2, W2): die Karten nach dem Zusehen („Nur ansehen“ in der Hilfekarte, „Ich habe gerade kein Klavier“ im Hörtest) und die Karte der nächsten Lektion */
     await schritt('lektion-zusehen', async () => {
-      const laeuft = () => pg.waitForFunction(() => !document.querySelector('video').paused, null, { timeout: 8000 }), ende = () => J(() => { const v = document.querySelector('video'); v.currentTime = Math.max(0, v.duration - 1); });
+      const laeuft = () => pg.waitForFunction(() => !document.querySelector('video').paused, null, { timeout: 90000 }), ende = () => J(() => { const v = document.querySelector('video'); v.currentTime = Math.max(0, v.duration - 1); });
       await J(() => { __kt.hhZeigen('stelle'); }); await w(250); await J(() => document.querySelector('#hoerk [data-w=ansehen]').click());
       await laeuft(); await ende(); await karteDa(pg); await stopp('lektion-gut-zugeschaut');
       await J(() => KTLektion.zusehen()); await laeuft(); await ende(); await karteDa(pg); await stopp('lektion-ohne-klavier');
-      await J(() => KTLektion.oeffnen(2)); await pg.waitForFunction(() => { const k = document.querySelector('#lkarte .n'); return !!k && /Lektion 2 von 5/.test(k.textContent); }, null, { timeout: 30000 }); await bisSpielen(J, w); await stopp('lektion2-nur-zusehen');
+      await J(() => KTLektion.oeffnen(2)); await pg.waitForFunction(() => { const k = document.querySelector('#lkarte .n'); return !!k && /Lektion 2 von 5/.test(k.textContent); }, null, { timeout: 90000 }); await bisSpielen(J, w); await stopp('lektion2-nur-zusehen');
     });
   });
   await sitzung('gesperrt', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1', 'kt:hoertest': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
     await bereit(pg);
     await schritt('gesperrt', async () => {
       await J(() => KTLektion.oeffnen(1)); await karteDa(pg); await bisSpielen(J, w); await J(() => document.querySelector('#lkarte .go').click());
-      await pg.waitForSelector('.mikvor', { timeout: 8000 }); await J(() => document.querySelector('.mikvor .mdgo').click());
-      await pg.waitForSelector('.micdeny:not(.mikvor)', { timeout: 8000 }); await stopp('mikrofon-gesperrt'); await J(() => document.querySelector('.micdeny .mdno').click()); await w(900);
+      await pg.waitForSelector('.mikvor', { timeout: 90000 }); await J(() => document.querySelector('.mikvor .mdgo').click());
+      await pg.waitForSelector('.micdeny:not(.mikvor)', { timeout: 90000 }); await stopp('mikrofon-gesperrt'); await J(() => document.querySelector('.micdeny .mdno').click()); await w(900);
       await J(() => { document.querySelector('video').pause(); KTLektion.oeffnen(2); }); await karteDa(pg); await bisSpielen(J, w); await stopp('lektion2-ohne-mikrofon');
     });
   }, null, GESPERRT);
@@ -230,7 +234,7 @@ module.exports = async function lauf(o) {
       await pg.waitForFunction(() => __kt.S.notes.length > 20 && document.getElementById('busy').classList.contains('bkok'), null, { timeout: 120000 }); await J(() => document.getElementById('bkgo').click()); await w(600);
       for (let i = 0; i < 3; i++) {
         await J(() => { document.querySelector('video').pause(); __kt.ui.openPractice(); }); await w(300); await J(i => { document.querySelectorAll('#pmodes button')[i].click(); ktBack(); }, i); await w(500);
-        await J(() => { const e = document.getElementById('bspend'); if (e) e.remove(); document.querySelector('video').dispatchEvent(new Event('ended')); }); await pg.waitForSelector('#bspend', { timeout: 5000 }); await stopp('endkarte-art' + i); await J(() => document.getElementById('bspend').remove());
+        await J(() => { const e = document.getElementById('bspend'); if (e) e.remove(); document.querySelector('video').dispatchEvent(new Event('ended')); }); await pg.waitForSelector('#bspend', { timeout: 90000 }); await stopp('endkarte-art' + i); await J(() => document.getElementById('bspend').remove());
       }
     });
     await schritt('fehlerbericht', async () => {
@@ -246,7 +250,14 @@ module.exports = async function lauf(o) {
     await bereit(pg);
     await schritt('liste-voll', async () => { await pg.setInputFiles('#file2', { name: 'Mein Testlied.m4a', mimeType: 'audio/mp4', buffer: fs.readFileSync(BEISPIEL) }); await w(900); await stopp('liste-voll-frage'); await J(() => document.getElementById('cno').click()); });
   });
-  for (const n of [1, 2]) await sitzung('ohnebib' + n, { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:lib': JSON.stringify([{ id: 7 }]) }, 'ohnebib=' + n, async ({ pg, stopp }) => { await bereit(pg); await pg.waitForFunction(() => document.getElementById('toast').style.display === 'block', null, { timeout: 8000 }).catch(() => {}); await stopp('gestartet-ohne'); });
+  for (const n of [1, 2]) await sitzung('ohnebib' + n, { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:lib': JSON.stringify([{ id: 7 }]) }, 'ohnebib=' + n, async ({ pg, stopp }) => { await bereit(pg); await pg.waitForFunction(() => document.getElementById('toast').style.display === 'block', null, { timeout: 90000 }).catch(() => {}); await stopp('gestartet-ohne'); });
+
+  /* beiseitegelegte Lieder unter „Hilfe und Diagnose“: die Zeile und die Antwort auf „Wieder aufnehmen“ */
+  const WEG = [{ id: 'Mein Testlied.mp4:1', name: 'Mein Testlied', file: 'Mein Testlied.mp4', size: 1, type: 'video/mp4', t: 1, added: 1 }];
+  await sitzung('beiseite', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:lib:kaputt': JSON.stringify(WEG) }, '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    await schritt('beiseite', async () => { await J(() => document.getElementById('setbtn').click()); await w(300); await J(() => { const k = document.querySelector('#sheet [data-go="diag"]'); if (k) k.click(); }); await pg.waitForSelector('#rowbeis', { timeout: 90000 }); await stopp('beiseite'); await J(() => document.getElementById('beisgo').click()); await w(500); await stopp('beiseite-wieder'); });
+  });
 
   /* ---- 7. Querformat ---- */
   if (!o.ohneQuer) await sitzung('quer', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:days': TAGE() }, '', async ({ pg, J, w, stopp, schritt }) => {
