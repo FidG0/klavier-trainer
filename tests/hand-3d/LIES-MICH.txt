@@ -12,3 +12,18 @@ Haltung:     node tests/hand-3d/lehrer.js [liste]     enge Lage gegen die Zielwe
 Enge Lage (26.12.): Die Finger fächerten, weil drei Regeln sie auseinanderdrückten, nicht wegen der Ruhehaltung: eng (Mindestwinkel der Nachbarn, jetzt 0,01), dluft (freier Daumen weg vom Zeigefinger, jetzt 0,38)
              und das Mitziehen durch den kleinen Finger (0,10, Höchstabstand Ring zu Klein 0,62). Wer daran dreht, misst mit lehrer.js und daumen.js (Spalte „sonst“ muss klein bleiben).
              Kuppen neben die Tastenmitte zu setzen (Versuch HP.mitte) brachte dem kleinen Finger ein Grad und kostete einen Punkt beim sofortigen Kontakt: nicht wieder versuchen.
+Unter- und Übersetzen (26.12., Runde 3): planG in kthandweich.js lässt die Hand beim Wechsel gleichmäßig gleiten (von der Lage des Fingers davor in die Lage des Fingers danach), statt zum Daumen zu springen.
+             Der Daumen bekommt eine eigene Lage unter der Handfläche (c.rt), beim Übersetzen bleibt er liegen, bis der Finger unten ist (c.ue, an der Hand zieht er nur bis c.we). c.ub: 1 setzt unter, 2 wird übersetzt, 3 setzt über.
+             Stellwerte: HP.unter (0 = aus, gemalte Hand; 0,8 räumliche Hand, kleiner = Hand bleibt weiter zurück), HP.unterT (nur ab 0,15 s je Ton), HP.unterW (größter Schritt 4,2 Tasten), HP.unterH, HP.ueber (0: der Daumen spielt vor dem Übersetzen noch sichtbar neben der Hand; 1 = Hand gleitet gleichmäßig, dann liegt der Daumen im Lauf abwärts fast dauernd unter der Hand), HP.uvor (so früh geht der Daumen los), HP.unach (0,34 s: so ruhig kommt er danach wieder hervor, 0,14 gab den größten Ruck der Kuppen), YMAX[0] 0,60 in modell.js.
+             Messen: node tests/hand-3d/lehrer.js liste (Untersatz und Übersatz sichtbar, Ruck), daumen.js, ruhe.js, kontakt.js. KT_UNTER=0.7 python3 tests/hand-3d/bau.py baut einen Versuch mit anderem HP.unter.
+Untersetzen, Runde 4 (26.12.): Grundsatz und zwei Fassungen.
+             Grundsatz: Der Daumen darf nur an einem erkannten Wechsel (Berührung mit c.ub) weiter unter die Hand als sonst (HP.ymu 0,60, ymx() in kthandweich.js stellt YMAX[0] je Berührung).
+             modell.js steht wieder auf YMAX[0] 0. Eine Hand ohne Wechsel ist damit Punkt für Punkt gleich wie ohne Untersetzen und wie vor Runde 3, also auch Kamera und „Daumen verdeckt sonst“.
+             Prüfen: node tests/hand-3d/grundsatz.js     (ohne Browser, Fehlercode 1 bei Abweichung; KT_HEUTE=<alte kthand3d.js> vergleicht zusätzlich gegen einen früheren Stand)
+             Fassungen (nur ein Stellwert beim Bau, kein Schalter in der App): KT_VARIANTE=A oder B python3 tests/hand-3d/bau.py, Werte in VARIANTEN in bau.py.
+             A „Daumen ganz unter der Hand“: unter 0,8, utk 0,60, ueber 0,3. Die Hand gleitet ruhig (Ruck am Wechsel C-Dur 0,15, Es-Dur 0,19), von oben fehlt der Daumen aber rund 0,5 s, auch bei seinem Anschlag.
+             B „Daumenkuppe bleibt sichtbar“: utk -0,30 (der Daumen geht nur bis an die Handkante), ukw 30 (die Griffsuche rückt die Hand nach), udreh 0,20 (Handgelenk dreht mit), ueber 0.
+             Bei 3 dann 1 bleibt die Kuppe zu sehen, bei 4 dann 1 nicht (lehrer.js KUPPE 11 von 21). Die Hand fährt fast so weit wie beim alten Sprung (Ruck C-Dur 0,29, Es-Dur 0,40).
+             Noch sichtbarer (utk -0,36, ukw 60, udreh 0,12: 19 von 21) heißt praktisch kein Untersetzen mehr, die Hand springt dann wie vor Runde 3.
+             Messen: lehrer.js (Zeile KUPPE: Daumen-Anschläge im Untersatz mit sichtbarer Kuppe), daumen.js (Spalte „Untersatz: Kuppe sichtbar“), grundsatz.js.
+             Stellwerte dazu: HP.ymu, HP.utk (Suchgrenze in tuck()), HP.ukw (Gewicht in griff()), HP.udreh (Drehung in der Drehbahn und in tuck()), HP.utc (Beugung beim Untersetzen, 0 = aus, brachte nichts).

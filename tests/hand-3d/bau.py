@@ -14,6 +14,7 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
   function messe(P, i, f, c, T) {
     var o = glatt(P, { t: T, w: i.w, kw: i.kw, kt: i.kt, kh: i.kh, SX: i.SX }), q = o.P[f], y0 = q.yaw, c0 = q.c, sd = P.sd, k = o.k, cr = Math.cos(o.rot), sr = Math.sin(o.rot), m = i.SX(c.u), w = i.kw * (c.bl ? 0.26 : 0.36), H = 0.01; setTilt(o.tilt);
     function an(y, z) { return tipAt(f, { yaw: y, c: z, up: q.up }, o.roll); }
+    if (!f) ymx(c);
     for (var n = 0; n < 5; n++) {
       var p = an(q.yaw, q.c), b = p[1] * CT, X = o.x + sd * k * (p[0] * cr + b * sr), Y = o.y - k * (b * cr - p[0] * sr), ex = (cl(X, m - w, m + w) - X) * sd / k, ey = -(cl(Y, i.kt + i.kh * 0.16, i.kt + i.kh * (c.bl ? 0.60 : 0.92)) - Y) / k, e = ex * cr - ey * sr, g = (ex * sr + ey * cr) / CT;
       if (Math.abs(e) + Math.abs(g) < 0.004) break;
@@ -37,6 +38,19 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
 '''
 
 
+# Untersetzen in zwei Fassungen (26.12., Auftrag „Untersetzen wie beim Klavierlehrer“), nur ein Stellwert für den Bau, kein Schalter in der App:
+#   A „Daumen ganz unter der Hand“: der Daumen darf weit unter die Handfläche (ymu 0,60), von oben wirkt die Hand kurz vierfingrig.
+#   B „Daumenkuppe bleibt sichtbar“: der Daumen setzt nur bis an die Handkante unter (ymu kleiner), die Hand gleitet weiter und das Handgelenk dreht mit (udreh).
+# Werte je Fassung: unter (wie weit die Hand beim Daumenton schon ist), utk (bis zu welcher Richtung der Daumen untersetzt, Ruhe ist -0,40, 0,60 liegt tief unter der Handfläche),
+# ueber (Übersetzen: wie weit die Hand beim Daumenton schon unterwegs ist; 0,3 nimmt der Hand den Ruck, der Daumen liegt dafür beim Anschlag schon halb unter der Hand),
+# utc (Beugung des Daumens beim Untersetzen, 0 = wie sonst),
+# udreh (zusätzliche Drehung des Handgelenks beim Untersatz, im Bogenmaß), ukw (wie stark die Griffsuche die Hand nachrückt, damit der Daumen nicht weiter als utk untersetzen muss). ymu 0,60 ist die Grenze des Daumens an einem Wechsel, sonst gilt YMAX[0] aus modell.js.
+VARIANTEN = {'A': ('0.8', '0.60', '0', '0', '0', '0.3'), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0')}
+# Vorgabe B (26.12.), bis der Eigentümer am Film entscheidet: Von oben muss man sehen, welcher Finger spielt (seine Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“).
+# A ist ruhiger (Ruck am Wechsel C-Dur 0,15 statt 0,29), zeigt die Hand aber rund 0,5 s lang mit vier Fingern, und die Daumenkuppe lugt dabei zwischen Zeige- und Mittelfinger hervor.
+VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'B')]
+
+
 def teil(s, a, b):
     i = s.index(a)
     return s[i:s.index(b, i)]
@@ -46,12 +60,12 @@ kopf, rest = m.split('/*KOPF*/\n')[1].split('/*PITS*/\n')
 grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
-for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'),
+for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ','),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.36, 0.38, 0.40, 0.36]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6 }')
+hp = hp.replace('hz: 60 }', 'hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6 }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 # Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
@@ -64,15 +78,16 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 
              # mehr Runden: nach den Griffen holt die Hand selbst nach, was ein Finger nicht erreicht, statt dass er sich verrenkt
              ('it < 7', 'it < 6 + HP.runden'), ('it === 6', 'it === 5 + HP.runden'),
              # greifen andere Finger über den Daumen, tritt er zwischen seinen Tönen zur Seite, statt unter der Hand zu verschwinden
-             ('    var ld = 0.34 -', '''    var wz = TA[0], du = ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
+             ('    var ld = 0.34 -', '''    var wz = TA[0], ut = Math.max(wz[1] && wz[1].ub ? ss((t - wz[1].s + HP.uvor) / (HP.uvor * 0.6)) : 0, wz[0] && wz[0].ub ? 1 - ss((t - wz[0].e) / HP.unach) : 0), du = (1 - ut) * ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
     var ld = 0.32 -'''),
              # weiter Weg ohne gedrückten Finger: Hand hebt ab und schließt sich leicht
+             ('ld *= Math.min(1, 1.5 * Math.max(fw[0], fw[1]))', 'ld *= (1 - ut) * Math.min(1, 1.5 * Math.max(fw[0], fw[1]))'),
              ('    return { P: O, pr: pr, gl: gl, x: x, y: y, k: u,', '''    var flug = ss(Math.abs(vx) / 24) * (1 - Math.max(E[0], E[1], E[2], E[3], E[4])); if (flug > 0) { for (f = 0; f < 5; f++) O[f].yaw += (YAW0[f] * 0.8 - O[f].yaw) * (f ? 0.5 : 0.5) * flug; for (f = 1; f < 5; f++) O[f].c += (0.60 - O[f].c) * 0.7 * flug; y -= 0.30 * i.kw * flug; u *= 1 + 0.035 * flug; }
     return { flug: flug, P: O, pr: pr, gl: gl, x: x, y: y, k: u,'''),
              # zwischen zwei Tönen schließt sich die Hand, die Finger spreizen erst kurz vor dem Anschlag wieder auf
              ('Math.min(0.60, Math.max(0.07, gap * 0.95))', 'Math.min(f ? 0.40 : 0.44, Math.max(0.07, gap * 0.8))'), ('var Tn = Math.min(0.60,', 'var Tn = Math.min(f ? 0.40 : 0.44,'),
              # Griffe so suchen, dass der Daumen neben dem Zeigefinger zu sehen bleibt
-             ('v += w * (20 * ex * ex', 'v += w * ((c.f ? 0 : 1.5 * Math.pow(Math.max(0, q[0] + 0.45), 2)) + 20 * ex * ex'),
+             ('v += w * (20 * ex * ex', 'v += w * ((c.f ? 0 : c.rt ? HP.ukw * Math.pow(Math.max(0, q[0] - HP.utk), 2) : 1.5 * Math.pow(Math.max(0, q[0] + 0.45), 2)) + 20 * ex * ex'),
              # Handgelenk dreht sichtbar zum spielenden Finger (im Vorbild rund 15 Grad) und gibt beim Halten langsam nach
              ('(c.f - 2) * 0.06', '(c.f - 2) * 0.10'), ('smooth(w, [r], 60000)', 'smooth(w, [r], 6000)'),
              ('0.010 * Math.sin(tw * 1.15 + 2 * sd)', '0.022 * Math.sin(tw * 1.15 + 2 * sd)'), ('(0.035 + 0.035 * idle)', '(0.06 + 0.02 * idle)'), ('(0.035 + 0.035 * (1 - lin(P, P.ten, T)))', '(0.06 + 0.02 * (1 - lin(P, P.ten, T)))'),
