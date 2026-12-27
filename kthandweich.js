@@ -48,7 +48,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 2.9, atm: 0.010, falt: 0.4, quer: 0.5, eng: 0.15, c0: [0.36, 0.34, 0.32, 0.34, 0.36], c1: [0.50, 0.62, 0.62, 0.62, 0.58], zug: 0.22, hoch: 0.14, rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.50, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0, rund: 1, fmax: 0.80, frueh: 0.012, vorab: 0.08, luft: 0.24, luftk: 1.5, frei: 0.2, nach: 0.05, dmax: 0.65, dkn: 0.9, folg: 0.85, folgn: 0.45, druck: 0.34, dip: 0.24, nick: 0.03, roll: 0.04, weich: .030, trav: .20, travm: .34, uweg: .07, umax: .25, cap: 40, hold: 0.60, gw: 20, ga: 0.10, beug: [0.30, 0.17], out: 1.0, los: 1, lam: 12000, lamY: 20000, unter: 0, unterT: 0.15, unterW: 4.2, unterH: 0.06, ueber: 0, ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0, dmu: 0, ubz: 0, hz: 60 };
+  var HP = { u: 2.9, atm: 0.010, falt: 0.4, quer: 0.5, eng: 0.15, c0: [0.36, 0.34, 0.32, 0.34, 0.36], c1: [0.50, 0.62, 0.62, 0.62, 0.58], zug: 0.22, hoch: 0.14, rot: 0.10, arm: 0.36, tilt: TILT, lift: 0.50, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0, rund: 1, fmax: 0.80, frueh: 0.012, vorab: 0.08, luft: 0.24, luftk: 1.5, frei: 0.2, nach: 0.05, dmax: 0.65, dkn: 0.9, folg: 0.85, folgn: 0.45, druck: 0.34, dip: 0.24, nick: 0.03, roll: 0.04, weich: .030, trav: .20, travm: .34, uweg: .07, umax: .25, cap: 40, hold: 0.60, gw: 20, ga: 0.10, beug: [0.30, 0.17], out: 1.0, los: 1, lam: 12000, lamY: 20000, unter: 0, unterT: 0.15, unterW: 4.2, unterH: 0.06, ueber: 0, ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0, dmu: 0, ubz: 0, ulag: 0, uwe: 0, uwu: 0, utn: 0, uaus: 0, uauf: 0, hz: 60 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 9.3], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -116,6 +116,7 @@
       var anr = function (c, q, r) { return c.u - sd * u * (q[0] * Math.cos(r) + q[1] * CT * Math.sin(r)); };
       var tuck = function (c, A, r) { var b = RT0[0], rr = reach(0, HP.utc || HP.c1[0], 0), y, p; if ((anr(c, b, r) - A) * sd <= 0) return null; ymx({ ub: 1 });
         for (y = YAW0[0] + 0.04; y <= (HP.utk || HP.ymu || YMAX[0]) - 0.03; y += 0.04) { p = tipAt(0, solve(0, J0[0][0][0] + Math.sin(y) * rr, J0[0][0][1] + Math.cos(y) * rr, 0), 0); b = p; if ((anr(c, p, r) - A) * sd <= 0) break; } ymx(null); return b; };
+      var lang = function (f) { var rr = reach(f, HP.c1[f], 0), y = Math.max(YMIN[f] + 0.04, YAW0[f] - HP.ulag); return tipAt(f, solve(f, J0[f][0][0] + Math.sin(y) * rr, J0[f][0][1] + Math.cos(y) * rr, 0), 0); };
       var solo = function (a) { return !(C[a - 1] && C[a].s - C[a - 1].s < 0.04) && !(C[a + 1] && C[a + 1].s - C[a].s < 0.04); };
       for (i = 1; i < C.length; i++) { var cu = C[i], ou = C[i - 1], du = (cu.u - ou.u) * sd, dt = cu.s - ou.s, nx = C[i + 1], pv = C[i - 2], r0, A0, A1, la, rt;
         if (dt < HP.unterT || dt > 0.7 || !solo(i) || !solo(i - 1) || ou.ub || cu.ub) continue;
@@ -126,14 +127,14 @@
         else if (ou.f === 0 && cu.f >= 1 && cu.f <= 3 && du < 0 && du >= -HP.unterW) {
           if (pv && pv.f > 0 && ou.s - pv.s <= 0.7 && solo(i - 2)) { r0 = (rv(pv) + rv(ou) + rv(cu)) / 3; A0 = anr(pv, RT0[pv.f], r0); A1 = anr(cu, RT0[cu.f], r0); la = HP.ueber * (ou.s - pv.s) / (cu.s - pv.s); }
           else { r0 = (rv(ou) + rv(cu)) / 2; A0 = anr(ou, RT0[0], r0); A1 = anr(cu, RT0[cu.f], r0); la = 0.5 * HP.ueber; }
-          rt = la > 0 ? tuck(ou, A0 + (A1 - A0) * la, r0) : null; if (rt) ou.rt = rt; ou.ub = 2; cu.ub = 3; ou.ue = cu.s + HP.unterH; } }
+          rt = la > 0 ? tuck(ou, A0 + (A1 - A0) * la, r0) : null; if (rt) ou.rt = rt; ou.ub = 2; cu.ub = 3; ou.ue = cu.s + HP.unterH; if (HP.ulag) cu.rt = lang(cu.f); } }
     }
     /* gleichzeitig mit einer schwarzen Taste: weiße Tasten weiter hinten greifen, sonst müssten sich die mittleren Finger einrollen */
     C.forEach(function (c, a) { for (var b = Math.max(0, a - 5); b < C.length && b < a + 6; b++) if (C[b].bl && !c.bl && C[b].s < c.e && c.s < C[b].e) c.mb = true; });
     /* Weg der ganzen Hand zwischen zwei Toenen: ist er weit, wird frueher losgelassen, damit die Hand gleitet statt zu reissen */
     function an(c) { return c.u - sd * u * (c.rt || RT0[c.f])[0]; }
     for (i = 0; i < C.length; i++) for (j = i - 1; j >= 0 && j > i - 10; j--) { var o = C[j], c = C[i], D = Math.abs(an(o) - an(c)) - 1.0; if (D <= 0 || c.s - o.s < 0.03 || o.ub === 2 && c.ub === 3 && j === i - 1 || o.f !== c.f && Math.abs(o.u - c.u) <= SPAN[Math.min(o.f, c.f)][Math.max(o.f, c.f)] && (o.u - c.u) * (o.f - c.f) * sd > 0) continue; var ne = Math.min(HP.travm, 0.05 + D * HP.trav); if (c.s - o.e < ne) o.e = Math.max(o.s + Math.min(0.11, (c.s - o.s) * 0.5), c.s - ne); }
-    C.forEach(function (c) { if (c.ue) { c.we = c.e; if (c.ue > c.e) c.e = c.ue; } });   /* der übersetzte Daumen bleibt liegen, bis der Finger über ihm unten ist; an der Hand zieht er nur bis c.we */
+    C.forEach(function (c, a) { if (c.ue) { c.we = c.e; if (HP.uwe) { for (j = Math.max(0, a - 6); j < a && C[j].e <= c.s + 0.12; j++); if (j === a) c.we = Math.min(c.e, c.s + HP.uwe); } if (c.ue > c.e) c.e = c.ue; } else if (HP.uwu && c.ub === 1) c.we = Math.min(c.e, c.s + HP.uwu); });   /* der übersetzte Daumen bleibt liegen, bis der Finger über ihm unten ist; an der Hand zieht er nur bis c.we */
     C.forEach(function (c) { F[c.f].push(c); });
     /* kurz vor dem naechsten Ton desselben Fingers rechtzeitig weg, damit der Weg zu schaffen ist */
     F.forEach(function (L) { for (i = 0; i < L.length - 1; i++) { var a = L[i], b = L[i + 1], need = Math.min(HP.umax, 0.06 + HP.uweg * Math.abs(a.u - b.u)); if (b.s - a.e < need) a.e = Math.max(a.s + Math.min(0.09, (b.s - a.s) * 0.5), b.s - need); } });
@@ -244,7 +245,7 @@
       function nah(y) { return B ? B.lok(i.SX(c.u), i.kt + i.kh * y) : toLocal(i.SX(c.u), i.kt + i.kh * y); }
       var y0 = c.y - HP.zug * (1 - E[f]) * i.kw / i.kh, q = pin(f, nah(y0), up, ro); if (!HP.rund) { setTilt(tl); return q; }
       for (var y1 = y0, n = 0; n < 3; n++) {
-        var k = solveP(f, q, up).c, cz = !f && c.rt && HP.utc ? HP.utc : HP.c1[f], lo = cz - 0.08, hi = cz + 0.10, z = k < lo ? lo : k > hi ? hi : k; if (Math.abs(z - k) < 0.02 && Math.abs(q[3]) < 0.02) break;
+        var k = solveP(f, q, up).c, cz = !f && c.rt && HP.utc ? (HP.uauf ? HP.c1[0] + (c.ub === 1 ? (HP.utc - HP.c1[0]) * (1 - ss((t - c.s - 0.03) / HP.uauf)) : 0) : HP.utc) : HP.c1[f], lo = cz - 0.08, hi = cz + 0.10, z = k < lo ? lo : k > hi ? hi : k; if (Math.abs(z - k) < 0.02 && Math.abs(q[3]) < 0.02) break;
         var y2 = cl(y1 + (reach(f, k, up) - reach(f, z, up) + q[3]) * CT * u / i.kh * HP.rund, Math.min(y0, c.bl ? 0.28 : 0.45), Math.max(y0, c.bl ? 0.54 : 0.93)); if (Math.abs(y2 - y1) < 0.002) break; y1 = y2; q = pin(f, nah(y1), up, ro); }
       setTilt(tl); return q; }
     for (f = 0; f < 5; f++) {
@@ -253,9 +254,9 @@
       /* freie Haltung: ruhiger Bogen, liegt ueber den Tasten */
       var g = restTip(f, HP.c0[f] + 0 + HP.atm * idle * Math.sin(tw * 1.3 + f * 0.9));
       var gp = pol(f, g[0], g[1]), px = gp[0], py = gp[1], q, a = 0, b = 0; RU[f] = px;
-      if (c) a = 1 - ss((t - c.e) / Math.min(0.60, Math.max(0.07, gap * 0.95)));
+      if (c) a = 1 - ss((t - c.e) / Math.min(0.60, Math.max(0.07, gap * 0.95))); if (c && !f && HP.uaus && c.ub) a = Math.min(a, 1 - ss((t - c.e) / HP.uaus));
       if (c && d && c.u === d.u && gap < 0.5) a = 1;   /* dieselbe Taste gleich noch einmal: der Finger hebt sich nur und bleibt über ihr */
-      if (d) { var Tn = Math.min(0.60, Math.max(0.06, gap)); b = ss((t - d.s + HP.frueh + Tn) / Tn); }
+      if (d) { var Tn = Math.min(0.60, Math.max(0.06, gap)); if (!f && HP.utn && d.ub === 1) Tn = Math.min(Tn, HP.utn); b = ss((t - d.s + HP.frueh + Tn) / Tn); }
       var bz = Math.min(HP.beug[f ? 1 : 0], Math.max(0.06, gap)), al = c ? 1 - ss((t - c.e) / (!f && HP.ubz && c.rt ? Math.min(bz, HP.ubz) : bz)) : 0, bl = d ? ss((t - d.s + HP.frueh + bz) / bz) : 0;   /* Länge: der Finger bleibt gestreckt über der Taste und beugt sich erst beim Anschlag. Sonst sähe es aus, als ginge der falsche Finger runter (Marvin 25.12. 15:21) */
       if (a > 0) { q = greif(c, -eb); px += (q[0] - px) * a; py += (q[1] - py) * (q[1] > py ? a : al); }
       if (b > 0) { q = greif(d, -eb); px += (q[0] - px) * b; py += (q[1] - py) * (q[1] > py ? b : bl); }

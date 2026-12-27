@@ -47,10 +47,18 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
 # 27.12. utc und dmu (nur A): am Wechsel beugt sich der Daumen stärker (Ziel utc 0,9, Grenze dmu 1,0 statt dmax 0,65), damit die Kuppe hinter der Knöchellinie unter der Handfläche bleibt und nicht zwischen Zeige- und Mittelfinger hervorschaut.
 # ubz (nur A): nach dem Untersatz streckt sich der Daumen in 0,12 s wieder, bevor er seitlich hervorkommt (sonst erscheint zuerst ein gebeugter Knubbel am Handrand). unterT (A 0,10, B 0,15): ab diesem Tempo je Ton wird untergesetzt statt gesprungen.
 # udreh (zusätzliche Drehung des Handgelenks beim Untersatz, im Bogenmaß), ukw (wie stark die Griffsuche die Hand nachrückt, damit der Daumen nicht weiter als utk untersetzen muss). ymu 0,60 ist die Grenze des Daumens an einem Wechsel, sonst gilt YMAX[0] aus modell.js.
-VARIANTEN = {'A': ('0.8', '0.60', '0', '0', os.environ.get('KT_UTC', '0.9'), '0.3', os.environ.get('KT_DMU', '1.0'), os.environ.get('KT_UBZ', '0.12'), os.environ.get('KT_UNTERT', '0.10')), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0', '0', '0', '0.15')}
+VARIANTEN = {'A': ('0.8', '0.60', '0', '0', os.environ.get('KT_UTC', '0.9'), os.environ.get('KT_UEBER', '0'), os.environ.get('KT_DMU', '1.0'), os.environ.get('KT_UBZ', '0.12'), os.environ.get('KT_UNTERT', '0.10')), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0', '0', '0', '0.15')}
 # Vorgabe A (27.12., Empfehlung des Hauptfadens, der Eigentümer wählt am Film): Die Hand gleitet ruhig (Ruck am Wechsel C-Dur 0,15 statt 0,29), der Daumen liegt rund 0,5 s ganz unter der Hand.
 # B bleibt mit KT_VARIANTE=B baubar: Von oben sieht man die Daumenkuppe an der Handkante (Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“), die Hand ruckt dafür fast wie ohne Untersetzen.
 VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'A')]
+# Runde 7 (27.12., nur A): der Daumen ist beim Wechsel kürzer verdeckt, ohne dass die Hand schneller fährt (Messung tests/hand-3d/lauf.js).
+#   ueber 0 (VARIANTEN): vor dem Übersetzen spielt der Daumen sichtbar neben der Hand und ohne die starke Beugung (utc gilt nur noch für den Untersatz, c.ub 1).
+#   ulag 0,30: der Finger, der übersetzt, greift selbst hinüber (eigene Lage c.rt wie beim Daumen), die Hand muss bis zu seinem Ton weniger weit. uwe 0,06: der übersetzte Daumen hält die Hand nur kurz fest, sie gleitet früher los.
+#   unterH 0,02 und uaus 0,14, unach 0,14: sobald der Finger unten ist, lässt der Daumen los und kommt in 0,14 s seitlich hervor (vorher 0,06 s Halten, dann bis 0,44 s).
+#   utn 0,20 und uvor 0,24: der Daumen taucht erst in den letzten 0,2 s vor seinem Ton unter (vorher ab 0,44 s). uauf 0,15: nach seinem Anschlag streckt er sich wieder, während die Hand über ihn rückt.
+# NEU je Fassung: (Stellwerte, unterH, uvor, unach). B bleibt wie vorher.
+NEU = {'A': ('ulag: ' + os.environ.get('KT_ULAG', '0.30') + ', uwe: ' + os.environ.get('KT_UWE', '0.08') + ', uwu: ' + os.environ.get('KT_UWU', '0') + ', utn: ' + os.environ.get('KT_UTN', '0.20') + ', uaus: ' + os.environ.get('KT_UAUS', '0.14') + ', uauf: ' + os.environ.get('KT_UAUF', '0.15') + ',', '0.02', os.environ.get('KT_UVOR', '0.24'), os.environ.get('KT_UNACH', '0.14')),
+       'B': ('ulag: 0, uwe: 0, uwu: 0, utn: 0, uaus: 0, uauf: 0,', '0.06', '0.42', '0.34')}[os.environ.get('KT_VARIANTE', 'A')]
 
 
 def teil(s, a, b):
@@ -62,12 +70,12 @@ kopf, rest = m.split('/*KOPF*/\n')[1].split('/*PITS*/\n')
 grenzen, knochen = rest.split('/*KNOCHEN*/\n')
 klemme = teil(w, '  function cl(v, a, b)', '  /* Ziel (x, y')
 hp = re.search(r'  var HP = \{.*?\};', w, re.S).group(0)
-for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('unterT: 0.15,', 'unterT: ' + VAR[8] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0, dmu: 0, ubz: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ', dmu: ' + VAR[6] + ', ubz: ' + VAR[7] + ','),
+for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.80', 'fmax: 0.86'), ('mitk: 0,', 'mitk: 0.50,'), ('dip: 0.24', 'dip: 0.40'), ('druck: 0.34', 'druck: 0.22'), ('lift: 0.50', 'lift: 0.26'), ('nick: 0.03', 'nick: 0.06'), ('lamY: 20000', 'lamY: 90000'), ('cap: 40', 'cap: 70'), ('uweg: .07, umax: .25', 'uweg: .10, umax: .32'), ('frueh: 0.012', 'frueh: 0.02'), ('eng: 0.15', 'eng: 0.01'), ('luft: 0.24', 'luft: 0.25'), ('frei: 0.2,', 'frei: 0.3,'), ('arm: 0.36', 'arm: 0.32'), ('unter: 0,', 'unter: ' + os.environ.get('KT_UNTER', VAR[0]) + ','), ('ueber: 0,', 'ueber: ' + VAR[5] + ','), ('unterT: 0.15,', 'unterT: ' + VAR[8] + ','), ('ymu: 0, utk: 0, ukw: 0, udreh: 0, utc: 0, dmu: 0, ubz: 0,', 'ymu: 0.60, utk: ' + VAR[1] + ', ukw: ' + VAR[3] + ', udreh: ' + VAR[2] + ', utc: ' + VAR[4] + ', dmu: ' + VAR[6] + ', ubz: ' + VAR[7] + ','), ('ulag: 0, uwe: 0, uwu: 0, utn: 0, uaus: 0, uauf: 0,', NEU[0]), ('unterH: 0.06,', 'unterH: ' + NEU[1] + ','),
              ('c0: [0.36, 0.34, 0.32, 0.34, 0.36]', 'c0: [0.34, 0.36, 0.38, 0.40, 0.36]'),
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, offen: ' + os.environ.get('KT_OFFEN', '0') + ' }')
+hp = hp.replace('hz: 60 }', 'hz: 60, uvor: ' + NEU[2] + ', unach: ' + NEU[3] + ', unachT: 0.45, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, offen: ' + os.environ.get('KT_OFFEN', '0') + ' }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 # Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
@@ -85,7 +93,7 @@ for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 
              # mehr Runden: nach den Griffen holt die Hand selbst nach, was ein Finger nicht erreicht, statt dass er sich verrenkt
              ('it < 7', 'it < 6 + HP.runden'), ('it === 6', 'it === 5 + HP.runden'),
              # greifen andere Finger über den Daumen, tritt er zwischen seinen Tönen zur Seite, statt unter der Hand zu verschwinden
-             ('    var ld = 0.34 -', '''    var wz = TA[0], ut = Math.max(wz[1] && wz[1].ub ? ss((t - wz[1].s + HP.uvor) / (HP.uvor * 0.6)) : 0, wz[0] && wz[0].ub ? 1 - ss((t - wz[0].e) / HP.unach) : 0), du = (1 - ut) * ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
+             ('    var ld = 0.34 -', '''    var wz = TA[0], ut = Math.max(wz[1] && wz[1].ub ? ss((t - wz[1].s + (wz[2] < HP.unachT ? 0.42 : HP.uvor)) / ((wz[2] < HP.unachT ? 0.42 : HP.uvor) * 0.6)) : 0, wz[0] && wz[0].ub ? 1 - ss((t - wz[0].e) / (wz[2] < HP.unachT ? 0.34 : HP.unach)) : 0), du = (1 - ut) * ss(wz[0] ? (t - wz[0].e) / HP.dweg : 1) * ss(wz[1] ? (wz[1].s - t) / HP.dweg : 1), dz = O[0].yaw - Math.max(YMIN[0], O[1].yaw - HP.dluft); if (du > 0 && dz > 0) O[0].yaw -= dz * du;
     var ld = 0.32 -'''),
              # weiter Weg ohne gedrückten Finger: Hand hebt ab und schließt sich leicht
              ('ld *= Math.min(1, 1.5 * Math.max(fw[0], fw[1]))', 'ld *= (1 - ut) * Math.min(1, 1.5 * Math.max(fw[0], fw[1]))'),
