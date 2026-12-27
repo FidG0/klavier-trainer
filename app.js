@@ -2932,8 +2932,9 @@ function f24Gleich(st, side) {
     w = 1 + (k && st[k].s - st[k - 1].s < 0.6 ? FIGUR5.vor : 0); q.m++; q.v[f] = (q.v[f] || 0) + w; q.l = f; }
   /* 27.12. (Runde 6): Gewinner nach Güte, nicht nach Mehrheit. Die Mehrheit setzte im Bergkönig rechts (f cis f) den Daumen an vier statt einer Stelle auf Cis und
      ließ die Hand weiter wandern (weg.js 0,795 auf 0,837). Jetzt zählt je Gruppe zuerst die harte Regel (kein Daumen auf Schwarz neben Weiß im Lauf, gezählt wie in
-     tests/fingersatz/schule.js), dann der Handweg zu den Nachbarn über alle Stellen der Gruppe (gemessen wie tests/fingersatz/weg.js). Erst bei gleichem Handweg
-     entscheidet die Mehrheit wie bisher. */
+     tests/fingersatz/schule.js), dann die Mehrheit wie bisher. Wanderte die Hand mit dem Fingersatz der Mehrheit aber deutlich weiter als mit den eigenen Fingersätzen
+     der Stellen (Handweg zu den Nachbarn, gemessen wie tests/fingersatz/weg.js, Schwelle FIGUR5.wegV je Stelle), gilt der Fingersatz mit dem kürzesten Handweg,
+     und hilft auch der nicht, bleibt die Gruppe ohne Vorgabe. */
   var cur = function (j) { return st[j].ps.map(function (x) { return x.hf; }).join(''); };
   var pos = function (j, f) { var s = st[j], a = 0, i; for (i = 0; i < s.ps.length; i++) a += keyU(s.ps[i].p) - side * F24X[+f.charAt(i) || 3]; return a / s.ps.length; };
   var weg = function (j, f) { var c = 0, a = pos(j, f); [j - 1, j + 1].forEach(function (i) { var o = st[i]; if (!o) return; c += Math.max(0, Math.min(40, Math.abs(pos(i, cur(i)) - a) / Math.max(0.08, Math.abs(o.s - st[j].s))) - 5); }); return c; };

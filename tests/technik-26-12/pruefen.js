@@ -150,6 +150,7 @@ const FAELLE = {
     }, [ID, ID2]);
     const roh = await pg.evaluate(() => localStorage.getItem('kt:lib'));
     await pg.goto(BASIS + 'index.html'); const z = await steht(pg, 45000); await pg.waitForTimeout(3600);
+    await pg.waitForFunction(() => /Liederliste war beschädigt/.test(document.getElementById('toast').textContent), null, { timeout: 8000 }).catch(() => {});
     const s = await pg.evaluate(() => { let lib = null; try { lib = JSON.parse(localStorage.getItem('kt:lib')); } catch (e) {} return { lib: lib && lib.map(x => ({ id: x.id, name: x.name, got: x.got, tot: x.tot, saved: x.saved, t: x.t })), r1: localStorage.getItem('kt:lib:unlesbar'), r2: localStorage.getItem('kt:lib:unlesbar:2'), toast: document.getElementById('toast').textContent }; });
     const a = (s.lib || []).find(x => x.id === ID) || {}, b = (s.lib || []).find(x => x.id === ID2) || {};
     soll('Neuaufbau: App startet, beide Stücke sind da', z === 'bereit' && !!s.lib && s.lib.length === 2 && /Liederliste war beschädigt/.test(s.toast || ''), { lib: s.lib, toast: s.toast });
@@ -168,6 +169,7 @@ const FAELLE = {
     /* d) voller Speicher: Platz machen (Bühnenfoto), sonst ehrlich melden */
     await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); localStorage.setItem('kt:hero:Fremd.mp4:9', 'y'.repeat(3000)); let s = 'x'.repeat(1e6), k = 0; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
     await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(3600);
+    await pg.waitForFunction(() => /neu aufgebaut/.test(document.getElementById('toast').textContent), null, { timeout: 8000 }).catch(() => {});   /* 27.12. (Runde 6): die Meldung kommt 3 s nach dem Start, unter Last später als die festen 3,6 s (ein Lauf war deshalb rot) */
     const v1 = await pg.evaluate(() => { let n = -1; try { n = JSON.parse(localStorage.getItem('kt:lib')).length; } catch (e) {} return { n, foto: localStorage.getItem('kt:hero:Fremd.mp4:9') !== null, toast: document.getElementById('toast').textContent }; });
     soll('W4 d: voller Speicher, ein Bühnenfoto macht Platz: Liste steht wieder (2 Stücke)', v1.n === 2 && !v1.foto && /neu aufgebaut/.test(v1.toast || ''), v1);
     await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); let s = 'x'.repeat(1e6), k = 100; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
