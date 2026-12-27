@@ -1,6 +1,6 @@
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
-  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.38, db: -0.20, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002 };
+  var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.19, db: -0.09, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002 };
   /* Schlagschatten (26.12., Vorbild in weißen Tasten gemessen): weich (Rand 0,15 bis 0,2 Tasten), am Handrücken 0,37 rechts und 0,28 hoch, 34 % dunkler, im Sprung löst er sich auf rund das Vierfache.
      sw: Radius des Weichzeichners in Handeinheiten (0 = harter Schatten wie bis 6.6.54, auch ?schatten=hart), sf: so viel höher steht die ganze Hand im Flug.
      Handgelenk: deckend bis y1, bei hoch liegender Hand bis zur Tastenunterkante (yk darunter), dann Verlauf über y1 - y0. ymin: dort endet das Netz */
@@ -20,7 +20,7 @@
     'vec2 e=r.xy;if(D.z>0.)e+=D.xy*(min(1.15,max(0.,r.z-ZK))+HF);vec2 c=e*S.xy+S.zw;c+=normalize(nd+1e-5)*O*T*smoothstep(-.2,.35,length(nd));c.x*=M;vn=m;vq=q;vf=floor((b.x-.5)/3.);gl_Position=vec4(c,D.z>0.?0.:-r.z*.18+(O>0.?.010:0.),1.);}';
   var FS = '#version 300 es\nprecision highp float;in vec3 vn,vq,vr;in float vh,vf,vx;uniform float O;uniform vec4 NR;uniform vec3 D,C0,C1,C2,CL,NC,L,N;uniform vec4 X;uniform vec2 F;uniform vec3 E[5];uniform vec4 A;uniform vec2 KN[4];uniform vec2 R;out vec4 o;' +
     'float ln(float d,float w){float a=fwidth(d);return 1.-smoothstep(w,w+a*1.2,abs(d));}' +
-    'void main(){float a=smoothstep(F.x,F.y,vh);if(a<.004)discard;if(NR.w>0.&&D.z<=0.&&vf>=0.&&vf<.5){a*=1.-NR.w*smoothstep(-.05,.05,vx-NR.x-(vh*.94-NR.y)*NR.z)*smoothstep(1.,1.4,vq.x);if(a<.004)discard;}if(D.z>0.){o=vec4(.10,.03,.09,1.)*D.z*a;return;}if(O>0.){o=vec4(CL*a,a);return;}' +
+    'void main(){float a=smoothstep(F.x,F.y,vh);if(a<.004)discard;if(NR.w>0.&&D.z<=0.&&vf>=0.&&vf<.5){a*=1.-NR.w*smoothstep(-.05,.05,vx-NR.x-(vh*.94-NR.y)*NR.z)*smoothstep(-.02,.08,vh*.94-NR.y)*smoothstep(1.,1.4,vq.x);if(a<.004)discard;}if(D.z>0.){o=vec4(.10,.03,.09,1.)*D.z*a;return;}if(O>0.){o=vec4(CL*a,a);return;}' +
     'vec3 n=normalize(vn);float d=dot(n,L)+(vf>=0.&&vf<.5?.24*smoothstep(.2,1.,vq.x):0.);vec2 kq=vr.xy-KN[3]-vec2(.04,.02);d-=.30*exp(-dot(kq,kq)*22.);float fw=fwidth(d)+X.y;float s1=smoothstep(X.x-fw,X.x+fw,d),s2=smoothstep(X.x-.42-fw,X.x-.42+fw,d);vec3 c=mix(mix(C2,C1,s2),C0,s1);' +
     'float u=vq.x,x=vq.y,t=vq.z;if(t>-.1&&vf>=0.){float b=1.-x*x;' +
     /* Falten der Fingergelenke: kurze Striche */
@@ -36,7 +36,8 @@
      noch einmal gezeichnet, und zwar nur dort, wo er hinter der Hand liegt (Tiefenprüfung GREATER): Hautfarbe zum Schattenton gemischt (LK.df), feine Linie am Rand (aus der Blickrichtung der Fläche,
      LK.dk CSS-Pixel breit), Nagel und Falten wie sonst, Deckkraft LK.dd (?dd=0.35). Erster Durchgang ohne Farbe legt je Bildpunkt genau eine Schicht fest, der zweite malt sie (EQUAL), damit sich
      der gebeugte Daumen nicht doppelt überblendet. Gezeichnet werden nur die Dreiecke des Daumens (eigene Liste hinter den Dreiecken der Hand, nD Stück).
-     Stärke: gd in paint, 0 solange die Kuppe frei neben dem Zeigefinger steht (Maß v wie in lauf.js: Abstand zur Mittellinie des Zeigefingers, LK.da bis LK.db), dann wird nichts gezeichnet.
+     Stärke: gd in paint, 0 solange die Kuppe frei neben dem Zeigefinger steht (Maß v wie in lauf.js: Abstand zur Mittellinie des Zeigefingers, LK.da bis LK.db: ab -0,19 beginnt es, ab -0,09 gilt es ganz;
+     lauf.js nennt den Daumen ab -0,17 verdeckt. Mit -0,38 bis -0,20 zeichnete es im Minutenwalzer 30,0 s eine Linie am sichtbaren, eng anliegenden Daumen), dann wird nichts gezeichnet.
      Ohne Schalter bleiben beide Shader Zeichen für Zeichen wie vorher (VSD und FSD entstehen erst in init) */
   var nD = 0, nW = 0, GM = 'if(GP.x>-5.&&(vf<0.||vf>=.5))discard;float gm=smoothstep(GP.x,GP.x+.5,vq.x);if(gm<.01)discard;';
   function durchS(v, f) { function er(t, a, b) { if (t.indexOf(a) < 0) throw new Error('KTHand3d durch: ' + a); return t.replace(a, b); }
@@ -69,7 +70,9 @@
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, ix, g.STATIC_DRAW); g.enable(g.CULL_FACE);
   }
   function start() { if (Q.st) return; Q.st = 1; fetch('ref/hand-3d.bin').then(function (r) { if (!r.ok) throw new Error('hand-3d ' + r.status); return r.arrayBuffer(); }).then(function (b) { init(b); Q.st = 2; if (Q.da) Q.da(); }).catch(function (e) { Q.st = -1; Q.err = String(e); console.error(Q.err); }); }
-  /* wie weit die Daumenkuppe unter der Hand liegt, 0..1: v = Abstand zur Mittellinie des Zeigefingers (negativ = frei daneben, Ruhe rund -0,47; ab -0,17 verdeckt ihn der Finger) oder so weit jenseits seiner Linie */
+  /* wie weit die Daumenkuppe unter der Hand liegt, 0..1: v = Abstand zur Mittellinie des Zeigefingers (negativ = frei daneben, Ruhe rund -0,47; ab -0,17 verdeckt ihn der Finger) oder so weit jenseits seiner Linie.
+     Rückgabe: Stärke und die Linie des Zeigefingers in der Bildebene (Knöchel x, y, Steigung). Mit der Linie blendet der Grundshader (NR) Daumenreste aus, die jenseits des Zeigefingers zwischen den Fingern
+     hervorschauen (Nagelreste, LK.dn 0 = aus): nur oberhalb des Knöchels, nur ab dem Grundgelenk, nur solange der Daumen untergesetzt ist, nicht mit ?daumen=durch (dort gehört der Rest zum Schemen) */
   function durchG(h) { var J = joints(h).J, d = J[0][3], q = J[1], nah = 9, i, x, y, t;
     for (i = 0; i < 3; i++) { x = q[i + 1][0] - q[i][0]; y = q[i + 1][1] - q[i][1]; t = Math.max(0, Math.min(1, ((d[0] - q[i][0]) * x + (d[1] - q[i][1]) * y) / (x * x + y * y))); nah = Math.min(nah, Math.hypot(d[0] - q[i][0] - t * x, d[1] - q[i][1] - t * y)); }
     var sl = (q[3][0] - q[0][0]) / (q[3][1] - q[0][1]), v = Math.max(d[0] - (q[0][0] + (d[1] - q[0][1]) * sl), -nah), s = Math.max(0, Math.min(1, (v - LK.da) / (LK.db - LK.da))); return [s * s * (3 - 2 * s), q[0][0], q[0][1], sl]; }
