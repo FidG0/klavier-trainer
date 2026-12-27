@@ -122,14 +122,14 @@
         else if (ou.f === 0 && cu.f >= 1 && cu.f <= 3 && du < 0 && du >= -HP.unterW) {
           if (pv && pv.f > 0 && ou.s - pv.s <= 0.7 && solo(i - 2)) { r0 = (rv(pv) + rv(ou) + rv(cu)) / 3; A0 = anr(pv, RT0[pv.f], r0); A1 = anr(cu, RT0[cu.f], r0); la = HP.ueber * (ou.s - pv.s) / (cu.s - pv.s); }
           else { r0 = (rv(ou) + rv(cu)) / 2; A0 = anr(ou, RT0[0], r0); A1 = anr(cu, RT0[cu.f], r0); la = 0.5 * HP.ueber; }
-          rt = la > 0 ? tuck(ou, A0 + (A1 - A0) * la, r0) : null; if (rt) ou.rt = rt; ou.ub = 2; cu.ub = 3; ou.ue = cu.s + HP.unterH; if (HP.ulag) cu.rt = lang(cu.f); } }
+          rt = la > 0 ? tuck(ou, A0 + (A1 - A0) * la, r0) : null; if (rt) ou.rt = rt; ou.ub = 2; cu.ub = 3; ou.ue = cu.s + HP.unterH; ou.uq = du < -2.1; if (HP.ulag) cu.rt = lang(cu.f); } }
     }
     /* gleichzeitig mit einer schwarzen Taste: weiße Tasten weiter hinten greifen, sonst müssten sich die mittleren Finger einrollen */
     C.forEach(function (c, a) { for (var b = Math.max(0, a - 5); b < C.length && b < a + 6; b++) if (C[b].bl && !c.bl && C[b].s < c.e && c.s < C[b].e) c.mb = true; });
     /* Weg der ganzen Hand zwischen zwei Toenen: ist er weit, wird frueher losgelassen, damit die Hand gleitet statt zu reissen */
     function an(c) { return c.u - sd * u * (c.rt || RT0[c.f])[0]; }
     for (i = 0; i < C.length; i++) for (j = i - 1; j >= 0 && j > i - 10; j--) { var o = C[j], c = C[i], D = Math.abs(an(o) - an(c)) - 1.0; if (D <= 0 || c.s - o.s < 0.03 || o.ub === 2 && c.ub === 3 && j === i - 1 || o.f !== c.f && Math.abs(o.u - c.u) <= SPAN[Math.min(o.f, c.f)][Math.max(o.f, c.f)] && (o.u - c.u) * (o.f - c.f) * sd > 0) continue; var ne = Math.min(HP.travm, 0.05 + D * HP.trav); if (c.s - o.e < ne) o.e = Math.max(o.s + Math.min(0.11, (c.s - o.s) * 0.5), c.s - ne); }
-    C.forEach(function (c, a) { if (c.ue) { c.we = c.e; if (HP.uwe) { for (j = Math.max(0, a - 6); j < a && C[j].e <= c.s + 0.12; j++); if (j === a) c.we = Math.min(c.e, c.s + HP.uwe); } if (c.ue > c.e) c.e = c.ue; } else if (HP.uwu && c.ub === 1) c.we = Math.min(c.e, c.s + HP.uwu); });   /* der übersetzte Daumen bleibt liegen, bis der Finger über ihm unten ist; an der Hand zieht er nur bis c.we */
+    C.forEach(function (c, a) { if (c.ue) { c.we = c.e; if (HP.uwe && !c.uq) { for (j = Math.max(0, a - 6); j < a && C[j].e <= c.s + 0.12; j++); if (j === a) c.we = Math.min(c.e, c.s + HP.uwe); } if (c.ue > c.e) c.e = c.ue; } else if (HP.uwu && c.ub === 1) c.we = Math.min(c.e, c.s + HP.uwu); });   /* der übersetzte Daumen bleibt liegen, bis der Finger über ihm unten ist; an der Hand zieht er nur bis c.we */
     C.forEach(function (c) { F[c.f].push(c); });
     /* kurz vor dem naechsten Ton desselben Fingers rechtzeitig weg, damit der Weg zu schaffen ist */
     F.forEach(function (L) { for (i = 0; i < L.length - 1; i++) { var a = L[i], b = L[i + 1], need = Math.min(HP.umax, 0.06 + HP.uweg * Math.abs(a.u - b.u)); if (b.s - a.e < need) a.e = Math.max(a.s + Math.min(0.09, (b.s - a.s) * 0.5), b.s - need); } });
