@@ -67,15 +67,18 @@ for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.8
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6 }')
+hp = hp.replace('hz: 60 }', 'hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, offen: ' + os.environ.get('KT_OFFEN', '1') + ' }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 # Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
 # gespreizt wird nur mit den Fingern, die greifen. eng 0,01 statt 0,10: Nachbarfinger dürfen parallel stehen, den Abstand der Kuppen hält HP.luft. dluft 0,38 statt 0,55: der freie Daumen liegt an.
-for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 : g2 === 1 ? 0.55 : 1) * (O[g2].yaw - RU[g2])'),
+# Weiter Griff (27.12., REGELN.md H9): „offen“ 0..1 misst, wie weit Zeige- und kleiner Finger auseinander greifen (ab 0,55 im Bogenmaß, enge Lage liegt bei 0,15 bis 0,35 und bleibt unberührt).
+# Dann zieht der Zeigefinger den Mittelfinger nicht mehr mit und darf weiter von ihm abstehen (0,20 auf 0,36): Mittel- und Ringfinger bleiben locker beieinander, statt den Fächer gleichmäßig aufzufüllen.
+for a, b in [('sd2 += wg * (O[g2].yaw - RU[g2])', 'sd2 += wg * (g2 === 4 ? 0.10 : g2 === 1 ? 0.55 * (O[1].yaw < RU[1] ? 1 - offen : 1) : 1) * (O[g2].yaw - RU[g2])'),
+             ('if (HP.folg) { var DY = [];', 'var offen = HP.weit ? HP.offen * ss((O[4].yaw - O[1].yaw - 0.55) / 0.3) : 0; if (HP.folg) { var DY = [];'),
              ('cl(0.55 + ry[2] - v, 0.55, 0.86)', 'cl(0.46 + ry[2] - v, 0.46, 0.82)'),
              # höchstens so weit stehen Nachbarfinger auseinander, wer frei ist, schließt auf (Prüfer 25.12.: Lücke zwischen Mittel- und Ringfinger)
-             ('    /* dasselbe für die Kuppen', '''    for (z2 = 0; z2 < 2; z2++) for (f = 1; f < 4; f++) { var zu = O[f + 1].yaw - O[f].yaw - (f === 3 ? 0.62 : 0.20); if (zu > 0) { zu *= Math.min(1, 1.5 * Math.max(fw[f], fw[f + 1])); O[f].yaw += zu * fw[f] / (fw[f] + fw[f + 1]); O[f + 1].yaw -= zu * fw[f + 1] / (fw[f] + fw[f + 1]); } }
+             ('    /* dasselbe für die Kuppen', '''    for (z2 = 0; z2 < 2; z2++) for (f = 1; f < 4; f++) { var zu = O[f + 1].yaw - O[f].yaw - (f === 3 ? 0.62 : f === 1 ? 0.20 + 0.16 * offen : 0.20); if (zu > 0) { zu *= Math.min(1, 1.5 * Math.max(fw[f], fw[f + 1])); O[f].yaw += zu * fw[f] / (fw[f] + fw[f + 1]); O[f + 1].yaw -= zu * fw[f + 1] / (fw[f] + fw[f + 1]); } }
     /* dasselbe für die Kuppen'''),
              # mehr Runden: nach den Griffen holt die Hand selbst nach, was ein Finger nicht erreicht, statt dass er sich verrenkt
              ('it < 7', 'it < 6 + HP.runden'), ('it === 6', 'it === 5 + HP.runden'),

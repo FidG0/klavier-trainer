@@ -141,7 +141,12 @@
     function K(t) { return cl(Math.round((t - t0) / h), 0, n - 1); }
     /* Drehung: Unterarm kommt aus der Koerpermitte, dazu dreht das Handgelenk zum spielenden Finger */
     var w = new Float64Array(n), r = new Float64Array(n);
-    C.forEach(function (c) { var a = K(c.s - 0.03), b = K(c.e), v = -HP.rot + sd * HP.arm * cl((c.u - sd * u * RT0[c.f][0] - mid) / 13, -1, 1) + (c.f - 2) * 0.06 - (c.ub === 1 ? HP.udreh : 0); for (k = a; k <= b; k++) { var g = k * h + t0 - c.s < 0.2 ? 1 : 0.3; w[k] += g; r[k] += g * v; } });
+    /* 27.12. Weiter Griff (tests/fingersatz/REGELN.md H5, H9), nur mit HP.weit (räumliche Hand): Halten der Daumen und der Ring- oder kleine Finger zugleich Tasten, die weiter auseinander liegen als die geschlossene Hand,
+       öffnet sich die Hand zwischen Daumen und kleinem Finger und das Handgelenk dreht zum kleinen Finger mit (HP.weit: Drehung bei der Oktave im Bogenmaß, höchstens HP.weitM). Dort dreht die Hand nicht mehr zum gerade spielenden Finger,
+       sonst kippte sie beim Daumenton zum Daumen und alle anderen Finger mussten gegenhalten. c.wg 0..1: wie weit der Griff ist (Sexte fast 0, Septime 0,65, Oktave 1),
+       und nur, wenn beide Tasten wirklich zusammen gehalten werden (ab 0,08 s, voll ab 0,33 s): in schnellen Figuren, die sich nur kurz überlappen, schwenkte die Hand sonst hin und her (kontakt.js Revolution) */
+    if (HP.weit) C.forEach(function (c, a) { var lo = c, hi = c, b, o; for (b = Math.max(0, a - 8); b < C.length && b < a + 9; b++) { o = C[b]; if (o.s < c.e && c.s < o.e) { if (o.f < lo.f) lo = o; if (o.f > hi.f) hi = o; } } c.wg = lo.f === 0 && hi.f >= 3 ? ss(((hi.u - lo.u) * sd - hi.f - 0.8) / 2) * ss((Math.min(lo.e, hi.e) - Math.max(lo.s, hi.s) - 0.08) / 0.25) : 0; });
+    C.forEach(function (c) { var a = K(c.s - 0.03), b = K(c.e), wg = c.wg || 0, v = -HP.rot + sd * HP.arm * cl((c.u - sd * u * RT0[c.f][0] - mid) / 13, -1, 1) + (c.f - 2) * 0.06 * (1 - wg) - (c.ub === 1 ? HP.udreh : 0); if (wg) v = Math.min(v + wg * HP.weit, Math.max(v, HP.weitM)); for (k = a; k <= b; k++) { var g = k * h + t0 - c.s < 0.2 ? 1 : 0.3; w[k] += g; r[k] += g * v; } });
     /* vor dem ersten und nach dem letzten Ton: Hand wartet ruhig ueber ihrer Stelle, statt die Bahn geradeaus zu verlaengern */
     var kA = K(C[0].s - 0.05), kZ = 0; C.forEach(function (c) { kZ = Math.max(kZ, K(c.e)); });
     function rand(W, A, f0, off) { var q0 = kA, q1 = kZ; while (q0 < n - 1 && !(W[q0] > 0)) q0++; while (q1 > 0 && !(W[q1] > 0)) q1--; var v0 = A[q0] / W[q0], v1 = A[q1] / W[q1]; for (k = 0; k < n; k++) { if (k < q0 - 24) A[k] = f0 * (v0 + off); else if (k > q1 + 24) A[k] = f0 * (v1 + off); } return [q0 - 24, q1 + 24]; }
