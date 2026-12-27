@@ -1732,6 +1732,11 @@ function autoView(t) {
      Je Finger wird deshalb eingerechnet, wo seine Kuppe ohne Unter- und Übersetzen stünde: gemessene Kuppe plus (Kuppe aus der Planung ohne Wechsel P.K minus Kuppe aus der Planung mit Wechsel P), beides zur Zeit der Messung.
      Ein Finger, der auf seiner Taste steht, steht in beiden Planungen gleich und bleibt, wo er ist. Hände ohne Wechsel haben kein P.K und bleiben unberührt. */
   function kamKuppen(hk, tk, khw) { var P = hands[hk] && hands[hk].wP, HW = window.KTHandWeich; if (!P || !P.K || !P.K.F || !HW || !HW.tipAt) return null;
+    /* gerechnet wird nur um einen Wechsel herum (1,5 s davor und danach) oder solange die beiden Bahnen noch auseinander liegen: sonst sind die Kuppen in beiden Planungen dieselben, und zwei Aufrufe von hand() je Bild wären umsonst */
+    var U = P.kU, i0 = 0, i1, im; if (!U) { U = []; P.F.forEach(function (L) { L.forEach(function (c) { if (c.ub) U.push(c.s); }); }); U.sort(function (x, y) { return x - y; }); P.kU = U; }
+    for (i1 = U.length; i0 < i1;) { im = (i0 + i1) >> 1; if (U[im] < tk - 1.5) i0 = im + 1; else i1 = im; }
+    var bx = function (Q) { var x = clamp((tk - Q.t0) / Q.h, 0, Q.n - 1.001), k = x | 0; return Q.X[k] + (Q.X[k + 1] - Q.X[k]) * (x - k); };
+    if (!(i0 < U.length && U[i0] <= tk + 1.5) && Math.abs(bx(P.K) - bx(P)) < 0.001) return null;
     var kx = function (Q) { var o = HW.hand(Q, { t: tk, w: nowS, kw: 1, kt: 0, kh: khw, SX: function (u) { return u; } }), cr = Math.cos(o.rot), sr = Math.sin(o.rot), ct = Math.cos(o.tilt); return o.P.map(function (p, f) { var q = HW.tipAt(f, p, o.roll); return o.x + Q.sd * o.k * (q[0] * cr + q[1] * ct * sr); }); };
     var a = kx(P.K), b = kx(P); return a.map(function (v, f) { return v - b[f]; }); }
   /* 16.12.: die Hände selbst gehören ins Bild (Kuppen aus dem letzten Bild in Tasten umgerechnet, dazu gut eine halbe Taste für Handrand und Daumenballen).

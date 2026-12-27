@@ -65,4 +65,13 @@ Rechenzeit und Kamera (27.12., Runde 7): Die Planung rechnet wieder etwa so lang
              Der Versuch der Runde 5 (Finger 2 bis 5 um den Abstand der Bahnen verschieben) schadete, weil er auch Finger verschob, die auf ihrer Taste stehen.
              Messen: node tests/hand-3d/grundsatz.js (Zeile „Kuppen für autoView: gleich“ heißt: P.K ist Punkt für Punkt die Planung mit HP.unter 0, samt Haltung). Im Spiel: Werkbank-Dienst und
              tests/kamera/kamera.js, Übungsstück 0 bis 44 s: Breite und Mitte des Bildes wie ohne Untersetzen (vorher bis 5,8 Tasten näher, ab 12 s).
-             Der Rechenstrang (kthandplan.js) übergibt P.K mit. Preis: je Hand mit Wechsel 7 Felder mehr im Speicher, und an weiten Stellen zwei Aufrufe von hand() je Bild und Hand mit Wechsel.
+             Der Rechenstrang (kthandplan.js) übergibt P.K mit. Preis: je Hand mit Wechsel 7 Felder mehr im Speicher, und an weiten Stellen zwei Aufrufe von hand() je Bild und Hand,
+             aber nur 1,5 s um einen Wechsel herum oder solange die beiden Bahnen noch auseinander liegen (kamKuppen in autoView, merkt sich die Zeiten der Wechsel in P.kU).
+             Ein Aufruf von hand() kostete auf dem Bau-Rechner rund 0,17 bis 0,28 ms. Am Handy ist das nicht gemessen.
+             Rechenzeit, zeit.js, je bester Wert aus 5 Runden in der Schlusskette, der Rechner war dabei belastet (Last 4 bis 16), also keine Messung in Ruhe:
+             heute (ohne Untersetzen) / Vorgänger / neu: Revolution 293 / 701 / 301 ms, Fantaisie 412 / 871 / 367, Minutenwalzer 200 / 311 / 169, Entertainer 394 / 804 / 384,
+             Troldhaugen (längstes Stück, 3828 Töne) 603 / 1339 / 746. Troldhaugen liegt damit über dem Ziel von 15 % (lange Töne: viele Messpunkte je Ton in drop() und hol()),
+             eine zweite Messung direkt danach ergab dort 737 gegen 677 ms. Die Zeit wächst gleichmäßig mit der Zahl der Töne (Fantaisie einmal, doppelt, dreifach: 151, 156, 148 ms je 1000 Töne).
+             Weiter Griff und Kamera: Der weite Griff (Runde 6) verschiebt die Bahn, der die Kamera folgt (Rachmaninow cis links 25,35 s: 2,12 Tasten). Im Spiel gemessen gegen den Stand ohne Untersetzen:
+             Rachmaninow cis 26 bis 29 s Bildmitte bis 2,2 Tasten daneben, Minutenwalzer 66 bis 76 s zeigt 32 statt 26 Tasten (die Breite kippt dort an der Schwelle CAM23.max auf die andere Kamera).
+             Mit HP.weit 0 ist beides weg. Nicht geändert: Abhilfe wäre, P.K auch ohne weiten Griff zu planen, das kostet für jede Hand mit weitem Griff eine zweite Planung.
