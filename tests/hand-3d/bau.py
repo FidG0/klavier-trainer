@@ -75,7 +75,7 @@ for a, b in [('tilt: TILT', 'tilt: -0.34'), ('u: 2.9,', 'u: 2.70,'), ('fmax: 0.8
              ('c1: [0.50, 0.62, 0.62, 0.62, 0.58]', 'c1: [0.40, 0.50, 0.55, 0.53, 0.44]')]:
     assert a in hp, a
     hp = hp.replace(a, b)
-hp = hp.replace('hz: 60 }', 'hz: 60, uvor: ' + NEU[2] + ', unach: ' + NEU[3] + ', unachT: 0.45, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, offen: ' + os.environ.get('KT_OFFEN', '0') + ' }')
+hp = hp.replace('hz: 60 }', 'hz: 60, uvor: ' + NEU[2] + ', unach: ' + NEU[3] + ', unachT: 0.45, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6, weit: ' + os.environ.get('KT_WEIT', '0.45') + ', weitM: 0.50, weitL: ' + os.environ.get('KT_WEITL', '64') + ', offen: ' + os.environ.get('KT_OFFEN', '0') + ' }')
 plan = teil(w, '  function restTip(f, c)', '  /* ---- Zeichnen ---- */')
 # Vorbild: die mittleren Finger bleiben fast parallel, auch wenn der kleine Finger weit greift; gespielt wird etwas tiefer in den Tasten
 # Lehrer-Haltung (26.12.): im Oktavgriff zieht der kleine Finger die mittleren kaum mit (0,10 statt 0,30) und darf vom Ringfinger weit abstehen (0,62 statt 0,34):
