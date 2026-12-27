@@ -127,3 +127,20 @@ Ergebnis ohne Regel -> Regel neu: frueh richtig gewertet 2741 -> 2736 (App) und 
    genau auf den Griff gleich. Alles einen Halbton zu hoch, trotzdem gezählt: 146 -> 110 und 140 -> 110 (wie mit der Regel aus Runde 2).
    Rest: 4 bis 5 Griffe von 3358 bei zu frühem Spiel bleiben schlechter als ohne Regel (Stellen mit Tonwiederholungen). Nicht gemessen: Raumhall, Verstimmung, E-Piano-Klang, KT_WIE=beide.
 Je Stück ein Aufruf: KT_KIND=<stück> [KT_KLAVIER=<bank>] [KT_O='{"vorgriff":0}'] node tests/mitspielen/mitspielen.js --modi genau,spaet,frueh,daneben
+
+Runde 6 (27.12.2026, Paket G2d): Nachbarton nach hinten, Kabel-Klavier, großer Tempo-Test
+1. Kabel-Klavier ohne Browser messen: node tests/midi/kabel.js [--modi …] [--stellen] [--beide] [--tempo 0.6]   (5 Sekunden, alle 16 Stücke, Mitspielen im Takt)
+   Gedachte Tastendrücke gehen in followNeu (app.js) und KTMidi.Follow (ktmidi.js). KT_O='{"kabelNah":0}' = Stand vorher (in der App ?kabelnah=0),
+   KT_O='{"rueck":0}' oder '{"vorgriff":0}' schaltet eine der beiden Regeln einzeln ab.
+   Befund vorher: Auch am Kabel zählte ein falscher Ton, wenn er der Ton des Griffs davor oder danach war (alles einen Halbton zu hoch: 129 von 3358 gezählt).
+2. Rückgriff-Regel (followNeu, Wert rueck in KTFollow und KTMidi.Follow): das Gegenstück zur Vorgriff-Regel. Ein Anschlag sitzt auf einem offenen Griff (höchstens 0,12 s daneben,
+   von dessen Tönen nichts gehört) und passt nur zu einem FRÜHEREN Griff, für den er über 0,12 s zu spät käme. Er zählt dort nicht, wenn auf dem früheren Griff schon ein Anschlag saß,
+   der nirgends zählte (e.leer). Wer nur hinterherhinkt, hat dort nichts Falsches gespielt und behält sein „zu spät“.
+   Am Kabel ist die Marke e.leer sicher (eine Taste, die nicht zur anderen Hand gehört). Am Mikrofon wird sie nur gesetzt, wenn der Anschlag kräftig war (Wucht ab 0,3),
+   kaum etwas vom neuen Klang zu gefragten Tönen passt (fo.rein unter der Grenze) oder er als Ton eines schon falsch angespielten Griffs erkannt wurde, nicht in den 0,12 s
+   nach einem gewerteten Anschlag (das Mikrofon meldet denselben Anschlag oft zweimal) und nur, wenn die letzten zwei gewerteten Griffe höchstens 0,1 s daneben lagen (imTakt).
+   Dazu: Ein zurückgestellter Ton zählt doch, wenn derselbe Ton noch einmal zurückgestellt wird und auf seinem Griff nichts Falsches gespielt wurde (rett), und die Rettung aus Runde 4
+   greift auch, wenn eilt() inzwischen gilt. Ohne diese beiden gingen am Kabel bei zu spätem und zu frühem Spiel 3 und 2 Griffe verloren (Für Elise, e dis e dis).
+   Verworfen (gemessen am Kabel): Auch ein nach vorn zurückgestellter Anschlag setzt die Marke. Fing die letzten vertauschten Nachbartöne (2 von 609 auf 0), kostete Zuspätspieler aber 7 Griffe (Kanon, Lauf).
+3. Messen am Mikrofon wie in Runde 4, dazu KT_O='{"rueck":0}' = ohne die neue Regel (in der App ?rueck=0):
+   KT_KIND=<stück> [KT_KLAVIER=<bank>] node tests/mitspielen/mitspielen.js --modi genau,spaet,frueh,akkord,daneben,danebentief,falsch --stellen

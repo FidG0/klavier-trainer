@@ -5550,14 +5550,14 @@ function followNeu(tm) {
     var sitzt = c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; }), vg = fo.o && fo.o.vorgriff && sitzt && !eilt(E.indexOf(nah));
     /* 27.12.2026 (Erkennung Runde 6, Rückgriff): dieselbe Regel nach hinten. Der Anschlag sitzt auf dem offenen Griff nah und passt nur zu einem FRÜHEREN Griff, für den er über 0,12 s zu spät käme.
        Er zählt dort nicht, wenn auf dem früheren Griff schon ein Anschlag saß, der zu nichts Verlangtem passte (e.leer): dann hat der Spieler dort schon etwas Falsches gespielt, und das hier ist
-       der falsche Ton für nah. Wer nur hinterherhinkt, hat auf dem früheren Griff nichts Falsches gespielt und behält sein „zu spät“. Wert rueck in KTFollow und KTMidi.Follow, Rückfall ?rueck=0 und ?kabelnah=0. */
+       der falsche Ton für nah. Wer nur hinterherhinkt, hat auf dem früheren Griff nichts Falsches gespielt und behält sein „zu spät“. Wert rueck in KTFollow (Mikrofon: aus, mit Raumhall gingen Zuspätspielern Griffe verloren, zum Messen ?rueck=1) und KTMidi.Follow (Kabel: an, Rückfall ?kabelnah=0). */
     /* Derselbe Ton wird zum zweiten Mal zurückgestellt (Für Elise e dis e dis, gespielt mit 0,2 s Verspätung): Dann zählt der erste doch für seinen Griff, wenn dort nichts Falsches gespielt wurde */
     var rett = function (e, p) { for (var i = E.indexOf(e) - 1, a; i >= 0 && e.t - E[i].t < sp; i--) { a = E[i]; if (!P.hit[i] && !P.bad[i] && a.vor && a.vor[p] != null && a.got[p] == null && a.leer == null) { a.got[p] = a.vor[p]; break; } } };
     var rg = fo.o && fo.o.rueck && sitzt && !eilt(E.indexOf(nah), true), nach = function (e, p) { return e !== nah && vt - e.t > 0.12 * sp && e.leer != null && nah.ps.indexOf(p) < 0; }, gut = 0, abg = false;
     var vor = function (e, p) { return e !== nah && e.t - vt > 0.12 * sp && nah.ps.indexOf(p) < 0; };
     /* Runde 4: Zurückgestellte Töne werden gemerkt (e.vor). Sitzt der nächste Anschlag wieder einen Griff zu früh und war der Griff, auf dem er sitzt, selbst schon zurückgestellt,
        dann eilt der Spieler voraus: der zurückgestellte Griff zählt doch noch, und ab hier wird nichts mehr zurückgestellt */
-    if (fo.o && fo.o.vorgriff && sitzt && nah.vor && c.some(function (e) { return e.ps.some(function (p) { return neu[ps.indexOf(p)] && vor(e, p); }); })) {   /* 27.12.: auch wenn eilt() inzwischen gilt, sonst blieb der zuletzt zurückgestellte Griff liegen */
+    if ((vg || fo.o && fo.o.rueck && fo.o.vorgriff && sitzt) && nah.vor && c.some(function (e) { return e.ps.some(function (p) { return neu[ps.indexOf(p)] && vor(e, p); }); })) {   /* 27.12., nur mit rueck (Kabel): auch wenn eilt() inzwischen gilt, sonst blieb der zuletzt zurückgestellte Griff liegen */
       nah.ps.forEach(function (p) { if (nah.got[p] == null && nah.vor[p] != null) nah.got[p] = nah.vor[p]; }); vg = false;
     }
     c.forEach(function (e) { e.ps.forEach(function (p) { if (!neu[ps.indexOf(p)]) return; if (vg && vor(e, p)) { if (fo.o.rueck) rett(e, p); (e.vor = e.vor || {})[p] = vt; gut++; return; } if (rg && nach(e, p)) { abg = true; return; } gut++; if (e.got[p] == null || Math.abs(vt - e.t) < Math.abs(e.got[p] - e.t)) e.got[p] = vt; }); });
@@ -5566,7 +5566,8 @@ function followNeu(tm) {
        oder gerade als Ton eines schon falsch angespielten Griffs erkannt wurde. Ein bloß überhörter richtiger Ton setzt die Marke nicht.
        Und nur, solange der Spieler im Takt ist (imTakt): Das Mikrofon meldet denselben Anschlag oft zweimal, und wer zu spät oder zu früh spielt, dessen Ton wird manchmal schon
        dem nächsten gleichen Ton gutgeschrieben. Der echte Anschlag kommt dann ohne Abnehmer an und sähe wie ein falscher Ton aus (gemessen: Für Elise, zu spät gespielt, 30 Griffe verloren) */
-    if (fo.o && fo.o.rueck && sitzt && !gut && nah.leer == null && (fo.eigen != null ? fo.eigen : fo.wucht(on) >= 0.3 && (abg || fo.rein < fo.o.rein) && imTakt(E.indexOf(nah)))) nah.leer = vt;
+    if (gut) P.gutT = vt;   /* höchstens 0,12 s nach einem gewerteten Anschlag ist ein Anschlag ohne Abnehmer meist derselbe noch einmal (Für Elise B, 29,45 s) */
+    if (fo.o && fo.o.rueck && sitzt && !gut && nah.leer == null && (fo.eigen != null ? fo.eigen : fo.wucht(on) >= 0.3 && (abg || fo.rein < fo.o.rein) && !(vt - P.gutT < 0.12 * sp) && imTakt(E.indexOf(nah)))) nah.leer = vt;
   }
   if (P.halt) tv = P.halt.t;   /* das Video steht: hier darf nichts als verpasst gelten */
   for (j = 0; j < E.length && win(j).w0 <= tv; j++) {
