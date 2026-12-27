@@ -172,7 +172,7 @@ function werte() {
     if (x.diff === 3 && x.got > 0) w.schwer++;
   });
   /* 26.12. (Fund N6): Sterne und Abschluss der fünf Lektionen zählen mit (stehen in kt:lekt, gelten also auch rückwirkend) */
-  if (window.KTLektion && KTLektion.sterne) { var ls = KTLektion.sterne(); w.stern += ls.got; w.lekt = ls.fertig; } else w.lekt = 0;
+  if (window.KTLektion && KTLektion.sterne) { var ls = KTLektion.sterne(); w.stern += ls.got; w.lekt = ls.gespielt != null ? ls.gespielt : ls.fertig; } else w.lekt = 0;   /* 27.12. (Runde 6): das Abzeichen „Erste Schritte“ zählt nur Lektionen mit Stern, nicht die bloß angesehenen */
   return w;
 }
 var E = [

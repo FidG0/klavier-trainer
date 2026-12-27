@@ -1475,7 +1475,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "{n} Lieder wurden beim Start beiseitegelegt": "{n} songs were set aside at startup",
     "Beiseitegelegte Lieder": "Songs set aside",
     "Etwas daran stimmte nicht. Noten und Sterne sind weiter gespeichert.": "Something was wrong with them. Your notes and stars are still saved.",
-    "Wieder aufnehmen": "Restore",
+    "Wieder aufnehmen": "Add back",
     "Das Lied ist wieder in deiner Liste.": "The song is back in your list.",
     "Die {n} Lieder sind wieder in deiner Liste.": "All {n} songs are back in your list.",
     "Deine Liste ist voll. Entferne ein Lied und tippe dann nochmal.": "Your list is full. Remove a song, then tap again.",
@@ -1484,6 +1484,23 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Beim Rest hat es nicht geklappt, er bleibt gespeichert.": "The rest didn't work, but they're still saved.",
     "Das hat nicht geklappt. Es bleibt gespeichert, nichts geht verloren.": "That didn't work. Everything stays saved and nothing is lost.",
     "Der Speicher ist voll. „{=x}“ bleibt deshalb in deiner Liste. Das neue Stück kannst du jetzt spielen, gespeichert ist es aber nicht.": "Storage is full, so “{x}” stays in your list. You can play the new piece now, but it isn't saved.",
-    "Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App konnte sie deshalb nicht neu aufbauen. Deine Noten sind noch gespeichert.": "Your song list is damaged and storage is full, so the app couldn't rebuild it. Your notes are still saved."
+    "Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App konnte sie deshalb nicht neu aufbauen. Deine Noten sind noch gespeichert.": "Your song list is damaged and storage is full, so the app couldn't rebuild it. Your notes are still saved.",
+    /* ---------- Runde 6 (27.12.): ehrliche Abschlussseite der Lektionen, voller Speicher ---------- */
+    "Alle fünf Lektionen angesehen": "All five lessons watched",
+    "Eine Lektion gespielt, vier angesehen": "One lesson played, four watched",
+    "Zwei Lektionen gespielt, drei angesehen": "Two lessons played, three watched",
+    "Drei Lektionen gespielt, zwei angesehen": "Three lessons played, two watched",
+    "Vier Lektionen gespielt, eine angesehen": "Four lessons played, one watched",
+    "Spiel sie mit Klavier nach, dann gibt es die Sterne.": "Play them on a piano to earn the stars.",
+    "Spiel die angesehene Lektion mit Klavier nach, dann hast du alle fünf geschafft.": "Play the lesson you watched on a piano and you'll have completed all five.",
+    "Spiel die angesehenen Lektionen mit Klavier nach, dann hast du alle fünf geschafft.": "Play the lessons you watched on a piano and you'll have completed all five.",
+    "Das kannst du schon:": "Here's what you can already do:",
+    "Lektion {n} selbst spielen": "Play lesson {n} yourself",
+    "Alle fünf durchgegangen": "All five covered",
+    "Deine Liederliste ist beschädigt, und der Speicher ist voll. Die App zeigt sie neu aufgebaut, kann sie aber erst speichern, wenn Platz ist. Deine Noten sind noch gespeichert.": "Your song list is damaged and storage is full. The app has rebuilt it for now, but can only save it once there's room. Your notes are still saved.",
+    "Der Speicher ist voll. „{=x}“ bleibt deshalb in deiner Liste. Das neue Stück bleibt nur, bis du die App schließt oder ein anderes Stück öffnest. Schaff Platz, dann speichert die App es.": "Storage is full, so “{x}” stays in your list. The new piece only stays until you close the app or open another piece. Free up space and the app will save it.",
+    "Der Speicher ist voll. Dieses Stück bleibt nur, bis du die App schließt oder ein anderes Stück öffnest. Schaff Platz, dann speichert die App es.": "Storage is full. This piece only stays until you close the app or open another piece. Free up space and the app will save it.",
+    "Platz schaffen": "Free up space",
+    "Jetzt ist Platz: „{=x}“ ist gespeichert.": "There's room now: “{x}” is saved."
   }
 });
