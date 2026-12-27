@@ -5545,7 +5545,7 @@ function followNeu(tm) {
     /* 26.12.2026 (Erkennung Runde 2, Vorgriff): Der Anschlag sitzt auf einem anderen Griff, der noch offen ist und von dem nichts zu hören war, und käme für einen späteren Griff über 0,12 s zu früh.
        Dann war es ein falscher Ton für den Griff, der gerade dran ist. Wer alles einen Halbton daneben spielt, traf sonst in jeder Tonleiter den Nachbarton, der gleich danach dran ist
        (gemessen: 122 von 146 falsch gezählten Stellen). Gilt nur nach vorn: wer hinterherhinkt, sieht weiter „zu spät“. Rückfall: KTFollow-Wert vorgriff 0.
-       Das E-Piano per Kabel (KTMidi.Follow) hat keine solchen Werte und bleibt bei der alten Regel, dort ist sie nicht gemessen.
+       Seit 27.12. gilt sie auch am E-Piano per Kabel (KTMidi.Follow.o, gemessen mit tests/midi/kabel.js, Rückfall ?kabelnah=0).
        Runde 4: nicht, wenn der Spieler nachweislich vorauseilt (eilt), sonst riss ein einziger überhörter Ton die ganze folgende Tonleiter mit. */
     var sitzt = c.indexOf(nah) >= 0 && Math.abs(nah.t - vt) < 0.12 * sp && !nah.ps.some(function (p) { return nah.got[p] != null || neu[ps.indexOf(p)]; }), vg = fo.o && fo.o.vorgriff && sitzt && !eilt(E.indexOf(nah));
     /* 27.12.2026 (Erkennung Runde 6, Rückgriff): dieselbe Regel nach hinten. Der Anschlag sitzt auf dem offenen Griff nah und passt nur zu einem FRÜHEREN Griff, für den er über 0,12 s zu spät käme.
