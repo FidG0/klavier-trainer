@@ -133,10 +133,11 @@ Runde 10 (27.12., nur Fassung A): Der Daumen im schnellen Lauf (Minutenwalzer re
              2. Drehbahn: Die Hand steht in diesen Tönen HP.uldreh (0,15 im Bogenmaß) weiter zum Daumen gedreht, insgesamt höchstens HP.ulM (0,30, rund 17 Grad). Die Finger greifen damit schräg über den Daumen,
                 die Hand muss je Wechsel rund eine halbe Taste weniger weit fahren und der Daumen liegt neben statt unter dem Zeigefinger.
              Gemessen (lauf.js minutenwalzer 40): längste Strecke 1,77 auf 0,80 s, je Wechsel 0,40 auf 0,36 s, größte Tiefe 2,7 auf 1,4 Tasten, die Hand fährt dabei nicht schneller (schnellstes Bild 0,30 auf 0,29 Tasten).
-             Preis: Der Daumen hält seinen Ton im Lauf kürzer (kontakt.js Minutenwalzer gehalten 93,1 auf 92,8, Klang 86,6 auf 86,2).
+             Preis: Bei den Übersätzen mit Finger 4 liegt der Daumen nur noch 0,05 statt 0,146 s auf seiner Taste (kontakt.js Minutenwalzer gehalten 93,1 auf 92,8, Klang 86,6 auf 86,2), mit Finger 3 unverändert 0,09 s.
+             Anteil der Drehung: Ohne sie (KT_ULDREH=0) längste Strecke 0,83 s, Tiefe 1,7 Tasten, die Hand fährt so schnell wie vorher (0,30). Die Tiefengrenze trägt also den größeren Teil.
              Ziel 0,6 s NICHT erreicht: Nach einem Übersatz mit Finger 3 folgt der nächste Daumenton schon nach 0,38 s und liegt wieder halb unter dem Zeigefinger, dazwischen müsste der Daumen hinaus- und zurückschnellen.
-             Gemessen und verworfen: uldreh 0,25 (lehrer.js C-Dur schnell zählt einen Übersatz weniger als „über“: 19 auf 18 von 21, kontakt.js Revolution sofort 96,2 auf 96,0), ohne ulM (Revolution links kreuzt 0,76 %,
-             die Hand steht bis 35 Grad schräg), uldreh 0,55 (0,42 s, aber 40 Grad schräg), fester früher Schluss für jeden schnellen Übersatz statt der Tiefengrenze (gleich gut, nimmt aber auch flachen Übersätzen die Bindung),
+             Gemessen und verworfen: uldreh 0,25 (lehrer.js C-Dur schnell zählt einen Übersatz weniger als „über“: 19 auf 18 von 21, kontakt.js Revolution sofort 96,2 auf 96,0), uldreh 0,25 ohne ulM (Revolution links kreuzt 0,76 %,
+             die Hand steht bis 27 Grad schräg), uldreh 0,40 und 0,55 ohne ulM (0,78 und 0,42 s, aber 35 und 43 Grad schräg), fester früher Schluss für jeden schnellen Übersatz statt der Tiefengrenze (gleich gut, nimmt aber auch flachen Übersätzen die Bindung),
              auch weite Übersätze (c.uq) einbeziehen (ruhe.js Revolution Finger max 0,324 auf 0,392: der Daumen schnappt). Ein Gewicht in der Griffsuche, das die Hand beim Daumenton zurückhält, änderte nichts:
              die Griffsuche stellt sie dort schon neben den Daumen, die Glättung fährt darüber hinweg.
              Versuch: KT_ULT=0 python3 tests/hand-3d/bau.py baut wie vorher, KT_ULX, KT_ULH, KT_ULDREH, KT_ULM stellen einzeln.
