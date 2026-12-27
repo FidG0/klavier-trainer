@@ -2912,8 +2912,9 @@ function f24Schule(st, side) {
    Preis: die Hand wandert etwas mehr (weg.js 0,795 auf 0,837). Prüfung: tests/fingersatz/stuecke.js figurAnders. Im Test schaltet FIGUR5=0 ab, in der App FIGUR5.an = false.
    27.12. (Runde 6): verfeinert, siehe unten in f24Gleich. hart: Strafe, wenn der dritte Durchgang einen Daumen neu auf Schwarz in einen Lauf brächte. wegV: Einspruch, wenn die
    Hand mit dem Fingersatz der Mehrheit je Stelle um mehr als so viel weiter wanderte als mit den eigenen. guete: dann gilt der Fingersatz mit dem kürzesten Handweg (wegT: Mindestabstand).
-   Gemessen (wegV 2,2 bis 2,8 gleich gut, darunter mehr Fingerwechsel, darüber mehr Handweg): Daumen auf Schwarz neben Weiß 10 auf 7, weg.js 0,828 auf 0,793, figurAnders 20 auf 24, wechsel 131 auf 147. ---- */
-var FIGUR5 = { an: true, vor: 0.5, fest: 8, wegT: 0.05, wegV: 2.5, guete: true, hart: 20 };
+   Gemessen (wegV 2,2 bis 2,8 fast gleich, darunter mehr Fingerwechsel, darüber mehr Handweg): Daumen auf Schwarz neben Weiß 10 auf 7, weg.js 0,828 auf 0,796, figurAnders 20 auf 24, wechsel 131 auf 148.
+   2,6 statt 2,5: Bei 2,5 lag Für Elise (C H A nach dem tiefen E) genau auf der Grenze und bekam 4 2 1, gemischt aus 4 3 2 und 3 2 1. ---- */
+var FIGUR5 = { an: true, vor: 0.5, fest: 8, wegT: 0.05, wegV: 2.6, guete: true, hart: 20 };
 function f24Gleich(st, side) {
   var n = st.length, U = [], T = [], I = [], B = {}, k, d, any = false;
   if (n < 10) return false;

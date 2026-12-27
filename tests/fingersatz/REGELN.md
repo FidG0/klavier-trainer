@@ -138,12 +138,12 @@ Rechenzeit der Planung für die drei längsten Beispielstücke (Container unter 
 | schule.js A, B, C | 100 %, 100 %, 720 sauber | gleich | gleich |
 | Daumen auf Schwarz neben Weiß (Stücke) | 10 | 10 | 7 (Kanon links 6, Bergkönig rechts 1) |
 | Strecken über Spanne | 40 | 34 | 34 |
-| weg.js | 0,837 | 0,828 | 0,793 |
+| weg.js | 0,837 | 0,828 | 0,796 |
 | figurAnders von 471 | 20 | 20 | 24 |
-| wechsel | 136 | 131 | 147 |
+| wechsel | 136 | 131 | 148 |
 | weit, doppelt, kreuz, hüpfen | 22, 1, 0, 1 | gleich | gleich |
 
-`FIGUR5.wegV` ist ausprobiert, nicht hergeleitet: 2,2 bis 2,8 geben fast dieselben Zahlen, bei 1,8 steigt wechsel auf 162, bei 3,2 der Handweg auf 0,824.
+`FIGUR5.wegV` (2,6) ist ausprobiert, nicht hergeleitet: 2,2 bis 2,8 geben fast dieselben Zahlen, bei 1,8 steigt wechsel auf 162, bei 3,2 der Handweg auf 0,824. Die Entscheidung fällt weiter je Anschlag: Liegt eine Stelle genau auf der Grenze, können zwei Fingersätze gemischt werden (gesehen bei 2,5: Für Elise, C H A mit 4 2 1).
 
 ## Was nie immer richtig sein kann
 - Melodisch Moll wechselt am obersten Ton den Finger (cis und fis rechts: hinauf mit 2 angekommen, hinab mit 3 begonnen). Die App schreibt dort den Finger der Abwärtsrichtung. Für fis-Moll abwärts nennt Q8 auch die Daumen auf E und A statt D und A.
