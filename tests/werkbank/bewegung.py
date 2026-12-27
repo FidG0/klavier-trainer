@@ -22,6 +22,13 @@ def messen(S):
         v = np.linalg.norm(np.diff(Z, axis=0), axis=2); v[lang] = 0; ruck = np.linalg.norm(np.diff(Z, 2, axis=0), axis=2); ruck[lang[1:] | lang[:-1]] = 0
         hand = np.linalg.norm(np.diff(Z.mean(1), axis=0), axis=1); hand[lang] = 0
         auf = np.abs(np.diff(np.linalg.norm(Z[:, 4] - Z[:, 0], axis=1))); auf[lang] = 0
+        # 27.12. Unter- und Übersetzen ausnehmen: „Öffnen“ misst, wie schnell sich der Abstand zwischen Daumen- und Kleinfingerkuppe ändert (die Hand soll nicht ruckartig aufgehen).
+        # Beim Untersetzen wandert der Daumen mit Absicht unter der Hand zum kleinen Finger hin und danach wieder heraus, beim Übersetzen umgekehrt. Das ist der gewollte Weg des Daumens
+        # und kein Aufschnappen. Gezählt wird deshalb nur außerhalb der Wechsel (vom Finger davor bis zum Finger danach, je 0,45 s Rand), für alten und neuen Stand gleich.
+        N = sorted((x for x in S['noten'] if x['h'] == h and x['f']), key=lambda x: x['s'])
+        for a, b in zip(N, N[1:]):
+            dt, d, fa, fb = b['s'] - a['s'], (b['p'] - a['p']) * (1 if h == 'R' else -1), int(a['f']), int(b['f'])
+            if .04 < dt <= .7 and (fb == 1 and 2 <= fa <= 4 and d > 0 or fa == 1 and 2 <= fb <= 4 and d < 0): auf[(t[1:] > a['s'] - .45) & (t[1:] < b['s'] + .45)] = 0
         tref, tipp = [], []
         for x in S['noten']:     # 40 ms nach dem Anschlag, dagegen 100 ms davor
             if x['h'] != h or not x['f'] or not t[0] + .12 <= x['s'] <= t[-1] - .04: continue

@@ -9,6 +9,8 @@ onmessage = function (e) {
     q.N.forEach(function (n, i) { n.o = { i: i }; });
     P = W.plan(q.N, q.sd, q.mid, q.hr); if (!P) { postMessage({ id: q.id, P: null }); return; }
     P.F.forEach(function (L) { L.forEach(function (c) { c.o = c.o.i; }); });
-    postMessage({ id: q.id, P: P }, [P.X, P.Y, P.O, P.R, P.dip, P.ten, P.rol].map(function (a) { return a.buffer; }).filter(function (b, i, A) { return A.indexOf(b) === i; }));
+    /* 27.12. P.K (dieselbe Hand ohne Unter- und Übersetzen, für die Kamera) geht mit: ihre Berührungen tragen nur die Nummer der Note, ihre Felder werden wie die der Bahn übergeben statt kopiert */
+    var A = [P.X, P.Y, P.O, P.R, P.dip, P.ten, P.rol]; if (P.K) { P.K.F.forEach(function (L) { L.forEach(function (c) { c.o = c.o.i; }); }); A.push(P.K.X, P.K.Y, P.K.O, P.K.R, P.K.dip, P.K.ten, P.K.rol); }
+    postMessage({ id: q.id, P: P }, A.map(function (a) { return a.buffer; }).filter(function (b, i, A) { return A.indexOf(b) === i; }));
   } catch (err) { postMessage({ id: q.id, err: String(err && err.message || err) }); }
 };

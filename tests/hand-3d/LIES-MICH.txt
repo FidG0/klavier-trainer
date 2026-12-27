@@ -12,3 +12,135 @@ Haltung:     node tests/hand-3d/lehrer.js [liste]     enge Lage gegen die Zielwe
 Enge Lage (26.12.): Die Finger fächerten, weil drei Regeln sie auseinanderdrückten, nicht wegen der Ruhehaltung: eng (Mindestwinkel der Nachbarn, jetzt 0,01), dluft (freier Daumen weg vom Zeigefinger, jetzt 0,38)
              und das Mitziehen durch den kleinen Finger (0,10, Höchstabstand Ring zu Klein 0,62). Wer daran dreht, misst mit lehrer.js und daumen.js (Spalte „sonst“ muss klein bleiben).
              Kuppen neben die Tastenmitte zu setzen (Versuch HP.mitte) brachte dem kleinen Finger ein Grad und kostete einen Punkt beim sofortigen Kontakt: nicht wieder versuchen.
+Unter- und Übersetzen (26.12., Runde 3): planG in kthandweich.js lässt die Hand beim Wechsel gleichmäßig gleiten (von der Lage des Fingers davor in die Lage des Fingers danach), statt zum Daumen zu springen.
+             Der Daumen bekommt eine eigene Lage unter der Handfläche (c.rt), beim Übersetzen bleibt er liegen, bis der Finger unten ist (c.ue, an der Hand zieht er nur bis c.we). c.ub: 1 setzt unter, 2 wird übersetzt, 3 setzt über.
+             Stellwerte: HP.unter (0 = aus, gemalte Hand; 0,8 räumliche Hand, kleiner = Hand bleibt weiter zurück), HP.unterT (nur ab 0,15 s je Ton), HP.unterW (größter Schritt 4,2 Tasten), HP.unterH, HP.ueber (0: der Daumen spielt vor dem Übersetzen noch sichtbar neben der Hand; 1 = Hand gleitet gleichmäßig, dann liegt der Daumen im Lauf abwärts fast dauernd unter der Hand), HP.uvor (so früh geht der Daumen los), HP.unach (0,34 s: so ruhig kommt er danach wieder hervor, 0,14 gab den größten Ruck der Kuppen), YMAX[0] 0,60 in modell.js.
+             Messen: node tests/hand-3d/lehrer.js liste (Untersatz und Übersatz sichtbar, Ruck), daumen.js, ruhe.js, kontakt.js. KT_UNTER=0.7 python3 tests/hand-3d/bau.py baut einen Versuch mit anderem HP.unter.
+Untersetzen, Runde 4 (26.12.): Grundsatz und zwei Fassungen.
+             Grundsatz: Der Daumen darf nur an einem erkannten Wechsel (Berührung mit c.ub) weiter unter die Hand als sonst (HP.ymu 0,60, ymx() in kthandweich.js stellt YMAX[0] je Berührung).
+             modell.js steht wieder auf YMAX[0] 0. Eine Hand ohne Wechsel ist damit Punkt für Punkt gleich wie ohne Untersetzen und wie vor Runde 3, also auch Kamera und „Daumen verdeckt sonst“.
+             Prüfen: node tests/hand-3d/grundsatz.js     (ohne Browser, Fehlercode 1 bei Abweichung; KT_HEUTE=<alte kthand3d.js> vergleicht zusätzlich gegen einen früheren Stand)
+             Fassungen (nur ein Stellwert beim Bau, kein Schalter in der App): KT_VARIANTE=A oder B python3 tests/hand-3d/bau.py, Werte in VARIANTEN in bau.py.
+             A „Daumen ganz unter der Hand“: unter 0,8, utk 0,60, ueber 0,3. Die Hand gleitet ruhig (Ruck am Wechsel C-Dur 0,15, Es-Dur 0,19), von oben fehlt der Daumen aber rund 0,5 s, auch bei seinem Anschlag.
+             B „Daumenkuppe bleibt sichtbar“: utk -0,30 (der Daumen geht nur bis an die Handkante), ukw 30 (die Griffsuche rückt die Hand nach), udreh 0,20 (Handgelenk dreht mit), ueber 0.
+             Bei 3 dann 1 bleibt die Kuppe zu sehen, bei 4 dann 1 nicht (lehrer.js KUPPE 11 von 21). Die Hand fährt fast so weit wie beim alten Sprung (Ruck C-Dur 0,29, Es-Dur 0,40).
+             Noch sichtbarer (utk -0,36, ukw 60, udreh 0,12: 19 von 21) heißt praktisch kein Untersetzen mehr, die Hand springt dann wie vor Runde 3.
+             Messen: lehrer.js (Zeile KUPPE: Daumen-Anschläge im Untersatz mit sichtbarer Kuppe), daumen.js (Spalte „Untersatz: Kuppe sichtbar“), grundsatz.js.
+             Stellwerte dazu: HP.ymu, HP.utk (Suchgrenze in tuck()), HP.ukw (Gewicht in griff()), HP.udreh (Drehung in der Drehbahn und in tuck()), HP.utc (Beugung beim Untersetzen, 0 = aus, brachte nichts).
+Untersetzen, Runde 5 (27.12.): A ist Vorgabe im Bau (python3 tests/hand-3d/bau.py ohne KT_VARIANTE), B bleibt baubar und unverändert (lehrer.js Ausgabe Zeichen für Zeichen wie vorher).
+             Kamera: planG rechnet für Hände mit Wechsel eine zweite Bahn ohne Gleiten (P.K: t0, n, h, X), camPlan in app.js nimmt P.K statt P. grundsatz.js prüft je Hand „Kamera-Bahn: gleich“ gegen HP.unter 0.
+             Das kostet Rechenzeit: zeit.js Revolution 314 ms (heute, kein erkannter Wechsel) gegen 635 ms (neu, 309 Wechsel-Berührungen, beide Hände doppelt geplant).
+             NICHT behoben: Ist das Bild breiter als CAM23.max, zeichnet die alte Kamera (autoView in app.js) und die misst die echten Fingerkuppen des letzten Bildes. Dort (Übungsstück 14 bis 18 s, Es-Dur, H-Dur) steht das Bild in A näher als heute.
+             Daumenkuppe: lugte in A zwischen Zeige- und Mittelfinger hervor. Jetzt beugt sich der Daumen nur am Wechsel stärker: HP.utc 0,9 (Zielbeugung in greif() und griff() statt HP.c1[0]), HP.dmu 1,0 (Beugegrenze statt HP.dmax, über ymx() nur bei c.ub).
+             utc 1,0 hob den Ruck (C-Dur 0,20, Es-Dur 0,32), 0,9 liegt bei 0,17 und 0,22. HP.ubz 0,12: der Daumen streckt sich beim Zurückkommen schneller. Die kleine Beule an der Handkante danach ist damit nur kleiner, nicht weg.
+             Schnelle Läufe: HP.unterT 0,10 für A (B 0,15). lehrer.js C-Dur schnell Ruck max 0,53 auf 0,31, Werkbank Minutenwalzer rechts Sprünge 171 auf 60. Preis: der Daumen ist dort öfter verdeckt (daumen.js Minutenwalzer gesamt 4,9 auf 12,8 %).
+             Stellwerte zum Probieren ohne Datei zu ändern: KT_UTC, KT_DMU, KT_UBZ, KT_UNTERT vor bau.py (nur Fassung A). Zurück auf 0,15: KT_UNTERT=0.15 python3 tests/hand-3d/bau.py
+             bewegung.py (Werkbank): „Öffnen“ zählt die 0,45 s um einen Daumenwechsel nicht mehr mit (dort wandert der Daumen mit Absicht zur Hand und zurück).
+Weiter Griff (27.12., Runde 6): Im gehaltenen Oktavgriff kippte die Hand beim Daumenton zum Daumen (rund 9 Grad), weil sie sich immer zum gerade spielenden Finger dreht, und alle anderen Finger hielten gegen.
+             Jetzt erkennt planG den gehaltenen weiten Griff (c.wg 0..1: Daumen und Ring- oder kleiner Finger halten zusammen Tasten, die weiter auseinander liegen als die geschlossene Hand, mindestens 0,08 s gemeinsam)
+             und dreht dort das Handgelenk zum kleinen Finger: HP.weit 0,45 (Bogenmaß bei der Oktave, mit der Grundhaltung rund 20 Grad), HP.weitM 0,50 als Obergrenze. Die Drehung zum spielenden Finger entfällt im Griff.
+             Ohne die Bedingung „gemeinsam gehalten“ schwenkte die Hand in schnellen Figuren hin und her (kontakt.js Revolution sofort 96,2 auf 95,7, Minutenwalzer kreuzt 0,20 %): nicht wieder weglassen.
+             „offen“ in pose() (HP.offen, steht auf 0 = aus): greifen Zeige- und kleiner Finger weit auseinander (ab 0,55 im Bogenmaß), zieht der Zeigefinger den Mittelfinger nicht mehr mit und darf 0,36 statt 0,20 von ihm abstehen.
+             Mit HP.offen 1 blieben Mittel- und Ringfinger im Fächer beisammen (Für Elise 12,9 s: 16 Grad auf 6), der Mittelfinger schnappte aber bei Sprüngen um (Werkbank Minutenwalzer links Ruckmax 0,285 auf 0,381): deshalb aus. KT_OFFEN=0.35 ist ein Mittelweg (12 Grad), in der Werkbank noch nicht gemessen.
+             Messen: lehrer.js Zeilen GRIFF (Drehung, davon zum kleinen Finger hin) und WEITER GRIFF GEHALTEN (gebrochener Akkord über die Oktave: Drehung, Mittel bis Ring). Versuch mit anderem Wert: KT_WEIT=0.35 python3 tests/hand-3d/bau.py, KT_OFFEN=1 mit „offen“.
+             grundsatz.js vergleicht mit einem früheren Stand (KT_HEUTE) ohne den weiten Griff und nennt, wie weit er die Bahn der Hand verschiebt (bis rund eine Taste). Die Kamera folgt dieser Bahn, steht in Stücken mit Oktavgriffen also leicht anders als vorher.
+             Gemalte Hand: HP.weit fehlt dort, sie ist unberührt.
+             Nicht gelöst: Für Elise links greift E, E, Gis mit 5 2 1 (Dezime). Das ist kein Griff, die Hand muss wandern und fächert dabei kurz auf (12,9 s). Ob dort 5 1 2 (Daumen auf dem mittleren Ton, der Zeigefinger setzt über) besser wäre, ist eine Frage des Fingersatzes und hier nicht geprüft.
+Rechenzeit (27.12., Runde 6): Die Kamera-Bahn ohne zweite Planung zu gewinnen (letzte Runde noch einmal glätten, Töne am Wechsel mit ihrer gewöhnlichen Lage) wurde gemessen und verworfen:
+             Abweichung zur genauen Bahn im Mittel 0,02 bis 0,22 Tasten, am Kamerarand bis 2,3 Tasten (Minutenwalzer rechts), kaum besser als die Bahn mit Gleiten selbst. Die zweite Planung bleibt, die Rechenzeit damit doppelt.
+Daumen im Lauf (27.12., Runde 6): node tests/hand-3d/lauf.js misst je Daumenwechsel, wie lange der Daumen verdeckt ist, auf- und abwärts getrennt. Stand: rechts abwärts 0,61 s je Wechsel, 1,47 s am Stück (Ziel 0,25 s).
+             Gemessene Stellwerte (KT_HP, nicht eingebaut): ueber 0 halbiert es abwärts fast (0,42 s, längste Strecke 0,52 s), kostet aber Ruck der Hand (lehrer.js C-Dur rechts max 0,17 auf 0,25, Es-Dur 0,22 auf 0,32) und zwei sichtbare Übersätze (18 auf 16 von 21).
+             ueber 0 mit unach 0,2: 0,37 s. Aufwärts ändert das nichts (0,62 s, mit uvor 0,24 und unach 0,16: 0,50 s, der Daumen ist dann schlechter vorbereitet: 2,35 auf 2,95 Tasten vom Ziel).
+Daumenwechsel, Runde 7 (27.12.): Der Daumen war je Wechsel rund 0,6 s verdeckt. Ursachen in der Bewegung (gemessen mit lauf.js und einer Spur je Bild):
+             1. Übersetzen: Die Hand war beim Daumenton schon rund eine Taste über ihn hinweg (ueber 0,3) und der Daumen stark gebeugt (utc), er spielte also schon verdeckt. Danach blieb er bis zu seinem nächsten Ton unter der Hand.
+                Jetzt: ueber 0 (er spielt sichtbar neben der Hand, ohne die starke Beugung, die gilt nur noch für den Untersatz c.ub 1), der übersetzende Finger greift selbst hinüber (HP.ulag 0,30, eigene Lage c.rt wie beim Daumen),
+                der Daumen hält die Hand nur 0,08 s fest (HP.uwe, nur bei Übersätzen bis 2 Tasten und wenn kein anderer Finger noch hält), lässt los, sobald der Finger unten ist (unterH 0,02 statt 0,06),
+                und kommt in 0,20 s seitlich hervor (HP.uaus). Seine Lage wechselt danach wie vorher in 0,34 s zurück (unach); der Wechsel vor dem Ton dauert uvor 0,24 statt 0,42 s
+                (folgt sein nächster Ton in weniger als HP.unachT 0,45 s, gilt 0,42, sonst kam er in schnellen Stücken später an).
+                Mit uaus und unach 0,14 s war er zu hastig: Werkbank --bewegung lehrer „SCHLECHTER bei rechts: Ruckmax 0,133 auf 0,207“ (Daumenkuppe). Mit unach 0,20 stieg ruhe.js beim Sprung-Stück
+                auf Finger max 0,211 (Vorgänger 0,175). Mit uaus 0,20 und unach 0,34: Daumenkuppe 0,124 (/tmp/g1f-mess/ruck.js), Sprung 0,181. Das kostet zusammen 0,04 s verdeckt.
+             2. Untersetzen, vor dem Ton: Der Daumen tauchte schon 0,44 s vorher unter. Jetzt in den letzten 0,2 s (HP.utn 0,20, uvor 0,24). Preis: lehrer.js „Daumen vorher“ 2,35 auf 3,18 Tasten vom Ziel.
+             3. Untersetzen, nach dem Ton: Der Daumen blieb gebeugt unter dem Zeigefinger, bis er losließ. Jetzt streckt er sich in 0,15 s wieder (HP.uauf), er kommt als gestreckter Daumen hervor statt als Knubbel.
+             Was bleibt (0,35 bis 0,43 s, Ziel 0,25 s): Nach dem Daumenton rückt die Hand nur mit rund 3 Tasten je Sekunde über ihn (die Glättung verteilt den Lagenwechsel gleichmäßig über die ganze Tonleiter),
+             der Daumen liegt deshalb bis zu seinem Loslassen unter dem Zeigefinger. Schneller geht nur, wenn die Hand schneller fährt: HP.uwu (steht auf 0 = aus) lässt die Hand auch nach dem untergesetzten Daumen früh los.
+             Gemessen: uwu 0,06 bringt 0,33 und 0,29 s, lehrer.js Ruck im Untersatz steigt aber von 0,112 auf 0,165 und nur 10 statt 18 von 21 Untersätzen liegen noch unter der Handfläche. Versuch: KT_UWU=0.06 python3 tests/hand-3d/bau.py
+             Weitere Stellwerte zum Probieren (nur A): KT_UEBER, KT_ULAG, KT_UWE, KT_UTN, KT_UAUS, KT_UAUF, KT_UVOR, KT_UNACH vor bau.py. B ist unverändert (lehrer.js liste Zeichen für Zeichen gleich, mit KT_WEITL=0).
+Weiter Griff, Runde 7 (27.12.): Die Hand schwenkte in wenigen Bildern in den Griff und zurück (größte Drehung je Bild Rach cis rechts 0,80 auf 1,32 Grad). Jetzt läuft die Drehung des Griffs als eigene Bahn,
+             die HP.weitL (64) mal steifer geglättet wird als die Grunddrehung; die Grunddrehung ist damit wieder Punkt für Punkt die ohne weiten Griff. Rach 0,87, Entertainer links 0,76 (ohne Griff 0,70), Revolution rechts 0,46 (0,47).
+             Oktavgriff in lehrer.js 19,1 Grad zum kleinen Finger (vorher 20,8), gehaltener weiter Griff in Für Elise links 10,1 Grad (vorher 20,9, aber mit Rückschwung bis minus 13,7; jetzt minus 0,3 bis 12,2). KT_WEITL=0 baut wie vorher.
+
+Rechenzeit und Kamera (27.12., Runde 7): Die Planung rechnet wieder etwa so lang wie ohne Untersetzen, bei Bit für Bit gleichem Ergebnis. Bewegung, Pose und Stellwerte sind unberührt.
+             Beweis: KT_ALT=<Ordner des Stands vorher> node tests/hand-3d/gleich.js [Stück,Stück] [--schnell]     vergleicht alles, was planG zurückgibt (jede Bahn, jede Berührung, die Kamera-Bahn),
+             und die Haltung aus hand() für alle 67 eingebauten Stücke, beide Hände, räumliche und gemalte Hand. Wer an der Rechenzeit dreht, lässt das laufen (rund eine Minute).
+             Was schneller wurde (alles in kthandweich.js): pin() rechnete je Runde drei ganze Fingerkuppen. Jetzt hält es Beugung und Richtung getrennt (kpB, kpR, kup), merkt sich den Anfang je Finger
+             (KP ab Platz 36, pinNeu() verwirft ihn zu Beginn jeder Planung) und rechnet die Proben nach einem verworfenen Schritt nicht neu. hol() rechnet Messzeiten auf demselben Stützpunkt nur einmal.
+             Die Griffsuche (griff, wert) hört auf, sobald eine Stelle sicher schlechter ist, und rechnet den Schritt zurück nicht neu. Kosinus und Sinus der Drehbahn stehen je Stützpunkt in CR und SR,
+             die Felder der Runden werden wiederverwendet. Nichts davon bleibt zwischen zwei Stücken hängen (gleich.js rechnet das erste Stück am Ende noch einmal).
+             FALLE: kpB, kpR und kup wiederholen die Formeln von tipAt, pits und yawS in derselben Reihenfolge. Wer dort etwas ändert, zieht sie mit, sonst zielt die Planung auf eine andere Kuppe als die Zeichnung.
+             Billigere Wege, die NICHT gleich sind und verworfen bleiben: die zweite Planung nähern (Runde 6), sie nur um die Wechsel rechnen (die Glättung wirkt über das ganze Stück, jeder Stützpunkt ändert sich).
+             Kamera: P.K ist jetzt die ganze Planung ohne Unter- und Übersetzen (vorher nur X). camPlan nimmt daraus weiter X. autoView (sehr weite Stellen, Bild breiter als CAM23.max) rechnet die gemessenen
+             Fingerkuppen um: je Finger gemessene Kuppe plus (Kuppe aus P.K minus Kuppe aus P), beides aus hand() zur Zeit der Messung. Ein Finger auf seiner Taste bleibt, wo er ist, freie Finger wandern mit der Hand.
+             Der Versuch der Runde 5 (Finger 2 bis 5 um den Abstand der Bahnen verschieben) schadete, weil er auch Finger verschob, die auf ihrer Taste stehen.
+             Messen: node tests/hand-3d/grundsatz.js (Zeile „Kuppen für autoView: gleich“ heißt: P.K ist Punkt für Punkt die Planung mit HP.unter 0, samt Haltung). Im Spiel: Werkbank-Dienst und
+             tests/kamera/kamera.js, Übungsstück 0 bis 44 s: Breite und Mitte des Bildes wie ohne Untersetzen (vorher bis 5,8 Tasten näher, ab 12 s).
+             Der Rechenstrang (kthandplan.js) übergibt P.K mit. Preis: je Hand mit Wechsel 7 Felder mehr im Speicher, und an weiten Stellen zwei Aufrufe von hand() je Bild und Hand,
+             aber nur 1,5 s um einen Wechsel herum oder solange die beiden Bahnen noch auseinander liegen (kamKuppen in autoView, merkt sich die Zeiten der Wechsel in P.kU).
+             Ein Aufruf von hand() kostete auf dem Bau-Rechner rund 0,17 bis 0,28 ms. Am Handy ist das nicht gemessen.
+             Rechenzeit, zeit.js, je bester Wert aus 5 Runden in der Schlusskette, der Rechner war dabei belastet (Last 4 bis 16), also keine Messung in Ruhe:
+             heute (ohne Untersetzen) / Vorgänger / neu: Revolution 293 / 701 / 301 ms, Fantaisie 412 / 871 / 367, Minutenwalzer 200 / 311 / 169, Entertainer 394 / 804 / 384,
+             Troldhaugen (längstes Stück, 3828 Töne) 603 / 1339 / 746. Troldhaugen liegt damit über dem Ziel von 15 % (lange Töne: viele Messpunkte je Ton in drop() und hol()),
+             eine zweite Messung direkt danach ergab dort 737 gegen 677 ms. Die Zeit wächst gleichmäßig mit der Zahl der Töne (Fantaisie einmal, doppelt, dreifach: 151, 156, 148 ms je 1000 Töne).
+             Weiter Griff und Kamera: Der weite Griff (Runde 6) verschiebt die Bahn, der die Kamera folgt (Rachmaninow cis links 25,35 s: 2,12 Tasten). Im Spiel gemessen gegen den Stand ohne Untersetzen:
+             Rachmaninow cis 26 bis 29 s Bildmitte bis 2,2 Tasten daneben, Minutenwalzer 66 bis 76 s zeigt 32 statt 26 Tasten (die Breite kippt dort an der Schwelle CAM23.max auf die andere Kamera).
+             Mit HP.weit 0 ist beides weg. Nicht geändert: Abhilfe wäre, P.K auch ohne weiten Griff zu planen, das kostet für jede Hand mit weitem Griff eine zweite Planung.
+
+Runde 8 (27.12., nur Fassung A, alles in bau.py, kthandweich.js nur drei Zeilen im weiten Griff): Bewegung nach dem Übersetzen und weiter Griff.
+             Wegschnippen: Nach dem Übersetzen stand der Daumen kurz weit abgespreizt und wanderte zurück (C-Dur abwärts 5,95 bis 6,15 s). Ursache war nicht uaus oder unach, sondern das Wegtreten vom Zeigefinger
+             (dluft 0,38 und die 0,32 darunter): Der Zeigefinger greift dort noch zum Daumen hin, und genau in der Lücke zwischen zwei Wechseln (ut fällt und steigt wieder) hielt der Daumen vollen Abstand zu ihm.
+             Jetzt: Folgt der nächste Daumenton in weniger als HP.ubr (0,6 s), gilt nur noch der Abstand HP.udl (0), stetig auslaufend bis zum nächsten Daumenton (br in pose()).
+             Messen: node /tmp/g1i-mess/ueb.js (größter Abstand Daumenkuppe zu Zeigefingerknöchel nach dem Hervorkommen und wie weit er wieder hereinwandert). Versuch: KT_UBR=0 oder KT_UDL=0.17 vor bau.py.
+             Stand: größter Abstand 0,64 auf 0,43 Tasten, die Kuppe läuft auf den Tasten ohne Umkehr zu ihrem nächsten Ton (vorher 42,36, zurück auf 42,83, dann 42,61). Ganz ohne Hereinwandern geht es nicht:
+             beim eigenen Ton liegt der Daumen enger an (0,26) als sichtbar neben dem Zeigefinger (0,4).
+             Daumen nach dem Untersatz (aufwärts 0,43 s verdeckt): gemessene Grenze, nicht gelöst. Verdeckt ist er, bis die Hand rund 1,45 Tasten über ihm weg ist. Sie fährt rund 2,9 Tasten je Sekunde
+             und steht beim Daumenton erst 0,5 Tasten daneben: 0,10 s vorher plus 0,33 s danach. udreh (Handgelenk dreht mit) bringt 0,01 s je 0,1 im Bogenmaß (die Glättung der Drehbahn schluckt es),
+             uwu 0,14: 0,39 und 0,34 s bei Ruck Median 0,132 und Untersatz unter der Hand 15 statt 18 von 21; uwu 0,10: 0,37 und 0,32 s bei Ruck 0,147; unter 1,0: 0,41 s; utn 0,16: 0,41 s (Daumen vorher 3,26 statt 3,18).
+             Nachrücken erst, während Finger 2 anschlägt, bringt höchstens 0,05 s, weil der Daumen dann ohnehin loslässt.
+             Weiter Griff: weitG 1 (im gehaltenen Griff entfällt die Drehung zum spielenden Finger auch in der Grundbahn; die Hand kippte beim Daumenton im Griff sonst 11 Grad zurück), weit bleibt 0,45 (weitM 0,50),
+             weitK 1 (Grundbahn plus nachklingende Griffdrehung nie über weitM: Prelude A links 17,7 s stand die Hand bei 43 Grad, Ring- und kleiner Finger kreuzten),
+             weitS 8,3 (nacheinander angeschlagen und ab der Dezime auseinander ist kein Griff: Air rechts 85,3 s; zusammen angeschlagene Dezimen bleiben ein Griff).
+             Für Elise links, lehrer.js „weiter Griff gehalten“: 10,1 auf 13,0 Grad (Ziel 15, die echten Griffe 14,4 bis 15,2). Von den 22 Anschlägen dort sind 8 die Dezime E E Gis, bei der der kleine Finger loslässt (rund 0 Grad, kein Griff).
+             Stärker (KT_WEIT): 0,47 gibt 13,8 Grad, aber ruhe.js Brindisi Finger max 0,118 auf 0,128; 0,50 gibt 15,0 Grad, aber Entertainer 0,120 auf 0,147 (links 13,5 s). Deshalb unverändert 0,45. Verworfen: weitM 0,55 und doppeltes Gewicht der Töne im Griff (Prelude A verliert einen Ton), weitL 32 (kreuzt 0,28 %).
+
+Runde 9 (27.12., nur zeichnen.js): Daumen scheint durch, Daumenreste zwischen den Fingern.
+             Schalter: ?daumen=durch (Standard aus, LK.durch), Deckkraft &dd=0.45 (LK.dd). Liegt die Daumenkuppe unter der Hand, wird der verdeckte Daumen ab dem Grundgelenk nach Hand und Umrisslinie
+             noch einmal gezeichnet, nur dort, wo er hinter der Hand liegt: flacher Hautton zum Schattenton gemischt (LK.df), Umrisslinie wie die der Hand (LK.dl mal so deckend wie die Fläche), Nagel und Falten wie sonst.
+             Vier Durchgänge nur über die Dreiecke des Daumens (rund ein Achtel des Netzes): merken (Tiefe GREATER, ohne Farbe), füllen (EQUAL), alle Bildpunkte des Daumens weit nach hinten stellen, Umrisslinie (Rückseiten).
+             Stärke 0..1 aus durchG(): Abstand der Kuppe zur Mittellinie des Zeigefingers wie in lauf.js, LK.da -0,17 (ab dort nennen lauf.js und daumen.js den Daumen verdeckt) bis LK.db -0,07. Bei 0 wird nichts gezeichnet: Daumen neben der Hand = kein Bildpunkt anders.
+             Mit Schalter bekommen beide Shader Zusätze (durchS in init), ohne Schalter nicht. Prüfen: bild.js --url '?fz=1&daumen=durch' --gegen <Stand ohne Schalter>.
+             Daumenreste (gilt ohne Schalter, LK.dn 0 = aus): Schaut der untergesetzte Daumen jenseits des Zeigefingers zwischen den Fingern hervor (Nagelrest, C-Dur abwärts 5,7 s), blendet der Grundshader
+             diese Bildpunkte aus (NR: Linie des Zeigefingers, nur oberhalb des Knöchels, nur ab dem Grundgelenk). Mit ?daumen=durch bleibt der Rest stehen, er gehört dort zum Schemen.
+             Verworfen: Rand des Schemens aus der Blickrichtung der Fläche statt echter Umrisslinie (dunkler, ausgefranster Fleck), Schemen schon ab dem Ballen (Striche am Ansatz), Stärke schon ab -0,38
+             (zeichnete im Minutenwalzer 30,0 s eine Linie am sichtbaren, eng anliegenden Daumen), Daumenpunkte innerhalb der Randlinie ausblenden (Türkischer Marsch 2,3 s: Loch statt Stummel).
+             Offen: der kleine Stummel am Handrand im Bild des Abtauchens (Türkischer Marsch 2,3 s), der verkürzte Zeigefinger im Minutenwalzer 19,1 und 20,0 s (Bewegung, siehe Übergabe g1k).
+
+Runde 10 (27.12., nur Fassung A): Der Daumen im schnellen Lauf (Minutenwalzer rechts 19,0 bis 20,7 s, Des-Dur abwärts, 0,126 s je Ton, vier Übersätze in 1,5 s).
+             Ursache: Der übersetzte Daumen blieb liegen, bis der Finger über ihm unten war (c.ue), während die Hand in denselben 0,13 s rund drei Tasten zur nächsten Lage fuhr (Finger 4 setzt eine große Sekunde
+             weiter auf eine schwarze Taste). Seine Taste lag dann 2,7 Tasten unter der Hand, er griff quer bis unter den kleinen Finger. Dazu spielt er in Des-Dur seinen Ton einen Halbton neben dem Zeigefinger,
+             also schon halb unter ihm, und kam zwischen zwei Wechseln (0,38 bis 0,5 s) nie hervor: 1,77 s am Stück verdeckt.
+             Jetzt, nur an Übersätzen mit weniger als HP.ulT (0,16 s) je Ton und bis 2 Tasten (c.uf: 2 Daumen, 3 Finger, 1 die bis zu drei Töne danach zum Daumen hin), alles in planG von kthandweich.js:
+             1. drop(): Der Daumen lässt los, sobald seine Taste weiter als HP.ulx (0,12, quer vom Mittelfingerknöchel aus, das sind rund 1,4 Tasten jenseits des Zeigefingers) unter der Hand liegt,
+                frühestens HP.ulH (0,05 s) nach dem Anschlag, und geht mit der Hand mit. Übersätze, bei denen er nicht so tief kommt (Finger 3, C-Dur schnell), bleiben gebunden wie vorher.
+             2. Drehbahn: Die Hand steht in diesen Tönen HP.uldreh (0,15 im Bogenmaß) weiter zum Daumen gedreht, insgesamt höchstens HP.ulM (0,30, rund 17 Grad). Die Finger greifen damit schräg über den Daumen,
+                die Hand muss je Wechsel rund eine halbe Taste weniger weit fahren und der Daumen liegt neben statt unter dem Zeigefinger.
+             Gemessen (lauf.js minutenwalzer 40): längste Strecke 1,77 auf 0,80 s, je Wechsel 0,40 auf 0,36 s, größte Tiefe 2,7 auf 1,4 Tasten, die Hand fährt dabei nicht schneller (schnellstes Bild 0,30 auf 0,29 Tasten).
+             Preis: Bei den Übersätzen mit Finger 4 liegt der Daumen nur noch 0,05 statt 0,146 s auf seiner Taste (kontakt.js Minutenwalzer gehalten 93,1 auf 92,8, Klang 86,6 auf 86,2), mit Finger 3 unverändert 0,09 s.
+             Anteil der Drehung: Ohne sie (KT_ULDREH=0) längste Strecke 0,83 s, Tiefe 1,7 Tasten, die Hand fährt so schnell wie vorher (0,30). Die Tiefengrenze trägt also den größeren Teil.
+             Ziel 0,6 s NICHT erreicht: Nach einem Übersatz mit Finger 3 folgt der nächste Daumenton schon nach 0,38 s und liegt wieder halb unter dem Zeigefinger, dazwischen müsste der Daumen hinaus- und zurückschnellen.
+             Gemessen und verworfen: uldreh 0,25 (lehrer.js C-Dur schnell zählt einen Übersatz weniger als „über“: 19 auf 18 von 21, kontakt.js Revolution sofort 96,2 auf 96,0), uldreh 0,25 ohne ulM (Revolution links kreuzt 0,76 %,
+             die Hand steht bis 27 Grad schräg), uldreh 0,40 und 0,55 ohne ulM (0,78 und 0,42 s, aber 35 und 43 Grad schräg), fester früher Schluss für jeden schnellen Übersatz statt der Tiefengrenze (gleich gut, nimmt aber auch flachen Übersätzen die Bindung),
+             auch weite Übersätze (c.uq) einbeziehen (ruhe.js Revolution Finger max 0,324 auf 0,392: der Daumen schnappt). Ein Gewicht in der Griffsuche, das die Hand beim Daumenton zurückhält, änderte nichts:
+             die Griffsuche stellt sie dort schon neben den Daumen, die Glättung fährt darüber hinweg.
+             Versuch: KT_ULT=0 python3 tests/hand-3d/bau.py baut wie vorher, KT_ULX, KT_ULH, KT_ULDREH, KT_ULM stellen einzeln.
+             Schemen (zeichnen.js): Mit ?daumen=durch kommt und geht er jetzt weich über LK.dt (0,12 s): Mittel der Stärke aus fünf Zeitpunkten (handD rechnet dafür vier Haltungen mehr, nur mit Schalter und nur,
+             wenn der Daumen näher als 0,25 an der Blende liegt). LK.dt 0 zeichnet wie vorher. Daumen frei neben der Hand: kein Bildpunkt anders.
+             Offen: der verkürzte Zeigefinger im selben Lauf (er spielt seine schwarze Taste stark gebeugt, 0,79 bis 0,82 lang, in jedem Paar 2 dann 1, unverändert), das plötzliche Auftauchen ohne Schalter und der Stummel (Türkischer Marsch 2,3 bis 2,45 s).

@@ -1687,9 +1687,10 @@ function camPlan(q) {
   var PL = hands.L && hands.L.wP, PR = hands.R && hands.R.wP; if (S.focus !== 'B' || !PL && !PR) return null;
   if (CAM23.k && CAM23.k[0] === PL && CAM23.k[1] === PR && CAM23.k[2] === q && CAM23.k[3] === S.set.fall) return CAM23.p;
   CAM23.k = [PL, PR, q, S.set.fall]; CAM23.p = null; var vor = Math.max(2, (S.set.fall || 2.2) + 0.2);   /* alle Noten, die schon zu sehen sind */ var h = CAM23.h, t0 = 1e9, t1 = -1e9, k, i;
-  [PL, PR].forEach(function (P) { if (P) { t0 = Math.min(t0, P.t0); t1 = Math.max(t1, P.t0 + P.n * P.h); } });
+  var KB = [PL && (PL.K || PL), PR && (PR.K || PR)];   /* 27.12.: mit der Bahn ohne Gleiten beim Daumenwechsel (P.K aus planG), die Kamera soll vom Unter- und Übersetzen nichts merken */
+  KB.forEach(function (P) { if (P) { t0 = Math.min(t0, P.t0); t1 = Math.max(t1, P.t0 + P.n * P.h); } });
   var n = Math.ceil((t1 - t0) / h) + 1, lo = new Float64Array(n).fill(1e9), hi = new Float64Array(n).fill(1e9);   /* hi mit umgekehrtem Vorzeichen, damit runMin für beide passt */
-  [PL, PR].forEach(function (P) { if (!P) return; var a = CAM23.rand, b = CAM23.rand; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
+  KB.forEach(function (P) { if (!P) return; var a = CAM23.rand, b = CAM23.rand; for (k = 0; k < n; k++) { var x = P.X[clamp(Math.round((t0 + k * h - P.t0) / P.h), 0, P.n - 1)]; lo[k] = Math.min(lo[k], x - a); hi[k] = Math.min(hi[k], -(x + b)); } });
   S.notes.forEach(function (m) { var u = wl[m.p], v = -(u + (isBlack[m.p] ? 0.58 : 1)), e = Math.min(n - 1, Math.floor((m.e - t0) / h)); for (k = Math.max(0, Math.floor((m.s - vor - t0) / h)); k <= e; k++) { lo[k] = Math.min(lo[k], u - 0.4); hi[k] = Math.min(hi[k], v - 0.4); } });
   lo = boxAvg(runMin(lo, 15), 5, 3); hi = boxAvg(runMin(hi, 15), 5, 3);
   var w = new Float64Array(n); for (k = 0; k < n; k++) w[k] = -Math.max(q ? 35 : CAM23.min, -hi[k] - lo[k]);
@@ -1767,10 +1768,21 @@ function autoView(t) {
   /* 15.12. Hände aus Marvins Referenzbild (Schalter hpart): wie auf der Referenz sind beide Hände immer ganz im Bild. Liegen die Töne weit auseinander,
      zeigt die Kamera mehr Tasten (bis RSTV.nkx), statt eine Hand am Rand abzuschneiden (Blindprüfer Runde 4 bis 6: größter Mangel) */
   var hpad = null, cf = S.set.cfull !== false, tUse = false, fixW0 = null;
+  /* 27.12. Die Kamera soll vom Unter- und Übersetzen nichts merken (wie camPlan mit P.K): Setzt eine Hand unter, gleitet sie anders als früher, und ihre gemessenen Kuppen stehen woanders.
+     Je Finger wird deshalb eingerechnet, wo seine Kuppe ohne Unter- und Übersetzen stünde: gemessene Kuppe plus (Kuppe aus der Planung ohne Wechsel P.K minus Kuppe aus der Planung mit Wechsel P), beides zur Zeit der Messung.
+     Ein Finger, der auf seiner Taste steht, steht in beiden Planungen gleich und bleibt, wo er ist. Hände ohne Wechsel haben kein P.K und bleiben unberührt. */
+  function kamKuppen(hk, tk, khw) { var P = hands[hk] && hands[hk].wP, HW = window.KTHandWeich; if (!P || !P.K || !P.K.F || !HW || !HW.tipAt) return null;
+    /* gerechnet wird nur um einen Wechsel herum (1,5 s davor und danach) oder solange die beiden Bahnen noch auseinander liegen: sonst sind die Kuppen in beiden Planungen dieselben, und zwei Aufrufe von hand() je Bild wären umsonst */
+    var U = P.kU, i0 = 0, i1, im; if (!U) { U = []; P.F.forEach(function (L) { L.forEach(function (c) { if (c.ub) U.push(c.s); }); }); U.sort(function (x, y) { return x - y; }); P.kU = U; }
+    for (i1 = U.length; i0 < i1;) { im = (i0 + i1) >> 1; if (U[im] < tk - 1.5) i0 = im + 1; else i1 = im; }
+    var bx = function (Q) { var x = clamp((tk - Q.t0) / Q.h, 0, Q.n - 1.001), k = x | 0; return Q.X[k] + (Q.X[k + 1] - Q.X[k]) * (x - k); };
+    if (!(i0 < U.length && U[i0] <= tk + 1.5) && Math.abs(bx(P.K) - bx(P)) < 0.001) return null;
+    var kx = function (Q) { var o = HW.hand(Q, { t: tk, w: nowS, kw: 1, kt: 0, kh: khw, SX: function (u) { return u; } }), cr = Math.cos(o.rot), sr = Math.sin(o.rot), ct = Math.cos(o.tilt); return o.P.map(function (p, f) { var q = HW.tipAt(f, p, o.roll); return o.x + Q.sd * o.k * (q[0] * cr + q[1] * ct * sr); }); };
+    var a = kx(P.K), b = kx(P); return a.map(function (v, f) { return v - b[f]; }); }
   /* 16.12.: die Hände selbst gehören ins Bild (Kuppen aus dem letzten Bild in Tasten umgerechnet, dazu gut eine halbe Taste für Handrand und Daumenballen).
      Vorher lagen in Für Elise in 168 von 571 Bildern Kuppen neben dem Bild, z. B. wenn der Daumen den höchsten Ton spielt und die Hand weiter nach außen reicht */
   if (fixW && RSTON && S.set.hpart && !one && cf && RSTG.tips && vis.w > 0 && !vis.split && RSTG.W > 0 && AV.s != null && RSTG.tipsT != null && nowS - RSTG.tipsT < 0.15 && Math.abs(t - RSTG.tipsS) < 0.2) {   /* nur Kuppen aus dem letzten Bild und nicht nach einem Sprung (Prüfer: sonst umfasst die Kamera alte und neue Stelle) */
-    var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk], TH = RSTG.tipsH && RSTG.tipsH[hk]; if (!A || !TH || nowS - TH[0] >= 0.15 || Math.abs(t - TH[1]) >= 0.2) return; tUse = true;   /* je Hand eigener Zeitstempel: eine nicht gezeichnete Hand liefert keine alten Kuppen */ for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT; lo = Math.min(lo, u - 0.5); hi = Math.max(hi, u + 0.5); } var E = RSTG.ext && RSTG.ext[hk]; if (E) { lo = Math.min(lo, vis.s + E[0] / kwT - 0.1); hi = Math.max(hi, vis.s + E[1] / kwT + 0.1); } });
+    var kwT = RSTG.W / vis.w; ['L', 'R'].forEach(function (hk) { var A = RSTG.tips[hk], TH = RSTG.tipsH && RSTG.tipsH[hk]; if (!A || !TH || nowS - TH[0] >= 0.15 || Math.abs(t - TH[1]) >= 0.2) return; tUse = true;   /* je Hand eigener Zeitstempel: eine nicht gezeichnete Hand liefert keine alten Kuppen */ var dK = kamKuppen(hk, TH[1], RSTG.kh / kwT); for (var ti = 0; ti < 5; ti++) { var q = A[ti]; if (!q) continue; var u = vis.s + q[0] / kwT + (dK ? dK[ti] : 0); lo = Math.min(lo, u - 0.5); hi = Math.max(hi, u + 0.5); } var E = RSTG.ext && RSTG.ext[hk]; if (E) { lo = Math.min(lo, vis.s + E[0] / kwT - 0.1); hi = Math.max(hi, vis.s + E[1] / kwT + 0.1); } });
   }
   if (fixW && RSTON && S.set.hpart && !one) { var cm = cf && tUse;   /* schmaler Rand nur, wenn die echten Kuppen eingerechnet sind (Prüfer 16.12.) */
     lo = Math.max(0, lo - (cm ? RSTV.nkm2 : RSTV.nkm)); hi = Math.min(TW, hi + (cm ? RSTV.nkm2 : RSTV.nkm)); fixW = Math.min(TW, clamp(Math.ceil(hi - lo), NKA, NEAR ? CNAH.nkx : cf ? RSTV.nkx2 : RSTV.nkx)); minW = maxW = fixW; if (cm) hpad = 0.5;
