@@ -144,3 +144,12 @@ Runde 6 (27.12.2026, Paket G2d): Nachbarton nach hinten, Kabel-Klavier, großer 
    Verworfen (gemessen am Kabel): Auch ein nach vorn zurückgestellter Anschlag setzt die Marke. Fing die letzten vertauschten Nachbartöne (2 von 609 auf 0), kostete Zuspätspieler aber 7 Griffe (Kanon, Lauf).
 3. Messen am Mikrofon wie in Runde 4, dazu KT_O='{"rueck":0}' = ohne die neue Regel (in der App ?rueck=0):
    KT_KIND=<stück> [KT_KLAVIER=<bank>] node tests/mitspielen/mitspielen.js --modi genau,spaet,frueh,akkord,daneben,danebentief,falsch --stellen
+Ergebnis Runde 6 (Simulation, 16 Stücke, 3358 Griffe, vorher -> nachher):
+   Kabel (Regeln an): alles einen Halbton zu hoch gezählt 129 -> 0, zu tief 160 -> 0, alles eine Oktave zu hoch 63 -> 9, zu tief 68 -> 5, einzelner Halbton 8 -> 2 von 609, einzelne Oktave 6 -> 2.
+   Richtig gespielt am Kabel: genau, mensch, roll 3358 von 3358 vorher wie nachher, zu spät verloren 125 -> 125 (richtig gewertet 3124 -> 3139), zu früh 95 -> 95. Mit --beide und --tempo 0.6 ebenfalls kein Verlust.
+   Rest am Kabel: Oktav-Leitern (Für Elise e, e', e'': alles eine Oktave höher gespielt sind dieselben Tasten wie einen Griff zu früh), zwei vertauschte Nachbartöne, falsche Taste, die zur anderen Hand gehört.
+   Mikrofon (Regel gemessen, Standard AUS, ?rueck=1 zum Messen): alles einen Halbton zu hoch 110 -> 74 (KW) und 110 -> 71 (Klavier der App), einzelner Halbton 11 -> 7 und 10 -> 8,
+   alles eine Oktave tiefer 239 -> 232 und 247 -> 240, Ton fehlt im Griff 9 -> 9 von 144. Richtig gespielt KW: genau, spät, früh auf den Griff gleich. Klavier der App: spät 2 Griffe verloren (Für Elise B).
+   KW mit Raumhall (4 Stücke, 1150 Griffe): spät 1026 -> 1020 richtig gewertet (6 Griffe am Anfang von Für Elise: ein Störanschlag vor dem ersten Ton setzt die Marke, fo.wucht() hat da noch keinen Vergleich).
+   Deshalb am Mikrofon nicht eingeschaltet. Nächster Versuch: Marke erst, wenn fo.ref drei sichere Anschläge enthält. Nicht gemessen.
+   Grundlinie je Fehlerart (ohne Regel): bei „alles einen Halbton zu hoch“ sind 100 von 110 gezählten Stellen der Nachbarton nach hinten, bei „alles eine Oktave tiefer“ 73 von 240, dort sind 165 echte Hörfehler.
