@@ -225,11 +225,18 @@ srv.listen(0, async () => {
     }
     pr('W2: nach dem Zusehen steht in jeder Lektion „Nächste Lektion“ (zuletzt „Weiter“), nie die Sackgasse „Jetzt spielen“', [1, 2, 3, 4].every(n => weg.indexOf('nach' + n + ': Geht auch ohne Klavier|Nochmal ansehen|Nächste Lektion') >= 0) && weg.indexOf('nach5: Geht auch ohne Klavier|Nochmal ansehen|Weiter') >= 0, weg);
     pr('W2: die Lektionen 2 bis 5 bieten gleich „Ansehen“ an, daneben „Selbst spielen“', [2, 3, 4, 5].every(n => weg.indexOf('vor' + n + ': Selbst spielen|Ansehen|Du schaust gerade nur zu. Sterne gibt es, wenn du selbst spielst.') >= 0));
-    pr('W2: am Ende die Abschlussseite, alle fünf als gesehen gemerkt, kein Stern', await pg.waitForSelector('#lkende', { timeout: 8000 }).then(() => true, () => false) && await pg.evaluate(() => localStorage.getItem('kt:lekt:gesehen') === '[1,1,1,1,1]' && KTLektion.stand().join('') === '00000' && /Sterne gibt es, sobald die App dich spielen hört/.test(document.getElementById('lkende').textContent) && /ersten Lied/.test(document.querySelector('#lkende .go').textContent)), await pg.evaluate(() => [localStorage.getItem('kt:lekt:gesehen'), localStorage.getItem('kt:lekt')]));
-    await pg.evaluate(() => document.querySelector('#lkende .go').click());
-    pr('W2: von dort weiter zum ersten Lied', await pg.waitForSelector('#lkarte.lk-lied', { timeout: 40000 }).then(() => true, () => false));
+    pr('W2: am Ende die Abschlussseite, alle fünf als gesehen gemerkt, kein Stern', await pg.waitForSelector('#lkende', { timeout: 8000 }).then(() => true, () => false) && await pg.evaluate(() => localStorage.getItem('kt:lekt:gesehen') === '[1,1,1,1,1]' && KTLektion.stand().join('') === '00000' && /Spiel sie mit Klavier nach, dann gibt es die Sterne/.test(document.getElementById('lkende').textContent)), await pg.evaluate(() => [localStorage.getItem('kt:lekt:gesehen'), localStorage.getItem('kt:lekt')]));
+    /* 27.12. (Runde 6): Die Seite sagte hier „Alle fünf Lektionen geschafft“ mit Abzeichen. Jetzt ehrlich: angesehen, kein Abzeichen, Knopf zur ersten Lektion ohne Stern */
+    const eh = await pg.evaluate(() => { const e = document.getElementById('lkende'); KTSammlung.pruefen(); return { titel: e.querySelector('h3').textContent, alles: e.textContent, orden: !!e.querySelector('svg.lke-o'), punkte: e.querySelectorAll('li').length, knopf: e.querySelector('.go').textContent, erfolg: /lekt5/.test(localStorage.getItem('kt:erfolge') || '') }; });
+    pr('R6: nur zugesehen: „Alle fünf Lektionen angesehen“, kein „geschafft“, kein Abzeichen, keine Liste, kein Erfolg „Erste Schritte“', eh.titel === 'Alle fünf Lektionen angesehen' && !/geschafft|Abzeichen/.test(eh.alles) && !eh.orden && eh.punkte === 0 && !eh.erfolg, eh);
+    pr('R6: der große Knopf heißt „Lektion 1 selbst spielen“', /^Lektion 1 selbst spielen/.test(eh.knopf), eh.knopf);
+    await pg.evaluate(() => document.querySelector('#lkende .lke-h').click()); await pg.waitForTimeout(900);
     await pg.evaluate(() => { __kt.hh.T = 8000; KTLektion.oeffnen(2); }); await karte(pg, 2); for (let i = 0; i < 4 && await pg.textContent('#lkarte .go') !== 'Ansehen'; i++) await pg.click('#lkarte .go'); await pg.click('#lkarte .lk-h');
     pr('W2: „Selbst spielen“ beginnt die Übung mit Ton 1, kein Hörtest, keine Sperrkarte', await ton1(pg) && !(await pg.$('#hoerk')) && await pg.evaluate(() => __kt.P.active && __kt.P.mode === 'wait'));
+    /* 27.12. (Runde 6): der Knopf der ehrlichen Abschlussseite führt zur ersten Lektion ohne Stern, und dort heißt es wieder „Jetzt spielen“ statt „Ansehen“ */
+    await pg.evaluate(() => { __ktImp.showHome(); KTLektion.abschluss(); }); await pg.waitForSelector('#lkende'); await pg.evaluate(() => document.querySelector('#lkende .go').click());
+    await karte(pg, 1); for (let i = 0; i < 4 && !/^(Jetzt spielen|Ansehen)$/.test(await pg.textContent('#lkarte .go')); i++) await pg.click('#lkarte .go');
+    pr('R6: von der Abschlussseite zu Lektion 1, dort steht „Jetzt spielen“', !(await pg.$('#lkende')) && await pg.textContent('#lkarte .go') === 'Jetzt spielen', await pg.textContent('#lkarte .go'));
     return pg;
   });
 

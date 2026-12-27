@@ -380,6 +380,7 @@ function libNeuSichern() {
     rett();
   }
   if (!ok) return false;
+  rett();   /* die vollständige Liste steht: die Rettung noch einmal versuchen (der unlesbare Text liegt noch im Arbeitsspeicher) */
   LIBRETT = LIBNEU.length; LIBNEU = null; return true;
 }
 /* welche Videos liegen noch in der App? Nach dem Neuaufbau einmal nachsehen und in der Liste vermerken, sonst stünde dort „Video fehlt“ */
