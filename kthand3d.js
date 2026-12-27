@@ -43,7 +43,7 @@
   /* ---- Handführung: alle Noten sind vorher bekannt, darum wird die Bewegung als Bahn geplant statt mit Federn hinterhergezogen.
      Eine Berührung = Finger f auf Taste u von s bis e. Die Hand folgt einer glatten Bahn (kleinste Krümmung) durch die Anschläge, sie fährt also rechtzeitig los.
      Ein gedrückter Finger steht fest auf seiner Taste, dazwischen hebt er ab, zieht zurück und schlägt zu. Alles hängt nur von der Zeit ab: Springen und Wiederholen ergeben dasselbe Bild. */
-  var HP = { u: 2.70, atm: 0.010, falt: 0.4, quer: 0.5, eng: 0.01, c0: [0.34, 0.36, 0.38, 0.40, 0.36], c1: [0.40, 0.50, 0.55, 0.53, 0.44], zug: 0.22, hoch: 0.14, rot: 0.10, arm: 0.32, tilt: -0.34, lift: 0.26, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0.50, rund: 1, fmax: 0.86, frueh: 0.02, vorab: 0.08, luft: 0.25, luftk: 1.5, frei: 0.3, nach: 0.05, dmax: 0.65, dkn: 0.9, folg: 0.85, folgn: 0.45, druck: 0.22, dip: 0.40, nick: 0.06, roll: 0.04, weich: .030, trav: .20, travm: .34, uweg: .10, umax: .32, cap: 70, hold: 0.60, gw: 20, ga: 0.10, beug: [0.30, 0.17], out: 1.0, los: 1, lam: 12000, lamY: 90000, unter: 1.0, unterT: 0.15, unterW: 4.2, unterH: 0.06, ueber: 0, ymu: 0.60, utk: -0.30, ukw: 30, udreh: 0.20, utc: 0, hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6 };
+  var HP = { u: 2.70, atm: 0.010, falt: 0.4, quer: 0.5, eng: 0.01, c0: [0.34, 0.36, 0.38, 0.40, 0.36], c1: [0.40, 0.50, 0.55, 0.53, 0.44], zug: 0.22, hoch: 0.14, rot: 0.10, arm: 0.32, tilt: -0.34, lift: 0.26, back: 0.03, vor: 0.46, ab: 0.11, mit: 0.25, mitk: 0.50, rund: 1, fmax: 0.86, frueh: 0.02, vorab: 0.08, luft: 0.25, luftk: 1.5, frei: 0.3, nach: 0.05, dmax: 0.65, dkn: 0.9, folg: 0.85, folgn: 0.45, druck: 0.22, dip: 0.40, nick: 0.06, roll: 0.04, weich: .030, trav: .20, travm: .34, uweg: .10, umax: .32, cap: 70, hold: 0.60, gw: 20, ga: 0.10, beug: [0.30, 0.17], out: 1.0, los: 1, lam: 12000, lamY: 90000, unter: 0.8, unterT: 0.15, unterW: 4.2, unterH: 0.06, ueber: 0.3, ymu: 0.60, utk: 0.60, ukw: 0, udreh: 0, utc: 0, hz: 60, uvor: 0.42, unach: 0.34, tvor: 0.18, tnach: 0.18, dweg: 0.14, dluft: 0.38, rmax: 0.18, uber: 0.02, runden: 6 };
   function restTip(f, c) { var r = reach(f, c, 0), y = YAW0[f]; return [J0[f][0][0] + Math.sin(y) * r, J0[f][0][1] + Math.cos(y) * r]; }
   var SPAN = [[0, 4.6, 6, 7.2, 9.3], [0, 0, 2.6, 4, 5.4], [0, 0, 0, 2.6, 4], [0, 0, 0, 0, 2.8]];   /* groesster Abstand zweier Finger in weissen Tasten */
   var CT, ST; function setTilt(v) { CT = Math.cos(v); ST = Math.sin(v); } setTilt(HP.tilt);
@@ -87,7 +87,7 @@
   /* N: Noten einer Hand [{ s, e, u Ort in weissen Tasten, bl, f Finger 0..4 }], sd 1 rechts -1 links, mid Koerpermitte, hr Tastenlaenge geteilt durch Tastenbreite */
   function plan(N, sd, mid, hr) { var G = planG(N, sd, mid, hr), q; do q = G.next(); while (!q.done); return q.value; }
   /* dasselbe in Haeppchen von wenigen Millisekunden (yield), damit lange Stuecke beim Oeffnen nicht haengen */
-  function* planG(N, sd, mid, hr) {
+  function* planG(N, sd, mid, hr, kam) {   /* kam: nur die Bahn für die Kamera, ohne Unter- und Übersetzen (siehe P.K am Ende) */
     var C = [], F = [[], [], [], [], []], i, j, f, k, u = HP.u; setTilt(HP.tilt);
     /* Anschlagpunkte im natuerlichen Bogen der Hand: Daumen vorn, Mittelfinger am tiefsten in den Tasten. So muss die Hand zwischen den Fingern nicht vor und zurueck */
     var ry = RT0.map(function (q) { return q[1] * CT * u / hr; }), YWH = ry.map(function (v) { return cl(0.46 + ry[2] - v, 0.46, 0.82); }), YBL = ry.map(function (v) { return cl(0.36 + (ry[2] - v) * 0.5, 0.32, 0.46); });
@@ -98,7 +98,7 @@
         var lo = Math.min(o.f, c.f), hi = Math.max(o.f, c.f), far = Math.abs(o.u - c.u) > SPAN[lo][hi] * (c.s - o.s < 0.03 ? 1.4 : 1), cross = lo > 0 && (o.u - c.u) * (o.f - c.f) * sd < 0;
         /* unspielbar weit oder ueberkreuzt: der aeltere Finger laesst los wie mit Pedal */
         if (far || cross) { if (c.s - o.s < 0.03) { c = null; break; } o.e = Math.max(o.s + 0.05, c.s - 0.03); } }
-      if (n.o) n.o._los = null; if (c) C.push(c); });
+      if (n.o && !kam) n.o._los = null; if (c) C.push(c); });
     if (!C.length) return null;
     /* 26.12. Unter- und Übersetzen (tests/fingersatz/REGELN.md H6, H7), nur mit HP.unter > 0 (räumliche Hand):
        Untersatz (Daumen spielt nach Finger 2 bis 4 die Taste jenseits davon): Die Hand springt nicht mehr zum Daumen, sie gleitet gleichmäßig von der Lage des Fingers davor in die Lage des Fingers danach.
@@ -106,7 +106,7 @@
        Übersatz (Finger 2 bis 4 spielt nach dem Daumen die Taste diesseits): dasselbe gespiegelt. HP.ueber: wie weit die Hand beim Daumenton schon unterwegs ist (1 = gleichmäßig, 0 = der Daumen spielt noch sichtbar neben der Hand, dann erst geht die Hand über ihn),
        und der Daumen bleibt liegen, bis der Finger unten ist (c.ue).
        c.ub: 1 Daumen setzt unter, 2 Daumen wird übersetzt, 3 Finger setzt über. Nur bis zu einem Tempo von HP.unterT Sekunden je Ton, schneller versetzt auch ein Pianist die Hand. */
-    if (HP.unter) {
+    if (HP.unter && !kam) {
       var rv = function (c) { return -HP.rot + sd * HP.arm * cl((c.u - sd * u * RT0[c.f][0] - mid) / 13, -1, 1) + (c.f - 2) * 0.10; };
       var anr = function (c, q, r) { return c.u - sd * u * (q[0] * Math.cos(r) + q[1] * CT * Math.sin(r)); };
       var tuck = function (c, A, r) { var b = RT0[0], rr = reach(0, HP.utc || HP.c1[0], 0), y, p; if ((anr(c, b, r) - A) * sd <= 0) return null; ymx({ ub: 1 });
@@ -181,6 +181,7 @@
       for (i = 0; i < C.length; i++) { hol(C[i], i); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
       yield; setTilt(HP.tilt);
     }
+    if (kam) return { t0: t0, n: n, h: h, X: ax };
     for (i = 0; i < C.length; i++) { drop(C[i]); if (i % 15 === 14) { yield; setTilt(HP.tilt); } }
     yield; setTilt(HP.tilt);
     /* Einsinken und Ausholen der ganzen Hand, Spannung der freien Finger */
@@ -190,7 +191,10 @@
     [[dip, 2, 2], [ten, 9, 3], [rol, 4, 3]].forEach(function (q) { for (var z = 0; z < q[2]; z++) { var s = 0, A = q[0], o = new Float32Array(A), m = 2 * q[1] + 1; for (k = -q[1]; k < n; k++) { s += k + q[1] < n ? o[k + q[1]] : 0; s -= k - q[1] - 1 >= 0 ? o[k - q[1] - 1] : 0; if (k >= 0) A[k] = s / m; } } });
     yield; setTilt(HP.tilt);
     C.forEach(function (c) { if (c.o) c.o._los = c.e; });   /* wann der Finger wirklich loslaesst, fuer das Tastenlicht */
-    return { hr: hr, t0: t0, n: n, h: h, X: ax, Y: ay, O: ao, R: rot, dip: dip, ten: ten, rol: rol, F: F, sd: sd };
+    /* 27.12. Die Kamera (camPlan in app.js) rechnet ihren Ausschnitt aus der Bahn der Hand. Sie soll vom Daumenwechsel nichts merken:
+       Hat diese Hand einen Unter- oder Übersatz, wird die Bahn ohne Gleiten ein zweites Mal gerechnet und als P.K mitgegeben (t0, n, h, X). Ohne Wechsel ist P.K leer und die Kamera nimmt P.X. */
+    var KA = null; if (HP.unter && C.some(function (c) { return c.ub; })) { var G2 = planG(N, sd, mid, hr, 1), q2; while (!(q2 = G2.next()).done) yield; KA = q2.value; setTilt(HP.tilt); }
+    return { hr: hr, t0: t0, n: n, h: h, X: ax, Y: ay, O: ao, R: rot, dip: dip, ten: ten, rol: rol, F: F, sd: sd, K: KA };
   }
   function lin(P, A, t) { var x = cl((t - P.t0) / P.h, 0, P.n - 1.001), k = x | 0; return A[k] + (A[k + 1] - A[k]) * (x - k); }
   function find(L, t) { var a = 0, b = L.length; while (a < b) { var m = (a + b) >> 1; if (L[m].s <= t) a = m + 1; else b = m; } return a - 1; }   /* letzte Beruehrung mit Beginn vor t */

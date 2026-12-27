@@ -46,9 +46,9 @@ TREFF = '''  /* Nachstellen gegen die Glättung (sie verwischt schnelle Läufe).
 # utc (Beugung des Daumens beim Untersetzen, 0 = wie sonst),
 # udreh (zusätzliche Drehung des Handgelenks beim Untersatz, im Bogenmaß), ukw (wie stark die Griffsuche die Hand nachrückt, damit der Daumen nicht weiter als utk untersetzen muss). ymu 0,60 ist die Grenze des Daumens an einem Wechsel, sonst gilt YMAX[0] aus modell.js.
 VARIANTEN = {'A': ('0.8', '0.60', '0', '0', '0', '0.3'), 'B': ('1.0', '-0.30', '0.20', '30', '0', '0')}
-# Vorgabe B (26.12.), bis der Eigentümer am Film entscheidet: Von oben muss man sehen, welcher Finger spielt (seine Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“).
-# A ist ruhiger (Ruck am Wechsel C-Dur 0,15 statt 0,29), zeigt die Hand aber rund 0,5 s lang mit vier Fingern, und die Daumenkuppe lugt dabei zwischen Zeige- und Mittelfinger hervor.
-VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'B')]
+# Vorgabe A (27.12., Empfehlung des Hauptfadens, der Eigentümer wählt am Film): Die Hand gleitet ruhig (Ruck am Wechsel C-Dur 0,15 statt 0,29), der Daumen liegt rund 0,5 s ganz unter der Hand.
+# B bleibt mit KT_VARIANTE=B baubar: Von oben sieht man die Daumenkuppe an der Handkante (Regel vom 25.12. „kein Anschlag ohne sichtbare Fingerkuppe“), die Hand ruckt dafür fast wie ohne Untersetzen.
+VAR = VARIANTEN[os.environ.get('KT_VARIANTE', 'A')]
 
 
 def teil(s, a, b):
