@@ -80,19 +80,34 @@ function liedKarte(id, erst) {
   try { k.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
 }
 /* Abschlussseite nach Lektion 5 (Fund N24): was man jetzt kann, ein Abzeichen, ein großer Knopf zum ersten Lied. Erscheint einmal (kt:lekt:ende) */
-function endeGesehen() { try { return localStorage.getItem('kt:lekt:ende') === '1'; } catch (e) { return false; } }
+/* 27.12. (Runde 6): Die Abschlussseite sagte „Alle fünf Lektionen geschafft“ auch dem, der nur zugesehen hat. Jetzt zählt sie ehrlich: geschafft ist eine Lektion nur mit Stern.
+   Ohne Stern in allen fünf gibt es kein Abzeichen, die Seite nennt, was gespielt und was nur angesehen ist, und ihr großer Knopf führt zur ersten Lektion ohne Stern.
+   kt:lekt:ende: '1' = Seite mit Abzeichen gezeigt, 'g' = nur die ehrliche Seite. Wer danach alle fünf spielt, bekommt die Seite mit Abzeichen noch. */
+function gespielt() { return stand().filter(Boolean).length; }
+function ohneStern() { var a = stand(); for (var i = 0; i < a.length; i++) if (!a[i]) return i + 1; return 0; }
+function endeGesehen() { try { var v = localStorage.getItem('kt:lekt:ende'); return v === '1' || (v === 'g' && gespielt() < L.length); } catch (e) { return false; } }
+var ET = { 0: 'Alle fünf Lektionen angesehen', 1: 'Eine Lektion gespielt, vier angesehen', 2: 'Zwei Lektionen gespielt, drei angesehen', 3: 'Drei Lektionen gespielt, zwei angesehen', 4: 'Vier Lektionen gespielt, eine angesehen' };
+var EK = [[2, 'Du findest jedes C auf dem Klavier.'], [3, 'Du spielst mit fünf Fingern von C bis G.'], [5, 'Du spielst eine Melodie mit beiden Händen.']];
 function endeZu() { var e = document.getElementById('lkende'); if (!e) return false; e.remove(); A.stopp(); A.heim(); return true; }
 function abschluss() {
-  var e = document.getElementById('lkende'); if (e) e.remove(); try { localStorage.setItem('kt:lekt:ende', '1'); } catch (x) {}
-  var l = lied() || NACH, st = stand().reduce(function (a, b) { return a + b; }, 0), P = '';
+  var e = document.getElementById('lkende'); if (e) e.remove();
+  var sa = stand(), gz = gespielt(), voll = gz === L.length, ns = ohneStern();
+  try { if (voll || localStorage.getItem('kt:lekt:ende') !== '1') localStorage.setItem('kt:lekt:ende', voll ? '1' : 'g'); } catch (x) {}
+  var l = lied() || NACH, st = sa.reduce(function (a, b) { return a + b; }, 0), P = '';
   for (var i = 0; i < 24; i++) { var w = i * Math.PI / 12, r = i % 2 ? 33 : 38; P += (i ? 'L' : 'M') + (44 + r * Math.sin(w)).toFixed(1) + ' ' + (44 - r * Math.cos(w)).toFixed(1); }
   e = document.createElement('div'); e.id = 'lkende'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-labelledby', 'lkeT');
+  var sterne = st === 1 ? 'Du hast dabei einen Stern gesammelt.' : 'Du hast dabei ' + st + ' Sterne gesammelt.', kann = EK.filter(function (x) { return sa[x[0] - 1] > 0; });
+  if (!voll) e.innerHTML = '<div class="lke-p"><svg class="lke-r" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="34" fill="#17122C" stroke="#2E2650" stroke-width="4"/>' + (gz ? '<circle cx="44" cy="44" r="34" fill="none" stroke="#F6BE3B" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + (213.6 * gz / L.length).toFixed(1) + ' 220" transform="rotate(-90 44 44)"/>' : '') + '<path d="M30.500 55h6.5v-6.500h6.500V42h6.5v-6.500h7" fill="none" stroke="#9D93BE" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+    '<small>Erste Schritte</small><h3 id="lkeT">' + ET[gz] + '</h3><p>' + (gz === 0 ? 'Spiel sie mit Klavier nach, dann gibt es die Sterne.' : sterne + (gz === L.length - 1 ? ' Spiel die angesehene Lektion mit Klavier nach, dann hast du alle fünf geschafft.' : ' Spiel die angesehenen Lektionen mit Klavier nach, dann hast du alle fünf geschafft.') + (kann.length ? ' Das kannst du schon:' : '')) + '</p>' +
+    (kann.length ? '<ul>' + kann.map(function (x) { return '<li>' + HAKEN + '<span>' + x[1] + '</span></li>'; }).join('') + '</ul>' : '<div class="lke-l"></div>') +
+    '<button type="button" class="go"><b>Lektion ' + ns + ' selbst spielen</b><span>' + L[ns - 1].t + '</span></button><button type="button" class="lke-h">Zur Startseite</button></div>';
+  else
   e.innerHTML = '<div class="lke-p"><svg class="lke-o" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="lkeA" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFF6CF"/><stop offset=".45" stop-color="#F6BE3B"/><stop offset="1" stop-color="#8C5608"/></linearGradient><radialGradient id="lkeB" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#9A5CF5"/><stop offset="1" stop-color="#3B1687"/></radialGradient></defs><path d="' + P + 'z" fill="url(#lkeA)" stroke="#FFF6CF" stroke-width="1" stroke-linejoin="round"/><circle cx="44" cy="44" r="27" fill="url(#lkeB)" stroke="#8C5608" stroke-width="2"/><path d="M30.500 55h6.5v-6.500h6.500V42h6.5v-6.500h7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-    '<small>Abzeichen: Erste Schritte</small><h3 id="lkeT">Alle fünf Lektionen geschafft</h3><p>' + (st === 0 ? 'Sterne gibt es, sobald die App dich spielen hört.' : st === 1 ? 'Du hast dabei einen Stern gesammelt.' : 'Du hast dabei ' + st + ' Sterne gesammelt.') + ' Das kannst du jetzt:</p>' +
+    '<small>Abzeichen: Erste Schritte</small><h3 id="lkeT">Alle fünf Lektionen geschafft</h3><p>' + sterne + ' Das kannst du jetzt:</p>' +
     '<ul><li>' + HAKEN + '<span>Du findest jedes C auf dem Klavier.</span></li><li>' + HAKEN + '<span>Du spielst mit fünf Fingern von C bis G.</span></li><li>' + HAKEN + '<span>Du spielst eine Melodie mit beiden Händen.</span></li></ul>' +
     '<button type="button" class="go"><b>Weiter zu deinem ersten Lied</b><span>' + A.lied(l) + '</span></button><button type="button" class="lke-h">Zur Startseite</button></div>';
   document.body.appendChild(e);
-  e.querySelector('.go').onclick = function () { e.remove(); A.stopp(); liedOeffnen(l); };
+  e.querySelector('.go').onclick = function () { e.remove(); A.stopp(); if (voll) liedOeffnen(l); else { ZUS = false; oeffnen(ns); } };
   e.querySelector('.lke-h').onclick = endeZu;
   try { e.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (x) {}
 }
@@ -134,8 +149,8 @@ function zurueck() { if (!document.getElementById('lkarte')) return false; if (L
 function ergebnis(r) {
   var n = jetzt(); if (!n || !an()) return null;
   if (!(r.stars >= 1)) return { offen: true, titel: 'Lektion ' + n + ': gleich hast du es', text: 'Das saß noch nicht ganz. Spiel die Lektion noch einmal in Ruhe, die Noten warten auf dich.', knopf: 'Nochmal' };
-  merken(n, r.stars); ZUS = false; var alle = fertig() === L.length;
-  return { titel: alle && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes kommt dein erstes Lied.' : (n === 4 ? 'Das war deine erste Melodie!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
+  merken(n, r.stars); ZUS = false; var alle = fertig() === L.length;   /* alle: durch (gespielt oder angesehen), der Titel „Alle fünf“ braucht in allen fünf einen Stern */
+  return { titel: gespielt() === L.length && n === L.length ? 'Alle fünf Lektionen geschafft' : 'Lektion ' + n + ' geschafft', text: n === L.length ? 'Du spielst mit beiden Händen. Als Nächstes kommt dein erstes Lied.' : (n === 4 ? 'Das war deine erste Melodie!' : r.stars >= 2 ? 'Sitzt.' : 'Noch einmal macht es sicherer.') + ' Als Nächstes: ' + L[n].t + '.',
     knopf: n === L.length ? (alle && !endeGesehen() ? 'Weiter' : 'Nächstes Lied') : 'Nächste Lektion' };
 }
 function weiter() { var n = jetzt(); if (!n) return false; if (n < L.length) oeffnen(n + 1); else if (fertig() === L.length && !endeGesehen()) abschluss(); else { A.stopp(); liedOeffnen(lied() || NACH); } return true; }
@@ -146,7 +161,7 @@ function karte() {
   /* 26.12. (Fund N5): alle fünf geschafft, dann zeigt die Karte das nächste Lied. Die Zahlen darunter bleiben zum Wiederholen */
   if (l) return '<div class="lk-b"><div class="lk-k"><div><small>Weiter lernen</small><b>' + (erstes() ? 'Dein erstes Lied' : 'Dein nächstes Lied') + '</b><span>' + A.lied(l) + ', leicht</span></div><button type="button" class="lk-los" data-l="' + l + '" aria-label="' + A.lied(l) + ' starten">' + A.ico.play + '</button></div>' +
     '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="da" aria-label="Lektion ' + (i + 1) + ' wiederholen: ' + y.t + '">' + HAKEN + '</button>'; }).join('<i></i>') + '</div></div>';
-  return '<div class="lk-b"><div class="lk-k"><div><small>Erste Schritte</small><b>' + (f === L.length ? 'Alle fünf geschafft' : f ? 'Weiter mit Lektion ' + n : 'Vom ersten Ton zum Lied') + '</b><span>' + (f === L.length ? 'Tippe auf eine Zahl, um sie zu wiederholen' : f ? x.t + ': ' + x.k : 'Fünf kurze Lektionen ohne Vorwissen') + '</span></div><button type="button" class="lk-los" data-n="' + n + '" aria-label="Lektion ' + n + ' starten: ' + x.t + '">' + A.ico.play + '</button></div>' +
+  return '<div class="lk-b"><div class="lk-k"><div><small>Erste Schritte</small><b>' + (f === L.length ? (gespielt() === L.length ? 'Alle fünf geschafft' : 'Alle fünf durchgegangen') : f ? 'Weiter mit Lektion ' + n : 'Vom ersten Ton zum Lied') + '</b><span>' + (f === L.length ? 'Tippe auf eine Zahl, um sie zu wiederholen' : f ? x.t + ': ' + x.k : 'Fünf kurze Lektionen ohne Vorwissen') + '</span></div><button type="button" class="lk-los" data-n="' + n + '" aria-label="Lektion ' + n + ' starten: ' + x.t + '">' + A.ico.play + '</button></div>' +
     '<div class="lk-r">' + L.map(function (y, i) { return '<button type="button" data-n="' + (i + 1) + '" class="' + (a[i] ? 'da' : i + 1 === n ? 'jz' : '') + '" aria-label="Lektion ' + (i + 1) + ': ' + y.t + (st[i] ? ', geschafft' : a[i] ? ', angesehen' : '') + '">' + (a[i] ? HAKEN : i + 1) + '</button>'; }).join('<i></i>') + '</div></div>';
 }
 function binde(e) { Array.prototype.forEach.call(e.querySelectorAll('[data-n]'), function (b) { b.onclick = function () { oeffnen(+this.dataset.n); }; }); Array.prototype.forEach.call(e.querySelectorAll('[data-l]'), function (b) { b.onclick = function () { liedOeffnen(this.dataset.l); }; }); }
@@ -171,7 +186,7 @@ var CSS = '#lkarte{position:fixed;z-index:26;left:12px;right:12px;top:calc(env(s
 '#lkleiste{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;gap:8px;padding:22px 12px calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;background:linear-gradient(180deg,rgba(9,6,20,0),rgba(9,6,20,.9) 42%)}#lkleiste button{flex:1 1 0;min-width:0;max-width:190px;min-height:52px;margin:0;padding:6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;color:#E3D9F7;font:600 13.500px/1.15 var(--ui);border:1px solid rgba(185,162,255,.4);background:rgba(38,24,82,.92)}#lkleiste svg{width:20px;height:20px;flex:none}#lkleiste span{display:block}' +
 '#micbar.nah{box-shadow:0 0 0 2px #C49AFF,0 10px 30px rgba(5,3,20,.5)}#micbar.nah #mhear{color:#F1E8FF;font-weight:600}' +
 '#lkende{position:fixed;inset:0;z-index:47;overflow:auto;display:flex;background:radial-gradient(90% 60% at 50% 0%,rgba(168,84,255,.38),rgba(168,84,255,0) 70%),linear-gradient(180deg,#241A4E,#0D0626);color:#F5F1FF;font-family:var(--ui);animation:bspUp .32s cubic-bezier(.2,.8,.2,1) both}.rm #lkende{animation:none}' +
-'.lke-p{margin:auto;width:100%;max-width:460px;padding:calc(env(safe-area-inset-top,0px) + 20px) 22px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;align-items:center;text-align:center}.lke-o{width:112px;height:112px;filter:drop-shadow(0 8px 22px rgba(246,190,59,.35))}.lke-p small{margin-top:10px;font:600 13px var(--ui);color:#F6BE3B}.lke-p h3{margin:6px 0 8px;font:600 26px/1.15 var(--serif)}.lke-p p{margin:0;font:400 15px/1.45 var(--ui);color:#D3CBE3}' +
+'.lke-p{margin:auto;width:100%;max-width:460px;padding:calc(env(safe-area-inset-top,0px) + 20px) 22px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;align-items:center;text-align:center}.lke-o{width:112px;height:112px;filter:drop-shadow(0 8px 22px rgba(246,190,59,.35))}.lke-r{width:96px;height:96px}.lke-l{height:20px}.lke-p small{margin-top:10px;font:600 13px var(--ui);color:#F6BE3B}.lke-p h3{margin:6px 0 8px;font:600 26px/1.15 var(--serif)}.lke-p p{margin:0;font:400 15px/1.45 var(--ui);color:#D3CBE3}' +
 '.lke-p ul{list-style:none;margin:14px 0 20px;padding:0;width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}.lke-p li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(139,92,246,.14);border:1px solid rgba(185,162,255,.28);font:500 15px/1.35 var(--ui)}.lke-p li svg{flex:none;width:20px;height:20px;color:#7BE7B0}' +
 '.lke-p .go{width:100%;min-height:60px;margin:0;padding:8px 16px;border-radius:18px;color:#fff;border:1px solid #C69DEA;background:linear-gradient(180deg,#9A3CE9,#5A21BE);box-shadow:0 0 18px rgba(165,68,230,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.lke-p .go b{font:600 16.500px var(--ui)}.lke-p .go span{font:400 13.5px var(--ui);color:#E9DCFF}.lke-h{width:100%;min-height:48px;margin:8px 0 0;border:0;background:none;color:#C9A8FF;font:600 15px var(--ui)}' +
 /* 26.12. (Runde 2): im Querformat (782 x 384) lag „Zur Startseite“ unter dem Rand. Dort stehen die drei Punkte jetzt nebeneinander und die zwei Knöpfe in einer Reihe */
@@ -188,7 +203,7 @@ window.KTLektion = {
   an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, zusehen: function () { ZUS = true; ansehen(true); }, ansehen: function () { ansehen(OHNE); },
   ergebnis: ergebnis, weiter: weiter, startseite: startseite, karte: karte, binde: binde,
   /* 26.12.: Sterne der Lektionen für Ring, Fortschritt und Erfolge; Lernweg nach Lektion 5 */
-  sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: fertig() }; }, gesehen: gesehen,
+  sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: fertig(), gespielt: gespielt() }; }, gesehen: gesehen,
   lernt: function () { return !!A && lernt(); }, weiterlernen: weiterlernen, endeZu: endeZu, abschluss: abschluss, lied: function () { return A ? lied() : ''; }
 };
 })();

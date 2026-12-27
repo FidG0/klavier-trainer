@@ -42,5 +42,41 @@ srv.listen(0, async () => {
     await pg.evaluate(() => KTLektion.oeffnen(2)); await karte(2); pr('Zurück aus der Karte führt zur Startseite', await pg.evaluate(async () => { const a = ktBack(); await new Promise(r => setTimeout(r, 900)); return a && document.body.classList.contains('home-on') && !document.getElementById('lkarte'); }));
     pr('keine Skriptfehler', !err.length, err);
   } catch (e) { pr('Ablauf', false, String(e).slice(0, 400)); pr('Skriptfehler', !err.length, err); await pg.screenshot({ path: '/tmp/lekt-fehler.png' }); }
+  /* 27.12. (Runde 6): Die Abschlussseite sagte „Alle fünf Lektionen geschafft“ auch dem, der nur zugesehen hat. Jetzt zählt sie ehrlich:
+     nur angesehen, gemischt, alles gespielt. Ohne Stern in allen fünf kein Abzeichen, und der große Knopf führt zur ersten Lektion ohne Stern. */
+  const ende = async (name, st, ges, pruef) => {
+    const c2 = await b.newContext({ viewport: { width: 384, height: 782 }, serviceWorkers: 'block' }), p2 = await c2.newPage(), e2 = []; p2.on('pageerror', e => e2.push(String(e))); await p2.addInitScript(PIANO);
+    await p2.addInitScript(a => { if (sessionStorage.getItem('r6')) return; sessionStorage.setItem('r6', '1'); localStorage.setItem('kt:onb', '1'); localStorage.setItem('kt:lekt', JSON.stringify(a[0])); localStorage.setItem('kt:lekt:gesehen', JSON.stringify(a[1])); localStorage.setItem('kt:erfolge', '[]'); }, [st, ges]);
+    try {
+      await p2.goto('http://localhost:' + srv.address().port + '/index.html'); await p2.waitForSelector('#splash', { state: 'detached', timeout: 60000 }); await p2.waitForFunction(() => window.KTLektion && window.__kt && document.body.classList.contains('home-on'), null, { timeout: 30000 });
+      const x = await p2.evaluate(() => { KTSammlung.pruefen(); KTLektion.abschluss(); const e = document.getElementById('lkende'); return { titel: e.querySelector('h3').textContent, text: e.querySelector('p').textContent, orden: !!e.querySelector('svg.lke-o'), abz: /Abzeichen/.test(e.textContent), punkte: e.querySelectorAll('li').length, knopf: e.querySelector('.go').textContent, erfolg: JSON.parse(localStorage.getItem('kt:erfolge') || '[]').indexOf('lekt5') >= 0, heim: (document.getElementById('lkhome') || document.body).textContent.indexOf('Alle fünf geschafft') >= 0 }; });
+      await pruef(x, p2); pr(name + ': keine Skriptfehler', !e2.length, e2);
+    } catch (e) { pr(name + ': Ablauf', false, String(e).slice(0, 400)); }
+    await c2.close();
+  };
+  const zur = (p2, n) => p2.waitForFunction(n => { const k = document.querySelector('#lkarte .n'); return !document.getElementById('lkende') && k && k.textContent.indexOf('Lektion ' + n + ' von 5') >= 0; }, n, { timeout: 30000 }).then(() => true, () => false);
+  await ende('nur zugesehen', [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], async (x, p2) => {
+    pr('nur zugesehen: Abschlussseite sagt „angesehen“, nicht „geschafft“', /angesehen/.test(x.titel) && !/geschafft/.test(x.titel + x.text), x);
+    pr('nur zugesehen: kein Abzeichen und keine Liste „Das kannst du jetzt“', !x.orden && !x.abz && x.punkte === 0 && !x.erfolg, x);
+    await p2.click('#lkende .go'); pr('nur zugesehen: der große Knopf führt zu Lektion 1', /Lektion 1/.test(x.knopf) && await zur(p2, 1), x.knopf);
+  });
+  await ende('gemischt', [2, 1, 3, 0, 0], [0, 0, 0, 1, 1], async (x, p2) => {
+    pr('drei gespielt, zwei angesehen: ehrlich gezählt', /Drei Lektionen gespielt, zwei angesehen/.test(x.titel) && /6 Sterne/.test(x.text) && !x.orden && !x.abz && !x.erfolg, x);
+    pr('drei gespielt, zwei angesehen: nur was gespielt ist, steht unter „Das kannst du“', x.punkte === 2, x.punkte);
+    await p2.click('#lkende .go'); pr('drei gespielt, zwei angesehen: der große Knopf führt zu Lektion 4', /Lektion 4/.test(x.knopf) && await zur(p2, 4), x.knopf);
+    /* Lektion 5 danach wirklich gespielt, Lektion 4 nur angesehen: die Ergebniskarte behauptet nicht „alle fünf“ */
+    await p2.evaluate(() => KTLektion.oeffnen(5)); await zur(p2, 5);
+    const r = await p2.evaluate(() => { const r = KTLektion.ergebnis({ stars: 2 }); return { titel: r.titel, knopf: r.knopf, ende: localStorage.getItem('kt:lekt:ende') }; });
+    pr('Lektion 5 gespielt, Lektion 4 nur angesehen: Ergebnis sagt „Lektion 5 geschafft“', r.titel === 'Lektion 5 geschafft', r);
+  });
+  await ende('alles gespielt', [1, 2, 3, 1, 2], [1, 0, 0, 0, 1], async (x, p2) => {
+    pr('alle fünf gespielt: Abzeichen, drei Punkte, „geschafft“ und der Weg zum ersten Lied', /Alle fünf Lektionen geschafft/.test(x.titel) && x.orden && x.abz && x.punkte === 3 && x.erfolg && /Alle meine Entchen/.test(x.knopf), x);
+  });
+  /* die ehrliche Seite verbraucht die echte nicht: wer danach alle fünf spielt, bekommt die Seite mit Abzeichen noch */
+  await ende('erst angesehen, dann gespielt', [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], async (x, p2) => {
+    const y = await p2.evaluate(() => { document.getElementById('lkende').remove(); localStorage.setItem('kt:lekt', '[1,1,1,1,0]'); KTLektion.oeffnen(5); return 1; }); await zur(p2, 5);
+    const r = await p2.evaluate(() => { const r = KTLektion.ergebnis({ stars: 1 }); KTLektion.weiter(); const e = document.getElementById('lkende'); return { titel: r.titel, knopf: r.knopf, seite: e ? e.querySelector('h3').textContent : '', orden: !!(e && e.querySelector('svg.lke-o')) }; });
+    pr('erst alles angesehen, dann alles gespielt: die Seite mit Abzeichen kommt noch', r.titel === 'Alle fünf Lektionen geschafft' && r.knopf === 'Weiter' && /geschafft/.test(r.seite) && r.orden, r);
+  });
   console.log(rot ? rot + ' Fehler' : 'alles gut'); await b.close(); srv.close(); process.exitCode = rot ? 1 : 0;
 });
