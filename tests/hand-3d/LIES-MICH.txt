@@ -93,3 +93,20 @@ Rechenzeit und Kamera (27.12., Runde 7): Die Planung rechnet wieder etwa so lang
              Weiter Griff und Kamera: Der weite Griff (Runde 6) verschiebt die Bahn, der die Kamera folgt (Rachmaninow cis links 25,35 s: 2,12 Tasten). Im Spiel gemessen gegen den Stand ohne Untersetzen:
              Rachmaninow cis 26 bis 29 s Bildmitte bis 2,2 Tasten daneben, Minutenwalzer 66 bis 76 s zeigt 32 statt 26 Tasten (die Breite kippt dort an der Schwelle CAM23.max auf die andere Kamera).
              Mit HP.weit 0 ist beides weg. Nicht geändert: Abhilfe wäre, P.K auch ohne weiten Griff zu planen, das kostet für jede Hand mit weitem Griff eine zweite Planung.
+
+Runde 8 (27.12., nur Fassung A, alles in bau.py, kthandweich.js nur drei Zeilen im weiten Griff): Bewegung nach dem Übersetzen und weiter Griff.
+             Wegschnippen: Nach dem Übersetzen stand der Daumen kurz weit abgespreizt und wanderte zurück (C-Dur abwärts 5,95 bis 6,15 s). Ursache war nicht uaus oder unach, sondern das Wegtreten vom Zeigefinger
+             (dluft 0,38 und die 0,32 darunter): Der Zeigefinger greift dort noch zum Daumen hin, und genau in der Lücke zwischen zwei Wechseln (ut fällt und steigt wieder) hielt der Daumen vollen Abstand zu ihm.
+             Jetzt: Folgt der nächste Daumenton in weniger als HP.ubr (0,6 s), gilt nur noch der Abstand HP.udl (0), stetig auslaufend bis zum nächsten Daumenton (br in pose()).
+             Messen: node /tmp/g1i-mess/ueb.js (größter Abstand Daumenkuppe zu Zeigefingerknöchel nach dem Hervorkommen und wie weit er wieder hereinwandert). Versuch: KT_UBR=0 oder KT_UDL=0.17 vor bau.py.
+             Stand: größter Abstand 0,64 auf 0,43 Tasten, die Kuppe läuft auf den Tasten ohne Umkehr zu ihrem nächsten Ton (vorher 42,36, zurück auf 42,83, dann 42,61). Ganz ohne Hereinwandern geht es nicht:
+             beim eigenen Ton liegt der Daumen enger an (0,26) als sichtbar neben dem Zeigefinger (0,4).
+             Daumen nach dem Untersatz (aufwärts 0,43 s verdeckt): gemessene Grenze, nicht gelöst. Verdeckt ist er, bis die Hand rund 1,45 Tasten über ihm weg ist. Sie fährt rund 2,9 Tasten je Sekunde
+             und steht beim Daumenton erst 0,5 Tasten daneben: 0,10 s vorher plus 0,33 s danach. udreh (Handgelenk dreht mit) bringt 0,01 s je 0,1 im Bogenmaß (die Glättung der Drehbahn schluckt es),
+             uwu 0,14: 0,39 und 0,34 s bei Ruck Median 0,132 und Untersatz unter der Hand 15 statt 18 von 21; uwu 0,10: 0,37 und 0,32 s bei Ruck 0,147; unter 1,0: 0,41 s; utn 0,16: 0,41 s (Daumen vorher 3,26 statt 3,18).
+             Nachrücken erst, während Finger 2 anschlägt, bringt höchstens 0,05 s, weil der Daumen dann ohnehin loslässt.
+             Weiter Griff: weitG 1 (im gehaltenen Griff entfällt die Drehung zum spielenden Finger auch in der Grundbahn; die Hand kippte beim Daumenton im Griff sonst 11 Grad zurück), weit 0,47 (weitM bleibt 0,50),
+             weitK 1 (Grundbahn plus nachklingende Griffdrehung nie über weitM: Prelude A links 17,7 s stand die Hand bei 43 Grad, Ring- und kleiner Finger kreuzten),
+             weitS 8,3 (nacheinander angeschlagen und ab der Dezime auseinander ist kein Griff: Air rechts 85,3 s; zusammen angeschlagene Dezimen bleiben ein Griff).
+             Für Elise links, lehrer.js „weiter Griff gehalten“: 10,1 auf 13,8 Grad (Ziel 15). Von den 22 Anschlägen dort sind 8 die Dezime E E Gis, bei der der kleine Finger loslässt (rund 0 Grad, kein Griff).
+             weit 0,50 gibt 15,0 Grad, ab 0,48 steigt aber ruhe.js im Entertainer (Finger max 0,120 auf 0,147, links 13,5 s). Verworfen: weitM 0,55 und doppeltes Gewicht der Töne im Griff (Prelude A verliert einen Ton), weitL 32 (kreuzt 0,28 %).
