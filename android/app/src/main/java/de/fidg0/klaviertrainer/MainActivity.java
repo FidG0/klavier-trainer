@@ -34,14 +34,17 @@ import java.util.Arrays;
 
 /**
  * Klavier Trainer als Android-App.
- * Die App selbst kommt von GitHub Pages (dadurch bekommt sie Updates automatisch, wie bisher).
+ * Die App selbst kommt aus dem Netz (dadurch bekommt sie Updates automatisch, wie bisher). Die Adresse steht an genau
+ * einer Stelle: android/gradle.properties, Zeile ktAdresse.
  * Diese Hülle gibt ihr, was eine Webseite nicht kann: Mikrofon-Recht, Video-Auswahl aus der Galerie,
  * die Zurück-Taste, wachen Bildschirm beim Üben und Teilen über Android.
  */
 public class MainActivity extends Activity {
 
-    static final String HOME = "https://fidg0.github.io/klavier-trainer/";
-    static final String HOST = "fidg0.github.io";
+    /* 26.12.: Adresse nur noch aus gradle.properties (ktAdresse). Host und Pfad werden daraus gelesen. */
+    static final String HOME = BuildConfig.APP_URL;
+    static final String HOST = Uri.parse(HOME).getHost();
+    static final String PFAD = Uri.parse(HOME).getPath();
     static final int REQ_MIC = 1, REQ_FILE = 2;
     static final int BG = Color.rgb(0x15, 0x12, 0x2B);
 
@@ -52,6 +55,20 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
     private boolean offlineShown = false;
+    /* 26.12. (T44): Die Brücke KTNative arbeitet nur, solange im Fenster die eigene Adresse geladen ist.
+       volatile: die Web-App ruft die Brücke aus einem eigenen Strang. */
+    private volatile boolean eigeneSeite = false;
+
+    /* gehört diese Adresse zur App? Nur https, nur der eigene Host, nur der eigene Pfad */
+    static boolean eigen(Uri u) {
+        return eigenerHost(u) && u.getPath() != null && PFAD != null && u.getPath().startsWith(PFAD);
+    }
+
+    /* für Anfragen der Seite (Mikrofon, MIDI): dort nennt die Webansicht nur Host und Protokoll, keinen Pfad */
+    static boolean eigenerHost(Uri u) {
+        return u != null && "https".equals(u.getScheme()) && HOST != null && HOST.equals(u.getHost())
+                && (u.getPort() == -1 || u.getPort() == 443);
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -83,7 +100,7 @@ public class MainActivity extends Activity {
         }
 
         abo = new Abo(this, json -> runOnUiThread(() -> {
-            if (web != null) web.evaluateJavascript("try{window.ktAbo&&window.ktAbo(" + org.json.JSONObject.quote(json) + ")}catch(e){}", null);
+            if (web != null && eigeneSeite) web.evaluateJavascript("try{window.ktAbo&&window.ktAbo(" + org.json.JSONObject.quote(json) + ")}catch(e){}", null);
         }));
 
         makeWeb();
@@ -105,7 +122,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(true);
+        s.setAllowContentAccess(false);   /* 26.12. (T44): wird nicht gebraucht. Die Datei-Auswahl reicht ihre Dateien auf eigenem Weg herein */
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setTextZoom(100);   /* Systemschrift-Größe soll das Layout nicht sprengen */
         s.setUserAgentString(s.getUserAgentString() + " KlavierTrainerApp/1.0");
@@ -160,7 +177,7 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
-            if (HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/klavier-trainer")) return false;
+            if (eigen(u)) return false;
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* nichts da, was es öffnen kann */ }
             return true;
         }
@@ -170,7 +187,7 @@ public class MainActivity extends Activity {
             /* Erster Start ohne Internet: freundliche Seite statt Fehlermeldung. Danach läuft die App aus dem Speicher auch offline. */
             if (req.isForMainFrame()) {
                 offlineShown = true;
-                view.loadUrl("file:///android_asset/offline.html");
+                view.loadUrl("file:///android_asset/offline.html#" + Uri.encode(HOME));   /* die Seite kennt die Adresse nur von hier */
             }
         }
 
@@ -188,6 +205,11 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+            eigeneSeite = url != null && eigen(Uri.parse(url));
+        }
+
+        @Override
         public void onPageFinished(WebView view, String url) {
             if (url != null && url.startsWith("https://")) offlineShown = false;
         }
@@ -198,15 +220,29 @@ public class MainActivity extends Activity {
         @Override
         public void onPermissionRequest(PermissionRequest req) {
             runOnUiThread(() -> {
+                if (!eigenerHost(req.getOrigin())) { req.deny(); return; }
                 boolean wantsMic = Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
-                if (!wantsMic || !HOST.equals(req.getOrigin().getHost())) { req.deny(); return; }
+                /* 26.12. (F20): E-Piano per Kabel. Die Webansicht fragt heute nur, wenn die Seite auch Steuerbefehle (SysEx) will;
+                   einfaches MIDI lässt sie von selbst zu (issues.chromium.org/40272633). Fragt sie doch, bekommt die eigene Adresse es.
+                   Dafür braucht Android keine Erlaubnis des Nutzers. Vorher wurde jede Anfrage ohne Mikrofon abgelehnt. */
+                boolean wantsMidi = Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_MIDI_SYSEX);
+                if (!wantsMic) {
+                    if (wantsMidi) req.grant(new String[]{PermissionRequest.RESOURCE_MIDI_SYSEX}); else req.deny();
+                    return;
+                }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    req.grant(rechte(wantsMidi, true));
                 } else {
+                    if (pendingPermission != null) pendingPermission.deny();   /* eine ältere offene Anfrage nicht hängen lassen */
                     pendingPermission = req;
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
                 }
             });
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest req) {
+            if (pendingPermission == req) pendingPermission = null;
         }
 
         @Override
@@ -229,11 +265,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* was die Seite bekommt: Mikrofon nur mit Erlaubnis des Nutzers, MIDI für die eigene Adresse immer */
+    private static String[] rechte(boolean midi, boolean mic) {
+        if (midi && mic) return new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE, PermissionRequest.RESOURCE_MIDI_SYSEX};
+        if (mic) return new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE};
+        return new String[]{PermissionRequest.RESOURCE_MIDI_SYSEX};
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         if (code == REQ_MIC && pendingPermission != null) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
-                pendingPermission.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            boolean mic = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+            boolean midi = Arrays.asList(pendingPermission.getResources()).contains(PermissionRequest.RESOURCE_MIDI_SYSEX);
+            if (mic || midi) pendingPermission.grant(rechte(midi, mic));
             else pendingPermission.deny();
             pendingPermission = null;
         }
@@ -252,10 +296,13 @@ public class MainActivity extends Activity {
         super.onActivityResult(code, result, data);
     }
 
-    /* ---- Brücke für die Web-App: Teilen und Bildschirm wach halten ---- */
+    /* ---- Brücke für die Web-App: Teilen und Bildschirm wach halten ----
+       26.12. (T44): addJavascriptInterface macht die Brücke in jedem Rahmen sichtbar. Darum prüft jede Methode, ob im Fenster die
+       eigene Adresse steht (eigeneSeite). Fremde Adressen öffnet die Hülle ohnehin im Browser, auf der Offline-Seite ist die Brücke stumm. */
     private class Bridge {
         @JavascriptInterface
         public void shareFile(String base64, String name, String mime) {
+            if (!eigeneSeite) return;
             try {
                 String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
                 File dir = new File(getCacheDir(), "share");
@@ -277,6 +324,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void keepAwake(boolean on) {
+            if (!eigeneSeite) return;
             runOnUiThread(() -> {
                 if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -288,20 +336,21 @@ public class MainActivity extends Activity {
 
         /* ---- Abo über Google Play (13.12., vorbereitet). Die Web-App ruft das nur, wenn ihr Schalter ABO.an gesetzt ist. ---- */
         @JavascriptInterface
-        public void aboStart() { runOnUiThread(() -> abo.start()); }
+        public void aboStart() { if (eigeneSeite) runOnUiThread(() -> abo.start()); }
 
         @JavascriptInterface
-        public String aboStatus() { return abo.status(); }
+        public String aboStatus() { return eigeneSeite ? abo.status() : "{}"; }
 
         @JavascriptInterface
-        public void aboKaufen(String plan) { runOnUiThread(() -> abo.kaufen(MainActivity.this, plan)); }
+        public void aboKaufen(String plan) { if (eigeneSeite) runOnUiThread(() -> abo.kaufen(MainActivity.this, plan)); }
 
         @JavascriptInterface
-        public void aboPruefen() { runOnUiThread(() -> abo.pruefen()); }
+        public void aboPruefen() { if (eigeneSeite) runOnUiThread(() -> abo.pruefen(true)); }
 
         /* Googles Abo-Verwaltung: dort ist der Knopf zum Kündigen */
         @JavascriptInterface
         public void aboVerwalten() {
+            if (!eigeneSeite) return;
             Uri u = Uri.parse("https://play.google.com/store/account/subscriptions?sku=" + Abo.PRODUKT + "&package=" + getPackageName());
             runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* kein Play Store */ } });
         }

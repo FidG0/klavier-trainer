@@ -228,6 +228,21 @@
       el.src = u;
     });
   }
+  /* 26.12. (F16): WebM-Video ohne Tonspur erkennen. Das Entschlüsseln scheitert daran genauso wie an einer kaputten Datei, die Meldung hieß
+     deshalb „vielleicht beschädigt“. Im Spurverzeichnis (Tracks) steht je Spur die Art: 1 ist Bild, 2 ist Ton. */
+  function ohneTonspur(ab) {
+    var h = new Uint8Array(ab, 0, Math.min(ab.byteLength, 262144));
+    if (!(h[0] === 0x1A && h[1] === 0x45 && h[2] === 0xDF && h[3] === 0xA3)) return false;
+    for (var i = 4; i < h.length - 8; i++) {
+      if (h[i] !== 0x16 || h[i + 1] !== 0x54 || h[i + 2] !== 0xAE || h[i + 3] !== 0x6B) continue;
+      var b = h[i + 4], len = 1, mask = 0x80; while (len < 8 && !(b & mask)) { mask >>= 1; len++; }
+      var size = b & (mask - 1); for (var k = 1; k < len; k++) size = size * 256 + h[i + 4 + k];
+      var a = i + 4 + len, e = Math.min(h.length, a + size), bild = false, ton = false;
+      for (var j = a; j < e - 2; j++) if (h[j] === 0x83 && h[j + 1] === 0x81) { if (h[j + 2] === 1) bild = true; else if (h[j + 2] === 2) ton = true; }
+      return bild && !ton;
+    }
+    return false;
+  }
   function readOther(file, isAlive, onDec) {
     if (file.size > LIM.maxOtherBytes) return Promise.reject(err('zuGrossAnders', 'zu groß für den einfachen Weg', { bytes: file.size }));
     return probeDur(file).then(function (pd) {
@@ -236,6 +251,7 @@
     }).then(function (ab) {
       if (onDec) onDec();
       if (isAlive && !isAlive()) throw err('abbruch', 'abgebrochen');
+      if (ohneTonspur(ab)) throw err('keinTon', 'keine Tonspur (WebM)');   /* vor dem Entschlüsseln prüfen, danach ist der Puffer weg */
       return decodeAt(ab);
     }).then(function (b) {
       if (b.duration > LIM.maxSec) throw err('zuLang', 'zu lang', { sec: b.duration });

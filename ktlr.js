@@ -72,7 +72,7 @@
         if (e - k > 1) v -= Math.max(0, A[e - 1].n.p - A[k].n.p - 16) * 2;
         if (v > best) { best = v; bk = k; }
       }
-      for (j = i; j < e; j++) { A[j].n.h = j < bk ? 'L' : 'R'; }
+      for (j = i; j < e; j++) { A[j].n.h = j < bk ? 'L' : 'R'; A[j].n.hs = L[j]; }   /* hs: wie sicher das Netz ist (über 0 rechts, unter 0 links). Wird mit dem Stück gespeichert (achter Wert je Ton, app.js), bisher aber nirgends ausgewertet */
       i = e;
     }
     return N;

@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="kt-fassung" content="6.6.55">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#08070E">
 <meta name="color-scheme" content="dark">
@@ -51,6 +52,13 @@
 #splash .sp-err{position:absolute;left:24px;right:24px;bottom:calc(32px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;text-align:center}
 #splash .sp-err h2{font:600 26px/1.15 'Cormorant',Georgia,serif;margin:0 0 6px}
 #splash .sp-err p{color:#A9A2BB;font-size:14px;margin:0 0 16px;word-break:break-word}
+#splash .sp-err p.sp-hilfe{font-size:12.5px;line-height:1.35;margin:12px 0 0}
+#splash .sp-err button:disabled{opacity:.6}
+/* 26.12. (Paket Technik): Im Fehlerzustand steht die Meldung auf einer eigenen dunklen Fläche. Auf kleinen Handys und im Querformat lag sie sonst unlesbar über Zeichen und Schriftzug. */
+#splash.sp-fail .sp-err{z-index:5;box-sizing:border-box;max-height:calc(100% - 24px - env(safe-area-inset-bottom));overflow-y:auto;padding:18px 16px 16px;border-radius:22px;background:rgba(12,9,24,.93);border:1px solid rgba(206,184,255,.16);box-shadow:0 18px 50px rgba(0,0,0,.55);bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px}
+@media (orientation:landscape) and (max-height:520px){#splash.sp-fail .sp-err{max-width:560px;padding:12px 16px}#splash.sp-fail .sp-err h2{font-size:22px}#splash.sp-fail .sp-err p{margin-bottom:8px}#splash.sp-fail .sp-err button{min-height:44px}#splash.sp-fail .sp-err .sp-mehr{grid-template-columns:repeat(4,1fr)}#splash.sp-fail .sp-err .sp-mehr button{font-size:12.5px}}
+#splash .sp-err .sp-mehr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#splash .sp-err .sp-mehr button{margin-top:0;min-height:46px;font-size:13.5px;padding:4px 6px;border-radius:13px}
 #splash .sp-err button{width:100%;min-height:50px;border-radius:15px;font:600 15.5px 'Outfit',system-ui,sans-serif;margin-top:8px;border:1px solid rgba(206,184,255,.2);background:transparent;color:#F5F0E8}
 #splash .sp-err button.p{border:0;color:#fff;background:linear-gradient(180deg,#B28BFF,#8A5BF0);box-shadow:0 8px 26px rgba(140,90,240,.35)}
 #splash.sp-warm *{animation-delay:0s!important;animation-duration:.16s!important}
@@ -242,11 +250,9 @@ button{cursor:pointer}
 .wd.today{color:var(--elf)}.wd.today i{box-shadow:inset 0 0 0 2px var(--filz)}.wd.today.on i{box-shadow:0 0 0 2px var(--saal),0 0 0 4px var(--filz)}
 .sk{flex:1;min-width:0}.sk b{display:block;font:600 20px/1.1 var(--serif)}.sk span{font-size:12.5px;color:var(--mut)}
 #intro{margin:0 0 18px}
-#democv{display:block;width:100%;height:220px;border-radius:24px;background:var(--saal);box-shadow:0 0 0 1px var(--line)}
 #intro h2{font:600 31px/1.12 var(--serif);margin:20px 0 10px;letter-spacing:-.2px}
 #intro p{color:var(--mut);margin:0;font-size:15px;max-width:40ch}
 .hint{color:var(--mut2);font-size:13px;text-align:center;margin:12px 0 0}
-#cards{display:none!important}
 #lib{display:none}
 .hero{border-radius:28px;overflow:hidden;background:var(--lack);margin:0 0 22px;box-shadow:0 18px 40px rgba(5,3,20,.4)}
 .hero .th{aspect-ratio:16/9;background:#0d0b1d center/cover no-repeat;position:relative}
@@ -367,7 +373,6 @@ input[type=range]{accent-color:var(--mess);width:46%}
   #toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
   #micbar{top:6px}
   .home{max-width:640px}
-  #democv{height:170px}
 }
 
 /* ===== Runde 2: Abendkonzert ===== */
@@ -574,7 +579,7 @@ body.neon .hero{background:#150E30;box-shadow:0 0 0 1px rgba(170,120,255,.32),0 
 body.neon .hpill{box-shadow:inset 0 0 0 1px rgba(190,140,255,.45)}
 body.neon .tile{box-shadow:inset 0 0 0 1px rgba(170,120,255,.28),0 0 16px rgba(130,70,255,.12)}
 body.neon #toast{background:linear-gradient(180deg,#3B2380,#2A1866);color:#F4ECFF;box-shadow:0 0 0 1px rgba(200,150,255,.6),0 0 22px rgba(150,80,255,.45),0 14px 40px rgba(5,3,20,.55)}
-#perfhud{position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 4px);z-index:99;font:600 11px/1.35 ui-monospace,monospace;color:#E9FFE9;background:rgba(0,0,0,.62);padding:4px 7px;border-radius:8px;pointer-events:none;white-space:pre;display:none}
+#perfhud{position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:99;font:600 11px/1.35 ui-monospace,monospace;color:#E9FFE9;background:rgba(0,0,0,.62);padding:4px 7px;border-radius:8px;pointer-events:none;white-space:pre;display:none}
 #perfres{position:fixed;inset:auto 12px calc(env(safe-area-inset-bottom) + 16px) 12px;z-index:100;background:#1C1440;color:#F4ECFF;border-radius:16px;padding:14px;box-shadow:0 0 0 1px rgba(var(--acL),.6),0 14px 40px rgba(0,0,0,.6);display:none}
 #perfres pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;margin:0 0 10px}
 #perfres button{margin-right:8px}
@@ -881,9 +886,45 @@ body:not(.home-on) #bnav{display:none}
 .aplan.on{border-color:rgba(196,160,255,.85);background:linear-gradient(180deg,rgba(150,95,255,.20),rgba(150,95,255,.06));box-shadow:0 0 0 1px rgba(196,160,255,.25) inset,0 0 26px rgba(150,90,255,.28)}
 .aplan.on b{color:#E4D6FF}
 .atag{position:absolute;top:-10px;right:12px;font:700 10.5px/1 var(--sans);font-style:normal;letter-spacing:.04em;padding:5px 9px;border-radius:99px;color:#1A1030;background:linear-gradient(180deg,#F3E9FF,#C9AEFF);box-shadow:0 0 14px rgba(170,120,255,.55)}
-.afine{margin:0;color:var(--tx3);font-size:11.5px;line-height:1.45;text-align:center}
+.afine{margin:0;color:var(--tx2);font-size:12px;line-height:1.45;text-align:center}
+/* 26.12. Kaufseite ehrlich: Gratis und Premium getrennt, voller Preis groß, Rechtslinks, Variante B (Zeilen) über die Klasse avb */
+#asheet .p{gap:10px}
+.agrp{display:grid;gap:6px;padding:12px 14px;border-radius:var(--r-c);background:rgba(8,7,14,.35);border:1px solid var(--stroke)}
+.agt{margin:0;font:700 11px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3)}
+.agt.plus{margin-top:6px;color:#C9B2FF}
+.afrei{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.afrei li{position:relative;padding-left:24px;font:500 14px/1.35 var(--sans);color:var(--tx)}
+.afrei li::before{content:'';position:absolute;left:4px;top:3px;width:6px;height:11px;border:solid var(--succ);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.aplan .apr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px}
+.aplan .apr em{font:500 12.5px/1.2 var(--sans);font-style:normal;color:var(--tx2)}
+.aplan small.aum{color:var(--tx3);font-size:11.5px}
+.aplan small:empty{display:none}
+.alaw{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;margin:-4px 0 0}
+.alaw[hidden]{display:none}
+.alaw button{background:none;border:0;padding:10px 0;min-height:40px;font:500 12.5px var(--sans);color:var(--tx2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.alaw button[hidden]{display:none}
+#asheet.avb .aplans{grid-template-columns:1fr;gap:8px}
+#asheet.avb .aplan{min-height:0;padding:12px 14px 12px 44px;display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:2px;align-items:center}
+#asheet.avb .aplan::before{content:'';position:absolute;left:14px;top:50%;width:18px;height:18px;margin-top:-10px;border-radius:50%;border:2px solid var(--stroke2)}
+#asheet.avb .aplan.on::before{border-color:#C4A0FF;background:radial-gradient(circle,#C4A0FF 0 42%,transparent 46%)}
+#asheet.avb .aplan b{grid-column:1;font-size:15px;color:var(--tx)}
+#asheet.avb .aplan .apr{grid-column:2;grid-row:1/span 2;justify-content:flex-end;flex-direction:column;align-items:flex-end;font-size:22px}
+#asheet.avb .aplan small{grid-column:1}
+#asheet.avb .atag{top:-9px;right:14px}
+/* 26.12. (N21) Ankündigung im Import-Blatt, nur wenn das Abo an ist */
+.iabo{margin:0;padding:8px 12px;border-radius:12px;background:rgba(160,110,255,.12);border:1px solid rgba(190,150,255,.26);color:#D8C6FF;font:500 13px/1.4 var(--sans)}
+.iabo[hidden]{display:none}
+/* 26.12. Rechtsseiten: Zeilen unter „Über die App“ */
+.rnav{margin-top:12px}
+.rgo{width:100%;background:none;border-top:0;border-left:0;border-right:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rgo[hidden]{display:none}
+.rgo .rl{flex:1;font-size:15px;font-weight:500}.rgo .rl small{display:block;margin-top:1px;font-size:12.5px;font-weight:400;color:var(--tx2)}
+.rgo .sc{color:var(--tx3);font-size:20px}
+.ueb .rmehr{background:none;border:0;padding:6px 0;min-height:40px;font:600 14px var(--sans);color:var(--pril);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ueb .rmehr[hidden]{display:none}
 .arow{display:flex;gap:8px}.arow .ghost{flex:1;min-height:48px}
-@media (max-height:640px){.aben small{display:none}.aplan{min-height:84px}}
+@media (max-height:800px){#asheet.avb .p{gap:8px}#asheet.avb .agrp{padding:10px 12px;gap:4px}#asheet.avb .alaw{margin:-8px 0 0}#asheet.avb .aplan{padding:10px 14px 10px 44px}}   /* Form b mit den zwei Rechtslinks passt so bei 384x782 ohne Rollen */
+@media (max-height:640px){.aplan{min-height:84px}.agrp{padding:10px 12px}.afrei li{font-size:13.5px}#asheet .akick{display:none}}
 #cdlg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(5,4,10,.66);padding:24px}
 #cdlg[hidden]{display:none}
 .cbox{width:min(380px,100%);padding:22px;border-radius:var(--r-d);background:linear-gradient(180deg,#1D172C,#141121);border:1px solid var(--stroke2);box-shadow:var(--sh-2)}
@@ -949,6 +990,7 @@ body:not(.home-on) #bnav{display:none}
 .set:has(>.sw){cursor:pointer}
 .thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 12px;border:1px solid rgba(255,255,255,.16)}   /* Runde 7 (Prüfer r11): Abstand zur Trennlinie, dunkles Feld sichtbar */
 .thprev:empty{display:none}
+.thcap{margin:-6px 0 12px;font-size:12.5px;line-height:1.4;color:var(--tx2)}
 .thprev i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.94);text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 6px rgba(0,0,0,.35)}   /* Runde 12 (Prüfer r17: Farbleiste ohne Beschriftung) */
 
 /* ---------- Üben: drei Karten, Lernweg ---------- */
@@ -1793,6 +1835,8 @@ body #bnav button.on svg{filter:drop-shadow(0 0 3px rgba(232,110,255,.95)) drop-
 #v-prog .stc{padding:13px 14px 12px!important;min-height:0;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
 #v-prog .stc .sti{grid-row:1/3;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#F2E8FF;background:radial-gradient(circle at 50% 35%,rgba(150,90,250,.34),rgba(90,50,180,.12) 70%);box-shadow:inset 0 0 0 1px rgba(196,150,255,.34)}
 #v-prog .stc .sti svg{width:21px;height:21px;filter:drop-shadow(0 0 4px rgba(196,140,255,.9))}
+/* 26.12. (F55): bei 320 px brachen die Kacheln in vier Zeilen („45 / min / diese / Woche“). Unter 340 px stehen sie einzeln untereinander */
+@media(max-width:340px){#v-prog .stgrid{grid-template-columns:minmax(0,1fr)!important;gap:9px!important}}
 #v-prog .stc .sti.gold{color:#FFC25A}#v-prog .stc .sti.gold svg{filter:drop-shadow(0 0 4px rgba(255,170,60,.85))}
 #v-prog .stc b{font:700 21px/1.1 var(--ui)!important;color:#F2EEF6;align-self:end}
 #v-prog .stc span{font-size:12.5px!important;color:#ABA4C2!important;align-self:start}
@@ -2067,6 +2111,10 @@ html.kt-noglass *{-webkit-backdrop-filter:none!important;backdrop-filter:none!im
 .bsp-card p{margin:0 0 18px;font:400 15px/1.45 var(--sans);color:#C5BCD3}
 .bsp-card .key{border-radius:999px!important;min-height:56px}
 .bsp-card .gh{display:block;margin:12px auto 0;font:500 14.5px var(--sans);color:#C4BEC8;background:none;border:0;padding:6px 10px}
+/* 26.12.: Karte am Ende jedes Stücks (endKarte in app.js), gleiche Karte wie beim Beispiel, ohne Sterne und Feuerwerk */
+.endk .bsp-card{padding-top:22px}.endk-n{font:500 14px/1.35 var(--sans);color:#C9A8FF;margin-bottom:8px;overflow-wrap:anywhere}
+.endk-r{display:flex;justify-content:center;gap:8px;margin-top:10px}.endk-r .gh{margin:0;min-height:44px;padding:6px 16px}
+@media (orientation:landscape) and (max-height:520px){.endk .bsp-card{max-width:520px;padding:14px 20px 8px}.endk .bsp-card h3{font-size:24px}.endk .bsp-card p{margin-bottom:12px}.endk .bsp-card .key{min-height:48px}.endk-r{margin-top:4px}}
 @media (orientation:landscape) and (max-height:520px){#v-home #welcome{--wch:150px}}
 @media (prefers-reduced-motion:reduce){.bsp-spk i{animation:none;opacity:.6}.bsp-end .fw i{animation:none;opacity:.7}}
 html.kt-nomask #stagewrap{-webkit-mask-image:none!important;mask-image:none!important}   /* Paket B Teil 3: nur für die Grafikprobe im Leistungstest */
@@ -2109,6 +2157,23 @@ html.kt-fl21 #app>header.top *,html.kt-fl21 #app>#focus,html.kt-fl21 #app>#contr
 .seg button::after{content:'';position:absolute;inset:-4px -2px}
 #spdc2::after,#abc2::after{content:'';position:absolute;inset:-12px -3px}
 #secbar i::before{content:"";position:absolute;left:-1px;right:-1px;top:-9px;bottom:-8px}
+/* 26.12. (T42): kleinste Schriften in Einstellungen, Fortschritt und Aufnahme auf 12 px. Die blasse Zeile im Kopf der Spielansicht
+   („Lektion 1 von 5“, „Teil 1/4“) heller: Kontrast vorher 3,1, verlangt sind 4,5 */
+.ttl span{font-size:12px!important;color:#A7A0BC!important}
+.thprev i,.wbars .col em,.wbars em,.pg-week .wgl span,#xsheet .xpvt,#xsheet .seg2 button small,#welcome .bsp-pill{font-size:12px!important}
+.kt-vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* 26.12. (F48, T24): die kleinen Knöpfe in den Einstellungen (37 px hoch) bekommen oben und unten je 4 px unsichtbare Trefferfläche, Aussehen bleibt.
+   Bei „Sichern“ und „Zurückholen“ schnitt overflow die Fläche ab, dort wächst das unsichtbare Dateifeld mit */
+#sheet .set .mini{position:relative}
+#sheet .set .mini::after{content:'';position:absolute;inset:-4px 0}
+#rowsich .sichb .mini{overflow:visible!important}#rowsich .sichb input{inset:-4px 0!important}
+#setA::after,#setB::after,#loopT::after{inset:-4px -3px!important}
+/* 26.12. (F48): die Schalter sind 48 x 28 groß. Die Zeile schaltet zwar mit, direkt am Schalter zählten aber nur 28 px Höhe. Unsichtbar auf 56 x 46 vergrößert */
+.sw::before{content:'';position:absolute;inset:-9px -4px}
+/* 26.12. (Rundgang Lieder): ein langes Wort im Titel brach mitten im Wort ohne Strich um („Mondscheinson / ate“). Jetzt Silbentrennung, wo das Gerät sie kann */
+.llist .srow .stx b,#recent .srow .stx b{-webkit-hyphens:auto;hyphens:auto}
+/* 26.12. (F30): Meldungen lagen unter jedem Blatt von unten (Stufenwahl, Stück-Menü, Import) und unter der Rückfrage, also abgedunkelt und unlesbar. Eine Meldung ist immer das Neueste und liegt oben */
+#toast{z-index:90}
 /* 12.12.: gescheiterter Schritt mit Fehlerzeichen statt leerem Kreis */
 .bksteps li.fail{color:#FFC2CB}.bksteps li.fail i{box-shadow:inset 0 0 0 2px rgba(255,96,120,.75);background:rgba(255,96,120,.12)}.bksteps li.fail i::after{content:'!';font-weight:800;font-size:13px;color:#FF8FA0}
 #busy.bkfail .box{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
@@ -2218,6 +2283,14 @@ body.rm #busy .bk-arr{animation:none}
 #bkdone .bkd-l svg{width:18px;height:18px;flex:0 0 auto;margin-top:1px;color:#C49AFF}
 #bkdone .bkd-l b{color:#F5F1FF;font-weight:600}
 #bkdone .bkd-tip{margin:0;font-size:13.5px;line-height:1.45;color:#A9A2BB}
+/* 26.12. (N14, N31): zwei Knöpfe, die tun, was sie sagen, und ein Satz, warum nur nach Gehör erkannt wurde */
+#bkdone .bkd-b{display:flex;flex-direction:column;gap:10px}
+#bkdone .bkd-why{margin:0;font-size:14px;line-height:1.45;color:#D3CFDB;padding:10px 12px;border-radius:12px;background:#120C26;border:1px solid #2E2453}
+#bkdone .bkd-tip{text-align:center}
+/* 26.12. (Rundgang bei 320 x 568): die Karte war höher als der Bildschirm, „Analyse korrigieren“ lag unter dem Rand. Auf niedrigen Bildschirmen entfällt auf der fertigen Karte das Bild oben */
+@media (max-height:620px){#busy.bkok .bk-vis{display:none!important}}
+#bkdone .link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:-6px 0 0;padding:0 16px;color:#C9B8FF;font-size:15px}
+#bkdone .link svg{width:17px;height:17px}
 #bkdone .key,#bkdone .ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:999px;font-size:16.5px}
 #bkdone .key svg,#bkdone .ghost svg{width:19px;height:19px}
 .smenu .smnote{margin:0;font-size:13px;line-height:1.4;color:#A6A3BF}
@@ -2312,6 +2385,7 @@ html.vt .h-enter>*{animation-name:hInM}
 /* 22.12.: Abspielknopf bleibt rund (Querformat und kleine Handys drückten ihn zum Oval) */
 body .trans .rb.play{flex:none!important;aspect-ratio:1}
 </style>
+<script src="ktsprache.js"></script>
 </head>
 <body>
 <div id="splash" role="status" aria-label="Klavier Trainer wird gestartet"><div id="spkb" aria-hidden="true"></div>
@@ -2334,7 +2408,13 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <h2>Der Start hat nicht geklappt</h2>
     <p id="sperrmsg"></p>
     <button class="p" id="spretry">Nochmal versuchen</button>
-    <button id="spcopy">Fehlertext kopieren</button>
+    <div class="sp-mehr">
+      <button id="spneu">App neu holen</button>
+      <button id="spsich">Sicherung speichern</button>
+      <button id="spohne">Ohne Lieder starten</button>
+      <button id="spcopy">Fehlertext kopieren</button>
+    </div>
+    <p class="sp-hilfe" id="spneumsg">„App neu holen“ lädt die App frisch aus dem Internet. „Ohne Lieder starten“ lässt einmal die Lieder weg, bei denen etwas nicht stimmt, beim zweiten Mal alle. Deine Stücke, Sterne und Einstellungen bleiben in beiden Fällen gespeichert.</p>
   </div>
 </div>
 <script src="ktfx.js"></script>
@@ -2435,9 +2515,96 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     em.textContent = base;
     /* 6.5.8: „offline“ nur nach echtem Abruftest, navigator.onLine meldet in der Android-WebView mit VPN fälschlich offline */
     try { fetch('manifest.webmanifest?net=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).catch(function () { em.textContent = 'Du bist offline und ein Teil der App fehlt noch im Speicher. ' + base; }); } catch (e) {}
-    d.getElementById('spretry').onclick = function () { location.reload(); };
+    d.getElementById('spretry').onclick = function () { swNeu(function () { location.reload(); }); };
+    /* 26.12. Notausgang (Paket Technik): Service Worker abmelden, nur die App-Speicher kt-v… verwerfen und frisch aus dem Netz laden.
+       localStorage und IndexedDB (Stücke, Sterne, Videos) werden nie angefasst. Ohne Netz passiert nichts, sonst wäre auch die letzte Kopie weg. */
+    d.getElementById('spneu').onclick = function () {
+      var b = this, hin = d.getElementById('spneumsg'), ziel = function () { location.replace(location.pathname + '?neu=' + Date.now()); };
+      b.disabled = true; b.textContent = 'Einen Moment …';
+      fetch('manifest.webmanifest?net=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; }).then(function () {
+        var p = [];
+        try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistration().then(function (r) { return r && r.unregister(); })); } catch (e) {}
+        try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^kt-v\d+$/.test(k); }).map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+        setTimeout(ziel, 4000); return Promise.all(p).then(ziel, ziel);
+      }).catch(function () { b.disabled = false; b.textContent = 'App neu holen'; hin.textContent = 'Dafür brauchst du Internet. Verbinde dich und tippe dann nochmal.'; });
+    };
+    /* 26.12. (Paket Technik, Fund 4): zwei weitere Auswege, falls die gespeicherte Liederliste den Start verhindert. Beide laufen ohne app.js.
+       Die Sicherung hat dasselbe Format wie „Lieder sichern“ in den Einstellungen (ktsicherung.js, bauen) und lässt sich dort zurückholen. */
+    d.getElementById('spsich').onclick = function () {
+      var b = this, hin = d.getElementById('spneumsg');
+      try {
+        var lies = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, obj = function (t, er) { try { var o = JSON.parse(t); return o && typeof o === 'object' ? o : er; } catch (e) { return er; } };
+        var L = obj(lies('kt:lib'), []); L = Array.isArray(L) ? L.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : [];
+        var s = { art: 'klavier-trainer-sicherung', v: 1, am: new Date().toISOString(), lieder: L, tage: obj(lies('kt:days'), {}), ziel: lies('kt:goal'), favoriten: obj(lies('kt:fav'), []), erfolge: obj(lies('kt:erfolge'), []), lektionen: obj(lies('kt:lekt'), []), daten: {} };
+        /* 26.12. (Endprüfung 5): früher beiseitegelegte Lieder und eine unlesbare Liste kommen mit (wie in ktsicherung.js) */
+        var B = obj(lies('kt:lib:kaputt'), []), U = lies('kt:lib:unlesbar'); B = Array.isArray(B) ? B.filter(function (x) { return x && typeof x.id === 'string' && x.id; }).slice(0, 200) : [];
+        if (B.length) s.beiseite = B; if (U != null && U.length <= 2e6) s.unlesbar = U;
+        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
+        var name = 'Klavier-Trainer-Sicherung-' + s.am.slice(0, 10) + '.json', txt = JSON.stringify(s);
+        if (window.KTNative && KTNative.shareFile) { KTNative.shareFile(btoa(unescape(encodeURIComponent(txt))), name, 'application/json'); }
+        else { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = d.createElement('a'); a.href = u; a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
+        b.textContent = 'Gesichert'; hin.textContent = (L.length === 1 ? '1 Lied' : L.length + ' Lieder') + ' mit Noten und Sternen gesichert. Videos sind nicht dabei. Zurückholen kannst du die Datei in den Einstellungen unter „Über die App“.';
+      } catch (e) { hin.textContent = 'Die Sicherung hat nicht geklappt.'; }
+    };
+    d.getElementById('spohne').onclick = function () {
+      /* Erster Tipp: nur Einträge weglassen, an denen etwas nicht stimmt. Scheitert der Start auch so, lässt der zweite Tipp alle Lieder weg. Die Liste bleibt in beiden Fällen gespeichert, roh zusätzlich unter kt:lib:vorher. */
+      try { var l = localStorage.getItem('kt:lib'); if (l != null) localStorage.setItem('kt:lib:vorher', l); } catch (e) {}
+      var stufe = /[?&]ohnebib=1\b/.test(location.search) ? 2 : 1;
+      try { if (Date.now() - (+sessionStorage.getItem('kt:ohne') || 0) < 180000) stufe = 2; sessionStorage.setItem('kt:ohne', String(Date.now())); } catch (e) {}   /* zweiter Tipp innerhalb von 3 Minuten, auch wenn die Adresse schon aufgeräumt ist */
+      location.replace(location.pathname + '?ohnebib=' + stufe);
+    };
     d.getElementById('spcopy').onclick = function () { try { navigator.clipboard.writeText('Klavier Trainer Startfehler: ' + text + '\n' + navigator.userAgent); this.textContent = 'Kopiert'; } catch (e) {} };
   }
+  /* 26.12. (Paket Technik): Liegt beim Start eine neue Fassung fertig bereit (sie kam, während die App offen war, und die Seite wurde nur neu geladen),
+     übernimmt sie jetzt und die Seite lädt einmal neu. Steht hier und nicht in app.js, damit es auch greift, wenn app.js selbst nicht startet. */
+  function swNeu(sonst) {
+    /* 26.12. (Runde 2): Die Übernahme kann spät kommen (beim Umstieg von 6.6.54 im Protokoll 9,7 s, nachdem die Startseite schon stand). Dann lud die Seite mitten im
+       ersten Tipp neu. Von selbst neu geladen wird hier nur noch, solange das Ladebild steht. Danach merkt sich die Seite die Übernahme nur (ktSwSpaet),
+       app.js entscheidet: gleiche Fassung läuft still weiter, eine andere lädt im nächsten ruhigen Moment neu oder beim nächsten Start. */
+    var SW = navigator.serviceWorker, los = false, geh = function () {
+      if (los) return;
+      if (!sonst && !d.getElementById('splash')) { try { window.ktSwSpaet = Date.now(); } catch (e) {} return; }
+      los = true; location.reload();
+    };
+    try {
+      if (!SW || !SW.controller || !/^https?:$/.test(location.protocol)) { if (sonst) sonst(); return; }
+      SW.getRegistration().then(function (reg) {
+        if (!reg || !reg.waiting) { if (sonst) sonst(); return; }
+        var z = 0; try { z = +sessionStorage.getItem('kt:swneu') || 0; } catch (e) {}
+        if (!sonst && Date.now() - z < 20000) return;   /* nie im Kreis neu laden */
+        try { sessionStorage.setItem('kt:swneu', String(Date.now())); } catch (e) {}
+        SW.addEventListener('controllerchange', geh);
+        reg.waiting.postMessage('kt-jetzt');
+        if (sonst) setTimeout(geh, 3000);
+      }).catch(function () { if (sonst) sonst(); });
+    } catch (e) { if (sonst) sonst(); }
+  }
+  swNeu(null);
+  /* 26.12. (Paket Technik): Nach dem Start gab es keinen Fehlerlauscher mehr. Jetzt werden die letzten 20 Fehler mit Zeit, Version und Ansicht im Gerät gemerkt.
+     Einstellungen, Hilfe und Diagnose: „Fehlerbericht kopieren“. Nichts davon verlässt das Gerät von selbst. */
+  var FK = 'kt:fehler';
+  window.KTFehler = {
+    wo: null,
+    liste: function () { try { var a = JSON.parse(localStorage.getItem(FK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+    merke: function (e, art) {
+      try {
+        var m = e && (e.message || (e.reason && (e.reason.message || String(e.reason)))) || String(e || 'unbekannter Fehler');
+        if (e && e.filename) m += ' in ' + String(e.filename).split('/').pop() + ':' + e.lineno;
+        var st = e && (e.stack || (e.error && e.error.stack) || (e.reason && e.reason.stack)), a = this.liste(), ver = '', an = '';
+        try { ver = localStorage.getItem('kt:ver') || ''; } catch (x) {}
+        try { an = (this.wo && this.wo()) || ''; } catch (x) {}
+        var ein = { t: new Date().toISOString(), v: ver, a: an, art: art || '', m: String(m).slice(0, 300), s: st ? String(st).split('\n').slice(0, 4).join(' | ').replace(/https?:\/\/[^\s)]*\//g, '').slice(0, 400) : '' }, lz = a[a.length - 1];
+        if (lz && lz.m === ein.m && lz.a === ein.a) { lz.n = (lz.n || 1) + 1; lz.t = ein.t; } else a.push(ein);
+        localStorage.setItem(FK, JSON.stringify(a.slice(-20)));
+      } catch (x) {}
+    },
+    text: function () {
+      var a = this.liste();
+      return 'Klavier Trainer Fehlerbericht\n' + navigator.userAgent + '\n' + (a.length ? a.map(function (f) { return f.t + ' v' + f.v + ' [' + f.a + '] ' + (f.art ? f.art + ': ' : '') + f.m + (f.n ? ' (' + f.n + ' mal)' : '') + (f.s ? '\n  ' + f.s : ''); }).join('\n') : 'Keine Fehler gespeichert.');
+    }
+  };
+  window.addEventListener('error', function (e) { KTFehler.merke(e, done ? 'Skript' : 'Start'); });
+  window.addEventListener('unhandledrejection', function (e) { KTFehler.merke(e, done ? 'Ablauf' : 'Start'); });
   function onErr(e) { if (done) return; var m = e && (e.message || (e.reason && (e.reason.message || String(e.reason)))) || 'unbekannter Fehler'; if (e && e.filename) m += ' in ' + String(e.filename).split('/').pop() + ':' + e.lineno; fail(m); }
   window.addEventListener('error', onErr); window.addEventListener('unhandledrejection', onErr);
   var guard = setTimeout(function () { if (!done) fail('Der Start dauert ungewöhnlich lange'); }, 20000);
@@ -2491,6 +2658,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 .stf-k.on{background:linear-gradient(180deg,#4A2796,#321A6C);box-shadow:inset 0 0 0 1.5px #A98BFF,0 6px 22px rgba(110,60,230,.35)}.stf-k .stf-p{transform:scale(1.9);transform-origin:50% 50%;margin:0 8px 0 10px}.stf-k b{display:block;font-size:17px;font-weight:600}.stf-k small{display:block;margin-top:2px;font-size:13.5px;line-height:1.35;color:#C3BCD8}.stf-k em{display:block;min-height:17px;margin-top:3px;font:500 12.500px/17px var(--ui);color:#A79ECB;font-variant-numeric:tabular-nums}.stf-k em:empty{display:none}.stf-k.on em{color:#D5C8FF}
 #pstufen{display:flex;gap:4px;margin:10px 0 4px;padding:4px;border-radius:16px;background:#141126;box-shadow:inset 0 0 0 1px #2C2650}#pstufen button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:0;border-radius:12px;background:none;color:#ABA4C2;font:600 14px var(--ui)}#pstufen button.on{color:#fff;background:linear-gradient(180deg,#7C3BEB,#5A21BE);box-shadow:0 2px 14px rgba(124,59,235,.5),inset 0 1px 0 rgba(255,255,255,.25)}
 </style>
+<h1 class="kt-vh">Klavier Trainer</h1>   <!-- 26.12. (T41): eine Überschrift erster Ordnung für Vorleser, unsichtbar (das Ladebild mit der sichtbaren verschwindet nach dem Start) -->
 <div id="app">
   <header class="top">
     <button class="ib" id="homebtn" title="Zur Startseite" aria-label="Zur Startseite" data-i="back"></button>
@@ -2505,6 +2673,26 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </header>
   <div id="secbar" aria-label="Teile des Stücks"></div>
 
+  <style id="b1spiel">
+  /* 26.12. Paket Spielansicht und Üben. Hand, A, B und Schleife stehen während einer Übung fest und sind dann sichtbar blasser (Funde F1, F43) */
+  #focus.zu button:not(.on){opacity:.38!important}
+  body.ueb-fest #setA,body.ueb-fest #setB,body.ueb-fest #loopT,body.ueb-fest #clrAB,body.ueb-fest #abc,body.ueb-fest #abc2{opacity:.38!important}
+  /* Ergebnis: lange Knopftexte untereinander, Hauptknopf oben (Funde F17, N19). Satz zum Weiterlaufen (Funde F9, N18) */
+  #resc .rbtns.lang{flex-direction:column-reverse!important}
+  #resc .rbtns.lang button{flex:none!important;width:100%;min-height:50px}
+  /* Lernweg: der Teil, bei dem es weitergeht, heißt wie die anderen und trägt eine kleine Marke (Fund F40) */
+  .pbody .pt b .hier{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font:600 12px/1.5 var(--ui);font-style:normal;color:#fff;background:rgba(164,120,255,.34);box-shadow:inset 0 0 0 1px rgba(196,154,255,.6);vertical-align:1px}
+  /* Ergebnis passt immer ins Bild: auf kleinen Handys enger, und notfalls lässt sich die Karte schieben (bei 320 x 568 ragten Titel und „Zum Lernweg“ hinaus) */
+  #resc .rcard{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#resc .rcard::-webkit-scrollbar{display:none}
+  @media (max-height:640px){#resc{padding:12px}#resc .rcard{padding:16px 18px 12px}#resc #rstars{margin:8px 0 2px;min-height:38px}#resc #rstars i{width:34px;height:34px}#resc #rstars i:nth-child(2){width:46px;height:46px;margin-bottom:6px}#resc #rpct{font-size:44px;margin:2px 0 2px}#resc #rmsg{margin-bottom:8px;font-size:15px}#resc #rtricky{margin-top:8px}#resc #rtricky p{margin-bottom:6px}#resc .tk{min-height:44px}#resc .rbtns{margin-top:12px;gap:8px!important}#resc .rbtns button{min-height:44px}#resc #rdone{margin-top:8px;padding:10px 0}#rauto{margin-top:8px}}
+  /* Video eingeblendet (Fund F8): im Hochformat nur so hoch, dass Bühne und Bedienleiste im Bild bleiben. Vorher ragte die Leiste bei 384 x 782 um 48 px hinaus */
+  @media (orientation:portrait){#vwrap:not(.hide) #v{max-height:max(120px,min(34dvh,calc(100dvh - 568px)))}#vwrap:not(.hide)~#stagewrap{min-height:150px}}
+  #rauto{margin-top:10px;font:400 13.5px/1.4 var(--ui);color:#CFC5E6;text-align:center}#rauto:empty{display:none}
+  /* Ergebnis im Querformat: zwei Spalten, links das Ergebnis, rechts die Knöpfe. Vorher lagen „Nochmal“ und „Zum Lernweg“ unter dem Bildrand und kamen nur durch Schieben */
+  @media (orientation:landscape) and (max-height:520px){#resc{padding:10px 16px}#resc .rcard{width:min(700px,100%);display:flex;align-items:center;gap:22px;padding:12px 22px}#resc .rl,#resc .rr{flex:1 1 0;min-width:0}#resc #rstars{margin:4px 0 0}#resc #rpct{font-size:40px}#resc #rmsg{margin-bottom:4px}#resc #rtricky{margin-top:0}#resc .rbtns{margin-top:10px}#resc .rr>.rbtns:first-child,#resc #rtricky:empty+.rbtns{margin-top:0}#resc #rdone{margin-top:6px}}
+  /* schmale Handys: der Pause-Knopf sitzt unter der Zeile „Spiel jetzt“ statt daneben (bei 320 px stießen beide aneinander), die Überschrift der Karte am Ende bleibt einzeilig */
+  @media (max-width:350px){#vppause{top:calc(58px + env(safe-area-inset-top,0px))!important}.endk .bsp-card h3{font-size:26px}}
+  </style>
   <nav class="seg" id="focus" aria-label="Welche Hand">
     <button data-f="L"><span data-i="handL"></span>Links</button>
     <button data-f="B" class="on"><span data-i="hands"></span>Beide</button>
@@ -2533,7 +2721,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
       <button class="rb" id="next" title="Nächster Ton" aria-label="Nächster Ton" data-cap="Weiter" data-i="next"></button>
       <button class="rb sm" id="micbtn" title="Mithören" aria-label="Mithören" data-cap="Mithören" data-i="listen"></button>
       <button class="rb sm" id="fsbtn" title="Vollbild" aria-label="Vollbild" data-cap="Vollbild" data-i="expand"></button>
-      <button class="rb sm" id="spdc" title="Tempo">1x</button>
+      <button class="rb sm" id="spdc" title="Tempo" aria-label="Tempo wechseln">100&#8239;%</button>
       <button class="rb sm" id="abc" title="Abschnitt wiederholen">A·B</button>
     </div>
     <div class="row2">
@@ -2732,7 +2920,6 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="vhead"><h2>Fortschritt</h2></div>
     <div id="pgbody"></div>
   </section>
-  <div id="cards"></div>
 </div></div>
 
 <nav id="bnav" aria-label="Bereiche">
@@ -2743,7 +2930,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <button data-v="set"><span data-i="gear"></span><b>Einstellungen</b></button>
 </nav>
 
-<div id="onb" hidden role="dialog" aria-label="Einführung">
+<div id="onb" hidden role="dialog" aria-modal="true" aria-label="Einführung">
   <div class="onb-top"><button class="onbprev" id="onbprev" aria-label="Zurück" style="visibility:hidden"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="onbn">1 / 4</span><button class="link" id="onbskip">Überspringen</button></div>
   <div class="onb-track" id="onbtrack">
     <section class="onb-p" data-p="0">
@@ -2783,7 +2970,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </div>
 </div>
 
-<div id="isheet" class="bsheet" hidden><div class="p" role="dialog" aria-labelledby="ititle">
+<div id="isheet" class="bsheet" hidden><div class="p" role="dialog" aria-modal="true" aria-labelledby="ititle">
   <div class="grab"></div>
   <h3 id="ititle">Video importieren</h3>
   <div class="iprev"><video id="iv" muted playsinline preload="metadata"></video><canvas id="iwelle" width="840" height="300" aria-hidden="true"></canvas><span class="idur" id="idur"></span></div>
@@ -2794,26 +2981,36 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <button class="ghost" id="ino">Abbrechen</button>
 </div></div>
 
-<div id="asheet" class="bsheet" hidden><div class="p" role="dialog" aria-labelledby="atitle">
+<div id="asheet" class="bsheet" hidden><div class="p" role="dialog" aria-modal="true" aria-labelledby="atitle">
   <div class="grab"></div>
   <p class="akick">Klavier Trainer Premium</p>
-  <h3 id="atitle">Spiel jedes Lied, das du willst</h3>
-  <p class="asub" id="asub">Deine 2 Gratis-Videos sind belegt. Mit Premium importierst du so viele eigene Videos, wie du willst.</p>
-  <ul class="aben">
-    <li><span data-i="video"></span><b>Unbegrenzt eigene Videos</b><small>Jedes Tutorial wird zur Übungsstunde</small></li>
-    <li><span data-i="music"></span><b>Hände, Lernweg, Aufnahmen</b><small>Alles, was die App kann, ohne Grenze</small></li>
-    <li><span data-i="cloudoff"></span><b>Alles bleibt auf deinem Handy</b><small>Kein Konto, nichts wird hochgeladen</small></li>
-  </ul>
+  <h3 id="atitle">Mehr eigene Videos</h3>
+  <p class="asub" id="asub">Mit Premium importierst du mehr als 2 eigene Videos.</p>
+  <!-- 26.12. (N38, F47): ehrlich getrennt, was gratis bleibt und was Premium dazugibt. Kein „unbegrenzt“: die Bibliothek fasst 150 Stücke, 30 davon mit Video -->
+  <div class="agrp">
+    <p class="agt">Gratis bleibt</p>
+    <ul class="afrei">
+      <li>Sammlung und Lektionen</li>
+      <li><span id="afreiv">2 eigene Videos</span></li>
+      <li>Alle Übungsarten, Hände und Aufnahmen</li>
+    </ul>
+    <p class="agt plus">Mit Premium zusätzlich</p>
+    <ul class="aben">
+      <li><span data-i="video"></span><b>Weitere eigene Videos</b><small id="amax">Bis deine Bibliothek voll ist: 150 Stücke, davon 30 mit Video</small></li>
+    </ul>
+  </div>
+  <!-- Der volle Preis je Zeitraum steht groß, die Umrechnung auf den Monat klein darunter (Regel von Google Play für Abos) -->
   <div class="aplans" role="radiogroup" aria-label="Abo wählen">
-    <button class="aplan on" id="apjahr" role="radio" aria-checked="true"><i class="atag">Spart 48 %</i><b>Jährlich</b><span class="apr" id="aprj">49,99 €</span><small id="aprjm">4,17 € im Monat, 7 Tage gratis</small></button>
-    <button class="aplan" id="apmonat" role="radio" aria-checked="false"><b>Monatlich</b><span class="apr" id="aprm">7,99 €</span><small>monatlich kündbar</small></button>
+    <button class="aplan on" id="apjahr" role="radio" aria-checked="true"><i class="atag" id="atag">Spart 48 %</i><b>Jährlich</b><span class="apr"><span id="aprj">49,99 €</span> <em>pro Jahr</em></span><small id="aprjm">7 Tage gratis testen</small><small class="aum" id="aprjq">entspricht 4,17 € im Monat</small></button>
+    <button class="aplan" id="apmonat" role="radio" aria-checked="false"><b>Monatlich</b><span class="apr"><span id="aprm">7,99 €</span> <em>pro Monat</em></span><small id="aprmm">ohne Testtage</small></button>
   </div>
   <button class="key" id="ago"><span data-i="sparkle"></span><span id="agot">7 Tage gratis testen</span></button>
-  <p class="afine" id="afine">Verlängert sich automatisch, bis du kündigst. Kündigen geht jederzeit in Google Play, auch während der Testtage.</p>
+  <p class="afine" id="afine">Das Abo verlängert sich automatisch, bis du kündigst. Kündigen kannst du jederzeit in Google Play.</p>
+  <p class="alaw" id="alaw" hidden><button type="button" data-recht="nutzung" hidden>Nutzungsbedingungen und Widerruf</button><button type="button" data-recht="datenschutz" hidden>Datenschutz</button></p>
   <div class="arow"><button class="ghost" id="ano">Später</button><button class="ghost" id="arest">Kauf wiederherstellen</button></div>
 </div></div>
 
-<div id="busy" role="dialog" aria-live="polite" aria-labelledby="busyh"><div class="box">
+<div id="busy" role="dialog" aria-modal="true" aria-live="polite" aria-labelledby="busyh"><div class="box">
   <div id="scanv"></div>
   <p class="bk-kick">Video importieren</p>
   <h3 id="busyh">Analysiere den Ton</h3>
@@ -2826,7 +3023,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <button id="busycancel" class="ghost"><span data-i="x"></span>Abbrechen</button>
 </div></div>
 
-<div id="cdlg" hidden><div class="cbox" role="alertdialog" aria-labelledby="ctitle" aria-describedby="ctext">
+<div id="cdlg" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="ctitle" aria-describedby="ctext">
   <h3 id="ctitle"></h3><p id="ctext"></p>
   <div class="cbtns"><button class="ghost" id="cno">Abbrechen</button><button class="key danger" id="cyes">Löschen</button></div>
 </div></div>
@@ -2838,17 +3035,18 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div class="snavs" id="navstueckw"><button class="snav" data-go="stueck"><span class="si" data-i="wave"></span><span class="st">Dieses Stück<small><span id="navstueckt">Erkennung, Video, Thema für dieses Lied</span></small></span><span class="sc" aria-hidden="true">›</span></button></div>
   <div class="sgrp">
     <div class="set col"><label for="sTheme">Thema<small>Automatisch: jedes Lied bekommt seine Stimmung aus seinem Vorschaubild</small></label><select id="sTheme"><option value="auto">Automatisch pro Lied</option><option value="mondnacht">Immer Mondnacht</option><option value="glut">Immer Glut</option><option value="teich">Immer Teich</option><option value="kristall">Immer Kristall</option><option value="klassik">Immer Klassik</option></select></div>
-    <div class="thprev" id="thprev" aria-hidden="true"></div>
+    <div class="thprev" id="thprev" aria-hidden="true"></div><p class="thcap" id="thcap" hidden>Die Farben dieses Themas: Bühne, linke Hand, rechte Hand und Bedienleiste.</p>
     <div class="set col" id="rowgfx"><label>Grafik<small id="gfxinfo">Automatisch passt die Effekte deinem Handy an</small></label><div class="seg" id="sGfx" role="radiogroup" aria-label="Grafik"><button data-g="auto" role="radio">Automatisch</button><button data-g="spar" role="radio">Sparsam</button><button data-g="voll" role="radio">Volle Effekte</button></div></div>
+    <div class="set col" id="rowSprache" style="display:none"><label for="sSprache">Sprache</label><select id="sSprache"><option value="de">Deutsch</option><option value="en">English</option></select></div>
   </div>
   <h4><span data-i="eye"></span>Anzeige</h4>
   <div class="sgrp">
     <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
     <div class="set"><label>Notennamen auf den Noten</label><button class="sw on" id="tNames" aria-label="Notennamen auf den Noten"></button></div>
     <div class="set"><label>Fingerzahlen statt Notennamen<small>1 ist der Daumen, 5 der kleine Finger. Zeigt, womit du jeden Ton spielst</small></label><button class="sw" id="tFzahl" aria-label="Fingerzahlen statt Notennamen"></button></div>
-    <div class="set"><label>Volle Bedienleiste<small>Tempo, Schleife, Beenden und Beschriftungen immer sichtbar wie auf den Vorbildern. Die Bühne wird etwas kürzer</small></label><button class="sw" id="tFullbar" aria-label="Volle Bedienleiste"></button></div>
+    <div class="set"><label>Volle Bedienleiste<small>Tempo, Schleife, Beenden und Beschriftungen immer sichtbar. Die Bühne wird dafür etwas kürzer</small></label><button class="sw" id="tFullbar" aria-label="Volle Bedienleiste"></button></div>
   </div>
-  <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>Metronom, Einzählen</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Sichern, Lizenzen</small></span><span class="sc" aria-hidden="true">›</span></button></div>
+  <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>E-Piano, Rückmeldung</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Sichern, Lizenzen</small></span><span class="sc" aria-hidden="true">›</span></button></div>
   <h4><span data-i="sparkle"></span>Bedienungshilfen</h4>
   <div class="sgrp">
     <div class="set"><label>Farbschwach-Modus<small>Linke Hand mit Streifen, rechte mit Punkten</small></label><button class="sw" id="tcb" aria-label="Farbschwach-Modus"></button></div>
@@ -2861,19 +3059,21 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
     <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
     <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
+    <div class="set" style="display:none"><label>Vorige Noten<small>Die Noten von vor dem letzten Neu-Analysieren</small></label><button class="mini" id="vornoten">Zurückholen</button></div>
     <div class="set"><label>Erkennungsbericht<small>Welcher Weg beim letzten Erkennen lief, mit Zahlen zum Kopieren</small></label><button class="mini" id="erkcopy">Zeigen</button></div>
     <div class="set"><label>Video zeigen</label><button class="sw" id="tVideo" aria-label="Video zeigen"></button></div>
-    <div class="set col"><label>Versatz Töne zum Video<small>Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0" aria-label="Versatz"></div>
+    <div class="set col"><label>Versatz der Tasten<small id="sSyncT">Wenn die Tasten zu früh oder zu spät leuchten</small></label><input type="range" id="sSync" min="-400" max="400" step="10" value="0" aria-label="Versatz der Tasten in Millisekunden"><button class="mini" id="sSync0" type="button" hidden>Zurück auf 0</button></div>
     <div class="set"><label>Als Video aufnehmen<small>Fallende Noten mit eigenem Klavierton, zum Hochladen. Nur eigene oder gemeinfreie Stücke.</small></label><button class="mini" id="xopen">Öffnen</button></div>
   </div>
   </div>
   <div class="spg" data-pg="ueben" data-t="Üben" hidden>
-  <p class="snote">Tempo und Wiederholung (A und B) stellst du direkt unten in der Spielleiste ein.</p>
+  <p class="snote">Übungsart, Metronom und Einzählen wählst du im Blatt „Üben“, direkt bevor du einen Teil startest. Tempo und Wiederholung (A und B) stellst du unten in der Spielleiste ein.</p>
   <div class="sgrp">
-    <div class="set col"><label for="sMode">Übungsart<small>Wie der Lernweg startet</small></label><select id="sMode"><option value="wait">Warten: wartet auf deinen Ton</option><option value="play">Mitspielen: im Takt mit Rückmeldung</option><option value="watch">Ansehen: ohne Mikrofon</option></select></div>
+    <!-- 26.12. (F39): Übungsart, Metronom und Einzählen gab es doppelt (hier und im Übungsblatt). Der Ort zum Bedienen ist das Übungsblatt, hier bleiben sie nur für das Skript stehen -->
+    <div class="set col" style="display:none!important"><label for="sMode">Übungsart<small>Wie der Lernweg startet</small></label><select id="sMode"><option value="wait">Warten: wartet auf deinen Ton</option><option value="play">Mitspielen: im Takt mit Rückmeldung</option><option value="watch">Ansehen: ohne Mikrofon</option></select></div>
     <div class="set" id="rowmidi"><label>E-Piano per Kabel<small id="midiinfo" aria-live="polite"></small></label><button class="mini" id="midigo">Verbinden</button></div>
-    <div class="set"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="tMetro2" aria-label="Metronom"></button></div>
-    <div class="set"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="tCount2" aria-label="Einzählen"></button></div>
+    <div class="set" style="display:none!important"><label>Metronom<small>Klickt im Takt mit</small></label><button class="sw" id="tMetro2" aria-label="Metronom"></button></div>
+    <div class="set" style="display:none!important"><label>Einzählen<small>Vier Klicks vor dem Start</small></label><button class="sw" id="tCount2" aria-label="Einzählen"></button></div>
     <div class="set"><label>Rückmeldung beim Spielen<small>Kurze Hinweise und Vibration bei Treffern</small></label><button class="sw on" id="tMicFb" aria-label="Rückmeldung beim Spielen"></button></div>
   </div>
   </div>
@@ -2882,7 +3082,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div class="sgrp">
     <div class="set col"><label for="sWidth">Tastatur<small>Zoomt automatisch auf die gerade gebrauchten Tasten</small></label><select id="sWidth"><option value="auto">Automatisch (passt sich an)</option><option value="piece">Ganzes Stück auf einmal</option><option value="14">Folgen, 14 Tasten</option><option value="21">Folgen, 21 Tasten</option><option value="all">Alle 88 Tasten</option></select></div>
     <div class="set col"><label for="sNameStyle">Schreibweise der Notennamen</label><select id="sNameStyle"><option value="de">Deutsch (C D E F G A H)</option><option value="en">Englisch (C D E F G A B)</option></select></div>
-    <div class="set"><label>Oktavzahlen auf den C-Tasten<small>C3, C4, C5 klein auf jeder C-Taste, damit man die Lage sofort findet</small></label><button class="sw on" id="tOctN" aria-label="Oktavzahlen auf den C-Tasten"></button></div>
+    <div class="set"><label>Oktavzahlen auf den C-Tasten<small>C3, C4, C5 klein auf den C-Tasten. Zu sehen nur, wenn die Tasten breit genug sind und keine Hand darüber liegt</small></label><button class="sw on" id="tOctN" aria-label="Oktavzahlen auf den C-Tasten"></button></div>
     <div class="set col"><label for="sFall">Vorlaufzeit der Noten</label><select id="sFall"><option value="1.5">1,5 s</option><option value="2.2">2,2 s (Standard)</option><option value="2.5">2,5 s</option><option value="3">3 s</option><option value="4">4 s</option></select></div>
     <div class="set"><label>Kamerabewegung<small>Aus: die Ansicht bleibt beim ganzen Stück stehen</small></label><button class="sw on" id="tCam" aria-label="Kamerabewegung"></button></div>
     <div class="set"><label>Kamera-Zoom bei schnellen Stellen<small>Bei schnellen, engen Stellen fährt die Kamera näher an die Tasten, wie in Klavier-Videos</small></label><button class="sw on" id="tCZoom" aria-label="Kamera-Zoom bei schnellen Stellen"></button></div>
@@ -2890,7 +3090,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </div>
   <h4>Hände</h4>
   <div class="sgrp">
-    <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="ref">Wie auf den Bildern</option><option value="photo">Gezeichnete Hand (fein)</option><option value="crystal">Kristall (leuchtend)</option></select></div>
+    <div class="set col"><label for="sHandStyle">Handdarstellung</label><select id="sHandStyle"><option value="ref">Gezeichnete Hand (Standard)</option><option value="photo">Gezeichnete Hand (fein)</option><option value="crystal">Kristall (leuchtend)</option></select></div>
     <div class="set col" id="rowskin"><label for="sSkin">Hautton der gezeichneten Hände</label><select id="sSkin"><option value="warm">Warm</option><option value="hell">Hell</option><option value="kraeftig">Kräftig</option></select></div>
     <div class="set"><label>Hände durchscheinend<small>Die leuchtende Taste ist unter dem Finger zu sehen</small></label><button class="sw on" id="tHThru" aria-label="Hände durchscheinend"></button></div>
     <div class="set"><label>Andere Hand schwach zeigen<small>Beim Üben einer Hand</small></label><button class="sw" id="tGhost" aria-label="Andere Hand schwach zeigen"></button></div>
@@ -2911,12 +3111,12 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </div>
   <details class="stuef"><summary>Für Tüftler<small>Einzelne Stilschalter. Normalerweise nichts ändern, der Standard ist abgestimmt</small></summary>
   <div class="sgrp">
-    <div class="set"><label>Große Klaviatur wie die Vorbilder<small>Nah dran mit etwa 12 weißen Tasten in Perspektive, große Notenköpfe mit Buchstaben. Aus: die ganze Klaviatur flach von oben</small></label><button class="sw" id="tRStage" aria-label="Große Klaviatur wie die Vorbilder"></button></div>
+    <div class="set"><label>Große Klaviatur in Perspektive<small>Nah dran mit etwa 12 weißen Tasten in Perspektive, große Notenköpfe mit Buchstaben. Aus: die ganze Klaviatur flach von oben</small></label><button class="sw" id="tRStage" aria-label="Große Klaviatur in Perspektive"></button></div>
     <div class="set"><label>Echte Hände<small>Hände von schräg hinten mit Leuchtsaum in der Handfarbe. Aus: die gezeichneten Hände</small></label><button class="sw" id="tHSpr" aria-label="Echte Hände"></button></div>
-    <div class="set col" id="rowhpart"><label for="sHPart">Neue Hände (Probe)<small>Jeder Finger zielt auf seine Taste, Licht an der Fingerkuppe. A: echte Haut, B: gezeichnet mit sichtbaren Gelenken</small></label><select id="sHPart"><option value="">Aus (bisherige Hände)</option><option value="A">A: echte Haut</option><option value="B">B: gezeichnet</option><option value="C">C: aus deinem großen Handblatt</option><option value="D">D: ganze Hand aus deinem Handblatt</option></select></div>
+    <div class="set col" id="rowhpart"><label for="sHPart">Andere Hände<small>Jeder Finger zielt auf seine Taste, Licht an der Fingerkuppe. A: echte Haut, B: gezeichnet mit sichtbaren Gelenken</small></label><select id="sHPart"><option value="">Aus (bisherige Hände)</option><option value="A">A: echte Haut</option><option value="B">B: gezeichnet</option><option value="C">C: aus deinem großen Handblatt</option><option value="D">D: ganze Hand aus deinem Handblatt</option></select></div>
     <div class="set"><label>3D-Toon-Hände<small>Auf der neuen Bühne. Aus: die gezeichneten Hände</small></label><button class="sw" id="t3dh" aria-label="3D-Toon-Hände"></button></div>
-    <div class="set"><label>Nahe Kamera (Probe)<small>Etwa 16 Tasten groß wie auf den Referenzbildern, die Kamera folgt den Händen; passt ein Stück nicht hinein, zoomt sie wieder heraus</small></label><button class="sw" id="tCNah" aria-label="Nahe Kamera"></button></div>
-    <div class="set"><label>Leuchtende Tasten wie Referenz<small>Gedrückte Taste leuchtet ganz in der Notenfarbe, Stern je Ton, Noten mit hellem Kern, Glut und Mondnacht mit mehr Tiefe</small></label><button class="sw on" id="tKV2" aria-label="Leuchtende Tasten wie Referenz"></button></div>
+    <div class="set"><label>Nahe Kamera<small>Etwa 16 Tasten groß, die Kamera folgt den Händen. Passt ein Stück nicht hinein, zoomt sie wieder heraus</small></label><button class="sw" id="tCNah" aria-label="Nahe Kamera"></button></div>
+    <div class="set"><label>Leuchtende Tasten<small>Gedrückte Taste leuchtet ganz in der Notenfarbe, Stern je Ton, Noten mit hellem Kern, Glut und Mondnacht mit mehr Tiefe</small></label><button class="sw on" id="tKV2" aria-label="Leuchtende Tasten"></button></div>
     <div class="set"><label>Kurze Noten kürzer<small>Schnelle Töne als kurze Blöcke mit Lücke, damit nichts ineinanderläuft</small></label><button class="sw on" id="tNT2" aria-label="Kurze Noten kürzer"></button></div>
     <div class="set"><label>Kristall-Noten aus klarem Glas<small>Im Thema Kristall: wenige große Facetten, heller Kern, weiche Kante statt feiner Zellen</small></label><button class="sw" id="tKGl" aria-label="Kristall-Noten aus klarem Glas"></button></div>
     <div class="set"><label>Leuchtende Notensäulen<small>Noten mit hellem Kern, breitem Schein und langer Lichtspur</small></label><button class="sw on" id="tVCol" aria-label="Leuchtende Notensäulen"></button></div>
@@ -2926,9 +3126,10 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   </div>
   <div class="spg" data-pg="diag" data-t="Hilfe und Diagnose" hidden>
   <div class="sgrp">
-    <div class="set"><label>Leistungstest<small>Spielt 30 Sekunden und misst, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
-    <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit oben links</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
-    <div class="set col" id="rowruckel"><label>Hilfe bei Ruckeln<small>1. Grafik auf „Sparsam“ stellen.<br>2. Andere Apps schließen, Stromsparmodus aus.<br>3. Leistungstest machen und das Ergebnis schicken.</small></label><button class="mini" id="gfxspar">Grafik auf Sparsam stellen</button></div>
+    <div class="set"><label>Leistungstest<small>Dauert knapp zwei Minuten und misst an einem offenen Stück, wie flüssig dein Gerät läuft. Ergebnis zum Kopieren.</small></label><button class="mini" id="perftest">Starten</button></div>
+    <div class="set"><label>Leistung anzeigen<small>Bilder pro Sekunde und Rechenzeit unten links, bis du die App schließt</small></label><button class="sw" id="tPerf" aria-label="Leistung anzeigen"></button></div>
+    <div class="set col" id="rowruckel"><label>Hilfe bei Ruckeln<small>1. Grafik auf „Sparsam“ stellen.<br>2. Andere Apps schließen, Stromsparmodus aus.</small></label><button class="mini" id="gfxspar">Grafik auf Sparsam stellen</button></div>
+    <div class="set"><label>Fehlerbericht<small id="fbinfo">Die letzten Fehler der App. Sie bleiben auf diesem Gerät, außer du kopierst sie selbst.</small></label><button class="mini" id="fbcopy">Kopieren</button></div>
     <div class="set"><label>Einführung<small>Die vier Seiten vom ersten Start</small></label><button class="mini" id="onbagain">Ansehen</button></div>
     <div class="set dev"><label>Mikrofon-Test<small>Nimmt bis 90 s auf, was die App hört und erkennt, zum Teilen bei Problemen</small></label><button class="mini" id="mrec">Aufnehmen</button></div>
   </div>
@@ -2936,7 +3137,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div class="spg" data-pg="about" data-t="Über die App" hidden>
   <div class="sgrp">
     <div class="set"><label>Version <span id="ver"></span><small id="updinfo">Updates werden automatisch geladen. Stücke, Sterne und Einstellungen bleiben dabei erhalten.</small></label><button class="mini" id="upd">Prüfen</button></div>
-    <div class="set" id="rowsich" hidden><label>Lieder sichern<small id="sichinfo">Noten, Sterne und Übungszeit als Datei, zum Beispiel für ein neues Handy. Videos sind nicht dabei.</small></label><span class="sichb"><button class="mini" id="sichgo">Sichern</button><label class="mini" role="button" tabindex="0">Zurückholen<input type="file" id="sichin" accept=".json,application/json" aria-label="Sicherung zurückholen"></label></span></div>
+    <div class="set" id="rowsich" hidden><label>Lieder sichern<small id="sichinfo">Noten, Sterne und Übungszeit als Datei, zum Beispiel für ein neues Handy. Videos und Einstellungen sind nicht dabei.</small></label><span class="sichb"><button class="mini" id="sichgo">Sichern</button><label class="mini" role="button" tabindex="0">Zurückholen<input type="file" id="sichin" accept=".json,application/json" aria-label="Sicherung zurückholen"></label></span></div>
     <div class="set" id="rowpwa" style="display:none"><label>Am PC installieren<small>Eigenes Fenster und Symbol, wie ein Programm</small></label><button class="mini" id="pwabtn">Installieren</button></div>
     <div class="set" id="rowwin" style="display:none"><label>Windows-Programm<small>Eigenes Programm mit Symbol auf dem Desktop, ohne Browser. 97 MB, Windows 10 und 11.</small></label><a class="mini" id="winlink" href="Klavier-Trainer-Setup.exe" download>Laden</a></div>
     <div class="set" id="rowapk" style="display:none"><label>Android-App<small>Eigene App mit Symbol, Mikrofon und Zurück-Taste. Einmal installieren, Updates kommen von selbst.</small></label><a class="mini" id="apklink" href="KlavierTrainer.apk" download>Laden</a></div>
@@ -2945,18 +3146,20 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <!-- 26.12. (Prüfung): Nennungen standen nur unten in der Sammlung, zu den Daten gab es nichts. Die Datenschutzerklärung mit Anschrift kommt erst mit dem Verkauf -->
   <details class="stuef ueb"><summary>Deine Daten<small>Was auf dem Gerät bleibt</small></summary>
     <p>Videos, Töne und Mikrofon wertet die App nur auf deinem Gerät aus. Nichts davon wird verschickt, es gibt keine Werbung und keine Auswertung deines Verhaltens.</p>
-    <p>Gespeichert werden deine Stücke mit Noten, Sterne, Übungszeit und Einstellungen, alles auf diesem Gerät. Löschst du ein Stück oder die Daten der App, sind sie weg. Mit „Lieder sichern“ nimmst du sie mit.</p>
-    <p>Die App selbst wird von GitHub geladen. Dabei sieht GitHub wie jede Webseite deine Internetadresse.</p>
+    <p>Gespeichert werden deine Stücke mit Noten, Sterne, Übungszeit und Einstellungen, alles auf diesem Gerät. Löschst du ein Stück oder die Daten der App, sind sie weg. Mit „Lieder sichern“ nimmst du Noten, Sterne und Übungszeit mit. Videos und Einstellungen sind in der Sicherung nicht dabei.</p>
+    <p id="uebhost">Die App selbst wird von GitHub geladen. Dabei sieht GitHub wie jede Webseite deine Internetadresse.</p>
+    <p><button type="button" class="rmehr" data-recht="datenschutz" hidden>Ganze Datenschutzerklärung lesen</button></p>
   </details>
-  <details class="stuef ueb" id="uebliz"><summary>Nennungen und Lizenzen<small>Wer mitgeholfen hat</small></summary>
-    <p><b>Klavierklang</b>Salamander Grand Piano von Alexander Holm, gekürzt und bearbeitet, <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a></p>
-    <div id="ueblnoten"></div>
-    <p><b>Tonerkennung beim Import</b>Onsets and Frames von Google Magenta und Basic Pitch von Spotify, gerechnet mit TensorFlow.js, alle Apache 2.0, für die App bearbeitet</p>
-    <p><b>Mithören</b>eigene Hör-KI, gelernt mit Tönen von Salamander, der University of Iowa und Splendid Grand Piano</p>
-    <p><b>Bühne</b>three.js und Handmodell aus den WebXR Input Profiles, beide MIT</p>
-    <p><b>Schriften</b>Outfit, Cormorant, Playfair Display, Bodoni Moda und Schibsted Grotesk, alle SIL Open Font License 1.1</p>
-    <div class="uebl" id="uebl" role="group" aria-label="Lizenztexte im Wortlaut"></div><pre id="uebtxt" hidden></pre>
-  </details>
+  <!-- 26.12.: Nennungen und Rechtstexte als eigene Seiten (ktrecht.js). Datenschutz, Nutzungsbedingungen und Impressum erscheinen erst,
+       wenn in ktanbieter.js die Angaben zum Anbieter stehen. Nennungen und Lizenzen braucht nichts davon und ist immer da -->
+  <div class="sgrp rnav" id="rnav">
+    <button type="button" class="set rgo" data-recht="lizenzen"><span class="rl">Nennungen und Lizenzen<small>Wer mitgeholfen hat</small></span><span class="sc" aria-hidden="true">›</span></button>
+    <button type="button" class="set rgo" data-recht="datenschutz" hidden><span class="rl">Datenschutz<small>Was mit deinen Daten geschieht</small></span><span class="sc" aria-hidden="true">›</span></button>
+    <button type="button" class="set rgo" data-recht="nutzung" hidden><span class="rl">Nutzungsbedingungen<small>Mit Widerrufsbelehrung</small></span><span class="sc" aria-hidden="true">›</span></button>
+    <button type="button" class="set rgo" data-recht="impressum" hidden><span class="rl">Impressum<small>Wer hinter der App steht</small></span><span class="sc" aria-hidden="true">›</span></button>
+  </div>
+  <!-- Platzhalter für eine ältere app.js aus dem Zwischenspeicher, die diese Elemente beim Start noch anspricht. Kann nach der übernächsten Fassung weg -->
+  <details id="uebliz" hidden><summary></summary><div id="ueblnoten"></div><div id="uebl"></div><pre id="uebtxt" hidden></pre></details>
   </div>
 </div></div>
 <div id="psheet"><div class="p">
@@ -2993,17 +3196,19 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div id="xres"><button class="mini" id="xsave">Speichern</button><button class="mini" id="xshare">Teilen</button><button class="mini" id="xcopy">Beschreibung kopieren</button></div>
 </div></div>
 <div id="xstop"><span id="xtime"></span><button id="xend">Fertig</button><button id="xcancel" class="xc">Abbrechen</button></div>
-<div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite">
+<div id="resc"><div class="rays" aria-hidden="true"></div><div class="conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rcard" role="dialog" aria-live="polite"><div class="rl">
   <div id="rtitle"></div>
   <div id="rstars"></div>
   <div id="rpct"></div>
   <div id="rmsg"></div>
   <div class="rdets"><div id="rdet"></div><div id="rdet2"></div><div id="rdet3"></div></div>
   <div id="rhands"></div>
+  </div><div class="rr">
   <div id="rtricky"></div>
   <div class="rbtns"><button id="ragain" class="ghost">Nochmal</button><button id="rnext" class="key">Weiter</button></div>
+  <div id="rauto" aria-live="polite"></div>
   <button id="rdone" class="link">Zum Lernweg</button>
-</div></div>
+</div></div></div>
 <div id="toast"></div>
 <div id="perfhud"></div><div id="perfres"><pre id="perftxt"></pre><button class="mini" id="perfcopy">Kopieren</button><button class="mini" id="perfclose">Schließen</button></div>
 <script src="kthoer.js"></script>
@@ -3025,6 +3230,8 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktklang.js"></script>
 <script src="ktsammlung.js"></script>
 <script src="ktlektion.js"></script>
+<script src="ktanbieter.js"></script>
+<script src="ktrecht.js"></script>
 <script src="app.js"></script>
 <script src="ktpiano.js"></script>
 <script src="ktexport.js"></script>

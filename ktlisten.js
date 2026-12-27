@@ -227,7 +227,7 @@ if (typeof module !== 'undefined') module.exports = root.KTVerify;
 (function (root) {
 'use strict';
 var V = root.KTVerify, D = root.KTDetect;
-var NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
+var NAMES = (root.KTSprache && root.KTSprache.noten) || ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 function nm(p) { return NAMES[p % 12] + (Math.floor(p / 12) - 1); }
 /* Anschlag-Erkennung: Spektralfluss (log-Betrag, 1024er Fenster, 10-ms-Schritt) */
 function OnsetDetector(sr, th, kappe, ruhe) {   /* kappe: ein einzelner Knall (Klopfen) hebt die Schwelle höchstens auf dieses Vielfache des Üblichen, sonst wäre die App danach 0,6 s fast taub */
@@ -416,8 +416,12 @@ if (typeof module !== 'undefined') module.exports = { Session: Session, nm: nm }
    und gehört dann zu dem Ton des Stücks, dem er zeitlich am nächsten liegt. Vorher prüfte jedes Zeitfenster für sich, ob sein Ton „neu klingt“:
    kam derselbe Ton kurz vorher schon einmal, zählte der alte Anschlag mit, der richtige galt dann als 0,2 bis 0,4 s zu früh oder fehlte. */
 var N = 4096;
+var OKT_TIEF_ALT = typeof location !== 'undefined' && /[?&]okttief=0/.test(location.search || '');   /* 26.12.2026 (Runde 3): Rückfall für die strengere Prüfung der tieferen Oktave */
+/* 27.12.2026 (Runde 6): Rückgriff-Regel beim Mitspielen (followNeu in app.js, Wert rueck). Am Mikrofon AUS: ohne Hall kein Griff Verlust (fremdes Klavier, alles einen Halbton zu hoch 110 auf 74 gezählt),
+   mit Raumhall gingen bei zu spätem Spiel 6 von 1150 richtigen Griffen verloren (Für Elise, Anfang). Zum Weitermessen ?rueck=1 oder KT_O='{"rueck":1}'. Am Kabel ist sie an (ktmidi.js) */
+var RUECK_AN = typeof location !== 'undefined' && /[?&]rueck=1/.test(location.search || '');
 function Follow(sr, ab, o) {
-  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6, kiOkt: 3 }, o || {});
+  this.sr = sr; this.o = Object.assign({ rise: 5, riseL: 4, rel: 26, snr: 10, nb: 2, low: 50, oct: 4, dr: 10, fein: 330, fl: 14, fr: 8, wieder: 1.5, solo: 1, nb2: 8, okt2: 16, oktb: 28, sink: -4, verd0: 16, verd2: 12, spitz: 17, mask: 3, pre: 0.012, th: 1.1, kappe: 3, reif: 0.02, ruhe: 0.045, nochmal: -5, nochmalH: 6, nochmalT: 0.45, leise: 0.18, cent: 70, wegF: 2, halt: 0.2, rein: 0.3, kiNah: -2, kiFern: 0, kiWieder: 0, kiTh: 0.6, kiOkt: 3, kiOktTief: OKT_TIEF_ALT ? 3 : 1, oktBass: 109, oktKlingt: 2.5, kiHalb: 99, vorgriff: 1, rueck: RUECK_AN ? 1 : 0 }, o || {});
   /* mit Hör-KI darf die Anschlag-Suche viel empfindlicher sein: Fehlalarme sortiert das Netz aus */
   this.hoer = root.KTHoer && root.KT_HOER && !this.o.ohneKi ? new root.KTHoer(sr) : null; this.st = new Float32Array(45); this.stT = []; this.stF = [];
   if (this.hoer) this.o.th = this.o.kiTh;
@@ -548,7 +552,18 @@ Follow.prototype.strike = function (get, on, ps, nah) {
        gerade weder verlangt ist noch im Stück steht noch Oberton eines anderen gefragten Tons ist. Gemessen an fremdem Klavier mit Hall: falsche Oktave gezählt 14,2 auf 4,6 %, Richtiges gleich (99,6 %) */
     var mitT = this.mit || []; da = da.map(function (x, k) {
       if (!x) return 0; var m = ps[k], O = [m - 12, m + 12].filter(function (q) { return q > 20 && q < 109 && ps.indexOf(q) < 0 && nah.indexOf(q) < 0 && mitT.indexOf(q) < 0 && !(q > m && erklaert(q) && ps.some(function (z) { return z !== m && OB.indexOf(q - z) >= 0; })); });
-      return O.length && Math.max.apply(null, ho.frage(kl.nach, kl.vor, O)) > W[k] + o.kiOkt ? 0 : x; });
+      if (!O.length) return x;
+      /* 26.12.2026 (Runde 3): Die Verwechslung hat eine Richtung. Wer im Bass eine Oktave zu tief greift, wurde oft gezählt, eine Oktave zu hoch fast nie.
+         Für die Taste eine Oktave TIEFER gilt unter der Taste oktBass (109 = überall) deshalb der eigene, knappere Wert kiOktTief (3 = wie bisher, Rückfall ?okttief=0).
+         Klingt die tiefere Taste noch, weil sie im Stück gerade dran war (oktKlingt Sekunden, Bassfigur a, e, a in Für Elise), bleibt es beim alten Wert: sonst gingen dort richtige Töne verloren.
+         Dasselbe, wenn die tiefere Taste Oberton eines anderen gerade verlangten Tons ist (Griff G und g': das kleine g klingt im G mit) */
+      var WO = ho.frage(kl.nach, kl.vor, O);
+      return O.some(function (q, i) { return WO[i] > W[k] + (q < m && m < o.oktBass && !(on - letzt[q] < o.oktKlingt) && !ps.some(function (z) { return z !== m && OB.indexOf(q - z) >= 0; }) ? o.kiOktTief : o.kiOkt); }) ? 0 : x; });
+    /* 26.12.2026 (Erkennung Runde 2, Halbton daneben): dieselbe Frage für die beiden Nachbartasten. Wer alles einen Halbton zu hoch spielt, trifft die verlangte Taste nie,
+       das Netz hörte sie aber in rund 4 von 100 Fällen trotzdem. Die Nachbartaste zählt nur als Gegenbeweis, wenn sie selbst gerade weder verlangt ist noch im Stück steht. kiHalb 99 = aus */
+    if (o.kiHalb < 50) da = da.map(function (x, k) {
+      if (!x) return 0; var m = ps[k], H = [m - 1, m + 1].filter(function (q) { return q > 20 && q < 109 && ps.indexOf(q) < 0 && nah.indexOf(q) < 0 && mitT.indexOf(q) < 0; });
+      return H.length && Math.max.apply(null, ho.frage(kl.nach, kl.vor, H)) > W[k] + o.kiHalb ? 0 : x; });
     this.sicher = da.reduce(function (a, x, k) { return x ? Math.min(a, W[k]) : a; }, 99); if (this.sicher === 99) this.sicher = -99;   /* wie sicher sich das Netz beim unsichersten gehörten Ton ist. Ein Ton, den der Import erfunden hat, zählt hier nicht mit */
   }
   var alt = Object.assign({}, letzt); da.forEach(function (x, k) { if (x) letzt[ps[k]] = on; });

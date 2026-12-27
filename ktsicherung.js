@@ -11,11 +11,18 @@ function obj(t) { try { var o = JSON.parse(t); return o && typeof o === 'object'
 function z(x) { return typeof x === 'number' && isFinite(x); }
 function num(x, lo, hi, d) { x = +x; return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; }
 function txt(x, n) { return typeof x === 'string' ? x.slice(0, n) : ''; }
-function lib() { var a = obj(get('kt:lib')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : []; }
+/* 27.12. (Runde 7): Die Liste kommt von der App (KTCore.libLies). Ist kt:lib unlesbar und der Speicher voll, zeigt die App eine neu aufgebaute Liste aus dem
+   Arbeitsspeicher: Vorher las die Sicherung dann eine leere Liste, und ein Einspielen schrieb nur die Lieder der Datei zurück (die übrigen fehlten in der Liste). */
+function lib() { var a = null; try { if (window.KTCore && window.KTCore.libLies) a = window.KTCore.libLies(); } catch (e) { a = null; } if (!Array.isArray(a)) a = obj(get('kt:lib')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string' && x.id; }) : []; }
 
+function beiseite() { var a = obj(get('kt:lib:kaputt')); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === 'object' && typeof x.id === 'string' && x.id; }).slice(0, 200) : []; }
 function bauen() {
-  var L = lib(), d = { art: KENN, v: 1, am: new Date().toISOString(), lieder: L, tage: obj(get('kt:days')) || {}, ziel: get('kt:goal'), favoriten: obj(get('kt:fav')) || [], erfolge: obj(get('kt:erfolge')) || [], lektionen: obj(get('kt:lekt')) || [], daten: {} };
-  L.forEach(function (x) { PRO.forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
+  var L = lib(), d = { art: KENN, v: 1, am: new Date().toISOString(), lieder: L, tage: obj(get('kt:days')) || {}, ziel: get('kt:goal'), favoriten: obj(get('kt:fav')) || [], erfolge: obj(get('kt:erfolge')) || [], lektionen: obj(get('kt:lekt')) || [], lektionenGesehen: obj(get('kt:lekt:gesehen')) || [], daten: {} };
+  /* 26.12. (Endprüfung 5): beim Start beiseitegelegte Lieder (kt:lib:kaputt) und eine unlesbare Liste (kt:lib:unlesbar) kommen mit, samt Noten und Sternen.
+     Vorher fehlten sie in der Sicherung, obwohl die App sagt, sie seien weiter gespeichert. */
+  var B = beiseite(), U = get('kt:lib:unlesbar');
+  if (B.length) d.beiseite = B; if (U != null && U.length <= 2e6) d.unlesbar = U;
+  L.concat(B).forEach(function (x) { PRO.forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
   return d;
 }
 /* nur bekannte Felder mit geprüftem Typ übernehmen */
@@ -68,7 +75,11 @@ function einspielen(d) {
   if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung vom Klavier Trainer.');
   var L = lib(), da = Object.create(null), neu = 0, besser = 0, aus = 0, voll = false; L.forEach(function (x) { da[x.id] = x; });
   var put = function (k, w) { try { localStorage.setItem(k, w); return true; } catch (e) { voll = true; return false; } };
-  d.lieder.slice(0, 150).map(lied).filter(Boolean).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
+  /* beiseitegelegte Lieder aus der Datei kommen wie die anderen durch die Prüfung (lied) und damit geheilt zurück in die Liste */
+  /* 26.12. (Prüfung 2, K6): Hier stand slice(0, 150). Was in einer Sicherung mit mehr Einträgen dahinter lag, fiel weg, ohne gezählt zu werden („aus: 0“).
+     Jetzt gehen alle durch die Schleife (die neuesten zuerst), und was nicht mehr in die Liste passt, wird als fehlend gemeldet. Die Obergrenze schützt nur vor Unsinn */
+  aus += Math.max(0, d.lieder.length - 1000);
+  d.lieder.slice(0, 1000).concat(Array.isArray(d.beiseite) ? d.beiseite.slice(0, 200) : []).map(lied).filter(Boolean).filter(function (x, i, a) { for (var j = 0; j < i; j++) if (a[j].id === x.id) return false; return true; }).sort(function (a, b) { return b.t - a.t; }).forEach(function (x) {
     var sk = 'kt:song:v7:' + x.id, pk = 'kt:prog:' + x.id, alt = da[x.id];
     if (!alt) {
       if (L.length >= 150 || !wertOk('kt:song:v7:', d.daten[sk]) || ((obj(d.daten[sk]) || {}).sm === 1 && !/^Sammlung - [a-z0-9-]+\.wav:/.test(x.id)) || !put(sk, d.daten[sk])) { aus++; return; }
@@ -80,17 +91,22 @@ function einspielen(d) {
     ['kt:stufe:', 'kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
   });
   L.sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); put('kt:lib', JSON.stringify(L));
-  var T = obj(get('kt:days')) || {}; Object.keys(d.tage || {}).forEach(function (k) { if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)) T[k] = Math.max(+T[k] || 0, num(d.tage[k], 0, 86400, 0)); }); put('kt:days', JSON.stringify(T));
+  /* 26.12. (F33): mitzählen, was außer den Liedern dazukam. Vorher hieß es „Alles war schon da“, obwohl Übungszeit und Lektions-Sterne kamen */
+  var tage = 0, lekt = false;
+  var T = obj(get('kt:days')) || {}; Object.keys(d.tage || {}).forEach(function (k) { if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)) { var w = num(d.tage[k], 0, 86400, 0); if (w > (+T[k] || 0) + 0.5) tage++; T[k] = Math.max(+T[k] || 0, w); } }); put('kt:days', JSON.stringify(T));
   var F = obj(get('kt:fav')); F = Array.isArray(F) ? F : []; (Array.isArray(d.favoriten) ? d.favoriten : []).forEach(function (id) { if (typeof id === 'string' && da[id] && F.indexOf(id) < 0) F.push(id); }); put('kt:fav', JSON.stringify(F.slice(0, 100)));
   var E = obj(get('kt:erfolge')); if (Array.isArray(d.erfolge) && d.erfolge.length) { E = Array.isArray(E) ? E : []; d.erfolge.slice(0, 100).forEach(function (e) { if (typeof e === 'string' && /^[a-z]+\d+$/.test(e) && E.indexOf(e) < 0) E.push(e); }); put('kt:erfolge', JSON.stringify(E)); }
-  var K = obj(get('kt:lekt')), M = Array.isArray(d.lektionen) ? d.lektionen : []; K = Array.isArray(K) ? K : []; if (M.length) put('kt:lekt', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { return Math.max(num(K[i], 0, 3, 0), Math.round(num(M[i], 0, 3, 0))); })));
+  var K = obj(get('kt:lekt')), M = Array.isArray(d.lektionen) ? d.lektionen : []; K = Array.isArray(K) ? K : []; if (M.length) put('kt:lekt', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { var a = num(K[i], 0, 3, 0), b = Math.round(num(M[i], 0, 3, 0)); if (b > a) lekt = true; return Math.max(a, b); })));
+  /* 26.12.: ohne Mikrofon angesehene Lektionen (kt:lekt:gesehen) kommen mit, sonst begänne der Lernweg auf dem neuen Handy von vorn */
+  var G = obj(get('kt:lekt:gesehen')), GM = Array.isArray(d.lektionenGesehen) ? d.lektionenGesehen : []; G = Array.isArray(G) ? G : []; if (GM.some(Boolean)) put('kt:lekt:gesehen', JSON.stringify([0, 1, 2, 3, 4].map(function (i) { return G[i] || GM[i] ? 1 : 0; })));
+  if (typeof d.unlesbar === 'string' && d.unlesbar.length <= 2e6 && get('kt:lib:unlesbar') == null) put('kt:lib:unlesbar', d.unlesbar);   /* nur aufheben, gelesen wird daraus nichts */
   if (!get('kt:goal') && /^(5|10|15|20|30)$/.test(d.ziel)) put('kt:goal', d.ziel);
-  return { neu: neu, besser: besser, aus: aus, voll: voll };
+  return { neu: neu, besser: besser, aus: aus, voll: voll, tage: tage, lekt: lekt };
 }
 
 function sagen(t) { $('sichinfo').textContent = t; }
 function sichern() {
-  var d = bauen(), n = d.lieder.length; if (!n && !Object.keys(d.tage).length && !d.lektionen.length) { sagen('Noch nichts zum Sichern.'); return; }
+  var d = bauen(), n = d.lieder.length + (d.beiseite ? d.beiseite.length : 0); if (!n && !Object.keys(d.tage).length && !d.lektionen.length) { sagen('Noch nichts zum Sichern.'); return; }
   var name = 'Klavier-Trainer-Sicherung-' + d.am.slice(0, 10) + '.json', blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
   if (window.KTNative && window.KTExport.nativ(blob, name, 'share', sagen)) return;
   var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
@@ -102,7 +118,7 @@ function holen(f) {
   fr.onload = function () {
     var r; try { r = einspielen(obj(String(fr.result))); } catch (e) { sagen(/Sicherung/.test(e.message) ? e.message : 'Die Sicherung ist beschädigt und wurde nicht ganz übernommen.'); return; }
     window.KTCore.libNeu();
-    var t = [r.neu ? r.neu + (r.neu === 1 ? ' Lied' : ' Lieder') + ' zurückgeholt' : '', r.besser ? r.besser + '-mal bessere Sterne übernommen' : ''].filter(Boolean).join(', ') || (r.aus ? 'Nichts Neues übernommen' : 'Alles war schon da');
+    var t = [r.neu ? r.neu + (r.neu === 1 ? ' Lied' : ' Lieder') + ' zurückgeholt' : '', r.besser ? r.besser + '-mal bessere Sterne übernommen' : '', r.tage ? (r.tage === 1 ? 'Übungszeit von einem Tag ergänzt' : 'Übungszeit von ' + r.tage + ' Tagen ergänzt') : '', r.lekt ? 'Sterne aus den Lektionen übernommen' : ''].filter(Boolean).join(', ') || (r.aus ? 'Nichts Neues übernommen' : 'Alles war schon da');
     sagen(t + '.' + (r.neu ? ' Wähle das Video beim Öffnen einmal neu aus, die Noten sind schon da.' : '') + (r.aus ? ' ' + r.aus + (r.aus === 1 ? ' Lied fehlt' : ' Lieder fehlen') + ', weil höchstens 150 Platz haben oder die Noten dazu nicht in der Datei sind.' : '') + (r.voll ? ' Der Speicher ist voll, ein Teil fehlt.' : ''));
   };
   fr.readAsText(f);

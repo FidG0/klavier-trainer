@@ -85,7 +85,7 @@ async function oeffne(st, o) {
     wo = 'Ladebild'; await ruhe(); await pg.evaluate(() => window.__uhrLos()); let v = 0; while (await pg.$('#splash')) { if ((v += 100) > 20000) throw new Error('Ladebild geht nicht weg'); await ruhe(); await pg.evaluate(() => Math.__seed(1)); await pg.clock.runFor(100); }
     if (o.stueck != null) {
       wo = 'Stück'; const datei = /^[a-z]./.test(o.stueck) && [`../../beispiel/s-${o.stueck}.json`, `../hand-weich/${o.stueck}.json`].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f)); // Kennung statt Nummer: Stück der Sammlung oder Prüfstück
-      if (/^[a-z]./.test(o.stueck) && !datei) throw new Error('Stück unbekannt: ' + o.stueck); o.noten = datei ? JSON.parse(fs.readFileSync(datei, 'utf8')).n.map((r) => [r[0], r[1], r[2], r[3] ? 'R' : 'L']) : null;
+      if (/^[a-z]./.test(o.stueck) && !datei) throw new Error('Stück unbekannt: ' + o.stueck); o.noten = datei ? ((d) => d.n || d.s3)(JSON.parse(fs.readFileSync(datei, 'utf8'))).map((r) => [r[0], r[1], r[2], r[3] ? 'R' : 'L']) : null; // Stücke mit Stufen tragen ihre volle Fassung unter s3
       if (!(await pg.evaluate(() => !!window.KT_SONGS))) await pg.addScriptTag({ url: 'songs.js' });
       await pg.evaluate((o) => {
         const K = window.__kt; K.S.demo = false;
@@ -141,9 +141,9 @@ function anlauf([von, takt, vorlauf]) { const K = window.__kt; K.S.demo = true; 
 function spitzen({ von, bis, bps }) {
   const K = window.__kt, G = K.RSTG, aus = [], alt = {};
   const r = (h) => { const m = G.tipsH && G.tipsH[h] && G.tipsH[h][0], neu = m != null && m !== alt[h]; alt[h] = m; return neu && G.tips[h] ? G.tips[h].map((p) => [+p[0].toFixed(2), +(p[1] + (G.hly || 0)).toFixed(2)]) : null; }; // nicht gezeichnete Hand: alte Werte zählen nicht
-  for (let k = 0; von + k / bps < bis - 1e-6; k++) { const t = von + k / bps; K.stepAt(t, 1 / bps); aus.push({ t: +t.toFixed(4), L: r('L'), R: r('R'), kw: G.W / K.vis.w, s: K.vis.s, oben: G.kt, unten: G.kb }); }
+  for (let k = 0; von + k / bps < bis - 1e-6; k++) { const t = von + k / bps; K.stepAt(t, 1 / bps); aus.push({ t: +t.toFixed(4), L: r('L'), R: r('R'), kw: G.W / K.vis.w, s: K.vis.s, oben: G.kt, unten: G.kb, teil: K.vis.split && K.vis.a && K.vis.b ? [K.vis.a.s, K.vis.a.w, K.vis.b.s, K.vis.b.w] : null }); }   /* teil: geteilte Ansicht, linke und rechte Hälfte in Tasten (Beginn, Breite) */
   K.S.demo = false;
-  return { bps, bilder: aus, noten: K.S.notes.filter((n) => n.s >= von && n.s < bis).map((n) => ({ s: n.s, p: n.p, h: n.h, f: n.hf || n.f })) };
+  return { bps, bilder: aus, noten: K.S.notes.filter((n) => n.s >= von && n.s < bis).map((n) => ({ s: n.s, e: n.e, p: n.p, h: n.h, f: n.hf || n.f })), fall: K.S.set.fall };
 }
 /* Film: jede Seite rechnet alle Schritte, zeichnet aber nur jedes n-te Bild. So teilen sich mehrere Browser einen Film, und er ist Bild für Bild derselbe. */
 async function film(st, o, s) {

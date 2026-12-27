@@ -6,7 +6,8 @@ const K = globalThis.KTStufen, nur = process.argv.slice(2); let rot = 0;
 const lad = [];
 new Function('window', fs.readFileSync(path.join(APP, 'songs.js'), 'utf8'))(globalThis);
 globalThis.KT_SONGS.forEach(x => lad.push({ id: x.id, alt: true, n: x.n.map(r => ({ s: r[0], e: r[1], p: r[2], h: r[3], a: .8 })) }));
-fs.readdirSync(path.join(APP, 'beispiel')).filter(f => /^s-.*\.json$/.test(f)).forEach(f => { const x = JSON.parse(fs.readFileSync(path.join(APP, 'beispiel', f), 'utf8')); if (x.s3) { const b = lad.find(y => y.id === x.id); b.s3 = x.s3.map(r => ({ s: r[0], e: r[1], p: r[2], h: r[3] ? 'R' : 'L', a: r[4] })); b.alt = false; return; } lad.push({ id: x.id, n: x.n.map(r => ({ s: r[0], e: r[1], p: r[2], h: r[3] ? 'R' : 'L', a: r[4] })) }); });
+/* Lektionen (s-lektion-N.json) sind keine Stücke mit drei Stufen: fünf Töne für Anfänger, die Regeln hier gelten für sie nicht */
+fs.readdirSync(path.join(APP, 'beispiel')).filter(f => /^s-.*\.json$/.test(f) && !/^s-lektion-/.test(f)).forEach(f => { const x = JSON.parse(fs.readFileSync(path.join(APP, 'beispiel', f), 'utf8')); if (x.s3) { const b = lad.find(y => y.id === x.id); b.s3 = x.s3.map(r => ({ s: r[0], e: r[1], p: r[2], h: r[3] ? 'R' : 'L', a: r[4] })); b.alt = false; return; } lad.push({ id: x.id, n: x.n.map(r => ({ s: r[0], e: r[1], p: r[2], h: r[3] ? 'R' : 'L', a: r[4] })) }); });
 const griff = (n, h) => { let m = 0; const q = n.filter(x => x.h === h); for (let i = 0; i < q.length; i++) { let lo = q[i].p, hi = lo; for (let k = Math.max(0, i - 12); k < Math.min(q.length, i + 12); k++) if (q[k].s <= q[i].s + .03 && q[k].e > q[i].s + .1) { lo = Math.min(lo, q[k].p); hi = Math.max(hi, q[k].p); } m = Math.max(m, hi - lo); } return m; };
 for (const x of lad) {
   if (nur.length && !nur.includes(x.id)) continue;

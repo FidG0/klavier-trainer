@@ -28,7 +28,7 @@ function shownName() { return (C().songName() || '').trim(); }
 function allNames() { var S = C().S; return [S.name, S.preset && S.preset.name, shownName()].filter(Boolean).join(' | '); }
 function title() { return safeName(shownName() || C().S.name); }
 function fileName() { return title() + (X.priv ? ' privat' : '') + '.' + X.ext; }
-function descText() { return title() + '\nLernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.\n' + window.KTPiano.CREDIT + '\nNoten: gemeinfrei oder eigenes Stück.'; }
+function descText() { var T = window.KTt || String; return title() + '\n' + T('Lernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.') + '\n' + T(window.KTPiano.CREDIT) + '\n' + T('Noten: gemeinfrei oder eigenes Stück.'); }
 
 function refresh() {
   var S = C().S, name = allNames(), blocked = BLOCK.test(name), ok = $('xok').checked, has = S.notes && S.notes.length > 20 && !S.demo;
@@ -45,6 +45,8 @@ function refresh() {
   $('xinfo').textContent = tip + 'Spielt das Stück einmal ganz durch' + (S.speed && S.speed !== 1 ? ', im eingestellten Tempo von ' + Math.round(S.speed * 100) + ' %. ' : '. ') + (isMobile() ? 'Bildschirm dabei anlassen.' : 'Im Vollbild (F11) am schärfsten.');
 }
 function setFmt(f) { X.fmt = f; Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (o) { o.classList.toggle('on', o.dataset.f === f); }); preview(); }
+/* 26.12. (F49): 0,47 MB hieß „1 MB“. Unter 1 MB in KB, darunter mit einer Kommastelle */
+function groesse(b) { return b < 1e6 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1e6).toFixed(b < 1e7 ? 1 : 0).replace('.', ',') + ' MB'; }
 function openSheet() { if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }
 /* 14.12. (Masterprompt Export: „Vorschau prüfen“): vor der Aufnahme ein Standbild, so wie das Video aussehen wird (Format, Titel, Bühne, Namensnennung).
    Ein einziges Bild direkt nach dem nächsten gezeichneten Bild der App (nur dann ist die 3D-Bühne lesbar), danach läuft nichts weiter mit. */
@@ -78,14 +80,14 @@ function compose(g, W, H, k, land) {
       g.drawImage(el, ox + (r.left - bx) * s, oy + (r.top - by) * s, r.width * s, r.height * s);
     }
   }
-  var tt = title(), credit = window.KTPiano ? window.KTPiano.CREDIT : '';
+  var tt = title(), credit = window.KTPiano ? (window.KTt || String)(window.KTPiano.CREDIT) : '';
   g.fillStyle = '#F6EFE3'; g.textBaseline = 'middle'; g.textAlign = land ? 'left' : 'center';
   g.font = '600 ' + (land ? 46 : 62) + 'px "Playfair", Georgia, serif';
   var shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…';
   g.fillText(shown, land ? 48 : W / 2, land ? top / 2 : top / 2 - 20);
   if (!land) { g.fillStyle = '#ACA5CC'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
   g.fillStyle = '#ACA5CC'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
-  if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText('Klavierklang: Salamander Grand Piano,', W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
+  if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText((window.KTt || String)('Klavierklang: Salamander Grand Piano,'), W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
   g.restore();
 }
 function closeSheet() { $('xsheet').style.display = 'none'; }
@@ -197,7 +199,7 @@ function start() {
       recLayout(false); awake(false); X.busy = false; K.seekDisp(tS); K.dirty();
       var pv = $('xprev'); pv.src = X.url; pv.style.display = 'block'; $('xres').style.display = 'flex';
       $('xprog').classList.remove('err');
-      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB).' : 'Fertig (' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB, ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).') + ' Tippe auf „Speichern“, dann liegt das Video ' + (isNative() ? 'in deiner Galerie.' : 'in deinen Downloads.');
+      $('xprog').textContent = (X.priv ? 'Private Aufnahme, nicht hochladen. ' : '') + (stopReq ? 'Aufnahme beendet (' + groesse(blob.size) + ').' : 'Fertig (' + groesse(blob.size) + ', ' + X.ext.toUpperCase() + ', ' + X.fps + ' Bilder pro Sekunde).') + ' Tippe auf „Speichern“, dann liegt das Video ' + (isNative() ? 'in deiner Galerie.' : 'in deinen Downloads.');
       openSheet();
     };
     $('xprev').style.display = 'none'; $('xres').style.display = 'none';

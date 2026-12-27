@@ -1,7 +1,7 @@
 # Hand-KI (ktlr.js) lernen und prüfen, 22.12.2026
 # Lernstoff: Klavierstücke der Mutopia-Sammlung (https://www.mutopiaproject.org), nur mit dem Vermerk "Public Domain" und genau zwei Notensystemen.
 # Oberes System = rechte Hand, unteres = linke. Liste der Stücke: hand_ki_stuecke.txt.
-#   python3 hand_ki.py noten <ordner mit .mid> <set.json>           Noten lesen (braucht mido)
+#   python3 hand_ki.py noten <ordner mit .mid> <set.json>           Noten lesen (eigener MIDI-Leser seit 26.12., mido nicht mehr nötig; Selbsttest: hand_ki.py midi_test)
 #   python3 hand_ki.py lernen <lernen.json> <pruefen.json> <hand.pt> [Schritte]   (braucht torch und numpy, 3000 Schritte = etwa 25 min auf 4 Kernen)
 #   python3 hand_ki.py export <hand.pt> <ktlr.js>                   Gewichte (int8) in die App-Datei schreiben, Rest der Datei bleibt
 # Prüfstücke stammen von Komponisten, die im Lernstoff nicht vorkommen. Die Merkmale in feat() müssen denen in ktlr.js entsprechen.
@@ -47,11 +47,61 @@ def evalu(net,TE):
         for k,(X,y) in TE.items():
             q=(net(torch.from_numpy(X)[None])[0]>0).numpy(); by.setdefault(k.split('_')[0],[]).append((q==y).mean())
     return np.mean([np.mean(v) for v in by.values()])*100,{k:round(100*np.mean(v),1) for k,v in by.items()}
+class MidiDatei:
+    """Kleiner eigener MIDI-Leser (26.12.2026), damit noten() ohne das Paket mido läuft. Liefert wie mido: ticks_per_beat und tracks,
+    darin Ereignisse mit time (Abstand zum vorigen in Ticks), type (note_on, note_off, set_tempo, sonst), note, velocity, tempo."""
+    class E:
+        __slots__=('time','type','note','velocity','tempo')
+        def __init__(s,time,type,note=0,velocity=0,tempo=0): s.time=time;s.type=type;s.note=note;s.velocity=velocity;s.tempo=tempo
+    def __init__(s,pfad):
+        b=open(pfad,'rb').read()
+        if b[:4]!=b'MThd': raise ValueError('kein MIDI')
+        n=int.from_bytes(b[4:8],'big'); s.ticks_per_beat=int.from_bytes(b[12:14],'big'); i=8+n; s.tracks=[]
+        if s.ticks_per_beat&0x8000: raise ValueError('SMPTE-Zeit')
+        while i+8<=len(b):
+            kind=b[i:i+4]; n=int.from_bytes(b[i+4:i+8],'big'); d=b[i+8:i+8+n]; i+=8+n
+            if kind==b'MTrk': s.tracks.append(s._spur(d))
+    def _spur(s,d):
+        out=[]; i=0; lauf=0
+        def vl():
+            nonlocal i
+            v=0
+            while True:
+                c=d[i]; i+=1; v=(v<<7)|(c&127)
+                if c<128: return v
+        while i<len(d):
+            dt=vl(); st=d[i]
+            if st==0xFF:
+                typ=d[i+1]; i+=2; n=vl(); x=d[i:i+n]; i+=n
+                out.append(s.E(dt,'set_tempo',tempo=int.from_bytes(x,'big')) if typ==0x51 and n==3 else s.E(dt,'sonst'))
+            elif st in (0xF0,0xF7):
+                i+=1; n=vl(); i+=n; out.append(s.E(dt,'sonst'))
+            else:
+                if st&0x80: lauf=st; i+=1
+                k=lauf&0xF0
+                if k in (0xC0,0xD0): i+=1; out.append(s.E(dt,'sonst'))
+                else:
+                    a,v=d[i],d[i+1]; i+=2
+                    out.append(s.E(dt,'note_on' if k==0x90 else 'note_off' if k==0x80 else 'sonst',a,v))
+        return out
+def midi_test():
+    """Baut ein MIDI mit zwei Spuren im Speicher und liest es zurück (laufender Status, Tempo, note_on mit Stärke 0 als Ende)"""
+    import tempfile,struct
+    def vl(v):
+        o=[v&127]; v>>=7
+        while v: o.insert(0,(v&127)|128); v>>=7
+        return bytes(o)
+    t0=vl(0)+b'\xff\x51\x03\x07\xa1\x20'+vl(0)+b'\xff\x2f\x00'
+    t1=vl(0)+b'\x90\x3c\x50'+vl(480)+b'\x3c\x00'+vl(0)+b'\x40\x50'+vl(200)+b'\x80\x40\x00'+vl(0)+b'\xff\x2f\x00'
+    b=b'MThd'+struct.pack('>IHHH',6,1,2,480)+b''.join(b'MTrk'+struct.pack('>I',len(t))+t for t in (t0,t1))
+    f=tempfile.NamedTemporaryFile(suffix='.mid',delete=False); f.write(b); f.close(); M=MidiDatei(f.name); os.unlink(f.name)
+    e=[(x.time,x.type,x.note,x.velocity) for x in M.tracks[1]]
+    gut=M.ticks_per_beat==480 and M.tracks[0][0].tempo==500000 and e[:4]==[(0,'note_on',60,80),(480,'note_on',60,0),(0,'note_on',64,80),(200,'note_off',64,0)]
+    print('MIDI-Leser', 'ok' if gut else 'ROT', e); sys.exit(0 if gut else 1)
 def noten(ordner,ziel):
-    import mido
     out={}; why=collections.Counter()
     for f in sorted(glob.glob(ordner+'/*.mid')):
-        try: M=mido.MidiFile(f)
+        try: M=MidiDatei(f)
         except Exception: why['kaputt']+=1; continue
         tempo=[(0,500000)]; tr=[]
         for t in M.tracks:
@@ -117,3 +167,4 @@ if __name__=='__main__':
     if a[1]=='noten': noten(a[2],a[3])
     elif a[1]=='lernen': lernen(a[2],a[3],a[4],int(a[5]) if len(a)>5 else 3000)
     elif a[1]=='export': export(a[2],a[3])
+    elif a[1]=='midi_test': midi_test()

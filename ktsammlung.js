@@ -42,7 +42,7 @@ var L = [
   ['solace', 'Solace', 'Joplin', 3, 311, 'teich', 'k'], ['brindisi', 'Trinklied aus La Traviata', 'Verdi', 3, 292, 'klassik', 'k']
 ].forEach(function (r) { L.push({ id: r[0], t: r[1], von: r[2], st: r[3], s: r[4], th: r[5], g: r[6], basis: 3, noten: true }); });
 /* 26.12.: die fünf Lektionen für Anfänger (ktlektion.js), ohne Gruppe, stehen also nicht zwischen den Stücken */
-['Dein erster Ton', 'Finde jedes C', 'Fünf Finger', 'Dein erstes Lied', 'Beide Hände'].forEach(function (t, i) { L.push({ id: 'lektion-' + (i + 1), t: t, von: 'Lektion ' + (i + 1), st: 1, s: 20, th: 'klassik', g: '', basis: 3, noten: true, lekt: true }); });
+['Dein erster Ton', 'Finde jedes C', 'Fünf Finger', 'Deine erste Melodie', 'Beide Hände'].forEach(function (t, i) { L.push({ id: 'lektion-' + (i + 1), t: t, von: 'Lektion ' + (i + 1), st: 1, s: 20, th: 'klassik', g: '', basis: 3, noten: true, lekt: true }); });
 /* was zu sehen ist (ohne die ersetzten Ausschnitte) */
 var Z = L.filter(function (x) { return x.g; });
 /* Notensätze mit Namensnennung (Lizenztext verlangt Urheber, Lizenz und den Hinweis auf die Bearbeitung) */
@@ -138,7 +138,10 @@ function lieder() {
     var x = tagesstueck(), g = advent() ? ['w', 't', 'a', 'r', 'v', 'e', 'k'] : ['t', 'a', 'r', 'v', 'e', 'k', 'w'];
     h = '<button class="sm-h" type="button" data-s="' + x.id + '" style="background-image:url(' + bild(x) + ')" aria-label="' + x.t + ' spielen"><span class="sm-hp">' + (advent() ? 'Zum Fest' : 'Stück des Tages') + '</span><span class="sm-ht"><b>' + x.t + '</b><small>' + x.von + ' · ' + min(x.s) + ' · in drei Stufen</small></span><i class="sm-pl">' + A.ico.play + '</i></button>' +
       g.map(function (k) { return (k === 'a' && window.KTLektion && KTLektion.an() ? '<div class="lk-samml">' + KTLektion.karte() + '</div>' : '') + '<div class="sm-kopf"><h3>' + GRP[k][0] + '</h3><small>' + (k === 'w' && !advent() ? 'Schon mal üben' : GRP[k][1]) + '</small></div><div class="sm-r">' + Z.filter(function (y) { return y.g === k && y !== x; }).map(karte).join('') + '</div>'; }).join('') +
-      '<p class="sm-fuss">Alle Stücke sind frei von Rechten, die Komponisten sind über 70 Jahre tot. Air und das Trinklied sind Fassungen für Klavier. Die langen Stücke stammen aus freien Notensätzen des <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia-Projekts</a>, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: ' + nennung() + '. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.</p>';
+      /* 26.12. (N39): Am Ende der Liste steht ein Satz mit Link, die ganze Nennung steht auf der Seite „Nennungen und Lizenzen“ (ktrecht.js).
+         Fehlt die Seite (ältere index.html aus dem Zwischenspeicher), bleibt der lange Text, damit keine Nennung verloren geht. */
+      '<p class="sm-fuss">' + (window.KTRecht ? 'Alle Stücke sind frei von Rechten. Woher Noten und Klavierklang stammen, steht unter <button type="button" class="sm-liz" data-recht="lizenzen">Nennungen und Lizenzen</button>.'
+        : 'Alle Stücke sind frei von Rechten, die Komponisten sind über 70 Jahre tot. Air und das Trinklied sind Fassungen für Klavier. Die langen Stücke stammen aus freien Notensätzen des <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia-Projekts</a>, für die App bearbeitet und in drei Stufen gesetzt. Mit Namensnennung: ' + nennung() + '. Diese fünf bearbeiteten Notensätze stehen unter derselben Lizenz. Klavierklang: Salamander Grand Piano von Alexander Holm, bearbeitet, Lizenz <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.') + '</p>';
   }
   bx.innerHTML = h; binde(bx); if (window.KTLektion) KTLektion.binde(bx);
 }
@@ -157,7 +160,8 @@ function startseite() {
 /* einmal geschafft bleibt geschafft, auch wenn das Lied später gelöscht wird */
 function gemerkt() { try { var a = JSON.parse(localStorage.getItem('kt:erfolge') || 'null'); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
 function werte() {
-  var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 60; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
+  /* 26.12. (F26): 30 s wie TAGSEK in app.js, eine Schwelle für alle Anzeigen */
+  var d = A.days(), ks = Object.keys(d).filter(function (k) { return d[k] >= 30; }).sort(), sec = 0, run = 0, best = 0, prev = 0;
   Object.keys(d).forEach(function (k) { sec += +d[k] || 0; });
   ks.forEach(function (k) { var t = new Date(k + 'T12:00:00').getTime(); run = prev && t - prev < 1.5 * 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
   var G = A.lib(), w = { min: Math.floor(sec / 60), serie: best, stern: 0, teile: 0, ganz: 0, eigen: 0, samml: 0, weih: 0, schwer: 0 };
@@ -167,16 +171,19 @@ function werte() {
     if (!s) w.eigen++; else if (x.got > 0 || x.pos > 5) { w.samml++; if (s.g === 'w') w.weih++; }
     if (x.diff === 3 && x.got > 0) w.schwer++;
   });
+  /* 26.12. (Fund N6): Sterne und Abschluss der fünf Lektionen zählen mit (stehen in kt:lekt, gelten also auch rückwirkend) */
+  if (window.KTLektion && KTLektion.sterne) { var ls = KTLektion.sterne(); w.stern += ls.got; w.lekt = ls.gespielt != null ? ls.gespielt : ls.fertig; } else w.lekt = 0;   /* 27.12. (Runde 6): das Abzeichen „Erste Schritte“ zählt nur Lektionen mit Stern, nicht die bloß angesehenen */
   return w;
 }
 var E = [
-  ['min', 1, 'Erster Ton', 'Eine Minute gespielt', 1, 'note'], ['stern', 1, 'Erster Stern', 'Einen Stern gesammelt', 1, 'star'], ['serie', 3, 'Dranbleiber', '3 Tage hintereinander geübt', 1, 'flamme'],
+  ['min', 1, 'Erster Ton', 'Eine Minute gespielt', 1, 'note'], ['stern', 1, 'Erster Stern', 'Einen Stern gesammelt', 1, 'star'], ['lekt', 5, 'Erste Schritte', 'Alle fünf Lektionen geschafft', 1, 'stufen'], ['serie', 3, 'Dranbleiber', '3 Tage hintereinander geübt', 1, 'flamme'],
   ['samml', 5, 'Entdecker', '5 Stücke der Sammlung gespielt', 1, 'kompass'], ['eigen', 1, 'Eigenes Lied', 'Ein eigenes Video importiert', 1, 'video'], ['teile', 1, 'Teil geschafft', 'Einen Teil mit beiden Händen gemeistert', 1, 'haken'],
   ['min', 60, 'Volle Stunde', '60 Minuten geübt', 2, 'uhr'], ['serie', 7, 'Ganze Woche', '7 Tage hintereinander geübt', 2, 'flamme'], ['stern', 25, 'Sternensammler', '25 Sterne gesammelt', 2, 'star'],
   ['weih', 4, 'Weihnachtskonzert', 'Alle 4 Weihnachtslieder gespielt', 2, 'tanne'], ['ganz', 1, 'Konzertreif', 'Ein ganzes Stück gemeistert', 3, 'krone'], ['schwer', 1, 'Mutprobe', 'Ein schweres Stück mit Stern geschafft', 3, 'berg'],
   ['min', 600, 'Zehn Stunden', '600 Minuten geübt', 3, 'uhr'], ['serie', 30, 'Unaufhaltsam', '30 Tage hintereinander geübt', 3, 'flamme'], ['stern', 100, 'Sternenhimmel', '100 Sterne gesammelt', 3, 'star']
 ].map(function (r) { return { k: r[0], z: r[1], t: r[2], d: r[3], r: r[4], i: r[5], id: r[0] + r[1] }; });
 var SYM = {
+  stufen: '<path d="M3.5 19h4.2v-4.3h4.2v-4.300h4.2V6.1h4.4"/>',
   note: '<path d="M9 17.5V6l9-2v11.5"/><circle cx="6.8" cy="17.5" r="2.3"/><circle cx="15.8" cy="15.5" r="2.3"/>', star: '<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 17l-5.3 2.8 1.1-5.9L3.500 9.8l5.900-.8z"/>',
   flamme: '<path d="M12 3c.6 3.6 5.2 5.4 5.2 10.2A5.200 5.2 0 0 1 6.8 13.4c0-2.2 1.2-3.5 2-5 .9 1 1.4 1.7 1.7 2.6C11.600 8.7 12.3 6 12 3z"/>', kompass: '<circle cx="12" cy="12" r="8.5"/><path d="M15.500 8.5l-2 5-5 2 2-5z"/>',
   video: '<rect x="3.5" y="6" width="11.5" height="12" rx="3"/><path d="M15 10.5l5.500-3v9l-5.5-3"/>', haken: '<path d="M4.500 12.5l5 5 10-11"/>', uhr: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.200l3.400 2"/>',
@@ -196,7 +203,7 @@ function kalender() {
   var o = '', n = 0, M = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'], kopf = '', lm = -1;
   for (var w = 0; w < 12; w++) { var c = new Date(mo); c.setDate(mo.getDate() + w * 7); kopf += '<em>' + (c.getMonth() !== lm ? M[c.getMonth()] : '') + '</em>'; lm = c.getMonth(); }
   for (var t = 0; t < 7; t++) for (var k = 0; k < 12; k++) {
-    var x = new Date(mo); x.setDate(mo.getDate() + k * 7 + t); var m = (d[A.key(x)] || 0) / 60, st = x > h ? 'f' : m < 1 ? '0' : m >= z ? '3' : m >= z / 2 ? '2' : '1'; if (m >= 1) n++;
+    var x = new Date(mo); x.setDate(mo.getDate() + k * 7 + t); var m = (d[A.key(x)] || 0) / 60, st = x > h ? 'f' : m < 0.5 ? '0' : m >= z ? '3' : m >= z / 2 ? '2' : '1'; if (m >= 0.5) n++;   /* 26.12. (F26): 30 s wie überall */
     o += '<i class="k' + st + (+x === +h ? ' h' : '') + '"></i>';
   }
   return '<div class="gcard er-kal"><h4>' + A.ico.cal + 'Übungskalender</h4><div class="er-km">' + kopf + '</div><div class="er-kg" role="img" aria-label="In den letzten 12 Wochen an ' + n + ' Tagen geübt">' + o + '</div><p><span>' + (n ? (n === 1 ? 'An einem Tag' : 'An ' + n + ' Tagen') + ' in 12 Wochen geübt' : 'Der erste Tag leuchtet, sobald du spielst') + '</span><span class="er-kl">wenig<i class="k1"></i><i class="k2"></i><i class="k3"></i>Tagesziel</span></p></div>';
@@ -224,13 +231,18 @@ function pruefen() {
   var e = neu.sort(function (a, b) { return b.r - a.r; })[0], x = document.getElementById('erneu'); if (x) x.remove();
   x = document.createElement('button'); x.id = 'erneu'; x.type = 'button'; x.setAttribute('role', 'status');
   x.innerHTML = orden(e, 1).replace(/(id="|url\(#)o/g, '$1n') + '<span><small>' + (neu.length > 1 ? neu.length + ' Erfolge geschafft' : 'Erfolg geschafft') + '</small><b>' + e.t + '</b><em>' + e.d + '</em></span>';
-  document.body.appendChild(x); var zu = function () { x.classList.add('weg'); setTimeout(function () { x.remove(); }, 400); }, tm = setTimeout(zu, 6000);
-  x.onclick = function () { clearTimeout(tm); x.remove(); A.view('prog'); };
+  /* 26.12. (Prüfung 2, K2): Die Blase lag nach Lektion 5 über der Abschlussseite und über der Liedkarte samt ihrem X. Jetzt wartet sie, solange eine dieser Karten
+     offen ist oder oben gerade der gesuchte Ton steht, und ihre 6 Sekunden zählen nur, während sie zu sehen ist. Nach 10 Minuten Warten entfällt sie (der Erfolg bleibt gemerkt). */
+  var frei = function () { var m = document.getElementById('micbar'); return !document.getElementById('lkende') && !document.getElementById('lkarte') && !(m && getComputedStyle(m).display !== 'none'); };
+  if (!frei()) x.style.display = 'none';
+  document.body.appendChild(x); var rest = 6000, wartet = 0, zu = function () { clearInterval(iv); x.classList.add('weg'); setTimeout(function () { x.remove(); }, 400); },
+    iv = setInterval(function () { if (!x.parentNode) { clearInterval(iv); return; } var f = frei(); if ((x.style.display === 'none') === f) x.style.display = f ? '' : 'none'; if (f) { if ((rest -= 250) <= 0) zu(); } else if ((wartet += 250) > 600000) { clearInterval(iv); x.remove(); } }, 250);
+  x.onclick = function () { clearInterval(iv); x.remove(); A.view('prog'); };
 }
 
 var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 14px;padding:4px;border-radius:16px;background:#141126;box-shadow:inset 0 0 0 1px #2C2650}' +
 '#smseg button{flex:1;min-height:42px;border:0;border-radius:12px;background:none;color:#ABA4C2;font:600 14.5px var(--ui)}#smseg button.on{color:#fff;background:linear-gradient(180deg,#7C3BEB,#5A21BE);box-shadow:0 2px 14px rgba(124,59,235,.5),inset 0 1px 0 rgba(255,255,255,.25)}' +
-'#smbox{display:none}.sm-tab #smbox{display:block}.sm-tab #llist,.sm-tab #lchips,.sm-tab .ltools{display:none!important}' +
+'#smbox{display:none}.sm-tab #smbox{display:block}.sm-tab #llist,.sm-tab #lchips,.sm-tab .ltools,#v-lib.sm-an.sm-tab.lsearch .ltools{display:none!important}' +
 '.sm-kopf{display:flex;align-items:baseline;gap:10px;margin:22px 2px 10px}.sm-kopf h3{margin:0;font:600 18px/1.2 var(--ui);color:#F2EEF6}.sm-kopf small{font-size:13px;color:#A6A3BF}' +
 '.sm-alle{margin-left:auto;border:0;background:none;color:#C9B5FF;font:600 14px var(--ui);padding:12px 4px;margin-block:-12px}' +
 '.sm-g{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.sm-r{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -16px;padding:2px 16px 10px}.sm-r::-webkit-scrollbar{display:none}.sm-r .sm-k{flex:0 0 148px;scroll-snap-align:start;scroll-margin-left:16px}' +
@@ -257,7 +269,7 @@ var CSS = '#smseg{display:none}.sm-an #smseg{display:flex;gap:4px;margin:2px 0 1
 'html.kt-sm22 #sheet h3,html.kt-sm22 #sheet .shead h3,html.kt-sm22 #psheet h3,html.kt-sm22 #wsheet h3,html.kt-sm22 #xsheet h3,html.kt-sm22 #isheet h3,html.kt-sm22 .bsheet h3{font:600 20px/1.2 var(--ui)!important;font-style:normal!important;letter-spacing:0!important}' +
 'html.kt-sm22 body.neon.fullbar .row2 #setA,html.kt-sm22 body.neon.fullbar .row2 #setB{min-width:38px;overflow:visible}html.kt-sm22 .sw::before{content:"";position:absolute;inset:-9px -8px}html.kt-sm22 #psheet h4{font-family:var(--ui)!important;font-style:normal!important}' +
 'html.kt-sm22 body.neon[data-theme=glut]{--pbg:url(bg/glut_h.webp)}' +
-'.er-e.mehr{display:none}.er-box.auf .er-e.mehr{display:block}.er-alles{display:block;width:100%;min-height:44px;margin-top:12px;border:0;border-radius:13px;background:rgba(124,59,235,.2);box-shadow:inset 0 0 0 1px rgba(167,139,250,.3);color:#D9CCFF;font:600 14px var(--ui)}.sm-fuss a{color:#C9B5FF}' +
+'.er-e.mehr{display:none}.er-box.auf .er-e.mehr{display:block}.er-alles{display:block;width:100%;min-height:44px;margin-top:12px;border:0;border-radius:13px;background:rgba(124,59,235,.2);box-shadow:inset 0 0 0 1px rgba(167,139,250,.3);color:#D9CCFF;font:600 14px var(--ui)}.sm-fuss a{color:#C9B5FF}.sm-fuss .sm-liz{background:none;border:0;padding:8px 0;font:inherit;color:#C9B5FF;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
 '@media (orientation:landscape) and (max-height:480px){.sm-h{aspect-ratio:auto!important;height:150px}}' +
 '@media (min-width:640px){.sm-g{grid-template-columns:repeat(4,minmax(0,1fr))}.sm-h{aspect-ratio:21/9}.er-g{grid-template-columns:repeat(5,minmax(0,1fr))}.er-km,.er-kg{max-width:420px}}@media (max-width:350px){.er-e .er-o{width:58px}.sm-ht b{font-size:21px}}';
 
