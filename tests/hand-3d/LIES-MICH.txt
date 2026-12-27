@@ -144,3 +144,8 @@ Runde 10 (27.12., nur Fassung A): Der Daumen im schnellen Lauf (Minutenwalzer re
              Schemen (zeichnen.js): Mit ?daumen=durch kommt und geht er jetzt weich über LK.dt (0,12 s): Mittel der Stärke aus fünf Zeitpunkten (handD rechnet dafür vier Haltungen mehr, nur mit Schalter und nur,
              wenn der Daumen näher als 0,25 an der Blende liegt). LK.dt 0 zeichnet wie vorher. Daumen frei neben der Hand: kein Bildpunkt anders.
              Offen: der verkürzte Zeigefinger im selben Lauf (er spielt seine schwarze Taste stark gebeugt, 0,79 bis 0,82 lang, in jedem Paar 2 dann 1, unverändert), das plötzliche Auftauchen ohne Schalter und der Stummel (Türkischer Marsch 2,3 bis 2,45 s).
+
+Seit 27.12. abends (Marvins Karte „Scheint durch, live schalten“): Der durchscheinende Daumen ist Standard (LK.durch 1, LK.dd 0,6).
+             Rückfall: ?daumen=weg (Hand wie in Runde 10 ohne Schemen). ?daumen=durch braucht es nicht mehr, &dd= stellt weiter die Deckkraft.
+             Kann ein Gerät das Zeichenprogramm mit den Zusätzen nicht bauen, zeichnet init die Hand ohne Schemen weiter (Q.durchErr nennt den Grund).
+             Prüfen: bild.js --url '?fz=1' --gegen <Stand> für den Standard, --url '?fz=1&daumen=weg' für den Rückfall.

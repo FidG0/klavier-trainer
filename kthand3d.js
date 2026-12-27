@@ -523,8 +523,7 @@
   /* Seit 25.12. für alle an (Marvin per Karte 23:51 Berlin: „Ja, live schalten“). Rückfall auf die gemalte Hand für einen Aufruf: ?hand=alt.
      Ohne die räumliche Zeichnung (WebGL2) greift die Ersatzhand wie bisher. Der Rechenstrang bekommt dieselbe Wahl über seine Adresse */
   if (root.location && /[?&]schatten=hart\b/.test(root.location.search)) LK.sw = 0;
-  /* ?daumen=durch: der verdeckte Daumen scheint durch die Hand (Standard aus), &dd=0.35 stellt die Deckkraft */
-  /* Standard seit 27.12.: an, Deckkraft 0,6 (Marvins Wahl am Film). Rückfall ?daumen=weg */
+  /* Der verdeckte Daumen scheint durch die Hand. Standard seit 27.12.: an, Deckkraft 0,6 (Marvins Wahl am Film und Karte „Scheint durch, live schalten“), &dd=0.35 stellt die Deckkraft, Rückfall ?daumen=weg */
   if (root.location && !/[?&]daumen=weg\b/.test(root.location.search)) { LK.durch = 1; LK.dd = 0.6; var mdd = /[?&]dd=([0-9.]+)/.exec(root.location.search); if (mdd) LK.dd = Math.max(0, Math.min(1, +mdd[1])); }
   if (!(root.location && /[?&]hand=alt\b/.test(root.location.search))) root.KTHandWeich = root.KTHand3d;
 })(typeof window !== 'undefined' ? window : globalThis);
