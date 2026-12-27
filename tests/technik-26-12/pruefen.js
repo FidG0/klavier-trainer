@@ -196,6 +196,21 @@ const FAELLE = {
     await pg.evaluate(() => { Object.keys(localStorage).filter(k => /^fuell/.test(k)).forEach(k => localStorage.removeItem(k)); __ktImp.libRemove('gibt es nicht.mp4:1'); });
     const v5 = await pg.evaluate(() => { let l = null; try { l = JSON.parse(localStorage.getItem('kt:lib')); } catch (e) {} return { n: l ? l.length : -1, r: localStorage.getItem('kt:lib:unlesbar') }; });
     soll('R6: sobald Platz ist, sichert das nächste Speichern die ganze Liste und die Rettung', v5.n === 1 && v5.r === '[{"id":', v5);
+    /* 27.12. (Runde 7): Sicherung in genau diesem Zustand (Liste unlesbar, Speicher voll, Liste nur im Arbeitsspeicher). Sichern nimmt die gezeigte Liste mit,
+       Einspielen ergänzt sie (vorher standen danach nur die Lieder der Datei in der Liste), und der unlesbare Text wird noch gerettet. */
+    await pg.evaluate(() => { localStorage.setItem('kt:lib', '[{"id":'); Object.keys(localStorage).filter(k => /^kt:lib:unlesbar/.test(k)).forEach(k => localStorage.removeItem(k)); let s = 'x'.repeat(1e6), k = 300; while (s.length > 1) { try { localStorage.setItem('fuell' + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
+    await pg.goto(BASIS + 'index.html'); await steht(pg, 45000); await pg.waitForTimeout(800);
+    const v6 = await pg.evaluate(() => {
+      const vorher = KTSicherung.bauen().lieder.map(x => x.id);
+      Object.keys(localStorage).filter(k => /^fuell/.test(k)).forEach(k => localStorage.removeItem(k));
+      const N = JSON.stringify({ v: 2, n: Array.from({ length: 12 }, (_, i) => [i * 0.5, i * 0.5 + 0.4, 60 + i % 5, 0.7, 'R', 1, 0, 1.5]) });
+      const r = KTSicherung.einspielen({ art: 'klavier-trainer-sicherung', v: 1, lieder: [{ id: 'Aus der Datei.mp4:3', name: 'Aus der Datei', file: 'Aus der Datei.mp4', size: 3, type: 'video/mp4', t: 5, added: 5 }], daten: { 'kt:song:v7:Aus der Datei.mp4:3': N } });
+      KTCore.libNeu();
+      let l = null; try { l = JSON.parse(localStorage.getItem('kt:lib')); } catch (e) {}
+      return { vorher, neu: r.neu, lib: l && l.map(x => x.id).sort(), r: localStorage.getItem('kt:lib:unlesbar'), zeigt: __kt.libList().length };
+    });
+    soll('R7: Sichern bei unlesbarer Liste und vollem Speicher nimmt die gezeigte Liste mit', v6.vorher.length === 1 && v6.vorher[0] === 'VID_20261201.mp4:5', v6);
+    soll('R7: Einspielen in diesem Zustand ergänzt die gezeigte Liste und rettet den unlesbaren Text', v6.neu === 1 && !!v6.lib && v6.lib.join('|') === 'Aus der Datei.mp4:3|VID_20261201.mp4:5' && v6.r === '[{"id":' && v6.zeigt === 2, v6);
     soll('keine Skriptfehler (Neuaufbau)', pg.__err.length === 0, pg.__err);
     await c.close();
   },
