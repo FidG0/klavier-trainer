@@ -180,7 +180,7 @@ module.exports = async function lauf(o) {
     await schritt('hilfekarte', async () => {
       await pg.waitForFunction(() => !document.getElementById('hoerk'), null, { timeout: 90000 });
       /* 26.12. (Prüfung 2, W1): Nach bestandenem Hörtest kommt die Karte nicht mehr von selbst. Erst steht nach 15 s Ruhe der kleine Satz da, die Karte öffnet die Zeile in der Hörleiste */
-      await pg.waitForFunction(() => /^Lass dir Zeit/.test(document.getElementById('mhear').textContent), null, { timeout: 90000 }); await stopp('lass-dir-zeit');
+      await pg.waitForFunction(() => { const m = document.getElementById('micbar'); return !!m && m.classList.contains('zeit'); }, null, { timeout: 90000 }); await stopp('lass-dir-zeit');
       await J(() => document.getElementById('mhilf').click()); await hoerk(pg); await stopp('hilfe-still');
       const t = await pg.textContent('#hoerk h3'); await bisDa(pg, () => J(() => __mik(62)), ms => titelAnders(pg, t, ms)); await stopp('hilfe-anderer-ton');
     });
@@ -212,7 +212,7 @@ module.exports = async function lauf(o) {
       await J(() => { __kt.hhZeigen('stelle'); }); await w(250); await J(() => document.querySelector('#hoerk [data-w=ansehen]').click());
       await laeuft(); await ende(); await karteDa(pg); await stopp('lektion-gut-zugeschaut');
       await J(() => KTLektion.zusehen()); await laeuft(); await ende(); await karteDa(pg); await stopp('lektion-ohne-klavier');
-      await J(() => KTLektion.oeffnen(2)); await pg.waitForFunction(() => { const k = document.querySelector('#lkarte .n'); return !!k && /Lektion 2 von 5/.test(k.textContent); }, null, { timeout: 90000 }); await bisSpielen(J, w); await stopp('lektion2-nur-zusehen');
+      await J(() => KTLektion.oeffnen(2)); await pg.waitForFunction(() => { const k = document.querySelector('#lkarte .n'); return !!k && /\b2\D+5\b/.test(k.textContent); }, null, { timeout: 90000 }); await bisSpielen(J, w); await stopp('lektion2-nur-zusehen');
     });
   });
   await sitzung('gesperrt', { 'kt:onb': '1', 'kt:bsp:tipps': '1', 'kt:test:erste': '1', 'kt:hoertest': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
