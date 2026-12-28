@@ -100,7 +100,7 @@ async function seite(c, opt) {
 async function fertig(pg, opt) {
   const bis = Date.now() + ((opt && opt.frist) || 60000);
   while (Date.now() < bis) {
-    const ok = await pg.evaluate(() => !!(window.__m && (window.__m.marken.ladebildWeg || window.__m.marken.startfehler))).catch(() => false);
+    const ok = await frage(pg.evaluate(() => !!(window.__m && (window.__m.marken.ladebildWeg || window.__m.marken.startfehler))).catch(() => false));
     if (ok) return true; await pg.waitForTimeout(150);
   }
   return false;
@@ -111,7 +111,10 @@ const stand = (pg) => pg.evaluate(async (MARKEN) => {
   for (const f of MARKEN) { try { const t = await (await fetch(f)).text(); marke[f] = (/__STUFE_(\w+)__/.exec(t) || [])[1] || 'ohne'; } catch (e) { marke[f] = 'FEHLT'; } }
   return { version: window.__m.version || '', caches: o, wartet: !!(r && r.waiting), richtet: !!(r && r.installing), aktiv: !!(r && r.active), steuert: !!navigator.serviceWorker.controller, marke, bereit: !!window.__m.marken.ladebildWeg, startfehler: !!window.__m.marken.startfehler, fehlertext: window.__m.fehlertext || '', toast: window.__m.toast, post: window.__m.post, fehler: window.__m.fehler, daten: localStorage.getItem('kt:test:marke') };
 }, MARKEN);
-async function bis(pg, fn, arg, frist) { const ende = Date.now() + (frist || 60000); while (Date.now() < ende) { const x = await pg.evaluate(fn, arg).catch(() => false); if (x) return x; await pg.waitForTimeout(200); } return false; }
+/* Eine Abfrage an die Seite bekommt eine eigene Frist. Am 27.12. kam im Fall waehler eine Abfrage nie zurück, während die Seite neu lud:
+   Die Frist in `bis` greift nur zwischen zwei Abfragen, der Lauf stand 20 Minuten. So wird ein solcher Hänger rot statt endlos. */
+const frage = (p, ms) => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(() => r(false), ms || 15000); })]).finally(() => clearTimeout(t)); };
+async function bis(pg, fn, arg, frist) { const ende = Date.now() + (frist || 60000); while (Date.now() < ende) { const x = await frage(pg.evaluate(fn, arg).catch(() => false)); if (x) return x; await pg.waitForTimeout(200); } return false; }
 const eingerichtet = (pg, v, frist) => bis(pg, async (v) => { if (!(await caches.has(v))) return false; const c = await caches.open(v); return !!(await c.match('kt-rev.json')) && !!navigator.serviceWorker.controller; }, v, frist || 90000);
 const wartet = (pg, frist) => bis(pg, async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.waiting); }, null, frist || 90000);
 const update = (pg) => pg.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => 'ok', e => String(e)));

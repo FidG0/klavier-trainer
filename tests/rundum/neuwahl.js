@@ -4,6 +4,7 @@
 // die Seite „Dieses Stück“ geht auf, „Neu analysieren“ läuft wirklich durch. Dazu: eine andere Datei wird als neues Stück erkannt und gesagt.
 // Teil 2: ein eigenes Video mit der Marke einer entfernten eingebauten Liste (so lag Aria Math in Marvins Liste) lässt sich neu analysieren,
 // und „Vorige Noten“ holt die alten Noten zurück, in beide Richtungen.
+// Teil 3: Die automatische Neuerkennung älterer Stücke ersetzt Noten aus dem Video nie durch Noten nur aus dem Ton.
 // node tests/rundum/neuwahl.js      (startet Server und Browser selbst, rund 1 Minute). Testdateien entstehen hier im Skript.
 const H = require('./hilf.js');
 function wav(sek, ab) {
@@ -141,5 +142,29 @@ function wav(sek, ab) {
   await p2.evaluate(id => __ktImp.libRemove(id), ID2); await p2.waitForTimeout(300);
   H.zeile(await p2.evaluate(() => localStorage.getItem('kt:vor') === null), 'Stück gelöscht: die gemerkten Noten sind mit weg');
   H.zeile(p2.fehler.length === 0, 'keine Skriptfehler (Teil 2)', p2.fehler.slice(0, 2));
-  await p2.zu(); await A.ende();
+  await p2.zu();
+
+  // ---- Teil 3 (27.12., Endprüfung): ältere Stücke werden beim Öffnen einmal von selbst neu erkannt ----
+  // a) Die Noten des Stücks waren aus dem Video gelesen (Marke v4). Lässt sich das Video diesmal nicht lesen (hier: die Datei hat gar kein Bild),
+  //    kämen nur Noten aus dem Ton heraus. Die sind schlechter als die alten aus dem Bild: Die alten müssen bleiben, ohne Rückfrage.
+  const p3 = await A.neu({ 'kt:bsp:tipps': '1', 'kt:bsp:ende': '1' }); await p3.start();
+  const z3 = id => p3.evaluate(id => { const S = __kt.S, d = JSON.parse(localStorage.getItem('kt:song:v7:' + id) || 'null'), o = JSON.parse(localStorage.getItem('kt:vor') || 'null'); return { noten: S.notes.length, ev: d && d.ev, gesp: d && d.n.length, erster: d && d.n[0] && d.n[0][0], busy: document.getElementById('busy').style.display === 'flex', vor: o && o.id, gemerkt: localStorage.getItem('kt:erkHint:' + id) }; }, id);
+  const auto3 = async (name, buf, marke) => {
+    const id = name + ':' + buf.length;
+    await p3.evaluate(({ id, n, ev }) => localStorage.setItem('kt:song:v7:' + id, JSON.stringify({ v: 2, pr: null, ev, dg: null, n, A: null, B: null, hk: 0 })), { id, n: ALT, ev: marke });
+    await p3.setInputFiles('#file2', { name, mimeType: 'audio/wav', buffer: buf });
+    await p3.waitForFunction(() => __kt.S.notes.length === 40, null, { timeout: 20000 }).catch(() => {});
+    const lief = await p3.waitForFunction(() => document.getElementById('busy').style.display === 'flex', null, { timeout: 8000 }).then(() => true, () => false);
+    await p3.waitForFunction(() => document.getElementById('busy').style.display !== 'flex', null, { timeout: 150000 }).catch(() => {});
+    await p3.waitForTimeout(1500);
+    return Object.assign({ lief, id }, await z3(id));
+  };
+  let q3 = await auto3('Video Stueck.wav', TON, 'v4');
+  H.zeile(q3.lief && q3.noten === 40 && q3.gesp === 40 && q3.erster === 0.5 && q3.ev === 'v4' && !q3.busy && q3.vor !== q3.id, 'Von selbst neu erkannt, Video nicht lesbar: die alten Noten aus dem Video bleiben', q3);
+  H.zeile(!!q3.gemerkt, 'Der Versuch ist gemerkt, beim nächsten Öffnen läuft er nicht noch einmal', q3.gemerkt);
+  // b) Ein Stück aus dem Ton mit alter Marke wird weiter neu erkannt, und die alten Noten liegen unter „Vorige Noten“
+  q3 = await auto3('Ton Stueck.wav', ANDERS, 't2');
+  H.zeile(q3.lief && q3.noten > 5 && /^t\d+$/.test(q3.ev || '') && q3.ev !== 't2' && q3.erster !== 0.5 && !q3.busy && q3.vor === q3.id, 'Von selbst neu erkannt, Stück aus dem Ton: neue Noten, die alten sind unter „Vorige Noten“ gemerkt', q3);
+  H.zeile(p3.fehler.length === 0, 'keine Skriptfehler (Teil 3)', p3.fehler.slice(0, 2));
+  await p3.zu(); await A.ende();
 })().catch(e => { console.error('ABBRUCH', e); process.exit(2); });

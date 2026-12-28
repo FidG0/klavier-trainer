@@ -11,16 +11,34 @@ const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const [video, wahr, modus = 'browser', kvPfad] = process.argv.slice(2);
 const KV = require(path.resolve(kvPfad || path.join(__dirname, '..', '..', 'ktvideo.js')));
-/* 13.12. (Old Doll): Hände wie in der App zu Ende rechnen (finishNotes: Hinweis aus dem Video, sonst assignHands, splitHands, fixHands),
-   Funktionen 1:1 aus app.js (Ordner KT_APP, sonst dieser App-Ordner). Spalte handApp = was der Nutzer am Ende sieht. */
+/* Hände wie in der App zu Ende rechnen. Spalte handApp = was der Nutzer am Ende sieht (Anteil richtige Hand in Prozent), dazu handFalsch
+   (Töne in der falschen Hand), fest (im Video klar gesehen, die App hält sie fest) und festFalsch (davon falsch).
+   27.12. (Endprüfung): Bis dahin rechnete handApp nur einen Teil des App-Wegs nach (ohne Hand-KI, ohne die festen Töne, ohne die Figuren-Regel)
+   und zeigte deshalb nicht, was der Nutzer sieht: Im Testvideo mit eng liegenden Händen maß es 77 %, die App kam auf 90 %, und eine Verschlechterung
+   dort blieb unbemerkt. Jetzt läuft die echte Funktion fertigNotes aus app.js mit der Hand-KI aus ktlr.js (Ordner KT_APP, sonst dieser App-Ordner).
+   KT_HANDFEST=0 rechnet wie mit ?handfest=0. Kennt eine ältere App fertigNotes nicht, rechnet der alte Nachbau (assignHands, splitHands, fixHands). */
 const vm = require('vm');
 function appHaende() {
   const appDir = process.env.KT_APP || path.join(__dirname, '..', '..'), src = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
   const fnSrc = name => { const i = src.indexOf('\nfunction ' + name + '('); if (i < 0) return ''; let k = src.indexOf('{', i), d = 0; for (; k < src.length; k++) { const ch = src[k]; if (ch === '{') d++; else if (ch === '}') { d--; if (!d) break; } } return src.slice(i, k + 1); };
-  const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Object, Array }; vm.createContext(ctx);
+  const ctx = { console, Math, JSON, Float32Array, Float64Array, Uint8Array, Int8Array, Object, Array, atob }; vm.createContext(ctx);
+  if (fnSrc('fertigNotes') && fs.existsSync(path.join(appDir, 'ktlr.js'))) {
+    vm.runInContext('var self = this, window = this;', ctx);
+    vm.runInContext(fs.readFileSync(path.join(appDir, 'ktlr.js'), 'utf8'), ctx);
+    /* alles, was fertigNotes außer den Händen anstößt (Fingersatz, Ansicht, Speichern), ist hier leer */
+    vm.runInContext('var S = {}, HANDFEST = ' + (process.env.KT_HANDFEST === '0' ? 'false' : 'true') + ', AV = {}, vis = {};\n' +
+      'function kiOn() { return true; } function fingering() {} function applyView() {} function updateUI() {} function dirty() {} function buildSections() {} function renderTimelineLayer() {} function updateSub() {} function fingerTemplates() {}\n' +
+      ['groupEvents', 'buildEvents', 'assignHands', 'splitHands', 'fixHands', 'fertigNotes'].map(fnSrc).join('\n') + `
+    function runHands(L, hint) {
+      S = { demo: false, presetRev: null, hHint: hint, set: {}, notes: L.map(function (n, i) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null, hc: n.hc || 0, _i: i }; }) };
+      fertigNotes(true);
+      return S.notes;
+    }`, ctx);
+    return ctx.runHands;
+  }
   vm.runInContext('var window = {}; var S = {}; function finishNotes(){} function saveSong(){}\n' + ['groupEvents', 'buildEvents', 'assignHands', 'splitHands', 'fixHands', 'handsFinal'].map(fnSrc).join('\n') + `
   function runHands(L) {
-    S = { demo: false, backend: 'video', set: { sens: 50 }, notes: L.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }) };
+    S = { demo: false, backend: 'video', set: { sens: 50 }, notes: L.map(function (n, i) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null, _i: i }; }) };
     S.notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; }); buildEvents();
     var needH = S.notes.some(function (n) { return !n.h; });
     S.notes.forEach(function (n) { n.h0 = n.h || ''; });
@@ -113,8 +131,9 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
   out.versatzMedAbsMs = ds.length ? Math.round(1000 * ds.map(Math.abs).sort((a, b) => a - b)[ds.length >> 1]) : null;
   /* Dauer: Ende innerhalb 20 % der Dauer oder 80 ms */
   out.endeOk = +(100 * pairs.filter(([i, j]) => Math.abs(notes[j].e - T[i][1]) <= Math.max(0.08, 0.2 * (T[i][1] - T[i][0]))).length / Math.max(1, tp)).toFixed(1);
-  { const fin = appHaende()(notes), byKey = new Map(); fin.forEach(n => byKey.set(n.s.toFixed(4) + ':' + n.p, n.h));
-    const ok = pairs.filter(([i, j]) => byKey.get(notes[j].s.toFixed(4) + ':' + notes[j].p) === T[i][3]).length; out.handApp = +(100 * ok / Math.max(1, tp)).toFixed(1); }
+  { const fin = appHaende()(notes, ex.handMode), am = []; fin.forEach(n => { am[n._i] = n.h; });
+    const ok = pairs.filter(([i, j]) => am[j] === T[i][3]).length, fest = pairs.filter(([i, j]) => notes[j].hc >= 2);
+    out.handApp = +(100 * ok / Math.max(1, tp)).toFixed(1); out.handFalsch = tp - ok; out.fest = fest.length; out.festFalsch = fest.filter(([i, j]) => notes[j].h !== T[i][3]).length; }
   out.gleicheFarbe = gleich;   /* bei gleicher Farbe zählt nur, dass das Video keine falsche Trennung vorgibt (handOhne hoch ist richtig) */
   { const ok = pairs.filter(([i, j]) => notes[j].h === T[i][3]).length, ohne = pairs.filter(([i, j]) => !notes[j].h).length; out.hand = +(100 * ok / Math.max(1, tp)).toFixed(1); out.handOhne = ohne; }
   /* für die Abstimmung der Hand-Zuordnung: erkannte Töne mit richtiger Hand und Hinweis aus dem Video ablegen */
