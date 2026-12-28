@@ -102,8 +102,11 @@ function wav(sek, ab) {
   const fertig2 = () => p2.waitForFunction(() => __kt.S.notes.length > 5 && !__kt.S.demo && document.getElementById('busy').style.display !== 'flex', null, { timeout: 150000 }).then(() => true, () => false);
   await p2.setInputFiles('#file2', { name: 'Altes Stueck.wav', mimeType: 'audio/wav', buffer: TON });
   await p2.waitForFunction(() => __kt.S.notes.length === 40, null, { timeout: 20000 }).catch(() => {});
-  await p2.waitForTimeout(5500); let q = await z2();
-  H.zeile(q.noten === 40 && !q.busy && q.pr === 'aria-math:3', 'Entfernte Liste: das Stück öffnet mit seinen alten Noten und wird nicht von selbst neu erkannt', q);
+  // seit 28.12. wird auch so ein Stück einmal von selbst neu erkannt. Die alte Liste kam aus einem Video, diese Datei hat keins: also bleiben die alten Noten
+  const selbst2 = await p2.waitForFunction(() => document.getElementById('busy').style.display === 'flex', null, { timeout: 8000 }).then(() => true, () => false);
+  await p2.waitForFunction(() => document.getElementById('busy').style.display !== 'flex', null, { timeout: 150000 }).catch(() => {});
+  await p2.waitForTimeout(1500); let q = await z2();
+  H.zeile(selbst2 && q.noten === 40 && !q.busy && q.pr === 'aria-math:3', 'Entfernte Liste: einmal von selbst neu erkannt, ohne Bild bleiben die alten Noten', q);
   await seite(); q = await z2();
   H.zeile(q.neu && !q.vor, 'Entfernte Liste: „Neu analysieren“ ist zu sehen, „Vorige Noten“ noch nicht', q);
   // abgebrochene Analyse lässt alles, wie es war

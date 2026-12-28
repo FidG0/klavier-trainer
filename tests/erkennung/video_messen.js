@@ -137,6 +137,8 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
   out.gleicheFarbe = gleich;   /* bei gleicher Farbe zählt nur, dass das Video keine falsche Trennung vorgibt (handOhne hoch ist richtig) */
   { const ok = pairs.filter(([i, j]) => notes[j].h === T[i][3]).length, ohne = pairs.filter(([i, j]) => !notes[j].h).length; out.hand = +(100 * ok / Math.max(1, tp)).toFixed(1); out.handOhne = ohne; }
   /* für die Abstimmung der Hand-Zuordnung: erkannte Töne mit richtiger Hand und Hinweis aus dem Video ablegen */
+  /* 28.12.: KT_NOTEN=<Ordner> legt die fertigen Noten ab (fuer abgleich_messen.js: Bild gegen Ton) */
+  if (process.env.KT_NOTEN) fs.writeFileSync(path.join(process.env.KT_NOTEN, path.basename(video, '.mp4') + '.json'), JSON.stringify({ full: !!(r.cal && r.cal.full), lo: Math.min(...r.cal.keys.map(k => k.m)) + (out.shift || 0), hi: Math.max(...r.cal.keys.map(k => k.m)) + (out.shift || 0), hm: out.handMode, n: notes.map(n => [n.s, n.e, n.p, n.h || '', n.hc || 0]), wahr: T }));
   if (process.env.KT_HAND) fs.writeFileSync(path.join(process.env.KT_HAND, path.basename(video, '.mp4') + '.json'), JSON.stringify({ art: out.handMode, n: pairs.map(([i, j]) => [notes[j].s, notes[j].e, notes[j].p, T[i][3], notes[j].h || '']) }));
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ video: path.basename(video), fehler: String(e && e.stack || e).slice(0, 300) })); });

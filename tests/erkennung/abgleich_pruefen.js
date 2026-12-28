@@ -1,0 +1,31 @@
+/* Schnelle Prüfung ohne Videos (28.12.2026): Bild gegen Ton (KTNotes.abgleich) und Berichtigungen von Hand (ktpruefen.js). node tests/erkennung/abgleich_pruefen.js */
+'use strict';
+const path = require('path'), W = path.join(__dirname, '..', '..'), KT = require(path.join(W, 'ktnotes.js')).KTNotes, KP = require(path.join(W, 'ktpruefen.js'));
+let rot = 0; const z = (ok, was, mehr) => { if (!ok) rot++; console.log((ok ? 'gut  ' : 'ROT  ') + was + (ok ? '' : ' ' + JSON.stringify(mehr))); };
+const lied = (dp = 0) => Array.from({ length: 60 }, (_, i) => ({ s: 1 + i * 0.4, e: 1.3 + i * 0.4, p: 60 + dp + (i * 7) % 24 }));
+const V = () => lied().map(n => ({ ...n, h: 'R' })), T = () => { const t = lied().map(n => ({ ...n, g: 20, v: 80 })); t.nah = []; return t; }, hat = (N, p, s) => N.find(n => n.p === p && Math.abs(n.s - s) < 0.03);
+let r = KT.abgleich(V(), T(), null); z(r.einig === 60 && r.notes.length === 60 && !r.notes.some(n => n.u) && !r.zweifel.length, 'einig: nichts ändert sich, nichts ist markiert', r);
+let v = V(), t = T(); t.forEach(n => { n.s += 0.1; n.e += 0.1; }); r = KT.abgleich(v, t, null); z(r.notes.every((n, i) => Math.abs(n.s - lied()[i].s) < 0.01), 'gleichmäßiger Versatz zwischen Bild und Ton verschiebt keine Note');
+v = V(); v[10].p += 1; r = KT.abgleich(v, T(), null); z(r.notes.length === 60 && hat(r.notes, lied()[10].p, lied()[10].s), 'Nachbartaste im Bild: es gilt die gehörte Taste', r.notes[10]);
+v = V(); v[10].s += 0.07; r = KT.abgleich(v, T(), null); z(hat(r.notes, lied()[10].p, lied()[10].s), 'Block 70 ms zu spät: es gilt der gehörte Anschlag');
+v = V(); v.splice(20, 1); r = KT.abgleich(v, T(), null); z(r.notes.length === 60 && hat(r.notes, lied()[20].p, lied()[20].s), 'Block übersehen: der gehörte Ton kommt dazu');
+v = V(); v.splice(20, 1); t = T(); t[20].g = 2; r = KT.abgleich(v, t, null); z(r.notes.length === 59 && r.zweifel.length === 1, 'unsicher gehört: kommt nicht dazu, steht aber zur Prüfung an', r.zweifel);
+v = V(); v.push({ s: 5.2, e: 5.6, p: 40, h: 'L' }); r = KT.abgleich(v, T(), null); z(r.notes.length === 61 && hat(r.notes, 40, 5.2).u === 1, 'einzelner Ton nur im Bild: bleibt und ist markiert');
+t = T(); t.nah = [{ s: 5.2, p: 40, g: -3 }]; v = V(); v.push({ s: 5.2, e: 5.6, p: 40, h: 'L' }); r = KT.abgleich(v, t, null); z(!hat(r.notes, 40, 5.2).u, 'nur im Bild, aber beinahe gehört: keine Marke');
+v = V(); for (let i = 0; i < 12; i++) v.push({ s: 2.23 + i * 1.6, e: 2.5 + i * 1.6, p: [62, 71, 78][i % 3], h: 'L' }); r = KT.abgleich(v, T(), null); z(r.notes.length === 60 && r.weg === 12, 'viele Töne, die niemand hört: schlecht lesbares Video, sie fallen weg', r.weg);
+t = T(); for (let i = 0; i < 10; i++) t.push({ s: 40 + i * 0.3, e: 40.2 + i * 0.3, p: 70 + i, g: 20, v: 80 }); r = KT.abgleich(V(), t, null); z(r.notes.length === 60, 'Musik im Abspann ohne Blöcke zählt nicht');
+t = Array.from({ length: 60 }, (_, i) => ({ s: 1.17 + i * 0.41, e: 1.4 + i * 0.41, p: 50 + (i * 11) % 30, g: 20, v: 80 })); r = KT.abgleich(V(), t, null); z(r.notes.length === 60 && !r.notes.some(n => n.u), 'andere Musik unter dem Video: das Bild gilt unverändert', r.notes.length);
+t = T(); t.push({ s: 5.2, e: 5.5, p: 30, g: 20, v: 80 }); r = KT.abgleich(V(), t, [48, 96]); z(r.rand === 1 && r.notes.length === 61, 'Taste außerhalb des Bildes wird aus dem Ton ergänzt');
+z(KT.abgleich([], T(), null).notes.length === 0 && KT.abgleich(V(), [], null).notes.length === 60, 'leere Listen');
+z(KT.ausOhr(T(), 0.5).length === 60 && KT.ausOhr([{ s: 1, e: 2, p: 60, g: 1.5, v: 50 }], 0.5)[0].u === 2 && KT.ausOhr([{ s: 1, e: 2, p: 60, g: 1.5, v: 50 }], 0.2).length === 0 && KT.ausOhr(T(), 0).length === 60, 'nur Ton: unsichere Töne markiert, bei wenig Empfindlichkeit weg');
+/* Funde des Prüfers vom 28.12.: Lücken und Fremdes im Ton dürfen richtige Noten nicht anrühren */
+t = T().filter(n => n.s < 8 || n.s > 16); t.nah = []; r = KT.abgleich(V(), t, null); z(r.notes.length === 60 && r.weg === 0, 'Ton setzt 8 s aus: keine Note geht verloren', r.weg);
+t = T().filter(n => n.s < 18); t.nah = []; r = KT.abgleich(V(), t, null); z(r.notes.length === 60, 'Ton endet vor dem Bild: keine Note geht verloren', r.weg);
+t = T().filter(n => n.p >= 67); t.nah = []; r = KT.abgleich(V(), t, null); z(r.notes.length === 60, 'tiefe Lage fehlt im Ton: keine Note geht verloren', r.weg);
+t = T(); for (let i = 0; i < 16; i++) t.push({ s: 1.2 + i * 1.4, e: 1.6 + i * 1.4, p: 88 + i % 5, g: 9, v: 60 }); v = [...V(), ...lied().map(n => ({ ...n, p: n.p - 24 }))]; { const x = lied(-24).map(n => ({ ...n, g: 20, v: 80 })); t.push(...x); } r = KT.abgleich(v, t, null); z(r.notes.length === 120 && r.zweifel.length === 16, 'viele fremde Töne (Gesang): nichts kommt dazu', [r.notes.length, r.zweifel.length]);
+t = T(); t.forEach(n => { const o = 0.3 * (n.s / 25 - 0.5); n.s += o; n.e += o; }); r = KT.abgleich(V(), t, null); z(r.einig === 60 && r.notes.length === 60 && r.notes.every((n, i) => Math.abs(n.s - lied()[i].s) < 0.06), 'Ton läuft dem Bild davon: Noten bleiben beim Bild', r.einig);
+t = T(); t.nah = [{ s: 1.2, p: 40, g: -1 }, { s: 1.6, p: 41, g: -6 }]; z(KT.ausOhr(t, 0.5).length === 60 && KT.ausOhr(t, 0.75).length === 61 && KT.ausOhr(t, 0.75).find(n => n.p === 40).u === 2, 'mehr Empfindlichkeit: knapp verworfene Töne kommen dazu, mit Marke');
+const K = []; KP.merken(K, { k: 'h', p: 60, s: 1, h: 'L' }); KP.merken(K, { k: 'h', p: 60, s: 1.02, h: 'R' }); KP.merken(K, { k: 'weg', p: 67, s: 1.4 }); KP.merken(K, { k: 'neu', p: 90, s: 3, e: 3.4, h: 'R' });
+let N = KP.anwenden(lied().map(n => ({ ...n, h: 'L', u: 1 })), K); z(K.length === 3 && hat(N, 60, 1).h === 'R' && hat(N, 60, 1).hx && !hat(N, 60, 1).u && !hat(N, 67, 1.4) && hat(N, 90, 3) && N.length === 60, 'Berichtigungen überleben eine neue Notenliste', K);
+KP.merken(K, { k: 'weg', p: 90, s: 3 }); z(K.length === 2, 'selbst gesetzten Ton wieder gelöscht: keine Spur'); N = KP.anwenden(N, []); z(KP.stellen([{ s: 1, p: 60, u: 1 }, { s: 2, p: 61, hs: 0.2 }, { s: 3, p: 62, hs: 0.2, hx: true }, { s: 4, p: 63, hs: 5 }], [{ s: 0.5, p: 50 }]).map(x => x.art).join() === 'fehlt,bild,hand', 'Liste der unsicheren Stellen');
+console.log(rot ? rot + ' ROT' : 'alles gut'); process.exit(rot ? 1 : 0);

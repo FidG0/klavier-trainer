@@ -204,5 +204,123 @@
     out.forEach(function (c) { delete c.ea; delete c.lv; delete c.gr; });
     return out;
   }
-  G.KTNotes = { extract: extract, extractKi: extractKi, extractSort: extractSort, merkmale: merkmale, K: K };
+  /* 28.12.2026 genaue Ton-KI (ktohr.js): Töne {s, e, p, g Bewertung, v Stärke}. sv 0 bis 1 aus „Empfindlichkeit“: unter der Mitte fallen unsichere Töne weg */
+  function ausOhr(N, sv) {
+    var g = sv < 0.5 ? (0.5 - sv) * 6 : 0, x = sv > 0.5 && N.nah ? N.nah.filter(function (n) { return n.g > (0.5 - sv) * 8; }) : [];   /* über der Mitte kommen die knapp verworfenen dazu */
+    var out = N.filter(function (n) { return n.g >= g; }).map(function (n) { return { s: n.s, e: Math.max(n.e, n.s + 0.05), p: n.p, a: Math.min(1, 0.4 + n.v / 160), g: n.g }; });
+    if (x.length) {
+      var by = {}; out.forEach(function (n) { (by[n.p] = by[n.p] || []).push(n); });
+      x.forEach(function (n) {
+        var L = by[n.p] || [], e = n.s + 0.4; if (L.some(function (m) { return Math.abs(m.s - n.s) < 0.08; })) return;
+        L.forEach(function (m) { if (m.s > n.s) e = Math.min(e, m.s - 0.01); else if (m.e > n.s) m.e = Math.max(m.s + 0.03, n.s - 0.01); }); out.push({ s: n.s, e: Math.max(e, n.s + 0.05), p: n.p, a: 0.5, g: n.g });
+      });
+      out.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+    }
+    out.forEach(function (n) { if (n.g < OHR_KLAR) n.u = 2; delete n.g; }); return out;
+  }
+  var OHR_KLAR = 2.2;   /* darunter liegen fast alle falschen Töne und rund 7 von 100 richtigen (Aria Math) */
+  /* 28.12.2026 Bild gegen Ton (Marvin 15:22: „dass die Töne immer richtig erkannt werden“). V: Töne aus den Blöcken im Video, T: Töne der Ton-KI (T.nah: Stellen,
+     die knapp kein Ton sind), B: Tasten, die im Bild zu sehen sind (null = alle). Beide Wege irren sich an verschiedenen Stellen, was beide melden, ist sicher.
+       Zeit             liegt der Block 40 bis 120 ms neben dem gehörten Anschlag, gilt der gehörte
+       Taste daneben    zeigt das Bild zur selben Zeit eine Nachbartaste, die niemand hört, gilt die gehörte Taste
+       nur gehört       wird ergänzt, wenn die Ton-KI sicher ist. Sonst steht der Ton in zweifel, die Seite „Noten prüfen“ bietet ihn an
+       nur im Bild      bleibt. Hört die Ton-KI dort wenigstens beinahe einen Ton (verdeckt, meist die Oktave eines lauteren), ist er in Ordnung, sonst bekommt er
+                        die Marke u = 1. Weg kommt er nur, wenn er neben einem sicheren Ton klebt oder das Video viele solche Töne zeigt (schlecht lesbare Blöcke),
+                        und nur dort, wo ringsum und in dieser Lage das meiste zu hören ist: Setzt der Ton aus oder fehlen ihm die Bässe, bleibt das Bild stehen
+       Versatz          läuft der Ton neben dem Bild her oder davon, gilt je Stelle der Versatz, bei dem die meisten Töne passen
+     Was nur zu hören ist, solange keine Blöcke fallen (Vorspann, Abspann), zählt nicht. Sind es sehr viele (Gesang, zweites Instrument), wird nichts ergänzt.
+     Passen Bild und Ton kaum zusammen (andere Musik, Sprecher), bleibt alles beim Bild. Gemessen: tests/erkennung/LIES-MICH.txt, Runde 8.
+     Marken: 1 nur gesehen, 2 nur gehört. */
+  function abgleich(V, T, B) {
+    var r = { einig: 0, nurBild: 0, nurTon: 0, weg: 0, rand: 0, neu: 0, zweifel: [], notes: V }, by = {}, nb = {}, vb = {}, c = [], vm = [], tm = [], ende = 0;
+    if (!V.length || !T.length) return r;
+    V.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+    var off = versatz(V, T);
+    var nah = (T.nah || []).map(function (n) { return { s: n.s - off(n.s), p: n.p, g: n.g }; });
+    T = T.map(function (t) { var o = off(t.s); return { s: t.s - o, e: t.e - o, p: t.p, g: t.g, v: t.v }; });
+    T.forEach(function (t, j) { (by[t.p] = by[t.p] || []).push(j); });
+    V.forEach(function (n) { (vb[n.p] = vb[n.p] || []).push(n); ende = Math.max(ende, n.e); });
+    nah.forEach(function (n) { (nb[n.p] = nb[n.p] || []).push(n); });
+    function beinahe(p, s) { var g = -99; (nb[p] || []).forEach(function (n) { if (Math.abs(n.s - s) < 0.1 && n.g > g) g = n.g; }); return g; }
+    /* Paare bilden, die nächsten zuerst. Über 0,12 s Abstand derselbe Ton nur, wenn beide sonst übrig blieben */
+    V.forEach(function (n, i) { (by[n.p] || []).forEach(function (j) { var d = Math.abs(T[j].s - n.s); if (d < 0.2) c.push([d, i, j]); }); });
+    c.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) { if (vm[x[1]] == null && tm[x[2]] == null) { vm[x[1]] = x[2]; tm[x[2]] = x[1]; } });
+    var innen = 0, hat = 0, frei = [], ohne = [], z = V.map(function (n, i) { return { n: n, da: vm[i] != null }; });   /* z: zu hören, ja oder nein */
+    T.forEach(function (t, j) {
+      if (t.g >= 4 && t.s > V[0].s - 0.5 && t.s < ende + 0.5 && (!B || t.p >= B[0] && t.p <= B[1])) { innen++; if (tm[j] != null) hat++; }
+      if (tm[j] == null) frei.push(t);
+    });
+    var passt = innen >= 20 && hat >= 0.85 * innen && T.length > 0.6 * V.length;
+    z.forEach(function (x, i) {
+      if (!x.da) { ohne.push(x); return; }
+      r.einig++; var n = x.n, t = T[vm[i]], a = Math.abs(t.s - n.s);
+      if (passt && a > 0.04 && t.g > (a < 0.12 ? 4 : 6)) { n.s = t.s; n.e = Math.max(n.e, n.s + 0.05); }
+    });
+    r.nurBild = ohne.length; r.nurTon = frei.length;
+    if (!passt) return r;
+    /* Nachbartaste: das Bild meint denselben Ton. Betrifft es viele, stimmt etwas anderes nicht (Ton in anderer Tonart), dann bleibt das Bild */
+    var nb1 = [], belegt = {};
+    ohne.forEach(function (x) {
+      var n = x.n, b = -1; frei.forEach(function (t, k) { var d = Math.abs(t.p - n.p); if (!belegt[k] && t.g >= 3 && d >= 1 && d <= 2 && Math.abs(t.s - n.s) < 0.08 && (b < 0 || d < Math.abs(frei[b].p - n.p))) b = k; });
+      if (b >= 0 && beinahe(n.p, n.s) <= -7) { belegt[b] = 1; nb1.push([x, frei[b]]); }
+    });
+    if (nb1.length <= Math.max(8, 0.03 * V.length)) {
+      nb1.forEach(function (q) { var n = q[0].n, b = q[1]; n.p = b.p; n.s = b.s; n.e = Math.max(n.e, n.s + 0.05); q[0].da = true; r.neu++; });
+      ohne = ohne.filter(function (x) { return !x.da; }); frei = frei.filter(function (t, k) { return !belegt[k]; });
+    }
+    /* Ist rings um diesen Ton (2 s) und in seiner Lage (5 s, eine Oktave nach unten und nach oben) das meiste zu hören? */
+    function hoerbar(n) {
+      var a = 0, b = 0, l = [0, 0, 0], m = [0, 0, 0], i, q, d, lo = 0, hi = z.length; while (lo < hi) { q = lo + hi >> 1; if (z[q].n.s < n.s - 5.3) lo = q + 1; else hi = q; }
+      for (i = lo; i < z.length && z[i].n.s < n.s + 5.3; i++) { q = z[i]; if (q.n === n) continue; d = Math.abs(q.n.s - n.s); if (d <= 2) { a++; if (q.da) b++; } if (d <= 5 && Math.abs(q.n.p - n.p) <= 12) [q.n.p <= n.p, q.n.p >= n.p, Math.abs(q.n.p - n.p) <= 6].forEach(function (x, k) { if (x) { l[k]++; if (q.da) m[k]++; } }); }
+      return a >= 4 && b >= 0.5 * a && [0, 1, 2].every(function (k) { return l[k] < 3 || m[k] >= 0.5 * l[k]; });
+    }
+    var fremd = ohne.filter(function (x) { x.bg = beinahe(x.n.p, x.n.s); return x.bg < -7; }), leer = fremd.filter(function (x) { x.hoer = x.bg < -12 && hoerbar(x.n); return x.hoer; }), viele = leer.length > 2 + 0.006 * V.length && leer.length < 0.35 * V.length;
+    var fest = {}; z.forEach(function (x) { if (x.da) (fest[x.n.p] = fest[x.n.p] || []).push(x.n); });
+    fremd.forEach(function (x) {
+      var n = x.n, klebt = (fest[n.p - 1] || []).concat(fest[n.p + 1] || []).some(function (m) { return Math.abs(m.s - n.s) < 0.06; });
+      var rest = (fest[n.p] || []).some(function (m) { return m.s < n.e && n.s - m.e < 0.06 && n.s - m.s < 1.5; });
+      if (x.hoer && (viele || klebt || n.e - n.s < 0.07 || rest)) { x.weg = true; r.weg++; } else n.u = 1;
+    });
+    var out = z.filter(function (x) { return !x.weg; }).map(function (x) { return x.n; }), dazu = [], rein = [];
+    frei.forEach(function (t) {
+      if (t.s < V[0].s - 0.5 || t.s > ende + 0.5 || t.g < 1.5) return;
+      var ob = out.some(function (v) { var d = t.p - v.p; return (d === 12 || d === 19 || d === 24) && Math.abs(v.s - t.s) < 0.06; });
+      t.rand = !!B && (t.p < B[0] || t.p > B[1]); if (t.g >= (ob ? 4 : 3)) rein.push(t); else dazu.push(t);
+    });
+    /* sehr viele oder an einer Stelle fast nur ungesehene Töne: da singt jemand oder spielt ein zweites Instrument */
+    var mitte = rein.filter(function (t) { return !t.rand; }), zuviel = mitte.length > Math.max(15, 0.04 * V.length);
+    rein = rein.filter(function (t) {
+      if (t.rand) return true; if (zuviel) { dazu.push(t); return false; }
+      var a = 0, b = 0; mitte.forEach(function (m) { if (Math.abs(m.s - t.s) < 3) a++; }); if (a < 6) return true; z.forEach(function (x) { if (x.da && Math.abs(x.n.s - t.s) < 3) b++; });
+      if (a > 0.6 * b) { dazu.push(t); return false; } return true;
+    });
+    dazu.sort(function (a, b) { return a.s - b.s; }).forEach(function (t) { r.zweifel.push({ s: +t.s.toFixed(3), e: +t.e.toFixed(3), p: t.p }); });
+    rein.forEach(function (t) { var m = { s: t.s, e: Math.max(t.e, t.s + 0.05), p: t.p, h: null }; if (t.g < 6) m.u = 2; out.push(m); if (t.rand) r.rand++; else r.neu++; });
+    /* gleiche Taste nie doppelt */
+    r.notes = out.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
+    var vor = {}; r.notes = r.notes.filter(function (n) { var v = vor[n.p]; if (v) { if (n.s - v.s < 0.03) return false; if (v.e > n.s - 0.005) v.e = Math.max(v.s + 0.03, n.s - 0.005); } vor[n.p] = n; return true; });
+    return r;
+  }
+  /* Versatz Ton gegen Bild als Funktion der Zeit im Ton. Häufigster Abstand gleicher Tasten im ganzen Stück, dazu alle 2 s der häufigste ringsum: Weicht der
+     deutlich ab und passt dort die Mehrheit, gilt er (Ton läuft im Lauf des Videos davon). */
+  function versatz(V, T) {
+    var by = {}, D = [], G = [], t, L;
+    T.forEach(function (t) { (by[t.p] = by[t.p] || []).push(t.s); });
+    V.forEach(function (n) { (by[n.p] || []).forEach(function (s) { var d = s - n.s; if (Math.abs(d) < 0.6) D.push([d, s]); }); });
+    function gipfel(L) {   /* L aufsteigend: dichteste 0,12 s, bei fast gleich vielen die nächste an 0. Zurück: Mitte davon, Anzahl */
+      var b = [0, 0], a = 0, k, w; for (k = 0; k < L.length; k++) { while (L[k] - L[a] > 0.12) a++; w = k - a + 1; var m = L[a + (w >> 1)]; if (w > b[1] * 1.1 || w > b[1] * 0.9 && Math.abs(m) < Math.abs(b[0]) - 0.03 || w > b[1] && Math.abs(m - b[0]) < 0.06) b = [m, w]; } return b;
+    }
+    if (!D.length) return function () { return 0; };
+    var g = gipfel(D.map(function (d) { return d[0]; }).sort(function (a, b) { return a - b; }))[0], end = T.reduce(function (m, t) { return Math.max(m, t.s); }, 0);
+    D.sort(function (a, b) { return a[1] - b[1]; }); var lo = 0, hi = 0, vi = V.map(function (n) { return n.s; }), a = 0, e = 0;
+    for (t = 0; t <= end + 2; t += 2) {
+      while (lo < D.length && D[lo][1] < t - 5) lo++; while (hi < D.length && D[hi][1] < t + 5) hi++;
+      while (a < vi.length && vi[a] + g < t - 5) a++; while (e < vi.length && vi[e] + g < t + 5) e++;
+      L = gipfel(D.slice(lo, hi).map(function (d) { return d[0]; }).sort(function (a, b) { return a - b; }));
+      G.push(e - a >= 8 && L[1] >= 0.6 * (e - a) && Math.abs(L[0] - g) > 0.03 ? L[0] : g);
+    }
+    G = G.map(function (x, i) { var m = [G[i - 1] == null ? x : G[i - 1], x, G[i + 1] == null ? x : G[i + 1]].sort(function (a, b) { return a - b; }); return m[1]; });   /* ein Ausreißer allein zählt nicht */
+    return function (s) { var x = Math.max(0, Math.min(G.length - 1, s / 2)), i = Math.floor(x), k = Math.min(G.length - 1, i + 1); return G[i] + (G[k] - G[i]) * (x - i); };
+  }
+  G.KTNotes = { extract: extract, ausOhr: ausOhr, abgleich: abgleich, extractKi: extractKi, extractSort: extractSort, merkmale: merkmale, K: K };
 })(typeof self !== 'undefined' ? self : this);

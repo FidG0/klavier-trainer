@@ -20,7 +20,7 @@ const P = '{port}', L = [
   ['ablauf offline', T + 'ablauf.js', [P, 'offline'], [/vpn: 'none', flug: 'flex', wieder: 'none' \} \[\]/]],
   ...['start', 'update', 'ansicht', 'noten', 'klar'].map((n) => ['fehler ' + n, F, [P, n], [/^alles gut$/m]]),
   ...['kaputt,null_', 'falsch,zahl', 'voll,gesperrt', 'ohneIdb,idbFehler', 'ohneWebgl', 'ohneAudio,glWeg'].map((n) => ['Speicher ' + n, T + 'robust.js', [P, APP, n], n.split(',').map((x) => new RegExp(`^${x} Start 1 Spiel .*\\|true\\|\\d+ Fehler 0`, 'm'))]),
-  ['Start ohne Netz', T + 'offline.js', [P], [/offline Start 1 \{ buehne: true, hand: true, noten: [1-9]\d* \} \[\]/]],
+  ['Bild gegen Ton', 'tests/erkennung/abgleich_pruefen.js', [], [/^alles gut$/m]],  ['Start ohne Netz', T + 'offline.js', [P], [/offline Start 1 \{ buehne: true, hand: true, noten: [1-9]\d* \} \[\]/]],
   ...['30,80,120', '160,200', '300,450'].map((n) => ['Einführung schnell ' + n, T + 'onbrace.js', [P, n], n.split(',').map((x) => new RegExp(` ${x}:2>3( |$)`, 'm'))]),
 ].filter((t) => !WAHL || t[0].includes(WAHL));
 if (!L.length) { console.log('Keine Prüfung passt zu ' + WAHL); process.exit(2); }
