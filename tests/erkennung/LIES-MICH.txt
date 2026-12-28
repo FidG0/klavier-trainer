@@ -231,3 +231,49 @@ C. Endprüfung und was sie geändert hat (unabhängiger Prüfer, Urteil zuerst �
    mehr echte Videos mit Wahrheit gibt es nicht. Nicht gemessen: echtes Handy (anderer Bildtakt beim Import), Hände, die länger überkreuzt bleiben.
    Messhilfen (Wegwerf, nicht im Repo): /mnt/project-files/erkennung/aria-math-27-12/ (lauf.js, dump.js, pruef.py, pruef_app.py, imp4.js, dazu
    nachrechnen/schnell.js: Hand-Zuteilung und App-Weg in Sekunden aus einem Dump nachrechnen; LIES-MICH.txt dort).
+
+
+Runde 8, 28.12.2026: genaue Ton-KI, Bild gegen Ton, alte Stücke erneuern sich, Seite „Noten prüfen“
+(Marvin 28.12. 15:22: „Es sind teilweise immer noch die Hände falsch und auch die Noten. Also finde einen Weg, jetzt alles 100% richtig zu machen“)
+
+A. Woher seine falschen Stellen sehr wahrscheinlich kamen (aus dem Ablauf geschlossen, sein Handy habe ich nicht gesehen): Aria Math lag noch als alte eingebaute
+   Liste im Speicher (bis 12.12. mitgeliefert, die App erneuerte sie nie). Gegen die Vergleichsliste
+   seines Videos: 13 Töne in der falschen Hand, 25 fehlen, fast alle nach Sekunde 48. Genau dort („um 30, 40 Sekunden oder danach, auch alles danach“) sah er es.
+   Jetzt: erkAlt in app.js, jedes ältere eigene Stück einmal beim Öffnen, „Vorige Noten“ je Stück. Abbruch, Absturz und voller Speicher: tests/rundum/neuerkennung.js.
+
+B. Ton-KI (ktohr.js, src/ohr/). Transkun V2 (MIT) bewertet ganze Töne statt Zeitpunkte. Eigener Rechenkern in C, weil tf.js die Bausteine nicht kann:
+     sh src/ohr/bauen.sh                                         ktohr.wasm und ktohr-schnell.wasm (clang mit wasm-ld)
+     python3 src/ohr/gewichte.py <2.0.pt aus dem Paket transkun> klavier-ohr.bin      (torch nötig)
+   Lehren: 8 Bit je Gewicht kosten einen Prozentpunkt (Aria 98,7 auf 97,5), 10 Bit kosten nichts. Ausschnitte müssen 16 s lang sein (10 s: Netz bricht auf 41 % ein).
+   Kern und Gewichte liegen im Speicher für große Dateien (HEAVY in sw.js), der überlebt Updates: Ändert sich eine der drei Dateien, braucht sie einen neuen Namen.
+   Nur aus dem Ton, falsch plus fehlend. Toleranz: Aria Math 0,15 s (messen.py, die Vergleichsliste ist aus dem Bild gelesen und selbst nicht genauer, mit 0,05 s
+   sind es 466 und 166), die eigenen Aufnahmen 0,05 s:       Klavier-KI   Ton-KI
+     sein Video Aria Math (1342 Töne)                        209          33     (fehlend sind fast nur Oktaven, die ein lauterer Ton verdeckt)
+     Old Doll (962 Töne im Bild)                             58 fehlend   1 fehlend
+     16 eigene Aufnahmen (2512 Töne)                         126          14
+   Tonlänge richtig 66 auf 73 % (eigene Aufnahmen). Mit Pedal enden Töne oft zu früh (24 bis 31 %).
+   Tempo im Container, vier Rechenstränge: 160 s Ton in rund 60 s. Handy nicht gemessen. Dauert es absehbar über 420 s (beim Vergleich mit dem Bild 200 s, bei
+   langen Stücken bis zum Anderthalbfachen ihrer Länge), bricht der Lauf ab und die Klavier-KI rechnet wie bisher. Bericht: „Ton-KI lief nicht, weil“.
+
+C. Bild gegen Ton (KTNotes.abgleich). Regeln stehen über der Funktion. Der Kern meldet dazu Stellen, die knapp kein Ton sind (nah): Damit trennt sich ein
+   verdeckter Ton (Bewertung über -7) von einem, den es nicht gibt. Messen:
+     mkdir vn; KT_NOTEN=vn node tests/erkennung/video_messen.js <video> <wahrheit.json> browser      je Video, legt die Noten ab
+     node tests/erkennung/abgleich_messen.js vn <Ordner mit Tönen der Ton-KI> [-v]
+   53 eigene Testvideos, falsch plus fehlend: nur Bild 263, nur Ton 10, Bild und Ton 35 (Ton vom Klavier der App). Ton leise, verrauscht, übersteuert: nur Ton 52,
+   Bild und Ton 59. Nur Ton ist hier besser, weil der Klang sauber und bekannt ist. Bei seinem echten Video ist es umgekehrt (nur Ton 33, beides 3).
+   Sein Video im ganzen Import, zwei Läufe: fehlt 1 bis 2, zu viel 2 von 1342 (vorher 1 und 3), falsche Hand 0 bis 1 von 1234.
+   Ehrlich: Die 53 Videos zeigen nur 8 Stücke, und die Regeln sind an ihnen eingestellt. Beide echten Videos kamen erst danach dran und wurden nicht schlechter.
+   Störfälle (Prüfer 28.12., an Aria Math und Old Doll gerechnet): Ton setzt 5 oder 20 s aus, endet früher, Bässe fehlen, Gesang dazu, Ton 0,1 bis 0,5 s versetzt oder
+   bis 0,6 s auseinanderlaufend, andere Tonart. Vorher gingen dabei bis zu 320 richtige Noten verloren oder kamen 167 falsche dazu, jetzt ändert sich nie mehr als im Normalfall.
+   Schnelle Prüfung ohne Videos: node tests/erkennung/abgleich_pruefen.js (läuft in der Werkbank mit).
+
+D. Hände bei schlechtem Bildtakt. Sein Video mit unregelmäßigen Bildfolgen (Schritte 0,55 bis 2,3 mal Mittel):
+     Bilder je Videosekunde    11,1   7,5   4,9   3,8
+     falsche Hand (von 1232)   0      1     2     3
+     Töne fehlend / zu viel    1/3    2/2   1/2   1/2
+
+E. Seite „Noten prüfen“ (ktpruefen.js), Schalter S.set.pruef28 aus, für einen Aufruf ?pruefen=1. Marken im Speicher: neunter Wert je Ton (1 nur gesehen,
+   2 nur gehört), zw (gehört, nicht übernommen), kr (Berichtigungen von Hand, gelten auch nach „Neu analysieren“).
+
+Rückfälle: ?ohr=0 oder S.set.ohr28 = false (Stand 6.6.58), ?ki=0 (auch ohne Klavier-KI).
+Offen: Tempo auf dem Handy, Lizenz des Lerndatensatzes MAESTRO vor dem Verkauf (wie bei der Klavier-KI), Hände bei Stücken ohne Bild (nur Hand-KI, rund 94 %).

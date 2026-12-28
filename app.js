@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.58';
+var VERSION = '6.6.59';
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
@@ -438,7 +438,7 @@ function openFileGo(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
-  VORP = null; S.noPreset = false; S.demo = false; S.presetRev = null; S.presetWeg = false; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
+  VORP = null; S.korr = null; S.zw = null; S.noPreset = false; S.demo = false; S.presetRev = null; S.presetWeg = false; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
   S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.stufe = stufeLesen(f.name + ':' + f.size) || (f.name === BSP_FILE ? bspStufe(f.name + ':' + f.size) : S.basis); S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   setSongName(S.nameOverride || (_known && _known.name) || prettyName(f.name)); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
@@ -466,7 +466,7 @@ function openFileGo(f) {
    auf der schwarzen Nachbartaste, Tonwiederholungen mit sich berührenden Blöcken verschmolzen zu einem langen Ton, ein Block zwischen zwei Spalten
    zählte doppelt (ktvideo.js, Extractor.add). An seinem Video gemessen: 32 falsche oder fehlende Töne von 1342 auf 4, keiner mehr auf der falschen Taste. Stücke aus Videos werden
    beim nächsten Öffnen einmal von selbst neu erkannt, „Abbrechen“ und „Vorige Noten“ führen zurück. */
-var ERK_VER = { v: 5, t: 3 };
+var ERK_VER = { v: 5, t: 3 }, OHR_VER = { v: 6, t: 7 };
 /* 27.12. (Marvin 19:54: „springt manchmal komisch ... einige Noten von der falschen Hand“): Sind im Video echte Hände zu sehen, hält die App
    jetzt fest, was dort klar zu sehen ist (ktvideo.js, handsNeu, hc 2). Vorher war das nur ein Hinweis mit Gewicht 2, und die Hand-KI hat ihn
    überstimmt: Bei Aria Math lag das halbe Glissando in der linken Hand, die an der Stelle weit weg im Bass war. Die Hand-KI füllt weiter alles,
@@ -479,60 +479,123 @@ var HANDFEST = !/[?&]handfest=0\b/.test(location.search);
    Stand der Erkennung mit der Klavier-KI: t4. Klappt sie auf einem Gerät nicht, rechnet die bisherige weiter und der Bericht nennt den Grund. */
 var KI_Q = (/[?&]ki=([01])/.exec(location.search) || [])[1];
 function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 !== false; }
+/* 28.12.2026 (Marvin 15:22: „finde endlich einen Weg, dass das richtig gut funktioniert“): genaue Ton-KI (ktohr.js) vor der Klavier-KI. Gemessen nur aus dem Ton:
+   sein Aria-Math-Video 209 auf 33 Fehler von 1342 Tönen, Old Doll fehlend 1 von 962. Bei Videos mit fallenden Noten prüft sie jetzt jeden Ton aus dem Bild gegen
+   den Ton (KTNotes.abgleich). Stand der Erkennung damit: v6 (Bild und Ton) und t7 (nur Ton), ältere Stücke werden beim Öffnen einmal neu erkannt.
+   Rückfall: S.set.ohr28 = false, für einen Aufruf ?ohr=0. Klappt sie auf einem Gerät nicht oder ist es zu langsam, rechnet die Klavier-KI wie bisher. */
+var OHR_Q = (/[?&]ohr=([01])/.exec(location.search) || [])[1];
+function ohrOn() { return kiOn() && typeof WebAssembly === 'object' && (OHR_Q ? OHR_Q === '1' : S.set.ohr28 !== false); }
+/* 28.12.2026 Seite „Noten prüfen“ (ktpruefen.js): neu und sichtbar, deshalb aus, bis Marvin sie gesehen hat. Einschalten: S.set.pruef28 = true, für einen Aufruf ?pruefen=1 */
+var PRUEF_Q = (/[?&]pruefen=([01])/.exec(location.search) || [])[1];
+function pruefOn() { return !!window.KTPruefen && (PRUEF_Q ? PRUEF_Q === '1' : S.set.pruef28 === true); }
+function pruefListe() { return pruefOn() && !S.demo && !S.still && !S.presetRev ? window.KTPruefen.stellen(S.orig || S.notes, S.zw) : []; }
+/* Berichtigungen von Hand überleben „Neu analysieren“: auf die frischen Noten anwenden, bevor Hände und Finger verteilt werden */
+function korrAnwenden() {
+  if (!S.korr || !S.korr.length || !window.KTPruefen) return;
+  window.KTPruefen.anwenden(S.notes, S.korr);
+  if (S.zw) S.zw = S.zw.filter(function (z) { return !S.korr.some(function (k) { return k.p === z.p && Math.abs(k.s - z.s) < 0.13; }); });
+}
+function pruefOeffnen() {
+  if (S.demo || !S.notes.length || !window.KTPruefen) return; v.pause();
+  if (S.orig) { S.notes = S.orig; S.orig = null; }   /* geprüft werden immer alle Töne, nicht die vereinfachte Stufe */
+  var id = S.songId;
+  window.KTPruefen.oeffnen({ noten: S.notes, zweifel: S.zw, korr: S.korr || [], datei: S.file, video: isVideoFile(S.file), name: songName(), farben: { L: getComputedStyle(document.body).getPropertyValue('--left').trim() || '#FFA04C', R: getComputedStyle(document.body).getPropertyValue('--right').trim() || '#5DB9FF' }, fertig: function (neu, K, rest) {
+    if (S.songId !== id) return;
+    if (neu) { S.korr = K.length ? K : null; S.zw = rest.length ? rest : null; S.notes.forEach(function (n) { n.f = null; }); }
+    finishNotes(false);
+    if (neu) { saveSong(); toast('Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
+  } });
+}
 /* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist (erkAlt) */
 function kiAus(msg) {
   if (!S.diag) return; S.diag.kiaus = String(msg || '').slice(0, 120);
-  if (/fetch|network|importScripts/i.test(S.diag.kiaus)) S.diag.kinetz = 1;
+  if (/fetch|network|load failed|importScripts/i.test(S.diag.kiaus)) S.diag.kinetz = 1;
 }
-/* Ältere Stücke behalten ihre Noten (Marvins Ja vom 22.12. gilt für neue Importe), „Neu analysieren“ nutzt die neue Erkennung. Von selbst
-   neu erkannt wird nur, was mit eingeschalteter Klavier-KI ohne Netz importiert wurde. */
+function ohrAus(msg) {
+  if (!S.diag) return;
+  S.diag.ohraus = String(msg || '').slice(0, 120);
+  if (/fetch|network|load failed|importScripts|: [45]\d\d$/i.test(S.diag.ohraus)) S.diag.kinetz = 1;
+}
+/* Bis 27.12. behielten ältere Stücke aus dem Ton ihre Noten. Seit 28.12. (Marvin 15:22: „dass das dann auch immer funktioniert“) erneuert die App jedes ältere
+   eigene Stück beim nächsten Öffnen einmal von selbst, auch die beiden mit der alten eingebauten Liste (PRESET_WEG). „Vorige Noten“ führt zurück.
+   Hat jemand an einem Stück Noten von Hand berichtigt (S.korr), bleibt es stehen, bis man selbst „Neu analysieren“ tippt. Ging die Ton-KI auf diesem Gerät nicht
+   (ohraus), gilt der Stand davor, nur ohne Netz wird es später nochmal versucht. */
 function erkAlt() {
-  if (S.demo || S.presetRev || !S.notes.length) return false;
-  var m = /^([vt])(\d+)$/.exec(S.erk || '');
-  if (m && m[1] === 't' && kiOn() && +m[2] === ERK_VER.t && S.diag && S.diag.kinetz) return navigator.onLine !== false;
-  return !m || +m[2] < ERK_VER[m[1]];
+  if (S.demo || !S.notes.length || S.korr || navigator.onLine === false) return false;   /* ohne Netz fehlt womöglich die Ton-KI, dann wäre das Neue nicht besser */
+  if (S.presetWeg) return true;
+  if (S.presetRev) return false;
+  var m = /^([vt])(\d+)$/.exec(S.erk || ''), D = S.diag, V = ohrOn() && !(D && D.ohraus && !D.kinetz) ? OHR_VER : ERK_VER;
+  if (m && D && D.kinetz && +m[2] < OHR_VER[m[1]]) return true;
+  return !m || +m[2] < V[m[1]];
 }
+/* Der Versuch gilt erst als erledigt, wenn er zu Ende ging. Schließt man die App mittendrin, kommt er beim nächsten Öffnen wieder, höchstens dreimal */
+function erkFertig() { var k = 'kt:erkHint:' + S.songId; try { var x = localStorage.getItem(k); if (x && x.indexOf('~') > 0) localStorage.setItem(k, x.split('~')[0]); } catch (e) {} }
+function erkMarke() { return ERK_VER.v + '.' + ERK_VER.t + (ohrOn() ? '.' + OHR_VER.v + '.' + OHR_VER.t : '') + (S.diag && S.diag.kinetz ? 'n' : ''); }
 function erkHinweis() {
   if (ERKRUHE && ERKRUHE !== S.songId) ERKRUHE = '';
   if (ERKRUHE || !erkAlt() || !S.file) return false;
-  var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '');
-  try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
+  var k = 'kt:erkHint:' + S.songId, ver = erkMarke();
+  try {
+    var war = (localStorage.getItem(k) || '').split('~'), n = war[0] === ver ? (war.length > 1 ? +war[1] || 0 : 9) : 0; if (n >= 3) return false;
+    if (!platzFuer((localStorage.getItem(S.key) || '').length * 2 + 4000)) return false;   /* ohne Platz für „Vorige Noten“ nicht von selbst neu erkennen */
+    localStorage.setItem(k, ver + '~' + (n + 1));
+  } catch (e) {}
   var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
-  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; BK.autoV = /^v/.test(S.erk || ''); reanalyzeNow(); } }, 1200);
+  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; BK.autoV = S.presetWeg || /^v/.test(S.erk || ''); reanalyzeNow(); } }, 1200);
   return true;
 }
 function reanalyzeNow() { if (S.file) { S.noPreset = true; vorMerk(); try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
 /* 27.12. (Marvin 05:07: „Wieso kann ich aria math nicht neu analysieren lassen?“): Bis zum 12.12. lieferte die App für zwei Videos eine eingebaute Notenliste mit
    (Paket F hat sie entfernt). Wer so ein Video davor geladen hatte, trägt die Liste noch im Speicher, mit der Marke „eingebaut“. Für eingebaute Listen
    versteckt die Seite „Dieses Stück“ das Neu-Analysieren, hier also bei einem eigenen Video, dessen Liste es gar nicht mehr gibt. Solche Stücke gelten
-   jetzt als eigene: „Neu analysieren“ ist da. Von selbst neu erkannt werden sie nicht, die alten Noten bleiben, bis man es selbst anstößt. */
+   jetzt als eigene: „Neu analysieren“ ist da. Seit 28.12. werden sie beim Öffnen auch von selbst einmal neu erkannt (erkAlt): Marvin sah an Aria Math weiter
+   falsche Hände und Noten, und genau in dieser alten Liste stehen 13 Töne in der falschen Hand und 25 fehlen, die meisten nach Sekunde 48. */
 var PRESET_WEG = { 'aria-math': 1, 'beanie': 1 };
 /* Vorige Noten: Neu analysieren ersetzte die Noten ohne Weg zurück, auch wenn das Ergebnis schlechter war (bei den entfernten Listen wären die alten Noten
    für immer weg). Jetzt merkt sich die App vor jedem Neu-Analysieren die gespeicherten Noten des Stücks und
    zeigt auf der Seite „Dieses Stück“ die Zeile „Vorige Noten“, solange sie sich von den jetzigen unterscheiden. Zurückholen tauscht: der Weg geht in beide Richtungen.
-   Grenzen (27.12., Endprüfung): Es gibt nur einen Platz, für das zuletzt neu analysierte Stück. Das gilt auch, wenn die App ältere Stücke von selbst neu
-   erkennt: Wird danach ein zweites Stück neu erkannt, sind die gemerkten Noten des ersten weg. Ist der Speicher voll, macht dieser Platz zuerst frei (saveSong). */
-function vorLies() { try { var o = JSON.parse(localStorage.getItem('kt:vor') || 'null'); return o && typeof o.id === 'string' && typeof o.d === 'string' ? o : null; } catch (e) { return null; } }
+   Seit 28.12. hat jedes Stück seinen Platz: das zuletzt neu analysierte in kt:vor, bis zu acht frühere in kt:vor:<Stück>. Ist der Speicher voll, gehen
+   erst die Bühnenfotos, dann die älteste Sicherung (saveSong). */
+function vorLies(id) {
+  var gut = function (k) { try { var o = JSON.parse(localStorage.getItem(k) || 'null'); return o && typeof o.id === 'string' && typeof o.d === 'string' ? o : null; } catch (e) { return null; } }, o = gut('kt:vor');
+  return id && !(o && o.id === id) ? gut('kt:vor:' + id) : o;
+}
+function vorPlaetze() { var r = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^kt:vor:/.test(k)) r.push(k); } } catch (e) {} return r; }
+/* Passt noch so viel in den Speicher? Bühnenfotos machen Platz, die lassen sich neu malen */
+function platzFuer(n) {
+  for (var i = 0; i < 2; i++) { try { localStorage.setItem('kt:platz', new Array(n + 1).join('x')); localStorage.removeItem('kt:platz'); return true; } catch (e) { try { localStorage.removeItem('kt:platz'); } catch (e2) {} if (!isQuota(e) || !heroPurge(S.songId)) return false; } }
+  return false;
+}
+function vorAlt() { var L = vorPlaetze().map(function (k) { var t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return [t, k]; }).sort(function (a, b) { return a[0] - b[0]; }); if (!L.length) return false; localStorage.removeItem(L[0][1]); return true; }   /* die älteste Sicherung geht zuerst */
+function vorPlatz(k, w) { for (;;) { try { localStorage.setItem(k, w); return true; } catch (e) { if (!isQuota(e) || !(heroPurge(S.songId) || vorAlt())) return false; } } }
+function vorSetz(d) {
+  var o = vorLies();
+  if (o && o.id !== S.songId) {
+    vorPlatz('kt:vor:' + o.id, JSON.stringify(o)); if (vorPlaetze().length > 8) vorAlt();
+  }
+  localStorage.removeItem('kt:vor:' + S.songId);
+  vorPlatz('kt:vor', JSON.stringify({ id: S.songId, t: Date.now(), d: d }));
+}
 /* Gemerkt wird beim Start (VORP), festgehalten erst, wenn wirklich andere Noten gespeichert werden (vorFest aus saveSong). Bricht man die Analyse ab
    oder scheitert sie, bleibt der Platz, wie er war: sonst überschriebe ein abgebrochener zweiter Versuch die einzigen alten Noten mit den jetzigen */
 var VORP = null;
 function vorMerk() { VORP = null; if (S.still || S.demo || !S.songId) return; try { var d = localStorage.getItem(S.key); if (d) VORP = { id: S.songId, d: d }; } catch (e) {} }
 function vorFest(js) {
   var p = VORP; if (!p || p.id !== S.songId) return;
-  try { if (JSON.stringify(JSON.parse(p.d).n) === JSON.stringify(JSON.parse(js).n)) return; VORP = null; localStorage.setItem('kt:vor', JSON.stringify({ id: p.id, t: Date.now(), d: p.d })); } catch (e) { VORP = null; }
+  try { if (JSON.stringify(JSON.parse(p.d).n) === JSON.stringify(JSON.parse(js).n)) return; VORP = null; vorSetz(p.d); } catch (e) { VORP = null; }
 }
 function vorDa() {
-  var o = vorLies(); if (!o || o.id !== S.songId || S.still || S.demo) return false;
+  var o = vorLies(S.songId); if (!o || o.id !== S.songId || S.still || S.demo) return false;
   try { var a = JSON.parse(o.d), b = JSON.parse(localStorage.getItem(S.key) || 'null'); return !!(a && a.n && a.n.length && b && b.n && JSON.stringify(a.n) !== JSON.stringify(b.n)); } catch (e) { return false; }
 }
 var ERKRUHE = '';   /* dieses Stück hat seine vorigen Noten zurück: nicht von selbst wieder neu erkennen */
 function vorTausch() {
-  var o = vorLies(), f = S.file, jetzt = null; if (!o || o.id !== S.songId || !f) return;
+  var o = vorLies(S.songId), f = S.file, jetzt = null; if (!o || o.id !== S.songId || !f) return;
   try { jetzt = localStorage.getItem(S.key); } catch (e) {}
   try { localStorage.setItem(S.key, o.d); } catch (e) { storeFull(e); return; }
-  try { if (jetzt) localStorage.setItem('kt:vor', JSON.stringify({ id: S.songId, t: Date.now(), d: jetzt })); } catch (e) {}
+  try { if (jetzt) vorSetz(jetzt); } catch (e) {}
   VORP = null; ERKRUHE = S.songId; openFileGo(f);
-  try { localStorage.setItem('kt:erkHint:' + S.songId, ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '')); } catch (e) {}
+  try { localStorage.setItem('kt:erkHint:' + S.songId, erkMarke()); } catch (e) {}
   toast('Die vorigen Noten sind wieder da.');
 }
 /* Stand der eingebauten Tonlisten (songs.js). Wird eine Liste korrigiert, steigt die Zahl: gespeicherte alte Fassungen werden dann ersetzt. */
@@ -543,7 +606,7 @@ function saveSong() {
   if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: ab[0], B: ab[1] })); } catch (e) {} libWegJetzt(); return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { var r = [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; if (typeof n.hs === 'number' && isFinite(n.hs)) r.push(+n.hs.toFixed(1)); return r; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { var r = [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; var hs = typeof n.hs === 'number' && isFinite(n.hs); if (hs || n.u) r.push(hs ? +n.hs.toFixed(1) : null); if (n.u) r.push(n.u); return r; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0, kr: S.korr && S.korr.length ? S.korr : undefined, zw: S.zw && S.zw.length ? S.zw : undefined
   });
   /* 27.12. (Runde 6, W3): Das offene Stück hat keinen Platz bekommen (UNGES). Solange die Liste voll ist, werden seine Noten nicht lose gespeichert */
   if (UNGES === S.songId && !libList().some(function (x) { return x.id === S.songId; }) && libList().length >= LIBMAX) { ungesSag(); return; }
@@ -552,8 +615,8 @@ function saveSong() {
   catch (e) {
     /* 13.12. (Prüfer): Bühnenfotos (je bis 150 KB) füllten den Speicher, dann fehlten nach dem Neustart die Noten neuer Stücke.
        Noten gehen vor: erst die Bühnenfotos anderer Stücke wegwerfen (werden bei Bedarf neu gemacht), dann nochmal. */
-    if (isQuota(e) && vorLies()) { try { localStorage.removeItem('kt:vor'); localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e0) { e = e0; } }   /* 27.12.: die gemerkten vorigen Noten machen zuerst Platz */
-    if (isQuota(e) && heroPurge(S.songId)) { try { localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e2) { e = e2; } }
+    /* 28.12. (Prüfer): danach die gemerkten vorigen Noten, die ältesten zuerst und nur so viele wie nötig. Vorher flogen alle auf einmal, noch vor den Fotos */
+    while (isQuota(e) && (heroPurge(S.songId) || vorAlt() || vorLies() && (localStorage.removeItem('kt:vor'), true))) { try { localStorage.setItem(S.key, js); libWegJetzt(); return; } catch (e2) { e = e2; } }
     if (isQuota(e) && libTausch(js)) return;
     if (isQuota(e) && UNGES === S.songId) { ungesSag(); return; }
     storeFull(e); return;
@@ -618,8 +681,8 @@ function loadSong() {
     /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
-    S.presetRev = d.pr || null; S.presetWeg = !!(d.pr && PRESET_WEG[d.pr.split(':')[0]]); S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk;
-    S.notes = d.n.map(function (r) { var n = { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; if (typeof r[7] === 'number') n.hs = r[7]; return n; });   /* 26.12.: achter Wert = Sicherheit der Hand (über 0 rechts, unter 0 links), fehlt bei älteren Stücken */
+    S.presetRev = d.pr || null; S.presetWeg = !!(d.pr && PRESET_WEG[d.pr.split(':')[0]]); S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk; S.korr = d.kr && d.kr.length ? d.kr : null; S.zw = d.zw && d.zw.length ? d.zw : null;
+    S.notes = d.n.map(function (r) { var n = { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; if (typeof r[7] === 'number') n.hs = r[7]; if (r[8]) n.u = r[8]; return n; });   /* 26.12.: achter Wert = Sicherheit der Hand (über 0 rechts, unter 0 links), fehlt bei älteren Stücken */
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
 }
@@ -662,7 +725,34 @@ function findPreset(dur) {
    (KI im Vordergrund gut 70 s, Herausziehen der Noten über 100 s), „Abbrechen“ reagierte nicht. Jetzt: KI in ktbpw.js, Noten mit ktnotes.js
    (gleiches Ergebnis, Sekundenbruchteile), Abbrechen beendet den Strang sofort. Ohne Hintergrund-Strang (sehr alte Geräte) alter Weg. */
 var BPW = { w: null };
-function bpStop() { if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
+/* Die Ton-KI braucht je Rechenstrang gut 200 MB. Stürzt die Seite dabei ab, steht die Marke kt:ohrlauf beim nächsten Mal noch da: Dann rechnet das Gerät mit halb so
+   vielen Strängen, nach einem Absturz mit nur einem bis zur nächsten Fassung der App ohne die Ton-KI. Nach je drei guten Läufen darf es wieder einer mehr sein.
+   Kein Absturz sind ein zweiter Tab (der hält die Sperre kt-ohr), selbst geschlossen und im Hintergrund beendet (dann ist die Marke weg). */
+var OHRL = null;
+function ohrMax(neu) {
+  try { if (neu) { localStorage.setItem('kt:ohrmax', JSON.stringify(neu)); return neu; } var o = JSON.parse(localStorage.getItem('kt:ohrmax') || 'null'); if (o && o.v === VERSION && typeof o.n === 'number') return o; } catch (e) {}
+  return null;
+}
+function ohrMarke(an) { try { if (an && OHRL) localStorage.setItem('kt:ohrlauf', String(OHRL.n || 0)); else localStorage.removeItem('kt:ohrlauf'); } catch (e) {} }
+/* cb(Stränge): 0 = das Gerät entscheidet, -1 = hier nicht */
+function ohrStart(cb) {
+  var war = false;
+  function los(sperre) {
+    war = true; var m = ohrMax(), alt = null; if (sperre === null) { cb(m ? m.n || -1 : 0); return null; }   /* rechnet gerade in einem anderen Tab */
+    try { alt = localStorage.getItem('kt:ohrlauf'); } catch (e) {}
+    if (alt != null) m = ohrMax({ v: VERSION, n: (+alt || 2) >> 1, gut: 0 });
+    if (m && !m.n) { ohrMarke(false); cb(-1); return null; }
+    return new Promise(function (ende) { OHRL = { n: m ? m.n : 0, ende: ende }; if (!document.hidden) ohrMarke(true); cb(OHRL.n); });
+  }
+  if (navigator.locks && navigator.locks.request) navigator.locks.request('kt-ohr', { ifAvailable: true }, los).catch(function () { if (!war) los(); }); else los();
+}
+function ohrEnde(gut) {
+  if (!OHRL) return; var m = ohrMax(); ohrMarke(false); OHRL.ende(); OHRL = null;
+  if (gut && m && m.n) ohrMax({ v: VERSION, n: m.gut >= 2 && m.n < 4 ? m.n + 1 : m.n, gut: m.gut >= 2 ? 0 : m.gut + 1 });
+}
+window.addEventListener('pagehide', function () { if (OHRL) ohrMarke(false); });
+document.addEventListener('visibilitychange', function () { if (OHRL) ohrMarke(!document.hidden); });
+function bpStop() { ohrEnde(false); if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
 function bpRun(pcm, th, onP, onBk, onKi) {
   return new Promise(function (res, rej) {
     var w; try { w = new Worker('ktbpw.js'); } catch (e) { rej({ noWorker: true, e: e }); return; }
@@ -671,15 +761,22 @@ function bpRun(pcm, th, onP, onBk, onKi) {
     w.onmessage = function (ev) {
       var m = ev.data || {};
       if (m.t === 'loaded') started = true;
-      else if (m.t === 'bk') onBk(m.id);
-      else if (m.t === 'kilad' || m.t === 'kiaus') onKi && onKi(m.t, m.msg);
+      else if (m.t === 'bk') { if (m.n && OHRL) { OHRL.n = m.n; if (!document.hidden) ohrMarke(true); } onBk(m.id); }
+      else if (m.t === 'ohraus') { ohrEnde(false); onKi && onKi(m.t, m.msg); }
+      else if (m.t === 'kilad' || m.t === 'kiaus' || m.t === 'ohrlad') onKi && onKi(m.t, m.msg);
       else if (m.t === 'p') onP(m.p);
       else if (m.t === 'ls') { try { if (m.v == null) localStorage.removeItem(m.k); else localStorage.setItem(m.k, m.v); } catch (e) {} }
+      else if (m.t === 'done' && m.N) { ohrEnde(true); bpStop(); var N = [], a = m.N; for (var i = 0; i < a.length; i += 5) N.push({ s: a[i], e: a[i + 1], p: a[i + 2], g: a[i + 3], v: a[i + 4] }); N.nah = []; for (i = 0, a = m.nah; i < a.length; i += 3) N.nah.push({ s: a[i], p: a[i + 1], g: a[i + 2] }); res({ raw: { ohr: 1, N: N, backend: 'wasm' }, backend: 'wasm' }); }
       else if (m.t === 'done') { bpStop(); res({ raw: { F: m.F, O: m.O, n: m.n, ki: m.ki || 0, backend: m.backend }, notes: m.notes, backend: m.backend }); }
       else if (m.t === 'err') { bpStop(); rej(started && !/Tonerkennung nicht m/.test(m.msg) ? impErr(m.mem ? 'speicher' : 'ki', m.msg) : { noWorker: true, e: m.msg }); }
     };
     w.onerror = function (e) { e.preventDefault && e.preventDefault(); bpStop(); rej(started ? impErr('ki', (e && e.message) || 'Worker') : { noWorker: true, e: e && e.message }); };
-    w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan });
+    var los = function (n) {
+      if (BPW.w !== w) { ohrEnde(false); return; }   /* inzwischen abgebrochen */
+      if (n < 0 && onKi) onKi('ohraus', 'auf diesem Gerät abgestürzt');
+      w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan, ohr: n != null && n >= 0, straenge: n > 0 ? n : 0, nurOhr: !!S.scan && !cutKeys(S.scan), grenze: S.scan ? 200 : 420 });
+    };
+    if (ohrOn()) ohrStart(los); else los(null);
   });
 }
 function impErr(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
@@ -737,7 +834,7 @@ function analyze() {
       /* Falling-Notes-Video? Dann Noten direkt aus den Bildern lesen */
       return scanVideo(buf).then(function (r) {
         alive();
-        if (r && r.notes.length >= 30) { S.scan = r; return kiOn() && cutKeys(r) ? buf : null; }
+        if (r && r.notes.length >= 30) { S.scan = r; return ohrOn() || kiOn() && cutKeys(r) ? buf : null; }
         if (r && S.diag && !S.diag.grund) S.diag.grund = r.why === 'keine Bewegung' || !r.notes.length ? 'Tastatur gefunden, aber keine fallenden Noten (gefilmtes Klavier)' : 'nur ' + r.notes.length + ' fallende Noten gelesen';
         /* 13.12.: kein Falling-Notes-Video, aber Tastatur erkannt (gefilmtes Klavier, Tutorial): Töne kommen aus der Tonerkennung,
            die Hände aus dem Video (buildFromRaw) */
@@ -749,17 +846,19 @@ function analyze() {
     alive();
     if (!buf) return null;
     /* Ton liegt schon in 22050 Hz mono vor (ktaudio.js), keine zweite Umrechnung nötig */
-    busy(true, isVideoFile(S.file) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Ton wird vorbereitet …', 0.14);
+    busy(true, isVideoFile(S.file) ? 'Video wird analysiert' : 'Aufnahme wird analysiert', 'Ton wird vorbereitet …', S.scan ? 0.66 : 0.14);
     var tP = 0, p0 = 0, prog = function (p) {
       if (!isAlive()) return;
       if (!tP) { tP = Date.now(); p0 = p; }
       var left = p - p0 > 0.04 ? Math.round((Date.now() - tP) / 1000 * (1 - p) / (p - p0)) : null;
-      busy(true, null, 'Töne werden erkannt: ' + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : ''), 0.2 + 0.72 * p);
+      busy(true, null, (S.scan ? 'Bild und Ton werden verglichen: ' : 'Töne werden erkannt: ') + Math.round(p * 100) + '%' + (left != null && left > 4 ? ' (noch etwa ' + left + ' s)' : ''), S.scan ? 0.7 + 0.24 * p : 0.2 + 0.72 * p);
     }, onBk = function (id) { S.backend = id; if (isAlive()) busy(true, null, 'KI-Modell wird gestartet …'); };
-    busy(true, null, 'KI-Modell wird geladen …', 0.18);
+    busy(true, null, 'KI-Modell wird geladen …', S.scan ? 0.67 : 0.18);
     return bpRun(pcm, null, prog, onBk, function (was, msg) {
       if (!isAlive()) return;
-      if (was === 'kilad') { busy(true, null, 'Klavier-KI wird geladen (beim ersten Mal 11 MB) …', 0.19); return; }
+      if (was === 'ohrlad') { busy(true, null, 'Tonerkennung wird geladen (beim ersten Mal 17 MB) …', S.scan ? 0.68 : 0.19); return; }
+      if (was === 'ohraus') { tP = 0; ohrAus(msg); if (/^zu langsam/.test(msg || '') && !BK.later) BK.later = S.scan ? 'Dein Gerät war für den Vergleich mit dem Ton zu langsam. Die Noten kommen nur aus dem Bild.' : 'Dein Gerät war für die genaue Tonerkennung zu langsam. Die einfachere hat übernommen.'; return; }
+      if (was === 'kilad') { busy(true, null, 'Klavier-KI wird geladen (beim ersten Mal 11 MB) …', S.scan ? 0.68 : 0.19); return; }
       tP = 0; kiAus(msg);
     }).catch(function (e) {
       /* Noten stehen schon aus dem Video fest, nur der Rand aus der Tonspur fehlt: ohne ihn weiter */
@@ -779,10 +878,14 @@ function analyze() {
     alive(); pcm = null;
     if (S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
-      if (res && res.raw && res.raw.ki) { var nOut = addCut(sc, res.raw); } if (S.diag && kiOn()) S.diag.rand = nOut || 0;
-      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null, hc: n.hc || 0 }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands; S.presetRev = null; S.presetWeg = false;
+      var ohr = res && res.raw && res.raw.ohr, nOut = 0, ab = null;
+      if (ohr) { ab = window.KTNotes.abgleich(sc.notes, res.raw.N, cutKeys(sc)); sc.notes = ab.notes; nOut = ab.rand; if (S.diag) { S.diag.ki = 'genaue Tonerkennung'; S.diag.abgl = [ab.einig, ab.nurBild, ab.nurTon, ab.weg].join('/'); } }
+      else if (res && res.raw && res.raw.ki) nOut = addCut(sc, res.raw);
+      S.zw = ab && ab.zweifel.length ? ab.zweifel : null;
+      if (S.diag && kiOn()) S.diag.rand = nOut || 0;
+      S.notes = sc.notes.map(function (n) { var m = { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null, hc: n.hc || 0 }; if (n.u) m.u = n.u; return m; }); S.erk = 'v' + (ohr ? OHR_VER : ERK_VER).v; S.hHint = sc.hands; S.presetRev = null; S.presetWeg = false;
       diagEnd('video', sc.hands === 'video' ? 'aus dem Video' : sc.hands === 'color' ? 'nach Farbe' : 'nach Logik');
-      finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : '') + (nOut ? ', ' + nOut + ' außerhalb des Bildes ergänzt' : ''));
+      korrAnwenden(); finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : '') + (nOut ? ', ' + nOut + ' außerhalb des Bildes ergänzt' : ''));
       return 'done';
     }
     if (!res && S.preset) {
@@ -792,7 +895,7 @@ function analyze() {
       /* 14.12. (Startseite): wer während des Ladens schon zurück zur Startseite ist, bekommt den Hinweis nicht mehr als Blase über die Karten */
       if (!document.body.classList.contains('home-on')) toast(S.presetUpd ? 'Verbesserte Tonliste geladen (' + S.notes.length + ' Töne, geprüft)' : S.notes.length + ' Töne geladen, Noten geprüft'); S.presetUpd = false; return 'done';
     }
-    S.raw = res.raw; S.backend = res.backend; if (S.diag) S.diag.ki = res.raw.ki ? 'Klavier-KI' : 'allgemeine Tonerkennung';
+    S.raw = res.raw; S.backend = res.backend; if (S.diag) S.diag.ki = res.raw.ohr ? 'genaue Tonerkennung' : res.raw.ki ? 'Klavier-KI' : 'allgemeine Tonerkennung';
     busy(true, null, 'Hände und Finger werden zugeordnet …', 0.95);
     return new Promise(function (r) { setTimeout(r, 30); });
   }).then(function (r) {
@@ -843,12 +946,13 @@ function diagKurz(D) {
 }
 function diagText(D) {
   if (!D) return 'Kein Bericht: Dieses Stück wurde mit einer älteren Fassung erkannt. Einmal „Neu analysieren“ tippen.';
-  var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', ki: 'Tonerkennung', kiaus: 'Klavier-KI lief nicht, weil', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
+  var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', ki: 'Tonerkennung', kiaus: 'Klavier-KI lief nicht, weil', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', ohraus: 'Genaue Tonerkennung lief nicht, weil', abgl: 'Bild gegen Ton (einig/nur Bild/nur Ton/entfernt)', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
   var o = []; for (var k in D) if (D[k] != null && D[k] !== '') o.push((L[k] || k) + ': ' + (k === 'weg' ? WEG_TXT[D[k]] || D[k] : Array.isArray(D[k]) ? D[k].join(' bis ') : D[k]));
   return 'Klavier Trainer ' + VERSION + ', Erkennungsbericht „' + songName() + '“\n' + o.join('\n');
 }
 function isVideoFile(f) { return !!f && !f.ktNurTon && (/^video\//.test(f.type || '') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || '')); }   /* ktNurTon: Datei mit Video-Endung, in der nur Ton steckt (setzt das Import-Blatt) */
 function scanVideo(buf) {
+  var BREIT = ohrOn() ? 0.48 : 0.78;   /* Anteil am Balken: danach vergleicht die Ton-KI noch Bild und Ton, das dauert ähnlich lange */
   return new Promise(function (resolve) {
     if (!window.KTVideo) { resolve(null); return; }
     var url = URL.createObjectURL(S.file), vid = document.createElement('video'), holder = $('scanv'), done = false, timer = null;
@@ -902,7 +1006,7 @@ function scanVideo(buf) {
           if (done || gapping) return;   /* während des Nachlesens zählt nur fillGaps (sonst springt die Anzeige zurück) */
           if (t > lastT + 0.001) { var q0 = performance.now(), im = grab(), q1 = performance.now(); ex.add(t, im); var q2 = performance.now(); window.__perf = window.__perf || [0, 0, 0]; window.__perf[0] += q1 - q0; window.__perf[1] += q2 - q1; window.__perf[2]++; lastT = t; lastProg = Date.now(); (window.__scanT = window.__scanT || []).push(t); }
           var p = Math.min(1, t / dur), left = p > 0.05 ? Math.round((Date.now() - t0) / 1000 * (1 - p) / p) : null;
-          busy(true, null, 'Fallende Noten werden gelesen: ' + Math.round(p * 100) + '%' + (left != null && left > 3 ? ' (noch etwa ' + left + ' s)' : ''), 0.14 + 0.78 * p);
+          busy(true, null, 'Fallende Noten werden gelesen: ' + Math.round(p * 100) + '%' + (left != null && left > 3 ? ' (noch etwa ' + left + ' s)' : ''), 0.14 + BREIT * p);
         }
         function finish() {
           if (done) return; done = true;
@@ -912,7 +1016,7 @@ function scanVideo(buf) {
           var T = (window.__scanT || []);
           D.bilder = ex.frames; D.bps = dur ? Math.round(10 * T.length / dur) / 10 : 0; D.lesen = Math.round((Date.now() - t0) / 100) / 10; D.toeneVideo = r.notes.length; D.hand = ex.handMode || null;
           if (!r.notes.length) { resolve(r); return; }
-          busy(true, null, 'Abgleich mit der Tonspur …', 0.94);
+          busy(true, null, 'Abgleich mit der Tonspur …', 0.16 + BREIT);
           setTimeout(function () {
             try {
               var x = buf.getChannelData(0), sr = buf.sampleRate;
@@ -939,11 +1043,11 @@ function scanVideo(buf) {
           D.nachlesen = want.length;
           if (!want.length || (!all && want.length > dur * 5 + 50)) { finish(); return; }
           vid.pause(); var k = 0, ts0 = Date.now();
-          busy(true, null, all ? 'Video wird Bild für Bild gelesen …' : 'Lücken werden nachgelesen …', all ? 0.14 : 0.9);
+          busy(true, null, all ? 'Video wird Bild für Bild gelesen …' : 'Lücken werden nachgelesen …', all ? 0.14 : 0.14 + BREIT);
           (function nx() {
             if (done) return;
             if (k >= want.length) { finish(); return; }
-            if (k % 10 === 0) { var pp = k / want.length, lf = pp > 0.05 ? Math.round((Date.now() - ts0) / 1000 * (1 - pp) / pp) : null; busy(true, null, (all ? 'Video wird Bild für Bild gelesen: ' : 'Lücken werden nachgelesen: ') + Math.round(pp * 100) + '%' + (lf != null && lf > 3 ? ' (noch etwa ' + lf + ' s)' : ''), all ? 0.14 + 0.78 * pp : 0.9 + 0.04 * pp); }
+            if (k % 10 === 0) { var pp = k / want.length, lf = pp > 0.05 ? Math.round((Date.now() - ts0) / 1000 * (1 - pp) / pp) : null; busy(true, null, (all ? 'Video wird Bild für Bild gelesen: ' : 'Lücken werden nachgelesen: ') + Math.round(pp * 100) + '%' + (lf != null && lf > 3 ? ' (noch etwa ' + lf + ' s)' : ''), all ? 0.14 + BREIT * pp : 0.14 + BREIT + 0.02 * pp); }
             seekTo(want[k]).then(function (ok) { if (done) return; if (ok) { var tt = vid.currentTime; ex.add(tt, grab()); (window.__scanT = window.__scanT || []).push(tt); } k++; nx(); });
           })();
         }
@@ -1018,13 +1122,14 @@ function buildFromRaw() {
   S.presetRev = null; S.presetWeg = false;   /* frisch erkannte Noten sind nie eine eingebaute Liste (27.12., entfernte Listen) */
   var amin = 0.45 - 0.3 * sv, dmin = 0.09 - 0.06 * sv;
   /* ktnotes.js: gleiches Ergebnis wie BP.extract, aber ohne minutenlangen Stillstand bei langen Stücken */
-  if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? (LAENGE26 ? 't6' : 't5') : 't4'; }
+  if (S.raw.ohr) { S.notes = window.KTNotes.ausOhr(S.raw.N, sv); S.erk = 't' + OHR_VER.t; }
+  else if (S.raw.ki) { S.notes = SORT24 ? window.KTNotes.extractSort(S.raw, 3 - 6 * sv) : window.KTNotes.extractKi(S.raw, 0.6 - 0.5 * sv); S.erk = SORT24 ? (LAENGE26 ? 't6' : 't5') : 't4'; }
   else {
     S.notes = dedupe(window.KTNotes.extract(S.raw, th), 0.06).filter(function (n) { return n.a >= amin && n.e - n.s >= dmin; });
     S.erk = 't' + ERK_VER.t;
   }
   if (S.vidHands) { try { var hm = S.vidHands.handsForNotes(S.notes); S.vidHandsOk = !!(hm && hm.mode === 'video'); } catch (e) { S.vidHandsOk = false; } }
-  finishNotes(true); saveSong();
+  S.zw = null; korrAnwenden(); finishNotes(true); saveSong();
 }
 
 /* Handregeln: keine Hand spannt mehr als eine Oktave, und eine Hand springt nicht blitzschnell weit.
@@ -5059,6 +5164,7 @@ $('sens').onchange = function () {
   if (S.raw && !S.demo) { buildFromRaw(); toast(S.notes.length + ' Töne'); } else toast('Dafür einmal „Starten“ bei „Neu analysieren“ tippen');
 };
 $('erkcopy').onclick = function () { $('sheet').style.display = 'none'; $('perftxt').textContent = diagText(S.diag && S.diag.weg ? S.diag : null); $('perfres').style.display = 'block'; };
+if ($('pruefen')) $('pruefen').onclick = function () { $('sheet').style.display = 'none'; pruefOeffnen(); };
 $('reanalyze').onclick = function () { $('sheet').style.display = 'none'; reanalyzeNow(); };
 if ($('vornoten')) $('vornoten').onclick = function () { $('sheet').style.display = 'none'; vorTausch(); };
 $('setbtn').onclick = function () { if (!S.demo && !v.paused && !(window.KTExport && KTExport.state.busy)) v.pause();   /* 26.12. (Fund F52): das Stück lief hinter den Einstellungen weiter */ applySettingsUI(); $('sheet').style.display = 'block'; };
@@ -5917,6 +6023,7 @@ var BLAETTER = [
   { id: 'resc', zu: function () { hideRes(); } },
   /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
   { id: 'onb', da: function () { return !$('onb').hidden; }, zu: function () { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } } },
+  { q: '.ktpr', zu: function () { window.KTPruefen.schliessen(); } },   /* Noten prüfen */
   { q: '.stfblatt', zu: function () { document.querySelector('.stfblatt').remove(); } },   /* Stufenblatt: blieb offen, im Reiter Lieder ging die App sogar in den Hintergrund */
   { q: '.hoerk', da: function () { return !!HH.el; }, zu: function () { return hhZu(); } },   /* Hörtest und Hilfekarte „Ich höre nichts“ */
   { q: '#bspend', frei: 1, zu: function () { $('bspend').remove(); } },
@@ -6216,7 +6323,7 @@ function vidPurge(id) { libDB().then(function (db) { db.transaction('v', 'readwr
 /* alles, was zu einem Stück gehört: Noten, Fortschritt, Vorschaubild, Bühnenfoto, Farbwelt und das Video selbst */
 function libPurge(id) {
   if (!id) return;
-  try { var vo = vorLies(); if (vo && vo.id === id) localStorage.removeItem('kt:vor'); } catch (e) {}
+  try { var vo = vorLies(); if (vo && vo.id === id) localStorage.removeItem('kt:vor'); localStorage.removeItem('kt:vor:' + id); } catch (e) {}
   /* 26.12. (F44): die Kennung gelöschter Stücke blieb in den Favoriten stehen */
   try { var fv0 = favList(), fv1 = fv0.filter(function (x) { return x !== id; }); if (fv1.length !== fv0.length) localStorage.setItem('kt:fav', JSON.stringify(fv1)); } catch (e) {}
   /* und „zuletzt offen“ zeigte nach einem abgebrochenen Import auf ein Stück, das es nicht mehr gibt */
@@ -7384,6 +7491,7 @@ var BK_PV = ['Datei wird gelesen', 'Ton wird gelesen', 'Tastatur im Video wird g
 var STEPMAP = [[/^Datei wird gelesen/, 0, 0, ''], [/^Ton wird entschlüsselt/, 1, 1, ''], [/^Tastatur wird gesucht/, 2, 1, ''],
   [/^Fallende Noten werden gelesen/, 3, 2, 'Die fallenden Noten werden gelesen.'], [/^Lücken werden nachgelesen/, 3, 2, 'Lücken werden nachgelesen.'], [/^Video wird Bild für Bild gelesen/, 3, 2, 'Das Video wird Bild für Bild gelesen.'],
   [/^Abgleich mit der Tonspur/, 3, 2, 'Die Noten werden mit dem Ton abgeglichen.'], [/^Ton wird vorbereitet/, 3, 2, 'Die App hört sich den Ton an.'], [/^KI-Modell wird (geladen|gestartet)/, 3, 2, 'Die Tonerkennung wird geladen.'],
+  [/^Tonerkennung wird geladen/, 3, 2, 'Die Tonerkennung wird geladen, beim ersten Mal sind das 17 MB.'], [/^Bild und Ton werden verglichen/, 3, 2, 'Jeder Ton aus dem Bild wird mit dem Ton verglichen.'],
   [/^Klavier-KI wird geladen/, 3, 2, 'Die Tonerkennung wird geladen, beim ersten Mal sind das 11 MB.'], [/^Töne werden erkannt/, 3, 2, 'Die App hört sich den Ton an.'], [/^Hände und Finger/, 4, 3, '']];
 function bkHome() { var bx = document.querySelector('#busy .box'), pg = BK.pg || document.querySelector('#busy .bk-prog'), bt = BK.bt || document.getElementById('busytxt'), er = document.getElementById('busyerr'); if (bx && pg && er) { bx.insertBefore(pg, er); bx.insertBefore(bt, er); } if (BK.pl && BK.pl.parentNode) BK.pl.parentNode.removeChild(BK.pl); }
 function bkReset() { bkHome(); $('busy').classList.remove('bkfail'); BK.steps = []; BK.at = -1; BK.praw = BK.von = BK.auf = null; BK.pz = 0; $('bksteps').innerHTML = ''; $('bkpct').textContent = ''; }
@@ -7474,6 +7582,7 @@ function bkResult(msg) {
 }
 function bkFrageZu() { if (BK.frage) { BK.frage = false; if ($('ctitle').textContent === 'Analyse abbrechen?') $('cdlg').hidden = true; } }   /* offene Rückfrage nicht stehen lassen, wenn die Analyse inzwischen fertig ist */
 function busyDone(msg) {
+  erkFertig();
   bkFrageZu(); impMarkOff(); bkHome();
   if (BK.later) { var lt = BK.later; BK.later = null; setTimeout(function () { toast(lt); }, 1300); }
   BK.steps.length && ($('bksteps').innerHTML = bkPlan().map(function (s) { return '<li class="ok"><i></i>' + s + '</li>'; }).join(''));
@@ -7518,6 +7627,7 @@ function impErrText(e) {
 }
 function KTAudio_LIM(k) { return window.KTAudio ? KTAudio.LIM[k] : { maxSec: 900, maxOtherBytes: 250e6 }[k]; }
 function busyFail(e) {
+  erkFertig();
   bkFrageZu();
   var x = impErrText(e);
   busy(true, x.t[0], x.t[1], 0);
@@ -7571,6 +7681,7 @@ $('busycancel').onclick = function () {
   busyAbbruch();
 };
 function busyAbbruch(still) {
+  erkFertig();
   BK.frage = false; LIBWEG = null;
   BK.auto = false; BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
   busy(false); impMarkOff(); BK.later = null; S.raw = null; S.scan = null; S.preset = null;
@@ -7710,6 +7821,7 @@ function syncSheetPages() {
   $('navstueckt').textContent = nm ? nm : 'Erkennung, Video, Thema für dieses Lied';
   $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
   var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
+  var pl = own ? pruefListe() : []; show('pruefen', own && !!S.file && pruefOn()); if ($('pruefinfo')) $('pruefinfo').textContent = !pl.length ? 'Jeden Ton antippen, Hand ändern, löschen oder neu setzen' : pl.length === 1 ? 'Bei 1 Stelle ist sich die App nicht sicher' : 'Bei ' + pl.length + ' Stellen ist sich die App nicht sicher';
   show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('vornoten', own && !!S.file && vorDa()); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
   /* Alte Handstile nur, wenn sie in der aktiven Ansicht wirken */
   var spr = S.set.rstage === true && S.set.hspr === true, hon = !!S.set.hands;
@@ -7730,7 +7842,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#sGfx button'), function
 $('uebliz').addEventListener('toggle', function () {
   if (!this.open || $('uebl').children.length) return;
   $('ueblnoten').innerHTML = '<p><b>Notensätze</b>Mutopia-Projekt, bearbeitet und in Stufen gesetzt. ' + (window.KTSammlung ? KTSammlung.nennung() : '') + '. Diese fünf bearbeiteten Sätze stehen unter derselben Lizenz.</p>';
-  [['Apache 2.0', 'LIZENZ-Apache-2.0'], ['Klavier-KI', 'LIZENZ-KlavierKI'], ['Hör-KI', 'LIZENZ-HoerKI'], ['Klavierklang', 'piano/LIZENZ'], ['Notensätze', 'beispiel/LIZENZEN'], ['three.js', 'LIZENZ-three'], ['Handmodell', 'LIZENZ-Handmodell'], ['Outfit', 'LIZENZ-Outfit'], ['Cormorant', 'LIZENZ-Cormorant'], ['Playfair', 'LIZENZ-Schrift-Playfair'], ['Bodoni', 'LIZENZ-Schrift-Bodoni'], ['Schibsted', 'LIZENZ-Schrift-Schibsted']].forEach(function (q) {
+  [['Apache 2.0', 'LIZENZ-Apache-2.0'], ['Tonerkennung', 'LIZENZ-KlavierOhr'], ['Klavier-KI', 'LIZENZ-KlavierKI'], ['Hör-KI', 'LIZENZ-HoerKI'], ['Klavierklang', 'piano/LIZENZ'], ['Notensätze', 'beispiel/LIZENZEN'], ['three.js', 'LIZENZ-three'], ['Handmodell', 'LIZENZ-Handmodell'], ['Outfit', 'LIZENZ-Outfit'], ['Cormorant', 'LIZENZ-Cormorant'], ['Playfair', 'LIZENZ-Schrift-Playfair'], ['Bodoni', 'LIZENZ-Schrift-Bodoni'], ['Schibsted', 'LIZENZ-Schrift-Schibsted']].forEach(function (q) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = q[0]; b.setAttribute('aria-pressed', 'false'); $('uebl').appendChild(b);
     b.onclick = function () {
       var zu = b.classList.contains('on'), t = $('uebtxt'); Array.prototype.forEach.call($('uebl').children, function (x) { x.classList.toggle('on', x === b && !zu); x.setAttribute('aria-pressed', x === b && !zu ? 'true' : 'false'); });
