@@ -325,36 +325,111 @@
     var rows = (t - this.tFirst < 2 ? Math.round(c.kt * 0.86) : c.y1) - c.y0;
     var lit = new Uint8Array(nk * rows), cxs = new Float32Array(nk * rows), hueR = new Float32Array(nk), hueG = new Float32Array(nk), hueB = new Float32Array(nk), hueN = new Float32Array(nk);
     var minW = ww * 0.42, blkW1 = c.blkW1 || ww * 0.86, satMin = c.satMin || 0;
+    /* 27.12. (Aria Math, Lava-Blöcke in einer Farbe): Helle blasse Flecken im Muster eines Blocks und weiße Schrift davor zerteilten
+       eine Zeile in Stücke. Die Mitte eines Stücks liegt neben der Mitte des Blocks, das gab Geistertöne auf der schwarzen Nachbartaste.
+       Blasse helle Punkte (hell genug, aber ohne die Farbe der Blöcke) teilen einen Lauf deshalb nicht mehr, wenn das Ganze so breit
+       ist wie ein einzelner Block (0,8 Blockbreiten bis anderthalb Punkte darüber). Alles andere bleibt geteilt wie bisher: bei breiteren
+       Läufen trennt ein heller Rand zwei Nachbarblöcke, bei schmaleren ist es die helle Kante am Blockende (eigene Testvideos).
+       Im tiefen Bereich der ersten zwei Sekunden gilt das nicht: dort liegen Rauch und Funken direkt an den Blöcken. Rückfall: cal.blass = 0.
+       Diese Regel und die Regel „dunkel“ weiter unten gelten nur bei farbigen Blöcken (satMin über 0) und sind einzeln abschaltbar. */
+    var bls = satMin > 0 && c.blass !== 0, dkl = satMin > 0 && c.dunkel !== 0 && !(c.view && c.view.hohl);
+    var softG = bls || dkl ? Math.max(2, Math.round(ww * 0.25)) : 0, oneW = blkW1 + 1.5, oneU = blkW1 * 0.8, rowsN = c.y1 - c.y0;
+    /* linker und rechter Rand des Laufs je Taste und Zeile (nur bei einem einzelnen Block), für die Taille weiter unten */
+    var xls = new Float32Array(nk * rows), xrs = new Float32Array(nk * rows), keyOf = this.keyOf, pcs = [];
+    function put(r, base, st, en) {
+      var w = en - st; if (w < minW) return;
+      var nb = Math.max(1, Math.round((w - blkW1) / ww) + 1);
+      for (var q = 0; q < nb; q++) {
+        var cx = st + (q + 0.5) * w / nb, ki = -1, bd = 1e9;
+        /* nächste Taste nach Mitte des Blocks */
+        var k0 = keyOf[Math.max(0, Math.min(W - 1, Math.round(cx)))];
+        if (k0 < 0) continue;
+        for (var kk = Math.max(0, k0 - 2); kk <= Math.min(nk - 1, k0 + 2); kk++) { var dd = Math.abs(ks[kk].x - cx); if (dd < bd) { bd = dd; ki = kk; } }
+        if (bd > ww * 0.42) continue;
+        var o = ki * rows + r;
+        lit[o] = 1; cxs[o] = cx; if (nb === 1) { xls[o] = st; xrs[o] = en; } else { xls[o] = 0; xrs[o] = 0; }
+        var jc = base + Math.round(cx) * 4; hueR[ki] += d[jc]; hueG[ki] += d[jc + 1]; hueB[ki] += d[jc + 2]; hueN[ki]++;
+      }
+    }
+    /* 27.12. (eigenes Testvideo „lava“): Auch ein dunkler Fleck mitten im Block zerteilte eine Zeile, die Mitte des Stücks lag neben der
+       Blockmitte und der Ton zerfiel in zwei. Ein dunkler Punkt teilt deshalb nicht, wenn er ein Loch im Block ist: in seiner Spalte liegt
+       höchstens drei Zeilen darüber und darunter wieder ein heller Punkt. Die Lücke zwischen zwei Nachbarblöcken (darüber und darunter dunkel)
+       bleibt damit getrennt wie bisher, bei Rahmen-Blöcken (innen dunkel) gilt die Regel gar nicht. Dazu muss der Lauf bis dahin schon einen Punkt in
+       voller Blockhelligkeit haben (sT): Die schmale Fuge zwischen zwei Tönen derselben Taste ist im verkleinerten Bild nur eine halbhelle
+       Zeile, deren Punkte um die Schwelle schwanken. Sie zu überbrücken hätte zwei Töne verschmolzen (Testvideo eng einfarbig).
+       Rückfall: cal.dunkel = 0 */
+    var sT = th + 0.5 * (th - (c.bg || 0));
+    function hellP(xx, yy) { var jq = (yy * W + xx) * 4, q0 = d[jq], q1 = d[jq + 1], q2 = d[jq + 2]; return (q0 > q1 ? (q0 > q2 ? q0 : q2) : (q1 > q2 ? q1 : q2)) > th; }
+    function innen(xx, yy) {
+      var ob = 0, un = 0;
+      for (var q = 1; q <= 3; q++) { if (!ob && yy - q >= 0 && hellP(xx, yy - q)) ob = 1; if (!un && hellP(xx, yy + q)) un = 1; }
+      return ob && un;
+    }
     for (var r = 0; r < rows; r++) {
-      var y = c.y0 + r, base = y * W * 4, st = -1;
+      var y = c.y0 + r, base = y * W * 4, st = -1, le = 0, sg = 0, ps = 0, mxv = 0;
       for (var x = 0; x <= W; x++) {
-        var on = false;
-        if (x < W) { var j = base + x * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], v = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B); on = v > th && (!satMin || v - (R < Gg ? (R < B ? R : B) : (Gg < B ? Gg : B)) > satMin * v); }
-        if (on && st < 0) st = x;
-        else if (!on && st >= 0) {
-          var w = x - st;
-          if (w >= minW) {
-            var nb = Math.max(1, Math.round((w - blkW1) / ww) + 1);
-            for (var q = 0; q < nb; q++) {
-              var cx = st + (q + 0.5) * w / nb, ki = -1, bd = 1e9;
-              /* nächste Taste nach Mitte des Blocks */
-              var k0 = this.keyOf[Math.max(0, Math.min(W - 1, Math.round(cx)))];
-              if (k0 < 0) continue;
-              for (var kk = Math.max(0, k0 - 2); kk <= Math.min(nk - 1, k0 + 2); kk++) { var dd = Math.abs(ks[kk].x - cx); if (dd < bd) { bd = dd; ki = kk; } }
-              if (bd > ww * 0.42) continue;
-              lit[ki * rows + r] = 1; cxs[ki * rows + r] = cx;
-              var jc = base + Math.round(cx) * 4; hueR[ki] += d[jc]; hueG[ki] += d[jc + 1]; hueB[ki] += d[jc + 2]; hueN[ki]++;
-            }
-          }
-          st = -1;
+        var on = 0;
+        if (x < W) { var j = base + x * 4, R = d[j], Gg = d[j + 1], B = d[j + 2], v = R > Gg ? (R > B ? R : B) : (Gg > B ? Gg : B); if (v > th) on = !satMin || v - (R < Gg ? (R < B ? R : B) : (Gg < B ? Gg : B)) > satMin * v ? 2 : 1; }
+        if (on === 2) {
+          /* 27.12. (Endprüfung): Die Stückgrenze hing an der Helligkeit. War der erste Punkt nach einer überbrückten Lücke heller als
+             alle davor, wurde die Grenze nicht gemerkt, und ein breiter Lauf aus zwei Blöcken konnte später nicht mehr geteilt werden. */
+          if (st < 0) { st = x; ps = x; pcs.length = 0; mxv = 0; }
+          else if (sg) { pcs.push(ps, le); ps = x; }
+          if (v > mxv) mxv = v;
+          le = x + 1; sg = 0;
+        } else if (x < W && st >= 0 && sg < softG && r < rowsN && ((bls && on === 1) || (dkl && mxv > sT && innen(x, y)))) sg++;
+        else if (st >= 0) {
+          if (pcs.length && (le - st > oneW || le - st < oneU)) { for (var pi = 0; pi < pcs.length; pi += 2) put(r, base, pcs[pi], pcs[pi + 1]); put(r, base, ps, le); }
+          else put(r, base, st, le);
+          st = -1; sg = 0;
         }
       }
+    }
+    /* 27.12.: Ein Block bleibt in seiner Spalte. Liegt die Mitte eines Blocks fast genau zwischen zwei Tasten (die Blöcke haben oft ein
+       eigenes Raster neben der gefilmten Klaviatur), sprangen seine Zeilen zwischen beiden Spalten hin und her. Jede Spalte sah dann
+       eigene Stücke mit eigenen Kanten, und nach dem Verfeinern des Rasters lagen alle auf derselben Taste: doppelte Töne.
+       Setzt eine Zeile genau fort, was die Zeile darüber in der Nachbarspalte begonnen hat (beide Ränder höchstens anderthalb Punkte
+       daneben), gehört sie dorthin. Enger darf die Regel nicht sein als ein Block: mit einer Toleranz nur für die Mitte klebten im
+       Triller E und Dis aneinander (eigene Testvideos). Bei Blöcken, die nur ein Rahmen sind, bleibt die Regel aus: dort brachte sie
+       im Test einen doppelten Ton. Rückfall: cal.spalte = 0 */
+    if (c.spalte !== 0 && !(c.view && c.view.hohl)) {
+      for (r = 1; r < rows; r++) for (var k1 = 0; k1 < nk; k1++) {
+        var o1 = k1 * rows + r;
+        if (!lit[o1] || lit[o1 - 1]) continue;
+        for (var sd = -1; sd <= 1; sd += 2) {
+          var kn = k1 + sd; if (kn < 0 || kn >= nk || Math.abs(ks[kn].x - ks[k1].x) > ww * 0.75) continue;
+          var o2 = kn * rows + r;
+          if (lit[o2 - 1] && !lit[o2] && xrs[o1] > xls[o1] && xrs[o2 - 1] > xls[o2 - 1] && Math.abs(xls[o2 - 1] - xls[o1]) <= 1.5 && Math.abs(xrs[o2 - 1] - xrs[o1]) <= 1.5) { lit[o2] = 1; cxs[o2] = cxs[o1]; xls[o2] = xls[o1]; xrs[o2] = xrs[o1]; lit[o1] = 0; break; }
+        }
+      }
+    }
+    /* 27.12. (Aria Math): Tonwiederholungen, deren Blöcke sich berühren. Blöcke mit runden Ecken haben an der Berührung eine Taille:
+       an beiden äußeren Rändern wird die Zeile dunkler als die vollen Zeilen darüber und darunter, in der Mitte bleibt sie hell (die fünf
+       Spalten unten sehen deshalb nichts). Ohne diese Naht wurden zwei Töne zu einem langen. Ein Fleck im Muster trifft nur einen Rand
+       und zählt nicht. Gemessen wird die Helligkeit der zwei äußersten Punkte je Seite, weil sich die Blöcke oft ein paar Zeilen
+       überlappen und der Rand bei halber Auflösung dann nur noch dunkler wird, aber nicht mehr sichtbar einrückt. Rückfall: cal.taille = 0 */
+    var naht = new Uint8Array(nk * rows), TW = c.taille == null ? 0.74 : c.taille;
+    function hv(q, x) { var jh = ((c.y0 + q) * W + x) * 4, h1 = d[jh], h2 = d[jh + 1], h3 = d[jh + 2]; return h1 > h2 ? (h1 > h3 ? h1 : h3) : (h2 > h3 ? h2 : h3); }
+    if (TW) {
+      for (var k = 0; k < nk; k++) for (r = 2; r < rows - 2; r++) {
+        var oo = k * rows + r;
+        if (!lit[oo] || !lit[oo - 1] || !lit[oo + 1]) continue;
+        var wA = 0, lA = 0, rA = 0, wB = 0, lB = 0, rB = 0, q4, o4, w4;
+        for (q4 = Math.max(0, r - 4); q4 < r - 1; q4++) { o4 = k * rows + q4; w4 = lit[o4] ? xrs[o4] - xls[o4] : 0; if (w4 > wA) { wA = w4; lA = xls[o4]; rA = xrs[o4]; } }
+        for (q4 = r + 2; q4 <= Math.min(rows - 1, r + 4); q4++) { o4 = k * rows + q4; w4 = lit[o4] ? xrs[o4] - xls[o4] : 0; if (w4 > wB) { wB = w4; lB = xls[o4]; rB = xrs[o4]; } }
+        var wm4 = Math.min(wA, wB); if (wm4 < blkW1 * 0.8 || wm4 < 6 || Math.abs(wA - wB) > 0.25 * Math.max(wA, wB)) continue;
+        var eL4 = Math.round(Math.max(lA, lB)), eR4 = Math.round(Math.min(rA, rB)) - 1, LA = 0, LB = 0, RA = 0, RB = 0, e4;
+        for (q4 = Math.max(0, r - 4); q4 < r - 1; q4++) if (lit[k * rows + q4]) { e4 = hv(q4, eL4) + hv(q4, eL4 + 1); if (e4 > LA) LA = e4; e4 = hv(q4, eR4) + hv(q4, eR4 - 1); if (e4 > RA) RA = e4; }
+        for (q4 = r + 2; q4 <= Math.min(rows - 1, r + 4); q4++) if (lit[k * rows + q4]) { e4 = hv(q4, eL4) + hv(q4, eL4 + 1); if (e4 > LB) LB = e4; e4 = hv(q4, eR4) + hv(q4, eR4 - 1); if (e4 > RB) RB = e4; }
+        if (hv(r, eL4) + hv(r, eL4 + 1) < TW * Math.min(LA, LB) && hv(r, eR4) + hv(r, eR4 - 1) < TW * Math.min(RA, RB)) naht[oo] = 1;
+      }
+      for (var o5 = 0; o5 < naht.length; o5++) if (naht[o5]) lit[o5] = 0;
     }
     /* Nahtstellen zwischen direkt aufeinanderfolgenden Blöcken (gleiche Taste, kurz nacheinander).
        Eine echte Naht ist über die ganze Blockbreite dunkel. Ein dunkler Fleck in einer Block-Struktur (z. B. Lava-Muster)
        trifft nur einzelne Spalten: der darf den Ton nicht in zwei teilen. Deshalb fünf Spalten quer über den Block prüfen. */
     var colv = new Float32Array(rows * 5), OFS = [-0.3, -0.15, 0, 0.15, 0.3];
-    for (var k = 0; k < nk; k++) {
+    for (k = 0; k < nk; k++) {
       var any = 0, sxk = 0; for (r = 0; r < rows; r++) if (lit[k * rows + r]) { any++; sxk += cxs[k * rows + r]; }
       if (any < 4) continue;
       var xc = sxk / any, bw = ks[k].b ? ww * 0.55 : ww * 0.85;
@@ -382,18 +457,32 @@
       if (any2 < 4) continue;
       var xm = sx2 / any2, bw2 = ks[k].b ? ww * 0.55 : ww * 0.85, xl = Math.max(0, Math.round(xm - 0.36 * bw2)), xr = Math.min(W - 1, Math.round(xm + 0.36 * bw2));
       for (r = 1; r < rows - 1; r++) {
-        if (lit[k * rows + r]) continue;
+        if (lit[k * rows + r] || naht[k * rows + r]) continue;
         var up = -1, dn = -1;
         for (var q3 = r - 1; q3 >= Math.max(0, r - 3); q3--) if (lit[k * rows + q3]) { up = q3; break; }
         for (q3 = r + 1; q3 <= Math.min(rows - 1, r + 3); q3++) if (lit[k * rows + q3]) { dn = q3; break; }
         if (up < 0 || dn < 0) continue;
         var edgesBright = true;
+        /* 27.12.: Ist der Block breiter als die Taste (Aria Math: 1,2 Tastenbreiten), liegen die beiden Prüfpunkte oben zu weit innen und
+           sehen die Taille einer echten Naht nicht. Sind die äußersten Punkte der vollen Zeilen darüber und darunter beide dunkel,
+           ist es eine Naht. Rückfall: cal.rand = 0 */
+        var eL = -1, eR = -1;
+        if (c.rand !== 0) {
+          var wU = 0, wD = 0, lU = 0, rU = 0, lD = 0, rD = 0, o6, w6;
+          for (q3 = up; q3 >= Math.max(0, up - 3); q3--) { o6 = k * rows + q3; w6 = lit[o6] ? xrs[o6] - xls[o6] : 0; if (w6 > wU) { wU = w6; lU = xls[o6]; rU = xrs[o6]; } }
+          for (q3 = dn; q3 <= Math.min(rows - 1, dn + 3); q3++) { o6 = k * rows + q3; w6 = lit[o6] ? xrs[o6] - xls[o6] : 0; if (w6 > wD) { wD = w6; lD = xls[o6]; rD = xrs[o6]; } }
+          if (wU >= blkW1 * 0.8 && wD >= blkW1 * 0.8) { eL = Math.round(Math.max(lU, lD)) + 1; eR = Math.round(Math.min(rU, rD)) - 2; }
+        }
         for (q3 = up + 1; q3 < dn; q3++) {
           var yy = c.y0 + q3, jl = (yy * W + xl) * 4, jr = (yy * W + xr) * 4;
           var vl = Math.max(d[jl], d[jl + 1], d[jl + 2]), vr = Math.max(d[jr], d[jr + 1], d[jr + 2]);
           if (!(vl > th && vr > th)) { edgesBright = false; break; }
+          if (eR > eL && eL >= 0 && eR < W) {
+            var je = (yy * W + eL) * 4, jf = (yy * W + eR) * 4;
+            if (Math.max(d[je], d[je + 1], d[je + 2]) <= th && Math.max(d[jf], d[jf + 1], d[jf + 2]) <= th) { edgesBright = false; break; }
+          }
         }
-        if (edgesBright) for (q3 = up + 1; q3 < dn; q3++) { lit[k * rows + q3] = 1; cxs[k * rows + q3] = xm; }
+        if (edgesBright) for (q3 = up + 1; q3 < dn; q3++) { lit[k * rows + q3] = 1; cxs[k * rows + q3] = xm; xls[k * rows + q3] = 0; xrs[k * rows + q3] = 0; }
       }
     }
     /* senkrechte Läufe je Taste → Unterkante (Notenanfang) und Oberkante (Notenende) */
@@ -453,6 +542,26 @@
       var on = x < W && colc[x] >= thr;
       if (on) { if (st < 0) { st = x; mass = 0; } gap = 0; mass += colc[x]; }
       else if (st >= 0) { gap++; if (gap > c.ww * 0.6 || x === W) { var e = x - gap; if (e - st > c.ww * 1.2) blobs.push([st, e, mass]); st = -1; gap = 0; } }
+    }
+    /* 27.12.: Liegen beide Hände dicht beieinander, verschmelzen sie zu einem breiten Fleck. Das Profil hat dann meist zwei Buckel mit
+       einem Tal dazwischen. Stelle, Tiefe (Tal geteilt durch den kleineren Buckel) und Sohle des Tals werden gemerkt, handsNeu trennt dort.
+       Ein Fleck ist damit [links, rechts, Masse, Tal, Tiefe, Sohle links, Sohle rechts], die letzten vier nur bei breiten Flecken. */
+    for (var bi = 0; bi < blobs.length; bi++) {
+      var bb = blobs[bi], ba = bb[0], n5 = bb[1] - ba + 1, k5;
+      if (n5 - 1 < c.ww * 6) continue;
+      var sm = new Float32Array(n5), lm = new Float32Array(n5), rm = new Float32Array(n5);
+      for (k5 = 0; k5 < n5; k5++) { var s5 = 0; for (var q5 = Math.max(0, ba + k5 - 2); q5 <= Math.min(W - 1, ba + k5 + 2); q5++) s5 += colc[q5]; sm[k5] = s5 / 5; }
+      for (k5 = 0; k5 < n5; k5++) lm[k5] = Math.max(k5 ? lm[k5 - 1] : 0, sm[k5]);
+      for (k5 = n5 - 1; k5 >= 0; k5--) rm[k5] = Math.max(k5 < n5 - 1 ? rm[k5 + 1] : 0, sm[k5]);
+      var m25 = Math.floor(c.ww * 2.5), w5 = Math.floor(c.ww), bq = 9, bx = 0;
+      for (k5 = m25; k5 <= n5 - 1 - m25; k5++) { var qv = sm[k5] / Math.max(1e-6, Math.min(lm[k5 - w5], rm[k5 + w5])); if (qv < bq) { bq = qv; bx = ba + k5; } }
+      if (bx) {
+        /* Talsohle: der Bereich um das Tal, in dem das Profil flach bleibt. Dort hängen oft beide Daumen, die Grenze liegt irgendwo darin. */
+        var kx = bx - ba, tv = Math.max(sm[kx] * 1.5, 0.5 * Math.min(lm[kx - w5], rm[kx + w5])), ka = kx, kb5 = kx;
+        while (ka > 0 && sm[ka - 1] < tv) ka--;
+        while (kb5 < n5 - 1 && sm[kb5 + 1] < tv) kb5++;
+        bb[3] = bx; bb[4] = bq; bb[5] = ba + ka; bb[6] = ba + kb5;
+      }
     }
     blobs.sort(function (a, b) { return b[2] - a[2]; });
     this.hands.push({ t: t, b: blobs.slice(0, 3) });
@@ -609,37 +718,8 @@
     var with2 = H.filter(function (h) { return h.b.length >= 2 || (h.b.length === 1 && h.b[0][1] - h.b[0][0] > ww * 2); }).length;
     var mode = 'none';
     if (H.length && with2 / H.length > 0.4) mode = 'video';
-    if (mode === 'video') {
-      /* Spur beider Handmitten über die Zeit */
-      var track = [], lastL = null, lastR = null;
-      H.forEach(function (h) {
-        var b = h.b.slice(0, 2).sort(function (p, q) { return p[0] - q[0]; }), Lc = null, Rc = null, Lr = null, Rr = null;
-        if (b.length === 2 && b[1][2] > b[0][2] * 0.15 && b[0][2] > b[1][2] * 0.15) { Lr = b[0]; Rr = b[1]; }
-        else if (b.length >= 1) {
-          var one = h.b[0], cx = (one[0] + one[1]) / 2;
-          if (lastL != null && lastR != null) { if (Math.abs(cx - lastL) < Math.abs(cx - lastR)) Lr = one; else Rr = one; }
-        }
-        if (Lr) Lc = (Lr[0] + Lr[1]) / 2; if (Rr) Rc = (Rr[0] + Rr[1]) / 2;
-        if (Lc != null) lastL = Lc; if (Rc != null) lastR = Rc;
-        track.push({ t: h.t, L: Lr, R: Rr, Lc: lastL, Rc: lastR });
-      });
-      var ti = 0;
-      notes.forEach(function (n) {
-        while (ti + 1 < track.length && track[ti + 1].t <= n.s + 0.05) ti++;
-        var sc = { L: 0, R: 0 };
-        for (var q = Math.max(0, ti - 3); q <= Math.min(track.length - 1, ti + 3); q++) {
-          var T = track[q], wgt = 1 / (1 + Math.abs(T.t - n.s) * 4);
-          ['L', 'R'].forEach(function (hk) {
-            var r = T[hk], cc = T[hk + 'c'];
-            if (r && n.x >= r[0] - ww * 0.6 && n.x <= r[1] + ww * 0.6) sc[hk] += 2 * wgt;
-            if (cc != null) sc[hk] += wgt * Math.max(0, 1 - Math.abs(n.x - cc) / (ww * 7));
-          });
-        }
-        if (Math.abs(sc.L - sc.R) > 0.15) n.h = sc.L > sc.R ? 'L' : 'R';
-      });
-      this.handMode = 'video';
-      return;
-    }
+    if (mode === 'video' && c.handneu !== 0) { this.handsNeu(notes); this.handMode = 'video'; return; }
+    if (mode === 'video') { this.handsAlt(notes); this.handMode = 'video'; return; }
     /* Farben: zwei deutlich verschiedene Farbtöne → zwei Hände.
        13.12.: Abstand der beiden Farbgruppen wurde verkehrt herum gespeichert (180 minus Abstand). Dadurch galt ein einfarbiges Video
        als zweifarbig und die Hände wurden zufällig nach Farbrauschen geteilt (Test einfarbig: 50 bis 74 % richtig). Jetzt zählt der echte
@@ -665,6 +745,288 @@
       }
     }
     this.handMode = 'none';
+  };
+  /* Spur beider Handmitten über die Zeit (bis 27.12. der einzige Weg). Jetzt der Rückfall mit cal.handneu = 0, und handsNeu nimmt ihn
+     für Töne, zu denen kein Bild eine zugeordnete Hand zeigt. */
+  Extractor.prototype.handsAlt = function (notes) {
+    var H = this.hands, ww = this.c.ww;
+    var track = [], lastL = null, lastR = null;
+    H.forEach(function (h) {
+      var b = h.b.slice(0, 2).sort(function (p, q) { return p[0] - q[0]; }), Lc = null, Rc = null, Lr = null, Rr = null;
+      if (b.length === 2 && b[1][2] > b[0][2] * 0.15 && b[0][2] > b[1][2] * 0.15) { Lr = b[0]; Rr = b[1]; }
+      else if (b.length >= 1) {
+        var one = h.b[0], cx = (one[0] + one[1]) / 2;
+        if (lastL != null && lastR != null) { if (Math.abs(cx - lastL) < Math.abs(cx - lastR)) Lr = one; else Rr = one; }
+      }
+      if (Lr) Lc = (Lr[0] + Lr[1]) / 2; if (Rr) Rc = (Rr[0] + Rr[1]) / 2;
+      if (Lc != null) lastL = Lc; if (Rc != null) lastR = Rc;
+      track.push({ t: h.t, L: Lr, R: Rr, Lc: lastL, Rc: lastR });
+    });
+    var ti = 0;
+    notes.forEach(function (n) {
+      while (ti + 1 < track.length && track[ti + 1].t <= n.s + 0.05) ti++;
+      var sc = { L: 0, R: 0 };
+      for (var q = Math.max(0, ti - 3); q <= Math.min(track.length - 1, ti + 3); q++) {
+        var T = track[q], wgt = 1 / (1 + Math.abs(T.t - n.s) * 4);
+        ['L', 'R'].forEach(function (hk) {
+          var r = T[hk], cc = T[hk + 'c'];
+          if (r && n.x >= r[0] - ww * 0.6 && n.x <= r[1] + ww * 0.6) sc[hk] += 2 * wgt;
+          if (cc != null) sc[hk] += wgt * Math.max(0, 1 - Math.abs(n.x - cc) / (ww * 7));
+        });
+      }
+      if (Math.abs(sc.L - sc.R) > 0.15) n.h = sc.L > sc.R ? 'L' : 'R';
+    });
+  };
+  /* 27.12. (Marvin 19:54: „springt manchmal komisch ... einige Noten von der falschen Hand“, nachgemessen an seinem Video Aria Math):
+     Der alte Weg kannte je Bild nur die Mitte jeder Hand. Rückten die Hände zusammen, las er sie als einen Fleck und gab alles darunter
+     einer Hand (Sekunde 51 bis 54: die ganze linke Begleitfigur lag rechts). Ein einzelner Fleck bekam die Hand, deren letzte Mitte näher
+     lag, auch wenn er klar die andere Hand war, die gerade wanderte. Neu:
+     - Getrennt wird an einer Lücke zwischen den Flecken oder an einem Tal im Profil eines breiten Flecks (addHands), und zwar dort,
+       wo beide Seiten am ehesten so breit sind wie eine Hand. Ein Fleck zählt nur, wenn er mindestens zweieinhalb Tasten breit ist
+       und kein fester Fleck im Bild ist (siehe unten).
+     - Ein einzelner Fleck gehört der Hand, an die er im Bild davor oder danach anschließt (vorwärts und rückwärts verfolgt). Deckt er
+       beide Hände des Nachbarbilds, stecken beide darin. Überkreuzte Hände werden an einem Widerspruch in der Verfolgung erkannt.
+     - Jeder Ton fragt die Bilder direkt um seinen Anschlag. Tief unter einer Hand oder außen neben ihr zählt das Bild voll. In der
+       Daumenzone zwischen den Händen gibt es nur einen Hinweis, und wo beide Hände gleich nah sind, stimmt es gar nicht ab. Solche
+       Töne bleiben offen oder unsicher, die Hand-KI entscheidet sie aus dem Zusammenhang.
+     - n.hc sagt, wie sicher das Video ist: 2 = klar zu sehen (die App hält diese Hand fest), 1 = Hinweis, 0 = nichts.
+     - Zeigt um den Anschlag kein Bild eine zugeordnete Hand, bleibt der Hinweis des alten Wegs (handsAlt).
+     Gemessen (tests/erkennung/LIES-MICH.txt, Abschnitt 27.12.): An seinem Video, an Standbildern geprüft, in vier Bildfolgen
+     kein Ton falsch zugeteilt (linke Begleitfigur 41 bis 42 von 42 richtig, vorher 29; Anfang mit nur einer Hand 39 von 39, vorher 1;
+     Glissando, Bass und Diskant alle richtig). In der App nach Hand-KI und Nachkorrektur: 14 falsche Hände von 1235 geprüften Tönen
+     auf 0 bis 1. Old Doll: Anfang und die Stelle mit überkreuzten Händen richtig. Rückfall: cal.handneu = 0 */
+  Extractor.prototype.handsNeu = function (notes) {
+    var c = this.c, H = this.hands, ww = c.ww, F = [], w1 = [], i;
+    function byX(p, q) { return p[0] - q[0]; }
+    /* Fester Fleck: etwas im Bild, das wie Haut aussieht und sich nie bewegt (Old Doll: ein matter Schimmer auf der Leiste unter den
+       Tasten, in jedem Bild, auch wenn keine Hand zu sehen ist; stand eine echte Hand daneben, sah er aus wie die zweite Hand und
+       warf die Verfolgung um). Das zählt nicht als Hand: schmal, leicht, flach (eine Hand reicht von den Tasten über die Leiste, der
+       Schimmer ist wenige Zeilen hoch) und über das ganze Video verteilt immer wieder an derselben Stelle. */
+    var m1 = [], zahl = {}, fest = [], bw = ww * 0.5, bandH = c.hy1 - c.hy0 + 1, kz;
+    H.forEach(function (h) { if (h.b.length) m1.push(h.b[0][2]); });
+    m1.sort(function (p, q) { return p - q; });
+    var Mh = m1.length ? m1[Math.floor(m1.length * 0.75)] : 0, dauer = H.length ? H[H.length - 1].t - H[0].t : 0;
+    function flach(b) { return b[1] - b[0] < ww * 3.5 && b[2] < Mh * 0.35 && b[2] / (b[1] - b[0] + 1) < bandH * 0.12; }
+    H.forEach(function (h) { h.b.forEach(function (b) { if (flach(b)) { var kb = Math.floor((b[0] + b[1]) / 2 / bw), z = zahl[kb] || (zahl[kb] = [0, h.t, h.t]); z[0]++; z[2] = h.t; } }); });
+    for (kz in zahl) {
+      var z0 = zahl[kz], z1 = zahl[+kz + 1] || [0, z0[1], z0[2]];
+      if (z0[0] + z1[0] >= H.length * 0.15 && Math.max(z0[2], z1[2]) - Math.min(z0[1], z1[1]) >= dauer * 0.6) fest.push([+kz * bw, (+kz + 2) * bw]);
+    }
+    this.fest = fest;
+    function istFest(b) { if (!fest.length || !flach(b)) return false; var cx = (b[0] + b[1]) / 2; return fest.some(function (r) { return cx >= r[0] && cx < r[1]; }); }
+    function gross(h) { var m0 = 0; h.b.forEach(function (b) { if (!m0 && !istFest(b)) m0 = b[2]; }); return h.b.filter(function (b) { return b[1] - b[0] >= ww * 2.5 && b[2] >= m0 * 0.15 && !istFest(b); }); }
+    for (i = 0; i < H.length; i++) { var g0 = gross(H[i]).slice(0, 2); if (g0.length === 2) w1.push(g0[0][1] - g0[0][0], g0[1][1] - g0[1][0]); }
+    var Wh = w1.length >= 20 ? med(w1) : ww * 6, Wm = Math.max(Wh * 1.45, ww * 8.5);
+    H.forEach(function (h) {
+      var g = gross(h).sort(byX), f = { t: h.t, L: null, R: null, q: 0, one: null, v: null, id: '' };
+      if (!g.length) { F.push(f); return; }
+      /* mögliche Trennstellen: Lücken zwischen den Flecken und Täler in ihnen. Gewählt wird die, bei der beide Seiten am ehesten
+         so breit sind wie eine Hand. So fällt ein Daumen, der am Fleck der anderen Hand klebt, wieder zu seiner Hand. */
+      var A = g[0][0], E = g[g.length - 1][1], cuts = [], k, best = null, bs = 1e9;
+      for (k = 0; k + 1 < g.length; k++) cuts.push([g[k][1], g[k + 1][0], 2, 0]);
+      for (k = 0; k < g.length; k++) if (g[k][3] && g[k][4] <= 0.6) cuts.push([g[k][5], g[k][6], 1, g[k][4]]);
+      if (g.length === 1 && g[0][3]) f.v = [g[0][5], g[0][6], g[0][4]];
+      if (!cuts.length || (g.length === 1 && E - A < Wm)) { f.one = [A, E]; F.push(f); return; }
+      cuts.forEach(function (cu) { var sc = Math.abs(cu[0] - A - Wh) + Math.abs(E - cu[1] - Wh); if (sc < bs) { bs = sc; best = cu; } });
+      f.L = [A, best[0]]; f.R = [best[1], E]; f.q = best[2]; f.r = best[3];
+      F.push(f);
+    });
+    function ov(p, q) { return Math.max(0, Math.min(p[1], q[1]) - Math.max(p[0], q[0])); }
+    /* zu welcher Hand des Nachbarbilds gehört der einzelne Fleck o: 'L', 'R', 'LR' (beide Hände stecken darin) oder '' (unklar).
+       gL und gR: wo die Hand zuletzt lag, falls das Nachbarbild sie nicht zeigt (höchstens eine halbe Sekunde alt). Ohne das sprang
+       die Verfolgung auf die andere Hand, wenn eine Hand ein Bild lang nicht zu sehen war (sie leuchtet mit der Taste) und im
+       nächsten Bild nur die andere (Old Doll, Sekunde 136,7). */
+    function wer(o, last, gL, gR) {
+      var pL = last.L, pR = last.R;
+      if (pL && pR && pL[1] > pL[0] && pR[1] > pR[0] && ov(o, pL) >= 0.4 * (pL[1] - pL[0]) && ov(o, pR) >= 0.4 * (pR[1] - pR[0])) return 'LR';
+      if (!pL && gL) pL = gL; if (!pR && gR) pR = gR;
+      var oe = [o[0] - 3 * ww, o[1] + 3 * ww], oL = pL ? ov(oe, pL) : 0, oR = pR ? ov(oe, pR) : 0;
+      if (oL > 0 && oR > 0) { var cx = (o[0] + o[1]) / 2, dl = Math.abs(cx - (pL[0] + pL[1]) / 2), dr = Math.abs(cx - (pR[0] + pR[1]) / 2); return Math.abs(dl - dr) >= 2 * ww ? (dl < dr ? 'L' : 'R') : ''; }
+      return oL > 0 ? 'L' : oR > 0 ? 'R' : '';
+    }
+    /* mitX = 0: Bilder mit überkreuzten Händen (f.x) und daraus abgeleitete (f.u) geben ihre Zuordnung nicht weiter */
+    function lauf(dir, mitX) {
+      var last = null, mL = null, mR = null, lue = 0;
+      for (var k = dir > 0 ? 0 : F.length - 1; k >= 0 && k < F.length; k += dir) {
+        var f = F[k], o = f.one;
+        if (f.q || f.id) { lue = 0; last = mitX || !(f.x || f.u) ? f : null; if (!last) mL = mR = null; else { if (f.L) mL = f; if (f.R) mR = f; } continue; }
+        /* Ein Bild ohne erkannte Hand unterbricht die Verfolgung nicht, wenn die Hand danach an derselben Stelle wieder da ist (eine
+           Hand, die mit der Taste leuchtet, fehlt oft ein Bild lang; Old Doll, der Anfang). Sonst endet die Verfolgung wie bisher. */
+        if (!o) { lue = 1; continue; }
+        if (!last || Math.abs(f.t - last.t) >= 0.5) { last = mL = mR = null; lue = 0; continue; }
+        /* Passt der Fleck nach der Lücke nicht (er liegt woanders, oft die andere Hand, die gerade allein zu sehen ist), bleibt nur dieses
+           Bild offen. Die Verfolgung wartet weiter, bis die Hand an ihrer Stelle wieder da ist, höchstens die halbe Sekunde von oben.
+           (Old Doll, ein Import von mehreren: Ein einziges Bild bei 8,3 s zeigte nur die rechte Hand, daran riss die Verfolgung ab, und
+           acht Sekunden linke Hand am immer selben Platz blieben ohne Zuordnung.) */
+        if (lue) { if (!werFest(o, last)) continue; lue = 0; }
+        var id = wer(o, last, mL && Math.abs(f.t - mL.t) < 0.5 ? mL.L : null, mR && Math.abs(f.t - mR.t) < 0.5 ? mR.R : null);
+        if (id === 'LR') {
+          /* beide Hände stecken in diesem einen Fleck: an seinem Tal trennen, sonst dort, wo sie sich im Nachbarbild trennten */
+          var pA = last.L[0] <= last.R[0] ? last.L : last.R, pB = pA === last.L ? last.R : last.L;
+          /* Das Tal gilt nur, wenn beidseits mindestens eine Taste Hand bleibt (sonst hätte eine Hand keine Breite und jeder Fleck
+             danach „deckte“ sie). Ist der Fleck für zwei Hände zu schmal, bleibt das Bild unzugeordnet. */
+          var m = Math.min(o[1] - 2 * ww, Math.max(o[0] + 2 * ww, (pA[1] + pB[0]) / 2)), tal = f.v && f.v[2] <= 0.75 && f.v[0] - o[0] >= ww && o[1] - f.v[1] >= ww;
+          var cut = tal ? f.v : [m - 1.5 * ww, m + 1.5 * ww];
+          if (cut[0] - o[0] < 0.5 * ww || o[1] - cut[1] < 0.5 * ww) { last = mL = mR = null; continue; }
+          var le = [o[0], cut[0]], ri = [cut[1], o[1]];
+          if (pA === last.L) { f.L = le; f.R = ri; } else { f.L = ri; f.R = le; f.x = 1; }
+          f.q = 1; f.r = cut === f.v ? f.v[2] : 1; f.one = null; if (last.u) f.u = 1; last = mL = mR = f; continue;
+        }
+        /* Kein Anschluss (der Fleck liegt woanders oder zwischen beiden Händen): Auch dann bleibt nur dieses Bild offen, und die
+           Verfolgung wartet wie nach einer Lücke auf die Hand an ihrer Stelle. */
+        if (id) { f.id = id; f[id] = o; if (last.x || last.u) f.u = 1; last = f; if (id === 'L') mL = f; else mR = f; } else lue = 1;
+      }
+    }
+    /* streng, für den Widerspruch: Der Fleck liegt zur Hälfte auf der einen Hand des Nachbarbilds und kaum auf der anderen */
+    function werFest(o, g) {
+      var a = g.L ? ov(o, g.L) / Math.min(o[1] - o[0], g.L[1] - g.L[0]) : 0, b = g.R ? ov(o, g.R) / Math.min(o[1] - o[0], g.R[1] - g.R[0]) : 0;
+      return a >= 0.5 && b < 0.2 ? 'L' : b >= 0.5 && a < 0.2 ? 'R' : '';
+    }
+    lauf(1, 1); lauf(-1, 1);
+    /* Überkreuzte Hände (gemessen an Old Doll, Sekunde 79 bis 84: Die rechte Hand greift über die linke in den Bass und geht wieder,
+       die linke spielt allein weiter. Nach der Lage im Bild war die linke kurz „die rechte“, und die Verfolgung trug das vier Sekunden
+       weiter: 13 Töne der linken Hand galten fest als rechts). Erkennbar ist das an einem Widerspruch: Eine einzeln verfolgte Hand
+       liegt im nächsten Bild klar auf der Hand der anderen Seite, und die zwei Bilder danach bestätigen das. Dann liegen die Hände auf
+       einer Seite dieser Stelle überkreuzt, und zwar auf der kurzen: Kreuzen dauert Sekunden, die normale Lage Minuten. Getauscht wird
+       nur, wenn die kurze Seite höchstens drei Sekunden lang beide Hände zeigt und die andere mindestens dreimal so lang. Sonst ist es
+       kein Kreuzen, sondern ein Fehler der Verfolgung: Dann bleibt alles, wie es ist, und die einzeln verfolgte Hand an der Stelle gilt
+       nur als Hinweis. Was aus überkreuzten Bildern folgt, gilt ebenfalls höchstens als Hinweis (n.hc 1), nie als fest.
+       (Ohne diese Grenzen tauschte ein einziges falsch geteiltes Bild in Aria Math 48 Sekunden, gemessen beim Lesen jedes Bilds.) */
+    function sicher(o, k, dir, wd) {
+      var nb = 0, t0 = F[k].t;
+      for (var j = k + dir; j >= 0 && j < F.length && nb < 2 && Math.abs(F[j].t - t0) < 0.5; j += dir) { if (!F[j].q) continue; if (werFest(o, F[j]) !== wd) return false; nb++; }
+      return nb >= 2;
+    }
+    var ketten = [], kette = null, seg = null, vor = null, flips = 0, tausch = 0, k2, f2, marke = [];
+    for (k2 = 0; k2 < F.length; k2++) {
+      f2 = F[k2];
+      if (!f2.L && !f2.R) continue;
+      if (!vor || f2.t - vor.t >= 0.5) { seg = { a: k2, b: k2, d: 0, o: 0 }; kette = [seg]; ketten.push(kette); }
+      else {
+        var wd = '', os = 0;
+        if (!vor.q && vor.id && f2.q) { wd = werFest(vor.one, f2); if (wd === vor.id || !sicher(vor.one, k2, 1, wd)) wd = ''; else os = -1; }
+        if (!wd && !f2.q && f2.id && vor.q) { wd = werFest(f2.one, vor); if (wd === f2.id || !sicher(f2.one, k2 - 1, -1, wd)) wd = ''; else os = 1; }
+        if (wd) { seg = { a: k2, b: k2, d: 0, o: os }; kette.push(seg); flips++; }
+        if (f2.q) seg.d += Math.min(0.2, f2.t - vor.t);
+      }
+      seg.b = k2;
+      vor = f2;
+    }
+    if (flips) {
+      ketten.forEach(function (ke) {
+        if (ke.length < 2) return;
+        var d0 = 0, d1 = 0, j, g;
+        ke.forEach(function (sg, q) { if (q % 2) d1 += sg.d; else d0 += sg.d; });
+        var kurz = Math.min(d0, d1), lang = Math.max(d0, d1), kreuz = d0 >= d1 ? 1 : 0;
+        if (kurz <= 3 && lang >= 1 && lang >= 3 * kurz) {
+          tausch++;
+          ke.forEach(function (sg, q) {
+            if (q % 2 !== kreuz) return;
+            for (j = sg.a; j <= sg.b; j++) { g = F[j]; if (g.q) { var tl = g.L; g.L = g.R; g.R = tl; g.x = 1; } }
+          });
+        } else {
+          /* kein klares Kreuzen: die einzeln verfolgte Hand an jeder Widerspruchsstelle ist nur ein Hinweis */
+          ke.forEach(function (sg) {
+            if (!sg.o) return;
+            for (j = sg.o < 0 ? sg.a - 1 : sg.a; j >= 0 && j < F.length && !F[j].q && F[j].id; j += sg.o) { F[j].u = 1; marke.push(F[j]); }
+          });
+        }
+      });
+      if (tausch) {
+        /* einzeln verfolgte Hände neu zuordnen: zuerst nur von Bildern in normaler Lage aus, dann der Rest von den überkreuzten aus */
+        /* Auch ihre Marke „unsicher“ beginnt neu (sie stammte aus der Verfolgung vor dem Tausch). Die Marken der Widerspruchsstellen
+           ohne Tausch gelten danach wieder. */
+        F.forEach(function (g) { if (!g.q && g.id) { g.L = null; g.R = null; g.id = ''; g.u = 0; } });
+        lauf(1, 0); lauf(-1, 0); lauf(1, 1); lauf(-1, 1);
+        marke.forEach(function (g) { g.u = 1; });
+      }
+    }
+    this.kreuz = [flips, tausch];
+    this.spur = F;
+    /* 27.12. (Endprüfung, eigene Testvideos mit eng nebeneinander liegenden Händen: 3 von 20 festgehaltenen Tönen waren falsch, und
+       mit der Nachkorrektur der App wurden daraus 13 falsche Hände statt 7). Fest (n.hc 2) gilt deshalb nur noch, wenn
+       - mindestens zwei Bilder um den Anschlag den Ton klar in dieser Hand zeigen (ein einzelnes Bild ist zu wenig),
+       - bei nur einer sichtbaren Hand der Ton nicht an ihrer Daumenseite liegt, während die andere Hand eben noch daneben zu sehen
+         war oder gleich wieder ist (binnen einer Sekunde, näher als fünf Tasten: Sie spielt dann oft selbst und leuchtet mit der
+         Taste, statt als Hand erkannt zu werden),
+       - zwischen zwei Händen der Ton höchstens dreieinhalb Tasten von der näheren Hand weg liegt (weiter reicht kein Daumen).
+       Alles andere bleibt ein Hinweis (n.hc 1). Gemessen mit dem echten Weg der App (tests/erkennung/LIES-MICH.txt, Runde 7):
+       an Marvins Video unverändert 0 bis 1 falsche Hand, an den eigenen gefilmten Testvideos 58 falsche Hände auf 45 (vorher 56). */
+    var vorL = [], vorR = [], nachL = [], nachR = [], kL = -1, kR = -1, kk;
+    for (kk = 0; kk < F.length; kk++) { if (F[kk].L) kL = kk; if (F[kk].R) kR = kk; vorL.push(kL); vorR.push(kR); }
+    kL = kR = -1; for (kk = F.length - 1; kk >= 0; kk--) { if (F[kk].L) kL = kk; if (F[kk].R) kR = kk; nachL[kk] = kL; nachR[kk] = kR; }
+    /* war die Hand hk binnen einer Sekunde um Bild q näher als fünf Tasten an der Stelle x zu sehen */
+    function nahAndere(q, hk, x) {
+      var f = F[q], c2 = [hk === 'L' ? vorL[q] : vorR[q], hk === 'L' ? nachL[q] : nachR[q]];
+      for (var e = 0; e < 2; e++) { var g = c2[e] >= 0 ? F[c2[e]] : null; if (g && Math.abs(g.t - f.t) <= 1) { var r = g[hk]; if (Math.max(0, r[0] - x, x - r[1]) < 5 * ww) return true; } }
+      return false;
+    }
+    notes.forEach(function (n) {
+      var lo = 0, hi = F.length, x = n.x, sL = 0, sR = 0, sw = 0, un = 0, cL = 0, cR = 0;
+      while (lo < hi) { var md = (lo + hi) >> 1; if (F[md].t < n.s) lo = md + 1; else hi = md; }
+      for (var q = Math.max(0, lo - 4); q < Math.min(F.length, lo + 3); q++) {
+        var f = F[q], dt = f.t - n.s, L = f.L, R = f.R;
+        /* Bilder bis zum Anschlag zählen voll, Bilder danach halb und nur kurz: nach einem kurzen Ton ist die Hand sofort weitergezogen
+           und die andere rückt nach (Aria Math, letzter Ton der linken Figur) */
+        if (dt > 0.1 || dt < -0.2 || (!L && !R)) continue;
+        var w = (dt > 0 ? 0.5 : 1) / (1 + Math.abs(dt) * 10);
+        if (f.x || f.u) un = 1;
+        if (L && R) {
+          /* A liegt im Bild links, B rechts. Bei überkreuzten Händen (f.x) ist A die rechte Hand. */
+          var kr = L[0] > R[0], A = kr ? R : L, B = kr ? L : R, dA = Math.max(0, A[0] - x, x - A[1]), dB = Math.max(0, B[0] - x, x - B[1]), vA = 0, vB = 0;
+          sw += w;
+          if (f.q === 2) {
+            /* zwei getrennte Flecken. Tief unter einer Hand oder außen neben ihr (anderthalb Tasten vom inneren Rand weg) ist der Ton
+               ihrer. Dazwischen liegt die Daumenzone, und dort ist das Bild trügerisch: Ein Daumen, der eine leuchtende Taste drückt,
+               leuchtet selbst und wird nicht als Hand erkannt. Gemessen: Der Fleck endet bis zu dreieinhalb Tasten vor der Daumenspitze
+               (Old Doll, Sekunde 64: das F spielt der linke Daumen, der Fleck der rechten Hand lag näher), und der Daumen der anderen
+               Hand hängt oft unter der Tastenkante (Aria Math, das E der Melodie). Darum zählt ein Ton in der Daumenzone nur dann voll,
+               wenn die andere Hand mindestens fünf Tasten weg ist. Sonst gibt die nähere Hand nur einen Hinweis, nichts Festes.
+               Liegt der Ton beiden Flecken gleich nah, stimmt das Bild gar nicht ab. */
+            var nl = dA <= 0.6 * ww, nr = dB <= 0.6 * ww;
+            if (x <= A[1] - 1.5 * ww) vA = w; else if (x >= B[0] + 1.5 * ww) vB = w;
+            else if (nl && dB >= 1.5 * ww) vA = dB >= 5 * ww ? w : w * 0.5; else if (nr && dA >= 1.5 * ww) vB = dA >= 5 * ww ? w : w * 0.5;
+            else if (!nl && !nr) { if (dA + ww < dB) vA = dB >= 5 * ww && dA <= 3.5 * ww ? w : w * 0.5; else if (dB + ww < dA) vB = dA >= 5 * ww && dB <= 3.5 * ww ? w : w * 0.5; }
+          } else {
+            /* ein Fleck, am Tal getrennt: Die Hände berühren sich. Bis anderthalb Tasten neben der Talsohle kann ein Daumen der anderen
+               Hand liegen (Aria Math: der linke Daumen hängt unter der Tastenkante, der rechte spielt darüber das E). Dort stimmt das
+               Bild nur halb ab, und nur bei einem tiefen Tal, also wenn sich die Hände kaum berühren. */
+            if (x <= A[1] - 1.5 * ww) vA = w; else if (x >= B[0] + 1.5 * ww) vB = w;
+            else if (f.r <= 0.2) { if (x <= A[1] - 0.3 * ww) vA = w * 0.5; else if (x >= B[0] + 0.3 * ww) vB = w * 0.5; }
+          }
+          if (kr) { sR += vA; sL += vB; } else { sL += vA; sR += vB; }
+          if (vA >= w) { if (kr) cR++; else cL++; } else if (vB >= w) { if (kr) cL++; else cR++; }
+        } else {
+          /* nur eine Hand im Bild: ein Ton unter ihr gehört ihr, ein Ton weit daneben eher der anderen. An ihrer Daumenseite
+             (anderthalb Tasten vom inneren Rand) zählt er nur halb, solange die andere Hand eben noch daneben lag. */
+          var dL = L ? Math.max(0, L[0] - x, x - L[1]) : 1e9, dR = R ? Math.max(0, R[0] - x, x - R[1]) : 1e9;
+          sw += w * 0.7;
+          if (L) { if (dL <= 0.6 * ww) { if (x > L[1] - 1.5 * ww && nahAndere(q, 'R', x)) sL += w * 0.35; else { sL += w * 0.7; cL++; } } else if (dL > 4 * ww) sR += w * 0.35; }
+          else { if (dR <= 0.6 * ww) { if (x < R[0] + 1.5 * ww && nahAndere(q, 'L', x)) sR += w * 0.35; else { sR += w * 0.7; cR++; } } else if (dR > 4 * ww) sL += w * 0.35; }
+        }
+      }
+      n.hc = 0; n.hs = sw;
+      if (sw > 0 && Math.abs(sL - sR) >= 0.15 * sw) { n.h = sL > sR ? 'L' : 'R'; n.hc = Math.abs(sL - sR) >= 0.6 * sw && !un && (sL > sR ? cL : cR) >= 2 ? 2 : 1; }
+    });
+    /* Töne, um deren Anschlag kein einziges Bild eine zugeordnete Hand zeigt (Hände verdeckt, zu dunkel, nicht im Bild oder genau
+       übereinander): Dazu sagt der neue Weg nichts. Dort bleibt der Hinweis des alten Wegs (letzte bekannte Handmitten), als schwacher
+       Hinweis, den die Hand-KI überstimmen darf. So ist der neue Weg dort, wo er nichts sieht, nie schlechter als der alte. */
+    if (notes.some(function (n) { return !n.hs; })) {
+      var kop = notes.map(function (n) { return { s: n.s, x: n.x }; });
+      this.handsAlt(kop);
+      notes.forEach(function (n, k) { if (!n.hs && kop[k].h) { n.h = kop[k].h; n.hc = 1; } });
+    }
+    notes.forEach(function (n) { delete n.hs; });
+    /* unsicherer Ton: dieselbe Taste kurz davor oder danach, dort sicher und einig, dann gehört er zur selben Hand (wiederholte Figur) */
+    var S = notes.slice().sort(function (p, q) { return p.s - q.s; }), set = [];
+    S.forEach(function (n, k) {
+      if (n.hc >= 2) return;
+      var nL = 0, nR = 0, j;
+      for (j = k - 1; j >= 0 && n.s - S[j].s < 1.6; j--) if (S[j].p === n.p && S[j].hc >= 2) { if (S[j].h === 'L') nL++; else nR++; }
+      for (j = k + 1; j < S.length && S[j].s - n.s < 1.6; j++) if (S[j].p === n.p && S[j].hc >= 2) { if (S[j].h === 'L') nL++; else nR++; }
+      if (nL + nR >= 2 && (!nL || !nR)) set.push([n, nL ? 'L' : 'R']);
+    });
+    set.forEach(function (q) { q[0].h = q[1]; q[0].hc = 1; });
   };
   /* 13.12.: Hände aus dem Video für Töne aus der Tonerkennung (gefilmtes Klavier ohne fallende Blöcke, z. B. Tutorial-Aufnahmen von oben).
      Die Tastatur ist vermessen, die Hände werden in jedem Bild gesucht; nur die Oktave der Tastatur ist bei einem Ausschnitt unsicher.
@@ -695,7 +1057,7 @@
     var tmp = srt.map(function (n) { return { s: n.s, e: n.e, p: n.p, x: X[n.p + best.o], ref: n }; }).filter(function (q) { return q.x != null; });
     this.assignHands(tmp);
     if (this.handMode !== 'video') return { mode: this.handMode, o: best.o };
-    var cnt = 0; tmp.forEach(function (q) { if (q.h) { q.ref.h = q.h; cnt++; } });
+    var cnt = 0; tmp.forEach(function (q) { if (q.h) { q.ref.h = q.h; q.ref.hc = q.hc || 0; cnt++; } });
     return { mode: 'video', o: best.o, f: best.f, n: cnt };
   };
   function hueOf(c) {

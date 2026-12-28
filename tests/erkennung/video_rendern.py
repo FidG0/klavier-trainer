@@ -12,10 +12,16 @@ Stile (decken typische Lernvideos ab):
   gefilmt    854x480 wie ein gefilmtes Klavier mit Falling Notes darüber (13.12., nach Marvins Video Old Doll): eine Farbe (lila),
              Blöcke breiter als die Taste, weißer Rauch um die Blöcke über der Tastatur, Tastenlicht und Gesamthelligkeit schwanken,
              echte Hände (dunkel, unter lila Licht lila überstrahlt) mit Fingern auf den Tasten und Armen darunter, crf 30
+  nebeneinander  wie gefilmt, aber die Handflächen liegen nie übereinander (27.12.). In „gefilmt“ zeichnet das Stück „eng“ beide Hände
+             an dieselbe Stelle, eine über die andere. Das gibt es in echt nicht, und kein Verfahren kann daraus die Hand lesen. Für die
+             Handzuordnung bei eng stehenden Händen zählt dieses Video: video_rendern.py <ordner> nebeneinander eng
   hell       1280x720, heller Hintergrund, kräftige Blöcke mit dunklem Rand (22.12.)
   schrift    1280x720, Vorspann mit Titel ohne Tastatur (3 s), Notennamen auf den Blöcken, Wasserzeichen in der Fallfläche
   umriss     1280x720, Blöcke nur als leuchtender Rahmen, innen fast durchsichtig
   reel       720x1280, Querformat-Video mittig in einem Hochkant-Bild, darüber und darunter unscharfer Hintergrund und Text (TikTok, Reels)
+  lava       1280x720 (27.12., nach Marvins Video Aria Math): eine Farbe (rot), alle Blöcke 1,2 Tasten breit und um 3 Pixel neben dem
+             Raster der Tasten, runde Ecken, helle blasse und dunkle Flecken im Block (wandern mit), Tonwiederholungen berühren oder
+             überlappen sich (nur eine Taille trennt sie). Am besten mit dem Stück wiederholung messen.
 
 Aufruf (im App-Ordner):  python3 tests/erkennung/video_rendern.py <testsatz-ordner> [stil,stil] [stück,stück]
 Ausgabe: <testsatz-ordner>/<stück>__video-<stil>.mp4
@@ -55,6 +61,9 @@ STILE = {
     'gefilmt': dict(W=854, H=480, lo=21, hi=108, keyH=0.17, v=0.165, bg=(2, 1, 3), kb_unten=0.29,
                     farbe={'L': (125, 60, 215), 'R': (125, 60, 215)}, kante=False, glow=True, rund=4, funken=False, crf=30, fps=30,
                     breit=1.15, rauch=True, haende=True, licht=True),
+    'nebeneinander': dict(W=854, H=480, lo=21, hi=108, keyH=0.17, v=0.165, bg=(2, 1, 3), kb_unten=0.29,
+                    farbe={'L': (125, 60, 215), 'R': (125, 60, 215)}, kante=False, glow=True, rund=4, funken=False, crf=30, fps=30,
+                    breit=1.15, rauch=True, haende=True, licht=True, handabstand=4.4),
     'tutorial': dict(W=854, H=480, lo=36, hi=96, keyH=0.2, v=0.165, bg=(10, 9, 8), kb_unten=0.3,
                      farbe={'L': (125, 60, 215), 'R': (125, 60, 215)}, kante=False, glow=False, rund=0, funken=False, crf=30, fps=30,
                      haende=True, licht=True, bloecke=False),
@@ -66,6 +75,9 @@ STILE = {
                    farbe={'L': (60, 220, 230), 'R': (240, 90, 220)}, kante=False, hohl=True, glow=True, rund=0, funken=True, crf=25, fps=30),
     'reel': dict(W=720, H=404, lo=21, hi=108, keyH=0.19, v=0.4, bg=(12, 12, 18),
                  farbe={'L': (90, 200, 80), 'R': (70, 130, 235)}, kante=False, glow=False, rund=0, funken=False, crf=26, fps=30, rahmen=(720, 1280)),
+    'lava': dict(W=1280, H=720, lo=21, hi=108, keyH=0.2, v=0.165, bg=(6, 4, 4),
+                 farbe={'L': (215, 60, 30), 'R': (215, 60, 30)}, kante=False, glow=False, rund=6, funken=False, crf=26, fps=30,
+                 breit=1.2, gleichbreit=True, flecken=True, beruehr=0.06, versatz=3),
 }
 
 # 3x5-Punktschrift für Notennamen und Titel (keine fremde Schrift)
@@ -148,6 +160,7 @@ def zeichne_stueck(noten, stil, ton, ziel):
         hpos[hk] = K[eig[0][2]][0] if eig else (W * 0.35 if hk == 'L' else W * 0.65)
 
     def haende(img, t, gedrueckt):
+        eigen = {}
         for hk in ('L', 'R'):
             eig = [n for n in noten if n[3] == hk and n[2] in K and n[0] - 0.25 <= t <= n[1]]
             if not eig:
@@ -156,8 +169,20 @@ def zeichne_stueck(noten, stil, ton, ziel):
             if eig:
                 ziel = sum(K[n[2]][0] for n in eig) / len(eig)
                 hpos[hk] += (ziel - hpos[hk]) * 0.35
-            px = hpos[hk]
+            eigen[hk] = eig
+        # handabstand: Zwei echte Hände liegen nie an derselben Stelle. Kommen sich die Handflächen näher, weichen beide gleich weit
+        # aus, die Finger greifen weiter zur Taste (27.12., Stil nebeneinander).
+        pos = dict(hpos)
+        ab = S.get('handabstand', 0) * ww
+        if ab and pos['R'] - pos['L'] < ab:
+            mi = (pos['L'] + pos['R']) / 2
+            pos['L'], pos['R'] = mi - ab / 2, mi + ab / 2
+        for hk in ('L', 'R'):
+            eig = eigen[hk]
+            px = pos[hk]
             leucht = any(abs(K[m][0] - px) < 2.5 * ww for m in gedrueckt)
+            if ab and any(n[0] <= t <= n[1] for n in eig):
+                leucht = True   # wer gerade eine Taste drückt, steht im Licht dieser Taste, auch wenn die Handfläche ausgewichen ist
             haut = np.array((150, 118, 148) if leucht else (64, 33, 25), np.float32)
             dunkel = np.array((48, 25, 18), np.float32)
             # Arm nach unten, Handfläche, Finger auf den Tasten (gedrückte Finger genau über der Taste)
@@ -189,6 +214,16 @@ def zeichne_stueck(noten, stil, ton, ziel):
            '-c:a', 'aac', '-b:a', '128k', '-shortest', ziel]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     sicht = [n for n in noten if n[2] in K]
+    if S.get('beruehr'):
+        # Tonwiederholungen berühren sich: das sichtbare Ende reicht bis zum nächsten Ton derselben Taste, jedes zweite Mal 3 Pixel darüber
+        # hinaus (Überlappung). Die Wahrheit bleibt die Liste: gezählt werden weiter zwei Töne.
+        letzt, sicht2 = {}, [list(n) for n in sorted(sicht, key=lambda n: n[0])]
+        for i, n in enumerate(sicht2):
+            q = letzt.get(n[2])
+            if q is not None and 0 <= n[0] - q[1] <= S['beruehr']:
+                q[1] = n[0] + (3.0 / v if i % 2 else 0.0)
+            letzt[n[2]] = n
+        sicht = [tuple(n) for n in sicht2]
     if vor:
         titel = np.zeros((H, W, 3), np.uint8); titel[:] = (28, 24, 40)
         schreibe(titel, 'KLAVIER', W // 2 - 14 * 16, H // 2 - 40, 16, (240, 240, 240))
@@ -212,6 +247,9 @@ def zeichne_stueck(noten, stil, ton, ziel):
         for s, e, p, h, _st in aktiv:
             x, w, b = K[p]
             bw = w * (S.get('breit', 0.86) if not b else (0.92 if not S.get('breit') else 1.3))
+            if S.get('gleichbreit'):
+                bw = ww * S['breit']
+            x += S.get('versatz', 0)
             yb = kt - (s - t) * v; yt = kt - (e - t) * v
             a, c = int(round(x - bw / 2)), int(round(x + bw / 2))
             y0, y1 = int(max(0, yt)), int(min(kt, yb))
@@ -243,6 +281,15 @@ def zeichne_stueck(noten, stil, ton, ziel):
                 blk[:, :2] = S['rand']; blk[:, -2:] = S['rand']; blk[:2] = S['rand']; blk[-2:] = S['rand']
             if S.get('hohl') and y1 - y0 > 7 and c - a > 7:
                 blk[3:-3, 3:-3] = np.array(S['bg']) + col // 6
+            if S.get('flecken'):
+                # Flecken liegen fest im Block (Abstand zur Unterkante), damit sie mit dem Block fallen
+                fr = np.random.default_rng(int(p * 7919 + s * 1000) % (2 ** 31))
+                for _ in range(max(1, int((e - s) * v) // 22)):
+                    fx, fy, fw, fh = fr.uniform(0.12, 0.7) * (c - a), fr.uniform(5, max(6, (e - s) * v - 6)), fr.integers(3, 6), fr.integers(3, 6)
+                    hellf = fr.random() < 0.6
+                    ry = int(round(yb - fy)) - y0
+                    if 0 <= ry < y1 - y0:
+                        blk[max(0, ry - fh):ry + 1, int(fx):int(fx) + fw] = (255, 236, 205) if hellf else (col * 0.45).astype(np.int16)
             r = S['rund']
             if r and y1 - y0 > 2 * r and c - a > 2 * r:
                 yy, xx = np.mgrid[0:r, 0:r]

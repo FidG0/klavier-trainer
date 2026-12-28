@@ -153,3 +153,81 @@ Ergebnis Runde 6 (Simulation, 16 Stücke, 3358 Griffe, vorher -> nachher):
    KW mit Raumhall (4 Stücke, 1150 Griffe): spät 1026 -> 1020 richtig gewertet (6 Griffe am Anfang von Für Elise: ein Störanschlag vor dem ersten Ton setzt die Marke, fo.wucht() hat da noch keinen Vergleich).
    Deshalb am Mikrofon nicht eingeschaltet. Nächster Versuch: Marke erst, wenn fo.ref drei sichere Anschläge enthält. Nicht gemessen.
    Grundlinie je Fehlerart (ohne Regel): bei „alles einen Halbton zu hoch“ sind 100 von 110 gezählten Stellen der Nachbarton nach hinten, bei „alles eine Oktave tiefer“ 73 von 240, dort sind 165 echte Hörfehler.
+
+Runde 7 (27.12.2026): falsche Töne und falsche Hand bei gefilmten Händen (ktvideo.js, app.js)
+Anlass: Marvin 04:59 „die noten stimmen nicht komplett (auxh bei aria math z.b.)“ und 19:54 „springt manchmal komisch ... einige Noten von der falschen Hand“.
+Gemessen an seinem Video (gefilmte Klaviatur mit echten Händen, darüber fallende Blöcke in einer Farbe) und an Old Doll. Beide Videos gehören
+anderen und liegen NICHT im Repo und nicht im Gehirn, auch keine Bilder oder Notenlisten daraus. Die Vergleichsliste für sein Video (1342 Töne)
+ist aus dem Bild gebaut und am Ton nachgeschärft, die Hände sind an Standbildern geprüft (1235 Töne, bei denen das Bild eindeutig ist).
+
+A. Töne (Extractor.add). Fünf Regeln, jede einzeln abschaltbar (cal.<name> = 0 vor dem Lesen). blass und dunkel wirken nur bei farbigen
+   Blöcken (satMin über 0), bei grauen oder weißen Blöcken ändern sie nichts:
+   blass    blasse helle Punkte im Blockmuster teilen einen Zeilenlauf nicht mehr (gaben Geistertöne auf der schwarzen Nachbartaste)
+   spalte   eine Zeile, die bei gleichen Rändern in die Nachbarspalte rutscht, zählt zur selben Taste (Block zwischen zwei Spalten zählte doppelt)
+   taille   Naht zwischen zwei sich berührenden Blöcken derselben Taste über die Randhelligkeit (Tonwiederholungen verschmolzen zu einem langen Ton)
+   rand     Löcher an einer Naht oder mit dunklen Blockrändern werden nicht geschlossen
+   dunkel   ein dunkler Fleck mitten im Block teilt ihn nicht (nur wenn darüber und darunter Block ist, der Lauf schon volle Blockhelligkeit hatte,
+            und nicht bei Rahmen-Blöcken)
+   Ergebnis sein Video in der App (Toleranz 0,15 s, live 6.6.57 -> jetzt, neun Importe im Testbrowser): fehlende Töne 21 -> 1 bis 2, zu viele 11 -> 3,
+   davon auf der falschen Taste 5 -> 0 (die drei sind doppelte), F1 98,80 -> 99,81 bis 99,85. Liest man jedes Bild (Modus alle, nur Lesecode):
+   2 fehlende und 5 überzählige Töne, F1 99,74. Die ersten fünf Töne (vor 2,2 s) liegen vor dem Messbereich der Vergleichsliste und zählen nicht mit.
+   Old Doll: ein falscher doppelter Ton weniger, sonst gleich. 40 eigene Testvideos (browser, Toleranz 0,05 s): falsch plus fehlend 173 -> 163,
+   je Art gefilmt 41 -> 34, einfarbig 12 -> 10, klassisch 8 -> 7, reel 15 -> 14, hell 23, schrift 8, hoch 8 unverändert, umriss 58 -> 59.
+   Neuer Stil lava (rote Blöcke mit hellen und dunklen Flecken, gleich breit, Tonwiederholungen berühren sich):
+     python3 tests/erkennung/video_rendern.py <ordner> lava wiederholung,elise-schnell,laeufe
+   falsch plus fehlend 175 -> 33 (wiederholung 85 -> 25, elise-schnell 51 -> 1, laeufe 39 -> 7).
+   Offen: lava wiederholung noch 25 Fehler, an seinem Video ein Ton zu viel neben einem gleichzeitigen Nachbarton und ein doppelter hoher Ton am Schluss.
+
+B. Hände (addHands, handsNeu, handsAlt; in der App fertigNotes). Sind im Video echte Hände zu sehen (handMode video):
+   1. addHands merkt sich zu breiten Flecken das Tal im Profil. handsNeu trennt an Lücke oder Tal, verfolgt einzelne Flecken vorwärts und rückwärts
+      und stimmt je Ton über die Bilder um den Anschlag ab. Ergebnis je Ton: h und hc (2 = klar zu sehen, 1 = Hinweis, 0 = nichts).
+   2. Daumenzone: Zwischen zwei getrennten Händen zählt ein Ton nur voll, wenn die andere Hand mindestens fünf Tasten weg ist und die nähere
+      höchstens dreieinhalb. Ein Daumen auf einer leuchtenden Taste leuchtet selbst und wird nicht als Hand erkannt (Old Doll: der Fleck endet
+      bis zu dreieinhalb Tasten vor der Daumenspitze).
+   3. Überkreuzte Hände: Widerspruch in der Verfolgung, drei Bilder lang bestätigt, getauscht wird nur die kurze Seite (höchstens 3 s, andere Seite
+      dreimal so lang). Töne aus überkreuzten Bildern sind höchstens Hinweis. Ohne diese Grenzen tauschte ein falsch geteiltes Bild 48 s.
+   4. Fester Fleck: schmal, leicht, flach und über das ganze Video an derselben Stelle (Old Doll: Schimmer auf der Leiste unter den Tasten) zählt nicht als Hand.
+   5. Zeigt um den Anschlag kein Bild eine zugeordnete Hand, bleibt der Hinweis des alten Wegs (handsAlt).
+   6. Verfolgung über Störungen: Ein Bild ohne Hand oder mit einem Fleck, der nicht anschließt (oft die andere Hand, die gerade allein zu sehen ist),
+      bleibt offen. Die Verfolgung wartet bis zu einer halben Sekunde, bis die Hand an ihrer Stelle wieder da ist (streng: halbe Überdeckung).
+   7. App: hc 2 steht fest (n.hx, überlebt Hand-KI und fixHands). Für den Rest gilt bei wiederholter Figur die Mehrheit derselben Taste binnen zwei
+      Sekunden, bis zu drei Durchgänge: zwei Drittel, wenn ein fest gesehener Ton zur Mehrheit gehört (er zählt dreifach). Sind alle nur geraten,
+      müssen sie einig sein, bis zu zwei Abweichler sind erlaubt, wenn mindestens sechs einig sind. Der Weg „Töne aus dem Ton, Hände aus dem
+      Video“ (handsForNotes) bekommt die neue Zuteilung nur als Hinweis, dort steht nichts fest (kein Testmaterial).
+   Rückfälle: cal.handneu = 0 (alter Weg im Lesecode), in der App ?handfest=0 (alter Weg, nichts steht fest). ?handfest=0 wirkt beim Erkennen:
+   Ein schon gespeichertes Stück behält seine Hände, bis man es mit dem Schalter neu analysiert.
+
+C. Endprüfung und was sie geändert hat (unabhängiger Prüfer, Urteil zuerst „nicht zeigen“)
+   Hauptfund: Die Spalte handApp von video_messen.js rechnete nur einen Teil des App-Wegs (ohne Hand-KI, ohne feste Töne, ohne Figuren-Regel) und
+   maß damit am Nutzer vorbei. Mit dem echten Weg war das Testvideo mit eng nebeneinander liegenden Händen schlechter als live (13 falsche Hände
+   statt 7 von 133), weil 3 von 20 festgehaltenen Tönen falsch waren und die Figuren-Regel richtige Töne zur häufigeren Hand kippte.
+   Geändert:
+   - video_messen.js ruft jetzt die echte Funktion fertigNotes aus app.js mit der Hand-KI aus ktlr.js. Neue Spalten handFalsch, fest, festFalsch.
+     KT_APP=<Ordner einer anderen App-Fassung> misst diese, KT_HANDFEST=0 rechnet wie ?handfest=0.
+   - Fest (hc 2) nur noch, wenn mindestens zwei Bilder um den Anschlag den Ton klar in dieser Hand zeigen. Ist nur eine Hand zu sehen, zählt ein
+     Ton an ihrer Daumenseite (anderthalb Tasten vom inneren Rand) nur halb, solange die andere Hand binnen einer Sekunde näher als fünf Tasten
+     zu sehen war. Zwischen zwei Händen nie fest, wenn die nähere Hand weiter als dreieinhalb Tasten weg ist.
+   - Figuren-Regel wie oben unter 7 (vorher zwei Drittel auch unter lauter geratenen Tönen).
+   - Lesecode: Die Grenze zwischen zwei Stücken einer Zeile hing an der Helligkeit des ersten Punkts nach der Lücke (Zeile mit mxv), blass und
+     dunkel waren gekoppelt (cal.blass = 0 schaltete beide ab), eine Hand konnte nach der Teilung am Tal die Breite null haben, und die Marke
+     „unsicher“ überlebte das Neu-Zuordnen nach einem Tausch.
+   - App: Erkennt sie ein älteres Stück aus einem Video von selbst neu und lässt sich das Video diesmal nicht lesen, bleiben die alten Noten
+     (vorher ersetzten Noten nur aus dem Ton die aus dem Bild). Prüfung: node tests/rundum/neuwahl.js, Teil 3.
+   - video_rendern.py, Stil nebeneinander: Wer gerade eine Taste drückt, steht im Licht dieser Taste, auch wenn die Handfläche ausgewichen ist.
+   Ergebnis Hände, alles mit dem echten Weg der App (live 6.6.57 -> jetzt):
+   - Sein Video, neun Importe im Testbrowser mit dem Endstand: Töne in der falschen Hand 14 -> 0 bis 1 von 1235 an Standbildern geprüften. Der eine ist
+     der oberste Ton eines Akkords der linken Hand genau am Daumen der rechten (H4 bei 58,4 s). 114 der 1349 Töne sind an den Händen nicht geprüft
+     (Bild nicht eindeutig). In der Melodie 48,5 bis 60 s lässt das Video allein 13 bis 15 von 50 Tönen offen, die entscheidet die Hand-KI.
+     Zwischenstände der Figuren-Regel (alle einig, oder nur ein Abweichler) gaben in einzelnen Importen 3 bis 4 falsche: dasselbe E der Melodie,
+     elfmal in sechs Sekunden, davon zwei oder drei falsch geraten.
+   - Old Doll (keine Wahrheitsliste, an Standbildern geprüft), sechs Importe: Kreuzstelle 79 bis 84 s immer richtig. Der Anfang (linke Hand allein)
+     lag in zwei der ersten drei Importe rechts, weil ein einzelnes Bild bei 8,3 s nur die rechte Hand zeigte und die Verfolgung abriss. Nach
+     Punkt 6 in drei von drei Importen richtig. 11 bis 12 Töne in der Daumenzone liegen anders als live, teils besser, teils schlechter.
+   - Acht eigene gefilmte Testvideos (video_messen.js, browser): falsche Hand zusammen 28 -> 19, keines schlechter. akkorde 0 -> 0, akkorde
+     nebeneinander 0 -> 0, elise-schnell 7 -> 4, elise-schnell nebeneinander 6 -> 4, eng gefilmt 7 -> 5, eng nebeneinander 8 -> 6, laeufe 0 -> 0,
+     weit 0 -> 0. Fest gehalten 722 Töne, davon 6 falsch, alle in elise-schnell an Stellen, an denen die gezeichnete Hand nicht über ihrer Taste liegt.
+     Mit zwei Bildfolgen je Video (16 Läufe): 56 -> 45, eng 29 -> 28.
+   Offen und ehrlich: Enge Hände bleiben die schwächste Stelle (rund 5 % falsch). Die Regeln sind an zwei echten Videos und acht eigenen gemessen,
+   mehr echte Videos mit Wahrheit gibt es nicht. Nicht gemessen: echtes Handy (anderer Bildtakt beim Import), Hände, die länger überkreuzt bleiben.
+   Messhilfen (Wegwerf, nicht im Repo): /mnt/project-files/erkennung/aria-math-27-12/ (lauf.js, dump.js, pruef.py, pruef_app.py, imp4.js, dazu
+   nachrechnen/schnell.js: Hand-Zuteilung und App-Weg in Sekunden aus einem Dump nachrechnen; LIES-MICH.txt dort).

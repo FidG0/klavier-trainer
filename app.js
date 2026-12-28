@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.57';
+var VERSION = '6.6.58';
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
@@ -462,7 +462,18 @@ function openFileGo(f) {
 /* 13.12. (Old Doll 2, Video 4 / Ton 3): Auslesen auch, wenn das Handy das Video nicht abspielt (Bild für Bild), Erkennungsbericht. Marvin hatte
    den Hinweis „Neu analysieren“ übersehen (verschwand nach Sekunden) und sah weiter die alten Noten: ältere Stücke werden jetzt beim Öffnen
    einmal von selbst neu erkannt; „Abbrechen“ behält die alten Noten. */
-var ERK_VER = { v: 4, t: 3 };
+/* 27.12. (Marvin 04:59: „die noten stimmen nicht komplett (auxh bei aria math z.b.)“, Video 5): Blöcke mit hellen Flecken im Muster gaben Geistertöne
+   auf der schwarzen Nachbartaste, Tonwiederholungen mit sich berührenden Blöcken verschmolzen zu einem langen Ton, ein Block zwischen zwei Spalten
+   zählte doppelt (ktvideo.js, Extractor.add). An seinem Video gemessen: 32 falsche oder fehlende Töne von 1342 auf 4, keiner mehr auf der falschen Taste. Stücke aus Videos werden
+   beim nächsten Öffnen einmal von selbst neu erkannt, „Abbrechen“ und „Vorige Noten“ führen zurück. */
+var ERK_VER = { v: 5, t: 3 };
+/* 27.12. (Marvin 19:54: „springt manchmal komisch ... einige Noten von der falschen Hand“): Sind im Video echte Hände zu sehen, hält die App
+   jetzt fest, was dort klar zu sehen ist (ktvideo.js, handsNeu, hc 2). Vorher war das nur ein Hinweis mit Gewicht 2, und die Hand-KI hat ihn
+   überstimmt: Bei Aria Math lag das halbe Glissando in der linken Hand, die an der Stelle weit weg im Bass war. Die Hand-KI füllt weiter alles,
+   was das Video nicht klar zeigt. Gemessen an seinem Video, drei Importe: 14 Töne in der falschen Hand auf 0 bis 1 (von 1235 an Standbildern
+   geprüften). Rückfall: ?handfest=0 (alte Zuteilung aus dem Video, nichts steht fest). Der Schalter wirkt beim Erkennen: Ein schon gespeichertes Stück
+   behält seine Hände, bis man es mit dem Schalter neu analysiert. */
+var HANDFEST = !/[?&]handfest=0\b/.test(location.search);
 /* 22.12.: Klavier-KI (ktki.js, klavier-ki.bin) statt der allgemeinen Tonerkennung. Gemessen an 36 Aufnahmen mit zwei verschiedenen Klavieren:
    Töne 87,9 auf 96,9 %, Old Doll nur aus dem Ton 83 auf 94 %. Seit 22.12. an (Marvins Ja per Karte). Rückfall: S.set.ki22 = false, für einen Aufruf ?ki=0.
    Stand der Erkennung mit der Klavier-KI: t4. Klappt sie auf einem Gerät nicht, rechnet die bisherige weiter und der Bericht nennt den Grund. */
@@ -487,7 +498,7 @@ function erkHinweis() {
   var k = 'kt:erkHint:' + S.songId, ver = ERK_VER.v + '.' + ERK_VER.t + (S.diag && S.diag.kinetz ? 'n' : '');
   try { if (localStorage.getItem(k) === ver) return false; localStorage.setItem(k, ver); } catch (e) {}
   var f = S.file; toast('Die Erkennung ist besser geworden. Das Stück wird neu erkannt.');
-  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; reanalyzeNow(); } }, 1200);
+  setTimeout(function () { if (S.file === f && getComputedStyle($('busy')).display === 'none') { BK.auto = true; BK.autoV = /^v/.test(S.erk || ''); reanalyzeNow(); } }, 1200);
   return true;
 }
 function reanalyzeNow() { if (S.file) { S.noPreset = true; vorMerk(); try { localStorage.removeItem('kt:backend'); } catch (e) {} analyze(); } else toast('Erst ein Video wählen'); }
@@ -497,8 +508,10 @@ function reanalyzeNow() { if (S.file) { S.noPreset = true; vorMerk(); try { loca
    jetzt als eigene: „Neu analysieren“ ist da. Von selbst neu erkannt werden sie nicht, die alten Noten bleiben, bis man es selbst anstößt. */
 var PRESET_WEG = { 'aria-math': 1, 'beanie': 1 };
 /* Vorige Noten: Neu analysieren ersetzte die Noten ohne Weg zurück, auch wenn das Ergebnis schlechter war (bei den entfernten Listen wären die alten Noten
-   für immer weg). Jetzt merkt sich die App vor jedem Neu-Analysieren die gespeicherten Noten des Stücks (ein Platz, das zuletzt neu analysierte Stück) und
-   zeigt auf der Seite „Dieses Stück“ die Zeile „Vorige Noten“, solange sie sich von den jetzigen unterscheiden. Zurückholen tauscht: der Weg geht in beide Richtungen. */
+   für immer weg). Jetzt merkt sich die App vor jedem Neu-Analysieren die gespeicherten Noten des Stücks und
+   zeigt auf der Seite „Dieses Stück“ die Zeile „Vorige Noten“, solange sie sich von den jetzigen unterscheiden. Zurückholen tauscht: der Weg geht in beide Richtungen.
+   Grenzen (27.12., Endprüfung): Es gibt nur einen Platz, für das zuletzt neu analysierte Stück. Das gilt auch, wenn die App ältere Stücke von selbst neu
+   erkennt: Wird danach ein zweites Stück neu erkannt, sind die gemerkten Noten des ersten weg. Ist der Speicher voll, macht dieser Platz zuerst frei (saveSong). */
 function vorLies() { try { var o = JSON.parse(localStorage.getItem('kt:vor') || 'null'); return o && typeof o.id === 'string' && typeof o.d === 'string' ? o : null; } catch (e) { return null; } }
 /* Gemerkt wird beim Start (VORP), festgehalten erst, wenn wirklich andere Noten gespeichert werden (vorFest aus saveSong). Bricht man die Analyse ab
    oder scheitert sie, bleibt der Platz, wie er war: sonst überschriebe ein abgebrochener zweiter Versuch die einzigen alten Noten mit den jetzigen */
@@ -767,7 +780,7 @@ function analyze() {
     if (S.scan) {
       var sc = S.scan; S.scan = null; S.raw = null; S.backend = 'video';
       if (res && res.raw && res.raw.ki) { var nOut = addCut(sc, res.raw); } if (S.diag && kiOn()) S.diag.rand = nOut || 0;
-      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands; S.presetRev = null; S.presetWeg = false;
+      S.notes = sc.notes.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: 0.9, h: n.h || null, hc: n.hc || 0 }; }); S.erk = 'v' + ERK_VER.v; S.hHint = sc.hands; S.presetRev = null; S.presetWeg = false;
       diagEnd('video', sc.hands === 'video' ? 'aus dem Video' : sc.hands === 'color' ? 'nach Farbe' : 'nach Logik');
       finishNotes(true); saveSong(); busyDone(S.notes.length + ' Töne aus dem Video gelesen' + (sc.hands === 'video' ? ', Hände aus dem Video' : sc.hands === 'color' ? ', Hände nach Farbe' : '') + (nOut ? ', ' + nOut + ' außerhalb des Bildes ergänzt' : ''));
       return 'done';
@@ -785,6 +798,10 @@ function analyze() {
   }).then(function (r) {
     if (r === 'done') return;
     alive();
+    /* 27.12. (Endprüfung): Die App erkennt ein älteres Stück von selbst neu, dessen Noten aus dem Video gelesen waren, kann das Video diesmal aber
+       nicht lesen. Noten nur aus dem Ton sind schlechter als die alten aus dem Bild: Dann bleiben die alten, ohne Meldung. Wer selbst „Neu analysieren“
+       drückt, bekommt weiter das neue Ergebnis (und „Vorige Noten“ als Weg zurück). Prüfung: tests/rundum/neuwahl.js, Teil 3 */
+    if (BK.auto && BK.autoV) { BK.autoV = false; busyAbbruch(true); return; }
     buildFromRaw();
     diagEnd('ton', S.vidHandsOk ? 'aus dem Video' : 'nach Logik'); saveSong();
     if (!S.notes.length) { busyFail(impErr('keineToene', 'keine Töne über der Schwelle')); }
@@ -874,6 +891,7 @@ function scanVideo(buf) {
         D.leer = dark;
         if (dark > frames.length / 2) { fail('Bilder kommen leer aus dem Video (' + dark + ' von ' + frames.length + ')'); return; }
         var cal = window.KTVideo.calibrate(frames);
+        if (cal && !HANDFEST) cal.handneu = 0;
         frames = null;
         D.tastatur = cal.ok ? (cal.keys ? cal.keys.length : 1) + ' Tasten' : 'nicht gefunden';
         if (!cal.ok) { fail('Tastatur im Bild: ' + (cal.why || 'nicht gefunden')); return; }
@@ -1148,6 +1166,7 @@ function fertigNotes(fresh) {
      richtige Hand 89 auf 93,5 %, enges Stück 81 auf 96 %. Farben oder Hände aus dem Video zählen als Hinweis mit. hki steht im Speicher,
      damit splitHands die Zuteilung beim nächsten Öffnen nicht wieder umwirft. */
   var hint = S.hHint; S.hHint = null;
+  if (fresh && hint === 'video' && HANDFEST) S.notes.forEach(function (n) { if (n.h0 && n.hc >= 2) n.hx = true; });   /* im Video klar zu sehen: steht fest */
   if (fresh) S.hki = false;
   if (fresh && !S.demo && !S.presetRev && kiOn() && window.KTHandKi) {
     try {
@@ -1163,6 +1182,33 @@ function fertigNotes(fresh) {
     if (noHint) S.notes.forEach(function (n) { n.hv = n.h; });
     if (!S.demo && splitHands()) needF = true;
     if (noHint) S.notes.forEach(function (n) { delete n.hv; });
+  }
+  S.notes.forEach(function (n) { if (n.hx && n.h0 && n.h !== n.h0) { n.h = n.h0; needF = true; } });   /* vor der Nachkorrektur: die Nachbarn sollen die feste Hand sehen */
+  /* 27.12.: Töne genau dort, wo sich im Video beide Daumen treffen, zeigt das Bild nicht klar, die Hand-KI rät sie, und sie rät bei derselben
+     Figur mal so, mal so (Aria Math: dasselbe D der linken Begleitfigur lag abwechselnd links und rechts). Eine wiederholte Figur bleibt
+     aber in einer Hand: Wird dieselbe Taste binnen zwei Sekunden davor und danach gespielt, gilt für einen geratenen Ton die Mehrheit
+     (zwei Drittel, im Video klar gesehene Töne zählen dreifach; ist keiner dabei, müssen fast alle einig sein). Fest gesehene Töne ändert das nie. */
+  if (fresh && hint === 'video' && HANDFEST) {
+    /* bis zu drei Durchgänge: Kippt ein geratener Ton, ändert das die Mehrheit für seinen Nachbarn (zwei geratene Fehler nebeneinander
+       hielten sich sonst gegenseitig, gemessen am E der Melodie bei 52 s) */
+    for (var fr = 0; fr < 3; fr++) {
+      var fig = [];
+      S.notes.forEach(function (n, i) {
+        if (n.hx) return;
+        var gL = 0, gR = 0, xL = 0, xR = 0, j, m;
+        function zaehl(q) { if (q.p !== n.p) return; if (q.h === 'L') { gL += q.hx ? 3 : 1; if (q.hx) xL++; } else { gR += q.hx ? 3 : 1; if (q.hx) xR++; } }
+        for (j = i - 1; j >= 0 && n.s - S.notes[j].s < 2; j--) zaehl(S.notes[j]);
+        for (j = i + 1; j < S.notes.length && S.notes[j].s - n.s < 2; j++) zaehl(S.notes[j]);
+        /* Mehrheit: zwei Drittel, wenn ein im Video klar gesehener Ton dazugehört. Sind alle Nachbarn nur geraten, müssen sie einig sein,
+           bis zu zwei Abweichler sind erlaubt, wenn mindestens sechs einig sind (Endprüfung 27.12.: Liegen die Hände eng und teilen sich
+           Tasten, kippte die Regel sonst richtige Töne zur häufigeren Hand. Die Melodie in Aria Math, elfmal dasselbe E, davon je nach
+           Import zwei oder drei falsch geraten, braucht die Abweichler). */
+        var to = gL > gR ? 'L' : 'R', ges = gL + gR, mehr = Math.max(gL, gR);
+        if (ges >= 3 && n.h !== to && ((to === 'L' ? xL : xR) ? mehr >= ges * 2 / 3 : mehr === ges || (ges - mehr <= 2 && mehr >= 6))) fig.push([n, to]);
+      });
+      if (!fig.length) break;
+      fig.forEach(function (q) { q[0].h = q[1]; needF = true; });
+    }
   }
   var fx = fixHands(); if (fx) needF = true;
   /* mit dem Originalvideo geprüft (echte Hände des Pianisten): diese Zuteilung steht fest */
@@ -7524,12 +7570,12 @@ $('busycancel').onclick = function () {
   }
   busyAbbruch();
 };
-function busyAbbruch() {
+function busyAbbruch(still) {
   BK.frage = false; LIBWEG = null;
   BK.auto = false; BK.gen++; BK.dead = true; bpStop(); if (window.__ktScanFail) try { window.__ktScanFail(); } catch (e) {}
   busy(false); impMarkOff(); BK.later = null; S.raw = null; S.scan = null; S.preset = null;
   /* Stück hatte schon Noten (z. B. „Neu analysieren“): im Stück bleiben, alte Noten wieder laden */
-  if (songHasNotes() && loadSong()) { finishNotes(false); toast('Neu analysieren abgebrochen, die bisherigen Noten bleiben'); return; }
+  if (songHasNotes() && loadSong()) { finishNotes(false); if (still !== true) toast('Neu analysieren abgebrochen, die bisherigen Noten bleiben'); return; }
   if (S.isNew) libRemove(S.songId); S.file = null; S.demo = true; S.songId = null; S.notes = makeDemo(); finishNotes(true);
   showHome(); toast('Import abgebrochen');
 }
