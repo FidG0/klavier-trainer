@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.58';
+var VERSION = '6.6.59';
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
