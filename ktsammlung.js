@@ -61,7 +61,7 @@ function advent() { var d = new Date(), m = d.getMonth(), t = d.getDate(); retur
 /* Noten eines Stücks, einmal geholt und danach offline da (sw.js) */
 var NOTEN = {};
 function noten(id) {
-  if (!NOTEN[id]) { NOTEN[id] = fetch('beispiel/s-' + id + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); NOTEN[id].catch(function () { delete NOTEN[id]; }); }
+  if (!NOTEN[id]) { NOTEN[id] = KTNetz.hol('beispiel/s-' + id + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); NOTEN[id].catch(function () { delete NOTEN[id]; }); }
   return NOTEN[id];
 }
 /* der schwere Satz der einfachen Lieder, im Format von S.notes */
@@ -74,7 +74,8 @@ function stille(x, dauer) {
 }
 function min(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
 
-/* Der letzte Tipp gewinnt: ein hängendes Laden sperrt weder andere noch schon gespeicherte Stücke und gibt nach 20 Sekunden auf */
+/* Der letzte Tipp gewinnt: ein hängendes Laden sperrt weder andere noch schon gespeicherte Stücke. 29.12.: Aufgegeben wird erst, wenn 25 s lang gar nichts ankommt (ktnetz.js).
+   Vorher war nach 20 s Gesamtzeit Schluss, bei 150 kbit/s kam so kein einziges Stück mit Ton an, obwohl die Daten flossen. Nach 8 s sagt die App, dass es noch lädt */
 var laedt = null;
 function oeffnen(id, st) {
   var x = hol(id); if (!x || laedt && laedt.id === id) return;
@@ -87,13 +88,13 @@ function oeffnen(id, st) {
   var los = A.stand(), k = document.querySelectorAll('.sm-k[data-s="' + id + '"],.sm-h[data-s="' + id + '"]');
   var an = function (w) { Array.prototype.forEach.call(k, function (e) { e.classList.toggle('ld', w); }); }; an(true);
   var ab = window.AbortController ? new AbortController() : null, ich = laedt = { id: id, weg: function () { clearTimeout(uhr); an(false); if (laedt === ich) laedt = null; if (ab) ab.abort(); } };
-  var uhr = setTimeout(function () { if (laedt !== ich) return; ich.weg(); A.toast('Das Netz antwortet nicht. Versuch es gleich noch einmal.'); }, 20000);
-  (x.noten ? noten(id).then(function (d) { return stille(x, d.dur); }) : fetch('beispiel/s-' + id + '.m4a', ab ? { signal: ab.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) { return new File([b], datei(x), { type: 'audio/mp4' }); })).then(function (f) {
+  var uhr = setTimeout(function () { if (laedt === ich) A.toast('Dein Netz ist langsam. Das Stück lädt noch.'); }, 8000);
+  (x.noten ? noten(id).then(function (d) { return stille(x, d.dur); }) : KTNetz.hol('beispiel/s-' + id + '.m4a', ab ? { signal: ab.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) { return new File([b], datei(x), { type: 'audio/mp4' }); })).then(function (f) {
     if (laedt !== ich || A.stand() !== los) return;   /* inzwischen etwas anderes angetippt, geöffnet oder den Bereich gewechselt */
     var sid = f.name + ':' + f.size; if (st) A.stufeMerken(sid, st);
     try { if (!localStorage.getItem('kt:themeauto:' + sid)) localStorage.setItem('kt:themeauto:' + sid, x.th); } catch (e) {}
     A.open(f, x.von + ': ' + x.t);
-  }).catch(function () { if (laedt === ich) A.toast('Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); }).then(function () { if (laedt === ich) { clearTimeout(uhr); laedt = null; an(false); } });
+  }).catch(function (e) { if (laedt === ich) A.toast(e && e.still ? 'Das Netz antwortet nicht. Versuch es gleich noch einmal.' : 'Beim ersten Mal braucht das Stück kurz Internet. Danach geht es auch offline.'); }).then(function () { if (laedt === ich) { clearTimeout(uhr); laedt = null; an(false); } });
 }
 
 /* Antippen fragt zuerst, wie schwer es sein soll. Töne und Tempo je Stufe kommen dazu, sobald die Noten da sind */

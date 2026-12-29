@@ -111,13 +111,13 @@ function ausschnitt(pcm, k) { var x = new Float32Array(SEG), a = k * SCHRITT - V
 function zahl(len) { return Math.max(1, Math.ceil((len + VOR - 2 * SR) / SCHRITT)); }
 
 function kernLaden(pfad) {
-  function hol(n) { return fetch((pfad || '') + n).then(function (r) { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); }); }
+  function hol(n) { return G.KTNetz.hol((pfad || '') + n).then(function (r) { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); }); }
   return hol('ktohr-schnell.wasm').then(function (b) { if (WebAssembly.validate(b)) return b; throw 0; }).catch(function () { return hol('ktohr.wasm').then(function (b) { if (!WebAssembly.validate(b)) throw new Error('Rechenkern nicht unterstützt'); return b; }); });
 }
 /* so viele Rechenstränge, wie das Gerät verträgt: je Strang rund 215 MB Speicher. Handys nennen höchstens 8 GB, auch wenn sie nur knapp 8 haben, deshalb dort höchstens drei */
 function straenge() { var N = G.navigator || {}, c = N.hardwareConcurrency || 2, m = N.deviceMemory || 4, h = /Android|iPhone|iPad/.test(N.userAgent || ''); return Math.max(1, Math.min(m < 4 ? 1 : m < 8 ? 2 : h ? 3 : 4, Math.floor(c / 2))); }
 
-/* onP(Anteil), opt: straenge, geladen(Anzahl Stränge), grenze(Sekunden). Dauert es nach der ersten Runde absehbar länger als die Grenze, bricht der Lauf ab
+/* onP(Anteil), opt: straenge, geladen(Anzahl Stränge), laden(Bytes, gesamt) beim Holen der Gewichte, grenze(Sekunden). Dauert es nach der ersten Runde absehbar länger als die Grenze, bricht der Lauf ab
    und die bisherige Klavier-KI übernimmt: auf einem sehr langsamen Gerät soll niemand eine halbe Stunde warten. */
 function run(pcm, onP, opt) {
   opt = opt || {}; var K = zahl(pcm.length), n = Math.min(K, opt.straenge || 9, straenge()), st = [], T = [], P = [], offen = [], fertig = 0, k, zuletzt = '';
@@ -125,7 +125,7 @@ function run(pcm, onP, opt) {
   function zu() { st.forEach(function (w) { try { w.terminate(); } catch (e) {} }); st = []; }
   var grenze = opt.grenze ? Math.max(opt.grenze, Math.min(900, 1.5 * pcm.length / SR)) : 0;   /* lange Stücke dürfen länger dauern: bis zum Anderthalbfachen ihrer Länge */
   /* erst der Kern: kann das Gerät ihn nicht, sollen keine 17 MB geladen werden */
-  return kernLaden().then(function (w) { return fetch('klavier-ohr.bin').then(function (r) { if (!r.ok) throw new Error('klavier-ohr.bin: ' + r.status); return r.arrayBuffer(); }).then(function (b) { return [w, b]; }); }).then(function (d) {
+  return kernLaden().then(function (w) { return G.KTNetz.hol('klavier-ohr.bin', { mehr: opt.laden }).then(function (r) { if (!r.ok) throw new Error('klavier-ohr.bin: ' + r.status); return r.arrayBuffer(); }).then(function (b) { return [w, b]; }); }).then(function (d) {
     if (opt.geladen) opt.geladen(n);
     return new Promise(function (res, rej) {
       var ms = 0, voll = false;   /* voll: kein weiterer Strang passt in den Speicher */
