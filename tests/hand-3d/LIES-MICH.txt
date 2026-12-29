@@ -149,3 +149,7 @@ Seit 27.12. abends (Marvins Karte „Scheint durch, live schalten“): Der durch
              Rückfall: ?daumen=weg (Hand wie in Runde 10 ohne Schemen). ?daumen=durch braucht es nicht mehr, &dd= stellt weiter die Deckkraft.
              Kann ein Gerät das Zeichenprogramm mit den Zusätzen nicht bauen, zeichnet init die Hand ohne Schemen weiter (Q.durchErr nennt den Grund).
              Prüfen: bild.js --url '?fz=1' --gegen <Stand> für den Standard, --url '?fz=1&daumen=weg' für den Rückfall.
+
+Hände in Notenfarbe (28.12., nur zeichnen.js): leicht ist Standard (Marvin 29.12.), ?handfarbe=2 kräftig (wie im Vorbildvideo), Rückfall ?handfarbe=0: jeder Bildpunkt wie vorher.
+             Werte in NF, warm und kalt getrennt. Kalte Notenfarbe direkt in die Haut gemischt gab graue Handrücken mit blauen Handschuhfingern: deshalb Flieder in der Haut, reines Blau nur am Saum.
+             Prüfen: bild.js --stueck brindisi --themen glut,kristall,mondnacht --zeit 6.5 --url '?handfarbe=2' --ausschnitt 0,330,384,130
