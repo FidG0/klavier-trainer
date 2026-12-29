@@ -1581,6 +1581,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Links setzen": "Add left",
     "Rechts setzen": "Add right",
     "Ausgewählter Ton. Hand ändern oder löschen.": "Selected note. Change its hand or delete it.",
+    "Gespeichert": "Saved",
     "Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.": "Saved. Your changes stay even after “Analyze again”.",
     "Die Noten von vor dem letzten Neu-Analysieren": "The notes from before the last re-analysis",
     "Die vorigen Noten sind wieder da.": "The previous notes are back."

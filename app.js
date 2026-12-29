@@ -487,13 +487,13 @@ function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 !== false; }
    Rückfall: S.set.ohr28 = false, für einen Aufruf ?ohr=0. Klappt sie auf einem Gerät nicht oder ist es zu langsam, rechnet die Klavier-KI wie bisher. */
 var OHR_Q = (/[?&]ohr=([01])/.exec(location.search) || [])[1];
 function ohrOn() { return kiOn() && typeof WebAssembly === 'object' && (OHR_Q ? OHR_Q === '1' : S.set.ohr28 !== false); }
-/* 28.12.2026 Seite „Noten prüfen“ (ktpruefen.js): neu und sichtbar, deshalb aus, bis Marvin sie gesehen hat. Einschalten: S.set.pruef28 = true, für einen Aufruf ?pruefen=1 */
+/* 28.12.2026 Seite „Noten prüfen“ (ktpruefen.js). An seit 29.12. (Marvins Karte 13:11 „Ja, einschalten“). Rückfall: S.set.pruef28 = false, für einen Aufruf ?pruefen=0 */
 var PRUEF_Q = (/[?&]pruefen=([01])/.exec(location.search) || [])[1];
-function pruefOn() { return !!window.KTPruefen && (PRUEF_Q ? PRUEF_Q === '1' : S.set.pruef28 === true); }
-/* 28.12.2026 Noten-Dateien (.mid, ktmididatei.js): jeder Ton steht genau drin, nichts wird erkannt. Neu und sichtbar, deshalb aus, bis Marvin es gesehen hat.
-   Einschalten: S.set.midi28 = true, für einen Aufruf ?midi=1. Solche Stücke tragen den Stand m1 und werden nie neu erkannt */
+function pruefOn() { return !!window.KTPruefen && (PRUEF_Q ? PRUEF_Q === '1' : S.set.pruef28 !== false); }
+/* 28.12.2026 Noten-Dateien (.mid, ktmididatei.js): jeder Ton steht genau drin, nichts wird erkannt. An seit 29.12. (Marvins Karte 13:11 „Ja, einschalten“).
+   Rückfall: S.set.midi28 = false, für einen Aufruf ?midi=0. Solche Stücke tragen den Stand m1 und werden nie neu erkannt */
 var MIDI_Q = (/[?&]midi=([01])/.exec(location.search) || [])[1];
-function midiDateiAn() { return !!window.KTMidiDatei && (MIDI_Q ? MIDI_Q === '1' : S.set.midi28 === true); }
+function midiDateiAn() { return !!window.KTMidiDatei && (MIDI_Q ? MIDI_Q === '1' : S.set.midi28 !== false); }
 function midiOn(f) { return midiDateiAn() && KTMidiDatei.ist(f); }
 function pruefListe() { return pruefOn() && !S.demo && !S.still && !S.presetRev ? window.KTPruefen.stellen(S.orig || S.notes, S.zw) : []; }
 /* Berichtigungen von Hand überleben „Neu analysieren“: auf die frischen Noten anwenden, bevor Hände und Finger verteilt werden */
@@ -510,7 +510,7 @@ function pruefOeffnen() {
     if (S.songId !== id) return;
     if (neu) { S.korr = K.length ? K : null; S.zw = rest.length ? rest : null; S.notes.forEach(function (n) { n.f = null; }); }
     finishNotes(false);
-    if (neu) { saveSong(); toast('Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
+    if (neu) { saveSong(); toast(S.erk === 'm1' ? 'Gespeichert' : 'Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
   } });
 }
 /* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist (erkAlt) */
