@@ -390,12 +390,12 @@
   /* ---- Zeichnen: Haut in zwei flachen Tönen, feine Linie außen und an den Falten ---- */
   var g = null, cv = null, pr = null, U = {}, nI = 0, Q = { st: 0 }, BM = new Float32Array(192);
   var LK = { dpr: 3, haut: [245, 223, 192], schatten: [199, 161, 157], tief: [187, 149, 148], linie: [84, 52, 56], nagel: [255, 232, 218], kante: 0.36, weich: 0.020, ol: 0.6, slim: 0.010, licht: [-0.30, -0.35, 0.89], amb: 0.05, lit: 0.28, sx: 0.127, sy: -0.096, sa: 0.40, sw: 0.04, sf: 2.2, y0: -1.50, y1: -0.98, yk: 0.02, ymin: -1.74, falte: 0.8, rand: 1, ra: -0.30, rb: -0.08, dn: 1, durch: 0, dd: 0.45, da: -0.17, db: -0.07, du: 1.0, dk: 1, dl: 1.7, df: 0.7, dz: 0.002, dt: 0.12 };
-  /* Hände in Notenfarbe (28.12., Marvin 22.12.: „leicht in den notenfarben angescheint“, 25.12.: „glänzen noch zu sehr“): nur mit ?handfarbe=1 (leicht) oder ?handfarbe=2 (kräftig, wie im Vorbildvideo).
-     Ohne Schalter bleibt die Hand Bildpunkt für Bildpunkt wie vorher. Matt heißt: nur Farbe, kein Weiß und keine Glanzpunkte. Je Stärke für warme Notenfarben und (k) für kalte:
+  /* Hände in Notenfarbe (28.12., Marvin 22.12.: „leicht in den notenfarben angescheint“, 25.12.: „glänzen noch zu sehr“): Standard seit 29.12. leicht (Marvins Karte „A leicht, live schalten“), ?handfarbe=2 kräftig wie im Vorbildvideo.
+     Rückfall ?handfarbe=0: die Hand ist Bildpunkt für Bildpunkt wie vorher. Matt heißt: nur Farbe, kein Weiß und keine Glanzpunkte. Je Stärke für warme Notenfarben und (k) für kalte:
      h Haut, s Schattentöne, l Linie, r Farbsaum an den Handrändern, f Schein an den spielenden Fingern. Kalte Farben mischen sich über Flieder in die Haut (nur der Saum ist reines Blau), sonst wirkt sie grau und die Finger wie blaue Handschuhe */
   var NF = [null,
     { w: { h: 0.20, s: 0.20, l: 0.30, r: 0.55, f: 0.42 }, k: { h: 0.17, s: 0.22, l: 0.40, r: 0.65, f: 0.46 } },
-    { w: { h: 0.42, s: 0.46, l: 0.45, r: 0.80, f: 0.58 }, k: { h: 0.32, s: 0.42, l: 0.55, r: 0.85, f: 0.60 } }], nfS = 0;
+    { w: { h: 0.42, s: 0.46, l: 0.45, r: 0.80, f: 0.58 }, k: { h: 0.32, s: 0.42, l: 0.55, r: 0.85, f: 0.60 } }], nfS = 1;
   /* Farben und Stärken je Notenfarbe c, stufenlos zwischen warm und kalt (Themenwechsel blenden über, ein harter Schalter gäbe einen Farbsprung). Grün mischt sich über Gold und halb so stark, sonst wird die Haut kränklich */
   function nfW(c) {
     var q = NF[nfS], k = Math.max(0, Math.min(1, (c[2] - c[0]) / 90 + 0.5)), gr = Math.max(0, Math.min(1, (c[1] - Math.max(c[0], c[2])) / 60)), o = {}, n;
@@ -540,7 +540,7 @@
   /* Seit 25.12. für alle an (Marvin per Karte 23:51 Berlin: „Ja, live schalten“). Rückfall auf die gemalte Hand für einen Aufruf: ?hand=alt.
      Ohne die räumliche Zeichnung (WebGL2) greift die Ersatzhand wie bisher. Der Rechenstrang bekommt dieselbe Wahl über seine Adresse */
   if (root.location && /[?&]schatten=hart\b/.test(root.location.search)) LK.sw = 0;
-  if (root.location) { var mnf = /[?&]handfarbe=([12])\b/.exec(root.location.search); if (mnf) nfS = +mnf[1]; }
+  if (root.location) { var mnf = /[?&]handfarbe=([012])\b/.exec(root.location.search); if (mnf) nfS = +mnf[1]; }
   /* Der verdeckte Daumen scheint durch die Hand. Standard seit 27.12.: an, Deckkraft 0,6 (Marvins Wahl am Film und Karte „Scheint durch, live schalten“), &dd=0.35 stellt die Deckkraft, Rückfall ?daumen=weg */
   if (root.location && !/[?&]daumen=weg\b/.test(root.location.search)) { LK.durch = 1; LK.dd = 0.6; var mdd = /[?&]dd=([0-9.]+)/.exec(root.location.search); if (mdd) LK.dd = Math.max(0, Math.min(1, +mdd[1])); }
   if (!(root.location && /[?&]hand=alt\b/.test(root.location.search))) root.KTHandWeich = root.KTHand3d;
