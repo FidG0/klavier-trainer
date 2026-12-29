@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.59';
+var VERSION = '6.6.60';
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
@@ -398,6 +398,7 @@ function libRettVideos() {
 var objUrl = null;
 function openFile(f, direct) {
   if (!f) return;
+  if (midiOn(f)) { showImport(f); return; }   /* 28.12.: Abo-Grenze und volle Liste prüft midiLos, erst dort steht die Kennung des Stücks fest */
   if (!songCached(f) && aboSperre(f, direct)) return;   /* 13.12.: Abo-Grenze, solange ABO.an aus ist, ohne Wirkung */
   if (libVollFrage(f, function () { openFile(f, direct); })) return;   /* 26.12. (F18): erst fragen, dann das Import-Fenster */
   if (!direct && !songCached(f)) { showImport(f); return; }
@@ -445,7 +446,8 @@ function openFileGo(f) {
   $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync();
   captureThumb(objUrl, S.songId); applyTheme(false); autoTheme(S.songId, thumbOf(S.songId));
   syncSpeedUI(); applyFocusUI();
-  if (loadSong()) {
+  var frisch = f.ktFrisch; f.ktFrisch = false;   /* 28.12.: Hände im Blatt der Noten-Datei neu gewählt, dann gilt die neue Wahl */
+  if (!frisch && loadSong()) {
     finishNotes(false); progStempel();
     if (RESTORE && RESTORE.id === S.songId) { var rt = RESTORE.t, go2 = function () { seekDisp(rt); updateUI(); dirty(); }; RESTORE = null; if (v.readyState >= 1 && v.duration) go2(); else v.addEventListener('loadedmetadata', go2, { once: true }); toast('Weiter, wo du warst'); setTimeout(function () { if (S.file === f) erkHinweis(); }, 3800); }
     else if (!erkHinweis()) toast('Gespeicherte Noten geladen');
@@ -485,9 +487,14 @@ function kiOn() { return KI_Q ? KI_Q === '1' : S.set.ki22 !== false; }
    Rückfall: S.set.ohr28 = false, für einen Aufruf ?ohr=0. Klappt sie auf einem Gerät nicht oder ist es zu langsam, rechnet die Klavier-KI wie bisher. */
 var OHR_Q = (/[?&]ohr=([01])/.exec(location.search) || [])[1];
 function ohrOn() { return kiOn() && typeof WebAssembly === 'object' && (OHR_Q ? OHR_Q === '1' : S.set.ohr28 !== false); }
-/* 28.12.2026 Seite „Noten prüfen“ (ktpruefen.js): neu und sichtbar, deshalb aus, bis Marvin sie gesehen hat. Einschalten: S.set.pruef28 = true, für einen Aufruf ?pruefen=1 */
+/* 28.12.2026 Seite „Noten prüfen“ (ktpruefen.js). An seit 29.12. (Marvins Karte 13:11 „Ja, einschalten“). Rückfall: S.set.pruef28 = false, für einen Aufruf ?pruefen=0 */
 var PRUEF_Q = (/[?&]pruefen=([01])/.exec(location.search) || [])[1];
-function pruefOn() { return !!window.KTPruefen && (PRUEF_Q ? PRUEF_Q === '1' : S.set.pruef28 === true); }
+function pruefOn() { return !!window.KTPruefen && (PRUEF_Q ? PRUEF_Q === '1' : S.set.pruef28 !== false); }
+/* 28.12.2026 Noten-Dateien (.mid, ktmididatei.js): jeder Ton steht genau drin, nichts wird erkannt. An seit 29.12. (Marvins Karte 13:11 „Ja, einschalten“).
+   Rückfall: S.set.midi28 = false, für einen Aufruf ?midi=0. Solche Stücke tragen den Stand m1 und werden nie neu erkannt */
+var MIDI_Q = (/[?&]midi=([01])/.exec(location.search) || [])[1];
+function midiDateiAn() { return !!window.KTMidiDatei && (MIDI_Q ? MIDI_Q === '1' : S.set.midi28 !== false); }
+function midiOn(f) { return midiDateiAn() && KTMidiDatei.ist(f); }
 function pruefListe() { return pruefOn() && !S.demo && !S.still && !S.presetRev ? window.KTPruefen.stellen(S.orig || S.notes, S.zw) : []; }
 /* Berichtigungen von Hand überleben „Neu analysieren“: auf die frischen Noten anwenden, bevor Hände und Finger verteilt werden */
 function korrAnwenden() {
@@ -503,7 +510,7 @@ function pruefOeffnen() {
     if (S.songId !== id) return;
     if (neu) { S.korr = K.length ? K : null; S.zw = rest.length ? rest : null; S.notes.forEach(function (n) { n.f = null; }); }
     finishNotes(false);
-    if (neu) { saveSong(); toast('Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
+    if (neu) { saveSong(); toast(S.erk === 'm1' ? 'Gespeichert' : 'Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
   } });
 }
 /* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist (erkAlt) */
@@ -523,7 +530,7 @@ function ohrAus(msg) {
 function erkAlt() {
   if (S.demo || !S.notes.length || S.korr || navigator.onLine === false) return false;   /* ohne Netz fehlt womöglich die Ton-KI, dann wäre das Neue nicht besser */
   if (S.presetWeg) return true;
-  if (S.presetRev) return false;
+  if (S.presetRev || S.erk === 'm1') return false;
   var m = /^([vt])(\d+)$/.exec(S.erk || ''), D = S.diag, V = ohrOn() && !(D && D.ohraus && !D.kinetz) ? OHR_VER : ERK_VER;
   if (m && D && D.kinetz && +m[2] < OHR_VER[m[1]]) return true;
   return !m || +m[2] < V[m[1]];
@@ -814,6 +821,14 @@ function bspLoad(f) {
 }
 function analyze() {
   var f = S.file; if (!f) return; if (S.still) { bspLoad(f); return; }
+  if (f.ktNoten === undefined && window.KTMidiDatei && /\.wav$/i.test(f.name)) {   /* selbst erzeugte Aufnahme ohne gespeicherte Noten: Sie trägt ihre Noten in sich */
+    var g0 = ++BK.gen; KTMidiDatei.ausWav(f).then(function (r) { f.ktNoten = r; if (S.file === f && g0 === BK.gen) analyze(); }); return;
+  }
+  if (f.ktNoten) {   /* aus einer Noten-Datei: die Töne stehen fest */
+    S.raw = null; S.scan = null; S.vidHands = null; S.hHint = null; S.presetRev = null; S.presetWeg = false; S.backend = 'liste'; S.erk = 'm1'; S.diag = { app: VERSION, t0: Date.now(), geraet: diagGeraet() };
+    S.notes = f.ktNoten.n.map(function (n) { return Object.assign({}, n); }); diagEnd('datei', S.notes.some(function (n) { return n.hx; }) ? 'aus der Datei' : 'nach Logik'); finishNotes(true); saveSong(); progStempel(); updateUI(); dirty();
+    toast(S.notes.length === 1 ? '1 Ton aus der Noten-Datei geladen' : S.notes.length + ' Töne aus der Noten-Datei geladen'); erfolgNachImport(); return;
+  }
   S.vidHands = null; S.vidHandsOk = false; S.scan = null; S.hHint = null;
   S.diag = { app: VERSION, ev: null, weg: null, t0: Date.now(), geraet: diagGeraet() };
   BK.dead = false; var g = ++BK.gen, CX = { cancel: true }, alive = function () { if (g !== BK.gen) throw CX; }, isAlive = function () { return g === BK.gen; };
@@ -6794,7 +6809,7 @@ var NEUWAHL = null, NWKLICK = false;
 $('file2').addEventListener('click', function () { if (!NWKLICK) NEUWAHL = null; });
 $('file2').addEventListener('cancel', function () { NEUWAHL = null; });
 function neuWahl(f) {
-  var nw = NEUWAHL; NEUWAHL = null; if (!nw || !f || Date.now() - nw.t > 600000) return;
+  var nw = NEUWAHL; NEUWAHL = null; if (!nw || !f || Date.now() - nw.t > 600000 || midiOn(f)) return;
   if (f.name + ':' + f.size !== nw.id) { toast('Das ist eine andere Datei als bei „' + nw.name + '“. Die App nimmt sie als neues Stück auf.'); return; }
   var n = 0;
   (function wait() { if (S.songId === nw.id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 300); return; } if (++n < 80) setTimeout(wait, 250); })();
@@ -7218,7 +7233,10 @@ function showImport(f) {
   var iv = $('iv'); iv.src = IMP.url; $('idur').textContent = '';
   iv.onloadedmetadata = function () { if (IMP.f === f && isVideoFile(f) && !iv.videoWidth && isFinite(iv.duration) && iv.duration > 0) { f.ktNurTon = true; texte(); }   /* 26.12. (F28): .webm oder .mp4 nur mit Ton hieß „Video“ */
     if (IMP.f === f && !isVideoFile(f)) ivWelle(f, iv.duration); $('idur').textContent = isFinite(iv.duration) ? fmt(iv.duration, 0) : ''; try { iv.currentTime = Math.min(iv.duration * 0.33, Math.max(0, iv.duration - 0.5)); } catch (e) {} };
+  IMP.midi = null; IMP.ruf = 0; IMP.handNeu = false; $('igo').disabled = false; $('ihand').hidden = $('ihandl').hidden = true;
   $('iname').value = prettyName(f.name);
+  if (midiOn(f)) { midiBlatt(f); return; }
+  igoText('Analyse starten');
   function texte() {
     var ton = !isVideoFile(f); $('isheet').classList.toggle('ton', ton);
     $('ititle').textContent = ton ? 'Tonaufnahme importieren' : 'Video importieren';
@@ -7229,6 +7247,44 @@ function showImport(f) {
   texte();
   $('isheet').hidden = false; setTimeout(function () { try { $('igo').focus({ focusVisible: false }); } catch (e) { $('igo').focus(); } }, 50);   /* Runde 6 (Prüfer): kein Fokusrahmen als doppelter Rand */
 }
+function igoText(t) { var b = $('igo'); [].slice.call(b.childNodes).forEach(function (n) { if (n.nodeType === 3) b.removeChild(n); }); b.appendChild(document.createTextNode(t)); }   /* alle Textstücke: Auf Englisch steht beim Start auch eins vor dem Zeichen */
+/* 28.12.: Import-Blatt für eine Noten-Datei: Vorschau der Noten statt Bild, kein Hinweis auf Erkennung */
+function midiBlatt(f) {
+  $('isheet').classList.add('ton'); $('iv').removeAttribute('src'); $('ititle').textContent = 'Noten-Datei (MIDI) importieren'; $('imeta').textContent = ''; $('ihint').textContent = 'Datei wird gelesen …'; igoText('Stück laden'); $('igo').disabled = true;
+  $('iwelle').getContext('2d').clearRect(0, 0, $('iwelle').width, $('iwelle').height); $('isheet').hidden = false;
+  var l = new FileReader(); l.onerror = function () { nein(); };
+  function nein(e) { if (IMP.f === f) $('ihint').textContent = (e && e.klar) || 'Die Datei lässt sich nicht lesen. Versuch es mit einer anderen.'; }
+  l.onload = function () {
+    if (IMP.f !== f) return; var M; try { M = KTMidiDatei.lies(l.result); } catch (e) { nein(e); return; }
+    IMP.midi = M; $('idur').textContent = fmt(M.dauer, 0); $('ihand').hidden = $('ihandl').hidden = !M.moeglich; midiZeigen();
+    var alt = libList().filter(function (x) { return x.id === midiKennung(f).id; })[0]; if (alt) $('iname').value = alt.name;   /* schon da: der eigene Name bleibt stehen */
+    $('igo').disabled = false; try { $('igo').focus({ focusVisible: false }); } catch (e2) {}
+  };
+  l.readAsArrayBuffer(f);
+}
+/* Name und Größe der Aufnahme stehen fest, bevor sie erzeugt ist */
+function midiKennung(f) { var n = KTMidiDatei.wavName(f.name), g = KTMidiDatei.groesse(IMP.midi); return { name: n, size: g, type: 'audio/wav', id: n + ':' + g }; }
+function midiZeigen() {
+  var M = IMP.midi, css = getComputedStyle(document.body), n = M.noten.length, z = { L: 0, R: 0 }, h = $('ihint'), W = M.wahl; M.noten.forEach(function (x) { if (x.h) z[x.h]++; });
+  KTMidiDatei.malen($('iwelle'), M, css.getPropertyValue('--left').trim() || '#FFA04C', css.getPropertyValue('--right').trim() || '#5DB9FF');
+  $('imeta').textContent = n === 1 ? '1 Ton' : n + ' Töne' + (z.L + z.R ? ', links ' + z.L + ', rechts ' + z.R : '');
+  $('ihand').querySelectorAll('button').forEach(function (b) { var an = b.dataset.w === W; b.classList.toggle('on', an); b.setAttribute('aria-checked', an ? 'true' : 'false'); });
+  var T = ['Die Töne stehen genau in der Datei.', W === 'tausch' ? 'Links und rechts sind vertauscht.' : W === 'datei' ? (M.name ? 'Die Hände auch.' : 'Die Hände kommen aus ihren zwei Spuren.') : M.moeglich ? 'Die Hände schätzt die App, du kannst auch die Spuren der Datei nehmen.' : 'Welche Hand spielt, steht nicht drin, das schätzt die App.'];
+  if (W !== 'schaetzen' && M.offen) T.push(M.offen === 1 ? 'Bei 1 Ton fehlt die Hand, die schätzt die App.' : 'Bei ' + M.offen + ' Tönen fehlt die Hand, die schätzt die App.');
+  if (M.weg) T.push(M.weg === 1 ? '1 anderes Instrument ist weggelassen.' : M.weg + ' andere Instrumente sind weggelassen.');
+  h.textContent = ''; T.forEach(function (t, i) { if (i) h.appendChild(document.createTextNode(' ')); var s = document.createElement('span'); s.textContent = t; h.appendChild(s); });
+}
+$('ihand').onclick = function (e) { var b = e.target.closest('button'); if (!b || !IMP.midi || $('igo').disabled) return; KTMidiDatei.stelle(IMP.midi, b.dataset.w); IMP.handNeu = true; midiZeigen(); };
+function midiLos(f) {
+  var k = midiKennung(f), nochmal = function () { if (IMP.f === f && IMP.midi) midiLos(f); };
+  if (!songCached(k) && aboSperre(k, false)) { ABO.f = f; return; }   /* nach dem Kauf geht es mit der Noten-Datei weiter */
+  if (libVollFrage(k, nochmal)) return;
+  var ruf = ++IMP.ruf, da = function () { return IMP.f === f && IMP.ruf === ruf && !$('isheet').hidden; }; $('igo').disabled = true; igoText('Klavierklang wird erzeugt …');
+  KTMidiDatei.aufnehmen(IMP.midi, f.name, function (p) { if (da()) igoText('Klavierklang wird erzeugt … ' + Math.round(p * 100) + ' %'); }, da).then(function (w) {
+    if (!da()) return; var nm = $('iname').value.trim(); w.ktFrisch = IMP.handNeu; closeImport(); IMP.f = null; IMP.midi = null; S.nameOverride = nm || null; openFileGo(w);
+  }).catch(function (e) { if (!da()) return; $('igo').disabled = false; igoText('Nochmal versuchen'); $('ihint').textContent = (e && e.klar) || 'Der Klavierklang ließ sich auf diesem Gerät nicht erzeugen.'; });
+}
+if (midiDateiAn()) { ['file', 'file2'].forEach(function (i) { $(i).accept += ',.mid,.midi,.kar,.rmi'; }); var qs = document.querySelector('#addbig .qs1'); if (qs) qs.textContent = 'Video, Ton oder Noten-Datei (MIDI)'; }
 /* 24.12.: Tonaufnahme statt schwarzem Videofeld: echter Pegelverlauf der Datei, bis er fertig ist eine ruhige Linie */
 function ivWelle(f, dauer) {
   var c = $('iwelle'), g = c.getContext('2d'), n = 56, W = c.width, H = c.height;
@@ -7248,7 +7304,7 @@ function ivWelle(f, dauer) {
   }).catch(function () {});
 }
 function closeImport() { $('isheet').hidden = true; var iv = $('iv'); iv.removeAttribute('src'); try { iv.load(); } catch (e) {} if (IMP.url) { URL.revokeObjectURL(IMP.url); IMP.url = null; } }
-$('igo').onclick = function () { var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };
+$('igo').onclick = function () { if (IMP.midi && IMP.f) { midiLos(IMP.f); return; } var f = IMP.f, nm = $('iname').value.trim(); closeImport(); if (f) { S.nameOverride = nm || null; openFileGo(f); } };
 $('ino').onclick = function () { closeImport(); IMP.f = null; LIBWEG = null; };
 $('isheet').onclick = function (e) { if (e.target === this) { closeImport(); IMP.f = null; LIBWEG = null; } };
 
@@ -7822,7 +7878,7 @@ function syncSheetPages() {
   $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
   var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
   var pl = own ? pruefListe() : []; show('pruefen', own && !!S.file && pruefOn()); if ($('pruefinfo')) $('pruefinfo').textContent = !pl.length ? 'Jeden Ton antippen, Hand ändern, löschen oder neu setzen' : pl.length === 1 ? 'Bei 1 Stelle ist sich die App nicht sicher' : 'Bei ' + pl.length + ' Stellen ist sich die App nicht sicher';
-  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file); show('vornoten', own && !!S.file && vorDa()); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
+  show('sens', own && !!S.raw); show('reanalyze', own && !!S.file && S.erk !== 'm1'); show('vornoten', own && !!S.file && vorDa()); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
   /* Alte Handstile nur, wenn sie in der aktiven Ansicht wirken */
   var spr = S.set.rstage === true && S.set.hspr === true, hon = !!S.set.hands;
   show('tHSpr', hon && S.set.rstage === true); show('rowhpart', hon && spr); show('sHandStyle', hon && !spr); show('tHThru', hon && !spr); show('t3dh', hon && !spr && !!S.set.stage3d);
@@ -7985,7 +8041,7 @@ netCheck();
 /* 12.12. (Import härten): Android-Hülle ruft ktBg beim Verlassen der App und lädt nach einem Speicher-Absturz mit ?neustart=1 neu */
 window.ktBg = bgPause;
 /* Prüfhilfe für die Testskripte (wie window.__kt) */
-window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.on; }, libRemove: libRemove, saveSong: saveSong, showHome: showHome, play: play, analyze: analyze };
+window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.on; }, libRemove: libRemove, saveSong: saveSong, showHome: showHome, play: play, analyze: analyze, libOpen: libOpen };
 /* Neustart nach Absturz der Seite: Adresse aufräumen; die Meldung kommt nur, wenn wirklich ein Import lief (Merkzeichen kt:importing) */
 if (/[?&]neustart=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 window.__hzb = HZB;

@@ -272,7 +272,7 @@ D. Hände bei schlechtem Bildtakt. Sein Video mit unregelmäßigen Bildfolgen (S
      falsche Hand (von 1232)   0      1     2     3
      Töne fehlend / zu viel    1/3    2/2   1/2   1/2
 
-E. Seite „Noten prüfen“ (ktpruefen.js), Schalter S.set.pruef28 aus, für einen Aufruf ?pruefen=1. Marken im Speicher: neunter Wert je Ton (1 nur gesehen,
+E. Seite „Noten prüfen“ (ktpruefen.js), an seit 29.12., Rückfall S.set.pruef28 = false oder ?pruefen=0. Prüfung: tests/rundum/noten-pruefen.js. Marken im Speicher: neunter Wert je Ton (1 nur gesehen,
    2 nur gehört), zw (gehört, nicht übernommen), kr (Berichtigungen von Hand, gelten auch nach „Neu analysieren“).
 
 Rückfälle: ?ohr=0 oder S.set.ohr28 = false (Stand 6.6.58), ?ki=0 (auch ohne Klavier-KI).

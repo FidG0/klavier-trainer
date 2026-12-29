@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="kt-fassung" content="6.6.59">
+<meta name="kt-fassung" content="6.6.60">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#08070E">
 <meta name="color-scheme" content="dark">
@@ -868,6 +868,8 @@ body:not(.home-on) #bnav{display:none}
 .ilab input:focus{border-color:var(--pri)}
 .imeta{margin:0;color:var(--tx2);font-size:13px;font-variant-numeric:tabular-nums}
 .ihint{margin:0;color:var(--tx3);font-size:12.5px}
+#ihand[hidden],#ihandl[hidden]{display:none}
+#ihandl{margin-bottom:-6px}
 /* 13.12. Abo (vorbereitet, Schalter aus bis Marvins Okay) */
 #asheet .p{gap:12px}
 .akick{margin:6px 0 0;font:700 11.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#C9B2FF}
@@ -2976,6 +2978,8 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
   <div class="iprev"><video id="iv" muted playsinline preload="metadata"></video><canvas id="iwelle" width="840" height="300" aria-hidden="true"></canvas><span class="idur" id="idur"></span></div>
   <label class="ilab">Name<input id="iname" type="text" maxlength="80" autocomplete="off"></label>
   <p class="imeta" id="imeta"></p>
+  <div class="ilab" id="ihandl" hidden>Hände</div>
+  <div class="seg" id="ihand" role="radiogroup" aria-labelledby="ihandl" hidden><button data-w="datei" role="radio">Aus der Datei</button><button data-w="tausch" role="radio">Vertauscht</button><button data-w="schaetzen" role="radio">Geschätzt</button></div>
   <p class="ihint" id="ihint">Am besten klappen Videos mit fallenden Noten. Andere Videos gehen auch: Dann hört die App nur zu, Hände und Finger sind geschätzt.</p>
   <button class="key" id="igo"><span data-i="sparkle"></span>Analyse starten</button>
   <button class="ghost" id="ino">Abbrechen</button>
@@ -3229,6 +3233,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktlr.js"></script>
 <script src="ktstufen.js"></script>
 <script src="ktpruefen.js"></script>
+<script src="ktmididatei.js"></script>
 <script src="ktklang.js"></script>
 <script src="ktsammlung.js"></script>
 <script src="ktlektion.js"></script>
