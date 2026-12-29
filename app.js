@@ -1,6 +1,8 @@
 (function () {
 'use strict';
 var VERSION = '6.6.62';
+/* Alte Seite aus dem Zwischenspeicher kennt ktnetz.js noch nicht: bis sie frisch geholt ist, lädt die App ohne Zeitgrenze wie früher */
+if (!window.KTNetz) window.KTNetz = { hol: function (u, o) { return fetch(u, { cache: o && o.cache || 'default', signal: o && o.signal || null }); }, skript: function (u) { return loadScript(u); }, TOT: {}, tot: function () {} };
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
@@ -7283,7 +7285,7 @@ function midiZeigen() {
   if (M.weg) T.push(M.weg === 1 ? '1 anderes Instrument ist weggelassen.' : M.weg + ' andere Instrumente sind weggelassen.');
   h.textContent = ''; T.forEach(function (t, i) { if (i) h.appendChild(document.createTextNode(' ')); var s = document.createElement('span'); s.textContent = t; h.appendChild(s); });
 }
-$('ihand').onclick = function (e) { var b = e.target.closest('button'); if (!b || !IMP.midi || $('igo').disabled) return; KTMidiDatei.stelle(IMP.midi, b.dataset.w); IMP.handNeu = true; midiZeigen(); };
+if ($('ihand')) $('ihand').onclick = function (e) { var b = e.target.closest('button'); if (!b || !IMP.midi || $('igo').disabled) return; KTMidiDatei.stelle(IMP.midi, b.dataset.w); IMP.handNeu = true; midiZeigen(); };
 function midiLos(f) {
   var k = midiKennung(f), nochmal = function () { if (IMP.f === f && IMP.midi) midiLos(f); };
   if (!songCached(k) && aboSperre(k, false)) { ABO.f = f; return; }   /* nach dem Kauf geht es mit der Noten-Datei weiter */
