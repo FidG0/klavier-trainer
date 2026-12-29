@@ -76,6 +76,11 @@ let rot = 0, gut = 0; const zeile = (ok, name, x) => { ok ? gut++ : rot++; conso
       await p.evaluate(() => document.getElementById('busycancel').click()); await warte(300); const f = await lage(p); if (process.env.BILD) await p.screenshot({ path: process.env.BILD }); await p.evaluate(() => document.getElementById('cyes').click());
       const u = await p.bis(() => document.getElementById('busy').style.display !== 'flex', null, 10000), l = await lage(p); zeile(/überspringen/.test(f.titel) && u !== null && l.gesp > 45 && !(l.dg && l.dg[1]), 'Video: beim Laden abgebrochen, die Noten aus dem Bild bleiben und sind gespeichert', [f.titel, u, l]); zeile(!p.fehler.length, 'ohne Skriptfehler', p.fehler); await p.zu();
     },
+    // Mit Service Worker (jeder Start ab dem zweiten): Die genaue Ton-KI muss wirklich rechnen
+    'Import Offline-Speicher': async () => {
+      const R = []; R.sw = 1; const p = await seite(R); await p.bis(() => !!navigator.serviceWorker.controller, null, 60000); await p.reload(); await p.waitForSelector('#splash', { state: 'detached', timeout: 60000 }); await warte(400); await importiere(p, 'Probe.wav', 'audio/wav', film().ton);
+      const t = await p.bis(() => !__kt.S.demo && __kt.S.notes.length > 5 && document.getElementById('busy').style.display !== 'flex', null, 100000), l = await lage(p); zeile(t !== null && l.ev === 't7' && l.dg[2] === 'genaue Tonerkennung', 'Tonaufnahme mit Service Worker: genaue Tonerkennung läuft durch', [t, l]); await p.zu();
+    },
     'Import Video verwerfen': async () => {
       const p = await seite([{ re: /klavier-ohr\.bin/, rate: 400000 }]); await importiere(p, 'Film.mp4', 'video/mp4', film().film); await p.bis(() => /von 17 MB/.test(document.getElementById('busytxt').textContent), null, 90000);
       await p.evaluate(() => document.getElementById('busycancel').click()); await warte(200); await p.evaluate(() => document.getElementById('cdritt').click()); await warte(800); const l = await lage(p), n = await p.evaluate(() => __kt.libList().length); zeile(!l.busy && !l.noten && n === 0, 'Video: „Import verwerfen“ lässt nichts zurück', [l, n]); await p.zu();

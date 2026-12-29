@@ -2,7 +2,7 @@
    Netz „Transkun V2“ (Yujia Yan, Frank Cwitkowitz, Zhiyao Duan, MIT, siehe LIZENZ-KlavierOhr.txt). Es rät nicht je Zeitpunkt, ob eine Taste
    klingt, sondern bewertet ganze Töne von Anfang bis Ende. Gemessen: Ton von Marvins Aria-Math-Video 209 auf rund 34 Fehler von 1342 Tönen,
    16 eigene Aufnahmen 126 auf rund 15 (tests/erkennung/LIES-MICH.txt, Runde 8).
-   Zwei Rollen in einer Datei: in ktbpw.js geladen verteilt KTOhr.run die Ausschnitte zu je 16 s auf mehrere Rechenstränge; mit dem Zusatz #teil
+   Zwei Rollen in einer Datei: in ktbpw.js geladen verteilt KTOhr.run die Ausschnitte zu je 16 s auf mehrere Rechenstränge; mit dem Namen „teil“
    gestartet ist sie so ein Rechenstrang (Kern ktohr.wasm, gebaut aus src/ohr/ohr.c, Gewichte klavier-ohr.bin). */
 (function (G) {
 'use strict';
@@ -131,7 +131,8 @@ function run(pcm, onP, opt) {
       var ms = 0, voll = false;   /* voll: kein weiterer Strang passt in den Speicher */
       function weiter(w) { if (!offen.length) { w.k = null; return; } w.k = offen.shift(); w.t = Date.now(); var x = ausschnitt(pcm, w.k); w.postMessage({ k: w.k, x: x }, [x.buffer]); }
       function einer() {
-        var w = new Worker('ktohr.js#teil'); w.k = null; w.da = false; st.push(w);
+        var w = new Worker('ktohr.js', { name: 'teil' }); w.k = null; w.da = false; st.push(w);
+        setTimeout(function () { if (!w.da) faellt(w, 'Rechenstrang antwortet nicht'); }, 60000);   /* nie endlos warten */
         w.onmessage = function (ev) {
           var m = ev.data, s = 0, j;
           if (m.t === 'bereit') { w.da = true; weiter(w); if (!voll && st.length < n) einer(); return; }   /* nacheinander starten: reicht der Speicher nicht, rechnen die vorhandenen weiter */
@@ -160,7 +161,9 @@ function run(pcm, onP, opt) {
 }
 var API = { run: run, Kern: Kern, naehen: naehen, ausschnitt: ausschnitt, zahl: zahl, SR: SR };
 if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
-if (G.location && G.location.hash === '#teil') {
+/* 29.12.: Erkennungszeichen ist der Name des Strangs. Vorher war es der Zusatz #teil in der Adresse. Liefert der Service Worker die Datei, fehlt der Zusatz aber:
+   Der Strang hielt sich für die normale Datei, antwortete nie, und jeder Import blieb nach dem Laden stehen (ab dem zweiten Start der App). Prüfung: tests/netz/pruefen.js, „Import Offline-Speicher“ */
+if (typeof document === 'undefined' && G.name === 'teil') {
   var kern = null, reihe = Promise.resolve();
   G.onmessage = function (ev) {
     var m = ev.data;
