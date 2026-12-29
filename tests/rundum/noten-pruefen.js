@@ -1,0 +1,37 @@
+/* Seite „Noten prüfen“ (ktpruefen.js) im echten Weg durch die App, 29.12.2026, rund 30 s
+   node tests/rundum/noten-pruefen.js [--bild ordner] */
+'use strict';
+const path = require('path'), fs = require('fs'), H = require('./hilf.js'), bi = process.argv.indexOf('--bild'), BILD = bi > 0 ? process.argv[bi + 1] : null;
+/* kleines Stück als Noten-Datei: rechts 24 Töne ab 72, links 12 ab 48, 120 Schläge */
+const spur = (L, name) => { const b = [0, 255, 3, name.length, ...Buffer.from(name)]; L.forEach(([p, d]) => b.push(0, 0x90, p, 80, d >> 7 | 128, d & 127, 0x80, p, 0)); b.push(0, 255, 47, 0); return [...Buffer.from('MTrk'), 0, 0, b.length >> 8, b.length & 255, ...b]; };
+const MID = Buffer.from([...Buffer.from('MThd'), 0, 0, 0, 6, 0, 1, 0, 2, 1, 224, ...spur(Array.from({ length: 24 }, (_, i) => [72 + [0, 4, 7, 12, 9, 5][i % 6], 240]), 'RH'), ...spur(Array.from({ length: 12 }, (_, i) => [48 + [0, 7, 5][i % 3], 480]), 'LH')]);
+(async () => {
+  const A = await H.auf({ dpr: BILD ? 2 : 1 });
+  const lauf = async (q, gr, k) => {
+    const pg = await A.neu({ 'kt:bsp:tipps': '1', 'kt:bsp:ende': '1' }, gr), Z = (ok, n, m) => H.zeile(ok, k + ': ' + n, m), tippe = a => pg.evaluate(a => { const b = document.querySelector('.ktpr [data-a="' + a + '"]'); if (!b || b.disabled) return false; b.click(); return true; }, a);
+    const da = () => pg.evaluate(() => { const e = document.querySelector('.ktpr'); return e && { kopf: e.querySelector('header small').textContent, frage: e.querySelector('h4').textContent, kn: [...e.querySelectorAll('.kn button')].map(b => b.textContent) }; });
+    const auf = async () => { await pg.evaluate(() => { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else document.getElementById('setbtn').click(); }); await pg.waitForTimeout(350); const sicht = await pg.evaluate(() => { const b = document.getElementById('pruefen'), ok = b.offsetParent !== null; b.click(); return [ok, document.getElementById('pruefinfo').textContent]; }); await pg.waitForTimeout(400); return sicht; };
+    await pg.start(q); await pg.setInputFiles('#file2', { name: 'Probe.mid', mimeType: 'audio/midi', buffer: MID }); await pg.waitForFunction(() => !document.getElementById('igo').disabled, null, { timeout: 8000 }); await pg.evaluate(() => document.getElementById('igo').click());
+    await pg.waitForFunction(() => __kt.S.notes.length === 36 && !__kt.S.demo && document.querySelector('video').readyState >= 1, null, { timeout: 60000 }); await pg.waitForTimeout(500);
+    /* vier unsichere Stellen, wie sie der Abgleich hinterlässt */
+    const vor = await pg.evaluate(() => { const S = __kt.S, r = S.notes.filter(n => n.h === 'R'); r[4].u = 1; r[8].u = 2; r[12].hx = false; r[12].hs = 0.1; S.zw = [{ s: 5.3, e: 5.6, p: 90 }]; __ktImp.saveSong(); return [r[4], r[8], r[12]].map(n => ({ s: n.s, p: n.p })); });
+    const s = await auf(); let d = await da(); Z(s[0] && /4/.test(s[1]) && d && /4/.test(d.kopf) && d.kn.length === 2, 'Knopf in den Einstellungen öffnet die Seite, vier Stellen', [s, d]);
+    const passt = await pg.evaluate(() => { const e = document.querySelector('.ktpr'), W = innerWidth, H = innerHeight; return [...e.querySelectorAll('button,h3,h4,p,canvas')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.bottom > H + 1 || r.left < -1 || r.top < -1 || (x.tagName === 'BUTTON' && x.scrollWidth > x.clientWidth + 1)); }).map(x => x.textContent || x.tagName); }); Z(!passt.length, 'nichts ragt hinaus', passt);
+    const hoehe = await pg.evaluate(() => { const r = document.querySelector('.ktpr canvas').getBoundingClientRect(); return [r.width, r.height]; }); Z(hoehe[1] >= 145 && hoehe[0] > 200, 'Notenansicht ist zu sehen, auch ohne Video', hoehe);
+    if (BILD) { fs.mkdirSync(BILD, { recursive: true }); await pg.screenshot({ path: path.join(BILD, 'np-' + k + '.png') }); }
+    await tippe('an'); await pg.waitForTimeout(700); const sp = await pg.evaluate(() => document.querySelector('.ktpr video').currentTime); await tippe('an'); await pg.waitForTimeout(150); Z(sp > 0 && await pg.evaluate(() => document.querySelector('.ktpr video').paused), 'Anhören spielt und stoppt', sp);
+    await tippe('weg'); await pg.waitForTimeout(100); await tippe('ok'); await pg.waitForTimeout(100); const f3 = await da(); await tippe(f3.kn.length === 3 ? 'neuL' : 'L'); await pg.waitForTimeout(100); const f4 = await da(); await tippe(f4.kn.length === 3 ? 'neuL' : 'L'); await pg.waitForTimeout(100); d = await da();
+    Z(/geprüft|checked/i.test(d.kopf), 'nach vier Antworten ist alles geprüft', d);
+    /* freien Ton antippen (rechnet mit der gezeichneten Fläche), Hand ändern */
+    await pg.evaluate(() => { ktBack(); }); await pg.waitForTimeout(500); let zu = await pg.evaluate(() => !document.querySelector('.ktpr') && __kt.S.notes.length > 0 && !document.body.classList.contains('home-on')); Z(zu, 'Zurück schließt nur diese Seite');
+    const st = () => pg.evaluate(v => { const N = __kt.S.notes, w = x => N.find(n => n.p === x.p && Math.abs(n.s - x.s) < 0.05); return { n: N.length, weg: !w(v[0]), ok: !!w(v[1]) && !w(v[1]).u, hand: w(v[2]) && w(v[2]).h, neu: (N.find(n => n.p === 90) || {}).h, finger: N.every(n => n.f != null), kr: (JSON.parse(localStorage.getItem(__kt.S.key)).kr || []).length }; }, vor), gut = x => x.n === 36 && x.weg && x.ok && x.hand === 'L' && x.neu === 'L' && x.finger && x.kr === 4;
+    let x = await st(); Z(gut(x), 'gelöscht, bestätigt, Hand geändert, Ton ergänzt', x);
+    await pg.waitForFunction(() => __kt.libList().some(q => q.saved), null, { timeout: 15000 }).catch(() => {}); const id = await pg.evaluate(() => __kt.S.songId); await pg.start(q); await pg.evaluate(id => { __ktImp.showHome(); __ktImp.libOpen(id); }, id); await pg.waitForFunction(id => __kt.S.songId === id && __kt.S.notes.length === 36, id, { timeout: 20000 }).catch(() => {}); x = await st(); Z(gut(x), 'nach Neustart alles noch da', x);
+    /* alle Töne gelöscht darf nichts umwerfen */
+    await auf(); d = await da(); Z(d && d.kn.length === 1, 'nichts offen: Seite sagt es und bietet Schließen', d);
+    const tap = await pg.evaluate(() => { const c = document.querySelector('.ktpr canvas'), r = c.getBoundingClientRect(); for (let y = r.height * 0.6; y > 5; y -= 6) for (let xx = 5; xx < r.width; xx += 9) { c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + xx, clientY: r.top + y })); if (/Löschen|Delete/.test(document.querySelector('.ktpr .kn').textContent)) return true; } return false; }); const v2 = await pg.evaluate(() => __kt.S.notes.length); await tippe('weg'); await tippe('zu'); await pg.waitForTimeout(300); Z(tap && await pg.evaluate(() => __kt.S.notes.length) === v2 - 1, 'beliebigen Ton antippen und löschen');
+    Z(!pg.fehler.length, 'keine Skriptfehler', pg.fehler); if (/en/.test(q)) Z(!(await pg.evaluate(() => KTSprache.offen())).filter(o => o.text !== 'Probe' && !/^[A-H](is)?\d, \d+:\d\d$/.test(o.text)).length, 'alles übersetzt', await pg.evaluate(() => KTSprache.offen())); await pg.zu();
+  };
+  await Promise.all([lauf('', [384, 782], 'hoch'), lauf('?sprache=en', [320, 640], 'schmal-en'), lauf('', [782, 384], 'quer')]);
+  const pg = await A.neu({}); await pg.start('?pruefen=0&midi=0'); H.zeile(await pg.evaluate(() => !/mid/.test(document.getElementById('file2').accept)), 'Rückfall ?midi=0'); await pg.zu(); await A.ende();
+})().catch(e => { console.error('ABBRUCH', e); process.exit(2); });
