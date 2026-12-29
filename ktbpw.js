@@ -1,7 +1,7 @@
 /* Klavier Trainer: Tonerkennung im Hintergrund-Rechenstrang (12.12.2026, Import härten).
    Vorher lief die KI im Vordergrund und die App stand bei langen Stücken minutenlang still, „Abbrechen“ ging nicht.
    Hier läuft dieselbe KI (bp.bundle.js, Basic Pitch) in einem eigenen Strang. Abbrechen beendet den Strang sofort.
-   Nachrichten: rein {cmd:'run', pcm, start, fail, th, ki, nurKi}; raus {t:'bk'|'p'|'ls'|'done'|'err'|'kilad'|'kiaus'|'lad'}.
+   Nachrichten: rein {cmd:'run', pcm, start, fail, th, ki, nurKi}; raus {t:'bk'|'p'|'ls'|'done'|'err'|'kilad'|'kiaus'|'lad'|'netz'}.
    22.12.2026: Mit ki:true rechnet zuerst die Klavier-KI (ktki.js). Klappt sie nicht (Datei nicht ladbar, Rechenfehler), meldet 'kiaus' den Grund
    und die bisherige Erkennung übernimmt (mit nurKi:true stattdessen Fehler, dann stehen die Noten schon aus dem Video fest).
    28.12.2026: Mit ohr:true rechnet davor die genaue Ton-KI (ktohr.js, mehrere Rechenstränge). Klappt sie nicht, meldet 'ohraus' den Grund und es geht
@@ -54,6 +54,7 @@ function ohrRun(m) {
 onmessage = function (ev) {
   var m = ev.data || {};
   if (m.cmd !== 'run') return;
+  (m.tot || []).forEach(function (u) { KTNetz.TOT[u] = 1; }); KTNetz.melde = function (u, ja) { postMessage({ t: 'netz', u: u, ja: ja }); };
   START = m.start | 0; if (m.fail) self.__BP_FAIL = m.fail;
   (m.ohr ? ohrRun(m) : Promise.resolve(false)).then(function (da) {
     if (da) return null;

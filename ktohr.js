@@ -112,7 +112,7 @@ function zahl(len) { return Math.max(1, Math.ceil((len + VOR - 2 * SR) / SCHRITT
 
 function kernLaden(pfad) {
   function hol(n) { return G.KTNetz.hol((pfad || '') + n).then(function (r) { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); }); }
-  return hol('ktohr-schnell.wasm').then(function (b) { if (WebAssembly.validate(b)) return b; throw 0; }).catch(function () { return hol('ktohr.wasm').then(function (b) { if (!WebAssembly.validate(b)) throw new Error('Rechenkern nicht unterstützt'); return b; }); });
+  return hol('ktohr-schnell.wasm').then(function (b) { if (WebAssembly.validate(b)) return b; throw 0; }).catch(function (e) { if (e && e.still) throw e;   /* das Netz steht: die Ersatzdatei käme auch nicht */ return hol('ktohr.wasm').then(function (b) { if (!WebAssembly.validate(b)) throw new Error('Rechenkern nicht unterstützt'); return b; }); });
 }
 /* so viele Rechenstränge, wie das Gerät verträgt: je Strang rund 215 MB Speicher. Handys nennen höchstens 8 GB, auch wenn sie nur knapp 8 haben, deshalb dort höchstens drei */
 function straenge() { var N = G.navigator || {}, c = N.hardwareConcurrency || 2, m = N.deviceMemory || 4, h = /Android|iPhone|iPad/.test(N.userAgent || ''); return Math.max(1, Math.min(m < 4 ? 1 : m < 8 ? 2 : h ? 3 : 4, Math.floor(c / 2))); }

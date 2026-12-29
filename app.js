@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.61';
+var VERSION = '6.6.62';
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
@@ -772,6 +772,7 @@ function bpRun(pcm, th, onP, onBk, onKi) {
       else if (m.t === 'bk') { if (m.n && OHRL) { OHRL.n = m.n; if (!document.hidden) ohrMarke(true); } onBk(m.id); }
       else if (m.t === 'ohraus') { ohrEnde(false); onKi && onKi(m.t, m.msg); }
       else if (m.t === 'kilad' || m.t === 'kiaus' || m.t === 'ohrlad') onKi && onKi(m.t, m.msg);
+      else if (m.t === 'netz') KTNetz.tot(m.u, m.ja);
       else if (m.t === 'lad') onKi && onKi('lad', m);
       else if (m.t === 'p') onP(m.p);
       else if (m.t === 'ls') { try { if (m.v == null) localStorage.removeItem(m.k); else localStorage.setItem(m.k, m.v); } catch (e) {} }
@@ -783,7 +784,7 @@ function bpRun(pcm, th, onP, onBk, onKi) {
     var los = function (n) {
       if (BPW.w !== w) { ohrEnde(false); return; }   /* inzwischen abgebrochen */
       if (n < 0 && onKi) onKi('ohraus', 'auf diesem Gerät abgestürzt');
-      w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan, ohr: n != null && n >= 0, straenge: n > 0 ? n : 0, nurOhr: !!S.scan && !cutKeys(S.scan), grenze: S.scan ? 200 : 420 });
+      w.postMessage({ cmd: 'run', tot: Object.keys(KTNetz.TOT), pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan, ohr: n != null && n >= 0, straenge: n > 0 ? n : 0, nurOhr: !!S.scan && !cutKeys(S.scan), grenze: S.scan ? 200 : 420 });
     };
     if (ohrOn()) ohrStart(los); else los(null);
   });
@@ -6821,7 +6822,8 @@ function neuWahl(f) {
   var n = 0;
   (function wait() { if (S.songId === nw.id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 300); return; } if (++n < 80) setTimeout(wait, 250); })();
 }
-function confirmDlg(title, text, yes, fn, no) {
+function confirmDlg(title, text, yes, fn, no, dritt, fn3) {
+  $('cdritt').hidden = !dritt; $('cdritt').textContent = dritt || ''; $('cdritt').onclick = function () { $('cdlg').hidden = true; if (fn3) fn3(); };
   $('ctitle').textContent = title; $('ctext').textContent = text; $('cyes').textContent = yes; $('cno').textContent = no || 'Abbrechen'; $('cdlg').hidden = false; $('cyes').focus();
   $('cyes').onclick = function () { $('cdlg').hidden = true; fn(); };
   $('cno').onclick = function () { $('cdlg').hidden = true; };
@@ -7652,7 +7654,7 @@ function bkResult(msg) {
   $('bkfix').onclick = function () { shut(); setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 60); };
   try { $('bkgo').focus({ preventScroll: true }); } catch (e) {}
 }
-function bkFrageZu() { if (BK.frage) { BK.frage = false; if (/^(Analyse abbrechen|Vergleich überspringen)\?$/.test($('ctitle').textContent)) $('cdlg').hidden = true; } }   /* offene Rückfrage nicht stehen lassen, wenn die Analyse inzwischen fertig ist */
+function bkFrageZu() { if (BK.frage && $('cyes').onclick === BK.frageFn) $('cdlg').hidden = true; BK.frage = false; }   /* offene Rückfrage nicht stehen lassen, wenn die Analyse inzwischen fertig ist */
 function busyDone(msg) {
   erkFertig();
   bkFrageZu(); impMarkOff(); bkHome();
@@ -7751,15 +7753,16 @@ $('busycancel').onclick = function () {
      Jetzt bleiben sie. Hatte das Stück schon Noten („Neu analysieren“), gilt weiter: Abbrechen behält die bisherigen */
   if (S.scan && BPW.ohne && !songHasNotes()) {
     BK.frage = true;
-    confirmDlg('Vergleich überspringen?', 'Die Noten aus dem Bild sind fertig und bleiben. Es fehlt nur noch der Vergleich mit dem Ton. Nachholen kannst du ihn mit „Neu analysieren“.', 'Überspringen', function () {
+    confirmDlg('Vergleich überspringen?', 'Die Noten aus dem Bild sind fertig und bleiben. Nur der Vergleich mit dem Ton fehlt dann. Nachholen kannst du ihn mit „Neu analysieren“.', 'Überspringen', function () {
       var lief = BK.frage; BK.frage = false; if (!lief || !BPW.ohne) return;
       if (S.diag && !S.diag.ohraus) S.diag.ohraus = 'übersprungen'; BPW.ohne();
-    }, 'Weiter warten');
-    return;
+    }, 'Weiter warten', 'Import verwerfen', function () { var lief = BK.frage; BK.frage = false; if (lief && $('busy').style.display === 'flex' && !$('busy').classList.contains('bkok') && !$('busy').classList.contains('bkfail')) busyAbbruch(); });
+    BK.frageFn = $('cyes').onclick; return;
   }
   if ((BK.p || 0) >= 0.5) {
     BK.frage = true;
     confirmDlg('Analyse abbrechen?', 'Die Analyse ist schon über die Hälfte. Wenn du abbrichst, fängt sie beim nächsten Mal von vorn an.', 'Abbrechen', function () { var lief = BK.frage; BK.frage = false; if (lief && $('busy').style.display === 'flex' && !$('busy').classList.contains('bkok') && !$('busy').classList.contains('bkfail')) busyAbbruch(); }, 'Weiter analysieren');
+    BK.frageFn = $('cyes').onclick;   /* daran erkennt bkFrageZu seine eigene Rückfrage, der Titel ist auf Englisch ein anderer */
     return;
   }
   busyAbbruch();
