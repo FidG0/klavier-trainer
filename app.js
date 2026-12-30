@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.63';
+var VERSION = '6.6.64';
 /* Alte Seite aus dem Zwischenspeicher kennt ktnetz.js noch nicht: bis sie frisch geholt ist, lädt die App ohne Zeitgrenze wie früher */
 if (!window.KTNetz) window.KTNetz = { hol: function (u, o) { return fetch(u, { cache: o && o.cache || 'default', signal: o && o.signal || null }); }, skript: function (u) { return loadScript(u); }, TOT: {}, tot: function () {} };
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
