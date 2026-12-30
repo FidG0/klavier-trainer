@@ -962,7 +962,7 @@ void main(){
   float dn = max(0.0, uKT - (aRect.y + aRect.w)), df = uKT - aRect.y;
   vec2 o = vec2(aRect.x, uKB + dn * uSq), s = vec2(aRect.z, max(0.0, df - dn) * uSq);
   vec2 p = o - uPadR + position.xy * (s + 2.0 * uPadR);
-  vP = p - o; vS = s; vScr = p; vCol = aCol; vOn = aInfo.y;
+  vP = p - o; vS = s; vScr = p; vCol = aCol * (1.0 + 0.01 * clamp(floor(aInfo.w * 0.1 + 0.5), -100.0, 0.0)); vOn = aInfo.y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`;
 const FRAG_NREFL = `

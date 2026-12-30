@@ -2256,15 +2256,15 @@ function frame(dt) {
   }
 
   /* Fallende Noten */
-  var active = {}, up = { L: [], R: [] }, nextN = { L: null, R: null }, i;
+  var active = {}, up = { L: [], R: [] }, nextN = { L: null, R: null }, i, KO = window.KTKoennen ? KTKoennen.bild(t, dt) : null;   /* 30.12. „Aus dem Kopf“: null, solange es aus ist. Sonst je Note n._ko: a Deckkraft, licht Taste und Hand dürfen helfen */
   var i1 = lowerBound(N, t - S.maxDur - 0.1), pad = Math.max(1, kw * 0.07);
   var bars = [];
   for (i = i1; i < N.length && N[i].s <= t + fall; i++) {
     var n = N[i]; if (n.e < t - 0.02) continue;
-    if (playing && n.s > prevT && n.s <= t && t - prevT < 0.6) { flashT[n.p] = nowS;   /* Runde 53 (Helfer F: auf langsamen Geräten liegen 0,25 bis 0,35 s zwischen zwei Bildern; die alte Grenze 0,25 s verschluckte dann fast alle Anschläge, Sterne, Funken und Ringe; als Sprung gilt wie beim Funkenlöschen erst ab 0,6 s) */ var ex = CX(n.p); if (ex > 0 && ex < W) emit(ex, keyTop, kw, n.h, n.p, n.s); }
-    if (n.s <= t + 0.01 && n.e >= t) { active[n.p] = n; padHand[n.p] = n.h; }
+    if (playing && n.s > prevT && n.s <= t && t - prevT < 0.6 && !(KO && KO.zu(n))) { flashT[n.p] = nowS;   /* Runde 53 (Helfer F: auf langsamen Geräten liegen 0,25 bis 0,35 s zwischen zwei Bildern; die alte Grenze 0,25 s verschluckte dann fast alle Anschläge, Sterne, Funken und Ringe; als Sprung gilt wie beim Funkenlöschen erst ab 0,6 s) */ var ex = CX(n.p); if (ex > 0 && ex < W) emit(ex, keyTop, kw, n.h, n.p, n.s); }
+    if (n.s <= t + 0.01 && n.e >= t && !(KO && KO.zu(n))) { active[n.p] = n; padHand[n.p] = n.h; }
     if (n.s <= t + 0.55 && n.e >= t - 0.02) up[n.h].push(n);
-    var xx = X(n.p), ww = Wd(n.p); if (xx + ww < 0 || xx > W) continue;
+    var xx = X(n.p), ww = Wd(n.p); if (xx + ww < 0 || xx > W || KO && KO.a(n) < 0.02) continue;
     bars.push(n);
   }
   for (var hk2 in nextN) { var NNx = S.notes; for (var q = lowerBound(NNx, t + 0.55); q < NNx.length && q < lowerBound(NNx, t + 0.55) + 400; q++) { if (NNx[q].h === hk2 && (S.focus === 'B' || S.focus === hk2)) { nextN[hk2] = NNx[q]; break; } } }
@@ -2309,29 +2309,29 @@ function frame(dt) {
       bars.sort(function (a, b) { return isBlack[a.p] - isBlack[b.p] || a.s - b.s; }).forEach(function (n) {
         if (n._dop) return;
         var blk = isBlack[n.p], w0 = Wd(n.p), ww = w0 * (blk ? 0.98 : 0.94), x0 = X(n.p) + (w0 - ww) / 2, pt = keyTop / fall, col = COLS[n.h];
-        var on = n.s <= t + 0.01 && n.e >= t, yB = keyTop - Math.max(0, n.s - t) * pt - 1, platz = n._nx != null ? (n._nx - n.s) * pt - 3 : 1e9;
+        var on = n.s <= t + 0.01 && n.e >= t && !(KO && KO.zu(n)), sa = KO ? KO.a(n) : 1, yB = keyTop - Math.max(0, n.s - t) * pt - 1, platz = n._nx != null ? (n._nx - n.s) * pt - 3 : 1e9;
         var hv = Math.min(Math.max((n.e - n.s) * pt - 1.5, ww * 0.95), platz), ende = n.s + Math.max(0.01, Math.min(n.e - n.s, platz / pt));   /* volle Höhe, sichtbares Ende */
         var h = on ? hv * clamp((ende - t) / (ende - n.s), 0, 1) : n.e < t ? 0 : hv;   /* klingend gleichmäßig kürzer, ohne Sprung beim Anschlag */
         if (h < 1.5) { if (on) nowAct[n.p] = n; return; }
-        KTStage3D.note(x0, yB - h, ww, h, col.rgb, blk, on, false, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
+        KTStage3D.note(x0, yB - h, ww, h, col.rgb, blk, on, false, sa < 0.995 ? -10 * Math.round((1 - sa) * 100) : n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
         if (on) nowAct[n.p] = n;
-        else if (S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * 5, platz - h - 3), col.rgb, 0.55 * clamp((yB - h) / 60, 0, 1));
+        else if (S.set.fx) KTStage3D.spur(x0, yB - h + 1, ww, Math.min(ww * 5, platz - h - 3), col.rgb, 0.55 * sa * clamp((yB - h) / 60, 0, 1));
         if (!on && FZ && n.hf && yB > 6) {   /* Fingerzahl statt des Namens, an derselben Stelle */
           var fz = Math.min(clamp(w0 * (blk ? 0.86 : 0.76), 9, 18), h - 2), fx0 = x0 + ww / 2;
-          if (fz >= 6.5 && fx0 > 4 && fx0 < W - 4) KTStage3D.label(20 + n.hf, fx0, yB - Math.min(5, (h - fz * 0.72) / 2), fz, [255, 255, 255], clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
+          if (fz >= 6.5 && fx0 > 4 && fx0 < W - 4) KTStage3D.label(20 + n.hf, fx0, yB - Math.min(5, (h - fz * 0.72) / 2), fz, [255, 255, 255], sa * clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
         }
         if (!on && S.set.names && !FZ) {   /* Name unten in der Note, nie über ihren Rand; zu flache Noten bleiben ohne Namen, die Taste trägt ihn auch */
           var li = n.p % 12, fs = Math.min(clamp(w0 * (blk ? 0.86 : 0.74), 9, 18), h - 2), lw = KTStage3D.labelWidth(li, fs), vx0 = Math.max(0, x0), vx1 = Math.min(W, x0 + ww);
           if (lw > ww - 2) { fs *= (ww - 2) / lw; lw = ww - 2; }
-          if (fs >= 6.5 && vx1 - vx0 > lw && yB > fs) KTStage3D.label(li, clamp(x0 + ww / 2, vx0 + lw / 2, vx1 - lw / 2), yB - Math.min(5, (h - fs * 0.72) / 2), fs, [255, 255, 255], clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
+          if (fs >= 6.5 && vx1 - vx0 > lw && yB > fs) KTStage3D.label(li, clamp(x0 + ww / 2, vx0 + lw / 2, vx1 - lw / 2), yB - Math.min(5, (h - fs * 0.72) / 2), fs, [255, 255, 255], sa * clamp((keyTop - yB) / 5, 0, 1), mixc(col.rgb, [16, 4, 18], 0.8));
         }
       });
     } else bars.forEach(function (n) {
       /* dieselben Maße wie unten in 2D, damit jede Note pixelgenau über ihrer Taste steht */
       var xx = X(n.p), blk = isBlack[n.p], ww = blk ? Wd(n.p) * 0.98 : Wd(n.p) * (NT2 ? NTV.ww2 : 1.04), col = COLS[n.h], pad = (Wd(n.p) - ww) / 2;   /* 6.5.0: Referenzbild misst sichtbar 1,0 bis 1,1 Tastenbreiten (der Saum frisst etwas) */
       var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(-ww * 2.5, keyTop - (n.e - t) / fall * keyTop);   /* Runde 22 (Prüfer r28: lange Noten endeten alle mit einer Kappe knapp unter der Bühnenkante und wirkten, als begännen sie gleich hoch): oben über den Rand hinaus zeichnen, die Note läuft aus dem Bild */
-      var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max((NT15 ? Math.min(ww * (S.set.ls15 === true && THM.key !== 'glut' ? (NT2 ? NTV.mhL2 : NTV.mhL) : (NT2 ? NTV.mh2 : NTV.mh)), n._nx != null ? Math.max(ww * 1.5, (n._nx - n.s) / fall * keyTop - NTV.gap) : 1e9) : RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
-      KTStage3D.note(xx + pad, yB - bh, ww, bh, col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
+      var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t && !(KO && KO.zu(n)), bh = Math.max((NT15 ? Math.min(ww * (S.set.ls15 === true && THM.key !== 'glut' ? (NT2 ? NTV.mhL2 : NTV.mhL) : (NT2 ? NTV.mh2 : NTV.mh)), n._nx != null ? Math.max(ww * 1.5, (n._nx - n.s) / fall * keyTop - NTV.gap) : 1e9) : RSTON ? ww * 1.5 : Math.min(ww * 1.1, 22)) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56 (Prüfer 55: kristall_8 am Liedende Notenenden als kleine hohle Kästchen auf der Linie): klingende Noten behalten nicht mehr die Mindesthöhe, sie schrumpfen in die Linie; eben beendete Noten (bis 0,02 s nach dem Ende noch in der Liste) standen sonst als hohles Kästchen auf der Linie */
+      KTStage3D.note(xx + pad, yB - bh, ww, bh, KO ? mixc(BLACK, col.rgb, KO.a(n)) : col.rgb, blk, on, near && S.set.fx, n.e - n.s, S.set.cb ? (n.h === 'L' ? 1 : 2) : 0);
       /* 6.5.5: Notenname unten in der Note (Referenz 7.4: helles Plättchen 0,75 Tastenbreiten, Unterkante 1,5 bis 3 pt über der Notenunterkante). Er fährt mit der Note und blendet aus, sobald die klingende Note kürzer wird als das Plättchen. Ersetzt die feste Reihe über der Linie (Entscheidung 10.12.), die Marvin am 12.12. unnatürlich fand */
       if (S.set.names && NMV !== 'row' && yB > 2 && n.s > t) {   /* 14.12. (Marvin): der Buchstabe fährt nur mit der fallenden Note und ist weg, sobald ihre Unterkante die Klaviatur erreicht */
         var li = n.p % 12, oc = Math.floor(n.p / 12) - 1, cxN = xx + pad + ww / 2;
@@ -2341,7 +2341,7 @@ function frame(dt) {
         var lwN = KTStage3D.labelWidth(li, fsN);
         if (lwN + 1.4 > dN) { wN = Math.max(dN, Math.min(lwN + 2.6, ww + (blk ? 0 : -3.5))); if (lwN + 2.6 > wN) fsN = Math.max(5.8, fsN * (wN - 2.6) / lwN); }   /* „Cis“ auf schmalen schwarzen Noten: Pille höchstens einen halben Punkt über den Rand, sonst kleinere Schrift */
         var ybN = yB - 2.6, cyN = ybN - hN / 2;   /* Unterkante etwa 2,5 pt über der Notenunterkante, Ring liegt nicht auf dem hellen Saum */
-        var aN = clamp((bh - hN - 1.5) / (hN * 0.5), 0, 1) * clamp((keyTop - 1 - yB) / Math.max(4, hN * 0.6), 0, 1);   /* 14.12.: blendet in den letzten Punkten vor der Klaviatur aus, an der Linie ist er weg */
+        var aN = clamp((bh - hN - 1.5) / (hN * 0.5), 0, 1) * clamp((keyTop - 1 - yB) / Math.max(4, hN * 0.6), 0, 1) * (KO ? KO.a(n) : 1);   /* 14.12.: blendet in den letzten Punkten vor der Klaviatur aus, an der Linie ist er weg */
         if (aN > 0.02) {
           if (RSTON) { var fsR = NT15 ? Math.min(ww * NTV.fw, Math.max(fsN * RSTV.nf, ww * NTV.fm)) : Math.min(ww * 0.78, fsN * RSTV.nf), lwR = KTStage3D.labelWidth(li, fsR); if (NT15) { var vx0 = Math.max(0, xx + pad), vx1 = Math.min(W, xx + pad + ww); if (vx1 - vx0 < ww * 0.45) aN = 0; else cxN = clamp(cxN, Math.max(vx0, 0) + lwR / 2 + 3, Math.min(vx1, W) - lwR / 2 - 3); }   /* 15.12.: am Bildrand angeschnittene Noten zeigen ihren Buchstaben im sichtbaren Teil */ if (lwR > ww * 0.94) fsR *= ww * 0.94 / lwR;   /* 14.12. (Blindprüfer: „Gis“ ragt seitlich aus der schmalen Note): dreibuchstabige Namen passen jetzt in die Note */ if (S.set.lf15 === true && KTStage3D.labelS) { var fsS = fsR * 1.08, lwS = KTStage3D.labelWidthS(li, fsS); if (lwS > ww * 0.94) fsS *= ww * 0.94 / lwS; KTStage3D.labelS(li, cxN, ybN - fsS * 0.5, fsS, [255, 252, 244], aN, mixc(col.rgb, [40, 8, 4], 0.45)); } else KTStage3D.label(li, cxN, ybN - fsR * 0.2, fsR, [255, 255, 255], aN, mixc(col.rgb, [24, 6, 12], 0.75)); }   /* 15.12. lf15 (aus): Serifenschrift mit Schein in der Notenfarbe statt dunkler Kontur */   /* Referenz-Bühne: großer weißer Buchstabe im Notenkopf, kein Plättchen (Referenz Thema 1 und 6) */
           else if (NMV !== 'badge') { var fsT = Math.min(ww * 0.72, fsN * 1.3); KTStage3D.label(li, cxN, ybN - fsT * 0.25, fsT, [255, 255, 255], aN, mixc(col.rgb, [20, 8, 14], 0.8)); }
@@ -2352,7 +2352,7 @@ function frame(dt) {
       if (S.set.names && NMV === 'row' && (n.e >= t) && (!nameAt[n.p] || n.s < nameAt[n.p].s)) nameAt[n.p] = n;
       if (on) nowAct[n.p] = n;
       /* gleichzeitige Töne einer Hand, die noch kommen: Akkordbogen */
-      if (!on && n.s > t && n.s < t + fall * 0.8 && S.set.fx) { var ck = n.h + Math.round(n.s * 40); (chords[ck] = chords[ck] || []).push([xx + pad + ww / 2, yB, n]); }
+      if (!on && n.s > t && n.s < t + fall * 0.8 && S.set.fx && !(KO && KO.a(n) < 0.9)) { var ck = n.h + Math.round(n.s * 40); (chords[ck] = chords[ck] || []).push([xx + pad + ww / 2, yB, n]); }
     });
     /* feste Namenszeile direkt über der Trefferlinie: der Name steht über seiner Taste, solange die Note kommt oder klingt */
     if (S.set.names && NMV === 'row') {
@@ -2441,9 +2441,9 @@ function frame(dt) {
     }
   }
   if (!G3) bars.forEach(function (n) {
-    var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
+    cx.globalAlpha = KO ? KO.a(n) : 1; var xx = X(n.p), blk = isBlack[n.p], ww = Wd(n.p) - pad * 2, col = COLS[n.h];
     var yB = Math.min(keyTop, keyTop - (n.s - t) / fall * keyTop) - 1, yT = Math.max(0, keyTop - (n.e - t) / fall * keyTop);
-    var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t, bh = Math.max(Math.min(ww * 1.1, 22) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56: wie in 3D, klingende Noten schrumpfen in die Linie */
+    var near = n.s <= t + 0.45, on = n.s <= t + 0.01 && n.e >= t && !(KO && KO.zu(n)), bh = Math.max(Math.min(ww * 1.1, 22) * (on ? Math.min(1, Math.max(0, (n.e - t) / Math.max(0.05, n.e - n.s))) : (n.e < t ? 0 : 1)), yB - yT, 2);   /* Runde 56: wie in 3D, klingende Noten schrumpfen in die Linie */
     var c1 = blk ? mixc(col.rgb, BLACK, 0.28) : col.light, c2 = blk ? mixc(col.rgb, BLACK, 0.42) : col.rgb, c3 = blk ? mixc(col.rgb, BLACK, 0.55) : col.mid;
     /* Glas-Note: dunklere Kanten, helle Mitte, wie ein beleuchteter Glasstab */
     var gr = cx.createLinearGradient(xx, 0, xx + ww, 0), hi = mixc(c1, [255, 255, 255], blk ? 0.08 : 0.32);
@@ -2475,6 +2475,7 @@ function frame(dt) {
     }
   });
 
+  cx.globalAlpha = 1;
   /* Tastatur */
   var gW = cx.createLinearGradient(0, keyTop, 0, keyBot), gB = cx.createLinearGradient(0, keyTop, 0, keyTop + keyH * 0.62);
   if (NEON) { gW.addColorStop(0, '#F7F3FF'); gW.addColorStop(0.6, '#ECE6FA'); gW.addColorStop(0.9, '#CFC3F0'); gW.addColorStop(1, '#B6A6EA'); gB.addColorStop(0, '#3A3060'); gB.addColorStop(0.7, '#150F2E'); gB.addColorStop(1, '#0A0718'); }
@@ -2644,9 +2645,9 @@ function frame(dt) {
   var hPS = RST ? PSX(W / 2 + 1, keyTop + keyH * 0.35) - W / 2 : 1;   /* Referenz-Bühne: Hände so breit und so weit außen wie die Tasten dort, wo die Finger liegen */
   var HSP = RST && S.set.hspr === true && window.KTRefH;   /* echte Hände (Bild-KI): ziehen die Perspektive selbst ein */
   if (RST && !HSP) { cx.save(); cx.translate(W / 2, 0); cx.scale(hPS, 1); cx.translate(-W / 2, 0); }
-  if (handsOn && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) { drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU); weichFlush(dpr); }
+  if (handsOn && !(KO && KO.hand < 0.03) && !(PERF.test && PERF.test.gp && PERF.test.gp.fl.noH)) { if (KO) cx.globalAlpha = KO.hand; drawHands(t, dt, W, H, kw, hu, keyTop, keyH, keyBot, up, nextN, CX, dpr, HXU); weichFlush(dpr, KO ? KO.hand : 1); if (KO) cx.globalAlpha = 1; }
   if (RST && !HSP) cx.restore();
-  if (handsOn && S.set.hfx && window.KTHandFX) hfxDraw(active, CX, kw, dpr, W, H);   /* 14.12. Licht und Glut um die Hände (kthandfx.js, eigene Schicht über den Händen, Schalter aus bis Marvins Okay) */
+  if (handsOn && S.set.hfx && window.KTHandFX && !(KO && KO.hand < 0.5)) hfxDraw(active, CX, kw, dpr, W, H);   /* 14.12. Licht und Glut um die Hände (kthandfx.js, eigene Schicht über den Händen, Schalter aus bis Marvins Okay) */
   /* 13.12. Oktavzahlen auch durch die Hände lesbar (Blindprüfer: C4 und C5 unter den durchscheinenden Händen nur zu etwa 20 % zu sehen; im Piano-Tutorial deutlich):
      dieselbe Zahl noch einmal schwach über der Hand-Ebene. Wo keine Hand liegt, deckt sie sich mit der Zahl auf der Taste. */
   if (G3 && handsOn && !RST && S.set.octn !== false && kw >= 9 && S.set.handStyle === 'ref') {
@@ -3841,8 +3842,8 @@ function weichUeber(h, R, P, kw) {
   if (h.wO) { for (k in WHF) R[k] += h.wO.d[k] * f; R.P.forEach(function (p, i) { var q = h.wO.q[i]; p.yaw += q.yaw * f; p.c += q.c * f; p.up += q.up * f; }); }
   h.wV = { R: R, P: P, t: t, now: nowS, n: S.notes, kw: kw };
 }
-function weichFlush(dpr) {
-  if (!WHQ.length) return; var q = WHQ; WHQ = []; if (!KTHandWeich.paint(cx, q, dpr)) return;
+function weichFlush(dpr, a) {
+  if (!WHQ.length) return; var q = WHQ; WHQ = []; if (a < 1) q.forEach(function (R) { R.alpha = (R.alpha == null ? 1 : R.alpha) * a; }); if (!KTHandWeich.paint(cx, q, dpr)) return;
   var tS = T(); q.forEach(function (R) { (RSTG.tips || (RSTG.tips = {}))[R.hk] = R.tips.map(function (p) { return [p[0], p[1] - (HL.y || 0)]; }); (RSTG.tipsH || (RSTG.tipsH = {}))[R.hk] = [nowS, tS]; (RSTG.ext || (RSTG.ext = {}))[R.hk] = null; }); RSTG.hly = HL.y || 0; RSTG.tipsT = nowS; RSTG.tipsS = tS;
 }
 function drawSpriteHand(h, hk, sd, col, kw, alpha) {
@@ -4681,7 +4682,7 @@ function micShow(E, okf, cls, hear, title) {
   var bar = $('micbar'); bar.style.display = 'flex'; bar.className = (cls || '') + (MR.on ? ' rec' : '');
   $('mtitle').textContent = title || 'Spiel jetzt';
   $('mstat').textContent = 'Ton ' + (P.active ? (M.i - P.k0 + 1) + ' von ' + (P.k1 - P.k0 + 1) : (M.i + 1) + ' von ' + S.vevents.length) + (M.ok || M.bad ? ', ' + M.ok + ' richtig' + (M.bad ? ', ' + M.bad + ' daneben' : '') : '');
-  var kurz = !!lekt(); $('mnotes').innerHTML = E.map(function (p, k) { return '<i' + (okf && okf[k] ? ' class="ok"' : '') + '>' + (kurz ? nmKurz(p) : nmo(p)) + '</i>'; }).join('');   /* 26.12. (N17): in Lektionen „C“ statt „C4“ */
+  var kurz = !!lekt(), zu = !!window.KTKoennen && KTKoennen.geheim(M.i); $('mnotes').innerHTML = E.map(function (p, k) { return '<i' + (okf && okf[k] ? ' class="ok"' : '') + '>' + (zu && !(okf && okf[k]) ? '?' : kurz ? nmKurz(p) : nmo(p)) + '</i>'; }).join('');   /* 26.12. (N17): in Lektionen „C“ statt „C4“ */
   $('mhear').textContent = hear === 'Spiele die leuchtenden Tasten' ? '' : (hear || '');
 }
 function micTarget(k, prevK) {
@@ -4742,7 +4743,7 @@ function micUrteil(r, t) {
     M.i = k;
   } else if (r.status === 'wrong') {
     recLog('wrong', { k: M.i, heard: r.wrong || [], missing: r.missing || [] });
-    M.bad++; M.fails = (M.fails || 0) + 1; HH.fa++; HH.hat = M.midi ? 2 : 1; HH.ruh = now; P.combo = 0; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
+    M.bad++; M.fails = (M.fails || 0) + 1; HH.fa++; HH.hat = M.midi ? 2 : 1; HH.ruh = now; P.combo = 0; pracOnWrong(M.i, r.wrong && r.wrong.length ? 0 : 1); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
     var msg = heard ? (M.midi ? 'Gedrückt: ' : 'Gehört: ') + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : (M.midi ? 'Es fehlt: ' : 'Nicht alles gehört. Es fehlt: ') + (miss || M.E.map(nmo).join(' + '));
     if (lekt()) micShow(M.E, r.ok, 'nah', lektFalsch(r.wrong || [], M.E, r.missing || []), 'Fast');   /* 26.12. (N17): kein rotes „Falsch“, sondern wohin es geht */
@@ -5063,7 +5064,7 @@ function midiTaste(p, an, t) {
   if (an) HH.taste = performance.now();
   if (M.on && M.midi) {
     /* Im Fluss läuft das Video weiter, da fragt niemand nach falschen Tasten: jede, die weder dran ist noch zur anderen Hand gehört, zählt darum sofort als Fehler */
-    if (an && P.active && P.mode === 'wait' && !P.fin && !v.paused && M.i <= P.k1 && [M.i - 1, M.i, M.i + 1].every(function (k) { return evPitches(k).indexOf(p) < 0; }) && (andereHand(S.vevents[M.i].t) || []).indexOf(p) < 0) { P.bad[M.i] = true; M.bad++; P.combo = 0; flashKeys([p], false, 0.6); }
+    if (an && P.active && P.mode === 'wait' && !P.fin && !v.paused && M.i <= P.k1 && [M.i - 1, M.i, M.i + 1].every(function (k) { return evPitches(k).indexOf(p) < 0; }) && (andereHand(S.vevents[M.i].t) || []).indexOf(p) < 0) { pracOnWrong(M.i, 0); M.bad++; P.combo = 0; flashKeys([p], false, 0.6); }
     if (an) M.fo.taste(p, t - M.t0); M.ses.taste(p, t - M.t0, an); midiTick();
   }
   else if (an && !M.on && !S.demo && v.paused && !P.active) flashKeys([p], true, 0.35);   /* ohne Übung leuchtet die Taste kurz: man sieht sofort, dass das Kabel geht */
@@ -5555,6 +5556,7 @@ function pracStart(sec, hand, mode, spot) {
   P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
   clearTimeout(P.ausT); P.aus = null; P.halt = null;
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
+  if (window.KTKoennen) KTKoennen.start();   /* 30.12.: Können (ktkoennen.js) */
   clearTimeout(P.auto); P.auto = null;
   $('pracbtn').classList.add('on'); pracSperre(); updateUI();
   if (mode === 'watch') {
@@ -5567,7 +5569,7 @@ function pracStart(sec, hand, mode, spot) {
     if (mode === 'wait') {
       if (hoerTestFaellig()) { tonAus(false); v.pause(); hoerTest(function () { if (P.active) begin(); }); return; }
       tonAus(false); v.pause();
-      toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');
+      if (!(spot && spot.leise)) toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');   /* leise: dieselbe Stelle läuft gleich noch einmal */
       micTarget(k0, null); toastOrt($('toast'));   /* die Hörleiste steht erst jetzt: den Hinweis darunter setzen (K3) */
     } else {
       /* Musik nur auf Wunsch (mit Kopfhörern), sonst hört das Mikro die Lautsprecher mit */
@@ -5599,7 +5601,7 @@ function pracStart(sec, hand, mode, spot) {
 function pracStop() {
   if (!P.active) return;
   countInStop(); flussAus();
-  P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null; clearTimeout(P.ausT); P.aus = null;
+  P.active = false; if (window.KTKoennen) KTKoennen.stopp(); P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null; clearTimeout(P.ausT); P.aus = null;
   tonAus(false); S.loopOn = false; hideRes(); $('pracbtn').classList.remove('on');
   if (P.ab) { if (P.ab[2] === S.songId) { S.A = P.ab[0]; S.B = P.ab[1]; } P.ab = null; }   /* Anfang und Ende der Übung gehören nicht zum Stück (vorher standen sie beim nächsten Öffnen als „A 0:00 B 0:09“ da) */
   if (P.byMic && M.on) micStop(); P.byMic = false;
@@ -5621,7 +5623,7 @@ function pracOnOk(k) {
   if (PS.flow) { setTimeout(function () { if (P.active) pracFlow(k + 1); }, 160); return true; }
   return false;
 }
-function pracOnWrong(k) { if (P.active && P.mode === 'wait') P.bad[k] = true; }
+function pracOnWrong(k, art) { if (P.active && P.mode === 'wait') { P.bad[k] = true; if (window.KTKoennen) window.KTKoennen.fehler(k, art); } }   /* art: 0 falscher Ton, 1 verpasst */
 /* ---- „Warten“ im echten Tempo (24.12.2026) ----
    Vorher: Ton erkannt, 0,16 s Pause, Video läuft, hält 0,2 s vor dem nächsten Ton, danach hört die App 0,55 s nicht hin. Wer flüssig spielte, wurde überhört.
    Jetzt: Sitzt ein Ton, gilt sofort der nächste, und das Video läuft einfach weiter. Es hält nur an, wenn der nächste Ton ausbleibt.
@@ -5688,7 +5690,7 @@ function flussSchritt(tm) {
     /* ein Ton daneben oder überhört, der übernächste sitzt aber zur richtigen Zeit: weiterlaufen statt mitten im Stück hängen bleiben. Der Ton davor zählt als Fehler */
     if (weiter) {
       var q2 = (o.t - F.last) / ((E[k + 1].t - E[k - 1].t) / sp / F.tempo);   /* am Tempo des Spielers gemessen */
-      if (q2 > 0.7 && q2 < 1.5 && weiter.join() !== ps.join() && !flussEcho(o.t, weiter) && flussHoert(o, weiter)(true).every(Boolean)) { flussOk(k, F.last + (o.t - F.last) * (E[k].t - E[k - 1].t) / Math.max(0.01, E[k + 1].t - E[k - 1].t), false, tm); flussOk(k + 1, o.t, true, tm); return true; }
+      if (q2 > 0.7 && q2 < 1.5 && weiter.join() !== ps.join() && !flussEcho(o.t, weiter) && flussHoert(o, weiter)(true).every(Boolean)) { flussOk(k, F.last + (o.t - F.last) * (E[k].t - E[k - 1].t) / Math.max(0.01, E[k + 1].t - E[k - 1].t), false, tm, F.ons.some(function (x) { return x.t > F.last + 0.1 && x.t < o.t - 0.1 && !flussEcho(x.t, ps) && M.fo.wucht(x.t) >= 0.3; }) ? 0 : 1); flussOk(k + 1, o.t, true, tm); return true; }
     }
   }
   return false;
@@ -5696,13 +5698,13 @@ function flussSchritt(tm) {
 /* Ton k sitzt (gut) oder wurde übergangen: Rückmeldung, dann ist sofort der nächste dran */
 function eineHand(k, a, b) { var h = {}; S.vevents[k].idx.forEach(function (i) { var n = S.vnotes[i]; if (n.p === a || n.p === b) h[n.p] = n.h; }); return h[a] === h[b]; }
 /* gut: true Treffer, false Fehler, null ging weiter, obwohl ein Ton fehlte (weder grün noch Fehler, im Ergebnis kein Treffer) */
-function flussOk(k, on, gut, tm) {
+function flussOk(k, on, gut, tm, art) {
   var F = M.fl, E = evPitches(k);
   if (F.last != null && k > 0) { var dt = (S.vevents[k].t - S.vevents[k - 1].t) / (S.speed || 1), q = dt / Math.max(0.01, on - F.last); if (dt > 0.08 && q > 0.4 && q < 1.8) F.tempo += clamp(dt, 0.1, 0.5) * (clamp(q, 0.5, 1.5) - F.tempo); }
   F.k = k; F.last = on; F.ons = F.ons.filter(function (o) { return o.t > on; });
   recLog(gut ? 'ok' : gut === null ? 'halb' : 'skip', { k: k, fluss: 1 });
   if (gut) { hhWeg(); M.ok++; if (P.active && !P.bad[k]) P.hit[k] = true; P.combo = M.fails ? 0 : (P.combo || 0) + 1; hitFx(P.combo >= 5 ? 'Stark' : 'Richtig', 'good'); flashKeys(E, true); }
-  else if (gut === false) { M.bad++; P.combo = 0; pracOnWrong(k); flashKeys(E, false, 0.6); }
+  else if (gut === false) { M.bad++; P.combo = 0; pracOnWrong(k, art); flashKeys(E, false, 0.6); }
   M.hide = 0; flussWeiter(k, tm);
 }
 /* KTSession hält manche gesprochene Silbe für einen Ton. Passt bei keinem Anschlag der letzten 0,8 s der neue Klang zu den gesuchten Tasten, war es keiner */
@@ -5794,7 +5796,7 @@ function followTick(L, Ls, tm) {
       var on = M.ses.ons, tOn = ta - 0.06;
       for (var q2 = on.length - 1; q2 >= 0; q2--) if (on[q2] <= ta + 0.01 && on[q2] >= ta - 0.16) { tOn = on[q2]; break; }
       var off = (tv - (tm + micAlter(tm) - tOn + (M.midi ? 0 : M.lat || 0.03)) * sp - o.e.t) / sp;   /* Sekunden, + = zu spät */
-      P.hit[o.j] = true; P.offs.push(off); flashKeys(o.e.ps, true);
+      P.hit[o.j] = true; P.offs.push(off); o.e.off = off; flashKeys(o.e.ps, true);
       timingChip(off);
       return false;
     }
@@ -5887,7 +5889,7 @@ function followNeu(tm) {
     if (e.ps.every(function (p) { return e.got[p] != null; })) {
       var off = (Math.min.apply(null, e.ps.map(function (p) { return e.got[p]; })) - e.t) / sp;   /* Sekunden, + = zu spät */
       if (off < -0.12 && tv < e.t + 0.25 * sp) continue;   /* zu früh erst melden, wenn kein besserer Anschlag mehr kommt */
-      P.hit[j] = true; P.offs.push(off); flashKeys(e.ps, true); timingChip(off);
+      P.hit[j] = true; P.offs.push(off); e.off = off; flashKeys(e.ps, true); timingChip(off);
     } else if (tv > e.w1 + 0.28 * sp) { P.bad[j] = true; flashKeys(e.ps, false, 0.6); }
   }
   P.nextK = j;
@@ -5919,6 +5921,7 @@ function hitFx(txt, kind) {
 function pracTick() {
   flussUhr();
   if (!P.active) return;
+  if (window.KTKoennen) window.KTKoennen.tick();
   if (P.flowTo != null && !v.paused && T() >= P.flowTo) { var k = P.flowK; P.flowTo = null; v.pause(); seekDisp(S.vevents[k].t + 0.015); micTarget(k, k - 1); }
   if (P.mode === 'play' && !v.paused && T() >= S.B - 0.02 && P.nextK >= P.ev.length) {
     v.pause(); pracEnde();
@@ -5966,9 +5969,11 @@ function pracFinish() {
     var e2 = P.ev[j2], k2 = P.mode === 'play' ? j2 : e2.k, ok2 = !!P.hit[k2], ve = S.vevents[e2.k], hh = {};
     if (ve) ve.idx.forEach(function (ix) { var nn = S.vnotes[ix]; if (nn && nn.h) hh[nn.h] = 1; });
     Object.keys(hh).forEach(function (hk) { if (hs[hk]) { hs[hk][1]++; if (ok2) hs[hk][0]++; } });
-    if (!ok2 && tricky.length < 3 && (!tricky.length || e2.t - tricky[tricky.length - 1].t > 1.2)) tricky.push({ t: e2.t, ps: e2.ps });
+    if (!window.KTKoennen && !ok2 && tricky.length < 3 && (!tricky.length || e2.t - tricky[tricky.length - 1].t > 1.2)) tricky.push({ t: e2.t, ps: e2.ps });
   }
-  showRes({ title: (P.spot ? 'Stelle bei ' + fmt(P.spot.t, 0) : secName(P.sec)) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky });
+  /* 30.12.: Hier standen die ersten drei Fehler der Reihe nach. Jetzt die drei Stellen, an denen es am dichtesten hakt, mit stellen30 auch über frühere Durchläufe */
+  var KE = window.KTKoennen ? KTKoennen.ende({ pct: pct, stars: stars, sp: sp }) : null; if (KE) { if (KE.weiter) return; tricky = KE.tricky; }
+  showRes({ title: (P.spot ? 'Stelle bei ' + fmt(P.spot.t, 0) : secName(P.sec)) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 && !(KE && KE.tempo && tempoMsg === 'Tempo ' + Math.round(sp * 100) + ' %') ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky, koe: KE });
 }
 function showRes(r) {
   $('rtitle').textContent = r.title;
@@ -5976,11 +5981,12 @@ function showRes(r) {
   var rp = $('rpct'), t0 = performance.now(), target = r.pct;
   (function cnt() { var f = Math.min(1, (performance.now() - t0) / 700); f = 1 - Math.pow(1 - f, 3); rp.textContent = Math.round(target * f) + ' %'; if (f < 1) requestAnimationFrame(cnt); })();
   $('rdet').textContent = r.det; $('rdet2').textContent = r.det2 || ''; $('rdet3').textContent = r.det3 || '';
+  if (window.KTKoennen) KTKoennen.karte(r.koe);
   /* Balken je Hand und knifflige Stellen zum Antippen */
   var hb = '';
   if (r.hands) ['L', 'R'].forEach(function (hk) { var q = r.hands[hk]; if (!q[1]) return; var pc = Math.round(q[0] / q[1] * 100); hb += '<div class="rh ' + hk + '"><span>' + HN[hk] + '</span><b>' + pc + ' %</b><i><em style="width:' + pc + '%"></em></i></div>'; });
   $('rhands').innerHTML = hb;
-  var tk = (r.tricky || []).map(function (q) { return '<button class="tk" data-t="' + q.t.toFixed(2) + '">' + fmt(q.t, 0) + '<small>' + q.ps.slice(0, 3).map(nmo).join(' ') + '</small></button>'; }).join('');
+  var tk = (r.tricky || []).map(function (q) { return '<button class="tk" data-t="' + q.t.toFixed(2) + '">' + fmt(q.t, 0) + '<small>' + q.ps.slice(0, 3).map(nmo).join(' ') + '</small>' + (q.art ? '<small class="ta">' + q.art + '</small>' : '') + '</button>'; }).join('');
   $('rtricky').innerHTML = tk ? '<p>Knifflige Stellen: tippen und nur diese Stelle üben</p><div>' + tk + '</div>' : '';
   Array.prototype.forEach.call(document.querySelectorAll('#rtricky .tk'), function (b) { b.onclick = function () {
       /* Nur diese Stelle üben: ein Stück davor bis kurz danach, im Warte-Modus ohne Zeitdruck */
@@ -6125,6 +6131,7 @@ function openPractice() {
   $('pprog').style.width = (tot ? Math.round(got / tot * 100) : 0) + '%'; $('pprogt').textContent = got + ' von ' + tot + ' Sternen gesammelt'; $('pprog').parentNode.classList.toggle('z0', !got); $('pprogt').style.display = got ? '' : 'none';   /* 15.12.: leerer Balken wirkte tot, ohne Sterne nur der Text */
   $('pgo').textContent = secName(fo.sec) + (PS.mode === 'watch' ? ' ansehen, ' : ' üben, ') + (fo.hand === 'B' ? 'beide Hände' : HN[fo.hand].replace('Rechte', 'rechte').replace('Linke', 'linke')); $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
   Array.prototype.forEach.call(document.querySelectorAll('#plist .stp'), function (b) { b.onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); }; });
+  if (window.KTKoennen) KTKoennen.bogen();
   $('psheet').style.display = 'block';
 }
 /* 14.12. (Masterprompt Üben: „Ansehen, Warten und Mitspielen eindeutig erklären. Mikrofon verweigert prüfen“):
@@ -6880,6 +6887,7 @@ if (window.KTLektion) KTLektion.start({
   liedUeben: function () { if (!SEC.length) buildSections(); pracStart(SEC.length ? 0 : -1, 'R', 'wait'); }, stopp: function () { if (P.active) pracStop(); else hideRes(); }, lieder: function () { homeSanft('lib'); }, lied: function (id) { var x = KTSammlung.liste.filter(function (y) { return y.id === id; })[0]; return x ? x.t : ''; },
   leichte: function () { return KTSammlung.liste.filter(function (y) { return y.st === 1 && y.g; }).map(function (y) { return y.id; }); }
 });
+if (window.KTKoennen) KTKoennen.init({ S: S, P: P, SEC: function () { return SEC; }, lekt: lekt, progKey: progKey, starsOf: starsOf, beatGrid: beatGrid, hitFx: hitFx, pracStart: pracStart, M: M, PS: PS, v: v, T: T, savePS: savePS, dirty: dirty, micShow: micShow });   /* 30.12. */
 v.addEventListener('play', function () { if ((lekt() || $('lkarte')) && !P.active) KTLektion.laeuft(); });
 v.addEventListener('ended', function () { if (lekt() && !P.active) KTLektion.gehoert(); });
 /* ---------- Bereiche der Startseite ---------- */

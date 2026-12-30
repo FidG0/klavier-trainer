@@ -492,6 +492,22 @@ input[type=range]{accent-color:var(--mess);width:46%}
 #rtricky div{display:flex;gap:8px}
 .tk{flex:1;min-height:50px;border:0;border-radius:14px;background:rgba(210,58,85,.16);box-shadow:inset 0 0 0 1px rgba(210,58,85,.45);color:var(--elf);font:700 13.5px/1.2 var(--sans)}
 .tk small{display:block;font-weight:600;color:#F2A9B6;font-size:12px;margin-top:2px}
+/* 30.12. Können (ktkoennen.js): Zusatzzeilen im Ergebnis, Fehlerart, Zähler an der Stelle, Tempo unter den Sternen, Auffrischen */
+#rkoe{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:14px;font-weight:600;color:var(--elf)}
+#rkoe:empty{display:none}
+.tk .ta{color:var(--elf2);font-weight:500}
+.tk:has(.ta){padding:7px 4px}
+@media (max-height:640px){#rkoe{margin-top:4px}.tk:has(.ta){padding:4px 2px}.tk:has(.ta) small:not(.ta){display:inline;margin-left:5px}}
+#kkz{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--elf);padding-bottom:2px}
+#kkz i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mut)}
+#kkz i.on{background:var(--ok);box-shadow:none}
+.stp .ktp{font-size:11.5px;line-height:1.2;color:var(--mut)}
+#kauf{display:grid;gap:8px}
+#kauf h4{margin-bottom:0}
+#kauf button{display:block;width:100%;min-height:52px;padding:9px 14px;text-align:left;border:1px solid rgba(185,162,255,.24);border-radius:14px;background:rgba(206,184,255,.07);color:var(--elf)}
+#kauf button b{display:block;font-size:14.5px;font-weight:600}
+#kauf button small{display:block;margin-top:2px;font-size:13px;color:var(--mut)}
+#kauf button.neu small{color:var(--ok)}
 /* Lernweg */
 .prow::before{width:2px;left:17px;background:repeating-linear-gradient(180deg,rgba(226,190,114,.55) 0 4px,transparent 4px 10px)}
 .prow.done::before{background:var(--mess2)}
@@ -2555,7 +2571,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
         /* 26.12. (Endprüfung 5): früher beiseitegelegte Lieder und eine unlesbare Liste kommen mit (wie in ktsicherung.js) */
         var B = obj(lies('kt:lib:kaputt'), []), U = lies('kt:lib:unlesbar'); B = Array.isArray(B) ? B.filter(function (x) { return x && typeof x.id === 'string' && x.id; }).slice(0, 200) : [];
         if (B.length) s.beiseite = B; if (U != null && U.length <= 2e6) s.unlesbar = U;
-        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
+        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:', 'kt:koennen:', 'kt:koennen:s1:', 'kt:koennen:s2:', 'kt:koennen:s3:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
         var name = 'Klavier-Trainer-Sicherung-' + s.am.slice(0, 10) + '.json', txt = JSON.stringify(s);
         if (window.KTNative && KTNative.shareFile) { KTNative.shareFile(btoa(unescape(encodeURIComponent(txt))), name, 'application/json'); }
         else { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = d.createElement('a'); a.href = u; a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
@@ -3263,6 +3279,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktklang.js"></script>
 <script src="ktsammlung.js"></script>
 <script src="ktlektion.js"></script>
+<script src="ktkoennen.js"></script>
 <script src="ktanbieter.js"></script>
 <script src="ktrecht.js"></script>
 <script src="app.js"></script>

@@ -4660,7 +4660,7 @@ void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
   float d = rund(c, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5)), aa = clamp(0.5 - d, 0.0, 1.0);
   if (aa <= 0.0) discard;
-  float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y;
+  float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, sicht = (1.0 + 0.01 * clamp(floor(vInfo.w * 0.1 + 0.5), -100.0, 0.0));   /* 30.12. „Aus dem Kopf“: negative Länge heißt blasser, 1000 ist unsichtbar */
   float nx = c.x / max(1.0, hs.x), yb = vS.y - vP.y, fuss = exp(-yb / 14.0);
   vec3 weiss = vec3(1.0, 0.98, 0.94), ton = vCol, col, g; float al = 1.0;
   float see = (uStyle > 0.5 && uStyle < 1.5 && vCol.b > vCol.r) ? 1.0 : 0.0;   /* Mondnacht: blaue Noten heben sich vom blauen Wasser ab (t\xFCrkis, hellere Kante) */
@@ -4668,7 +4668,7 @@ void main(){
   col = ton * mix(1.0, 0.66, blk);
   float rand = smoothstep(-2.4, -0.9, d);
   if (uBloom > 0.5) {                          /* Leuchten-Durchgang: nur wenig, sonst flie\xDFen Nachbarn zusammen */
-    gl_FragColor = vec4(vCol * (0.16 + 0.12 * fuss) * (1.0 + 1.6 * on) * uFx * aa, aa); return;
+    gl_FragColor = vec4(vCol * (0.16 + 0.12 * fuss) * (1.0 + 1.6 * on) * uFx * aa * sicht, aa * sicht); return;
   }
   float hoch = clamp(yb / max(1.0, vS.y), 0.0, 1.0);
   /* unten kr\xE4ftig, nach oben durchscheinend, Glanzband links, heller Fu\xDF */
@@ -4681,14 +4681,14 @@ void main(){
   g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * (0.45 + 0.4 * fuss));   /* klingend: die ganze Note hellt auf */
   if (pat > 0.5 && pat < 1.5) g *= mix(1.0, 0.5, step(0.5, fract((vP.x + vP.y) / 7.0)));   /* Farbschwach-Modus: Streifen links, Punkte rechts */
   if (pat > 1.5) { vec2 q = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.24, 0.16, length(q)) * 0.7); }
-  al *= 1.0 - 0.35 * clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0);
+  al *= 1.0 - 0.35 * clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0); al *= sicht;
   gl_FragColor = vec4(g * aa * al, aa * al);
 }`,kf=Pf+`
 void main(){
   vec2 hs = vS * 0.5; float d = rund(vP - hs, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5));
   if (d <= 0.0 || uBloom > 0.5) discard;
   float a = (exp(-d / 2.4) * 0.42 + exp(-d / 9.0) * 0.24) * (1.0 + 0.8 * vInfo.y) * uFx * smoothstep(28.0, 12.0, d);
-  gl_FragColor = vec4(vCol * a, 0.0);
+  gl_FragColor = vec4(vCol * a * (1.0 + 0.01 * clamp(floor(vInfo.w * 0.1 + 0.5), -100.0, 0.0)), 0.0);
 }`;var He={note:1536,key:96,grid:160,label:1600,arc:64,veil:16,spark:600},ci=30,Kf=window.KTNoten||["C","Cis","D","Dis","E","F","Fis","G","Gis","A","B","H"],Pr=Kf.concat(["C0","C1","C2","C3","C4","C5","C6","C7","C8","1","2","3","4","5"]),Il={klassik:0,mondnacht:1,glut:2,teich:3,kristall:4},Ff={klassik:[1,.9,1,[.72,.8,1]],mondnacht:[.55,.8,0,[.8,.86,1]],glut:[.12,.9,0,[1,.8,.6]],teich:[.35,.7,0,[.8,1,.9]],kristall:[.7,.85,0,[.86,.76,1]]},Ju=[1,.85,.5,.18,.06],qf=[1,.75,.2,.04,0],lt=null,Bi,ui,Cn,Di,Un,Ca,Dl=!1,rn=1,Dn=1,Ra=1,Xf=!1,Nf=0,W={},Ze={note:0,key:0,grid:0,label:0,labelS:0,arc:0,veil:0,tail:0},Yf=new Float32Array(Pr.length),jf=new Float32Array(Pr.length),Zf=!1,yt=null,hi=`
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -5578,7 +5578,7 @@ void main(){
   float dn = max(0.0, uKT - (aRect.y + aRect.w)), df = uKT - aRect.y;
   vec2 o = vec2(aRect.x, uKB + dn * uSq), s = vec2(aRect.z, max(0.0, df - dn) * uSq);
   vec2 p = o - uPadR + position.xy * (s + 2.0 * uPadR);
-  vP = p - o; vS = s; vScr = p; vCol = aCol; vOn = aInfo.y;
+  vP = p - o; vS = s; vScr = p; vCol = aCol * (1.0 + 0.01 * clamp(floor(aInfo.w * 0.1 + 0.5), -100.0, 0.0)); vOn = aInfo.y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`,y1=`
 uniform float uKB, uTime, uOn, uFade, uWob, uCl;
