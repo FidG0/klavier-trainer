@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var VERSION = '6.6.63';
+var VERSION = '6.6.64';
 /* Alte Seite aus dem Zwischenspeicher kennt ktnetz.js noch nicht: bis sie frisch geholt ist, lädt die App ohne Zeitgrenze wie früher */
 if (!window.KTNetz) window.KTNetz = { hol: function (u, o) { return fetch(u, { cache: o && o.cache || 'default', signal: o && o.signal || null }); }, skript: function (u) { return loadScript(u); }, TOT: {}, tot: function () {} };
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
@@ -976,7 +976,7 @@ function diagText(D) {
   if (!D) return 'Kein Bericht: Dieses Stück wurde mit einer älteren Fassung erkannt. Einmal „Neu analysieren“ tippen.';
   var L = { app: 'Erkannt mit Version', ev: 'Erkennungsstand', weg: 'Weg', ki: 'Tonerkennung', kiaus: 'Klavier-KI lief nicht, weil', grund: 'Video nicht gelesen, weil', geraet: 'Gerät', vw: 'Videobreite', vh: 'Videohöhe', dur: 'Länge s', ohraus: 'Genaue Tonerkennung lief nicht, weil', abgl: 'Bild gegen Ton (einig/nur Bild/nur Ton/entfernt)', kalBilder: 'Probebilder', leer: 'davon leer', tastatur: 'Tastatur', weise: 'Auslesen per', tempo: 'Abspieltempo', abspielen: 'Abspielen klappte nicht', nachlesen: 'nachgelesene Stellen', bilder: 'Bilder gelesen', bps: 'Bilder je Videosekunde', lesen: 'Auslesen s', toeneVideo: 'Blöcke im Video', hand: 'Hände im Video', oktave: 'Oktave verschoben', abgleich: 'Tonspur-Abgleich', toene: 'Töne', haende: 'Hände', dauer: 'Dauer s', lr: 'links/rechts' };
   var o = []; for (var k in D) if (D[k] != null && D[k] !== '') o.push((L[k] || k) + ': ' + (k === 'weg' ? WEG_TXT[D[k]] || D[k] : Array.isArray(D[k]) ? D[k].join(' bis ') : D[k]));
-  return 'Klavier Trainer ' + VERSION + ', Erkennungsbericht „' + songName() + '“\n' + o.join('\n');
+  return 'Klavando ' + VERSION + ', Erkennungsbericht „' + songName() + '“\n' + o.join('\n');
 }
 function isVideoFile(f) { return !!f && !f.ktNurTon && (/^video\//.test(f.type || '') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || '')); }   /* ktNurTon: Datei mit Video-Endung, in der nur Ton steckt (setzt das Import-Blatt) */
 function scanVideo(buf) {
@@ -4520,7 +4520,7 @@ function perfTestTick(ts) {
   PERF.test = null; if (T0.started) v.pause();
   var iv = T0.iv, mi = mean(iv), drop = iv.filter(function (d) { return d > 20; }).length;
   var lines = [
-    'Klavier Trainer ' + VERSION + (/fidg0\.github\.io$/i.test(location.hostname) ? '' : ' (Testfassung, ' + location.hostname + ')') + ', Leistungstest ' + Math.round((performance.now() - T0.t0) / 1000) + ' s (30 s Spiel, danach Proben)',
+    'Klavando ' + VERSION + (/fidg0\.github\.io$/i.test(location.hostname) ? '' : ' (Testfassung, ' + location.hostname + ')') + ', Leistungstest ' + Math.round((performance.now() - T0.t0) / 1000) + ' s (30 s Spiel, danach Proben)',
     'Gerät: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160),
     'Bildschirm: ' + innerWidth + ' x ' + innerHeight + ' bei Pixeldichte ' + (devicePixelRatio || 1).toFixed(2),
     'Thema: ' + THM.key + ', Effekte ' + (S.set.fx ? 'an' : 'aus') + ', Hände ' + (S.set.hands ? 'an' : 'aus') + ', ' + (S.demo ? 'Demo' : S.notes.length + ' Töne'),
@@ -5006,7 +5006,7 @@ function recStop() {
     tE.style.display = 'none';
     if (window.KTNative && KTNative.shareFile) {   /* Android-App: Teilen über das System (WhatsApp, Drive, Claude ...) */
       var fr = new FileReader(); fr.onload = function () { try { KTNative.shareFile(String(fr.result).split(',')[1], name, 'audio/wav'); } catch (e) { dl(); } }; fr.readAsDataURL(blob);
-    } else if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Mikro-Test Klavier Trainer' }).catch(function () {});
+    } else if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Mikro-Test Klavando' }).catch(function () {});
     else dl();
   };
   function dl() { var u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(u); el.remove(); }, 4000); toast('Gespeichert: ' + name); }
@@ -6199,7 +6199,7 @@ function pmHelp() {
   var w = $('pmwatch'); if (w) w.onclick = function () { PS.mode = 'watch'; savePS(); openPractice(); };
 }
 function micHowTo() {
-  return window.KTNative ? 'Erlauben: Handy-Einstellungen, Apps, Klavier Trainer, Berechtigungen, Mikrofon, „Zulassen“.' : 'Erlauben: oben neben der Adresse auf das Schloss tippen, dann Mikrofon „Zulassen“.';
+  return window.KTNative ? 'Erlauben: Handy-Einstellungen, Apps, Klavando (ältere Fassung: „Klavier Trainer“), Berechtigungen, Mikrofon, „Zulassen“.' : 'Erlauben: oben neben der Adresse auf das Schloss tippen, dann Mikrofon „Zulassen“.';
 }
 /* Mikrofon verweigert beim Start: Karte mit dem Weg zum Erlauben, „Nochmal versuchen“ und „Erstmal ansehen“. Der Teil läuft dahinter schon zum Mitlesen. */
 function micDenyCard(why, again, ohne, zurueck) {
@@ -6207,7 +6207,7 @@ function micDenyCard(why, again, ohne, zurueck) {
   var deny = /nicht erlaubt/.test(why), el = document.createElement('div'); el.className = 'bsheet micdeny';
   el.innerHTML = '<div class="p" role="alertdialog" aria-modal="true" aria-label="Mikrofon"><div class="grab"></div><h3>' + (deny ? 'Das Mikrofon ist gesperrt' : 'Kein Mikrofon') + '</h3>' +
     '<p>' + (lekt() ? 'Die App hört über das Mikrofon, welche Taste du spielst. Ohne Mikrofon schaust du zu und spielst mit.' : 'Die App hört über das Mikrofon, welche Taste du spielst. Bis dahin läuft der Teil zum Mitlesen.') + '</p>' +
-    (deny ? '<ol>' + (window.KTNative ? '<li>Handy-<b>Einstellungen</b> öffnen</li><li><b>Apps</b>, dann <b>Klavier Trainer</b></li><li><b>Berechtigungen</b>, dann <b>Mikrofon</b>: „Zulassen“</li>' : '<li>Oben neben der Adresse auf das <b>Schloss</b> tippen</li><li><b>Mikrofon</b> auf „Zulassen“ stellen</li><li>Hier auf „Nochmal versuchen“ tippen</li>') + '</ol>' : '<p>' + esc(why) + '</p>') +
+    (deny ? '<ol>' + (window.KTNative ? '<li>Handy-<b>Einstellungen</b> öffnen</li><li><b>Apps</b>, dann <b>Klavando</b> (ältere Fassung: „Klavier Trainer“)</li><li><b>Berechtigungen</b>, dann <b>Mikrofon</b>: „Zulassen“</li>' : '<li>Oben neben der Adresse auf das <b>Schloss</b> tippen</li><li><b>Mikrofon</b> auf „Zulassen“ stellen</li><li>Hier auf „Nochmal versuchen“ tippen</li>') + '</ol>' : '<p>' + esc(why) + '</p>') +
     '<button class="key mdgo" type="button">Nochmal versuchen</button><button class="ghost mdno" type="button">' + (ohne ? 'Ohne Mikrofon weiter' : 'Erstmal ansehen') + '</button></div>';
   document.body.appendChild(el);
   var close = function () { if (el.parentNode) el.parentNode.removeChild(el); };

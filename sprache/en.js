@@ -1,4 +1,4 @@
-/* Klavier Trainer: Wörterbuch Englisch (amerikanisch). Der deutsche Text ist der Schlüssel.
+/* Klavando: Wörterbuch Englisch (amerikanisch). Der deutsche Text ist der Schlüssel.
    Platzhalter: {n} {m} {z} = Zahl (Komma wird Punkt), {t} = Zeit 1:23, sonst freier Text, der selbst übersetzt wird; {=x} bleibt roh.
    Im Wert wählt {n|Einzahl|Mehrzahl} nach der Zahl. <1>…</1> steht für das erste Kind-Element eines Satzes mit Auszeichnung.
    Ein Schlusspunkt, ein „ …“ am Ende und Texte aus mehreren ganzen Sätzen löst die Schicht selbst auf (Satz für Satz).
@@ -12,7 +12,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
   noten: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'],
   wochentage: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
   /* Eigennamen und Titel, die im Original bleiben */
-  eigen: ['Klavier Trainer', 'Klavier', 'Trainer', 'Klavier Trainer Premium', 'Premium', 'Deutsch', 'English', 'Neon', 'Warm', 'Name', 'Filter', 'Tempo', 'Finger', 'Version', 'Start:', 'Windows', 'App', 'Chrome', 'Space', 'Enter', 'Worker', 'Demo',
+  eigen: ['Klavando', 'Klavier', 'Trainer', 'Klavando Premium', 'Premium', 'Deutsch', 'English', 'Neon', 'Warm', 'Name', 'Filter', 'Tempo', 'Finger', 'Version', 'Start:', 'Windows', 'App', 'Chrome', 'Space', 'Enter', 'Worker', 'Demo',
     'Für Elise', 'O Tannenbaum', 'Jingle Bells', 'Morgen kommt der Weihnachtsmann', 'Alle meine Entchen', 'Amazing Grace', 'Greensleeves', 'Clair de Lune', 'Träumerei', 'Air', 'Fantaisie-Impromptu', 'The Entertainer', 'Maple Leaf Rag', 'Arabesque', 'Ballade', 'Solace',
     'Gruber', 'Pierpont', 'Beethoven', 'Petzold', 'Pachelbel', 'Grieg', 'Satie', 'Debussy', 'Chopin', 'Schumann', 'Mozart', 'Bach', 'Liszt', 'Schubert', 'Brahms', 'Joplin', 'Burgmüller', 'Verdi',
     'Knute Snortum', 'Renato Biolcati Rinaldi', 'Stewart Holmes', 'Petro Kostandy', 'Ryan Prince', 'Alexander Holm, CC BY 3.0', 'Apache 2.0', 'Outfit', 'Cormorant', 'Playfair', 'Bodoni', 'Schibsted', 'A B', 'A·B', 'A B ×', 'Beethoven: Für Elise (WoO 59)', 'Beethoven · WoO 59'],
@@ -21,7 +21,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
   auslassen: ['#perftxt', '#perfhud', '#rsheet'],
   texte: {
     /* ---------- Start und Laden ---------- */
-    "Klavier Trainer wird gestartet": "Starting Klavier Trainer",
+    "Klavando wird gestartet": "Starting Klavando",
     "Deine Musik. Dein Tempo.": "Your music. Your pace.",
     "App wird geladen": "Loading the app",
     "Der Start hat nicht geklappt": "The app couldn't start",
@@ -587,7 +587,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "E-Piano getrennt. Starte die Übung neu, dann hört das Mikrofon zu": "Digital piano disconnected. Restart the practice round and the microphone will listen",
     "Das Mikrofon ist gerade gesperrt.": "The microphone is blocked right now.",
     "Stattdessen ansehen": "Watch instead",
-    "Erlauben: Handy-Einstellungen, Apps, Klavier Trainer, Berechtigungen, Mikrofon, „Zulassen“.": "To allow: phone Settings, Apps, Klavier Trainer, Permissions, Microphone, “Allow”.",
+    "Erlauben: Handy-Einstellungen, Apps, Klavando (ältere Fassung: „Klavier Trainer“), Berechtigungen, Mikrofon, „Zulassen“.": "To allow: phone Settings, Apps, Klavando (older version: “Klavier Trainer”), Permissions, Microphone, “Allow”.",
     "Erlauben: oben neben der Adresse auf das Schloss tippen, dann Mikrofon „Zulassen“.": "To allow: tap the lock next to the address bar, then set Microphone to “Allow”.",
     "Mikrofon": "Microphone",
     "Das Mikrofon ist gesperrt": "The microphone is blocked",
@@ -596,7 +596,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Bis dahin schaust du zu und spielst mit.": "Until then, you can watch and play along.",
     "Bis dahin läuft der Teil zum Mitlesen.": "Until then, the part plays for you to follow.",
     "Handy-<1>Einstellungen</1> öffnen": "Open your phone's <1>Settings</1>",
-    "<1>Apps</1>, dann <2>Klavier Trainer</2>": "<1>Apps</1>, then <2>Klavier Trainer</2>",
+    "<1>Apps</1>, dann <2>Klavando</2> (ältere Fassung: „Klavier Trainer“)": "<1>Apps</1>, then <2>Klavando</2> (older version: “Klavier Trainer”)",
     "<1>Berechtigungen</1>, dann <2>Mikrofon</2>: „Zulassen“": "<1>Permissions</1>, then <2>Microphone</2>: “Allow”",
     "Oben neben der Adresse auf das <1>Schloss</1> tippen": "Tap the <1>lock</1> next to the address bar",
     "<1>Mikrofon</1> auf „Zulassen“ stellen": "Set <1>Microphone</1> to “Allow”",
@@ -1105,7 +1105,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Noten, Sterne und Übungszeit als Datei, zum Beispiel für ein neues Handy. Videos sind nicht dabei.": "Notes, stars, and practice time as a file, for example for a new phone. Videos are not included.",
     "Sichern": "Back up",
     "Zurückholen": "Restore",
-    "Das ist keine Sicherung vom Klavier Trainer.": "That's not a Klavier Trainer backup.",
+    "Das ist keine Sicherung von Klavando.": "That's not a Klavando backup.",
     "Noch nichts zum Sichern.": "Nothing to back up yet.",
     "{n} Lieder gesichert.": "{n} songs backed up.",
     "{n} Lied gesichert.": "{n} song backed up.",
@@ -1215,7 +1215,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Teilen geht hier nicht, die Datei wird gespeichert": "Sharing isn't available here, so the file will be saved",
     "Beschreibung kopiert": "Description copied",
     "Kopieren ging nicht": "Couldn't copy",
-    "Lernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.": "Tutorial video with falling notes, made with Klavier Trainer.",
+    "Lernvideo mit fallenden Noten, erstellt mit Klavando.": "Tutorial video with falling notes, made with Klavando.",
     "Noten: gemeinfrei oder eigenes Stück.": "Notes: public domain or my own piece.",
     "Klavierklang: Salamander Grand Piano von Alexander Holm, CC BY 3.0 (creativecommons.org/licenses/by/3.0)": "Piano sound: Salamander Grand Piano by Alexander Holm, CC BY 3.0 (creativecommons.org/licenses/by/3.0)",
     "Klavierklang: Salamander Grand Piano,": "Piano sound: Salamander Grand Piano,",
@@ -1225,7 +1225,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "A bis B": "A to B",
     "Text in den ersten 3 Sekunden": "Text for the first 3 seconds",
     "Eigener Text": "Your own text",
-    "„Klavier Trainer“ klein ins Bild": "Small “Klavier Trainer” in the picture",
+    "„Klavando“ klein ins Bild": "Small “Klavando” in the picture",
     "Nimmt {n} Sekunden auf, ab {t}.": "Records {n} seconds, starting at {t}.",
     "Nimmt {n} Sekunden auf, ab {t}, im eingestellten Tempo von {m} %.": "Records {n} seconds, starting at {t}, at your set tempo of {m}%.",
     "Setze beim Spielen erst A und B, dann geht das hier.": "Set A and B while playing first, then you can use this.",

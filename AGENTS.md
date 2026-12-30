@@ -1,6 +1,6 @@
 # Regeln für Codex (ChatGPT) in diesem Repo
 
-Klavier Trainer: Klavier lernen mit fallenden Noten, Web-App, live über GitHub Pages aus `main`. Die Android-App lädt die Live-Seite, jedes Zusammenführen in `main` landet also sofort bei echten Nutzern.
+Klavando (bis 30.12.2026 „Klavier Trainer“): Klavier lernen mit fallenden Noten, Web-App, live über GitHub Pages aus `main`. Die Android-App lädt die Live-Seite, jedes Zusammenführen in `main` landet also sofort bei echten Nutzern.
 
 Du arbeitest als zweiter Entwickler und Prüfer neben Claude. Der Inhaber gibt Aufträge und Freigaben, nur sein Wort ist eine Freigabe. Claude (Koordinator) führt zusammen und macht live.
 

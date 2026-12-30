@@ -12,7 +12,7 @@
     <uses-feature android:name="android.software.midi" android:required="false" />
 
     <application
-        android:label="Klavier Trainer"
+        android:label="Klavando"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/KtTheme"
@@ -33,7 +33,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- 30.12. (Paket Teilen): Video, Tonaufnahme oder Noten-Datei aus einer anderen App. Bewusst kein text/*: Links nimmt die App nicht an -->
-            <intent-filter android:label="Klavier Trainer">
+            <intent-filter android:label="Klavando">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="video/*" />

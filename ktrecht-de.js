@@ -1,4 +1,4 @@
-/* Klavier Trainer: Rechtstexte, Deutsch. Gezeigt von ktrecht.js, Angaben zum Anbieter aus ktanbieter.js.
+/* Klavando: Rechtstexte, Deutsch. Gezeigt von ktrecht.js, Angaben zum Anbieter aus ktanbieter.js.
    Herkunft: Startpaket Texte vom 26.12.2026 (Entwürfe, noch nicht von einem Fachmann gegengelesen).
    Schreibweise: # ## ### Überschriften, Leerzeile trennt Absätze, „1. “ und „- “ Listen, | Tabellen |, **fett**, [Text](https://…).
    {name} {anschrift} {email} {telefon} {adresse} {stand} {aufsicht} kommen aus ktanbieter.js.
@@ -11,13 +11,13 @@ KTRecht.text('de', {
   wortlaut: 'Lizenztexte im Wortlaut', laedt: 'Wird geladen …', ohneNetz: 'Dafür braucht die App kurz Internet.',
   dateien: [['Apache 2.0', 'LIZENZ-Apache-2.0'], ['Klavier-KI', 'LIZENZ-KlavierKI'], ['Hör-KI', 'LIZENZ-HoerKI'], ['Klavierklang', 'piano/LIZENZ'], ['Notensätze', 'beispiel/LIZENZEN'], ['three.js', 'LIZENZ-three'], ['Handmodell', 'LIZENZ-Handmodell'], ['Outfit', 'LIZENZ-Outfit'], ['Cormorant', 'LIZENZ-Cormorant'], ['Playfair', 'LIZENZ-Schrift-Playfair'], ['Bodoni', 'LIZENZ-Schrift-Bodoni'], ['Schibsted', 'LIZENZ-Schrift-Schibsted']],
   datenschutz: { titel: 'Datenschutzerklärung', text: `
-Klavier Trainer, App und Webseite unter {adresse}
+Klavando, App und Webseite unter {adresse}
 
 Stand: {stand}
 
 ## 1. Kurz gesagt
 
-Klavier Trainer läuft auf deinem Gerät. Deine Videos, dein Mikrofon und dein Übungsstand werden nur dort verarbeitet. Es gibt kein Konto, keine Werbung, keine Auswertung deines Verhaltens und keine Schriften oder Programme von fremden Servern.
+Klavando läuft auf deinem Gerät. Deine Videos, dein Mikrofon und dein Übungsstand werden nur dort verarbeitet. Es gibt kein Konto, keine Werbung, keine Auswertung deines Verhaltens und keine Schriften oder Programme von fremden Servern.
 
 Daten verlassen dein Gerät nur in diesen Fällen:
 
@@ -67,7 +67,7 @@ Die App speichert auf deinem Gerät:
 
 Dafür nutzt sie den Speicher des Browsers oder der App (lokaler Speicher, IndexedDB, Cache). Cookies setzt sie nicht. Dieser Zugriff auf dein Gerät ist nötig, damit die App das tun kann, wofür du sie öffnest (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung braucht es dafür nicht.
 
-So löschst du die Daten: einzelne Stücke in der App unter „Meine Stücke“, alles auf einmal in den Android-Einstellungen unter Apps, Klavier Trainer, Speicher, oder im Browser über die Websitedaten. Deinstallierst du die App, ist alles weg.
+So löschst du die Daten: einzelne Stücke in der App unter „Meine Stücke“, alles auf einmal in den Android-Einstellungen unter Apps, Klavando (ältere Fassung: „Klavier Trainer“), Speicher, oder im Browser über die Websitedaten. Deinstallierst du die App, ist alles weg.
 
 ### 3.5 Sicherungsdatei
 
@@ -103,7 +103,7 @@ Wie lange der Webanbieter die Protokolle aufbewahrt, legt er selbst fest.
 
 ## 5. Abo über Google Play
 
-Das Abo „Klavier Trainer Premium“ kaufst und bezahlst du über Google Play. Die Zahlung läuft über das Abrechnungssystem von Google Play. Google Play wird nach dessen Nutzungsbedingungen von der Google Commerce Limited angeboten (70 Sir John Rogerson's Quay, Dublin 2, D02 R296, Irland). Deine Zahlungsdaten, zum Beispiel Kartennummer oder Bankverbindung, erhalten wir nicht. Für die Verarbeitung bei Google gilt die Datenschutzerklärung von Google: https://policies.google.com/privacy
+Das Abo „Klavando Premium“ kaufst und bezahlst du über Google Play. Die Zahlung läuft über das Abrechnungssystem von Google Play. Google Play wird nach dessen Nutzungsbedingungen von der Google Commerce Limited angeboten (70 Sir John Rogerson's Quay, Dublin 2, D02 R296, Irland). Deine Zahlungsdaten, zum Beispiel Kartennummer oder Bankverbindung, erhalten wir nicht. Für die Verarbeitung bei Google gilt die Datenschutzerklärung von Google: https://policies.google.com/privacy
 
 Auf deinem Gerät fragt die App über Google Play nach, ob ein Abo aktiv ist. Die Kaufkennung bleibt auf dem Gerät.
 
@@ -181,7 +181,7 @@ Die App wird nur verschlüsselt übertragen (HTTPS). Deine Stücke und Videos li
 Ändert sich die App so, dass andere Daten verarbeitet werden, passen wir diese Erklärung vorher an. Es gilt die Fassung, die in der App verlinkt ist.
 ` },
   nutzung: { titel: 'Nutzungsbedingungen', text: `
-Klavier Trainer, App und Webseite unter {adresse}
+Klavando, App und Webseite unter {adresse}
 
 Stand: {stand}
 
@@ -194,11 +194,11 @@ Anbieter der App und dein Vertragspartner ist:
 E-Mail: {email}
 Telefon: {telefon}
 
-Diese Bedingungen gelten, wenn du Klavier Trainer nutzt, kostenlos oder mit dem Abo „Klavier Trainer Premium“. Sie richten sich an Verbraucher.
+Diese Bedingungen gelten, wenn du Klavando nutzt, kostenlos oder mit dem Abo „Klavando Premium“. Sie richten sich an Verbraucher.
 
 ## 2. Was die App kann und was nicht
 
-2.1 Klavier Trainer ist eine Lern-App für Klavier. Du wählst ein eigenes Klaviervideo oder eine Tonaufnahme, die App erkennt daraus auf deinem Gerät die gespielten Töne und zeigt sie als fallende Noten mit Tasten und Händen. Dazu gibt es eine Sammlung gemeinfreier Stücke und fünf Lektionen für den Anfang. Beim Üben hört die App über das Mikrofon mit oder liest ein E-Piano, das per Kabel angeschlossen ist.
+2.1 Klavando ist eine Lern-App für Klavier. Du wählst ein eigenes Klaviervideo oder eine Tonaufnahme, die App erkennt daraus auf deinem Gerät die gespielten Töne und zeigt sie als fallende Noten mit Tasten und Händen. Dazu gibt es eine Sammlung gemeinfreier Stücke und fünf Lektionen für den Anfang. Beim Üben hört die App über das Mikrofon mit oder liest ein E-Piano, das per Kabel angeschlossen ist.
 
 2.2 Die Erkennung ist eine automatische Schätzung. Sie kann Töne überhören, falsch zuordnen oder dazuerfinden, vor allem bei Gesang, Begleitinstrumenten, Hall, leisen oder verrauschten Aufnahmen und bei sehr schnellen Stellen. Wir sagen nicht zu, dass ein bestimmtes Stück vollständig oder fehlerfrei erkannt wird. Dasselbe gilt für das Mithören beim Üben. Die gezeigten Hände und Fingersätze sind Vorschläge.
 
@@ -253,13 +253,13 @@ Endet Premium, nutzt du die App kostenlos weiter. Deine Stücke bleiben auf dein
 
 ?online 6.1 Du kannst auf drei Wegen kündigen:
 
-?online 1. In Google Play: Profilbild, Zahlungen und Abos, Abos, Klavier Trainer, Abo kündigen. In der App kommst du dorthin über Einstellungen, Über die App, Abo, „Verwalten oder kündigen“.
+?online 1. In Google Play: Profilbild, Zahlungen und Abos, Abos, Klavando, Abo kündigen. In der App kommst du dorthin über Einstellungen, Über die App, Abo, „Verwalten oder kündigen“.
 2. In der App: Einstellungen, Über die App, Abo, „Verträge hier kündigen“. Du bekommst sofort eine Bestätigung per E-Mail.
 3. Mit einer Nachricht an {email} oder per Brief an die Anschrift oben. Nenn uns bitte die Bestellnummer aus der Kaufbestätigung von Google Play (sie beginnt mit GPA) oder die E-Mail-Adresse deines Google-Kontos, damit wir das Abo finden.
 
 ?!online 6.1 Du kannst auf zwei Wegen kündigen:
 
-?!online 1. In Google Play: Profilbild, Zahlungen und Abos, Abos, Klavier Trainer, Abo kündigen. In der App kommst du dorthin über Einstellungen, Über die App, Abo, „Verwalten oder kündigen“.
+?!online 1. In Google Play: Profilbild, Zahlungen und Abos, Abos, Klavando, Abo kündigen. In der App kommst du dorthin über Einstellungen, Über die App, Abo, „Verwalten oder kündigen“.
 2. Mit einer Nachricht an {email} oder per Brief an die Anschrift oben. Nenn uns bitte die Bestellnummer aus der Kaufbestätigung von Google Play (sie beginnt mit GPA) oder die E-Mail-Adresse deines Google-Kontos, damit wir das Abo finden.
 
 6.2 Bis zum Ende des bezahlten Zeitraums behältst du Premium. Abschnitt 4.5 bleibt unberührt.
@@ -376,7 +376,7 @@ Datum
 
 (*) Unzutreffendes streichen.
 
-Hilfe zum Ausfüllen: Als Leistung trägst du „Klavier Trainer Premium“ ein und dazu die Bestellnummer aus der Kaufbestätigung von Google Play.
+Hilfe zum Ausfüllen: Als Leistung trägst du „Klavando Premium“ ein und dazu die Bestellnummer aus der Kaufbestätigung von Google Play.
 ` },
   impressum: { titel: 'Impressum', text: `
 Angaben nach § 5 Digitale-Dienste-Gesetz

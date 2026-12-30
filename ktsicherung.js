@@ -1,4 +1,4 @@
-/* Klavier Trainer: Sicherung (22.12.2026). Speichert erkannte Noten, Sterne, Übungszeit, Favoriten und Farbwelten als eine Datei und spielt sie wieder ein.
+/* Klavando: Sicherung (22.12.2026). Speichert erkannte Noten, Sterne, Übungszeit, Favoriten und Farbwelten als eine Datei und spielt sie wieder ein.
    Videos sind nicht drin (zu groß): nach dem Einspielen steht dort „Video fehlt“, dieselbe Datei neu gewählt findet ihre Noten und Sterne von selbst wieder.
    Der Abo-Stand wird nie gesichert oder eingespielt. Alles aus der Datei wird geprüft, weil sie von irgendwoher kommen kann.
    Schalter: S.set.sich (seit 26.12. Standard an, Marvins Ja zur Prüfung vom 25.12.), für einen Aufruf ?sich=0 oder 1. */
@@ -73,7 +73,7 @@ function sterne(hier, datei, ende) {
 function ende(sk, x) { var o = obj(get(sk)), e = +(x && x.dur) || 0; if (o && Array.isArray(o.n)) o.n.forEach(function (q) { if (q[1] > e) e = q[1]; }); return e; }
 /* Einspielen ergänzt nur: Vorhandenes bleibt, bei den Sternen gewinnt je Teil und Hand der bessere Stand, bei der Übungszeit je Tag der größere Wert */
 function einspielen(d) {
-  if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung vom Klavier Trainer.');
+  if (!d || d.art !== KENN || d.v !== 1 || !Array.isArray(d.lieder) || !d.daten || typeof d.daten !== 'object') throw new Error('Das ist keine Sicherung von Klavando.');
   var L = lib(), da = Object.create(null), neu = 0, besser = 0, aus = 0, voll = false; L.forEach(function (x) { da[x.id] = x; });
   var put = function (k, w) { try { localStorage.setItem(k, w); return true; } catch (e) { voll = true; return false; } };
   /* beiseitegelegte Lieder aus der Datei kommen wie die anderen durch die Prüfung (lied) und damit geheilt zurück in die Liste */
@@ -112,7 +112,7 @@ function einspielen(d) {
 function sagen(t) { $('sichinfo').textContent = t; }
 function sichern() {
   var d = bauen(), n = d.lieder.length + (d.beiseite ? d.beiseite.length : 0); if (!n && !Object.keys(d.tage).length && !d.lektionen.length) { sagen('Noch nichts zum Sichern.'); return; }
-  var name = 'Klavier-Trainer-Sicherung-' + d.am.slice(0, 10) + '.json', blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
+  var name = 'Klavando-Sicherung-' + d.am.slice(0, 10) + '.json', blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
   if (window.KTNative && window.KTExport.nativ(blob, name, 'share', sagen)) return;
   var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
   sagen((n ? n + (n === 1 ? ' Lied' : ' Lieder') : 'Lektionen und Übungszeit') + ' gesichert. Die Datei liegt in deinen Downloads.');

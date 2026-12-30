@@ -1,4 +1,4 @@
-/* Klavier Trainer: Rechtsseiten in der App (Datenschutz, Nutzungsbedingungen mit Widerruf, Impressum, Nennungen und Lizenzen).
+/* Klavando: Rechtsseiten in der App (Datenschutz, Nutzungsbedingungen mit Widerruf, Impressum, Nennungen und Lizenzen).
    Die Texte liegen in ktrecht-de.js und ktrecht-en.js und werden erst beim Öffnen geladen (auch ohne Netz, aus dem Offline-Speicher).
    Die Angaben zum Anbieter kommen nur aus ktanbieter.js. Fehlt dort etwas, gilt eine Seite als nicht fertig: Die App zeigt dann
    keinen Link dorthin, und es erscheint nie ein Platzhalter.
@@ -196,7 +196,7 @@ function allein(wurzel, s, kopf) {
   lade(l, function () {
     var ok = SEITEN.indexOf(s) >= 0;
     if (kopf) kopf.textContent = ok ? titel(s, l) : '';
-    if (ok && titel(s, l)) document.title = titel(s, l) + ' · Klavier Trainer';
+    if (ok && titel(s, l)) document.title = titel(s, l) + ' · Klavando';
     if (ok) fuell(wurzel, s, l); else wurzel.innerHTML = '';
   });
 }

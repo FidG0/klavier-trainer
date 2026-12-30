@@ -1,8 +1,8 @@
 {
   "name": "klavier-trainer",
-  "productName": "Klavier Trainer",
+  "productName": "Klavando",
   "version": "1.0.0",
-  "description": "Klavier Trainer für Windows",
+  "description": "Klavando für Windows",
   "main": "main.js",
   "author": "Marvin",
   "license": "UNLICENSED",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "de.fidg0.klaviertrainer",
-    "productName": "Klavier Trainer",
+    "productName": "Klavando",
     "copyright": "Marvin",
     "files": [
       "main.js",
@@ -46,7 +46,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Klavier Trainer",
+      "shortcutName": "Klavando",
       "installerIcon": "icon.ico",
       "uninstallerIcon": "icon.ico",
       "artifactName": "Klavier-Trainer-Setup-${version}.${ext}",
