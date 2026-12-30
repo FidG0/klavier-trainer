@@ -121,7 +121,7 @@ function lizenzKnoepfe(wurzel, l) {
       var zu = b.classList.contains('on');
       Array.prototype.forEach.call(box.children, function (x) { x.classList.toggle('on', x === b && !zu); x.setAttribute('aria-pressed', x === b && !zu ? 'true' : 'false'); });
       pre.hidden = zu; if (zu) return; pre.textContent = T.laedt || '…'; pre.scrollTop = 0;
-      fetch(q[1] + '.txt').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      (window.KTNetz ? KTNetz.hol : fetch)(q[1] + '.txt').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
         .then(function (x) { if (b.classList.contains('on')) { pre.textContent = x; try { pre.scrollIntoView({ block: 'nearest' }); } catch (e) {} } })
         .catch(function () { if (b.classList.contains('on')) pre.textContent = T.ohneNetz || ''; });
     };

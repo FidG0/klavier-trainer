@@ -31,7 +31,7 @@ Piano.prototype.hat = function (toene) { var b = this.buf; return this.fuer(toen
 Piano.prototype.load = function (base, onProg, zuerst) {
   var self = this; self.lad = self.lad || {};
   var eine = function (n) {
-    return self.lad[n] || (self.lad[n] = fetch(base + n + '.mp3').then(function (r) { if (!r.ok) throw new Error('piano ' + n); return r.arrayBuffer(); })
+    return self.lad[n] || (self.lad[n] = KTNetz.hol(base + n + '.mp3').then(function (r) { if (!r.ok) throw new Error('piano ' + n); return r.arrayBuffer(); })
       .then(function (ab) { return new Promise(function (res, rej) { self.ctx.decodeAudioData(ab, res, rej); }); })
       .then(function (b) { self.buf[midiOf(n)] = b; self.keys = Object.keys(self.buf).map(Number).sort(function (a, b) { return a - b; }); if (onProg) onProg(self.keys.length / NAMES.length); },
         function (e) { delete self.lad[n]; throw e; }));

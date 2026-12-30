@@ -1,6 +1,8 @@
 (function () {
 'use strict';
-var VERSION = '6.6.61';
+var VERSION = '6.6.62';
+/* Alte Seite aus dem Zwischenspeicher kennt ktnetz.js noch nicht: bis sie frisch geholt ist, lädt die App ohne Zeitgrenze wie früher */
+if (!window.KTNetz) window.KTNetz = { hol: function (u, o) { return fetch(u, { cache: o && o.cache || 'default', signal: o && o.signal || null }); }, skript: function (u) { return loadScript(u); }, TOT: {}, tot: function () {} };
 /* 26.12. (Paket Technik): Die Seite nennt ihre Fassung (index.html, meta kt-fassung, tests/sw_liste.py schreibt sie). Passt sie nicht zu dieser Datei, sind zwei Fassungen gemischt.
    Gemessen (tests/update/pruefen.js live): die sw.js bis 6.6.54 holt Skripte frisch aus dem Netz, die Seite selbst kommt bis 10 Minuten lang aus dem Zwischenspeicher des Browsers.
    Dann wird die Seite einmal frisch geholt, unter eigener Adresse am Zwischenspeicher vorbei. Ohne Netz passiert nichts. Je Paarung höchstens zwei Versuche mit 10 Minuten Abstand, nie im Kreis.
@@ -705,7 +707,8 @@ function loadScript(src) {
 }
 function ensureEngine() {
   if (window.BP) return Promise.resolve();
-  return loadScript('model-data.js').then(function () { return loadScript('bp.bundle.js'); });
+  /* erst holen (gibt bei Stillstand auf), dann ausführen. bp.bundle.js sucht seinen Rechenkern neben der eigenen Adresse, darum danach als normales Skript aus dem Zwischenspeicher */
+  return KTNetz.skript('model-data.js').then(function () { return KTNetz.hol('bp.bundle.js'); }).then(function () { return loadScript('bp.bundle.js'); });
 }
 function decode(ab) {
   var AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
@@ -719,7 +722,7 @@ function decode(ab) {
 var songsP = null;
 function findPreset(dur) {
   if (S.noPreset) return Promise.resolve(null);
-  songsP = songsP || loadScript('songs.js').catch(function () {});
+  songsP = songsP || KTNetz.skript('songs.js').catch(function () { songsP = null; });
   return songsP.then(function () {
     var L = window.KT_SONGS || [];
     /* Paket F: eigene Beispiel-Stücke nur bei passender Länge UND passendem Dateinamen, damit fremde Aufnahmen gleicher Länge nie eine falsche Liste bekommen */
@@ -731,7 +734,7 @@ function findPreset(dur) {
 /* 12.12. (Import härten): Tonerkennung im Hintergrund-Rechenstrang. Vorher stand die App bei einem 8-Minuten-Stück gut 3 Minuten still
    (KI im Vordergrund gut 70 s, Herausziehen der Noten über 100 s), „Abbrechen“ reagierte nicht. Jetzt: KI in ktbpw.js, Noten mit ktnotes.js
    (gleiches Ergebnis, Sekundenbruchteile), Abbrechen beendet den Strang sofort. Ohne Hintergrund-Strang (sehr alte Geräte) alter Weg. */
-var BPW = { w: null };
+var BPW = { w: null, ohne: null };   /* ohne(): ohne den Ton weitermachen, die Noten aus dem Bild stehen schon fest */
 /* Die Ton-KI braucht je Rechenstrang gut 200 MB. Stürzt die Seite dabei ab, steht die Marke kt:ohrlauf beim nächsten Mal noch da: Dann rechnet das Gerät mit halb so
    vielen Strängen, nach einem Absturz mit nur einem bis zur nächsten Fassung der App ohne die Ton-KI. Nach je drei guten Läufen darf es wieder einer mehr sein.
    Kein Absturz sind ein zweiter Tab (der hält die Sperre kt-ohr), selbst geschlossen und im Hintergrund beendet (dann ist die Marke weg). */
@@ -759,11 +762,11 @@ function ohrEnde(gut) {
 }
 window.addEventListener('pagehide', function () { if (OHRL) ohrMarke(false); });
 document.addEventListener('visibilitychange', function () { if (OHRL) ohrMarke(!document.hidden); });
-function bpStop() { ohrEnde(false); if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
+function bpStop() { ohrEnde(false); BPW.ohne = null; if (BPW.w) { try { BPW.w.terminate(); } catch (e) {} BPW.w = null; } }
 function bpRun(pcm, th, onP, onBk, onKi) {
   return new Promise(function (res, rej) {
     var w; try { w = new Worker('ktbpw.js'); } catch (e) { rej({ noWorker: true, e: e }); return; }
-    bpStop(); BPW.w = w; var started = false, si = 0;
+    bpStop(); BPW.w = w; BPW.ohne = function () { bpStop(); res(null); }; var started = false, si = 0;
     try { si = parseInt(localStorage.getItem('kt:backend'), 10) || 0; } catch (e) {}
     w.onmessage = function (ev) {
       var m = ev.data || {};
@@ -771,17 +774,19 @@ function bpRun(pcm, th, onP, onBk, onKi) {
       else if (m.t === 'bk') { if (m.n && OHRL) { OHRL.n = m.n; if (!document.hidden) ohrMarke(true); } onBk(m.id); }
       else if (m.t === 'ohraus') { ohrEnde(false); onKi && onKi(m.t, m.msg); }
       else if (m.t === 'kilad' || m.t === 'kiaus' || m.t === 'ohrlad') onKi && onKi(m.t, m.msg);
+      else if (m.t === 'netz') KTNetz.tot(m.u, m.ja);
+      else if (m.t === 'lad') onKi && onKi('lad', m);
       else if (m.t === 'p') onP(m.p);
       else if (m.t === 'ls') { try { if (m.v == null) localStorage.removeItem(m.k); else localStorage.setItem(m.k, m.v); } catch (e) {} }
       else if (m.t === 'done' && m.N) { ohrEnde(true); bpStop(); var N = [], a = m.N; for (var i = 0; i < a.length; i += 5) N.push({ s: a[i], e: a[i + 1], p: a[i + 2], g: a[i + 3], v: a[i + 4] }); N.nah = []; for (i = 0, a = m.nah; i < a.length; i += 3) N.nah.push({ s: a[i], p: a[i + 1], g: a[i + 2] }); res({ raw: { ohr: 1, N: N, backend: 'wasm' }, backend: 'wasm' }); }
       else if (m.t === 'done') { bpStop(); res({ raw: { F: m.F, O: m.O, n: m.n, ki: m.ki || 0, backend: m.backend }, notes: m.notes, backend: m.backend }); }
-      else if (m.t === 'err') { bpStop(); rej(started && !/Tonerkennung nicht m/.test(m.msg) ? impErr(m.mem ? 'speicher' : 'ki', m.msg) : { noWorker: true, e: m.msg }); }
+      else if (m.t === 'err') { bpStop(); rej(started && !/Tonerkennung nicht m/.test(m.msg) ? impErr(m.mem ? 'speicher' : /network: /.test(m.msg) ? 'netz' : 'ki', m.msg) : { noWorker: true, e: m.msg }); }
     };
     w.onerror = function (e) { e.preventDefault && e.preventDefault(); bpStop(); rej(started ? impErr('ki', (e && e.message) || 'Worker') : { noWorker: true, e: e && e.message }); };
     var los = function (n) {
       if (BPW.w !== w) { ohrEnde(false); return; }   /* inzwischen abgebrochen */
       if (n < 0 && onKi) onKi('ohraus', 'auf diesem Gerät abgestürzt');
-      w.postMessage({ cmd: 'run', pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan, ohr: n != null && n >= 0, straenge: n > 0 ? n : 0, nurOhr: !!S.scan && !cutKeys(S.scan), grenze: S.scan ? 200 : 420 });
+      w.postMessage({ cmd: 'run', tot: Object.keys(KTNetz.TOT), pcm: pcm, start: si, fail: window.__BP_FAIL || null, th: th, ki: kiOn(), nurKi: !!S.scan, ohr: n != null && n >= 0, straenge: n > 0 ? n : 0, nurOhr: !!S.scan && !cutKeys(S.scan), grenze: S.scan ? 200 : 420 });
     };
     if (ohrOn()) ohrStart(los); else los(null);
   });
@@ -810,7 +815,7 @@ function bspBereit(f) {
   v.addEventListener('loadedmetadata', los); v.addEventListener('error', los); uhr = setTimeout(los, 2500);
 }
 function bspLoad(f) {
-  songsP = songsP || loadScript('songs.js').catch(function () { songsP = null; });
+  songsP = songsP || KTNetz.skript('songs.js').catch(function () { songsP = null; });
   (S.still ? KTSammlung.noten(smVon(f.name).id) : songsP).then(function (d) {
     if (S.file !== f) return;
     var sm = window.KTSammlung && KTSammlung.ausId(f.name), pid = sm ? sm.id : 'fuer-elise', p = d && d.n ? d : (window.KT_SONGS || []).filter(function (x) { return x.id === pid; })[0];
@@ -871,8 +876,11 @@ function analyze() {
     busy(true, null, 'KI-Modell wird geladen …', S.scan ? 0.67 : 0.18);
     return bpRun(pcm, null, prog, onBk, function (was, msg) {
       if (!isAlive()) return;
+      if (was === 'lad') { busy(true, null, (msg.was === 'ohr' ? 'Tonerkennung' : 'Klavier-KI') + ' wird geladen: ' + Math.floor(msg.da / 1e6) + ' von ' + Math.round(msg.ganz / 1e6) + ' MB', (S.scan ? 0.68 : 0.19) + 0.01 * msg.da / msg.ganz); return; }
       if (was === 'ohrlad') { busy(true, null, 'Tonerkennung wird geladen (beim ersten Mal 17 MB) …', S.scan ? 0.68 : 0.19); return; }
-      if (was === 'ohraus') { tP = 0; ohrAus(msg); if (/^zu langsam/.test(msg || '') && !BK.later) BK.later = S.scan ? 'Dein Gerät war für den Vergleich mit dem Ton zu langsam. Die Noten kommen nur aus dem Bild.' : 'Dein Gerät war für die genaue Tonerkennung zu langsam. Die einfachere hat übernommen.'; return; }
+      if (was === 'ohraus') { tP = 0; ohrAus(msg);
+        if (/^network: /.test(msg || '') && !BK.later) BK.later = S.scan ? 'Dein Netz war für den Vergleich mit dem Ton zu langsam. Die Noten kommen nur aus dem Bild.' : 'Dein Netz war für die genaue Tonerkennung zu langsam. Die einfachere hat übernommen.';
+        if (/^zu langsam/.test(msg || '') && !BK.later) BK.later = S.scan ? 'Dein Gerät war für den Vergleich mit dem Ton zu langsam. Die Noten kommen nur aus dem Bild.' : 'Dein Gerät war für die genaue Tonerkennung zu langsam. Die einfachere hat übernommen.'; return; }
       if (was === 'kilad') { busy(true, null, 'Klavier-KI wird geladen (beim ersten Mal 11 MB) …', S.scan ? 0.68 : 0.19); return; }
       tP = 0; kiAus(msg);
     }).catch(function (e) {
@@ -882,7 +890,7 @@ function analyze() {
       alive();
       /* kein Hintergrund-Strang möglich: alter Weg im Vordergrund (friert bei langen Stücken, geht aber) */
       if (window.console) console.warn('Hintergrund-Strang nicht nutzbar, Vordergrund:', e.e);
-      return ensureEngine().catch(function (x) { throw impErr('laden', x && x.message); }).then(function () {
+      return ensureEngine().catch(function (x) { throw impErr(x && x.still ? 'netz' : 'laden', x && x.message); }).then(function () {
         alive();
         return window.BP.transcribe(pcm, {}, prog, onBk).then(function (res) {
           return { raw: { F: packRows(res.frames), O: packRows(res.onsets), n: res.frames.length, backend: res.backend }, backend: res.backend };
@@ -5323,7 +5331,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 $('upd').onclick = function () {
   var el = $('updinfo'); el.textContent = 'Suche …';
   /* cache: 'no-store' geht am Service Worker vorbei direkt ins Netz. Vorher kam ohne Netz die eigene Kopie zurück und hier stand „Du hast die neueste Version“. */
-  fetch('app.js', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Server ' + r.status); return r.text(); }).then(function (txt) {
+  KTNetz.hol('app.js', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Server ' + r.status); return r.text(); }).then(function (txt) {
     var m = /var VERSION = '([^']+)'/.exec(txt);
     if (!m) throw new Error('keine Version');
     if (m[1] === VERSION) { el.textContent = 'Du hast die neueste Version'; return; }
@@ -6571,11 +6579,13 @@ function bspStufe(merkId) {
 function bspKarte() { var em = document.querySelector('#bsp small em'); if (em && window.KTStufen && KTStufen.NAMEN) em.textContent = KTStufen.NAMEN[bspStufe()] || em.textContent; }
 function openBeispiel() {
   if (BSP.busy) return; BSP.busy = true; var card = $('bsp'), vorher = S.file, gen = BK.gen; card.classList.add('ld');
-  fetch('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+  /* 29.12.: Blieb das Netz mittendrin stehen, war die Karte bis zum Neuladen tot. Jetzt gibt KTNetz nach 25 s Stillstand auf und die Karte ist wieder frei */
+  var uhr = setTimeout(function () { if (S.file === vorher && BK.gen === gen) toast('Dein Netz ist langsam. Das Stück lädt noch.'); }, 8000);
+  KTNetz.hol('beispiel/fuer-elise.m4a').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
     if (S.file !== vorher || BK.gen !== gen) return;   /* inzwischen ein anderes Stück geöffnet oder importiert: nicht dazwischenfunken */
     var f = new File([b], BSP_FILE, { type: 'audio/mp4' });
     S.nameOverride = 'Für Elise'; BSP.step = 0; BSP.own = true; try { openFileGo(f); } finally { BSP.own = false; } bspWatch();
-  }).catch(function () { toast('Für das Beispiel braucht die App einmal kurz Internet.'); }).then(function () { BSP.busy = false; card.classList.remove('ld'); });
+  }).catch(function (e) { if (S.file === vorher && BK.gen === gen) toast(e && e.still ? 'Das Netz antwortet nicht. Versuch es gleich noch einmal.' : 'Für das Beispiel braucht die App einmal kurz Internet.'); }).then(function () { clearTimeout(uhr); BSP.busy = false; card.classList.remove('ld'); });
 }
 $('bsp').onclick = openBeispiel;
 /* warten, bis die Spielansicht mit Noten steht, dann Hinweis 1 */
@@ -6814,7 +6824,8 @@ function neuWahl(f) {
   var n = 0;
   (function wait() { if (S.songId === nw.id && S.notes.length && $('busy').style.display !== 'flex') { setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 300); return; } if (++n < 80) setTimeout(wait, 250); })();
 }
-function confirmDlg(title, text, yes, fn, no) {
+function confirmDlg(title, text, yes, fn, no, dritt, fn3) {
+  $('cdritt').hidden = !dritt; $('cdritt').textContent = dritt || ''; $('cdritt').onclick = function () { $('cdlg').hidden = true; if (fn3) fn3(); };
   $('ctitle').textContent = title; $('ctext').textContent = text; $('cyes').textContent = yes; $('cno').textContent = no || 'Abbrechen'; $('cdlg').hidden = false; $('cyes').focus();
   $('cyes').onclick = function () { $('cdlg').hidden = true; fn(); };
   $('cno').onclick = function () { $('cdlg').hidden = true; };
@@ -7274,7 +7285,7 @@ function midiZeigen() {
   if (M.weg) T.push(M.weg === 1 ? '1 anderes Instrument ist weggelassen.' : M.weg + ' andere Instrumente sind weggelassen.');
   h.textContent = ''; T.forEach(function (t, i) { if (i) h.appendChild(document.createTextNode(' ')); var s = document.createElement('span'); s.textContent = t; h.appendChild(s); });
 }
-$('ihand').onclick = function (e) { var b = e.target.closest('button'); if (!b || !IMP.midi || $('igo').disabled) return; KTMidiDatei.stelle(IMP.midi, b.dataset.w); IMP.handNeu = true; midiZeigen(); };
+if ($('ihand')) $('ihand').onclick = function (e) { var b = e.target.closest('button'); if (!b || !IMP.midi || $('igo').disabled) return; KTMidiDatei.stelle(IMP.midi, b.dataset.w); IMP.handNeu = true; midiZeigen(); };
 function midiLos(f) {
   var k = midiKennung(f), nochmal = function () { if (IMP.f === f && IMP.midi) midiLos(f); };
   if (!songCached(k) && aboSperre(k, false)) { ABO.f = f; return; }   /* nach dem Kauf geht es mit der Noten-Datei weiter */
@@ -7336,11 +7347,12 @@ var ABO_T = {
   spart: 'Spart {n} %',
   jahrProbe: '{t} Tage gratis testen', jahrOhne: 'jährlich im Voraus', monatOhne: 'ohne Testtage',
   umgerechnet: 'entspricht {q} im Monat',
-  preisLaedt: 'Preis wird geladen',
+  preisLaedt: 'Preis wird geladen', preisFehlt: 'Preis gerade nicht abrufbar',
   knopfProbe: '{t} Tage gratis testen', knopfKauf: 'Kostenpflichtig abonnieren', knopfLaden: 'Preise neu laden', knopfBrowser: 'In der Android-App holen',
   feinJahrProbe: '{t} Tage gratis, danach {p} pro Jahr. Das Abo verlängert sich jedes Jahr automatisch, bis du kündigst. Kündigen kannst du jederzeit in Google Play. Kündigst du in den Testtagen, zahlst du nichts.',
   feinJahr: '{p} pro Jahr. Das Abo verlängert sich jedes Jahr automatisch, bis du kündigst. Kündigen kannst du jederzeit in Google Play.',
   feinMonat: '{p} pro Monat, ohne Testtage. Das Abo verlängert sich jeden Monat automatisch, bis du kündigst. Kündigen kannst du jederzeit in Google Play.',
+  feinFehlt: 'Google Play antwortet gerade nicht. Prüf deine Internetverbindung und tippe auf „Preise neu laden“.',
   feinLaedt: 'Die Preise kommen von Google Play. Dafür braucht die App kurz Internet.',
   feinBrowser: 'Premium gibt es nur in der Android-App aus Google Play. Dort siehst du den Preis, der für dich gilt, bevor du etwas kaufst.',
   vorschau: 'Vorschau: Hier öffnet sich später der Kauf in Google Play.',
@@ -7431,14 +7443,14 @@ function aboZahl() {
 function aboGeld(x, w) { try { return new Intl.NumberFormat(document.documentElement.lang || 'de', { style: 'currency', currency: w }).format(x); } catch (e) { return ''; } }
 function aboSetz(id, t) { var el = $(id); if (el) el.textContent = t; return el; }
 function aboPreise() {
-  var st = ABO.st || {}, nat = aboNative(), w = aboWarte(), pj = nat ? st.preisJahr || '…' : ABO.preis.jahr, pm = nat ? st.preisMonat || '…' : ABO.preis.monat, t = aboProbe(), z = w ? null : aboZahl();
+  var st = ABO.st || {}, nat = aboNative(), w = aboWarte(), leer = ABO.stumm ? '–' : '…', pj = nat ? st.preisJahr || leer : ABO.preis.jahr, pm = nat ? st.preisMonat || leer : ABO.preis.monat, t = aboProbe(), z = w ? null : aboZahl();
   var spart = z ? Math.round((1 - z.j / (12 * z.m)) * 100) : 0, um = z ? aboGeld(z.j / 12, z.w) : '';
   aboSetz('aprj', pj); aboSetz('aprm', pm);
-  aboSetz('aprjm', w ? aboT('preisLaedt') : t ? aboT('jahrProbe', { t: t }) : aboT('jahrOhne'));
+  aboSetz('aprjm', w ? aboT(ABO.stumm ? 'preisFehlt' : 'preisLaedt') : t ? aboT('jahrProbe', { t: t }) : aboT('jahrOhne'));
   aboSetz('aprmm', w ? '' : aboT('monatOhne'));
   aboSetz('aprjq', um ? aboT('umgerechnet', { q: um }) : '');
   var tag = aboSetz('atag', spart >= 5 ? aboT('spart', { n: spart }) : ''); if (tag) tag.style.display = spart >= 5 ? '' : 'none';
-  aboSetz('afine', w ? aboT('feinLaedt') : !nat && !ABO.vorschau ? aboT('feinBrowser')
+  aboSetz('afine', w ? aboT(ABO.stumm ? 'feinFehlt' : 'feinLaedt') : !nat && !ABO.vorschau ? aboT('feinBrowser')
     : ABO.plan === 'jahr' ? (t ? aboT('feinJahrProbe', { t: t, p: pj }) : aboT('feinJahr', { p: pj })) : aboT('feinMonat', { p: pm }));
 }
 function aboPlan(p) {
@@ -7450,7 +7462,7 @@ function aboPlan(p) {
 }
 function aboZeige(f, direct) {
   ABO.f = f || null; ABO.fd = !!direct; aboLies();
-  if (ABO.an && aboNative() && aboWarte() && KTNative.aboStart) try { KTNative.aboStart(); } catch (e) {}
+  if (aboWarte()) { if (ABO.an && KTNative.aboStart) try { KTNative.aboStart(); } catch (e) {} aboPreisFrist(); }
   $('asheet').classList.toggle('avb', ABO.form === 'b');
   aboSetz('atitle', aboT('titel'));
   aboSetz('asub', !f ? aboT(aboWar() && !aboAktiv() ? 'subEnde' : 'subFrei', { m: ABO.frei }) : aboWar() ? aboT('subEnde') : aboT(ABO.zaehlung === 'importe' ? 'subVollImp' : 'subVoll', { m: ABO.frei }));
@@ -7461,13 +7473,20 @@ function aboZeige(f, direct) {
 }
 function aboZu() { $('asheet').hidden = true; ABO.f = null; }
 /* nach 8 Sekunden ohne Antwort von Google etwas sagen, statt ewig zu warten */
-function aboFrist(was) { clearTimeout(ABO.frist); ABO.frist = setTimeout(function () { if (was === 'rest' ? ABO.rest : aboWarte()) { ABO.rest = 0; toast(aboT('keinNetz')); } }, 8000); }
+function aboFrist() { clearTimeout(ABO.frist); ABO.frist = setTimeout(function () { if (ABO.rest) { ABO.rest = 0; toast(aboT('keinNetz')); } }, 8000); }
+/* 29.12.: dasselbe für die Preise, mit eigener Uhr: Bisher stand „Preis wird geladen“ für immer da, wenn Google beim Öffnen nicht antwortete. laut = nach einem Tipp auf „Preise neu laden“ */
+function aboPreisFrist(laut) {
+  clearTimeout(ABO.preisUhr); aboStumm(0);
+  ABO.preisUhr = setTimeout(function () { if (!aboWarte()) return; aboStumm(1); if (laut && !$('asheet').hidden) toast(aboT('keinNetz')); }, 8000);
+}
+function aboStumm(x) { if ((ABO.stumm || 0) === x) return; ABO.stumm = x; if (!$('asheet').hidden) aboPlan(ABO.plan); }
 window.ktAbo = function (j) {   /* ruft die Android-Hülle, wenn sich der Abo-Stand ändert */
   var st; try { st = typeof j === 'string' ? JSON.parse(j) : j; } catch (e) { return; }
   if (!st) return;
   var rest = ABO.rest; ABO.rest = 0; ABO.kauf = 0; clearTimeout(ABO.frist);
   ABO.st = st; if (st.bereit) aboMerk(st.aktiv);
   aboUI(); ABO.st = st;   /* aboUI liest den Stand neu, die Meldung dieser einen Antwort soll dabei nicht verloren gehen */
+  if (!aboWarte()) { clearTimeout(ABO.preisUhr); ABO.stumm = 0; } else if (st.fehler || st.ok === false) { clearTimeout(ABO.preisUhr); ABO.stumm = 1; }   /* Antwort ohne Preise: die Uhr läuft weiter, ein Fehler steht sofort da */
   if (!$('asheet').hidden) aboPlan(ABO.plan);   /* Preise sind da: offenes Blatt nachziehen */
   var offen = st.aktiv && !$('asheet').hidden;
   if (st.fehler) toast(st.fehler);
@@ -7481,14 +7500,14 @@ $('apmonat').onclick = function () { aboPlan('monat'); };
 $('ago').onclick = function () {
   if (ABO.vorschau && !ABO.an) { toast(aboT('vorschau')); return; }
   if (!aboNative()) { toast(aboT(window.KTNative ? 'appAlt' : 'nurApp')); return; }
-  if (aboWarte()) { toast(aboT('laedt')); try { KTNative.aboStart(); } catch (e) {} aboFrist('preis'); return; }
+  if (aboWarte()) { toast(aboT('laedt')); try { KTNative.aboStart(); } catch (e) {} aboPreisFrist(true); return; }
   if (Date.now() - ABO.kauf < 4000) return;   /* Doppeltippen öffnet Googles Kaufblatt nicht zweimal */
   ABO.kauf = Date.now();
   try { KTNative.aboKaufen(ABO.plan); } catch (e) { ABO.kauf = 0; toast(aboT('keinNetz')); }
 };
 $('arest').onclick = function () {
   if (!aboNative() || !KTNative.aboPruefen) return;
-  try { ABO.rest = Date.now(); KTNative.aboPruefen(); toast(aboT('restLaeuft')); aboFrist('rest'); } catch (e) { ABO.rest = 0; toast(aboT('keinNetz')); }
+  try { ABO.rest = Date.now(); KTNative.aboPruefen(); toast(aboT('restLaeuft')); aboFrist(); } catch (e) { ABO.rest = 0; toast(aboT('keinNetz')); }
 };
 $('ano').onclick = aboZu;
 $('asheet').onclick = function (e) { if (e.target === this) aboZu(); };
@@ -7567,6 +7586,7 @@ function bkStep(txt) {
       if (runLi) runLi.parentNode.insertBefore(pl, runLi.nextSibling); else $('bksteps').appendChild(pl);
     }
     /* ehrliche Restzeit, wo der Schritt sie messen kann (Bild lesen, Töne erkennen). Sonst der Satz, was gerade geschieht */
+    var mb = /: (\d+ von \d+ MB)$/.exec(txt); if (mb) return 'Die Tonerkennung wird geladen: ' + mb[1] + '.';
     var rest = /noch etwa (\d+) s/.exec(txt), sek = rest ? +rest[1] : 0, zu = STEPMAP[i][3];
     if (!BK.vid && k === 2 && !/geladen/.test(zu)) zu = '';   /* bei Tondateien sagt der Schritt selbst schon alles */
     var rt = !sek ? '' : sek >= 90 ? 'Noch etwa ' + Math.round(sek / 60) + ' Minuten.' : 'Noch etwa ' + sek + ' Sekunden.';
@@ -7636,7 +7656,7 @@ function bkResult(msg) {
   $('bkfix').onclick = function () { shut(); setTimeout(function () { if (window.ktSheet && ktSheet.open) ktSheet.open('stueck'); else $('setbtn').click(); }, 60); };
   try { $('bkgo').focus({ preventScroll: true }); } catch (e) {}
 }
-function bkFrageZu() { if (BK.frage) { BK.frage = false; if ($('ctitle').textContent === 'Analyse abbrechen?') $('cdlg').hidden = true; } }   /* offene Rückfrage nicht stehen lassen, wenn die Analyse inzwischen fertig ist */
+function bkFrageZu() { if (BK.frage && $('cyes').onclick === BK.frageFn) $('cdlg').hidden = true; BK.frage = false; }   /* offene Rückfrage nicht stehen lassen, wenn die Analyse inzwischen fertig ist */
 function busyDone(msg) {
   erkFertig();
   bkFrageZu(); impMarkOff(); bkHome();
@@ -7658,6 +7678,7 @@ function impErrText(e) {
   if (!c && e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) c = 'lesen';
   if (!c) {
     if (/allocation|out of memory|Array buffer|RangeError/i.test(m)) c = 'speicher';
+    else if (/network: /.test(m)) c = 'netz';
     else if (/Konnte .* nicht laden|Laden im Hintergrund|Failed to fetch|NetworkError/i.test(m)) c = 'laden';
     else if (/Tonerkennung nicht m/i.test(m)) c = 'ki';
     else if (/Ton dieses Videos|decodeAudioData|Unable to decode|EncodingError/i.test(m)) c = 'tonUnlesbar';
@@ -7675,6 +7696,7 @@ function impErrText(e) {
     tonUnlesbar: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Vielleicht ist sie beschädigt. Am sichersten sind Videos direkt aus der Handykamera.'],
     andersTon: ['Ton nicht lesbar', 'Den Ton dieser Datei kann die App nicht lesen. Am sichersten sind Videos direkt aus der Handykamera.'],
     lesen: ['Datei nicht lesbar', 'Die Datei konnte nicht gelesen werden. Liegt sie nur in einer Cloud, lade sie erst aufs Handy und wähle sie dann nochmal.'],
+    netz: ['Das Netz antwortet nicht', 'Für die erste Analyse lädt die App einmal die Tonerkennung, dabei kam lange nichts an. Versuche es nochmal, sobald das Netz besser ist. Danach geht es auch offline.'],
     laden: ['Einmal Internet nötig', 'Für die erste Analyse lädt die App einmal die Tonerkennung. Verbinde dich mit dem Internet und versuche es nochmal. Danach geht es auch offline.'],
     ki: ['Tonerkennung gestört', 'Die Tonerkennung ist auf diesem Gerät gerade ausgestiegen. Schließe die App ganz, öffne sie neu und versuche es nochmal.'],
     altBrowser: ['Gerät zu alt', 'Dieses Gerät kann Ton nicht so lesen, wie die App es braucht. Aktualisiere Android System WebView oder Chrome im Play Store.']
@@ -7729,9 +7751,20 @@ $('busyother').onclick = function () { busyLeave(); setTimeout(function () { $('
    Import sofort ab. Darum tut der Knopf in den ersten 800 ms nichts. Ab der Hälfte fragt er kurz nach, weil dann viel Wartezeit verloren ginge. */
 $('busycancel').onclick = function () {
   if (performance.now() - (BK.t0 || 0) < 800) return;
+  /* 29.12.: Die Noten aus dem Bild sind fertig, nur der Vergleich mit dem Ton fehlt noch (17 MB über ein langsames Netz dauern lange). Abbrechen warf sie weg.
+     Jetzt bleiben sie. Hatte das Stück schon Noten („Neu analysieren“), gilt weiter: Abbrechen behält die bisherigen */
+  if (S.scan && BPW.ohne && !songHasNotes()) {
+    BK.frage = true;
+    confirmDlg('Vergleich überspringen?', 'Die Noten aus dem Bild sind fertig und bleiben. Nur der Vergleich mit dem Ton fehlt dann. Nachholen kannst du ihn mit „Neu analysieren“.', 'Überspringen', function () {
+      var lief = BK.frage; BK.frage = false; if (!lief || !BPW.ohne) return;
+      if (S.diag && !S.diag.ohraus) S.diag.ohraus = 'übersprungen'; BPW.ohne();
+    }, 'Weiter warten', 'Import verwerfen', function () { var lief = BK.frage; BK.frage = false; if (lief && $('busy').style.display === 'flex' && !$('busy').classList.contains('bkok') && !$('busy').classList.contains('bkfail')) busyAbbruch(); });
+    BK.frageFn = $('cyes').onclick; return;
+  }
   if ((BK.p || 0) >= 0.5) {
     BK.frage = true;
     confirmDlg('Analyse abbrechen?', 'Die Analyse ist schon über die Hälfte. Wenn du abbrichst, fängt sie beim nächsten Mal von vorn an.', 'Abbrechen', function () { var lief = BK.frage; BK.frage = false; if (lief && $('busy').style.display === 'flex' && !$('busy').classList.contains('bkok') && !$('busy').classList.contains('bkfail')) busyAbbruch(); }, 'Weiter analysieren');
+    BK.frageFn = $('cyes').onclick;   /* daran erkennt bkFrageZu seine eigene Rückfrage, der Titel ist auf Englisch ein anderer */
     return;
   }
   busyAbbruch();
@@ -7903,7 +7936,7 @@ $('uebliz').addEventListener('toggle', function () {
     b.onclick = function () {
       var zu = b.classList.contains('on'), t = $('uebtxt'); Array.prototype.forEach.call($('uebl').children, function (x) { x.classList.toggle('on', x === b && !zu); x.setAttribute('aria-pressed', x === b && !zu ? 'true' : 'false'); });
       t.hidden = zu; if (zu) return; t.textContent = 'Wird geladen …'; t.scrollTop = 0;
-      fetch(q[1] + '.txt').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (x) { if (b.classList.contains('on')) t.textContent = x; }).catch(function () { if (b.classList.contains('on')) t.textContent = 'Dafür braucht die App kurz Internet.'; });
+      KTNetz.hol(q[1] + '.txt').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (x) { if (b.classList.contains('on')) t.textContent = x; }).catch(function () { if (b.classList.contains('on')) t.textContent = 'Dafür braucht die App kurz Internet.'; });
     };
   });
 });

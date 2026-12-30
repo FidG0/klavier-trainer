@@ -2,7 +2,7 @@
    Netz „Transkun V2“ (Yujia Yan, Frank Cwitkowitz, Zhiyao Duan, MIT, siehe LIZENZ-KlavierOhr.txt). Es rät nicht je Zeitpunkt, ob eine Taste
    klingt, sondern bewertet ganze Töne von Anfang bis Ende. Gemessen: Ton von Marvins Aria-Math-Video 209 auf rund 34 Fehler von 1342 Tönen,
    16 eigene Aufnahmen 126 auf rund 15 (tests/erkennung/LIES-MICH.txt, Runde 8).
-   Zwei Rollen in einer Datei: in ktbpw.js geladen verteilt KTOhr.run die Ausschnitte zu je 16 s auf mehrere Rechenstränge; mit dem Zusatz #teil
+   Zwei Rollen in einer Datei: in ktbpw.js geladen verteilt KTOhr.run die Ausschnitte zu je 16 s auf mehrere Rechenstränge; mit dem Namen „teil“
    gestartet ist sie so ein Rechenstrang (Kern ktohr.wasm, gebaut aus src/ohr/ohr.c, Gewichte klavier-ohr.bin). */
 (function (G) {
 'use strict';
@@ -111,13 +111,13 @@ function ausschnitt(pcm, k) { var x = new Float32Array(SEG), a = k * SCHRITT - V
 function zahl(len) { return Math.max(1, Math.ceil((len + VOR - 2 * SR) / SCHRITT)); }
 
 function kernLaden(pfad) {
-  function hol(n) { return fetch((pfad || '') + n).then(function (r) { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); }); }
-  return hol('ktohr-schnell.wasm').then(function (b) { if (WebAssembly.validate(b)) return b; throw 0; }).catch(function () { return hol('ktohr.wasm').then(function (b) { if (!WebAssembly.validate(b)) throw new Error('Rechenkern nicht unterstützt'); return b; }); });
+  function hol(n) { return G.KTNetz.hol((pfad || '') + n).then(function (r) { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); }); }
+  return hol('ktohr-schnell.wasm').then(function (b) { if (WebAssembly.validate(b)) return b; throw 0; }).catch(function (e) { if (e && e.still) throw e;   /* das Netz steht: die Ersatzdatei käme auch nicht */ return hol('ktohr.wasm').then(function (b) { if (!WebAssembly.validate(b)) throw new Error('Rechenkern nicht unterstützt'); return b; }); });
 }
 /* so viele Rechenstränge, wie das Gerät verträgt: je Strang rund 215 MB Speicher. Handys nennen höchstens 8 GB, auch wenn sie nur knapp 8 haben, deshalb dort höchstens drei */
 function straenge() { var N = G.navigator || {}, c = N.hardwareConcurrency || 2, m = N.deviceMemory || 4, h = /Android|iPhone|iPad/.test(N.userAgent || ''); return Math.max(1, Math.min(m < 4 ? 1 : m < 8 ? 2 : h ? 3 : 4, Math.floor(c / 2))); }
 
-/* onP(Anteil), opt: straenge, geladen(Anzahl Stränge), grenze(Sekunden). Dauert es nach der ersten Runde absehbar länger als die Grenze, bricht der Lauf ab
+/* onP(Anteil), opt: straenge, geladen(Anzahl Stränge), laden(Bytes, gesamt) beim Holen der Gewichte, grenze(Sekunden). Dauert es nach der ersten Runde absehbar länger als die Grenze, bricht der Lauf ab
    und die bisherige Klavier-KI übernimmt: auf einem sehr langsamen Gerät soll niemand eine halbe Stunde warten. */
 function run(pcm, onP, opt) {
   opt = opt || {}; var K = zahl(pcm.length), n = Math.min(K, opt.straenge || 9, straenge()), st = [], T = [], P = [], offen = [], fertig = 0, k, zuletzt = '';
@@ -125,13 +125,14 @@ function run(pcm, onP, opt) {
   function zu() { st.forEach(function (w) { try { w.terminate(); } catch (e) {} }); st = []; }
   var grenze = opt.grenze ? Math.max(opt.grenze, Math.min(900, 1.5 * pcm.length / SR)) : 0;   /* lange Stücke dürfen länger dauern: bis zum Anderthalbfachen ihrer Länge */
   /* erst der Kern: kann das Gerät ihn nicht, sollen keine 17 MB geladen werden */
-  return kernLaden().then(function (w) { return fetch('klavier-ohr.bin').then(function (r) { if (!r.ok) throw new Error('klavier-ohr.bin: ' + r.status); return r.arrayBuffer(); }).then(function (b) { return [w, b]; }); }).then(function (d) {
+  return kernLaden().then(function (w) { return G.KTNetz.hol('klavier-ohr.bin', { mehr: opt.laden }).then(function (r) { if (!r.ok) throw new Error('klavier-ohr.bin: ' + r.status); return r.arrayBuffer(); }).then(function (b) { return [w, b]; }); }).then(function (d) {
     if (opt.geladen) opt.geladen(n);
     return new Promise(function (res, rej) {
       var ms = 0, voll = false;   /* voll: kein weiterer Strang passt in den Speicher */
       function weiter(w) { if (!offen.length) { w.k = null; return; } w.k = offen.shift(); w.t = Date.now(); var x = ausschnitt(pcm, w.k); w.postMessage({ k: w.k, x: x }, [x.buffer]); }
       function einer() {
-        var w = new Worker('ktohr.js#teil'); w.k = null; w.da = false; st.push(w);
+        var w = new Worker('ktohr.js', { name: 'teil' }); w.k = null; w.da = false; st.push(w);
+        setTimeout(function () { if (!w.da) faellt(w, 'Rechenstrang antwortet nicht'); }, 60000);   /* nie endlos warten */
         w.onmessage = function (ev) {
           var m = ev.data, s = 0, j;
           if (m.t === 'bereit') { w.da = true; weiter(w); if (!voll && st.length < n) einer(); return; }   /* nacheinander starten: reicht der Speicher nicht, rechnen die vorhandenen weiter */
@@ -160,7 +161,9 @@ function run(pcm, onP, opt) {
 }
 var API = { run: run, Kern: Kern, naehen: naehen, ausschnitt: ausschnitt, zahl: zahl, SR: SR };
 if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
-if (G.location && G.location.hash === '#teil') {
+/* 29.12.: Erkennungszeichen ist der Name des Strangs. Vorher war es der Zusatz #teil in der Adresse. Liefert der Service Worker die Datei, fehlt der Zusatz aber:
+   Der Strang hielt sich für die normale Datei, antwortete nie, und jeder Import blieb nach dem Laden stehen (ab dem zweiten Start der App). Prüfung: tests/netz/pruefen.js, „Import Offline-Speicher“ */
+if (typeof document === 'undefined' && G.name === 'teil') {
   var kern = null, reihe = Promise.resolve();
   G.onmessage = function (ev) {
     var m = ev.data;

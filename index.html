@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="kt-fassung" content="6.6.61">
+<meta name="kt-fassung" content="6.6.62">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#08070E">
 <meta name="color-scheme" content="dark">
@@ -931,7 +931,7 @@ body:not(.home-on) #bnav{display:none}
 #cdlg[hidden]{display:none}
 .cbox{width:min(380px,100%);padding:22px;border-radius:var(--r-d);background:linear-gradient(180deg,#1D172C,#141121);border:1px solid var(--stroke2);box-shadow:var(--sh-2)}
 .cbox h3{margin:0 0 6px;font:600 24px/1.15 var(--serif)}.cbox p{margin:0 0 18px;color:var(--tx2);font-size:14.5px}
-.cbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cbtns .key{min-height:48px}
+.cbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cbtns .key{min-height:48px}#cdritt{grid-column:1/-1}#cdritt[hidden]{display:none}
 
 /* ---------- Import: Fortschritt ---------- */
 #busy{position:fixed;inset:0;z-index:50;background:radial-gradient(100% 50% at 50% 0%,rgba(164,120,255,.16),transparent 60%),var(--bg);align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom))}
@@ -3029,7 +3029,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 
 <div id="cdlg" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="ctitle" aria-describedby="ctext">
   <h3 id="ctitle"></h3><p id="ctext"></p>
-  <div class="cbtns"><button class="ghost" id="cno">Abbrechen</button><button class="key danger" id="cyes">Löschen</button></div>
+  <div class="cbtns"><button class="ghost" id="cno">Abbrechen</button><button class="key danger" id="cyes">Löschen</button><button class="ghost" id="cdritt" hidden></button></div>
 </div></div>
 
 <div id="sheet"><div class="p">
@@ -3228,6 +3228,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="kthand3d.js"></script>
 <script src="kthandfx.js"></script>
 <script src="ktscene.js"></script>
+<script src="ktnetz.js"></script>
 <script src="ktaudio.js"></script>
 <script src="ktnotes.js"></script>
 <script src="ktlr.js"></script>
