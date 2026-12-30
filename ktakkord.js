@@ -1,4 +1,4 @@
-/* Klavier Trainer: Akkordnamen (30.12.2026, Schalter akkord30, Standard aus, ansehen mit ?akkord30=1).
+/* Klavier Trainer: Akkordnamen (30.12.2026, Schalter akkord30, seit 30.12. an, Rückfall ?akkord30=0).
    Die Namen („Am“, „E7“, „C/G“) fallen am linken Rand der Bühne mit den Noten herunter, dazu eine feine Taktlinie, wenn der Takt sicher ist.
    Gerechnet wird nur aus S.notes, also gehen Stufen und verschobene Tonart von selbst mit. Lieber kein Name als ein falscher: jeder Abschnitt braucht Grundton, Terz (oder Quarte)
    und einen dritten Ton, wenig Fremdes und Abstand zum zweitbesten Akkord.
@@ -7,7 +7,7 @@
 (function (G) {
 'use strict';
 var Q = typeof location !== 'undefined' ? (/[?&]akkord30=([01])/.exec(location.search) || [])[1] : null;
-function an(set) { return Q ? Q === '1' : !!set && set.akkord30 === true; }
+function an(set) { return Q ? Q === '1' : !!set && set.akkord30 !== false; }
 var jetzt = typeof performance !== 'undefined' ? function () { return performance.now(); } : function () { return Date.now(); };
 
 /* ---------- Akkordarten: Töne über dem Grundton, k Abzug für seltenere Arten, n Töne ohne die der Name nicht stimmt, f Abstand in Quinten für die Schreibweise ---------- */

@@ -1,4 +1,4 @@
-/* Klavier Trainer: nahe Bildführung (30.12.2026, Schalter nah30, Standard aus, ansehen mit ?nah30=1). Nur Hochformat.
+/* Klavier Trainer: nahe Bildführung (30.12.2026, Schalter nah30, seit 30.12. an, Rückfall ?nah30=0). Nur Hochformat.
    Anlass: Unsere Bühne zeigt im Hochformat fast immer rund 30 weiße Tasten, die Hand wird dadurch klein. Hier wird die Fahrt für das ganze Stück
    vorausgeplant: so nah, wie die sichtbaren Noten und die spielenden Hände es zulassen, in wenigen ruhigen Einstellungen mit fester Breite.
    Eine Hand, die lange nichts zu tun hat, darf ganz aus dem Bild; setzt sie wieder ein, ist die Kamera vorher zurückgefahren.
@@ -12,7 +12,7 @@ var Q = typeof location !== 'undefined' ? (/[?&]nah30=([01])/.exec(location.sear
    halt: eine weite Einstellung bleibt mindestens doppelt so lange (s). pause: ab so vielen Sekunden ohne Ton darf eine Hand aus dem Bild. rand: Handmitte bis Bildrand,
    raus: Handmitte bis Bildrand, wenn sie ganz draußen ist. boden: Anteil der Höhe unter den Tasten (vorher 0,25), bodenClip im Hochformat-Video. kc: Tasten höchstens so hoch */
 var N = { h: 0.1, box: 5, min: 15.5, kosten: 1, halt: 1.5, pause: 6, rand: 2.8, raus: 2.9, boden: 0.125, bodenClip: 0.15, kc: 0.42 };
-function an(set) { return Q ? Q === '1' : !!set && set.nah30 === true; }
+function an(set) { return Q ? Q === '1' : !!set && set.nah30 !== false; }
 function runMax(A, r) { var n = A.length, o = new Float64Array(n), D = [], a = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i >= 0 && i < n) { while (D.length > a && A[D[D.length - 1]] <= A[i]) D.pop(); D.push(i); } while (a < D.length && D[a] < k - r) a++; if (k >= 0) o[k] = A[D[a]]; } return o; }
 function runMin(A, r) { return runMax(A.map(function (x) { return -x; }), r).map(function (x) { return -x; }); }
 function box(A, r) { var n = A.length, o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[Math.max(0, Math.min(n - 1, k))]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } return o; }

@@ -6,11 +6,11 @@ var $ = function (id) { return document.getElementById(id); };
 /* Namen, die auf geschützte Stücke oder fremde Bearbeitungen hindeuten: keine Aufnahme */
 var BLOCK = /c418|aria math|minecraft|gabriel|nintendo|zelda|disney|ghibli|zimmer|yiruma|pokemon|mario|undertale|beanie|chezile|ed sheeran|taylor swift|coldplay|beatles|queen\b/i;
 var X = { fmt: 'land', busy: false, blob: null, url: null, ext: 'webm', piano: null, actx: null, len: '15', hook: '', raet: false, marke: true };
-/* 30.12. (Paket Clip): kurze Ausschnitte, Hook-Zeile und Bild ohne verdeckte Zonen. Standard aus: S.set.clip30 = true, für einen Aufruf ?clip30=1 (an) oder 0 (aus) */
+/* 30.12. (Paket Clip): kurze Ausschnitte, Hook-Zeile und Bild ohne verdeckte Zonen. Seit 30.12. an, Rückfall S.set.clip30 = false oder ?clip30=0 */
 var CLIP_Q = (/[?&]clip30=([01])/.exec(location.search) || [])[1];
 /* 30.12. nah30 (ktnah.js) nur zusammen mit clip30: Bild beginnt nah auf der ersten Hand, Bühne reicht weiter nach unten, Name und Klangangabe stehen dafür oben */
 function nahAn() { return clipAn() && !!window.KTNah; }   /* Clips im Hochformat immer nah: sonst liegt die Melodie unter den Knöpfen von TikTok (Prüfer 30.12.) */
-function clipAn() { return CLIP_Q ? CLIP_Q === '1' : !!(C() && C().S.set.clip30 === true); }
+function clipAn() { return CLIP_Q ? CLIP_Q === '1' : !!(C() && C().S.set.clip30 !== false); }
 var VOR = 0.25, AUSKLANG = 0.65;   /* Sekunden im Video: vor dem ersten Ton (Noten fallen schon) und nach dem Ende eines Clips */
 function C() { return window.KTCore; }
 function pickMime() {

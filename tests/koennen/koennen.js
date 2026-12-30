@@ -33,7 +33,7 @@ srv.listen(0, async () => {
   const teil = async (n, f) => { if (process.env.KT_NUR && !n.includes(process.env.KT_NUR)) return; try { await f(); } catch (e) { pr(n, false, String(e).slice(0, 300)); } };
   await Promise.all([
     /* ohne Schalter: nur die Reihenfolge ist neu, gespeichert wird nichts */
-    teil('aus', async () => { const pg = await seite('ode', ''); const r = await pg.evaluate(() => { const E = []; for (let i = 0; i < 40; i++) E.push({ t: i * 0.5, ps: [60], w: [0, 6, 12, 28, 29, 30, 31].includes(i) ? 1 : 0, neu: true }); return KTKoennen.schlimmste(E).map((x) => x.t); });
+    teil('aus', async () => { const pg = await seite('ode', '?stellen30=0&kopf30=0'); const r = await pg.evaluate(() => { const E = []; for (let i = 0; i < 40; i++) E.push({ t: i * 0.5, ps: [60], w: [0, 6, 12, 28, 29, 30, 31].includes(i) ? 1 : 0, neu: true }); return KTKoennen.schlimmste(E).map((x) => x.t); });
       pr('schlimmste Stelle zuerst, nicht die ersten drei Fehler', r[0] === 14 && r.length === 3, r);
       await warten(pg, [1, 6, 7]); const k = await karte(pg); pr('aus: Karte ohne neue Zeilen und Fehlerarten', k.da && k.chips.length > 0 && k.chips.every((c) => !c[1]) && !k.zeilen.length, k); pr('aus: nichts gespeichert', !Object.keys(await speicher(pg)).length);
       await pg.evaluate(() => __kt.ui.openPractice()); pr('aus: Übungsbogen wie vorher', await pg.evaluate(() => !document.querySelector('.ktp,#kauf,#kkz'))); pr('keine Skriptfehler (aus)', !pg.err.length, pg.err); }),

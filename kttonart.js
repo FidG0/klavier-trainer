@@ -1,11 +1,11 @@
-/* Klavier Trainer: Tonart verschieben (30.12.2026, Schalter tonart30, Standard aus, ansehen mit ?tonart30=1).
+/* Klavier Trainer: Tonart verschieben (30.12.2026, Schalter tonart30, seit 30.12. an, Rückfall ?tonart30=0).
    Minus 6 bis plus 6 Halbtöne, je Stück gemerkt (kt:tonart:<Stück>). Gerechnet wird auf demselben Weg wie die leichteren Stufen (stufeAnwenden in app.js): S.orig behält das Original,
    S.notes trägt die verschobenen Töne, der Klang kommt aus ktklang.js. Darum stimmen Tasten, Finger, Kamera, Warten, Mitspielen und Aufnahme von selbst.
    Sterne und Können hängen nicht an der Tonart. Hier: Grenzen, Speichern und die Zeile im Übungsbogen und in „Dieses Stück“. Prüfung: tests/finger/pruefen.js */
 (function (G) {
 'use strict';
 var Q = typeof location !== 'undefined' ? (/[?&]tonart30=([01])/.exec(location.search) || [])[1] : null, MAX = 6, TIEF = 21, HOCH = 108;
-function an(set) { return Q ? Q === '1' : !!set && set.tonart30 === true; }
+function an(set) { return Q ? Q === '1' : !!set && set.tonart30 !== false; }
 function lies(id) { try { var n = Math.round(+localStorage.getItem('kt:tonart:' + id)); return n >= -MAX && n <= MAX ? n || 0 : 0; } catch (e) { return 0; } }
 function merk(id, k) { try { if (k) localStorage.setItem('kt:tonart:' + id, String(k)); else localStorage.removeItem('kt:tonart:' + id); } catch (e) {} }
 /* so weit wie gewünscht, aber nie über die 88 Tasten hinaus: kein Ton fällt weg */

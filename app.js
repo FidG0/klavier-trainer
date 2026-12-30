@@ -504,7 +504,7 @@ function korrAnwenden() {
   window.KTPruefen.anwenden(S.notes, S.korr);
   if (S.zw) S.zw = S.zw.filter(function (z) { return !S.korr.some(function (k) { return k.p === z.p && Math.abs(k.s - z.s) < 0.13; }); });
 }
-/* 30.12.2026 eigene Finger (ktfinger.js, Schalter finger30, aus): S.fwl sind die gewählten, n.fw steht am Ton. FSV zählt mit, damit Hand und Fingersatz neu gerechnet werden */
+/* 30.12.2026 eigene Finger (ktfinger.js, Schalter finger30 an, Rückfall ?finger30=0): S.fwl sind die gewählten, n.fw steht am Ton. FSV zählt mit, damit Hand und Fingersatz neu gerechnet werden */
 var FSV = 0;
 function finger30On() { return !!window.KTFinger && KTFinger.an(S.set); }
 function fingerFest() { if (!finger30On() || !(S.fwl || FSV)) return; FSV++; KTFinger.anwenden(S.notes, S.demo ? null : S.fwl, S.um); }
@@ -1897,7 +1897,7 @@ function camPlan(q) {
   var s = new Float64Array(n); for (k = 0; k < n; k++) s[k] = clamp((lo[k] - hi[k]) / 2 - w[k] / 2, 0, TW - w[k]);
   return CAM23.p = { t0: t0, n: n, s: s, w: w };
 }
-/* 30.12. nah30 (ktnah.js, aus): nahe Bildführung im Hochformat, auch wenn nur eine Hand geübt wird. an: gilt für dieses Bild, W und H: Bühne in Punkten */
+/* 30.12. nah30 (ktnah.js, an): nahe Bildführung im Hochformat, auch wenn nur eine Hand geübt wird. an: gilt für dieses Bild, W und H: Bühne in Punkten */
 var NAH30 = { an: false, W: 384, H: 700 };
 function nahPlan() {
   var PL = hands.L && hands.L.wP, PR = hands.R && hands.R.wP, F = S.focus, C = S.clipCam || null, min = Math.ceil(2 * NAH30.W * VP20.kh / (KTNah.N.kc * NAH30.H)) / 2, K = [PL, PR, 'nah', S.set.fall, F, C, Math.max(min, KTNah.N.min), S.notes];
@@ -2180,7 +2180,7 @@ function hlGap(ga, gx, GAP, keyTop, H, uiC) {
   var sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, rgba(uiC, 0)); sg.addColorStop(0.25, rgba(uiC, 0.55)); sg.addColorStop(keyTop / H, rgba(uiC, 0.9)); sg.addColorStop(1, rgba(uiC, 0.2));
   g.fillStyle = sg; g.fillRect(gm - 0.6, 0, 1.2, H);
 }
-/* 30.12.2026 Akkordnamen am linken Rand und feine Taktlinie (ktakkord.js, Schalter akkord30, aus). Nicht in Lektionen und nicht bei „Aus dem Kopf“ (sie wären eine Lösungshilfe).
+/* 30.12.2026 Akkordnamen am linken Rand und feine Taktlinie (ktakkord.js, Schalter akkord30 an, Rückfall ?akkord30=0). Nicht in Lektionen und nicht bei „Aus dem Kopf“ (sie wären eine Lösungshilfe).
    Im Hochformat-Clip stehen sie rechts der Kante, die TikTok, Reels und Shorts frei lassen, und erst unter dem Titel */
 function akkordBild(t, dt, fall, keyTop, W, bars, X, Wd, G3, kopf, dpr) {
   if (!window.KTAkkord || !(KTAkkord.an(S.set) || KTAkkord.stand.N)) return;
@@ -8071,8 +8071,8 @@ window.addEventListener('online', function () { netSet(false); netCheck(); });
 window.addEventListener('offline', function () { netCheck(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) netCheck(); });
 netCheck();
-/* 30.12. (Paket Start, Schalter start30 aus): der erste Ton zuerst, ktstart.js bekommt hier, was es braucht */
-if (window.KTStart) KTStart.start({ el: $('onb'), an: function () { return S.set.start30 === true; }, ico: ICO, zeile: $('onbagain').parentNode.querySelector('small'),
+/* 30.12. (Paket Start, Schalter start30 an, Rückfall ?start30=0): der erste Ton zuerst, ktstart.js bekommt hier, was es braucht */
+if (window.KTStart) KTStart.start({ el: $('onb'), an: function () { return S.set.start30 !== false; }, ico: ICO, zeile: $('onbagain').parentNode.querySelector('small'),
   neu: (function () { try { return !localStorage.getItem('kt:onb'); } catch (e) { return true; } })(), schliessen: onbClose, elise: openBeispiel, erklaert: function () { merk('kt:mikerkl', '1'); merk('kt:ohnemik', null); if (midiAn()) { S.set.midi = false; saveSettings(); } },
   stufe: function (l) { var st = null; try { st = localStorage.getItem('kt:level'); } catch (e) {} if (!st || l > 1) document.querySelector('#onblvl button[data-l="' + l + '"]').click(); },
   lektion: function (wie) { if (window.KTLektion && KTLektion.an()) KTLektion.oeffnen(0, wie); else openBeispiel(); },

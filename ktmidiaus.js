@@ -1,4 +1,4 @@
-/* Klavando: Noten als MIDI-Datei speichern (30.12.2026, Schalter midi30, Standard aus). Gegenstück zu ktmididatei.js.
+/* Klavando: Noten als MIDI-Datei speichern (30.12.2026, Schalter midi30, seit 30.12. an, Rückfall ?midi30=0). Gegenstück zu ktmididatei.js.
    Format 1, 120 Schläge je Minute, 960 Teile je Schlag (ein Teil ist 0,52 ms). Kopfspur mit Titel und Tempo, dann eine Spur rechte Hand (Kanal 1) und eine linke (Kanal 2).
    Der erste Ton liegt am Anfang der Datei. Gespeichert wird, was gerade gespielt wird, also auch die gewählte Schwierigkeit.
    Rechnen läuft auch in node. Prüfung: tests/klang/pruefen.js (Rundlauf durch ktmididatei.js) und tests/klang/midi_lesen.py (eigener Leser). Ansehen: ?midi30=1 */
@@ -49,7 +49,7 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = X; retur
 /* ---------- Seite: Zeile in „Dieses Stück“ ---------- */
 var $ = function (id) { return document.getElementById(id); }, Q = (/[?&]midi30=([01])/.exec(location.search) || [])[1];
 function t(s) { return (G.KTt || String)(s); }
-X.an = function () { var K = G.KTCore; return Q ? Q === '1' : !!(K && K.S.set.midi30 === true); };
+X.an = function () { var K = G.KTCore; return Q ? Q === '1' : !!(K && K.S.set.midi30 !== false); };
 /* Text der Zeile, app.js ruft das beim Öffnen des Blatts auf (syncSheetPages) */
 X.zeile = function (da) {
   var r = $('rowmidiaus'); if (!r) return; r.style.display = da && X.an() ? '' : 'none';
