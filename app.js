@@ -5616,7 +5616,7 @@ function pracStart(sec, hand, mode, spot) {
     if (mode === 'wait') {
       if (hoerTestFaellig()) { tonAus(false); v.pause(); hoerTest(function () { if (P.active) begin(); }); return; }
       tonAus(false); v.pause();
-      if (!(spot && spot.leise)) toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');   /* leise: dieselbe Stelle läuft gleich noch einmal */
+      if (!(spot && spot.leise)) toast(secName(sec) + ' · ' + HN[hand] + (window.KTKoennen && KTKoennen.geheim(k0) ? ': spiel aus dem Kopf. Zögerst du, hilft die App' : ': spiel die leuchtenden Tasten'));   /* leise: dieselbe Stelle läuft gleich noch einmal */
       micTarget(k0, null); toastOrt($('toast'));   /* die Hörleiste steht erst jetzt: den Hinweis darunter setzen (K3) */
     } else {
       /* Musik nur auf Wunsch (mit Kopfhörern), sonst hört das Mikro die Lautsprecher mit */

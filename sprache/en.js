@@ -635,6 +635,7 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Stelle bei {t}": "Spot at {t}",
     "{x} · {y}: läuft in Schleife": "{x} · {y}: looping",
     "{x} · {y}: spiel die leuchtenden Tasten": "{x} · {y}: play the glowing keys",
+    "{x} · {y}: spiel aus dem Kopf. Zögerst du, hilft die App": "{x} · {y}: play from memory. If you hesitate, the app helps",
     "Tipp:": "Tip:",
     "Gut zum Kennenlernen, der Teil läuft in Schleife.": "Good for getting to know the part. It plays on a loop.",
     "Am besten zum Lernen. Stell das Handy nah ans Klavier.": "Best for learning. Put your phone close to the piano.",
