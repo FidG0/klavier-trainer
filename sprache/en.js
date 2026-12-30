@@ -1611,6 +1611,13 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Gespeichert": "Saved",
     "Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.": "Saved. Your changes stay even after “Analyze again”.",
     "Die Noten von vor dem letzten Neu-Analysieren": "The notes from before the last re-analysis",
-    "Die vorigen Noten sind wieder da.": "The previous notes are back."
+    "Die vorigen Noten sind wieder da.": "The previous notes are back.",
+    "Noten als Datei speichern": "Save notes as a file",
+    "Als MIDI, für Notenprogramme und E-Pianos": "As MIDI, for notation apps and digital pianos",
+    "Als MIDI, in der gewählten Schwierigkeit": "As MIDI, at the chosen difficulty",
+    "Als MIDI, für Notenprogramme und E-Pianos. Geschütztes Stück: nur für dich, nicht weitergeben": "As MIDI, for notation apps and digital pianos. Protected piece: just for you, do not share",
+    "Als MIDI, in der gewählten Schwierigkeit. Geschütztes Stück: nur für dich, nicht weitergeben": "As MIDI, at the chosen difficulty. Protected piece: just for you, do not share",
+    "Gespeichert in deinen Downloads": "Saved to your downloads",
+    "Gespeichert in deinen Downloads. Geschütztes Stück: nur für dich, nicht weitergeben": "Saved to your downloads. Protected piece: just for you, do not share"
   }
 });

@@ -229,10 +229,10 @@ function ensureAudio(prog) {
 
 function start() {
   clearTimeout(X.pvT);
-  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; }), enden = S.ped && window.KTKlang ? KTKlang.enden(notes, 1) : null;
+  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; }), enden = S.ped && window.KTKlang ? KTKlang.enden(notes, 1) : null, staerke = window.KTAusdruck ? KTAusdruck.fuer(notes) : null;   /* 30.12. laut30 */
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   var clip = X.clip = ausschnitt(), posVor = X.pos;   /* 30.12.: vor dem Laden festlegen, die Auswahl ist ab hier fest */
-  if (clip) { if (enden) enden = enden.filter(function (_, i) { return notes[i].s >= clip.a - 0.03 && notes[i].s < clip.halt; }); notes = notes.filter(function (n) { return n.s >= clip.a - 0.03 && n.s < clip.halt; }); }
+  if (clip) { if (enden) enden = enden.filter(function (_, i) { return notes[i].s >= clip.a - 0.03 && notes[i].s < clip.halt; }); if (staerke) staerke = staerke.filter(function (_, i) { return notes[i].s >= clip.a - 0.03 && notes[i].s < clip.halt; }); notes = notes.filter(function (n) { return n.s >= clip.a - 0.03 && n.s < clip.halt; }); }
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
   /* 14.12.: Zurück oder Abbrechen schon beim Laden des Klavierklangs: es ist noch nichts aufgenommen, also einfach sauber beenden */
   var loadStop = false, restore = null; X.stop = function () { loadStop = true; };
@@ -289,7 +289,7 @@ function start() {
       while (ni < notes.length) {
         var n = notes[ni], at = base + (n.s - tS) / sp;
         if (at > now + 4) break;   /* 30.12.: 4 statt 1,6 s voraus, sonst fehlen Töne, wenn das Handy beim Aufnehmen länger hakt */
-        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, b: base, s: X.piano.note(n.p, Math.max(at, now + (slack ? 0.06 : 0.01)), Math.min(base + ((enden ? enden[ni] : n.e) - tS) / sp, clip ? base + (tE - tS) / sp + 0.1 : 1e9), n.a > 0 && n.a <= 1 ? n.a : 0.8) });
+        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, b: base, s: X.piano.note(n.p, Math.max(at, now + (slack ? 0.06 : 0.01)), Math.min(base + ((enden ? enden[ni] : n.e) - tS) / sp, clip ? base + (tE - tS) / sp + 0.1 : 1e9), staerke ? staerke[ni] : n.a > 0 && n.a <= 1 ? n.a : 0.8) });
         ni++;
       }
       $('xtime').textContent = 'Aufnahme ' + fmtT((K2.T() - tS) / sp) + ' / ' + fmtT((tE - tS) / sp);
@@ -438,7 +438,7 @@ function init() {
   Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.touched = true; setFmt(this.dataset.f); refresh(); }; });
   $('xgo').onclick = function () { $('xprog').classList.remove('err'); start(); }; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
   clipInit();
-  window.KTExport = { ausschnitt: ausschnitt, bild: compose, start: start, refresh: refresh, state: X, open: openSheet, nativ: nativ, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
+  window.KTExport = { ausschnitt: ausschnitt, bild: compose, start: start, refresh: refresh, state: X, open: openSheet, nativ: nativ, titel: title, gesperrt: function () { return BLOCK.test(allNames()); }, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
