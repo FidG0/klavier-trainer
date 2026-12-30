@@ -45,3 +45,4 @@ Werkbank: Code finden, Probebilder, Film und Bewegung, Prüfungen und Freigabe, 
 
 4. Kamerafahrt messen
    node tests/kamera/kamera.js 0,3,14 2-22            je Stück live gegen neu: Zoom, Fahrt, Ruck, Fingerkuppen und Noten außerhalb des Bilds (vorher einmal bild.js aufrufen, das startet den Dienst)
+   node tests/kamera/nah.js 0,entchen,0:R,0:clip 0-37     nahe Bildführung (Schalter nah30): Tasten im Bild, Handbreite, Fahrten je Minute, Ruck, abgeschnittene Noten, alt gegen neu

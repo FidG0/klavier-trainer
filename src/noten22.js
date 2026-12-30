@@ -12,7 +12,7 @@ void main(){
   vec2 hs = vS * 0.5, c = vP - hs;
   float d = rund(c, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5)), aa = clamp(0.5 - d, 0.0, 1.0);
   if (aa <= 0.0) discard;
-  float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y;
+  float pat = floor(vInfo.x / 2.0), blk = vInfo.x - pat * 2.0, on = vInfo.y, sicht = (1.0 + 0.01 * clamp(floor(vInfo.w * 0.1 + 0.5), -100.0, 0.0));   /* 30.12. „Aus dem Kopf“: negative Länge heißt blasser, 1000 ist unsichtbar */
   float nx = c.x / max(1.0, hs.x), yb = vS.y - vP.y, fuss = exp(-yb / 14.0);
   vec3 weiss = vec3(1.0, 0.98, 0.94), ton = vCol, col, g; float al = 1.0;
   float see = (uStyle > 0.5 && uStyle < 1.5 && vCol.b > vCol.r) ? 1.0 : 0.0;   /* Mondnacht: blaue Noten heben sich vom blauen Wasser ab (türkis, hellere Kante) */
@@ -20,7 +20,7 @@ void main(){
   col = ton * mix(1.0, 0.66, blk);
   float rand = smoothstep(-2.4, -0.9, d);
   if (uBloom > 0.5) {                          /* Leuchten-Durchgang: nur wenig, sonst fließen Nachbarn zusammen */
-    gl_FragColor = vec4(vCol * (0.16 + 0.12 * fuss) * (1.0 + 1.6 * on) * uFx * aa, aa); return;
+    gl_FragColor = vec4(vCol * (0.16 + 0.12 * fuss) * (1.0 + 1.6 * on) * uFx * aa * sicht, aa * sicht); return;
   }
   float hoch = clamp(yb / max(1.0, vS.y), 0.0, 1.0);
   /* unten kräftig, nach oben durchscheinend, Glanzband links, heller Fuß */
@@ -33,7 +33,7 @@ void main(){
   g = mix(g, mix(ton, weiss, 0.62) * 1.12, on * (0.45 + 0.4 * fuss));   /* klingend: die ganze Note hellt auf */
   if (pat > 0.5 && pat < 1.5) g *= mix(1.0, 0.5, step(0.5, fract((vP.x + vP.y) / 7.0)));   /* Farbschwach-Modus: Streifen links, Punkte rechts */
   if (pat > 1.5) { vec2 q = fract(vP / 7.0) - 0.5; g = mix(g, vec3(1.0), smoothstep(0.24, 0.16, length(q)) * 0.7); }
-  al *= 1.0 - 0.35 * clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0);
+  al *= 1.0 - 0.35 * clamp((uFogY - vScr.y) / max(1.0, uFogY), 0.0, 1.0); al *= sicht;
   gl_FragColor = vec4(g * aa * al, aa * al);
 }`;
 export const FRAG_NB_SCHEIN = KOPF + `
@@ -41,5 +41,5 @@ void main(){
   vec2 hs = vS * 0.5; float d = rund(vP - hs, hs, min(min(vS.x * 0.26, 6.0), vS.y * 0.5));
   if (d <= 0.0 || uBloom > 0.5) discard;
   float a = (exp(-d / 2.4) * 0.42 + exp(-d / 9.0) * 0.24) * (1.0 + 0.8 * vInfo.y) * uFx * smoothstep(28.0, 12.0, d);
-  gl_FragColor = vec4(vCol * a, 0.0);
+  gl_FragColor = vec4(vCol * a * (1.0 + 0.01 * clamp(floor(vInfo.w * 0.1 + 0.5), -100.0, 0.0)), 0.0);
 }`;

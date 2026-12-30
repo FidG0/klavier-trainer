@@ -56,7 +56,17 @@ module.exports = async function lauf(o) {
   const BEISPIEL = ['beispiel/fuer-elise.m4a', 'beispiel/fuer-elise.mp3'].map(f => path.join(R, f)).find(f => fs.existsSync(f));
 
   /* ---- 1. Neuling: Einführung, fünf Lektionen mit Karte und Ergebnis ---- */
-  await sitzung('neu', { 'kt:bsp:tipps': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
+  /* 30.12.: die neue Einführung (start30), jede Seite einmal. Die alte darunter bleibt als Rückfall ?start30=0 geprüft */
+  await sitzung('neustart', { 'kt:bsp:tipps': '1' }, '', async ({ pg, J, w, stopp, schritt }) => {
+    await bereit(pg);
+    await schritt('neue-einfuehrung', async () => {
+      await pg.waitForSelector('.st-los', { state: 'visible', timeout: 90000 }); await stopp('neustart1');
+      await J(() => document.querySelector('.st-los').click()); await w(500); await stopp('neustart-taste');
+      for (const p of [60, 64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62]) { await pg.dispatchEvent(`.st-t[data-p="${p}"]`, 'pointerdown').catch(() => {}); await w(260); if (p === 60 || p === 67) await stopp('neustart-melodie'); }
+      if (await pg.$('.st-ueb')) await J(() => { const u = document.querySelector('.st-ueb'); if (u && u.offsetParent) u.click(); }); await pg.waitForSelector('.st-w', { state: 'visible', timeout: 20000 }); await stopp('neustart-klavier');
+    });
+  });
+  await sitzung('neu', { 'kt:bsp:tipps': '1' }, 'start30=0', async ({ pg, J, w, stopp, schritt }) => {
     await bereit(pg);
     await schritt('einfuehrung', async () => {
       await pg.waitForSelector('#onb:not([hidden])', { timeout: 90000 }); await stopp('einfuehrung1');

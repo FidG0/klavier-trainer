@@ -111,7 +111,9 @@ function abschluss() {
   e.querySelector('.lke-h').onclick = endeZu;
   try { e.querySelector('.go').focus({ preventScroll: true, focusVisible: false }); } catch (x) {}
 }
-function oeffnen(n) { SCH = 0; LA = 0; clearTimeout(LT); A.oeffnen('lektion-' + n); }
+/* 30.12. (start30): wie = 'spielen' oder 'ansehen' überspringt die Karten, die Frage nach dem Klavier ist dann schon beantwortet */
+var WIE = '';
+function oeffnen(n, wie) { WIE = wie || ''; SCH = 0; LA = 0; clearTimeout(LT); A.oeffnen('lektion-' + n); }
 /* ruft app.js, sobald Noten und Bühne einer Lektion stehen */
 /* 26.12. (Fund F51): Stand die Startseite beim Aufruf noch (Übergang läuft), blieb die Lektion ohne Karte. Jetzt wartet bereit() kurz auf die Spielansicht */
 var BT = 0;
@@ -119,6 +121,7 @@ function bereit(mal) {
   var n = jetzt(); clearTimeout(BT); if (!n || !an()) return;
   if (A.daheim()) { if ((mal | 0) < 30) BT = setTimeout(function () { bereit((mal | 0) + 1); }, 100); return; }
   HOER = false; WEG = false; OHNE = false; SCH = 0; A.vorbereiten(L[n - 1].h); zeigen(n);
+  var w = WIE; WIE = ''; if (w === 'ansehen') { ZUS = true; ansehen(true); } else if (w) { ZUS = false; karteWeg(); A.ueben(L[n - 1].h); }
 }
 
 function karteWeg() { var k = document.getElementById('lkarte'); if (k) { k.remove(); A.leuchten(null); } document.body.classList.remove('lk-an'); }
@@ -200,7 +203,7 @@ var CSS = '#lkarte{position:fixed;z-index:26;left:12px;right:12px;top:calc(env(s
 
 window.KTLektion = {
   start: function (a) { A = a; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); },
-  an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n) { oeffnen(n || naechste()); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, zusehen: function () { ZUS = true; ansehen(true); }, ansehen: function () { ansehen(OHNE); },
+  an: an, von: von, jetzt: function () { return an() ? jetzt() : 0; }, zahl: L.length, stand: stand, bereit: bereit, oeffnen: function (n, wie) { oeffnen(n || naechste(), wie); }, ueben: ueben, gehoert: gehoert, laeuft: laeuft, zurueck: zurueck, weg: karteWeg, ohne: function () { ansehen(true); }, zusehen: function () { ZUS = true; ansehen(true); }, ansehen: function () { ansehen(OHNE); },
   ergebnis: ergebnis, weiter: weiter, startseite: startseite, karte: karte, binde: binde,
   /* 26.12.: Sterne der Lektionen für Ring, Fortschritt und Erfolge; Lernweg nach Lektion 5 */
   sterne: function () { var a = stand(); return { got: a.reduce(function (x, y) { return x + y; }, 0), tot: L.length * 3, fertig: fertig(), gespielt: gespielt() }; }, gesehen: gesehen,

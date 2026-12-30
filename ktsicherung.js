@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
-var PRO = ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'], KENN = 'klavier-trainer-sicherung', MAX = 12e6;
+var PRO = ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:tonart:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'], KOE = ['kt:koennen:', 'kt:koennen:s1:', 'kt:koennen:s2:', 'kt:koennen:s3:'], KENN = 'klavier-trainer-sicherung', MAX = 12e6;
 function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function obj(t) { try { var o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
 function z(x) { return typeof x === 'number' && isFinite(x); }
@@ -22,7 +22,7 @@ function bauen() {
      Vorher fehlten sie in der Sicherung, obwohl die App sagt, sie seien weiter gespeichert. */
   var B = beiseite(), U = get('kt:lib:unlesbar');
   if (B.length) d.beiseite = B; if (U != null && U.length <= 2e6) d.unlesbar = U;
-  L.concat(B).forEach(function (x) { PRO.forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
+  L.concat(B).forEach(function (x) { PRO.concat(KOE).forEach(function (p) { var w = get(p + x.id); if (w != null) d.daten[p + x.id] = w; }); });
   return d;
 }
 /* nur bekannte Felder mit geprüftem Typ übernehmen */
@@ -40,6 +40,7 @@ function wertOk(p, w) {
   if (p === 'kt:thumb:') return w.length < 2e5 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/.test(w);
   if (p === 'kt:theme:' || p === 'kt:themeauto:') return /^[a-z]{2,20}$/.test(w);
   if (p === 'kt:stufe:') return /^[123]$/.test(w);
+  if (p === 'kt:tonart:') return /^-?[1-6]$/.test(w);
   var o = obj(w); if (!o) return false;
   if (o.sm === 1 && p === 'kt:song:v7:') return true;
   if (p.indexOf('kt:prog:') === 0) return !!o.st && typeof o.st === 'object' && z(o.n) && Object.keys(o.st).every(function (k) { return /^(all|\d{1,3})[LRB]$/.test(k) && z(o.st[k]) && o.st[k] >= 0 && o.st[k] <= 3; });
@@ -88,7 +89,11 @@ function einspielen(d) {
     var E = ende(sk, alt || x), m = wertOk('kt:prog:', d.daten[pk]) ? sterne(get(pk), d.daten[pk], E) : null;
     if (m && put(pk, JSON.stringify(m.p)) && alt && m.mehr) { alt.got = Object.keys(m.p.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : m.p.st[k]); }, 0); if (m.p.n > 0) alt.tot = m.p.n * 9; besser++; }
     ['kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:'].forEach(function (p) { var w = d.daten[p + x.id]; w = wertOk(p, w) && sterne(get(p + x.id), w, E); if (w && put(p + x.id, JSON.stringify(w.p)) && alt && w.mehr) { w = w.p; var g = Object.keys(w.st).reduce(function (s, k) { return s + (k === 'allB' ? 0 : +w.st[k] || 0); }, 0); if (g > (alt.got || 0)) { alt.got = g; if (w.n > 0) alt.tot = w.n * 9; } } });
-    ['kt:stufe:', 'kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
+    /* 30.12.: knifflige Stellen, Tempo und Auffrischen (ktkoennen.js prüft jedes Feld selbst) */
+    if (window.KTKoennen) KOE.forEach(function (p) { var w = d.daten[p + x.id]; if (typeof w !== 'string' || w.length > 4e5) return; w = KTKoennen.misch(obj(get(p + x.id)), obj(w)); if (w) put(p + x.id, JSON.stringify(w)); });
+    /* 30.12. eigene Finger (ktfinger.js): neue Stücke bringen sie in ihren Noten mit, ein vorhandenes ohne eigene Finger bekommt sie dazu */
+    if (alt && window.KTFinger) { var hs = obj(get(sk)), ds = obj(d.daten[sk]), fw = ds && KTFinger.rein(ds.fw); if (hs && hs.n && fw && fw.length && !(hs.fw && hs.fw.length)) { hs.fw = fw; if (put(sk, JSON.stringify(hs)) && window.KTCore.S.songId === x.id) window.KTCore.S.fwl = fw; } }
+    ['kt:stufe:', 'kt:tonart:', 'kt:theme:', 'kt:themeauto:', 'kt:thumb:'].forEach(function (p) { if (get(p + x.id) == null && wertOk(p, d.daten[p + x.id])) put(p + x.id, d.daten[p + x.id]); });
   });
   L.sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); put('kt:lib', JSON.stringify(L));
   /* 26.12. (F33): mitzählen, was außer den Liedern dazukam. Vorher hieß es „Alles war schon da“, obwohl Übungszeit und Lektions-Sterne kamen */

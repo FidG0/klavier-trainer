@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="kt-fassung" content="6.6.62">
+<meta name="kt-fassung" content="6.6.63">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#08070E">
 <meta name="color-scheme" content="dark">
@@ -492,6 +492,22 @@ input[type=range]{accent-color:var(--mess);width:46%}
 #rtricky div{display:flex;gap:8px}
 .tk{flex:1;min-height:50px;border:0;border-radius:14px;background:rgba(210,58,85,.16);box-shadow:inset 0 0 0 1px rgba(210,58,85,.45);color:var(--elf);font:700 13.5px/1.2 var(--sans)}
 .tk small{display:block;font-weight:600;color:#F2A9B6;font-size:12px;margin-top:2px}
+/* 30.12. Können (ktkoennen.js): Zusatzzeilen im Ergebnis, Fehlerart, Zähler an der Stelle, Tempo unter den Sternen, Auffrischen */
+#rkoe{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:14px;font-weight:600;color:var(--elf)}
+#rkoe:empty{display:none}
+.tk .ta{color:var(--elf2);font-weight:500}
+.tk:has(.ta){padding:7px 4px}
+@media (max-height:640px){#rkoe{margin-top:4px}.tk:has(.ta){padding:4px 2px}.tk:has(.ta) small:not(.ta){display:inline;margin-left:5px}}
+#kkz{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--elf);padding-bottom:2px}
+#kkz i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mut)}
+#kkz i.on{background:var(--ok);box-shadow:none}
+.stp .ktp{font-size:11.5px;line-height:1.2;color:var(--mut)}
+#kauf{display:grid;gap:8px}
+#kauf h4{margin-bottom:0}
+#kauf button{display:block;width:100%;min-height:52px;padding:9px 14px;text-align:left;border:1px solid rgba(185,162,255,.24);border-radius:14px;background:rgba(206,184,255,.07);color:var(--elf)}
+#kauf button b{display:block;font-size:14.5px;font-weight:600}
+#kauf button small{display:block;margin-top:2px;font-size:13px;color:var(--mut)}
+#kauf button.neu small{color:var(--ok)}
 /* Lernweg */
 .prow::before{width:2px;left:17px;background:repeating-linear-gradient(180deg,rgba(226,190,114,.55) 0 4px,transparent 4px 10px)}
 .prow.done::before{background:var(--mess2)}
@@ -988,7 +1004,7 @@ body:not(.home-on) #bnav{display:none}
 .ueb{margin-top:12px}.ueb p{margin:0 4px 12px;font:400 14px/1.5 var(--ui);color:var(--tx2)}.ueb p b{display:block;font-weight:600;color:var(--tx)}.ueb a{color:var(--pril);display:inline-block;padding:4px 0}
 .uebl{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.uebl button{min-height:44px;padding:0 12px;border:1px solid var(--stroke2);border-radius:12px;background:none;color:var(--tx2);font:600 13px var(--ui)}.uebl button.on{color:#fff;border-color:var(--pril)}
 #uebtxt{margin:0 0 12px;padding:12px;max-height:46vh;overflow:auto;border-radius:14px;background:rgba(8,7,14,.5);color:var(--tx2);font:400 12px/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-#midigo,#midigo2,#rowsich .mini{min-height:44px}#sheet #midigo.ja,#psheet #midigo2.ja{color:#8FE3B8!important;border-color:rgba(97,211,154,.5)!important}
+#midigo,#midigo2,#sheet #midiaus,#rowsich .mini{min-height:44px}#sheet #midigo.ja,#psheet #midigo2.ja{color:#8FE3B8!important;border-color:rgba(97,211,154,.5)!important}
 .set:has(>.sw){cursor:pointer}
 .thprev{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 12px;border:1px solid rgba(255,255,255,.16)}   /* Runde 7 (Prüfer r11): Abstand zur Trennlinie, dunkles Feld sichtbar */
 .thprev:empty{display:none}
@@ -2323,9 +2339,9 @@ body.rm #busy .bk-arr{animation:none}
 #resc .rbtns{display:flex!important;gap:10px!important;width:100%}
 #resc .rbtns button{flex:1 1 0!important;min-width:0}
 #rstars{filter:drop-shadow(0 0 12px rgba(255,201,77,.55))}
-#xsheet .xchk input{-webkit-appearance:none;appearance:none;flex:0 0 22px;width:22px!important;height:22px!important;margin:1px 0 0;border-radius:6px;border:1.5px solid #8B5CF6;background:rgba(139,92,246,.08);box-shadow:0 0 8px rgba(139,92,246,.35);display:grid;place-items:center;cursor:pointer}
-#xsheet .xchk input:checked{background:#8B5CF6}
-#xsheet .xchk input:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+#xsheet .xchk input,#xsheet .xmk input{-webkit-appearance:none;appearance:none;flex:0 0 22px;width:22px!important;height:22px!important;margin:1px 0 0;border-radius:6px;border:1.5px solid #8B5CF6;background:rgba(139,92,246,.08);box-shadow:0 0 8px rgba(139,92,246,.35);display:grid;place-items:center;cursor:pointer}
+#xsheet .xchk input:checked,#xsheet .xmk input:checked{background:#8B5CF6}
+#xsheet .xchk input:checked::after,#xsheet .xmk input:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 #xsheet .xchk span{font-size:13px!important;line-height:1.45!important}
 .xpvw{background:radial-gradient(80% 70% at 50% 45%,rgba(110,60,210,.35),rgba(10,7,26,.9) 75%)!important;border:1px solid rgba(185,162,255,.3)!important}
 
@@ -2360,6 +2376,20 @@ body.rm #busy .bk-arr{animation:none}
 #xsheet #xpv{position:relative;z-index:1}
 #xsheet .xpvw{background:radial-gradient(45% 60% at 18% 55%,rgba(255,79,216,.28),rgba(255,79,216,0) 70%),radial-gradient(45% 60% at 82% 50%,rgba(54,184,255,.26),rgba(54,184,255,0) 70%),radial-gradient(70% 80% at 50% 50%,rgba(110,60,210,.35),rgba(10,7,26,.95) 80%)!important}
 #xsheet .xpvt{z-index:2}
+/* 30.12. Clips (Schalter clip30, ktexport.js) */
+#xclip[hidden]{display:none}
+#xclip .xlab{margin:14px 0 8px;font-size:13px;font-weight:700;color:#D3CFDB}
+#xlen{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#xlen button{grid-column:span 2}#xlen button:nth-child(n+4){grid-column:span 3}
+#xhook{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#xlen button,#xhook button{min-height:44px;padding:8px 10px;border:1px solid #2E2453;border-radius:14px;background:#120C26;color:#F1EBFF;font:600 14px/1.25 var(--ui)}
+#xhook button{font-size:13.5px}
+#xlen button.on,#xhook button.on{background:linear-gradient(180deg,#4D1698,#2A0E5E);border-color:#D79BF1}
+#xlen button[aria-disabled=true]{color:#8B83A3}
+#xhookt{display:block;width:100%;box-sizing:border-box;min-height:46px;margin:8px 0 0;padding:0 14px;border:1px solid #2E2453;border-radius:14px;background:#120C26;color:#F1EBFF;font:400 16px/1.2 var(--ui)}
+#xhookt::placeholder{color:#9A92B4}
+#xclip .xmk{display:flex;gap:12px;align-items:center;min-height:44px;margin:6px 0 0;font-size:14px;color:#D3CFDB}
+#xclip .xmk input{width:22px;height:22px;flex:none;margin:0!important}
 #psheet .set{background:linear-gradient(180deg,rgba(52,32,104,.34),rgba(24,15,50,.3))!important;border:1px solid rgba(185,162,255,.18)!important;border-radius:14px!important;padding:12px 14px!important;margin:8px 0 0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 #psheet .set+.set{border-top:1px solid rgba(185,162,255,.18)!important}
 #psheet .pmhelp{margin-left:0!important;margin-right:0!important}
@@ -2541,7 +2571,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
         /* 26.12. (Endprüfung 5): früher beiseitegelegte Lieder und eine unlesbare Liste kommen mit (wie in ktsicherung.js) */
         var B = obj(lies('kt:lib:kaputt'), []), U = lies('kt:lib:unlesbar'); B = Array.isArray(B) ? B.filter(function (x) { return x && typeof x.id === 'string' && x.id; }).slice(0, 200) : [];
         if (B.length) s.beiseite = B; if (U != null && U.length <= 2e6) s.unlesbar = U;
-        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
+        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:', 'kt:tonart:', 'kt:koennen:', 'kt:koennen:s1:', 'kt:koennen:s2:', 'kt:koennen:s3:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
         var name = 'Klavier-Trainer-Sicherung-' + s.am.slice(0, 10) + '.json', txt = JSON.stringify(s);
         if (window.KTNative && KTNative.shareFile) { KTNative.shareFile(btoa(unescape(encodeURIComponent(txt))), name, 'application/json'); }
         else { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = d.createElement('a'); a.href = u; a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
@@ -3048,6 +3078,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set"><label>Hände anzeigen</label><button class="sw on" id="tHands" aria-label="Hände anzeigen"></button></div>
     <div class="set"><label>Notennamen auf den Noten</label><button class="sw on" id="tNames" aria-label="Notennamen auf den Noten"></button></div>
     <div class="set"><label>Fingerzahlen statt Notennamen<small>1 ist der Daumen, 5 der kleine Finger. Zeigt, womit du jeden Ton spielst</small></label><button class="sw" id="tFzahl" aria-label="Fingerzahlen statt Notennamen"></button></div>
+    <div class="set" id="rowakk" style="display:none"><label>Akkordnamen<small>Fallen links mit den Noten herunter. Ist sich die App nicht sicher, bleibt der Name weg</small></label><button class="sw on" id="tAkk" aria-label="Akkordnamen"></button></div>
     <div class="set"><label>Volle Bedienleiste<small>Tempo, Schleife, Beenden und Beschriftungen immer sichtbar. Die Bühne wird dafür etwas kürzer</small></label><button class="sw" id="tFullbar" aria-label="Volle Bedienleiste"></button></div>
   </div>
   <div class="snavs grid2"><button class="snav" data-go="ueben"><span class="si" data-i="music"></span><span class="st">Üben<small>E-Piano, Rückmeldung</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="anz"><span class="si" data-i="eye"></span><span class="st">Mehr Anzeige<small>Tastatur, Kamera, Effekte</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="diag"><span class="si" data-i="sparkle"></span><span class="st">Hilfe und Diagnose<small>Leistungstest, Ruckeln</small></span><span class="sc" aria-hidden="true">›</span></button><button class="snav" data-go="about"><span class="si" data-i="phone"></span><span class="st">Über die App<small>Version, Sichern, Lizenzen</small></span><span class="sc" aria-hidden="true">›</span></button></div>
@@ -3063,6 +3094,8 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
     <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
     <div class="set" style="display:none"><label>Noten prüfen<small id="pruefinfo">Führt zu den Stellen, bei denen sich die App nicht sicher ist</small></label><button class="mini" id="pruefen">Öffnen</button></div>
+    <div class="set" id="rowton" style="display:none"></div>
+    <div class="set" id="rowmidiaus" style="display:none"><label>Noten als Datei speichern<small id="midiausinfo" aria-live="polite">Als MIDI, für Notenprogramme und E-Pianos</small></label><button class="mini" id="midiaus">Speichern</button></div>
     <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
     <div class="set" style="display:none"><label>Vorige Noten<small>Die Noten von vor dem letzten Neu-Analysieren</small></label><button class="mini" id="vornoten">Zurückholen</button></div>
     <div class="set"><label>Erkennungsbericht<small>Welcher Weg beim letzten Erkennen lief, mit Zahlen zum Kopieren</small></label><button class="mini" id="erkcopy">Zeigen</button></div>
@@ -3193,6 +3226,14 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <div id="xsheet"><div class="p"><div class="grab"></div><h3>Video aufnehmen</h3>
   <div class="xpvw" id="xpvw" aria-label="Vorschau der Aufnahme"><canvas id="xpvbg" aria-hidden="true"></canvas><canvas id="xpv" aria-hidden="true"></canvas><span class="xpvt">Vorschau</span></div>
   <div class="seg2" id="xfmt"><button class="on" data-f="land"><i class="xr land" aria-hidden="true"></i><b>Querformat</b><small>1920 x 1080, YouTube</small></button><button data-f="port"><i class="xr port" aria-hidden="true"></i><b>Hochformat</b><small>1080 x 1920, TikTok, Shorts</small></button></div>
+  <div id="xclip" hidden>
+    <p class="xlab" id="xlenl">Länge</p>
+    <div id="xlen" role="group" aria-labelledby="xlenl"><button data-l="8">8 s</button><button data-l="15">15 s</button><button data-l="30">30 s</button><button data-l="ganz">Ganzes Stück</button><button data-l="ab">A bis B</button></div>
+    <p class="xlab" id="xhookl">Text in den ersten 3 Sekunden</p>
+    <div id="xhook" role="group" aria-labelledby="xhookl"><button></button><button></button><button></button><button></button></div>
+    <input id="xhookt" type="text" maxlength="60" autocomplete="off" placeholder="Eigener Text" aria-label="Eigener Text">
+    <label class="xmk"><input type="checkbox" id="xmarke" checked><span>„Klavier Trainer“ klein ins Bild</span></label>
+  </div>
   <p id="xinfo"></p>
   <label class="xchk"><input type="checkbox" id="xok"><span><b>Zum Teilen freigeben.</b> Das Stück gehört mir oder ist gemeinfrei, und die Noten stammen nicht aus einer geschützten Bearbeitung.</span></label>
   <div id="xwarn"></div><div id="xprog"></div>
@@ -3233,11 +3274,20 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktnotes.js"></script>
 <script src="ktlr.js"></script>
 <script src="ktstufen.js"></script>
+<script src="ktfinger.js"></script>
+<script src="kttonart.js"></script>
+<script src="ktakkord.js"></script>
+<script src="ktnah.js"></script>
 <script src="ktpruefen.js"></script>
 <script src="ktmididatei.js"></script>
+<script src="ktausdruck.js"></script>
+<script src="ktmidiaus.js"></script>
+<script src="ktteilen.js"></script>
 <script src="ktklang.js"></script>
 <script src="ktsammlung.js"></script>
 <script src="ktlektion.js"></script>
+<script src="ktkoennen.js"></script>
+<script src="ktstart.js"></script>
 <script src="ktanbieter.js"></script>
 <script src="ktrecht.js"></script>
 <script src="app.js"></script>
