@@ -8047,7 +8047,7 @@ netCheck();
       if (ohneT) setTimeout(function () { toast(ohneT); }, 1200);
     }
     else if (prevVer && prevVer !== VERSION) setTimeout(function () { toast('Aktualisiert auf ' + VERSION + '. Deine Stücke, Sterne und Einstellungen sind erhalten.'); }, 300);
-    if (warm && lv && lv.id && Date.now() - lv.at < 30 * 60e3 && libList().some(function (x) { return x.id === lv.id; })) { RESTORE = { id: lv.id, t: typeof lv.t === 'number' && isFinite(lv.t) && lv.t > 0 ? lv.t : 0 };   /* 26.12.: Unsinn in kt:lastView (Zeit kein Zahlenwert) warf beim Spulen einen Fehler */ libOpen(lv.id); }
+    if (warm && !(window.KTTeilen && KTTeilen.wartet) && lv && lv.id && Date.now() - lv.at < 30 * 60e3 && libList().some(function (x) { return x.id === lv.id; })) { RESTORE = { id: lv.id, t: typeof lv.t === 'number' && isFinite(lv.t) && lv.t > 0 ? lv.t : 0 };   /* 26.12.: Unsinn in kt:lastView (Zeit kein Zahlenwert) warf beim Spulen einen Fehler */ libOpen(lv.id); }
   };
   if (window.KTSplash) KTSplash.done({
     markTo: function () { return onbSeen ? hm : null; }, wordTo: function () { return onbSeen ? $('hword') : null; },
@@ -8073,6 +8073,26 @@ netCheck();
 })();
 /* 12.12. (Import härten): Android-Hülle ruft ktBg beim Verlassen der App und lädt nach einem Speicher-Absturz mit ?neustart=1 neu */
 window.ktBg = bgPause;
+/* 30.12. (Paket Teilen): geteilte Dateien gehen denselben Weg wie die Dateiauswahl. ktteilen.js bekommt hier nur, was es dafür braucht */
+if (window.KTTeilen) KTTeilen.start({
+  auf: function (f) { openFile(f); }, toast: function (t) { toast(t); }, midi: midiDateiAn,
+  frage: confirmDlg, frageRuf: function () { return $('cyes').onclick; }, frageOffen: function (r) { return !$('cdlg').hidden && $('cyes').onclick === r; },
+  frei: function () { return !document.getElementById('splash') && $('onb').hidden && $('cdlg').hidden && !(BLAETTER.some(function (b) { return b.id === 'xsheet' && b.da(); })); },
+  laeuft: function () {
+    var b = $('busy');
+    if ((window.KTExport && KTExport.state.busy) || MR.on) return 'aufnahme';
+    if ((b.style.display === 'flex' && !b.classList.contains('bkok') && !b.classList.contains('bkfail')) || (IMP.f && IMP.midi && $('igo').disabled)) return 'import';
+    return P.active || M.on || MET.cnt ? 'ueben' : '';
+  },
+  beenden: function () {
+    var b = $('busy');
+    if (window.KTExport && KTExport.state.busy && KTExport.state.stop) KTExport.stop(false);
+    if (b.style.display === 'flex') { if (b.classList.contains('bkok')) { if (BK.zu) BK.zu(); } else if (b.classList.contains('bkfail')) busyLeave(); else busyAbbruch(true); }
+    countInStop(); if (M.on) micStop(); if (P.active) pracStop(); if (!S.demo && !v.paused) v.pause();
+    if (IMP.f) { closeImport(); IMP.f = null; LIBWEG = null; }
+    BLAETTER.forEach(function (x) { if (!x.frei && !/^(cdlg|busy|onb|xsheet|isheet)$/.test(x.id || '')) for (var i = 0; i < 3 && (x.da ? x.da() : blattSicht(x)); i++) x.zu(); });
+  }
+});
 /* Prüfhilfe für die Testskripte (wie window.__kt) */
 window.__ktImp = { buildFromRaw: buildFromRaw, awake: function () { return AWK.on; }, libRemove: libRemove, saveSong: saveSong, showHome: showHome, play: play, analyze: analyze, libOpen: libOpen };
 /* Neustart nach Absturz der Seite: Adresse aufräumen; die Meldung kommt nur, wenn wirklich ein Import lief (Merkzeichen kt:importing) */

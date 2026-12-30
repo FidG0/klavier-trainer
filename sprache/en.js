@@ -1595,6 +1595,24 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Gespeichert": "Saved",
     "Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.": "Saved. Your changes stay even after “Analyze again”.",
     "Die Noten von vor dem letzten Neu-Analysieren": "The notes from before the last re-analysis",
-    "Die vorigen Noten sind wieder da.": "The previous notes are back."
+    "Die vorigen Noten sind wieder da.": "The previous notes are back.",
+    /* ---------- Paket Teilen (30.12., ktteilen.js) ---------- */
+    "Geteilte Noten": "Shared notes",
+    "Geteiltes Video": "Shared video",
+    "Geteilte Aufnahme": "Shared recording",
+    "Üben beenden?": "Stop practicing?",
+    "Du übst gerade. Zum Öffnen der geteilten Datei muss die App die Übung beenden.": "You're practicing right now. To open the shared file, the app has to end the exercise.",
+    "Aufnahme beenden?": "Stop recording?",
+    "Gerade läuft eine Aufnahme. Was schon aufgenommen ist, bleibt. Danach öffnet sich die geteilte Datei.": "A recording is running. What has been recorded so far is kept. After that, the shared file opens.",
+    "Import abbrechen?": "Cancel import?",
+    "Ein anderes Stück wird gerade importiert. Öffnest du die geteilte Datei, bricht dieser Import ab.": "Another piece is being imported. If you open the shared file, that import is canceled.",
+    "Geteilte Datei öffnen?": "Open shared file?",
+    "„{=a}“ ist bereit.": "“{=a}” is ready.",
+    "Geteilte Datei wird geholt …": "Getting the shared file …",
+    "Nicht geöffnet. Du kannst die Datei jederzeit wieder teilen.": "Not opened. You can share the file again at any time.",
+    "Diese Datei kann die App nicht öffnen. Teile ein Video, eine Tonaufnahme oder eine Noten-Datei.": "The app can't open this file. Share a video, an audio recording or a note file.",
+    "Diese Datei ist zu groß. Nimm ein kürzeres Video.": "This file is too large. Use a shorter video.",
+    "Das Teilen hat nicht geklappt. Öffne die Datei hier in der App über „Neues Video“.": "Sharing didn't work. Open the file here in the app with “New video”.",
+    "Der Speicher reicht für diese Datei nicht. Mach etwas Platz auf dem Gerät und teile sie noch einmal.": "There isn't enough storage for this file. Free up some space on the device and share it again."
   }
 });

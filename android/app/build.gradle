@@ -12,8 +12,8 @@ android {
         applicationId 'de.fidg0.klaviertrainer'
         minSdk 26
         targetSdk 36 /* Google Play verlangt seit 31.08.2026 API 36 für neue Apps und Updates. Am 26.12.2026 nachgesehen: keine höhere Stufe angekündigt */
-        versionCode 4   /* je Upload in Google Play um 1 hochzählen */
-        versionName '1.4'
+        versionCode 5   /* je Upload in Google Play um 1 hochzählen */
+        versionName '1.5'
         /* 26.12.: Adresse der App aus gradle.properties (Zeile ktAdresse), nirgends sonst */
         def adr = (project.findProperty('ktAdresse') ?: '').toString().trim()
         if (!(adr ==~ /https:\/\/[^\/\s]+\/(\S*\/)?/)) throw new GradleException('ktAdresse in gradle.properties fehlt oder ist keine https-Adresse mit Schrägstrich am Ende: ' + adr)

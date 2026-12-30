@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 30.12.: ohne diese Zeile blieb die kurze Vibration beim Mitspielen in der App stumm. Android fragt dafür nicht nach -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- E-Piano per Kabel: die Webansicht nutzt dafür die MIDI-Dienste von Android. Kein Muss, die App läuft auch ohne -->
     <uses-feature android:name="android.software.midi" android:required="false" />
@@ -29,6 +31,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 30.12. (Paket Teilen): Video, Tonaufnahme oder Noten-Datei aus einer anderen App. Bewusst kein text/*: Links nimmt die App nicht an -->
+            <intent-filter android:label="Klavier Trainer">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="audio/midi" />
+                <data android:mimeType="audio/x-midi" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/midi" />
+                <data android:mimeType="application/x-midi" />
             </intent-filter>
         </activity>
 

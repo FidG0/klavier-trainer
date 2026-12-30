@@ -20,10 +20,13 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -58,6 +61,10 @@ public class MainActivity extends Activity {
     /* 26.12. (T44): Die Brücke KTNative arbeitet nur, solange im Fenster die eigene Adresse geladen ist.
        volatile: die Web-App ruft die Brücke aus einem eigenen Strang. */
     private volatile boolean eigeneSeite = false;
+    /* 30.12. (Paket Teilen): zuletzt geteilte Datei, bis die Seite sie übernommen hat. geteiltNr: eine neuere löst eine ab, die noch gelesen wird */
+    private volatile Geteilt geteilt;
+    private volatile long geteiltWahlBis = 0;
+    private int geteiltNr = 0;
 
     /* gehört diese Adresse zur App? Nur https, nur der eigene Host, nur der eigene Pfad */
     static boolean eigen(Uri u) {
@@ -103,9 +110,45 @@ public class MainActivity extends Activity {
             if (web != null && eigeneSeite) web.evaluateJavascript("try{window.ktAbo&&window.ktAbo(" + org.json.JSONObject.quote(json) + ")}catch(e){}", null);
         }));
 
+        /* 30.12.: Die Webansicht fragt auch über den Service Worker der Seite an, der hat einen eigenen Rückruf */
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest req) { return geteilteDatei(req); }
+        });
         makeWeb();
+        if (saved == null) teilenAnnehmen(getIntent());   /* nach einer Wiederherstellung kommt derselbe Aufruf noch einmal, dann nicht */
         if (saved != null && web.restoreState(saved) != null) return;
         web.loadUrl(HOME);
+    }
+
+    /* 30.12.: App läuft schon (singleTask), eine andere App teilt eine Datei */
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        teilenAnnehmen(i);
+    }
+
+    private void teilenAnnehmen(Intent i) {
+        if (!Geteilt.istTeilen(i)) return;
+        final int nr = ++geteiltNr;
+        new Thread(() -> {
+            Geteilt g = Geteilt.lies(getApplicationContext(), i);
+            runOnUiThread(() -> {
+                if (nr != geteiltNr || isDestroyed()) return;
+                geteilt = g;
+                /* Steht die Seite schon, sagt ihr das Bescheid. Lädt sie noch, fragt sie beim Start selbst (KTNative.geteilt) */
+                if (web != null && eigeneSeite) web.evaluateJavascript("try{window.ktGeteilt&&window.ktGeteilt()}catch(e){}", null);
+            });
+        }, "geteilt").start();
+    }
+
+    /* Antwort nur auf genau die eine Adresse der App, nur zum Abholen (GET), nie als Seite im Fenster */
+    private WebResourceResponse geteilteDatei(WebResourceRequest req) {
+        Uri u = req.getUrl();
+        if (!eigen(u) || !u.getPath().startsWith(PFAD + Geteilt.PFADTEIL)) return null;   /* alles andere kommt wie bisher aus dem Netz */
+        Geteilt g = geteilt;
+        if (g == null || g.fehler || req.isForMainFrame() || !"GET".equals(req.getMethod()) || !u.getPath().equals(PFAD + Geteilt.PFADTEIL + g.id)) return Geteilt.nichts();
+        return g.antwort(getApplicationContext());
     }
 
     /* Fenster mit der App bauen (auch nach einem Absturz der Seite neu) */
@@ -175,6 +218,9 @@ public class MainActivity extends Activity {
     /* ---- Seiten laden: nur die eigene App im Fenster, alles andere im Browser ---- */
     private class Client extends WebViewClient {
         @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) { return geteilteDatei(req); }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
             if (eigen(u)) return false;
@@ -198,6 +244,7 @@ public class MainActivity extends Activity {
             if (view != web) return true;
             try { ((android.view.ViewGroup) view.getParent()).removeView(view); } catch (Exception e) { /* schon weg */ }
             view.destroy(); web = null;
+            geteilt = null;   /* 30.12.: vielleicht war die geteilte Datei der Grund, sonst käme sie nach dem Neustart gleich wieder */
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   /* die neue Seite entscheidet selbst wieder */
             makeWeb();
             web.loadUrl(HOME + "?neustart=1");
@@ -249,6 +296,13 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
+            /* 30.12.: Die Seite öffnet gerade die geteilte Datei („Öffnen“ angetippt): die Auswahl ist schon getroffen */
+            Geteilt g = geteilt;
+            if (g != null && !g.fehler && android.os.SystemClock.elapsedRealtime() < geteiltWahlBis) {
+                geteiltWahlBis = 0; fileCallback = null;
+                cb.onReceiveValue(new Uri[]{g.uri});
+                return true;
+            }
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
             pick.addCategory(Intent.CATEGORY_OPENABLE);
             pick.setType("*/*");
@@ -333,6 +387,30 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() { return BuildConfig.VERSION_NAME; }
+
+        /* ---- Geteilte Datei (30.12., ab 1.5). Leerer Text: nichts da. Gegenstück: ktteilen.js ---- */
+        @JavascriptInterface
+        public String geteilt() {
+            Geteilt g = geteilt;
+            if (!eigeneSeite || g == null) return "";
+            try {
+                return new org.json.JSONObject().put("id", g.id).put("name", g.name).put("typ", g.typ).put("groesse", g.groesse).put("fehler", g.fehler).toString();
+            } catch (org.json.JSONException e) { return ""; }
+        }
+
+        /* Die nächste Dateiauswahl der Seite bekommt die geteilte Datei. Nur kurz, damit keine spätere Auswahl sie erwischt */
+        @JavascriptInterface
+        public void geteiltWaehlen(String id) {
+            Geteilt g = geteilt;
+            if (eigeneSeite && g != null && g.id.equals(id)) geteiltWahlBis = android.os.SystemClock.elapsedRealtime() + 5000;
+        }
+
+        /* Die Seite hat die Datei übernommen oder will sie nicht: Adresse vergessen */
+        @JavascriptInterface
+        public void geteiltFertig(String id) {
+            Geteilt g = geteilt;
+            if (eigeneSeite && g != null && g.id.equals(id)) runOnUiThread(() -> { if (geteilt == g) geteilt = null; });
+        }
 
         /* ---- Abo über Google Play (13.12., vorbereitet). Die Web-App ruft das nur, wenn ihr Schalter ABO.an gesetzt ist. ---- */
         @JavascriptInterface
