@@ -1,4 +1,4 @@
-/* Klavier Trainer: Rechtstexte, Englisch. Gezeigt von ktrecht.js, Angaben zum Anbieter aus ktanbieter.js.
+/* Klavando: Rechtstexte, Englisch. Gezeigt von ktrecht.js, Angaben zum Anbieter aus ktanbieter.js.
    Herkunft: Startpaket Texte vom 26.12.2026 (Entwürfe, noch nicht von einem Fachmann gegengelesen).
    Schreibweise: # ## ### Überschriften, Leerzeile trennt Absätze, „1. “ und „- “ Listen, | Tabellen |, **fett**, [Text](https://…).
    {name} {anschrift} {email} {telefon} {adresse} {stand} {aufsicht} kommen aus ktanbieter.js.
@@ -11,13 +11,13 @@ KTRecht.text('en', {
   wortlaut: 'Full licence texts', laedt: 'Loading …', ohneNetz: 'The app needs to be online for a moment to load this.',
   dateien: [['Apache 2.0', 'LIZENZ-Apache-2.0'], ['Piano model', 'LIZENZ-KlavierKI'], ['Listening model', 'LIZENZ-HoerKI'], ['Piano sound', 'piano/LIZENZ'], ['Engravings', 'beispiel/LIZENZEN'], ['three.js', 'LIZENZ-three'], ['Hand model', 'LIZENZ-Handmodell'], ['Outfit', 'LIZENZ-Outfit'], ['Cormorant', 'LIZENZ-Cormorant'], ['Playfair', 'LIZENZ-Schrift-Playfair'], ['Bodoni', 'LIZENZ-Schrift-Bodoni'], ['Schibsted', 'LIZENZ-Schrift-Schibsted']],
   datenschutz: { titel: 'Privacy Policy', text: `
-Klavier Trainer, app and website at {adresse}
+Klavando, app and website at {adresse}
 
 Last updated: {stand}
 
 ## 1. The short version
 
-Klavier Trainer runs on your device. Your videos, your microphone and your practice history are processed there and nowhere else. There is no account, no advertising, no tracking of what you do, and no fonts or scripts loaded from other companies' servers.
+Klavando runs on your device. Your videos, your microphone and your practice history are processed there and nowhere else. There is no account, no advertising, no tracking of what you do, and no fonts or scripts loaded from other companies' servers.
 
 Data leaves your device only when:
 
@@ -67,7 +67,7 @@ On your device the app stores:
 
 It uses browser or app storage for this (local storage, IndexedDB, cache). It sets no cookies. This access to your device is strictly necessary to provide the service you asked for (section 25(2) no. 2 of the German TDDDG), so no consent banner is needed.
 
-To delete this data: remove single pieces in the app under "My pieces", or clear everything in Android settings under Apps, Klavier Trainer, Storage, or through your browser's site data. Uninstalling the app removes everything.
+To delete this data: remove single pieces in the app under "My pieces", or clear everything in Android settings under Apps, Klavando (older version: "Klavier Trainer"), Storage, or through your browser's site data. Uninstalling the app removes everything.
 
 ### 3.5 Backup file
 
@@ -103,7 +103,7 @@ The web host sets its own retention period for these logs.
 
 ## 5. Subscription through Google Play
 
-You buy and pay for "Klavier Trainer Premium" through Google Play's billing system. According to its terms, Google Play is provided by Google Commerce Limited, 70 Sir John Rogerson's Quay, Dublin 2, D02 R296, Ireland. We do not receive your payment details, such as card or bank account numbers. Google's own privacy policy applies to its processing: https://policies.google.com/privacy
+You buy and pay for "Klavando Premium" through Google Play's billing system. According to its terms, Google Play is provided by Google Commerce Limited, 70 Sir John Rogerson's Quay, Dublin 2, D02 R296, Ireland. We do not receive your payment details, such as card or bank account numbers. Google's own privacy policy applies to its processing: https://policies.google.com/privacy
 
 On your device, the app asks Google Play whether a subscription is active. The purchase token stays on the device.
 
@@ -181,7 +181,7 @@ The app is delivered over an encrypted connection (HTTPS) only. Your pieces and 
 If the app changes in a way that affects which data is processed, we will update this policy first. The version linked in the app applies. This policy is available in German and English. If they differ, the German version prevails.
 ` },
   nutzung: { titel: 'Terms of Use', text: `
-Klavier Trainer, app and website at {adresse}
+Klavando, app and website at {adresse}
 
 Last updated: {stand}
 
@@ -194,11 +194,11 @@ The provider of the app and your contracting party is:
 Email: {email}
 Phone: {telefon}
 
-These terms apply when you use Klavier Trainer, free of charge or with the "Klavier Trainer Premium" subscription. They are written for consumers.
+These terms apply when you use Klavando, free of charge or with the "Klavando Premium" subscription. They are written for consumers.
 
 ## 2. What the app does and does not do
 
-2.1 Klavier Trainer is a piano learning app. You pick a piano video or audio file of your own, the app works out the notes on your device and shows them as falling notes with keys and hands. It also includes a collection of public domain pieces and five lessons for beginners. While you practise, the app listens through the microphone or reads a digital piano connected by cable.
+2.1 Klavando is a piano learning app. You pick a piano video or audio file of your own, the app works out the notes on your device and shows them as falling notes with keys and hands. It also includes a collection of public domain pieces and five lessons for beginners. While you practise, the app listens through the microphone or reads a digital piano connected by cable.
 
 2.2 Note recognition is an automatic estimate. It can miss notes, misplace them or add notes that are not there, especially with singing, other instruments, reverb, quiet or noisy recordings and very fast passages. We do not promise that any particular piece will be recognised completely or without errors. The same applies to listening while you practise. The hands and fingerings shown are suggestions.
 
@@ -253,13 +253,13 @@ When Premium ends, you keep using the app free of charge. Your pieces stay on yo
 
 ?online 6.1 You can cancel in three ways:
 
-?online 1. In Google Play: profile picture, Payments and subscriptions, Subscriptions, Klavier Trainer, Cancel subscription. In the app you get there through Settings, About the app, Subscription, "Manage or cancel".
+?online 1. In Google Play: profile picture, Payments and subscriptions, Subscriptions, Klavando, Cancel subscription. In the app you get there through Settings, About the app, Subscription, "Manage or cancel".
 2. In the app: Settings, About the app, Subscription, "Cancel contracts here". You receive an email confirmation straight away.
 3. By a message to {email} or by letter to the address above. Please give us the order number from your Google Play receipt (it starts with GPA) or the email address of your Google Account so we can find the subscription.
 
 ?!online 6.1 You can cancel in two ways:
 
-?!online 1. In Google Play: profile picture, Payments and subscriptions, Subscriptions, Klavier Trainer, Cancel subscription. In the app you get there through Settings, About the app, Subscription, "Manage or cancel".
+?!online 1. In Google Play: profile picture, Payments and subscriptions, Subscriptions, Klavando, Cancel subscription. In the app you get there through Settings, About the app, Subscription, "Manage or cancel".
 2. By a message to {email} or by letter to the address above. Please give us the order number from your Google Play receipt (it starts with GPA) or the email address of your Google Account so we can find the subscription.
 
 6.2 You keep Premium until the end of the period you have paid for. Section 4.5 is unaffected.
@@ -376,7 +376,7 @@ Date
 
 (*) Delete as appropriate.
 
-Help with filling it in: as the service, write "Klavier Trainer Premium" and add the order number from your Google Play receipt.
+Help with filling it in: as the service, write "Klavando Premium" and add the order number from your Google Play receipt.
 ` },
   impressum: { titel: 'Legal Notice', text: `
 Information required by section 5 of the German Digital Services Act (DDG)

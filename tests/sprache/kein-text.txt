@@ -4,8 +4,8 @@ auf der Seite
 ?neu=
 1 Lied
 mit Noten und Sternen gesichert. Videos sind nicht dabei. Zurückholen kannst du die Datei in den Einstellungen unter „Über die App“.
-Klavier Trainer Startfehler:
-Klavier Trainer Fehlerbericht
+Klavando Startfehler:
+Klavando Fehlerbericht
 Keine Fehler gespeichert.
 Skript
 Ablauf
@@ -39,7 +39,7 @@ Blöcke im Video
 Hände im Video
 Oktave verschoben
 Dauer s
-Klavier Trainer {x}, Erkennungsbericht „{x}“
+Klavando {x}, Erkennungsbericht „{x}“
 Video lässt sich nicht abspielen (Fehler
 Tasten
 nicht gefunden

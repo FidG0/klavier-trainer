@@ -83,7 +83,7 @@ const FAELLE = {
     await pg.evaluate(() => document.getElementById('setbtn').click()); await pg.waitForTimeout(500); await pg.evaluate(() => document.querySelector('#sheet .snav[data-go="diag"]').click()); await pg.waitForTimeout(400);
     await pg.evaluate(() => document.getElementById('fbcopy').scrollIntoView({ block: 'center' })); await pg.click('#fbcopy'); await pg.waitForTimeout(500);
     const kopie = await pg.evaluate(() => navigator.clipboard.readText()).catch(e => 'LESEN GEHT NICHT ' + e), t2 = await toasts(pg);
-    soll('„Kopieren“: Bericht liegt in der Zwischenablage, Meldung „Fehlerbericht kopiert“', /^Klavier Trainer Fehlerbericht/.test(kopie) && /Reihe 29/.test(kopie) && /Fehlerbericht kopiert/.test(t2), { toast: t2, anfang: kopie.slice(0, 90), zeilen: kopie.split('\n').length });
+    soll('„Kopieren“: Bericht liegt in der Zwischenablage, Meldung „Fehlerbericht kopiert“', /^Klavando Fehlerbericht/.test(kopie) && /Reihe 29/.test(kopie) && /Fehlerbericht kopiert/.test(t2), { toast: t2, anfang: kopie.slice(0, 90), zeilen: kopie.split('\n').length });
     soll('im Bericht steht keine Adresse der Seite und nichts aus den Liedern', !/127\.0\.0\.1|https?:\/\//.test(kopie.split('\n').slice(2).join('\n')), kopie.split('\n').slice(2, 5));
     /* bleibt über einen Neustart */
     await pg.reload(); await steht(pg);

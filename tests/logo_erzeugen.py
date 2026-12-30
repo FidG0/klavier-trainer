@@ -57,7 +57,7 @@ files = {
 }
 wm = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96"><g>{mark("color", "rw")}</g>'
       f'<defs><linearGradient id="wmg" x1="0" x2="1"><stop offset="0" stop-color="{TXT}"/><stop offset="1" stop-color="{PRIL}"/></linearGradient></defs>'
-      f'<text x="108" y="64" font-family="Cormorant Garamond, Cormorant, Georgia, serif" font-weight="600" font-size="46" letter-spacing="-.5" fill="url(#wmg)">Klavier Trainer</text></svg>')
+      f'<text x="108" y="64" font-family="Cormorant Garamond, Cormorant, Georgia, serif" font-weight="600" font-size="46" letter-spacing="-.5" fill="url(#wmg)">Klavando</text></svg>')
 files['logo/resonance-wordmark.svg'] = wm
 for p, s in files.items():
     fp = os.path.join(OUT, p); os.makedirs(os.path.dirname(fp), exist_ok=True); open(fp, 'w').write(s)
@@ -80,6 +80,6 @@ b64 = base64.b64encode(open(f'{OUT}/f-corm-600.woff2', 'rb').read()).decode()
 style = f"<style>@font-face{{font-family:'KTCorm';src:url(data:font/woff2;base64,{b64}) format('woff2');font-weight:600}}</style>"
 wm = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 96">{style}<g>{mark("color", "rw")}</g>'
       f'<defs><linearGradient id="wmg" x1="110" x2="460" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="{TXT}"/><stop offset="1" stop-color="{PRIL}"/></linearGradient></defs>'
-      f'<text x="110" y="64" font-family="KTCorm, Georgia, serif" font-weight="600" font-size="50" fill="url(#wmg)">Klavier Trainer</text></svg>')
+      f'<text x="110" y="64" font-family="KTCorm, Georgia, serif" font-weight="600" font-size="50" fill="url(#wmg)">Klavando</text></svg>')
 open(f'{OUT}/logo/resonance-wordmark.svg', 'w').write(wm)
 print('wordmark ok')

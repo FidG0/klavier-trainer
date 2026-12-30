@@ -36,7 +36,7 @@ import java.io.FileOutputStream;
 import java.util.Arrays;
 
 /**
- * Klavier Trainer als Android-App.
+ * Klavando als Android-App.
  * Die App selbst kommt aus dem Netz (dadurch bekommt sie Updates automatisch, wie bisher). Die Adresse steht an genau
  * einer Stelle: android/gradle.properties, Zeile ktAdresse.
  * Diese Hülle gibt ihr, was eine Webseite nicht kann: Mikrofon-Recht, Video-Auswahl aus der Galerie,

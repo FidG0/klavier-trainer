@@ -12,7 +12,7 @@ exports.default = async function (ctx) {
   const id = groups.length ? groups[0].id : 1, lang = groups.length ? groups[0].lang : 1033;
   R.Resource.IconGroupEntry.replaceIconsForResource(res.entries, id, lang, ico.icons.map(i => i.data));
   const vi = R.Resource.VersionInfo.fromEntries(res.entries)[0];
-  vi.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'Klavier Trainer', FileDescription: 'Klavier Trainer', CompanyName: 'Marvin', LegalCopyright: 'Marvin', OriginalFilename: 'Klavier Trainer.exe', InternalName: 'Klavier Trainer' });
+  vi.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'Klavando', FileDescription: 'Klavando', CompanyName: 'Marvin', LegalCopyright: 'Marvin', OriginalFilename: 'Klavando.exe', InternalName: 'Klavando' });
   vi.setFileVersion(1, 0, 0, 0); vi.setProductVersion(1, 0, 0, 0);
   vi.outputToResourceEntries(res.entries);
   res.outputResource(pe);

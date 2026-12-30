@@ -1,4 +1,4 @@
-/* Klavier Trainer: Noten als MIDI-Datei speichern (30.12.2026, Schalter midi30, Standard aus). Gegenstück zu ktmididatei.js.
+/* Klavando: Noten als MIDI-Datei speichern (30.12.2026, Schalter midi30, Standard aus). Gegenstück zu ktmididatei.js.
    Format 1, 120 Schläge je Minute, 960 Teile je Schlag (ein Teil ist 0,52 ms). Kopfspur mit Titel und Tempo, dann eine Spur rechte Hand (Kanal 1) und eine linke (Kanal 2).
    Der erste Ton liegt am Anfang der Datei. Gespeichert wird, was gerade gespielt wird, also auch die gewählte Schwierigkeit.
    Rechnen läuft auch in node. Prüfung: tests/klang/pruefen.js (Rundlauf durch ktmididatei.js) und tests/klang/midi_lesen.py (eigener Leser). Ansehen: ?midi30=1 */
@@ -29,7 +29,7 @@ function bauen(N, o) {
   /* Pedal: am neuen Bass kurz hoch und 60 ms später wieder runter, in beiden Kanälen, weil ein Klavier nur eines hat */
   (o.pedal || []).forEach(function (s, i) { var t = tick(s); [['R', 0], ['L', 1]].forEach(function (q) { if (i) X[q[0]].push([t, 2, [0xB0 | q[1], 64, 0]]); X[q[0]].push([i ? t + Math.round(0.06 * PRO) : t, 2.5, [0xB0 | q[1], 64, 127]]); }); });
   if (o.pedal && o.pedal.length) [['R', 0], ['L', 1]].forEach(function (q) { X[q[0]].push([ende + PRO, 2, [0xB0 | q[1], 64, 0]]); });
-  var kopf = [meta(0, 3, utf8(o.titel || 'Klavier Trainer')), meta(0, 0x51, [0x07, 0xA1, 0x20]), meta(0, 0x58, [4, 2, 24, 8])]; if (o.recht) kopf.push(meta(0, 2, utf8(o.recht)));
+  var kopf = [meta(0, 3, utf8(o.titel || 'Klavando')), meta(0, 0x51, [0x07, 0xA1, 0x20]), meta(0, 0x58, [4, 2, 24, 8])]; if (o.recht) kopf.push(meta(0, 2, utf8(o.recht)));
   ['R', 'L'].forEach(function (h) { X[h].unshift(meta(0, 3, utf8((h === 'R' ? o.rechts : o.links) || (h === 'R' ? 'Rechte Hand' : 'Linke Hand'))), [0, 0, [0xC0 | (h === 'L' ? 1 : 0), 0]]); });
   return new Uint8Array([0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 3, TEILER >> 8, TEILER & 255].concat(spur(kopf), spur(X.R), spur(X.L)));
 }

@@ -1,16 +1,20 @@
-/* Klavier Trainer für Windows: eigenes Fenster um die Web-App. Updates kommen automatisch von der Webseite. */
+/* Klavando für Windows: eigenes Fenster um die Web-App. Updates kommen automatisch von der Webseite. */
 const { app, BrowserWindow, shell, session, dialog } = require('electron');
 const path = require('path');
 const URL_APP = 'https://fidg0.github.io/klavier-trainer/';
 const TEST = process.env.KT_URL;   /* nur für Tests */
 const HOME = TEST || URL_APP;
+/* 30.12. (neuer Name): der Datenordner heißt weiter wie früher, sonst wären nach dem Update alle Stücke und Sterne weg. Muss vor allem anderen stehen */
+const DATEN = path.join(app.getPath('appData'), 'Klavier Trainer');
+require('fs').mkdirSync(DATEN, { recursive: true });
+app.setPath('userData', DATEN);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('de.fidg0.klaviertrainer');
 let win = null;
 
 function create() {
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 380, minHeight: 600, backgroundColor: '#141130', title: 'Klavier Trainer',
+    width: 1280, height: 800, minWidth: 380, minHeight: 600, backgroundColor: '#141130', title: 'Klavando',
     icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true, show: false,
     webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') }
   });

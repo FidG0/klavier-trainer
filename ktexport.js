@@ -1,4 +1,4 @@
-/* Klavier Trainer: Lernvideo aufnehmen. Bild der Ansicht plus eigener Klavierton (nie der Ton des Originalvideos).
+/* Klavando: Lernvideo aufnehmen. Bild der Ansicht plus eigener Klavierton (nie der Ton des Originalvideos).
    Nur für Stücke, die dir gehören oder gemeinfrei sind. Ton: Salamander Grand Piano, CC BY 3.0 (Namensnennung steht im Video). */
 (function () {
 'use strict';
@@ -41,7 +41,7 @@ function bildTitel() {
   var t = m ? m[2].replace(/\s*\(?\b(WoO|BWV|KV|Hob\.?)\s*\d[\w./ -]*\)?\s*$/i, '').trim() : n;
   return { t: t || n || (window.KTt || String)('Klavier-Lernvideo'), von: m ? m[1] : '' };
 }
-function descText() { var T = window.KTt || String; return (shownName() || title()) + '\n' + T('Lernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.') + '\n' + T(window.KTPiano.CREDIT) + '\n' + T('Noten: gemeinfrei oder eigenes Stück.'); }
+function descText() { var T = window.KTt || String; return (shownName() || title()) + '\n' + T('Lernvideo mit fallenden Noten, erstellt mit Klavando.') + '\n' + T(window.KTPiano.CREDIT) + '\n' + T('Noten: gemeinfrei oder eigenes Stück.'); }
 
 function refresh() {
   var S = C().S, name = allNames(), blocked = BLOCK.test(name), ok = $('xok').checked, has = S.notes && S.notes.length > 20 && !S.demo;
@@ -177,7 +177,7 @@ function compose(g, W, H, k, land, uhr) {
   g.font = '600 ' + (land ? 46 : 62) + 'px "Playfair", Georgia, serif';
   var shown = tt; while (g.measureText(shown).width > W - 96 && shown.length > 4) shown = shown.slice(0, -2); if (shown !== tt) shown += '…';
   g.fillText(shown, land ? 48 : W / 2, land ? top / 2 : top / 2 - 20);
-  if (!land) { g.fillStyle = 'rgba(246,239,227,.68)'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavier Trainer', W / 2, top / 2 + 50); }
+  if (!land) { g.fillStyle = 'rgba(246,239,227,.68)'; g.font = '400 34px system-ui, sans-serif'; g.fillText('Klavando', W / 2, top / 2 + 50); }
   g.fillStyle = 'rgba(246,239,227,.68)'; g.font = '400 ' + (land ? 22 : 26) + 'px system-ui, sans-serif'; g.textAlign = 'center';
   if (land) g.fillText(credit, W / 2, H - bot / 2); else { g.fillText((window.KTt || String)('Klavierklang: Salamander Grand Piano,'), W / 2, H - bot / 2 - 18); g.fillText('Alexander Holm, CC BY 3.0', W / 2, H - bot / 2 + 18); }
   g.restore();
@@ -220,11 +220,11 @@ function textNeu(g, W, H, land, top, bot, u, tf) {
   g.fillStyle = leise;
   if (land) {
     g.font = '400 22px system-ui, sans-serif'; g.fillText(window.KTPiano ? T(KTPiano.CREDIT) : '', cx, H - bot / 2);
-    if (X.marke) { g.textAlign = 'right'; g.font = '600 26px system-ui, sans-serif'; g.fillText('Klavier Trainer', W - 48, top / 2); }
+    if (X.marke) { g.textAlign = 'right'; g.font = '600 26px system-ui, sans-serif'; g.fillText('Klavando', W - 48, top / 2); }
   } else {
     var yk = nah ? 516 : 1486; if (nah) { g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 8; }
     g.font = '400 28px system-ui, sans-serif'; g.fillText(T('Klavierklang: Salamander Grand Piano,'), cx, yk); g.fillText('Alexander Holm, CC BY 3.0', cx, yk + 36);
-    if (X.marke) { g.fillStyle = 'rgba(246,239,227,.86)'; g.font = '600 32px system-ui, sans-serif'; g.fillText('Klavier Trainer', cx, yk - 48); }
+    if (X.marke) { g.fillStyle = 'rgba(246,239,227,.86)'; g.font = '600 32px system-ui, sans-serif'; g.fillText('Klavando', cx, yk - 48); }
     g.shadowBlur = 0;
   }
 }

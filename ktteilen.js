@@ -1,5 +1,5 @@
-/* Klavier Trainer: geteilte Dateien annehmen (30.12.2026, Paket Teilen).
-   In Galerie oder Dateien auf „Teilen“ tippen, „Klavier Trainer“ wählen, das Import-Fenster geht mit der Datei auf. Nur Dateien, keine Links.
+/* Klavando: geteilte Dateien annehmen (30.12.2026, Paket Teilen).
+   In Galerie oder Dateien auf „Teilen“ tippen, „Klavando“ wählen, das Import-Fenster geht mit der Datei auf. Nur Dateien, keine Links.
    Drei Wege herein, danach genau derselbe Weg wie bei der Dateiauswahl (openFile in app.js):
    1. Android-App ab 1.5: Die Hülle hält die Datei bereit (KTNative.geteilt). Bis STROM Bytes holt die Seite sie als Strom von einer Adresse, die nur die Hülle beantwortet.
    2. Größere Dateien, unbekannte Größe oder ein gescheiterter Strom: ein Tipp auf „Öffnen“, dann reicht die Hülle die Datei wie eine Dateiauswahl herein, ohne Kopie.

@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Eine Datei, die eine andere App an Klavier Trainer teilt (30.12., Paket Teilen).
+ * Eine Datei, die eine andere App an Klavando teilt (30.12., Paket Teilen).
  * Gemerkt wird nur die Adresse samt Name, Typ und Größe, der Inhalt kommt nie als Ganzes in den Speicher der Hülle.
  * Die Leseerlaubnis gibt Android der Aktivität, die den Aufruf bekam. Sie gilt, bis die Aktivität endet.
  */
