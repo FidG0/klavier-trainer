@@ -2323,9 +2323,9 @@ body.rm #busy .bk-arr{animation:none}
 #resc .rbtns{display:flex!important;gap:10px!important;width:100%}
 #resc .rbtns button{flex:1 1 0!important;min-width:0}
 #rstars{filter:drop-shadow(0 0 12px rgba(255,201,77,.55))}
-#xsheet .xchk input{-webkit-appearance:none;appearance:none;flex:0 0 22px;width:22px!important;height:22px!important;margin:1px 0 0;border-radius:6px;border:1.5px solid #8B5CF6;background:rgba(139,92,246,.08);box-shadow:0 0 8px rgba(139,92,246,.35);display:grid;place-items:center;cursor:pointer}
-#xsheet .xchk input:checked{background:#8B5CF6}
-#xsheet .xchk input:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+#xsheet .xchk input,#xsheet .xmk input{-webkit-appearance:none;appearance:none;flex:0 0 22px;width:22px!important;height:22px!important;margin:1px 0 0;border-radius:6px;border:1.5px solid #8B5CF6;background:rgba(139,92,246,.08);box-shadow:0 0 8px rgba(139,92,246,.35);display:grid;place-items:center;cursor:pointer}
+#xsheet .xchk input:checked,#xsheet .xmk input:checked{background:#8B5CF6}
+#xsheet .xchk input:checked::after,#xsheet .xmk input:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 #xsheet .xchk span{font-size:13px!important;line-height:1.45!important}
 .xpvw{background:radial-gradient(80% 70% at 50% 45%,rgba(110,60,210,.35),rgba(10,7,26,.9) 75%)!important;border:1px solid rgba(185,162,255,.3)!important}
 
@@ -2360,6 +2360,20 @@ body.rm #busy .bk-arr{animation:none}
 #xsheet #xpv{position:relative;z-index:1}
 #xsheet .xpvw{background:radial-gradient(45% 60% at 18% 55%,rgba(255,79,216,.28),rgba(255,79,216,0) 70%),radial-gradient(45% 60% at 82% 50%,rgba(54,184,255,.26),rgba(54,184,255,0) 70%),radial-gradient(70% 80% at 50% 50%,rgba(110,60,210,.35),rgba(10,7,26,.95) 80%)!important}
 #xsheet .xpvt{z-index:2}
+/* 30.12. Clips (Schalter clip30, ktexport.js) */
+#xclip[hidden]{display:none}
+#xclip .xlab{margin:14px 0 8px;font-size:13px;font-weight:700;color:#D3CFDB}
+#xlen{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#xlen button{grid-column:span 2}#xlen button:nth-child(n+4){grid-column:span 3}
+#xhook{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#xlen button,#xhook button{min-height:44px;padding:8px 10px;border:1px solid #2E2453;border-radius:14px;background:#120C26;color:#F1EBFF;font:600 14px/1.25 var(--ui)}
+#xhook button{font-size:13.5px}
+#xlen button.on,#xhook button.on{background:linear-gradient(180deg,#4D1698,#2A0E5E);border-color:#D79BF1}
+#xlen button[aria-disabled=true]{color:#8B83A3}
+#xhookt{display:block;width:100%;box-sizing:border-box;min-height:46px;margin:8px 0 0;padding:0 14px;border:1px solid #2E2453;border-radius:14px;background:#120C26;color:#F1EBFF;font:400 16px/1.2 var(--ui)}
+#xhookt::placeholder{color:#9A92B4}
+#xclip .xmk{display:flex;gap:12px;align-items:center;min-height:44px;margin:6px 0 0;font-size:14px;color:#D3CFDB}
+#xclip .xmk input{width:22px;height:22px;flex:none;margin:0!important}
 #psheet .set{background:linear-gradient(180deg,rgba(52,32,104,.34),rgba(24,15,50,.3))!important;border:1px solid rgba(185,162,255,.18)!important;border-radius:14px!important;padding:12px 14px!important;margin:8px 0 0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 #psheet .set+.set{border-top:1px solid rgba(185,162,255,.18)!important}
 #psheet .pmhelp{margin-left:0!important;margin-right:0!important}
@@ -3193,6 +3207,14 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <div id="xsheet"><div class="p"><div class="grab"></div><h3>Video aufnehmen</h3>
   <div class="xpvw" id="xpvw" aria-label="Vorschau der Aufnahme"><canvas id="xpvbg" aria-hidden="true"></canvas><canvas id="xpv" aria-hidden="true"></canvas><span class="xpvt">Vorschau</span></div>
   <div class="seg2" id="xfmt"><button class="on" data-f="land"><i class="xr land" aria-hidden="true"></i><b>Querformat</b><small>1920 x 1080, YouTube</small></button><button data-f="port"><i class="xr port" aria-hidden="true"></i><b>Hochformat</b><small>1080 x 1920, TikTok, Shorts</small></button></div>
+  <div id="xclip" hidden>
+    <p class="xlab" id="xlenl">Länge</p>
+    <div id="xlen" role="group" aria-labelledby="xlenl"><button data-l="8">8 s</button><button data-l="15">15 s</button><button data-l="30">30 s</button><button data-l="ganz">Ganzes Stück</button><button data-l="ab">A bis B</button></div>
+    <p class="xlab" id="xhookl">Text in den ersten 3 Sekunden</p>
+    <div id="xhook" role="group" aria-labelledby="xhookl"><button></button><button></button><button></button><button></button></div>
+    <input id="xhookt" type="text" maxlength="60" autocomplete="off" placeholder="Eigener Text" aria-label="Eigener Text">
+    <label class="xmk"><input type="checkbox" id="xmarke" checked><span>„Klavier Trainer“ klein ins Bild</span></label>
+  </div>
   <p id="xinfo"></p>
   <label class="xchk"><input type="checkbox" id="xok"><span><b>Zum Teilen freigeben.</b> Das Stück gehört mir oder ist gemeinfrei, und die Noten stammen nicht aus einer geschützten Bearbeitung.</span></label>
   <div id="xwarn"></div><div id="xprog"></div>

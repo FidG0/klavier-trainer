@@ -1216,6 +1216,22 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Noten: gemeinfrei oder eigenes Stück.": "Notes: public domain or my own piece.",
     "Klavierklang: Salamander Grand Piano von Alexander Holm, CC BY 3.0 (creativecommons.org/licenses/by/3.0)": "Piano sound: Salamander Grand Piano by Alexander Holm, CC BY 3.0 (creativecommons.org/licenses/by/3.0)",
     "Klavierklang: Salamander Grand Piano,": "Piano sound: Salamander Grand Piano,",
+    /* 30.12. Clips (Schalter clip30) */
+    "Länge": "Length",
+    "8 s": "8 s", "15 s": "15 s", "30 s": "30 s",
+    "A bis B": "A to B",
+    "Text in den ersten 3 Sekunden": "Text for the first 3 seconds",
+    "Eigener Text": "Your own text",
+    "„Klavier Trainer“ klein ins Bild": "Small “Klavier Trainer” in the picture",
+    "Nimmt {n} Sekunden auf, ab {t}.": "Records {n} seconds, starting at {t}.",
+    "Nimmt {n} Sekunden auf, ab {t}, im eingestellten Tempo von {m} %.": "Records {n} seconds, starting at {t}, at your set tempo of {m}%.",
+    "Setze beim Spielen erst A und B, dann geht das hier.": "Set A and B while playing first, then you can use this.",
+    "Erkennst du es?": "Do you know this one?",
+    "Nur {n} Tasten am Anfang": "It starts with just {n} keys",
+    "Kannst du das nachspielen?": "Can you play this?",
+    "Den Teil spielt fast niemand": "Almost no one plays this part",
+    "Schick das dem, der nur den Anfang kann": "Send this to someone who only knows the start",
+    "Die Aufnahme ließ sich nicht starten. Schließe andere Apps und tippe nochmal auf „Aufnahme starten“.": "The recording couldn't start. Close other apps and tap “Start recording” again.",
 
     /* ---------- Nachzug 26.12.: Startfehler und Fehlerbericht (index.html) ---------- */
     "App neu holen": "Reinstall app",
