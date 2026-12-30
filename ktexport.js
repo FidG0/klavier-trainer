@@ -111,7 +111,7 @@ function ensureAudio(prog) {
 
 function start() {
   clearTimeout(X.pvT);
-  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; }), enden = S.ped && window.KTKlang ? KTKlang.enden(notes, 1) : null;
+  var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; }), enden = S.ped && window.KTKlang ? KTKlang.enden(notes, 1) : null, staerke = window.KTAusdruck ? KTAusdruck.fuer(notes) : null;   /* 30.12. laut30 */
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
   /* 14.12.: Zurück oder Abbrechen schon beim Laden des Klavierklangs: es ist noch nichts aufgenommen, also einfach sauber beenden */
@@ -157,7 +157,7 @@ function start() {
       while (ni < notes.length) {
         var n = notes[ni], at = base + (n.s - tS) / sp;
         if (at > now + 1.6) break;
-        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, s: X.piano.note(n.p, Math.max(at, now + 0.01), base + ((enden ? enden[ni] : n.e) - tS) / sp, n.a > 0 && n.a <= 1 ? n.a : 0.8) });
+        if (at >= now - (slack || 0.02)) plan.push({ i: ni, t: at, s: X.piano.note(n.p, Math.max(at, now + 0.01), base + ((enden ? enden[ni] : n.e) - tS) / sp, staerke ? staerke[ni] : n.a > 0 && n.a <= 1 ? n.a : 0.8) });
         ni++;
       }
       $('xtime').textContent = 'Aufnahme ' + fmtT((K2.T() - tS) / sp) + ' / ' + fmtT((tE - tS) / sp);
@@ -281,7 +281,7 @@ function init() {
   $('xok').onchange = refresh;
   Array.prototype.forEach.call(document.querySelectorAll('#xfmt button'), function (b) { b.onclick = function () { X.touched = true; setFmt(this.dataset.f); refresh(); }; });
   $('xgo').onclick = function () { $('xprog').classList.remove('err'); start(); }; $('xsave').onclick = save; $('xshare').onclick = share; $('xcopy').onclick = copy;
-  window.KTExport = { start: start, refresh: refresh, state: X, open: openSheet, nativ: nativ, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
+  window.KTExport = { start: start, refresh: refresh, state: X, open: openSheet, nativ: nativ, titel: title, gesperrt: function () { return BLOCK.test(allNames()); }, stop: function (d) { if (X.stop && X.busy) X.stop(!!d); } };
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

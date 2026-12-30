@@ -4,7 +4,7 @@
    Klang: Salamander Grand Piano aus piano/ (ktpiano.js), einmal geladen, danach offline. app.js meldet sich über start() an. */
 (function (root) {
 'use strict';
-var K = null, C = null, P = null, laden = null, L = [], N = null, E = null, i = 0, basis = null, rate = 1, uhr = 0, warte = null, ohne = false;
+var K = null, C = null, P = null, laden = null, L = [], N = null, E = null, A = null, i = 0, basis = null, rate = 1, uhr = 0, warte = null, ohne = false;
 var VOR = 0.24;   /* so weit im Voraus (Sekunden) werden Töne übergeben */
 var TN = null, TT = [], ruh = 0;
 
@@ -51,14 +51,14 @@ function takt() {
   if (!K) return; var v = K.v;
   if (!K.an() || v.paused || v.ended) { if (L.length || basis != null) neu(); return; }
   if (!bereit() || v.seeking || v.readyState < 2) { if (basis != null) neu(); return; }
-  if (N !== K.noten()) { still(false); N = K.noten(); E = enden(N, K.ped()); basis = null; }
+  if (N !== K.noten()) { still(false); N = K.noten(); E = enden(N, K.ped()); A = root.KTAusdruck ? KTAusdruck.fuer(N) : null; basis = null; }   /* A: Stärken aus ktausdruck.js (30.12., laut30), null = wie gespeichert */
   var now = C.currentTime, r = v.playbackRate || 1, t = K.T(), b = now - t / r;
   if (basis == null || r !== rate || Math.abs(b - basis) > 0.07) {
     still(basis != null && r === rate); basis = b; rate = r; var lo = 0, hi = N.length; while (lo < hi) { var m = (lo + hi) >> 1; if (N[m].s < t - 0.012) lo = m + 1; else hi = m; } i = lo;
   } else basis += (b - basis) * 0.06;
   var vz = verzug(), weit = document.hidden ? 1.6 : VOR;
   while (i < N.length && basis + N[i].s / r - vz < now + weit) {
-    var n = N[i], at = Math.max(now + 0.004, basis + n.s / r - vz), te = at + (E[i] - n.s) / r, s = P.note(n.p, at, te, n.a > 0 && n.a <= 1 ? n.a : 0.7);
+    var n = N[i], at = Math.max(now + 0.004, basis + n.s / r - vz), te = at + (E[i] - n.s) / r, s = P.note(n.p, at, te, A ? A[i] : n.a > 0 && n.a <= 1 ? n.a : 0.7);
     if (s) L.push({ s: s, at: at, bis: Math.max(te, at + 0.5) + 0.7 }); i++;
   }
   if (L.length > 90) L = L.filter(function (x) { return x.bis > now; });
