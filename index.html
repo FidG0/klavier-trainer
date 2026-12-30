@@ -3093,6 +3093,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
     <div class="set col" id="rowthsong"><label for="sThemeSong">Thema für dieses Lied</label><select id="sThemeSong"><option value="">Automatisch</option><option value="mondnacht">Mondnacht</option><option value="glut">Glut</option><option value="teich">Teich</option><option value="kristall">Kristall</option><option value="klassik">Klassik</option></select></div>
     <div class="set col"><label>Empfindlichkeit<small>Mehr findet mehr Töne, aber auch mehr falsche</small></label><input type="range" id="sens" min="0" max="100" value="50" aria-label="Empfindlichkeit"></div>
     <div class="set" style="display:none"><label>Noten prüfen<small id="pruefinfo">Führt zu den Stellen, bei denen sich die App nicht sicher ist</small></label><button class="mini" id="pruefen">Öffnen</button></div>
+    <div class="set" id="rowton" style="display:none"></div>
     <div class="set" id="rowmidiaus" style="display:none"><label>Noten als Datei speichern<small id="midiausinfo" aria-live="polite">Als MIDI, für Notenprogramme und E-Pianos</small></label><button class="mini" id="midiaus">Speichern</button></div>
     <div class="set"><label>Neu analysieren<small id="bkinfo">Rechnet die KI-Erkennung nochmal durch</small></label><button class="mini" id="reanalyze">Starten</button></div>
     <div class="set" style="display:none"><label>Vorige Noten<small>Die Noten von vor dem letzten Neu-Analysieren</small></label><button class="mini" id="vornoten">Zurückholen</button></div>
@@ -3272,6 +3273,8 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
 <script src="ktnotes.js"></script>
 <script src="ktlr.js"></script>
 <script src="ktstufen.js"></script>
+<script src="ktfinger.js"></script>
+<script src="kttonart.js"></script>
 <script src="ktpruefen.js"></script>
 <script src="ktmididatei.js"></script>
 <script src="ktausdruck.js"></script>

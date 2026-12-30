@@ -441,8 +441,8 @@ function openFileGo(f) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(f);
   v.src = objUrl; S.speed = S.set.speed0 || 1; v.playbackRate = S.speed;
-  VORP = null; S.korr = null; S.zw = null; S.noPreset = false; S.demo = false; S.presetRev = null; S.presetWeg = false; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
-  S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.stufe = stufeLesen(f.name + ':' + f.size) || (f.name === BSP_FILE ? bspStufe(f.name + ':' + f.size) : S.basis); S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
+  VORP = null; S.korr = null; S.fwl = null; S.zw = null; S.noPreset = false; S.demo = false; S.presetRev = null; S.presetWeg = false; S.presetUpd = false; S.erk = null; S.diag = null; S.vidHands = null; S.vidHandsOk = false; S.file = f; S.name = f.name; S.key = 'kt:song:v7:' + f.name + ':' + f.size;
+  S.notes = []; S.raw = null; S.orig = null; S.um = 0; S.ped = 0; S.s3 = null; S.still = KTStill(f.name); S.basis = smVon(f.name).basis || 3; S.ton = window.KTTonart ? KTTonart.lies(f.name + ':' + f.size) : 0; S.stufe = stufeLesen(f.name + ':' + f.size) || (f.name === BSP_FILE ? bspStufe(f.name + ':' + f.size) : S.basis); S.A = S.B = null; S.loopOn = false; S.stepOn = false; S.stopAt = null; S.focus = 'B';
   S.songId = f.name + ':' + f.size; var _known = libList().filter(function (x) { return x.id === S.songId; })[0]; S.isNew = !_known;
   setSongName(S.nameOverride || (_known && _known.name) || prettyName(f.name)); SEC = []; if (P.active) pracStop(); BK.later = null; libAdd(f); S.nameOverride = null;
   $('empty').style.display = 'none'; homeOn(false); awakeSet(true); awakeSync();
@@ -504,15 +504,20 @@ function korrAnwenden() {
   window.KTPruefen.anwenden(S.notes, S.korr);
   if (S.zw) S.zw = S.zw.filter(function (z) { return !S.korr.some(function (k) { return k.p === z.p && Math.abs(k.s - z.s) < 0.13; }); });
 }
+/* 30.12.2026 eigene Finger (ktfinger.js, Schalter finger30, aus): S.fwl sind die gewählten, n.fw steht am Ton. FSV zählt mit, damit Hand und Fingersatz neu gerechnet werden */
+var FSV = 0;
+function finger30On() { return !!window.KTFinger && KTFinger.an(S.set); }
+function fingerFest() { if (!finger30On() || !(S.fwl || FSV)) return; FSV++; KTFinger.anwenden(S.notes, S.demo ? null : S.fwl, S.um); }
 function pruefOeffnen() {
   if (S.demo || !S.notes.length || !window.KTPruefen) return; v.pause();
   if (S.orig) { S.notes = S.orig; S.orig = null; }   /* geprüft werden immer alle Töne, nicht die vereinfachte Stufe */
-  var id = S.songId;
-  window.KTPruefen.oeffnen({ noten: S.notes, zweifel: S.zw, korr: S.korr || [], datei: S.file, video: isVideoFile(S.file), name: songName(), farben: { L: getComputedStyle(document.body).getPropertyValue('--left').trim() || '#FFA04C', R: getComputedStyle(document.body).getPropertyValue('--right').trim() || '#5DB9FF' }, fertig: function (neu, K, rest) {
+  var id = S.songId, fwl = (S.fwl || []).slice();
+  window.KTPruefen.oeffnen({ finger: finger30On() ? { L: fwl, rechne: function () { FSV++; KTFinger.anwenden(S.notes, fwl, 0); handPlans(); } } : null, noten: S.notes, zweifel: S.zw, korr: S.korr || [], datei: S.file, video: isVideoFile(S.file), name: songName(), farben: { L: getComputedStyle(document.body).getPropertyValue('--left').trim() || '#FFA04C', R: getComputedStyle(document.body).getPropertyValue('--right').trim() || '#5DB9FF' }, fertig: function (neu, K, rest, fneu) {
     if (S.songId !== id) return;
     if (neu) { S.korr = K.length ? K : null; S.zw = rest.length ? rest : null; S.notes.forEach(function (n) { n.f = null; }); }
+    if (fneu) S.fwl = fwl.length ? fwl : null;
     finishNotes(false);
-    if (neu) { saveSong(); toast(S.erk === 'm1' ? 'Gespeichert' : 'Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
+    if (neu || fneu) { saveSong(); toast(S.erk === 'm1' ? 'Gespeichert' : 'Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.'); }
   } });
 }
 /* Grund merken. Nur nicht geladen (kein Netz) heißt nicht, dass es auf diesem Gerät nie geht: beim nächsten Öffnen neu versuchen, sofern Netz da ist (erkAlt) */
@@ -615,7 +620,7 @@ function saveSong() {
   if (S.still && !S.demo) { try { localStorage.setItem(S.key, JSON.stringify({ v: 2, sm: 1, A: ab[0], B: ab[1] })); } catch (e) {} libWegJetzt(); return; }   /* Noten der Sammlung kommen aus der App, nicht aus dem Speicher */
   if (S.demo || !S.notes.length) return;   /* 12.12.: leere Notenlisten nicht speichern (sonst blieb ein Eintrag ohne Töne in der Bibliothek) */
   var js = JSON.stringify({
-    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { var r = [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; var hs = typeof n.hs === 'number' && isFinite(n.hs); if (hs || n.u) r.push(hs ? +n.hs.toFixed(1) : null); if (n.u) r.push(n.u); return r; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0, kr: S.korr && S.korr.length ? S.korr : undefined, zw: S.zw && S.zw.length ? S.zw : undefined
+    v: 2, pr: S.presetRev || null, ev: S.presetRev ? null : (S.erk || null), dg: S.diag && S.diag.weg ? S.diag : null, n: (S.orig || S.notes).map(function (n) { var r = [+n.s.toFixed(3), +n.e.toFixed(3), n.p, +n.a.toFixed(2), n.h, n.f, n.hx ? 1 : 0]; var hs = typeof n.hs === 'number' && isFinite(n.hs); if (hs || n.u) r.push(hs ? +n.hs.toFixed(1) : null); if (n.u) r.push(n.u); return r; }), A: ab[0], B: ab[1], hk: S.hki ? 1 : 0, kr: S.korr && S.korr.length ? S.korr : undefined, fw: S.fwl && S.fwl.length ? S.fwl : undefined, zw: S.zw && S.zw.length ? S.zw : undefined
   });
   /* 27.12. (Runde 6, W3): Das offene Stück hat keinen Platz bekommen (UNGES). Solange die Liste voll ist, werden seine Noten nicht lose gespeichert */
   if (UNGES === S.songId && !libList().some(function (x) { return x.id === S.songId; }) && libList().length >= LIBMAX) { ungesSag(); return; }
@@ -690,7 +695,7 @@ function loadSong() {
     /* aus einer eingebauten Liste, die inzwischen korrigiert wurde: neu laden (alte Speicher ohne Marke erkennt man an der Tonzahl) */
     var pid = d.pr ? d.pr.split(':')[0] : PRESET_OLD_N[d.n.length], prev = d.pr ? +d.pr.split(':')[1] : 1;
     if (pid && PRESET_REV[pid] && prev < PRESET_REV[pid]) { S.presetUpd = true; return false; }
-    S.presetRev = d.pr || null; S.presetWeg = !!(d.pr && PRESET_WEG[d.pr.split(':')[0]]); S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk; S.korr = d.kr && d.kr.length ? d.kr : null; S.zw = d.zw && d.zw.length ? d.zw : null;
+    S.presetRev = d.pr || null; S.presetWeg = !!(d.pr && PRESET_WEG[d.pr.split(':')[0]]); S.erk = d.ev || null; S.diag = d.dg || null; S.hki = !!d.hk; S.korr = d.kr && d.kr.length ? d.kr : null; S.fwl = window.KTFinger && d.fw ? KTFinger.rein(d.fw) : null; S.zw = d.zw && d.zw.length ? d.zw : null;
     S.notes = d.n.map(function (r) { var n = { s: r[0], e: r[1], p: r[2], a: r[3], h: r[4], f: r[5], hx: !!r[6] }; if (typeof r[7] === 'number') n.hs = r[7]; if (r[8]) n.u = r[8]; return n; });   /* 26.12.: achter Wert = Sicherheit der Hand (über 0 rechts, unter 0 links), fehlt bei älteren Stücken */
     S.A = d.A; S.B = d.B; return true;
   } catch (e) { return false; }
@@ -1218,10 +1223,12 @@ function stufeAnwenden() {
   if (S.demo || !S.notes.length) return;
   var N = S.orig || S.notes, r = stufeNoten(S.stufe); if (!r) return;
   if (!S.presetRev && r.n.length === N.length) r = { n: N, um: 0, tempo: 1 };   /* einfaches Video: Mittel hätte nichts wegzulassen, dann bleibt die Aufnahme */
-  if (r.n === N) { if (!S.orig) return; S.orig = null; S.um = 0; S.stufeT = 1; S.notes = N; S._beat = null; fertigNotes(false); }
+  /* 30.12. Tonart (kttonart.js, Schalter tonart30): kommt auf die Stufe obendrauf. nurTon: sonst ist es das Original, dann zählen auch dessen Sterne */
+  var ton = tonArt(), k = ton ? KTTonart.grenze(r.n, ton) : 0; if (S.tonK && !k) fingerTemplates.sig = ''; S.tonK = k; S.nurTon = r.n === N && !!k;
+  if (r.n === N && !k) { if (!S.orig) return; S.orig = null; S.um = 0; S.stufeT = 1; S.notes = N; S._beat = null; fertigNotes(false); }
   else {
-    var hk = S.hki; S.orig = N; S.um = r.um; S.stufeT = r.tempo; S.hki = true; S._beat = null;
-    S.notes = r.n.map(function (n) { return { s: n.s, e: n.e, p: n.p, a: n.a, h: n.h, h0: n.h, hx: true, f: null }; }); fertigNotes(false); S.hki = hk;
+    var hk = S.hki; S.orig = N; S.um = r.um + k; S.stufeT = r.tempo; S.hki = true; S._beat = null;
+    S.notes = r.n.map(function (n) { return { s: n.s, e: n.e, p: n.p + k, a: n.a, h: n.h, h0: n.h, hx: true, f: null }; }); fertigNotes(false); S.hki = hk;
   }
   tonAus(TONAUS); if (window.KTKlang) KTKlang.neu(); stufeZeigen();
 }
@@ -1235,7 +1242,22 @@ function stufeSetzen(st) {
   S.stufe = st; stufeMerken(S.songId, st); S.stopAt = null; stufeAnwenden(); stufeTempo(); stufeZeigen(); seekDisp(t); libTouch(); updateUI(); dirty();
   if (M.on) { for (var k = 0; k < S.vevents.length && S.vevents[k].t < t - 0.05;) k++; if (k < S.vevents.length) micTarget(k, null); else micStop(); }   /* Mithören hört ab jetzt auf die Töne der neuen Stufe */
   else if (lief) { var pl = v.play(); if (pl && pl.catch) pl.catch(function () {}); }
-  if (S.speed < 1 || S.um) toast(KTStufen.NAMEN[st] + (S.speed < 1 ? ', Tempo ' + Math.round(S.speed * 100) + ' Prozent' : '') + (S.um ? ', in einer leichteren Tonart' : ''));
+  if (S.speed < 1 || S.um !== (S.tonK || 0)) toast(KTStufen.NAMEN[st] + (S.speed < 1 ? ', Tempo ' + Math.round(S.speed * 100) + ' Prozent' : '') + (S.um !== (S.tonK || 0) ? ', in einer leichteren Tonart' : ''));
+}
+function tonArt() { return window.KTTonart && KTTonart.an(S.set) && !S.demo && !lekt() ? S.ton || 0 : 0; }
+function tonSetzen(k) {
+  if (S.demo || !S.songId) return; var t = T(), lief = !v.paused && !P.active; if (P.active) pracStop(); if (!v.paused) v.pause();
+  S.ton = k; KTTonart.merk(S.songId, k); S.stopAt = null; stufeAnwenden(); seekDisp(t); updateUI(); dirty();
+  if (M.on) { for (var i = 0; i < S.vevents.length && S.vevents[i].t < t - 0.05;) i++; if (i < S.vevents.length) micTarget(i, null); else micStop(); }
+  else if (lief) { var pl = v.play(); if (pl && pl.catch) pl.catch(function () {}); }
+}
+/* dieselbe Zeile im Übungsbogen (nach den Stufen) und in „Dieses Stück“ */
+function tonZeilen() {
+  var r = $('pton'), da = window.KTTonart && KTTonart.an(S.set) && !S.demo && S.notes.length > 0 && !lekt(), el = $('rowton'); if (el) el.style.display = da ? '' : 'none';
+  if (!da) { if (r) r.remove(); return; }
+  if (!r && $('pstufen')) { r = document.createElement('div'); r.id = 'pton'; r.className = 'set'; $('pstufen').parentNode.insertBefore(r, $('pstufen').nextSibling); }
+  var k = S.orig && S.tonK || 0, lo = 999, hi = 0; S.notes.forEach(function (n) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); });
+  [r, el].forEach(function (z) { if (z) KTTonart.zeile(z, { k: k, tief: k > -KTTonart.MAX && (k > 0 || lo > 21), hoch: k < KTTonart.MAX && (k < 0 || hi < 108), leicht: !!S.orig && S.um !== k, ton: !S.still && S.erk !== 'm1', los: function (n) { tonSetzen(n); tonZeilen(); } }); });
 }
 function stufeZeigen() {
   var b = $('stufebtn'); if (!b) return; var an = !S.demo && S.notes.length > 0 && !lekt(); b.style.display = an ? '' : 'none'; if (!an) return;
@@ -1277,8 +1299,9 @@ function stufenWahl() {
   stufenBlatt({ name: songName(), klein: 'Wie schwer soll es sein?', bild: songThumb(S.songId), jetzt: S.stufe, basis: S.basis, wahl: S.basis === 3 ? W : null, los: stufeSetzen });
 }
 function finishNotes(fresh) {
-  S.orig = null; S.um = 0; fertigNotes(fresh);
-  if (S.stufe && S.stufe !== S.basis) { stufeAnwenden(); if (!fresh) stufeTempo(); } else { tonAus(TONAUS); if (window.KTKlang) KTKlang.neu(); }
+  S.orig = null; S.um = 0; S.tonK = 0; S.nurTon = false; fertigNotes(fresh);
+  var andere = S.stufe && S.stufe !== S.basis; if (andere || tonArt()) { stufeAnwenden(); if (!fresh && andere) stufeTempo(); }
+  if (!andere && !S.orig) { tonAus(TONAUS); if (window.KTKlang) KTKlang.neu(); }
   stufeZeigen();
 }
 function fertigNotes(fresh) {
@@ -1342,6 +1365,7 @@ function fertigNotes(fresh) {
   /* mit dem Originalvideo geprüft (echte Hände des Pianisten): diese Zuteilung steht fest */
   S.notes.forEach(function (n) { if (n.hx && n.h0 && n.h !== n.h0) { n.h = n.h0; needF = true; } });
   if (fresh || needH || needF) { S.notes.forEach(function (n) { n.f = null; }); fingering('L'); fingering('R'); }
+  fingerFest();
   /* neues Stück: Kamera und Trennlinie neu beginnen (nichts vom vorigen Stück oder der Demo mitnehmen), Ausschnitt springt sofort richtig */
   AV.s = null; AV.w = null; AV.split = false; AV.a = {}; AV.b = {}; AV.off = null; AV.on = null; AV.t = -9; vis.a = null;
   applyView(); updateUI(); dirty();
@@ -2935,7 +2959,7 @@ function fingerDP(ev, side) {
         if (isBlack[p] && f === 1) cost += m > 1 ? FP.bT1c : FP.bT1;          /* Daumen möglichst nicht auf Schwarz (außer Akkord/Oktave) */
         if (isBlack[p] && f === 5) cost += m > 1 ? FP.bT5c : FP.bT5;
         if (f >= 4 && m === 1) cost += FP.weak;
-        if (ps[i].fv && ps[i].fv !== f) cost += FP.vid;                 /* Vorlage vom echten Pianisten (aus dem Video erkannt) */                           /* schwächere Finger etwas seltener */
+        if (ps[i].fv && ps[i].fv !== f) cost += FP.vid; if (ps[i].fw && ps[i].fw !== f) cost += 1e4;                 /* Vorlage vom echten Pianisten (aus dem Video erkannt) */                           /* schwächere Finger etwas seltener */
         for (var j = i + 1; j < m; j++) cost += spanCost(f, p, c[j], ps[j].p, side, false);
       }
       return { fs: fs, c: cost };
@@ -2980,7 +3004,7 @@ function fingerDP(ev, side) {
   for (var pass = 0; pass < FP.fig; pass++) st.forEach(function (s, k) {
     if (s.ps.length > 1) return;   /* Griffe (Oktaven, Akkorde) behalten ihren Fingersatz */
     s.ps.forEach(function (n, i) {
-      if (n.fv) return;            /* Finger vom echten Pianisten bleibt */
+      if (n.fv || n.fw) return;            /* Finger vom echten Pianisten bleibt */
       var cnt = {}, tot = 0;
       for (var q = k - 8; q <= k + 8; q++) { var o = st[q]; if (!o || Math.abs(o.e.s - s.e.s) > 1.6) continue; o.ps.forEach(function (m) { if (m.p === n.p && m.hf) { cnt[m.hf] = (cnt[m.hf] || 0) + 1; tot++; } }); }
       if (tot < 3) return;
@@ -3185,6 +3209,7 @@ function finger24(ev, side) {
   /* zwei Durchgänge: der zweite kennt die Figuren des Stücks und greift dieselbe Figur (auch eine Oktave höher) immer gleich, wie es ein Mensch übt */
   var G = {}, M = f24Weg(ev, side, null, G); if (M && F24.figur) f24Weg(ev, side, M, G);   /* G: Griffe und Übergänge des ersten Durchgangs, der zweite rechnet sie nicht noch einmal */
   if (M && FIGUR5.an && f24Gleich(G.st, side)) f24Weg(ev, side, {}, G);   /* dritter Durchgang nur, wenn gleiche Stellen verschieden gegriffen sind */
+  if (G.st && ev.some(function (e) { return e.n.some(function (n) { return n.fw; }); })) { window.KTFinger.eng(G.st); f24Weg(ev, side, null, G); }   /* 30.12. selbst gewählte Finger (ktfinger.js) */
 }
 function f24Weg(ev, side, FM, G) {
   var W = F24, KB = {}, st = G.st || [], k, i, j;
@@ -3199,7 +3224,7 @@ function f24Weg(ev, side, FM, G) {
         for (var b = a + 1; b < m; b++) c += f24Griff(q[a], p, q[b], ps[b].p, side) / Math.max(1, m - 1);
       }
       if (m > 2) c += W.form * f24Form(q, ps, side);
-      return { f: f, c: c };
+      return { f: f, c: c, b: c };
     });
     st.push({ s: e.s, ps: ps, K: K, gl: gl });
   });
@@ -3407,7 +3432,7 @@ var FS24_AUS = /[?&]finger=0/.test(location.search);   /* Rückfall: ?finger=0 (
 function fs24On() { return !FS24_AUS && S.set.fs24 !== false; }
 function handPlans() {
   var nL = 0; for (var i = 0; i < S.notes.length; i++) if (S.notes[i].h === 'L') nL++;
-  var wo = (weichOn() ? 'f' : '') + (fs24On() ? 'g' : ''), sig = wo + (handGrob() ? 'r' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
+  var wo = (weichOn() ? 'f' : '') + (fs24On() ? 'g' : '') + (S.tonK ? 't' + S.tonK : '') + (FSV ? 'p' + FSV : ''), sig = wo + (handGrob() ? 'r' : '') + S.notes.length + '|' + nL + '|' + (S.songId || S.key || '') + '|' + Math.round(HKL * 10) + '|' + JSON.stringify(HSTY);
   if (sig !== HPL.sig || HPL.n !== S.notes) { HPL.sig = sig; HPL.n = S.notes;   /* dasselbe Stück neu geöffnet: gleiche Kennung, aber neue Noten ohne Finger */ HPL.nk = (S.fvName || '') + wo + S.notes.length + '|' + nL + '|' + (S.songId || S.key || ''); HPL.L = planHand('L'); HPL.R = planHand('R'); }
   return HPL;
 }
@@ -5376,7 +5401,7 @@ function teileVon(N) {
   return SEC;
 }
 /* Fortschritt je Stück: Sterne je Abschnitt und Hand */
-function progKey() { return 'kt:prog:' + (S.orig ? 's' + S.stufe + ':' : '') + (S.songId || S.key || 'x'); }   /* jede Stufe sammelt eigene Sterne */
+function progKey() { return 'kt:prog:' + (S.orig && !S.nurTon ? 's' + S.stufe + ':' : '') + (S.songId || S.key || 'x'); }   /* jede Stufe sammelt eigene Sterne */
 /* 25.12. (Prüfung): Neu analysieren und der Regler Empfindlichkeit teilen ein Stück oft anders ein. Dann galt der Stand als leer, und der nächste Stern
    überschrieb alle alten (nachgestellt: 27 Sterne auf 1). Jetzt stehen die Anfänge der Teile dabei (t): jeder neue Teil übernimmt die Sterne des alten Teils,
    der ihn mindestens zur Hälfte abdeckt, das ganze Stück behält seine. Frühere Einteilungen bleiben im Eintrag (v, höchstens 4) und gelten beim Zurückstellen wieder. */
@@ -6110,7 +6135,7 @@ function openPractice() {
   if (lekt() && KTLektion.ueben()) return;
   if (!SEC.length) buildSections();
   var h = '', st = streakInfo();
-  stufenReihe();
+  stufenReihe(); tonZeilen();
   $('pstat').textContent = st.today ? 'Heute ' + st.today + ' min geübt' : 'Wähle, wie du übst.';
   var tEl = $('toast'); if (tEl) tEl.style.display = 'none';
   ['wait', 'play', 'watch'].forEach(function (m) { var b = document.querySelector('#pmodes button[data-m="' + m + '"]'); if (b) { b.classList.toggle('on', PS.mode === m); b.setAttribute('aria-checked', PS.mode === m ? 'true' : 'false'); } });
@@ -7919,6 +7944,7 @@ function syncSheetPages() {
   $('stkname').textContent = nm ? 'Gilt nur für „' + nm + '“.' : 'Gilt nur für das geladene Stück.';
   var show = function (id, on) { var el = $(id); if (el) { el = el.closest('.set'); if (el) el.style.display = on ? '' : 'none'; } };
   var pl = own ? pruefListe() : []; show('pruefen', own && !!S.file && pruefOn()); if ($('pruefinfo')) $('pruefinfo').textContent = !pl.length ? 'Jeden Ton antippen, Hand ändern, löschen oder neu setzen' : pl.length === 1 ? 'Bei 1 Stelle ist sich die App nicht sicher' : 'Bei ' + pl.length + ' Stellen ist sich die App nicht sicher';
+  tonZeilen();
   if (window.KTMidiAus) KTMidiAus.zeile(song);   /* 30.12. Noten als Datei speichern (ktmidiaus.js, Schalter midi30) */
   show('sens', own && !!S.raw); show('reanalyze', own && !!S.file && S.erk !== 'm1'); show('vornoten', own && !!S.file && vorDa()); show('erkcopy', own); show('tVideo', vid); show('sSync', vid || (!!S.file && (parseInt(S.set.sync, 10) || 0) !== 0));   /* 26.12. (F37): ohne Video nur, solange noch ein Versatz steht (damit man ihn zurücknehmen kann) */ show('xopen', song);
   /* Alte Handstile nur, wenn sie in der aktiven Ansicht wirken */
