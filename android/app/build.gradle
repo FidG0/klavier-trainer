@@ -32,7 +32,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (ksFile.exists()) signingConfig signingConfigs.release   /* ohne Schlüssel entsteht eine unsignierte Datei zum Prüfen */
         }
     }
 

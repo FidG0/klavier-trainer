@@ -1,7 +1,7 @@
 {
   "name": "klavier-trainer",
   "productName": "Klavando",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Klavando für Windows",
   "main": "main.js",
   "author": "Marvin",
@@ -27,6 +27,10 @@
     "directories": {
       "output": "dist"
     },
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
     "afterPack": "./afterpack.js",
     "win": {
       "target": [

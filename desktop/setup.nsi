@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !define NAME "Klavando"
-!define VER "1.0.0"
+!define VER "1.1.0"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\de.fidg0.klaviertrainer"
 Name "${NAME}"
 OutFile "dist\Klavier-Trainer-Setup.exe"
@@ -11,7 +11,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 128
 BrandingText "Klavando ${VER}"
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey /LANG=1031 "ProductName" "Klavando"
 VIAddVersionKey /LANG=1031 "FileDescription" "Klavando Installation"
 VIAddVersionKey /LANG=1031 "FileVersion" "${VER}"
