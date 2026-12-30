@@ -4742,7 +4742,7 @@ function micUrteil(r, t) {
     M.i = k;
   } else if (r.status === 'wrong') {
     recLog('wrong', { k: M.i, heard: r.wrong || [], missing: r.missing || [] });
-    M.bad++; M.fails = (M.fails || 0) + 1; HH.fa++; HH.hat = M.midi ? 2 : 1; HH.ruh = now; P.combo = 0; pracOnWrong(M.i); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
+    M.bad++; M.fails = (M.fails || 0) + 1; HH.fa++; HH.hat = M.midi ? 2 : 1; HH.ruh = now; P.combo = 0; pracOnWrong(M.i, r.wrong && r.wrong.length ? 0 : 1); flashKeys((r.wrong && r.wrong.length) ? r.wrong : M.E, false);
     var heard = (r.wrong || []).map(nmo).join(', '), miss = (r.missing || []).map(nmo).join(' + ');
     var msg = heard ? (M.midi ? 'Gedrückt: ' : 'Gehört: ') + heard + '. Gesucht: ' + M.E.map(nmo).join(' + ') : (M.midi ? 'Es fehlt: ' : 'Nicht alles gehört. Es fehlt: ') + (miss || M.E.map(nmo).join(' + '));
     if (lekt()) micShow(M.E, r.ok, 'nah', lektFalsch(r.wrong || [], M.E, r.missing || []), 'Fast');   /* 26.12. (N17): kein rotes „Falsch“, sondern wohin es geht */
@@ -5063,7 +5063,7 @@ function midiTaste(p, an, t) {
   if (an) HH.taste = performance.now();
   if (M.on && M.midi) {
     /* Im Fluss läuft das Video weiter, da fragt niemand nach falschen Tasten: jede, die weder dran ist noch zur anderen Hand gehört, zählt darum sofort als Fehler */
-    if (an && P.active && P.mode === 'wait' && !P.fin && !v.paused && M.i <= P.k1 && [M.i - 1, M.i, M.i + 1].every(function (k) { return evPitches(k).indexOf(p) < 0; }) && (andereHand(S.vevents[M.i].t) || []).indexOf(p) < 0) { P.bad[M.i] = true; M.bad++; P.combo = 0; flashKeys([p], false, 0.6); }
+    if (an && P.active && P.mode === 'wait' && !P.fin && !v.paused && M.i <= P.k1 && [M.i - 1, M.i, M.i + 1].every(function (k) { return evPitches(k).indexOf(p) < 0; }) && (andereHand(S.vevents[M.i].t) || []).indexOf(p) < 0) { pracOnWrong(M.i, 0); M.bad++; P.combo = 0; flashKeys([p], false, 0.6); }
     if (an) M.fo.taste(p, t - M.t0); M.ses.taste(p, t - M.t0, an); midiTick();
   }
   else if (an && !M.on && !S.demo && v.paused && !P.active) flashKeys([p], true, 0.35);   /* ohne Übung leuchtet die Taste kurz: man sieht sofort, dass das Kabel geht */
@@ -5555,6 +5555,7 @@ function pracStart(sec, hand, mode, spot) {
   P.k0 = k0; P.k1 = k1; P.ev = []; for (i = k0; i <= k1; i++) P.ev.push({ k: i, t: E[i].t, ps: evPitches(i) });
   clearTimeout(P.ausT); P.aus = null; P.halt = null;
   P.bad = {}; P.hit = {}; P.offs = []; P.flowTo = null; P.open = []; P.nextK = 0; P.active = true; P.t0 = Date.now();
+  if (window.KTKoennen) KTKoennen.start();   /* 30.12.: Können (ktkoennen.js) */
   clearTimeout(P.auto); P.auto = null;
   $('pracbtn').classList.add('on'); pracSperre(); updateUI();
   if (mode === 'watch') {
@@ -5567,7 +5568,7 @@ function pracStart(sec, hand, mode, spot) {
     if (mode === 'wait') {
       if (hoerTestFaellig()) { tonAus(false); v.pause(); hoerTest(function () { if (P.active) begin(); }); return; }
       tonAus(false); v.pause();
-      toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');
+      if (!(spot && spot.leise)) toast(secName(sec) + ' · ' + HN[hand] + ': spiel die leuchtenden Tasten');   /* leise: dieselbe Stelle läuft gleich noch einmal */
       micTarget(k0, null); toastOrt($('toast'));   /* die Hörleiste steht erst jetzt: den Hinweis darunter setzen (K3) */
     } else {
       /* Musik nur auf Wunsch (mit Kopfhörern), sonst hört das Mikro die Lautsprecher mit */
@@ -5599,7 +5600,7 @@ function pracStart(sec, hand, mode, spot) {
 function pracStop() {
   if (!P.active) return;
   countInStop(); flussAus();
-  P.active = false; P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null; clearTimeout(P.ausT); P.aus = null;
+  P.active = false; if (window.KTKoennen) KTKoennen.stopp(); P.flowTo = null; P.open = []; clearTimeout(P.auto); P.auto = null; clearTimeout(P.ausT); P.aus = null;
   tonAus(false); S.loopOn = false; hideRes(); $('pracbtn').classList.remove('on');
   if (P.ab) { if (P.ab[2] === S.songId) { S.A = P.ab[0]; S.B = P.ab[1]; } P.ab = null; }   /* Anfang und Ende der Übung gehören nicht zum Stück (vorher standen sie beim nächsten Öffnen als „A 0:00 B 0:09“ da) */
   if (P.byMic && M.on) micStop(); P.byMic = false;
@@ -5621,7 +5622,7 @@ function pracOnOk(k) {
   if (PS.flow) { setTimeout(function () { if (P.active) pracFlow(k + 1); }, 160); return true; }
   return false;
 }
-function pracOnWrong(k) { if (P.active && P.mode === 'wait') P.bad[k] = true; }
+function pracOnWrong(k, art) { if (P.active && P.mode === 'wait') { P.bad[k] = true; if (window.KTKoennen) window.KTKoennen.fehler(k, art); } }   /* art: 0 falscher Ton, 1 verpasst */
 /* ---- „Warten“ im echten Tempo (24.12.2026) ----
    Vorher: Ton erkannt, 0,16 s Pause, Video läuft, hält 0,2 s vor dem nächsten Ton, danach hört die App 0,55 s nicht hin. Wer flüssig spielte, wurde überhört.
    Jetzt: Sitzt ein Ton, gilt sofort der nächste, und das Video läuft einfach weiter. Es hält nur an, wenn der nächste Ton ausbleibt.
@@ -5688,7 +5689,7 @@ function flussSchritt(tm) {
     /* ein Ton daneben oder überhört, der übernächste sitzt aber zur richtigen Zeit: weiterlaufen statt mitten im Stück hängen bleiben. Der Ton davor zählt als Fehler */
     if (weiter) {
       var q2 = (o.t - F.last) / ((E[k + 1].t - E[k - 1].t) / sp / F.tempo);   /* am Tempo des Spielers gemessen */
-      if (q2 > 0.7 && q2 < 1.5 && weiter.join() !== ps.join() && !flussEcho(o.t, weiter) && flussHoert(o, weiter)(true).every(Boolean)) { flussOk(k, F.last + (o.t - F.last) * (E[k].t - E[k - 1].t) / Math.max(0.01, E[k + 1].t - E[k - 1].t), false, tm); flussOk(k + 1, o.t, true, tm); return true; }
+      if (q2 > 0.7 && q2 < 1.5 && weiter.join() !== ps.join() && !flussEcho(o.t, weiter) && flussHoert(o, weiter)(true).every(Boolean)) { flussOk(k, F.last + (o.t - F.last) * (E[k].t - E[k - 1].t) / Math.max(0.01, E[k + 1].t - E[k - 1].t), false, tm, F.ons.some(function (x) { return x.t > F.last + 0.1 && x.t < o.t - 0.1 && !flussEcho(x.t, ps) && M.fo.wucht(x.t) >= 0.3; }) ? 0 : 1); flussOk(k + 1, o.t, true, tm); return true; }
     }
   }
   return false;
@@ -5696,13 +5697,13 @@ function flussSchritt(tm) {
 /* Ton k sitzt (gut) oder wurde übergangen: Rückmeldung, dann ist sofort der nächste dran */
 function eineHand(k, a, b) { var h = {}; S.vevents[k].idx.forEach(function (i) { var n = S.vnotes[i]; if (n.p === a || n.p === b) h[n.p] = n.h; }); return h[a] === h[b]; }
 /* gut: true Treffer, false Fehler, null ging weiter, obwohl ein Ton fehlte (weder grün noch Fehler, im Ergebnis kein Treffer) */
-function flussOk(k, on, gut, tm) {
+function flussOk(k, on, gut, tm, art) {
   var F = M.fl, E = evPitches(k);
   if (F.last != null && k > 0) { var dt = (S.vevents[k].t - S.vevents[k - 1].t) / (S.speed || 1), q = dt / Math.max(0.01, on - F.last); if (dt > 0.08 && q > 0.4 && q < 1.8) F.tempo += clamp(dt, 0.1, 0.5) * (clamp(q, 0.5, 1.5) - F.tempo); }
   F.k = k; F.last = on; F.ons = F.ons.filter(function (o) { return o.t > on; });
   recLog(gut ? 'ok' : gut === null ? 'halb' : 'skip', { k: k, fluss: 1 });
   if (gut) { hhWeg(); M.ok++; if (P.active && !P.bad[k]) P.hit[k] = true; P.combo = M.fails ? 0 : (P.combo || 0) + 1; hitFx(P.combo >= 5 ? 'Stark' : 'Richtig', 'good'); flashKeys(E, true); }
-  else if (gut === false) { M.bad++; P.combo = 0; pracOnWrong(k); flashKeys(E, false, 0.6); }
+  else if (gut === false) { M.bad++; P.combo = 0; pracOnWrong(k, art); flashKeys(E, false, 0.6); }
   M.hide = 0; flussWeiter(k, tm);
 }
 /* KTSession hält manche gesprochene Silbe für einen Ton. Passt bei keinem Anschlag der letzten 0,8 s der neue Klang zu den gesuchten Tasten, war es keiner */
@@ -5794,7 +5795,7 @@ function followTick(L, Ls, tm) {
       var on = M.ses.ons, tOn = ta - 0.06;
       for (var q2 = on.length - 1; q2 >= 0; q2--) if (on[q2] <= ta + 0.01 && on[q2] >= ta - 0.16) { tOn = on[q2]; break; }
       var off = (tv - (tm + micAlter(tm) - tOn + (M.midi ? 0 : M.lat || 0.03)) * sp - o.e.t) / sp;   /* Sekunden, + = zu spät */
-      P.hit[o.j] = true; P.offs.push(off); flashKeys(o.e.ps, true);
+      P.hit[o.j] = true; P.offs.push(off); o.e.off = off; flashKeys(o.e.ps, true);
       timingChip(off);
       return false;
     }
@@ -5887,7 +5888,7 @@ function followNeu(tm) {
     if (e.ps.every(function (p) { return e.got[p] != null; })) {
       var off = (Math.min.apply(null, e.ps.map(function (p) { return e.got[p]; })) - e.t) / sp;   /* Sekunden, + = zu spät */
       if (off < -0.12 && tv < e.t + 0.25 * sp) continue;   /* zu früh erst melden, wenn kein besserer Anschlag mehr kommt */
-      P.hit[j] = true; P.offs.push(off); flashKeys(e.ps, true); timingChip(off);
+      P.hit[j] = true; P.offs.push(off); e.off = off; flashKeys(e.ps, true); timingChip(off);
     } else if (tv > e.w1 + 0.28 * sp) { P.bad[j] = true; flashKeys(e.ps, false, 0.6); }
   }
   P.nextK = j;
@@ -5966,9 +5967,11 @@ function pracFinish() {
     var e2 = P.ev[j2], k2 = P.mode === 'play' ? j2 : e2.k, ok2 = !!P.hit[k2], ve = S.vevents[e2.k], hh = {};
     if (ve) ve.idx.forEach(function (ix) { var nn = S.vnotes[ix]; if (nn && nn.h) hh[nn.h] = 1; });
     Object.keys(hh).forEach(function (hk) { if (hs[hk]) { hs[hk][1]++; if (ok2) hs[hk][0]++; } });
-    if (!ok2 && tricky.length < 3 && (!tricky.length || e2.t - tricky[tricky.length - 1].t > 1.2)) tricky.push({ t: e2.t, ps: e2.ps });
+    if (!window.KTKoennen && !ok2 && tricky.length < 3 && (!tricky.length || e2.t - tricky[tricky.length - 1].t > 1.2)) tricky.push({ t: e2.t, ps: e2.ps });
   }
-  showRes({ title: (P.spot ? 'Stelle bei ' + fmt(P.spot.t, 0) : secName(P.sec)) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky });
+  /* 30.12.: Hier standen die ersten drei Fehler der Reihe nach. Jetzt die drei Stellen, an denen es am dichtesten hakt, mit stellen30 auch über frühere Durchläufe */
+  var KE = window.KTKoennen ? KTKoennen.ende({ pct: pct, stars: stars, sp: sp }) : null; if (KE) { if (KE.weiter) return; tricky = KE.tricky; }
+  showRes({ title: (P.spot ? 'Stelle bei ' + fmt(P.spot.t, 0) : secName(P.sec)) + ', ' + HN[P.hand], stars: stars, pct: Math.round(pct * 100), det: det, det2: det2 || tempoMsg, det3: det2 && !(KE && KE.tempo && tempoMsg === 'Tempo ' + Math.round(sp * 100) + ' %') ? tempoMsg : '', hands: P.hand === 'B' ? hs : null, tricky: tricky, koe: KE });
 }
 function showRes(r) {
   $('rtitle').textContent = r.title;
@@ -5976,11 +5979,12 @@ function showRes(r) {
   var rp = $('rpct'), t0 = performance.now(), target = r.pct;
   (function cnt() { var f = Math.min(1, (performance.now() - t0) / 700); f = 1 - Math.pow(1 - f, 3); rp.textContent = Math.round(target * f) + ' %'; if (f < 1) requestAnimationFrame(cnt); })();
   $('rdet').textContent = r.det; $('rdet2').textContent = r.det2 || ''; $('rdet3').textContent = r.det3 || '';
+  if (window.KTKoennen) KTKoennen.karte(r.koe);
   /* Balken je Hand und knifflige Stellen zum Antippen */
   var hb = '';
   if (r.hands) ['L', 'R'].forEach(function (hk) { var q = r.hands[hk]; if (!q[1]) return; var pc = Math.round(q[0] / q[1] * 100); hb += '<div class="rh ' + hk + '"><span>' + HN[hk] + '</span><b>' + pc + ' %</b><i><em style="width:' + pc + '%"></em></i></div>'; });
   $('rhands').innerHTML = hb;
-  var tk = (r.tricky || []).map(function (q) { return '<button class="tk" data-t="' + q.t.toFixed(2) + '">' + fmt(q.t, 0) + '<small>' + q.ps.slice(0, 3).map(nmo).join(' ') + '</small></button>'; }).join('');
+  var tk = (r.tricky || []).map(function (q) { return '<button class="tk" data-t="' + q.t.toFixed(2) + '">' + fmt(q.t, 0) + '<small>' + q.ps.slice(0, 3).map(nmo).join(' ') + '</small>' + (q.art ? '<small class="ta">' + q.art + '</small>' : '') + '</button>'; }).join('');
   $('rtricky').innerHTML = tk ? '<p>Knifflige Stellen: tippen und nur diese Stelle üben</p><div>' + tk + '</div>' : '';
   Array.prototype.forEach.call(document.querySelectorAll('#rtricky .tk'), function (b) { b.onclick = function () {
       /* Nur diese Stelle üben: ein Stück davor bis kurz danach, im Warte-Modus ohne Zeitdruck */
@@ -6125,6 +6129,7 @@ function openPractice() {
   $('pprog').style.width = (tot ? Math.round(got / tot * 100) : 0) + '%'; $('pprogt').textContent = got + ' von ' + tot + ' Sternen gesammelt'; $('pprog').parentNode.classList.toggle('z0', !got); $('pprogt').style.display = got ? '' : 'none';   /* 15.12.: leerer Balken wirkte tot, ohne Sterne nur der Text */
   $('pgo').textContent = secName(fo.sec) + (PS.mode === 'watch' ? ' ansehen, ' : ' üben, ') + (fo.hand === 'B' ? 'beide Hände' : HN[fo.hand].replace('Rechte', 'rechte').replace('Linke', 'linke')); $('pgo').dataset.s = fo.sec; $('pgo').dataset.h = fo.hand;
   Array.prototype.forEach.call(document.querySelectorAll('#plist .stp'), function (b) { b.onclick = function () { pracStart(+this.dataset.s, this.dataset.h, PS.mode); }; });
+  if (window.KTKoennen) KTKoennen.bogen();
   $('psheet').style.display = 'block';
 }
 /* 14.12. (Masterprompt Üben: „Ansehen, Warten und Mitspielen eindeutig erklären. Mikrofon verweigert prüfen“):
@@ -6880,6 +6885,7 @@ if (window.KTLektion) KTLektion.start({
   liedUeben: function () { if (!SEC.length) buildSections(); pracStart(SEC.length ? 0 : -1, 'R', 'wait'); }, stopp: function () { if (P.active) pracStop(); else hideRes(); }, lieder: function () { homeSanft('lib'); }, lied: function (id) { var x = KTSammlung.liste.filter(function (y) { return y.id === id; })[0]; return x ? x.t : ''; },
   leichte: function () { return KTSammlung.liste.filter(function (y) { return y.st === 1 && y.g; }).map(function (y) { return y.id; }); }
 });
+if (window.KTKoennen) KTKoennen.init({ S: S, P: P, SEC: function () { return SEC; }, lekt: lekt, progKey: progKey, starsOf: starsOf, beatGrid: beatGrid, hitFx: hitFx, pracStart: pracStart });   /* 30.12. */
 v.addEventListener('play', function () { if ((lekt() || $('lkarte')) && !P.active) KTLektion.laeuft(); });
 v.addEventListener('ended', function () { if (lekt() && !P.active) KTLektion.gehoert(); });
 /* ---------- Bereiche der Startseite ---------- */

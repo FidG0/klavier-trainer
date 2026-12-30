@@ -1595,6 +1595,27 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Gespeichert": "Saved",
     "Gespeichert. Deine Änderungen bleiben auch nach „Neu analysieren“.": "Saved. Your changes stay even after “Analyze again”.",
     "Die Noten von vor dem letzten Neu-Analysieren": "The notes from before the last re-analysis",
-    "Die vorigen Noten sind wieder da.": "The previous notes are back."
+    "Die vorigen Noten sind wieder da.": "The previous notes are back.",
+    /* ---------- Können (30.12., ktkoennen.js) ---------- */
+    "falscher Ton": "wrong note",
+    "verpasst": "missed",
+    "zu früh": "too early",
+    "zu spät": "too late",
+    "{n} von 3 sauber": "{n} of 3 clean",
+    "Dreimal sauber": "Three clean runs",
+    "Jetzt mit dem Takt davor": "Now with the bar before",
+    "Dreimal sauber geschafft": "Three clean runs done",
+    "Dreimal sauber und mit dem Takt davor geschafft": "Three clean runs, plus the bar before",
+    "Dreimal sauber. Der Anschluss braucht noch etwas": "Three clean runs. The lead-in needs a little more",
+    "{n} Stern bei {m} %": "{n} star at {m}%",
+    "{n} Sterne bei {m} %": "{n} stars at {m}%",
+    "{n} Stern im Warten": "{n} star in Wait mode",
+    "{n} Sterne im Warten": "{n} stars in Wait mode",
+    "bei {n} %": "at {n}%",
+    "im Warten": "in Wait mode",
+    "Zum Auffrischen": "Worth a refresh",
+    "Letztes Mal {n} %, heute {m} %": "Last time {n}%, today {m}%",
+    "Letztes Mal {n} %, gestern": "Last time {n}%, yesterday",
+    "Letztes Mal {n} %, vor {m} Tagen": "Last time {n}%, {m} days ago"
   }
 });
