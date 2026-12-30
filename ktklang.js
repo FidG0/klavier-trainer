@@ -78,9 +78,31 @@ function los() {
   ohne = false;
   if (C.state !== 'running') C.resume(); clearInterval(uhr); uhr = setInterval(takt, 40); takt();
 }
+/* 30.12. (start30, ktstart.js): eine Taste auf dem Bildschirm antippen. Geladen werden zuerst nur die Stützpunkte dieser Töne. Ist noch keiner da (langsames Netz),
+   klingt sofort ein einfacher gerechneter Ton, damit nie eine Taste stumm bleibt. */
+var TL = [];
+function geraet() { var AC = root.AudioContext || root.webkitAudioContext; if (!AC || !root.KTPiano) return false; try { C = C || new AC(); P = P || new root.KTPiano.Piano(C); return true; } catch (e) { return false; } }
+function vorab(t) {
+  if (!root.KTPiano && document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { vorab(t); }); return; }   /* ktpiano.js kommt nach app.js */
+  if (geraet()) P.load('piano/', null, t).catch(function () {});
+}
+function wecken() { if (!geraet()) return false; clearTimeout(ruh); if (C.state !== 'running') C.resume(); ruhe(30000); return true; }
+function ersatz(m, t, te, stark) {
+  var g = C.createGain(), f = 440 * Math.pow(2, (m - 69) / 12), O = [1, 2, 3, 4].map(function (k) { var o = C.createOscillator(), og = C.createGain(); o.frequency.value = f * k; og.gain.value = 0.5 / (k * k); o.connect(og); og.connect(g); o.start(t); o.stop(te + 0.6); return o; });
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(stark * 0.6, t + 0.005); g.gain.setTargetAtTime(0.0001, t + 0.01, 0.35); g.connect(P.bus);
+  return { still: function (at) { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0.0001, at, 0.05); O.forEach(function (o) { try { o.stop(at + 0.3); } catch (e) {} }); } };
+}
+/* Ton m jetzt oder in „in“ Sekunden, dauer in Sekunden */
+function tippen(m, stark, dauer, spaet) {
+  if (!wecken()) return; if (!P.ready && P.keys && P.keys.length) P.ready = true;
+  var t = C.currentTime + (spaet || 0), s = P.ready ? P.note(m, t, t + dauer, stark) : ersatz(m, t, t + dauer, stark);
+  TL = TL.filter(function (x) { return x.bis > C.currentTime; }); if (s) TL.push({ s: s, bis: t + dauer + 1 });
+}
+function tippStill() { if (C) TL.forEach(function (x) { try { x.s.still(C.currentTime); } catch (e) {} }); TL = []; }
 function halt() { clearInterval(uhr); uhr = 0; neu(); ruhe(30000); }
 root.KTKlang = {
   start: function (o) { K = o; var v = o.v; v.addEventListener('play', los); v.addEventListener('pause', halt); v.addEventListener('ended', halt); v.addEventListener('seeking', neu); v.addEventListener('ratechange', takt); document.addEventListener('visibilitychange', function () { if (document.hidden) ruhe(500); }); },
+  vorab: vorab, wecken: wecken, tippen: tippen, tippStill: tippStill, uhr: function () { return C ? C.currentTime - verzug() : 0; },   /* 30.12. (start30) */
   /* nach einem Wechsel von Stufe, Stück oder Stummschaltung */
   neu: function () { neu(); if (K && K.an()) { holen(true).catch(function () {}); if (!K.v.paused) los(); } },
   /* schon beim Antippen eines Stücks laden, dann ist der Klang beim ersten Abspielen da */

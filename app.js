@@ -6051,7 +6051,7 @@ var BLAETTER = [
   { q: '#lkende', da: function () { return !!$('lkende') && !!window.KTLektion && !!KTLektion.endeZu; }, zu: function () { KTLektion.endeZu(); } },   /* Abschlussseite der Lektionen */
   { id: 'resc', zu: function () { hideRes(); } },
   /* 13.12.: Zurück in der Einführung blätterte nicht zurück, sondern schloss die ganze App (und die Einführung kam beim nächsten Start wieder) */
-  { id: 'onb', da: function () { return !$('onb').hidden; }, zu: function () { if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } } },
+  { id: 'onb', da: function () { return !$('onb').hidden; }, zu: function () { if (window.KTStart && KTStart.zurueck()) return; if (ONB.i > 0) onbGo(ONB.i - 1); else { onbLevelDefault(); onbClose(); } } },
   { q: '.ktpr', zu: function () { window.KTPruefen.schliessen(); } },   /* Noten prüfen */
   { q: '.stfblatt', zu: function () { document.querySelector('.stfblatt').remove(); } },   /* Stufenblatt: blieb offen, im Reiter Lieder ging die App sogar in den Hintergrund */
   { q: '.hoerk', da: function () { return !!HH.el; }, zu: function () { return hhZu(); } },   /* Hörtest und Hilfekarte „Ich höre nichts“ */
@@ -7141,6 +7141,7 @@ if ($('pwabtn')) $('pwabtn').onclick = function () { if (PWA) { PWA.prompt(); PW
 /* ============ RESONANCE: Einführung ============ */
 var ONB = { i: 0, n: 4 };
 function onbOpen() {
+  if (window.KTStart && KTStart.an()) { homeOn(false); if (typeof bspClose === 'function') bspClose(); KTStart.oeffnen(); return; }   /* 30.12. (start30, ktstart.js): der erste Ton zuerst */
   var o = $('onb'); o.hidden = false; homeOn(false); if (typeof bspClose === 'function') bspClose();   /* Prüfer 17.12.: kein Beispiel-Hinweis über der Einführung */
   var v1 = $('onbv'); try { v1.preload = 'auto'; v1.load(); } catch (e) {}
   var lv = +(localStorage.getItem('kt:level') || 0) || 1;   /* 6.5.0 wie Referenz: Anfänger ist vorausgewählt; wirksam wird es erst mit Jetzt starten oder Erst umschauen */
@@ -7150,7 +7151,7 @@ function onbOpen() {
 function onbClose() {
   try { localStorage.setItem('kt:onb', '1'); } catch (e) {}
   var v1 = $('onbv'); try { v1.pause(); } catch (e) {}
-  $('onb').hidden = true; onbFxOn(-1);
+  $('onb').hidden = true; onbFxOn(-1); if (window.KTStart) KTStart.zu();
   if ($('empty').style.display !== 'none') { homeOn(true); homeView('home'); }
 }
 var ONBFX = [];
@@ -8022,6 +8023,13 @@ window.addEventListener('online', function () { netSet(false); netCheck(); });
 window.addEventListener('offline', function () { netCheck(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) netCheck(); });
 netCheck();
+/* 30.12. (Paket Start, Schalter start30 aus): der erste Ton zuerst, ktstart.js bekommt hier, was es braucht */
+if (window.KTStart) KTStart.start({ el: $('onb'), an: function () { return S.set.start30 === true; }, ico: ICO, zeile: $('onbagain').parentNode.querySelector('small'),
+  neu: (function () { try { return !localStorage.getItem('kt:onb'); } catch (e) { return true; } })(), schliessen: onbClose, elise: openBeispiel, erklaert: function () { merk('kt:mikerkl', '1'); merk('kt:ohnemik', null); if (midiAn()) { S.set.midi = false; saveSettings(); } },
+  stufe: function (l) { var st = null; try { st = localStorage.getItem('kt:level'); } catch (e) {} if (!st || l > 1) document.querySelector('#onblvl button[data-l="' + l + '"]').click(); },
+  lektion: function (wie) { if (window.KTLektion && KTLektion.an()) KTLektion.oeffnen(0, wie); else openBeispiel(); },
+  kabelDa: midiAn, kabel: function () { if (!window.KTMidi || !KTMidi.da()) return Promise.reject(new Error('kein MIDI')); S.set.midi = true; saveSettings(); return KTMidi.verbinden().then(function (N) { midiZeile(); return N.length; }); }
+});
 (function startFlow() {
   if (window.KTSplash) KTSplash.status('Spielumgebung wird vorbereitet …');
   var prevVer = null, onbSeen = true, lv = null, hasData = false;
