@@ -58,7 +58,7 @@ const H = require('./hilf.js');
   for (const s of ['stueck', 'anz', 'ueben', 'diag', 'about'])
     await fall('Einstellungen, Seite ' + s + ' geht zur Übersicht', async () => { await klick('#hset'); await ev(s => { const b = document.querySelector('#sheet .snav[data-go="' + s + '"]'); if (!b) throw new Error('Seite fehlt ' + s); b.click(); }, s); }, v => v.map(x => x.indexOf('einstellungen:') === 0 ? 'einstellungen:main' : x));
   await fall('Abo-Blatt (Vorschau)', async () => { await klick('#hset'); await klick('#sheet .snav[data-go="about"]'); await klick('#abobtn'); });
-  await fall('Einführung, Seite 2 blättert zurück', async () => { await klick('#hset'); await klick('#sheet .snav[data-go="about"]'); await ev(() => { const b = document.getElementById('onbagain') || [...document.querySelectorAll('#sheet button')].find(x => /Einführung/.test(x.parentNode.textContent)); b.click(); }); await warte(400); await ev(() => document.querySelector('#onb .key:not([hidden]),#onbnext').click()); }, v => v);
+  await fall('Einführung, Seite 2 blättert zurück', async () => { await klick('#hset'); await klick('#sheet .snav[data-go="about"]'); await ev(() => { const b = document.getElementById('onbagain') || [...document.querySelectorAll('#sheet button')].find(x => /Einführung/.test(x.parentNode.textContent)); b.click(); }); await warte(400); await ev(() => document.querySelector('.st-los').click()); }, v => v);
   // ---- Import ----
   const fs = require('fs'), path = require('path'), ton = path.join(H.ROOT, 'beispiel', 'fuer-elise.m4a');
   const datei = async (name, mime, buf) => { await pg.setInputFiles('#file2', { name, mimeType: mime, buffer: buf }); await pg.waitForFunction(() => !document.getElementById('isheet').hidden, null, { timeout: 8000 }); };

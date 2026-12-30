@@ -1,7 +1,7 @@
 /* Klavier Trainer: der erste Ton zuerst (30.12.2026, Paket Start). Vorher lagen rund 8 Tipps zwischen dem Start und dem ersten Ton, der zählt.
    Jetzt: eine Seite, dann klingt das leuchtende C beim Antippen, drei Töne von „Freude, schöner Götterfunken“, die App spielt die Melodie zu Ende,
    und erst danach kommt die Frage nach dem Klavier. Von dort geht es ohne weitere Karte in Lektion 1.
-   Schalter S.set.start30 (aus, für einen Aufruf ?start30=1). Aus: die vier Seiten in app.js wie bisher, hier läuft nichts.
+   Schalter S.set.start30 an, Rückfall ?start30=0, für einen Aufruf ?start30=1). Aus: die vier Seiten in app.js wie bisher, hier läuft nichts.
    Die Seite liegt in #onb, damit Zurück-Taste, Sperren und Splash sie wie die alte Einführung behandeln. Ton: KTKlang.tippen (ktklang.js), ohne Mikrofon und ohne Erlaubnis. */
 (function () {
 'use strict';

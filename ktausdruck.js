@@ -1,4 +1,4 @@
-/* Klavier Trainer: leise und laut (30.12.2026, Schalter laut30, Standard aus). Rechnet je Stück die Anschlagstärke erst beim Abspielen und Aufnehmen,
+/* Klavier Trainer: leise und laut (30.12.2026, Schalter laut30, seit 30.12. an, Rückfall ?laut30=0). Rechnet je Stück die Anschlagstärke erst beim Abspielen und Aufnehmen,
    gespeicherte Werte (n.a) bleiben unberührt. Grund: Erkannte Töne beginnen bei 0,4 (ktnotes.js), Noten-Dateien bei 0,35 (ktmididatei.js),
    der Unterschied zwischen leise und laut kam deshalb nur mit rund 6 dB an.
    - eigene Stücke mit echter Stärke: um die eigene Mitte gespreizt, mit Grenzen (spreizen)
@@ -77,7 +77,7 @@ function gestalten(N) {
   });
   return schutz(N, V, g);
 }
-function an() { if (Q) return Q === '1'; var K = G.KTCore; return !!(K && K.S.set.laut30 === true); }
+function an() { if (Q) return Q === '1'; var K = G.KTCore; return !!(K && K.S.set.laut30 !== false); }
 /* Für ktklang.js und ktexport.js: Stärken zu genau dieser Liste oder null (Schalter aus oder nichts zu tun: dann gilt n.a wie bisher) */
 function fuer(N) { if (!an() || !N || !N.length) return null; var K = G.KTCore; return K && K.S.presetRev ? gestalten(N) : spreizen(N); }
 var X = { an: an, fuer: fuer, spreizen: spreizen, gestalten: gestalten };

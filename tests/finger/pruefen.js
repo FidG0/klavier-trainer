@@ -35,7 +35,7 @@ const lied = tief => { const re = [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 6
   const bild = async (pg, n) => { if (BILD) await pg.screenshot({ path: path.join(BILD, n + '.png') }); };
   const teil = async (n, f) => { try { await f(); } catch (e) { Z(false, n + ': Abbruch', String(e).slice(0, 400)); } };
   await teil('aus', async () => {
-    const pg = await seite(''); const a = await pg.evaluate(() => { document.getElementById('setbtn').click(); __kt.ui.openPractice(); return [document.getElementById('rowton').style.display, !!document.getElementById('pton'), JSON.parse(localStorage.getItem(__kt.S.key)).fw === undefined]; }); await pg.evaluate(() => { document.getElementById('psheet').style.display = 'none'; });
+    const pg = await seite('?finger30=0&tonart30=0'); const a = await pg.evaluate(() => { document.getElementById('setbtn').click(); __kt.ui.openPractice(); return [document.getElementById('rowton').style.display, !!document.getElementById('pton'), JSON.parse(localStorage.getItem(__kt.S.key)).fw === undefined]; }); await pg.evaluate(() => { document.getElementById('psheet').style.display = 'none'; });
     await auf(pg); Z(a[0] === 'none' && !a[1] && a[2] && await pg.evaluate(() => document.querySelector('.ktpr .fi').hidden && !document.querySelector('.ktpr.mf')), 'Schalter aus: keine Fingerreihe, keine Tonart', a); await zu(pg); Z(!pg.fehler.length, 'aus: keine Skriptfehler', pg.fehler); await pg.zu();
   });
   await teil('finger', async () => {

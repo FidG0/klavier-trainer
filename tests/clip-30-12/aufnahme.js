@@ -4,7 +4,7 @@ const H = require('../rundum/hilf.js'), fs = require('fs'), path = require('path
 const AUS = process.env.AUS || '/tmp/clip-30-12'; fs.mkdirSync(AUS, { recursive: true });
 /* sek: erwartete Länge [von, bis]; tu: Eingriff während der Aufnahme */
 const F = {
-  ganz: { url: '', kurz: 6, sek: [6, 13] },
+  ganz: { url: '?clip30=0&nah30=0', kurz: 6, sek: [6, 13] },
   clip15: { url: '?clip30=1', wahl: '15', sek: [12.5, 15.4] },
   clip8: { url: '?clip30=1', wahl: '8', ab: 12, sek: [5, 8.4] },
   ab: { url: '?clip30=1', wahl: 'ab', A: 10, B: 14, schleife: true, sek: [3.5, 6] },

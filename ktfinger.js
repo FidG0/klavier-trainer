@@ -1,4 +1,4 @@
-/* Klavier Trainer: eigene Finger (30.12.2026, Schalter finger30, Standard aus, ansehen mit ?finger30=1).
+/* Klavier Trainer: eigene Finger (30.12.2026, Schalter finger30, seit 30.12. an, Rückfall ?finger30=0).
    In „Noten prüfen“ einen Ton antippen und den Finger 1 bis 5 wählen. Der gewählte bleibt fest, die automatischen direkt daneben rechnen sich neu dazu, der Rest des Stücks bleibt.
    Gespeichert je Stück im Feld fw der Noten: [Taste, Zeit, Finger, Hand]. Absichtlich nicht in S.korr: das hielte die automatische Neuerkennung an (erkAlt in app.js).
    Zugeordnet wird über Taste, Zeit und Hand, darum gilt die Wahl auch nach „Neu analysieren“, in den leichteren Stufen und in einer anderen Tonart, soweit es den Ton dort gibt.
@@ -7,7 +7,7 @@
 'use strict';
 var Q = typeof location !== 'undefined' ? (/[?&]finger30=([01])/.exec(location.search) || [])[1] : null;
 var NAH = 0.13, GRIFF = 0.06, STUFEN = 12, SEK = 4, PAUSE = 0.9, TREU = 1.5;   /* NAH wie in ktpruefen.js, GRIFF wie planHand in app.js */
-function an(set) { return Q ? Q === '1' : !!set && set.finger30 === true; }
+function an(set) { return Q ? Q === '1' : !!set && set.finger30 !== false; }
 /* nur gültige Einträge, auch aus fremden Sicherungen */
 function rein(L) {
   return (Array.isArray(L) ? L : []).slice(0, 5000).filter(function (x) { return Array.isArray(x) && x[0] % 1 === 0 && x[0] >= 0 && x[0] <= 127 && typeof x[1] === 'number' && isFinite(x[1]) && x[1] >= 0 && x[2] % 1 === 0 && x[2] >= 1 && x[2] <= 5 && (x[3] === 'L' || x[3] === 'R'); }).map(function (x) { return x.slice(0, 4); });

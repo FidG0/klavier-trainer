@@ -1,7 +1,7 @@
 /* Klavier Trainer: Können (30.12.2026). Merkt sich je Stück, wo es hakt und wie gut etwas saß, alles nur auf diesem Gerät.
-   Schalter S.set.stellen30 (aus, für einen Aufruf ?stellen30=1): Fehler je Stelle über mehrere Durchläufe mit Abklingen, eine Stelle dreimal sauber und dann mit dem Takt davor,
+   Schalter S.set.stellen30 an, Rückfall ?stellen30=0, für einen Aufruf ?stellen30=1): Fehler je Stelle über mehrere Durchläufe mit Abklingen, eine Stelle dreimal sauber und dann mit dem Takt davor,
    erreichtes Tempo neben den Sternen, Karte „Zum Auffrischen“. Ohne Schalter kommt von hier nur die Reihenfolge der kniffligen Stellen (schlimmste zuerst statt der ersten drei).
-   Schalter S.set.kopf30 (aus, ?kopf30=1): Zeile „Aus dem Kopf“ im Übungsbogen, für Warten und Mitspielen. Sitzt ein Ton mehrmals hintereinander, wird er blasser, kommt dann erst
+   Schalter S.set.kopf30 an, Rückfall ?kopf30=0, ?kopf30=1): Zeile „Aus dem Kopf“ im Übungsbogen, für Warten und Mitspielen. Sitzt ein Ton mehrmals hintereinander, wird er blasser, kommt dann erst
    kurz vor der Linie und dann gar nicht mehr. Taste und Hände helfen erst nach kurzem Zögern, nach einem Fehler sofort. Die Zeichnung in app.js fragt je Bild nur bild().
    Speicher kt:koennen:[s1:|s2:|s3:]<Stück>: f Fehler je Hand und Anschlag [falsch, verpasst, zu früh, zu spät] in Hundertsteln, s wie oft er hintereinander saß, te bestes Tempo je Teil und Sternzahl, au letzter Stand je Teil. */
 (function () {
@@ -9,7 +9,7 @@
 var PRE = 'kt:koennen:', MAXS = 40, MAXF = 400, MAXB = 8e5, TAGE = [1, 3, 7], HK = /^[LRB]$/, SK = /^[LRB]([+-][1-6])?$/, TK = /^(all|\d{1,5}(\.\d)?)[LRB]$/;
 var Q = {}, C = null, L = null;   /* C: was die App hergibt (start), L: laufende Übung */
 try { location.search.replace(/[?&](stellen30|kopf30)=([01])/g, function (_, k, w) { Q[k] = w === '1'; }); } catch (e) {}
-function an(k) { return !C ? false : Q[k] != null ? Q[k] : C.S.set[k] === true; }
+function an(k) { return !C ? false : Q[k] != null ? Q[k] : C.S.set[k] !== false; }
 function dabei() { return !!C && !C.lekt() && !C.S.demo; }
 function el(id) { return document.getElementById(id); }
 function z(x, lo, hi) { x = +x; return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : 0; }

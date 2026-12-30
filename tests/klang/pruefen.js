@@ -53,7 +53,7 @@ function rundlauf(N, bytes, vel) {
     await pg.start(url); await pg.evaluate(([i, s]) => KTSammlung.oeffnen(i, s), [id, stufe || 3]); await pg.waitForFunction(() => __kt.S.notes.length > 50 && !__kt.S.demo, null, { timeout: 60000 }); await pg.waitForTimeout(1200); return pg;
   };
   const spiele = async pg => { await pg.evaluate(() => { document.querySelector('video').play().catch(() => {}); }); await pg.waitForFunction(() => VEL.length > 25, null, { timeout: 60000 }); return pg.evaluate(() => { document.querySelector('video').pause(); const N = __kt.S.notes; return { V: VEL.slice(0, 20), A: N.slice(0, 20).map(n => [n.p, n.a]), an: KTAusdruck.an(), S: KTAusdruck.gestalten(N).slice(0, 20) }; }); };
-  let pg = await laden('', 'fuer-elise-ganz'), e = await spiele(pg); H.zeile(!e.an && e.V.every((x, i) => x[1] === e.A[i][1]), 'App, Schalter aus: gespielt wird genau die gespeicherte Stärke');
+  let pg = await laden('?laut30=0&midi30=0', 'fuer-elise-ganz'), e = await spiele(pg); H.zeile(!e.an && e.V.every((x, i) => x[1] === e.A[i][1]), 'App, Schalter aus: gespielt wird genau die gespeicherte Stärke');
   await pg.evaluate(() => ktSheet.open('stueck')); H.zeile(await pg.evaluate(() => document.getElementById('rowmidiaus').offsetParent === null), 'App, Schalter aus: keine Zeile zum Speichern'); await pg.zu();
   pg = await laden('?laut30=1&midi30=1', 'fuer-elise-ganz'); e = await spiele(pg); H.zeile(e.an && e.V.every((x, i) => x[1] === e.S[i]), 'App, laut30: gespielt wird die gestaltete Stärke', e.V.slice(0, 5).map(x => r2(x[1])));
   await pg.evaluate(() => ktSheet.open('stueck')); await pg.waitForTimeout(500);
