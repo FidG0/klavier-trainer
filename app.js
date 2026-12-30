@@ -5185,14 +5185,14 @@ function applySettingsUI() {
   $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : S.set.handStyle === 'ref' ? 'ref' : 'photo'; $('sSkin').value = S.set.skin || 'warm'; $('sLook').value = S.set.look === 'classic' ? 'classic' : 'neon'; $('rowskin').style.display = S.set.handStyle === 'crystal' ? 'none' : '';
   $('sens').value = S.set.sens; $('sWidth').value = String(S.set.width); $('sFall').value = String(S.set.fall); if ($('sFall').selectedIndex < 0) { var fo = Array.prototype.map.call($('sFall').options, function (o) { return +o.value; }); $('sFall').value = String(fo.reduce(function (b, x) { return Math.abs(x - S.set.fall) < Math.abs(b - S.set.fall) ? x : b; })); } $('sSync').value = S.set.sync; syncText();
   [['tHands', 'hands'], ['tNames', 'names'], ['tFzahl', 'fzahl'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
-  $('rowakk').style.display = window.KTAkkord && KTAkkord.an(S.set) ? '' : 'none'; $('tAkk').classList.toggle('on', S.set.akkn !== false);
+  if ($('rowakk')) { $('rowakk').style.display = window.KTAkkord && KTAkkord.an(S.set) ? '' : 'none'; $('tAkk').classList.toggle('on', S.set.akkn !== false); }   /* eine alte Seite aus dem Zwischenspeicher hat die Zeile noch nicht */
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
   $('vidbtn').classList.toggle('on', !!S.set.video); setTimeout(function () { renderTimelineLayer(); dirty(); }, 60);
   $('ver').textContent = 'v' + VERSION; $('tPerf').classList.toggle('on', PERF.hud); $('t3d').classList.toggle('on', !!S.set.stage3d); $('t3dh').classList.toggle('on', S.set.hand3d !== false); $('tcb').classList.toggle('on', !!S.set.cb); $('sFxq').value = String(S.set.fxq || 0); syncThemeUI();
   $('bkinfo').textContent = S.diag && S.diag.weg ? diagKurz(S.diag) : S.notes.length && !S.demo ? 'Erkannt mit einer alten Fassung, ohne Bericht. Neu analysieren holt die beste Erkennung.' : S.backend ? 'Letzter Rechenweg: ' + (BACKEND_TXT[S.backend] || S.backend) : 'Rechnet die KI-Erkennung nochmal durch';
 }
 function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set[key]; saveSettings(); applySettingsUI(); dirty(); }; }
-$('tAkk').onclick = function () { S.set.akkn = S.set.akkn === false; saveSettings(); applySettingsUI(); dirty(); };
+if ($('tAkk')) $('tAkk').onclick = function () { S.set.akkn = S.set.akkn === false; saveSettings(); applySettingsUI(); dirty(); };
 bindToggle('tHands', 'hands'); bindToggle('tNames', 'names'); bindToggle('tFzahl', 'fzahl'); bindToggle('tFx', 'fx'); bindToggle('tGhost', 'ghost'); bindToggle('tVideo', 'video');
 $('sWidth').onchange = function () { S.set.width = this.value; saveSettings(); dirty(); };
 $('sHandStyle').onchange = function () { S.set.handStyle = this.value; $('rowskin').style.display = this.value === 'crystal' ? 'none' : ''; saveSettings(); dirty(); };

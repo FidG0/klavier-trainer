@@ -201,7 +201,7 @@ function textNeu(g, W, H, land, top, bot, u, tf) {
   var serif = function (p) { return '600 ' + p + 'px "Playfair", Georgia, serif'; }, y, z;
   g.textBaseline = 'middle'; g.textAlign = 'center';
   if (!land) {
-    var a = g.createLinearGradient(0, 0, 0, nah ? 700 : 520); a.addColorStop(0, rgba(tf, 0.6, 0.94)); a.addColorStop(nah ? 0.8 : 0.6, rgba(tf, 0.6, nah ? 0.8 : 0.72)); a.addColorStop(1, rgba(tf, 0.6, 0)); g.fillStyle = a; g.fillRect(0, 0, W, nah ? 700 : 520);
+    var a = g.createLinearGradient(0, 0, 0, nah ? 700 : 520); a.addColorStop(0, rgba(tf, 0.6, 0.94)); a.addColorStop(nah ? 0.8 : 0.6, rgba(tf, 0.6, nah ? 0.9 : 0.72)); a.addColorStop(1, rgba(tf, 0.6, 0)); g.fillStyle = a; g.fillRect(0, 0, W, nah ? 700 : 520);
     if (!nah) { var b = g.createLinearGradient(0, 1380, 0, H); b.addColorStop(0, rgba(tf, 0.45, 0)); b.addColorStop(0.25, rgba(tf, 0.45, 0.72)); b.addColorStop(1, rgba(tf, 0.45, 0.96)); g.fillStyle = b; g.fillRect(0, 1380, W, H - 1380); }
   }
   if (hook > 0) {
@@ -223,7 +223,7 @@ function textNeu(g, W, H, land, top, bot, u, tf) {
     if (X.marke) { g.textAlign = 'right'; g.font = '600 26px system-ui, sans-serif'; g.fillText('Klavier Trainer', W - 48, top / 2); }
   } else {
     var yk = nah ? 516 : 1486; if (nah) { g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 8; }
-    g.font = '400 24px system-ui, sans-serif'; g.fillText(T('Klavierklang: Salamander Grand Piano,'), cx, yk); g.fillText('Alexander Holm, CC BY 3.0', cx, yk + 32);
+    g.font = '400 28px system-ui, sans-serif'; g.fillText(T('Klavierklang: Salamander Grand Piano,'), cx, yk); g.fillText('Alexander Holm, CC BY 3.0', cx, yk + 36);
     if (X.marke) { g.fillStyle = 'rgba(246,239,227,.86)'; g.font = '600 32px system-ui, sans-serif'; g.fillText('Klavier Trainer', cx, yk - 48); }
     g.shadowBlur = 0;
   }
