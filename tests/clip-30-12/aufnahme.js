@@ -14,6 +14,7 @@ const F = {
   drehen: { url: '?clip30=1', wahl: '8', tu: 'drehen', sek: [5, 8.8] },
   abbrechen: { url: '?clip30=1', wahl: '8', tu: 'abbrechen' },
   privat: { url: '?clip30=1', wahl: '8', privat: true, sek: [5, 8.4] },
+  nah: { url: '?clip30=1&nah30=1', wahl: '8', sek: [5, 8.4] },
   quer: { url: '?clip30=1', wahl: '8', fmt: 'land', gr: [782, 384], sek: [5, 8.4] },
 };
 const lauf = a => require('child_process').spawnSync('ffmpeg', a, { maxBuffer: 1 << 28 });

@@ -1882,6 +1882,7 @@ var CAM23 = { k: null, p: null, h: 0.1, min: 19, max: 32, rand: 3.0, weit: false
 function runMin(A, r) { var n = A.length, o = new Float64Array(n), Q = [], q0 = 0; for (var k = -r; k < n; k++) { var i = k + r; if (i < n && i >= 0) { while (Q.length > q0 && A[Q[Q.length - 1]] >= A[i]) Q.pop(); Q.push(i); } while (q0 < Q.length && Q[q0] < k - r) q0++; if (k >= 0) o[k] = A[Q[q0]]; } return o; }
 function boxAvg(A, r, mal) { var n = A.length; for (var z = 0; z < mal; z++) { var o = new Float64Array(n), s = 0, k; for (k = -r; k <= r; k++) s += A[clamp(k, 0, n - 1)]; for (k = 0; k < n; k++) { o[k] = s / (2 * r + 1); s += A[Math.min(n - 1, k + r + 1)] - A[Math.max(0, k - r)]; } A = o; } return A; }
 function camPlan(q) {
+  if (NAH30.an && !q) return nahPlan();
   var PL = hands.L && hands.L.wP, PR = hands.R && hands.R.wP; if (S.focus !== 'B' || !PL && !PR) return null;
   if (CAM23.k && CAM23.k[0] === PL && CAM23.k[1] === PR && CAM23.k[2] === q && CAM23.k[3] === S.set.fall) return CAM23.p;
   CAM23.k = [PL, PR, q, S.set.fall]; CAM23.p = null; var vor = Math.max(2, (S.set.fall || 2.2) + 0.2);   /* alle Noten, die schon zu sehen sind */ var h = CAM23.h, t0 = 1e9, t1 = -1e9, k, i;
@@ -1895,6 +1896,15 @@ function camPlan(q) {
   w = boxAvg(runMin(w, 60), 20, 3); for (k = 0; k < n; k++) w[k] = -w[k];
   var s = new Float64Array(n); for (k = 0; k < n; k++) s[k] = clamp((lo[k] - hi[k]) / 2 - w[k] / 2, 0, TW - w[k]);
   return CAM23.p = { t0: t0, n: n, s: s, w: w };
+}
+/* 30.12. nah30 (ktnah.js, aus): nahe Bildführung im Hochformat, auch wenn nur eine Hand geübt wird. an: gilt für dieses Bild, W und H: Bühne in Punkten */
+var NAH30 = { an: false, W: 384, H: 700 };
+function nahPlan() {
+  var PL = hands.L && hands.L.wP, PR = hands.R && hands.R.wP, F = S.focus, C = S.clipCam || null, min = Math.ceil(2 * NAH30.W * VP20.kh / (KTNah.N.kc * NAH30.H)) / 2, K = [PL, PR, 'nah', S.set.fall, F, C, Math.max(min, KTNah.N.min), S.notes];
+  if (CAM23.k && CAM23.k.length === K.length && K.every(function (x, i) { return x === CAM23.k[i]; })) return CAM23.p;
+  var mitte = function (hk) { var h = hands[hk], P = h && h.wP; if (!P || F !== 'B' && F !== hk) return null; var X = P.K ? P.K.X : P.X, teil = h.wG || h.wJ;   /* teil: der ganze Weg wird noch gerechnet, außerhalb der Umgebung zählen nur die Noten */
+    return function (t) { var i = Math.round((t - P.t0) / P.h); return teil && (i < 0 || i >= P.n) ? null : X[clamp(i, 0, P.n - 1)]; }; };
+  CAM23.k = K; return CAM23.p = KTNah.plan({ fall: S.set.fall, tw: TW, min: min, clip: C, hand: { L: mitte('L'), R: mitte('R') }, noten: S.notes.filter(function (m) { return F === 'B' || !m.h || m.h === F; }).map(function (m) { return { s: m.s, e: m.e, h: m.h === 'L' ? 'L' : 'R', u0: wl[m.p], u1: wl[m.p] + (isBlack[m.p] ? 0.58 : 1) }; }) });
 }
 function camAt(t, q) { var P = camPlan(!!q); if (!P) return null; var x = clamp((t - P.t0) / CAM23.h, 1, P.n - 2.001), k = x | 0, f = x - k;
   function cr(A) { var a = A[k - 1], b = A[k], c = A[k + 1], d = A[Math.min(P.n - 1, k + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
@@ -2188,6 +2198,7 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
+  NAH30.W = W; NAH30.H = H + FBAR.x; NAH30.an = !!window.KTNah && KTNah.an(S.set) && vpOn() && (NAH30.H > W * 0.95 || innerHeight > innerWidth);   /* 30.12. nah30 */
   var c23 = on23('cam23') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && weichOn() ? weichCam(t, H < W * 0.55) : null;   /* quer: weiter weg, sonst schneidet der Rand die Hände ab */
   if (c23) { AV.zb = 0; AV.s = c23.s; AV.w = c23.w; AV.ws = c23.w; AV.split = false; AV.t = t; }
   var vt = c23 || viewTarget(t), ta, tb, tgap;
@@ -2216,10 +2227,10 @@ function frame(dt) {
   var tilt0 = S.set.stage3d && S.set.tilt !== false && !ST3.fail;
   var RST = RSTON = tilt0 && S.set.rstage === true;   /* Referenz-Bühne (14.12.): große Klaviatur in Perspektive wie die Referenzbilder, Schalter Standard aus */
   var HV = H + FBAR.x;   /* volle Leiste: Grenzen wie ohne Leiste, nur der Himmel ist kürzer */
-  var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && !vpOn() && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
+  var NK3 = RST ? (AV.nearK || 0) : 0, KVL = RST && S.set.kv2 !== false && !vpOn() && HV > W * 1.1, kh0 = KVL ? KV2L.kh : RSTV.kh, kc0 = KVL ? KV2L.kc : RSTV.kc, keyH = RST ? clamp(kwK * (kh0 + (CNAH.kh - kh0) * NK3), 52, HV * (NAH30.an ? KTNah.N.kc : kc0 + (CNAH.kc - kc0) * NK3)) : clamp(kwK * (tilt0 ? 4.85 : 4.7), 52, HV * (HV < 420 ? 0.3 : tilt0 ? 0.3 : 0.34)), hz = handsOn ? clamp(keyH * (tilt0 ? 0.99 : HZB[0]), HZB[1], HV * (tilt0 ? 0.22 : HZB[2])) : (tilt0 ? clamp(keyH * 0.6, 30, HV * 0.15) : 8);   /* schräge Bühne: mehr glänzender Boden unter den Tasten (Masterprompt 3.1) */   /* Hände liegen auf den Tasten: unten nur ein schmaler Rand, dort laufen die Handgelenke aus */
   if (RST && c23 && H < W * 0.55) keyH = Math.min(keyH, HV * 0.41);   /* cam23 quer: mehr Platz zum Fallen */
   if (RST) { var hzD = handsOn && S.set.hspr === true && S.set.hpart === 'D' && !(KTRefH.whole.Q && KTRefH.whole.Q.fail) && RSTV.hzm; var hzB = KVL ? KV2L.hz : (hzD ? RSTV.hz : 0.8); hz = clamp(keyH * (hzD || KVL ? hzB + (CNAH.hz - hzB) * NK3 : 0.8), 30, HV * (hzD ? RSTV.hzm : 0.2)); if (hzD) hz = Math.max(30, Math.min(hz, HV * 0.55 - keyH)); }
-  if (RST && vpOn()) hz = Math.max(30, Math.round(HV * VP20.fz));   /* VP20: Boden wie im Video 27 % der Höhe, die Trefferlinie liegt dann bei gut 55 % */   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
+  if (RST && vpOn()) hz = Math.max(30, Math.round(HV * (NAH30.an ? S.clipCam ? KTNah.N.bodenClip : KTNah.N.boden : VP20.fz)));   /* VP20: Boden wie im Video 27 % der Höhe, die Trefferlinie liegt dann bei gut 55 % */   /* 16.12. hzm: Boden unter den Tasten darf größer werden (Referenz: Hände mit Ärmeln liegen auf dem Boden, nicht abgeschnitten) */
   var keyBot = H - hz, keyTop = keyBot - keyH, hu = Math.min(kw, keyH / 3.7);
   RSTG.kt = keyTop; RSTG.kh = keyH; RSTG.W = W; RSTG.kb = keyBot; RSTG.rst = RST; RSTG.H = H;
   function PSX(x, y) { if (!RST) return x; var fr = keyBot + kw * 0.95 * 0.788; return W / 2 + (x - W / 2) * (1 + RSTV.ps * clamp((y - keyTop) / Math.max(1, fr - keyTop), 0, 1)); }   /* Referenz-Bühne: Lage auf der schrägen Klaviatur (wie die Perspektive im Tasten-Shader) */ RSTG.PSX = PSX;

@@ -8,6 +8,8 @@ var BLOCK = /c418|aria math|minecraft|gabriel|nintendo|zelda|disney|ghibli|zimme
 var X = { fmt: 'land', busy: false, blob: null, url: null, ext: 'webm', piano: null, actx: null, len: '15', hook: '', raet: false, marke: true };
 /* 30.12. (Paket Clip): kurze Ausschnitte, Hook-Zeile und Bild ohne verdeckte Zonen. Standard aus: S.set.clip30 = true, für einen Aufruf ?clip30=1 (an) oder 0 (aus) */
 var CLIP_Q = (/[?&]clip30=([01])/.exec(location.search) || [])[1];
+/* 30.12. nah30 (ktnah.js) nur zusammen mit clip30: Bild beginnt nah auf der ersten Hand, Bühne reicht weiter nach unten, Name und Klangangabe stehen dafür oben */
+function nahAn() { return clipAn() && !!window.KTNah && KTNah.an(C().S.set); }
 function clipAn() { return CLIP_Q ? CLIP_Q === '1' : !!(C() && C().S.set.clip30 === true); }
 var VOR = 0.25, AUSKLANG = 0.65;   /* Sekunden im Video: vor dem ersten Ton (Noten fallen schon) und nach dem Ende eines Clips */
 function C() { return window.KTCore; }
@@ -178,13 +180,13 @@ function zeilen(g, txt, br, gr, min, font) {
 /* 30.12.: Hochformat füllt das ganze Bild mit der Bühne. Alle Schrift steht zwischen y 200 und 1540 und zwischen x 150 und 930, darüber, darunter und rechts liegen
    Knöpfe und Beschreibung von TikTok, Reels und Shorts. Erst die Hook-Zeile (3 s), dann der Titel, beim Rätsel erst kurz vor Schluss */
 function textNeu(g, W, H, land, top, bot, u, tf) {
-  var T = window.KTt || String, bt = bildTitel(), cx = W / 2, br = land ? 1100 : 780, hell = '#F6EFE3', leise = 'rgba(246,239,227,.74)';
+  var T = window.KTt || String, bt = bildTitel(), cx = W / 2, br = land ? 1100 : 780, hell = '#F6EFE3', leise = 'rgba(246,239,227,.74)', nah = !land && nahAn();
   var hook = X.hook ? Math.max(0, Math.min(1, (3.2 - u.t) / 0.3)) : 0, tit = 1 - hook; if (X.hook && X.raet) tit = Math.min(tit, Math.max(0, Math.min(1, (2.6 - u.rest) / 0.3)));
   var serif = function (p) { return '600 ' + p + 'px "Playfair", Georgia, serif'; }, y, z;
   g.textBaseline = 'middle'; g.textAlign = 'center';
   if (!land) {
-    var a = g.createLinearGradient(0, 0, 0, 520); a.addColorStop(0, rgba(tf, 0.6, 0.94)); a.addColorStop(0.6, rgba(tf, 0.6, 0.72)); a.addColorStop(1, rgba(tf, 0.6, 0)); g.fillStyle = a; g.fillRect(0, 0, W, 520);
-    var b = g.createLinearGradient(0, 1380, 0, H); b.addColorStop(0, rgba(tf, 0.45, 0)); b.addColorStop(0.25, rgba(tf, 0.45, 0.72)); b.addColorStop(1, rgba(tf, 0.45, 0.96)); g.fillStyle = b; g.fillRect(0, 1380, W, H - 1380);
+    var a = g.createLinearGradient(0, 0, 0, nah ? 700 : 520); a.addColorStop(0, rgba(tf, 0.6, 0.94)); a.addColorStop(nah ? 0.8 : 0.6, rgba(tf, 0.6, nah ? 0.8 : 0.72)); a.addColorStop(1, rgba(tf, 0.6, 0)); g.fillStyle = a; g.fillRect(0, 0, W, nah ? 700 : 520);
+    if (!nah) { var b = g.createLinearGradient(0, 1380, 0, H); b.addColorStop(0, rgba(tf, 0.45, 0)); b.addColorStop(0.25, rgba(tf, 0.45, 0.72)); b.addColorStop(1, rgba(tf, 0.45, 0.96)); g.fillStyle = b; g.fillRect(0, 1380, W, H - 1380); }
   }
   if (hook > 0) {
     g.save(); g.globalAlpha = hook; z = zeilen(g, X.vl == null ? X.hook : T(X.hook), br, land ? 76 : 92, 48, serif); g.fillStyle = hell; g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 18;
@@ -204,8 +206,10 @@ function textNeu(g, W, H, land, top, bot, u, tf) {
     g.font = '400 22px system-ui, sans-serif'; g.fillText(window.KTPiano ? T(KTPiano.CREDIT) : '', cx, H - bot / 2);
     if (X.marke) { g.textAlign = 'right'; g.font = '600 26px system-ui, sans-serif'; g.fillText('Klavier Trainer', W - 48, top / 2); }
   } else {
-    g.font = '400 24px system-ui, sans-serif'; g.fillText(T('Klavierklang: Salamander Grand Piano,'), cx, 1486); g.fillText('Alexander Holm, CC BY 3.0', cx, 1518);
-    if (X.marke) { g.fillStyle = 'rgba(246,239,227,.86)'; g.font = '600 32px system-ui, sans-serif'; g.fillText('Klavier Trainer', cx, 1438); }
+    var yk = nah ? 516 : 1486; if (nah) { g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 8; }
+    g.font = '400 24px system-ui, sans-serif'; g.fillText(T('Klavierklang: Salamander Grand Piano,'), cx, yk); g.fillText('Alexander Holm, CC BY 3.0', cx, yk + 32);
+    if (X.marke) { g.fillStyle = 'rgba(246,239,227,.86)'; g.font = '600 32px system-ui, sans-serif'; g.fillText('Klavier Trainer', cx, yk - 48); }
+    g.shadowBlur = 0;
   }
 }
 function closeSheet() { $('xsheet').style.display = 'none'; }
@@ -234,11 +238,12 @@ function start() {
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   var clip = X.clip = ausschnitt(), posVor = X.pos;   /* 30.12.: vor dem Laden festlegen, die Auswahl ist ab hier fest */
   if (clip) { if (enden) enden = enden.filter(function (_, i) { return notes[i].s >= clip.a - 0.03 && notes[i].s < clip.halt; }); if (staerke) staerke = staerke.filter(function (_, i) { return notes[i].s >= clip.a - 0.03 && notes[i].s < clip.halt; }); notes = notes.filter(function (n) { return n.s >= clip.a - 0.03 && n.s < clip.halt; }); }
+  S.clipCam = nahAn() && X.fmt === 'port' ? { a: notes[0].s, halt: clip ? clip.halt : 1e9 } : null;   /* 30.12. nah30: eigene Kamerafahrt für den Ausschnitt */
   X.busy = true; refresh(); $('xprog').textContent = 'Klavierklang wird geladen …';
   /* 14.12.: Zurück oder Abbrechen schon beim Laden des Klavierklangs: es ist noch nichts aufgenommen, also einfach sauber beenden */
   var loadStop = false, restore = null; X.stop = function () { loadStop = true; };
   ensureAudio(function (f) { $('xprog').textContent = 'Klavierklang wird geladen … ' + Math.round(f * 100) + ' %'; }).then(function () {
-    if (loadStop) { X.stop = null; X.busy = false; refresh(); $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; return; }
+    if (loadStop) { S.clipCam = null; X.stop = null; X.busy = false; refresh(); $('xprog').textContent = 'Aufnahme abgebrochen, nichts gespeichert.'; return; }
     var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, ec = document.createElement('canvas'); ec.width = W; ec.height = H;
     var g = ec.getContext('2d'), sp = v.playbackRate || 1;
     /* 30.12.: Die Datei begann mit rund 2 s Stille. Jetzt läuft die App 0,8 s vor, und aufgenommen wird erst kurz vor dem ersten Ton */
@@ -246,7 +251,7 @@ function start() {
     /* 22.12.: eine eingeschaltete Schleife ließ die Aufnahme nie enden, Üben und Schritt-Modus halten das Video an: alles ruht während der Aufnahme */
     if (K.pracStop) K.pracStop();
     var oldFocus = S.focus, oldMuted = K.ton(), oldLoop = S.loopOn, oldStep = S.stepOn; S.loopOn = false; S.stepOn = false; S.stopAt = null;
-    restore = function () { doneFlag = true; clearInterval(tick); S.loopOn = oldLoop; S.stepOn = oldStep; K.setFocus(oldFocus); K.ton(oldMuted); window.removeEventListener('resize', turn); document.removeEventListener('visibilitychange', hide); v.removeEventListener('pause', hold); v.removeEventListener('playing', cont); X.actx.resume(); };
+    restore = function () { doneFlag = true; S.clipCam = null; clearInterval(tick); S.loopOn = oldLoop; S.stepOn = oldStep; K.setFocus(oldFocus); K.ton(oldMuted); window.removeEventListener('resize', turn); document.removeEventListener('visibilitychange', hide); v.removeEventListener('pause', hold); v.removeEventListener('playing', cont); X.actx.resume(); };
     K.setFocus('B'); K.ton(true); v.pause(); K.seekDisp(tS); closeSheet(); recLayout(true); awake(true);
     var mob = isMobile(), dur = tE - tS, strong = (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 8) >= 6, fps = (!mob || strong) ? 60 : 30, stream = ec.captureStream(fps);
     /* 13.12.: Die Aufnahme zeigt dieselbe 3D-Bühne wie die App (Thema, Neigung, Noten mit Oktavzahl, Hände). Bühne und Hand-Ebene rechnen nur während der Aufnahme
@@ -373,7 +378,7 @@ function start() {
     })();
     window.addEventListener('resize', turn); document.addEventListener('visibilitychange', hide); v.addEventListener('pause', hold); v.addEventListener('playing', cont);
   }).catch(function (e) {
-    X.stop = null; if (restore) restore(); if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
+    X.stop = null; C().S.clipCam = null; if (restore) restore(); if (C().post) C().post(null); if (C().stagePr) C().stagePr(0); recLayout(false); awake(false); X.busy = false; $('xstop').style.display = 'none';
     /* 14.12.: Fehler mit nächster Aktion statt nur Technik */
     var m = String(e && e.message || e || ''), net = /fetch|network|laden|load/i.test(m);
     $('xprog').classList.add('err');
