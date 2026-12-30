@@ -1306,7 +1306,7 @@ function finishNotes(fresh) {
 }
 function fertigNotes(fresh) {
   S.notes.sort(function (a, b) { return a.s - b.s || a.p - b.p; });
-  buildEvents();
+  buildEvents(); if (window.KTAkkord) KTAkkord.neuRechnen();
   var needH = S.notes.some(function (n) { return !n.h; }), needF = S.notes.some(function (n) { return n.f == null; });
   S.notes.forEach(function (n) { if (n.h0 === undefined) n.h0 = n.h || ''; });   /* Hinweis aus dem Video merken */
   if (needH) { var keepH = S.notes.map(function (n) { return n.h; }); assignHands(); S.notes.forEach(function (n, i) { if (keepH[i]) n.h = keepH[i]; }); }
@@ -2170,6 +2170,14 @@ function hlGap(ga, gx, GAP, keyTop, H, uiC) {
   var sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, rgba(uiC, 0)); sg.addColorStop(0.25, rgba(uiC, 0.55)); sg.addColorStop(keyTop / H, rgba(uiC, 0.9)); sg.addColorStop(1, rgba(uiC, 0.2));
   g.fillStyle = sg; g.fillRect(gm - 0.6, 0, 1.2, H);
 }
+/* 30.12.2026 Akkordnamen am linken Rand und feine Taktlinie (ktakkord.js, Schalter akkord30, aus). Nicht in Lektionen und nicht bei „Aus dem Kopf“ (sie wären eine Lösungshilfe).
+   Im Hochformat-Clip stehen sie rechts der Kante, die TikTok, Reels und Shorts frei lassen, und erst unter dem Titel */
+function akkordBild(t, dt, fall, keyTop, W, bars, X, Wd, G3, kopf, dpr) {
+  if (!window.KTAkkord || !(KTAkkord.an(S.set) || KTAkkord.stand.N)) return;
+  var clip = window.KTExport && KTExport.state.busy && KTExport.state.fmt === 'port' && document.body.classList.contains('recfull');
+  if (KTAkkord.bild({ N: S.notes, t: t, dt: dt, fall: fall, W: W, kt: keyTop, bars: bars, X: X, B: Wd, cv: cv, dp: dpr, en: S.set.nameStyle === 'en', zeig: KTAkkord.an(S.set) && S.set.akkn !== false && !kopf && !lekt(),
+    rand: clip ? { x: W * 0.14, y: cv.parentNode.clientHeight > W * 1.7 ? W * 0.41 : 0 } : { x: 8, y: 0 }, linie: function (y) { if (G3) KTStage3D.grid(0, y, W, 1, 0.13); else { cx.fillStyle = 'rgba(246,239,227,.13)'; cx.fillRect(0, Math.round(y), W, 1); } } })) dirty();
+}
 function frame(dt) {
   var _p0 = performance.now();
   themeStep();
@@ -2292,6 +2300,7 @@ function frame(dt) {
     bars.push(n);
   }
   for (var hk2 in nextN) { var NNx = S.notes; for (var q = lowerBound(NNx, t + 0.55); q < NNx.length && q < lowerBound(NNx, t + 0.55) + 400; q++) { if (NNx[q].h === hk2 && (S.focus === 'B' || S.focus === hk2)) { nextN[hk2] = NNx[q]; break; } } }
+  akkordBild(t, dt, fall, keyTop, W, bars, X, Wd, G3, !!KO, dpr);   /* 30.12. Akkordnamen und Taktlinie (ktakkord.js, akkord30) */
   /* Leuchtstrahlen */
   cx.globalCompositeOperation = 'lighter';
   Object.keys(active).forEach(function (p) {
@@ -5165,12 +5174,14 @@ function applySettingsUI() {
   $('sHandStyle').value = S.set.handStyle === 'crystal' ? 'crystal' : S.set.handStyle === 'ref' ? 'ref' : 'photo'; $('sSkin').value = S.set.skin || 'warm'; $('sLook').value = S.set.look === 'classic' ? 'classic' : 'neon'; $('rowskin').style.display = S.set.handStyle === 'crystal' ? 'none' : '';
   $('sens').value = S.set.sens; $('sWidth').value = String(S.set.width); $('sFall').value = String(S.set.fall); if ($('sFall').selectedIndex < 0) { var fo = Array.prototype.map.call($('sFall').options, function (o) { return +o.value; }); $('sFall').value = String(fo.reduce(function (b, x) { return Math.abs(x - S.set.fall) < Math.abs(b - S.set.fall) ? x : b; })); } $('sSync').value = S.set.sync; syncText();
   [['tHands', 'hands'], ['tNames', 'names'], ['tFzahl', 'fzahl'], ['tFx', 'fx'], ['tGhost', 'ghost'], ['tVideo', 'video']].forEach(function (p) { $(p[0]).classList.toggle('on', !!S.set[p[1]]); });
+  $('rowakk').style.display = window.KTAkkord && KTAkkord.an(S.set) ? '' : 'none'; $('tAkk').classList.toggle('on', S.set.akkn !== false);
   $('vwrap').classList.toggle('hide', !S.set.video || !v.videoWidth);
   $('vidbtn').classList.toggle('on', !!S.set.video); setTimeout(function () { renderTimelineLayer(); dirty(); }, 60);
   $('ver').textContent = 'v' + VERSION; $('tPerf').classList.toggle('on', PERF.hud); $('t3d').classList.toggle('on', !!S.set.stage3d); $('t3dh').classList.toggle('on', S.set.hand3d !== false); $('tcb').classList.toggle('on', !!S.set.cb); $('sFxq').value = String(S.set.fxq || 0); syncThemeUI();
   $('bkinfo').textContent = S.diag && S.diag.weg ? diagKurz(S.diag) : S.notes.length && !S.demo ? 'Erkannt mit einer alten Fassung, ohne Bericht. Neu analysieren holt die beste Erkennung.' : S.backend ? 'Letzter Rechenweg: ' + (BACKEND_TXT[S.backend] || S.backend) : 'Rechnet die KI-Erkennung nochmal durch';
 }
 function bindToggle(id, key) { $(id).onclick = function () { S.set[key] = !S.set[key]; saveSettings(); applySettingsUI(); dirty(); }; }
+$('tAkk').onclick = function () { S.set.akkn = S.set.akkn === false; saveSettings(); applySettingsUI(); dirty(); };
 bindToggle('tHands', 'hands'); bindToggle('tNames', 'names'); bindToggle('tFzahl', 'fzahl'); bindToggle('tFx', 'fx'); bindToggle('tGhost', 'ghost'); bindToggle('tVideo', 'video');
 $('sWidth').onchange = function () { S.set.width = this.value; saveSettings(); dirty(); };
 $('sHandStyle').onchange = function () { S.set.handStyle = this.value; $('rowskin').style.display = this.value === 'crystal' ? 'none' : ''; saveSettings(); dirty(); };
@@ -8144,7 +8155,7 @@ window.__hzb = HZB;
 if (window.KTKlang) KTKlang.start({ v: v, T: T, an: function () { return klangAn() && !TONAUS; }, noten: function () { return S.notes; }, ped: function () { return S.ped; }, sagen: function (t) { toast(t); }, stueck: function () { return S.file; }, da: function () { return !document.hidden && !document.body.classList.contains('home-on'); }, ton: function () { tonAus(TONAUS); } });
 window.KTCore = { progUm: progUm, ton: function (m) { if (m === undefined) return TONAUS; tonAus(m); }, stufe: stufeSetzen, songName: songName, S: S, v: v, cv: cv, T: T, seekDisp: seekDisp, setFocus: setFocus, toast: toast, dirty: dirty, pracStop: pracStop, libNeu: function () { renderLib(); if (HV !== 'home') homeView(HV); }, libLies: libLies,
   /* Videoaufnahme (ktexport.js): Ebenen der Bühne, feste Pixeldichte und ein Aufruf direkt nach jedem gezeichneten Bild (dann ist das Bild der Grafikchip-Bühne noch lesbar) */
-  layers: function () { return [ST3.on && ST3.cv, HL.gap, cv]; }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
+  layers: function () { return [ST3.on && ST3.cv, HL.gap, cv].concat(window.KTAkkord ? KTAkkord.flaechen() : []); }, stagePr: function (pr) { HL.xpr = pr || 0; HL.force = true; if (window.KTStage3D) KTStage3D.probe({ pr: pr ? pr / Math.min(pr, 2) : 1 }); dirty(); }, post: function (fn) { POSTF = fn || null; } };
 window.__kt = { libList: libList, libSave: libSave, warm: WARM, takt: TAKT, taktSkip: taktSkip, uhr: function () { return UHR.off || UHR.t == null ? v.currentTime : UHR.t; }, applyVP20: applyVP20, VP20: VP20, RSTP: RSTP, RSTV: RSTV, RSTW: RSTW, RSTG: RSTG, keyU: keyU, gpHL: gpHL, gpCls: gpCls, hw: HW, lr: LR, hwDecide: hwDecide, hands: function () { return hands; }, REFH: REFH, setNotes: function (n) { S.notes = n; finishNotes(true); dirty(); }, set3d: function (on) { S.set.stage3d = !!on; dirty(); }, st3: ST3, setTheme: function (k) { S.set.theme = k; applyTheme(true); }, themeKey: function () { return THM.key; }, perf: PERF, setShd: function (x, y) { SHD = x == null ? null : [x, y]; }, dbgPlan: function (hk, t0, t1) { var B = handPlans()[hk]; return B.filter(function (b) { return b.t1 >= t0 && b.t0 <= t1; }).map(function (b) { return { t0: b.t0, t1: b.t1, P: +b.P.toFixed(2), j0: +b.j0.toFixed(2), j1: +b.j1.toFixed(2), oct: b.oct, dep: +b.dep.toFixed(2), arr: +b.arr.toFixed(2), n: b.ev.length }; }); }, dbgPose: function (hk, T) { var sd = hk === 'R' ? 1 : -1; var tg = T.map(function (q) { var yr = keyYR(q[1], q[0] - 1); return { i: q[0] - 1, w: 1, x: keyU(q[1]), xb: keyXb(q[1]), ya: yr[0], yb: yr[1], n: { p: q[1] } }; }); var Xp = tg.reduce(function (s, g) { return s + g.x; }, 0) / tg.length; var so = poseFor(tg, Xp, sd, 1.5, true); return { so: so, f: tg.map(function (g) { var r = fingerTo(g.i, g.x, g.ya, g.yb, so.X, so.Y, so.a, sd, null, g.xb); return [g.i + 1, +r.r.toFixed(2), +r.th.toFixed(2), HAND.thA[g.i].toFixed(2) + '..' + HAND.thB[g.i].toFixed(2), +(r.ln / HAND.L[g.i]).toFixed(2), +r.y.toFixed(2)]; }) }; }, av: function (t) { return { v: autoView(t), AV: JSON.parse(JSON.stringify(AV)), fall: S.set.fall, vn: (S.vnotes || []).filter(function (n) { return n.s < t + 5; }).map(function (n) { return [n.s, n.p, n.h]; }).slice(0, 8) }; }, FP: FP, refinger: function (o) { for (var k in o) FP[k] = o[k]; HPL.sig = ''; handPlans(); return S.notes.map(function (n) { return n.hf || 0; }); }, handStyle: function (st) { HSTY = st; HAND = buildHand(st); HPL.sig = ''; ['L', 'R'].forEach(function (k) { var o = hands[k]; o.X = null; o.fg = null; o.sol = null; o.optKey = null; }); dirty(); }, plans: function () { return handPlans(); }, hf: function () { return { HAND: HAND }; }, ui: { busy: busy, showRes: showRes, showHome: showHome, toast: toast, hitFx: hitFx, openPractice: openPractice, micShow: micShow }, P: P, SEC: function () { return SEC; }, pracStart: pracStart, pracFinish: pracFinish, beatGrid: beatGrid, libList: libList, fixHands: fixHands, M: M, S: S, openFile: openFile, dirty: dirty, setFocus: setFocus, vis: vis, setFade: function (f) { FADE = f; }, stepAt: function (t, dt) { TOV = t; nowS += dt; frame(dt); TOV = null; }, cam: function () { return AV; } };
 window.__kt.bk = BK; window.__kt.sperre = hintergrundSperre; window.__kt.hh = HH; window.__kt.lektFalsch = lektFalsch; window.__kt.hhZeigen = hhZeigen; window.__kt.hero = HERO; window.__kt.heroSpaet = heroSpaet; window.__kt.heroZeit = heroZeit; window.__kt.blaetter = BLAETTER;   /* 26.12.: Stand des Import-Fensters für tests/rundum (Schonfrist und Rückfrage von „Abbrechen“) */
 })();

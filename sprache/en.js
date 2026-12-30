@@ -925,6 +925,8 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Hände anzeigen": "Show hands",
     "Notennamen auf den Noten": "Note names on the notes",
     "Fingerzahlen statt Notennamen": "Finger numbers instead of note names",
+    "Akkordnamen": "Chord names",
+    "Fallen links mit den Noten herunter. Ist sich die App nicht sicher, bleibt der Name weg": "They fall with the notes on the left. If the app isn't sure, it leaves the name out",
     "1 ist der Daumen, 5 der kleine Finger. Zeigt, womit du jeden Ton spielst": "1 is the thumb, 5 the pinky. Shows which finger plays each note",
     "Volle Bedienleiste": "Full control bar",
     "Tempo, Schleife, Beenden und Beschriftungen immer sichtbar wie auf den Vorbildern. Die Bühne wird etwas kürzer": "Tempo, loop, exit, and labels always visible. The stage gets a little shorter",

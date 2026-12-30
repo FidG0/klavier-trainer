@@ -149,7 +149,8 @@ function compose(g, W, H, k, land, uhr) {
     for (var li = 0; li < Ls.length; li++) {
       var el = Ls[li]; if (!el || !el.width || !el.height || el.style.display === 'none') continue;
       var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
-      g.drawImage(el, ox + (r.left - bx) * s, oy + (r.top - by) * s, r.width * s, r.height * s);
+      if (el.ktA != null) g.globalAlpha = el.ktA;   /* 30.12.: Akkordnamen blenden über ihre Deckkraft ein und aus */
+      g.drawImage(el, ox + (r.left - bx) * s, oy + (r.top - by) * s, r.width * s, r.height * s); g.globalAlpha = 1;
     }
   }
   if (neu) { textNeu(g, W, H, land, top, bot, uhr || { t: 0, rest: 1e9 }, tf); g.restore(); return; }
