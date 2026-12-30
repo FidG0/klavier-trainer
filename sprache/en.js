@@ -1616,6 +1616,16 @@ if (window.KTSprache) window.KTSprache.woerterbuch('en', {
     "Zum Auffrischen": "Worth a refresh",
     "Letztes Mal {n} %, heute {m} %": "Last time {n}%, today {m}%",
     "Letztes Mal {n} %, gestern": "Last time {n}%, yesterday",
-    "Letztes Mal {n} %, vor {m} Tagen": "Last time {n}%, {m} days ago"
+    "Letztes Mal {n} %, vor {m} Tagen": "Last time {n}%, {m} days ago",
+    "Teil {n}, rechte Hand": "Part {n}, right hand",
+    "Teil {n}, linke Hand": "Part {n}, left hand",
+    "Teil {n}, beide Hände": "Part {n}, both hands",
+    "Ganzes Stück, rechte Hand": "Whole piece, right hand",
+    "Ganzes Stück, linke Hand": "Whole piece, left hand",
+    "Ganzes Stück, beide Hände": "Whole piece, both hands",
+    "Aus dem Kopf": "From memory",
+    "Was mehrmals sitzt, wird blasser und verschwindet. Stockst du, kommt die Hilfe zurück": "Notes you keep getting right fade away. If you hesitate, the help comes back",
+    "Davon aus dem Kopf: {n} %": "From memory: {n}%",
+    "Noch alles mit Hilfe. Was mehrmals sitzt, wird blasser": "All with help so far. Notes you keep getting right will fade"
   }
 });
