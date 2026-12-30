@@ -5,7 +5,7 @@ Unicode true
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\de.fidg0.klaviertrainer"
 Name "${NAME}"
 OutFile "dist\Klavier-Trainer-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\Klavier Trainer"
+InstallDir "$LOCALAPPDATA\Programs\Klavando"
 InstallDirRegKey HKCU "Software\Klavier Trainer" "Pfad"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -34,6 +34,7 @@ Section "Installieren"
   nsExec::Exec 'taskkill /F /IM "Klavando.exe"'
   ; bis 30.12.2026 hieß das Programm Klavier Trainer: altes Programm und alte Verknüpfungen ersetzen, Ordner und Daten bleiben
   nsExec::Exec 'taskkill /F /IM "Klavier Trainer.exe"'
+  Sleep 500
   SetOutPath "$INSTDIR"
   Delete "$INSTDIR\Klavier Trainer.exe"
   Delete "$DESKTOP\Klavier Trainer.lnk"

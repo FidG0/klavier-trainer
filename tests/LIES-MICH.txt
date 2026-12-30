@@ -1,4 +1,4 @@
-Tests für den Klavando
+Tests für Klavando
 
 Treffsicherheit der Erkennung beim Import (Ton und Falling-Notes-Video): tests/erkennung/LIES-MICH.txt
 

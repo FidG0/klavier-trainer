@@ -49,7 +49,7 @@
       "shortcutName": "Klavando",
       "installerIcon": "icon.ico",
       "uninstallerIcon": "icon.ico",
-      "artifactName": "Klavando-Setup-${version}.${ext}",
+      "artifactName": "Klavier-Trainer-Setup-${version}.${ext}",
       "language": "1031",
       "installerLanguages": [
         "de_DE"
