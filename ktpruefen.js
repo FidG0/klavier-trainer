@@ -2,7 +2,8 @@
    Keine Erkennung ist bei jedem Video fehlerfrei. Diese Seite führt zu den Stellen, bei denen sich die App nicht sicher ist: Bild und Ton widersprechen sich
    (n.u 1 oder 2, S.zw: gehört, aber nicht übernommen) oder die Hand war nicht klar zu sehen. Dazu lässt sich jeder Ton antippen: Hand ändern, löschen, neu setzen.
    Jede Berichtigung steht in S.korr und wird nach „Neu analysieren“ wieder angewendet (KTPruefen.anwenden).
-   Schnittstelle: KTPruefen.stellen(notes, zweifel), KTPruefen.anwenden(notes, korr), KTPruefen.oeffnen({noten, zweifel, korr, datei, video, farben, name, fertig}). */
+   Schnittstelle: KTPruefen.stellen(notes, zweifel), KTPruefen.anwenden(notes, korr), KTPruefen.oeffnen({noten, zweifel, korr, datei, video, farben, name, fertig, finger}).
+   finger (30.12., ktfinger.js, Schalter finger30, sonst null): {L: gewählte Finger, rechne: Fingersatz neu rechnen}. */
 (function (G) {
 'use strict';
 var t = G.KTt || function (s) { return s; }, NAH = 0.13, UNSICHER = 0.7, MAXHAND = 40;
@@ -50,6 +51,7 @@ var CSS = '.ktpr{position:fixed;inset:0;z-index:46;background:#0B0818;color:var(
   '.ktpr .fr{padding:12px 16px 14px;background:linear-gradient(180deg,#1A1529,#120F1D);border-top:1px solid var(--stroke2,rgba(206,184,255,.18));display:flex;flex-direction:column;gap:10px}.ktpr .fr h4{font:600 17px/1.25 var(--sans);margin:0}.ktpr .fr p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--tx2,#B9AFCF)}' +
   '.ktpr .kn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ktpr .kn.z{grid-template-columns:repeat(2,minmax(0,1fr))}.ktpr .kn button{min-height:50px;border-radius:14px;border:1px solid var(--stroke2,rgba(206,184,255,.2));background:rgba(206,184,255,.08);color:inherit;font:600 15px/1.15 var(--sans);padding:4px 6px}.ktpr .kn button:active{transform:scale(.98)}.ktpr .kn button.on{box-shadow:inset 0 0 0 2px currentColor}' +
   '.ktpr .kn .l{color:var(--pl)}.ktpr .kn .r{color:var(--pr)}.ktpr .kn .j{background:linear-gradient(180deg,#B48EFF,#8A58F2);color:#fff;border:0}.ktpr .kn .w{color:#FF9AA8}' +
+  '.ktpr .fi{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:4px}.ktpr .fi[hidden]{display:none}.ktpr .fi button{min-height:46px;padding:0;border:0;border-radius:12px;background:rgba(206,184,255,.08);color:inherit;font:600 18px var(--sans)}.ktpr .fi button[data-a=f0]{font-size:14px}.ktpr .fi .au{box-shadow:inset 0 0 0 1.5px rgba(206,184,255,.45)}.ktpr .fi .on{background:#F4EEFF;color:#1A1230}.ktpr .fi button:disabled{opacity:.3}@media (max-height:700px) and (orientation:portrait){.ktpr.mf .vb{max-height:20dvh}.ktpr.mf .fr{gap:7px;padding:8px 16px 10px}.ktpr.mf{grid-template-rows:auto auto auto minmax(110px,1fr) auto}}' +
   '.ktpr .un{display:grid;grid-template-columns:48px 1fr 1fr 48px;gap:8px}.ktpr .un button{min-height:46px;border:0;border-radius:14px;background:rgba(206,184,255,.08);color:inherit;font:600 14.5px var(--sans);display:grid;place-items:center}.ktpr .un svg{width:22px;height:22px}.ktpr .un button:disabled{opacity:.35}' +
   /* feste Zeilen: Ohne Video (Tonaufnahme, Noten-Datei) rückten sonst alle eine Zeile hoch und die Notenansicht war 0 hoch */
   '.ktpr header{grid-row:1}.ktpr .vb{grid-row:2}.ktpr .zl{grid-row:3}.ktpr .rl{grid-row:4}.ktpr .fr{grid-row:5}' +
@@ -66,7 +68,8 @@ KTP.oeffnen = function (o) {
   el.style.setProperty('--pl', F.L); el.style.setProperty('--pr', F.R);
   el.innerHTML = '<header><div><h3>' + t('Noten prüfen') + '</h3><small></small></div><button class="ib" data-a="zu" aria-label="' + t('Schließen') + '">' + ic('M6 6l12 12M18 6L6 18') + '</button></header>' +
     '<div class="vb"><video playsinline preload="auto"></video></div><div class="zl"></div><div class="rl"><canvas></canvas></div>' +
-    '<div class="fr"><div class="tx" aria-live="polite"><h4></h4><p></p></div><div class="kn"></div><div class="un"><button data-a="vor" aria-label="' + t('Vorige Stelle') + '">' + ic('M15 5l-7 7 7 7') + '</button><button data-a="an">' + t('Anhören') + '</button><button data-a="la">' + t('Langsam') + '</button><button data-a="nach" aria-label="' + t('Nächste Stelle') + '">' + ic('M9 5l7 7-7 7') + '</button></div></div>';
+    '<div class="fr"><div class="tx" aria-live="polite"><h4></h4><p></p></div><div class="kn"></div><div class="fi" role="group" aria-label="' + t('Finger') + '" hidden></div><div class="un"><button data-a="vor" aria-label="' + t('Vorige Stelle') + '">' + ic('M15 5l-7 7 7 7') + '</button><button data-a="an">' + t('Anhören') + '</button><button data-a="la">' + t('Langsam') + '</button><button data-a="nach" aria-label="' + t('Nächste Stelle') + '">' + ic('M9 5l7 7-7 7') + '</button></div></div>';
+  var FI = o.finger, fneu = false; if (FI) { el.classList.add('mf'); FI.rechne(); }
   document.body.appendChild(el); KTP.offen = el;
   function q(s) { return el.querySelector(s); }
   var vid = q('video'), vb = q('.vb'), cv = q('canvas'), c = cv.getContext('2d'), zl = q('.zl'), url = o.datei ? URL.createObjectURL(o.datei) : '', dauer = N.length ? N[N.length - 1].e + 1 : 1;
@@ -99,6 +102,9 @@ KTP.oeffnen = function (o) {
       if (art === 'z' || n.u) { c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = art === 'z' ? '#FFD36A' : '#fff'; c.stroke(); c.setLineDash([]); }
       if (n === wahl || n === (ziel && ziel.z)) { rund(x - 3, ob - 3, b + 6, h + 6, 9); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); }
       if (b > 17 && h > 22) { c.fillStyle = art === 'z' ? '#FFD36A' : '#160E2A'; c.font = '700 ' + Math.min(14, b * 0.5) + 'px Outfit,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(t(NAMEN[n.p % 12]), x + b / 2, u - 9); }
+      if (FI && art !== 'z' && n.hf > 0 && n.hf < 6 && ob > 14) {   /* Finger über dem Block, selbst gewählte hell unterlegt */
+        var fy = ob - 10; if (n.fw) { c.beginPath(); c.arc(x + b / 2, fy, 9, 0, 7); c.fillStyle = '#F4EEFF'; c.fill(); } c.fillStyle = n.fw ? '#1A1230' : '#E6DCFA'; c.font = '700 13px Outfit,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(n.hf, x + b / 2, fy + 4.5);
+      }
       c.restore(); if (n.s <= T + 0.01 && n.e > T) an[n.p] = f;
     }
     liste.forEach(function (n) { if (!SW[n.p % 12]) block(n); }); liste.forEach(function (n) { if (SW[n.p % 12]) block(n); });
@@ -117,12 +123,20 @@ KTP.oeffnen = function (o) {
   }
   function knopf() { q('[data-a=an]').textContent = spiel ? t('Stopp') : t('Anhören'); q('[data-a=la]').disabled = q('[data-a=an]').disabled = !url; q('[data-a=vor]').disabled = !L.length || i <= 0; q('[data-a=nach]').disabled = !L.length || i >= L.length - 1; }
   function offen() { return L.filter(function (x) { return !x.ja; }).length; }
-  function frage() {
+  /* Fingerreihe: Auto und 1 bis 5. Der automatische ist umrandet, der selbst gewählte gefüllt, was der Griff nicht hergibt, ist blass */
+  function fing() {
+    var f = q('.fi'), n = wahl, x = ziel; f.hidden = !FI || !n; if (f.hidden) return; var M = G.KTFinger.moeglich(N, n);
+    f.innerHTML = '<button data-a="f0" class="' + (n.fw ? '' : 'au') + '" aria-pressed="' + !n.fw + '" aria-label="' + t('Finger zurück auf automatisch') + '">' + t('Auto') + '</button>' + M.map(function (ja, i) { i++; return '<button data-a="f' + i + '" class="' + (n.fw === i ? 'on' : n.hf === i ? 'au' : '') + '" aria-pressed="' + (n.fw === i) + '" aria-label="' + t('Finger ' + i) + '"' + (ja ? '' : ' disabled') + '>' + i + '</button>'; }).join('');
+    if (x && !x.art && !x.neu) q('.tx p').textContent = t(n.fw ? 'Dein Finger bleibt fest. Auto rechnet ihn wieder selbst.' : 'Hand, Finger ändern oder löschen. 1 ist der Daumen.');
+  }
+  function fsetz(f) { if (f) G.KTFinger.setzen(N, FI.L, wahl, f); else if (!wahl.fw || !G.KTFinger.frei(FI.L, wahl)) return; fneu = true; FI.rechne(); fing(); mal(); }
+  function frage() { fragen(); fing(); }
+  function fragen() {
     var h = q('.tx h4'), p = q('.tx p'), k = q('.kn'), x = ziel, n = wahl, nm = x ? name(x.p) : '', off = offen();
     q('header small').textContent = L.length ? (off ? (off === 1 ? t('Noch 1 unsichere Stelle') : t('Noch {n} unsichere Stellen').replace('{n}', off)) : t('Alles geprüft')) : t('Keine unsicheren Stellen');
     function kn(li, z) { k.className = 'kn' + (z ? ' z' : ''); k.innerHTML = li.map(function (b) { return '<button class="' + b[2] + '" data-a="' + b[0] + '">' + t(b[1]) + '</button>'; }).join(''); }
     var lr = [['L', 'Linke Hand', 'l' + (n && n.h === 'L' ? ' on' : '')], ['R', 'Rechte Hand', 'r' + (n && n.h === 'R' ? ' on' : '')]];
-    if (!x) { h.textContent = L.length ? t('Fertig, danke') : t('Hier ist sich die App überall sicher'); p.textContent = t('Du kannst trotzdem jeden Ton antippen und ändern. Ein Tipp auf eine freie Stelle setzt einen neuen Ton.'); kn([['zu', 'Schließen', 'j']], false); k.style.gridTemplateColumns = '1fr'; knopf(); return; }
+    if (!x) { h.textContent = L.length ? t('Fertig, danke') : t('Hier ist sich die App überall sicher'); p.textContent = t('Du kannst trotzdem jeden Ton antippen und ändern. Ein Tipp auf eine freie Stelle setzt einen neuen Ton.'); kn((FI && FI.L.length ? [['falle', 'Alle Finger automatisch', '']] : []).concat([['zu', 'Schließen', 'j']]), false); k.style.gridTemplateColumns = '1fr'; knopf(); return; }
     k.style.gridTemplateColumns = '';
     var wo = nm + ', ' + uhr(x.s);
     if (x.art === 'hand') { h.textContent = t('Welche Hand spielt {ton}?').replace('{ton}', wo); p.textContent = t(o.video ? 'Die Hände waren hier nicht klar zu trennen. Schau kurz ins Bild.' : 'Aus dem Ton allein ist die Hand hier nicht klar.'); kn(lr, true); }
@@ -140,12 +154,16 @@ KTP.oeffnen = function (o) {
     var x = ziel, n = wahl; if (a === 'zu') { KTP.schliessen(); return; }
     if (a === 'vor') { zeig(i - 1); return; } if (a === 'nach') { zeig(i + 1); return; }
     if (a === 'an') { lauf(1); return; } if (a === 'la') { lauf(0.5); return; }
+    if (a === 'falle') { FI.L.length = 0; fneu = true; FI.rechne(); frage(); mal(); return; }
+    if (/^f\d$/.test(a)) { if (FI && n) fsetz(+a.charAt(1)); return; }
     if (!x) return;
+    if (FI && n && (a === 'weg' || (a === 'L' || a === 'R') && n.h !== a) && G.KTFinger.frei(FI.L, n)) fneu = true;   /* andere Hand, anderer Finger */
     if (a === 'L' || a === 'R') { n.h = n.h0 = a; n.hx = true; n.f = null; delete n.u; merk({ k: 'h', p: n.p, s: +n.s.toFixed(3), h: a }); }
     else if (a === 'ok') { delete n.u; merk({ k: 'ok', p: n.p, s: +n.s.toFixed(3) }); }
     else if (a === 'weg') { N.splice(N.indexOf(n), 1); merk({ k: 'weg', p: n.p, s: +n.s.toFixed(3) }); L = L.filter(function (y) { return y === x || y.n !== n; }); }
     else if (a === 'neuL' || a === 'neuR') { var z = x.z, m = { s: z.s, e: Math.max(z.e, z.s + 0.08), p: z.p, a: 0.9, h: a.slice(3), f: null, hx: true }; m.h0 = m.h; N.push(m); N.sort(function (p, q) { return p.s - q.s || p.p - q.p; }); merk({ k: 'neu', p: m.p, s: +m.s.toFixed(3), e: +m.e.toFixed(3), h: m.h }); }
     else if (a === 'nein') { merk({ k: 'weg', p: x.p, s: +x.s.toFixed(3) }); }
+    if (FI) FI.rechne();
     if (x.frei) { ziel = null; wahl = null; var auf = L.some(function (y) { return !y.ja; }); if (a === 'L' || a === 'R') { ziel = x; wahl = n; frage(); mal(); } else if (auf) zeig(i); else { frage(); mal(); } leiste(); return; }
     x.ja = true; weiter();
   }
@@ -162,7 +180,7 @@ KTP.oeffnen = function (o) {
   function ziehen(e) { var r = zl.getBoundingClientRect(); ziel = null; wahl = null; T = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dauer; var nah = -1, d = 9; if (e.type === 'pointerup') { L.forEach(function (x, j) { var z = Math.abs(x.s - T) / dauer * r.width; if (z < 12 && z < d) { d = z; nah = j; } }); if (nah >= 0) { zeig(nah); return; } } ausschnitt(); steh(T); frage(); }
   zl.addEventListener('pointerdown', function (e) { try { zl.setPointerCapture(e.pointerId); } catch (x) {} ziehen(e); }); zl.addEventListener('pointermove', function (e) { if (e.buttons) ziehen(e); }); zl.addEventListener('pointerup', ziehen);
   window.addEventListener('resize', lage);
-  KTP.schliessen = function () { if (!KTP.offen) return; KTP.offen = null; cancelAnimationFrame(bild); window.removeEventListener('resize', lage); try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) {} if (url) URL.revokeObjectURL(url); el.remove(); if (o.fertig) o.fertig(geaendert, K, L.filter(function (x) { return x.art === 'fehlt' && !x.ja; }).map(function (x) { return x.z; })); };
+  KTP.schliessen = function () { if (!KTP.offen) return; KTP.offen = null; cancelAnimationFrame(bild); window.removeEventListener('resize', lage); try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) {} if (url) URL.revokeObjectURL(url); el.remove(); if (o.fertig) o.fertig(geaendert, K, L.filter(function (x) { return x.art === 'fehlt' && !x.ja; }).map(function (x) { return x.z; }), fneu); };
   KTP.zeig = zeig; leiste(); lage(); if (L.length) zeig(0); else { frage(); steh(N.length ? Math.max(0, N[0].s - 0.12) : 0); }
 };
 G.KTPruefen = KTP;

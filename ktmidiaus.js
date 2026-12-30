@@ -53,7 +53,7 @@ X.an = function () { var K = G.KTCore; return Q ? Q === '1' : !!(K && K.S.set.mi
 /* Text der Zeile, app.js ruft das beim Öffnen des Blatts auf (syncSheetPages) */
 X.zeile = function (da) {
   var r = $('rowmidiaus'); if (!r) return; r.style.display = da && X.an() ? '' : 'none';
-  var K = G.KTCore; sagen((K && K.S.orig ? 'Als MIDI, in der gewählten Schwierigkeit' : 'Als MIDI, für Notenprogramme und E-Pianos') + (gesperrt() ? '. Geschütztes Stück: nur für dich, nicht weitergeben' : ''));
+  var K = G.KTCore; sagen((K && K.S.orig ? (K.S.nurTon ? 'Als MIDI, in der gewählten Tonart' : 'Als MIDI, in der gewählten Schwierigkeit') : 'Als MIDI, für Notenprogramme und E-Pianos') + (gesperrt() ? '. Geschütztes Stück: nur für dich, nicht weitergeben' : ''));
 };
 function gesperrt() { return !!(G.KTExport && KTExport.gesperrt && KTExport.gesperrt()); }
 function sagen(s) { $('midiausinfo').textContent = s; }
