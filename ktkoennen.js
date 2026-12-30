@@ -6,7 +6,7 @@
    Speicher kt:koennen:[s1:|s2:|s3:]<Stück>: f Fehler je Hand und Anschlag [falsch, verpasst, zu früh, zu spät] in Hundertsteln, s wie oft er hintereinander saß, te bestes Tempo je Teil und Sternzahl, au letzter Stand je Teil. */
 (function () {
 'use strict';
-var PRE = 'kt:koennen:', MAXS = 40, MAXF = 400, MAXB = 8e5, TAGE = [1, 3, 7], HK = /^[LRB]$/, TK = /^(all|\d{1,5}(\.\d)?)[LRB]$/;
+var PRE = 'kt:koennen:', MAXS = 40, MAXF = 400, MAXB = 8e5, TAGE = [1, 3, 7], HK = /^[LRB]$/, SK = /^[LRB]([+-][1-6])?$/, TK = /^(all|\d{1,5}(\.\d)?)[LRB]$/;
 var Q = {}, C = null, L = null;   /* C: was die App hergibt (start), L: laufende Übung */
 try { location.search.replace(/[?&](stellen30|kopf30)=([01])/g, function (_, k, w) { Q[k] = w === '1'; }); } catch (e) {}
 function an(k) { return !C ? false : Q[k] != null ? Q[k] : C.S.set[k] === true; }
@@ -25,7 +25,7 @@ function rein(o) {
     if (a.length > MAXF) a = a.sort(function (x, y) { return gew(y[1]) - gew(x[1]); }).slice(0, MAXF);
     if (a.length) { r.f[h] = {}; a.forEach(function (x) { r.f[h][x[0]] = x[1]; }); }
   }
-  for (h in o.s || {}) if (HK.test(h) && o.s[h] && typeof o.s[h] === 'object') { var m = 0, w; for (k in o.s[h]) if (/^\d{1,7}$/.test(k) && (w = Math.round(z(o.s[h][k], 0, 5))) && ++m <= 3000) (r.s[h] = r.s[h] || {})[k] = w; }
+  for (h in o.s || {}) if (SK.test(h) && o.s[h] && typeof o.s[h] === 'object') { var m = 0, w; for (k in o.s[h]) if (/^\d{1,7}$/.test(k) && (w = Math.round(z(o.s[h][k], 0, 5))) && ++m <= 3000) (r.s[h] = r.s[h] || {})[k] = w; }
   var n = 0; for (k in o.te || {}) if (TK.test(k) && Array.isArray(o.te[k]) && ++n < 700) r.te[k] = [0, 1, 2, 3].map(function (i) { return Math.round(z(o.te[k][i], 0, i === 3 ? 3 : 200)); });
   n = 0; for (k in o.au || {}) { var u = o.au[k]; if (TK.test(k) && u && /^\d{4}-\d\d-\d\d$/.test(u.d) && ++n < 700) { r.au[k] = { d: u.d, p: Math.round(z(u.p, 0, 100)), i: Math.round(z(u.i, 0, 3)), m: u.m === 'play' ? 'play' : 'wait' }; if (typeof u.v === 'number') r.au[k].v = Math.round(z(u.v, 0, 100)); } }
   return r;
@@ -34,9 +34,10 @@ function lies(k) { var o = null; try { o = rein(JSON.parse(localStorage.getItem(
 function alle() { var a = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PRE) === 0) { var w = localStorage.getItem(k) || '', m = /"am":(\d+)/.exec(w); a.push({ k: k, n: w.length, am: m ? +m[1] : 0 }); } } } catch (e) {} return a.sort(function (x, y) { return x.am - y.am; }); }
 /* höchstens 40 Stücke und 800 KB, die am längsten nicht geübten gehen zuerst. Ist der Speicher voll, bleibt es still beim alten Stand: Noten und Sterne gehen vor */
 function schreib(k, o) {
-  o.am = Date.now(); o = rein(o); var js = JSON.stringify(o), A = alle().filter(function (x) { return x.k !== k; }), sum = A.reduce(function (s, x) { return s + x.n; }, js.length), weg = function () { var x = A.shift(); sum -= x.n; try { localStorage.removeItem(x.k); } catch (e) {} };
+  o.am = Date.now(); o = rein(o); var js = JSON.stringify(o), A = alle().filter(function (x) { return x.k !== k; }), sum = A.reduce(function (s, x) { return s + x.n; }, js.length), raus = [], weg = function () { var x = A.shift(); sum -= x.n; try { raus.push([x.k, localStorage.getItem(x.k)]); localStorage.removeItem(x.k); } catch (e) {} };
   while (A.length && (A.length >= MAXS || sum > MAXB)) weg();
-  for (var i = 0; i < 4; i++) { try { localStorage.setItem(k, js); return true; } catch (e) { if (!A.length) return false; weg(); } }
+  for (var i = 0; i < 4; i++) { try { localStorage.setItem(k, js); return true; } catch (e) { if (!A.length) break; weg(); } }
+  raus.forEach(function (x) { try { localStorage.setItem(x[0], x[1]); } catch (e) {} });   /* hat nicht gereicht: nichts anderes dafür opfern */
   return false;
 }
 /* Sicherung einspielen: bestes Tempo gewinnt, sonst der neuere Stand */
@@ -119,7 +120,7 @@ function ende(r) {   /* r: {pct, stars, sp: Tempo beim Ende}. Gibt die knifflige
   /* Tempo getrennt von den Sternen: das langsamere von Anfang und Ende zählt */
   var tk = teilKey(o.te, P.sec, P.hand), te = o.te[tk] || [0, 0, 0, 0], sp = Math.round(Math.min(L ? L.sp : 1, r.sp || 1) * 100);
   if (P.mode === 'play') { for (var i = 0; i < r.stars; i++) te[i] = Math.max(te[i], sp); } else te[3] = Math.max(te[3], r.stars);
-  if (r.stars) { o.te[tk] = te; aus.tempo = P.mode === 'play'; aus.zeilen.push(r.stars + (r.stars === 1 ? ' Stern ' : ' Sterne ') + (P.mode === 'play' ? 'bei ' + sp + ' %' : 'im Warten')); }
+  if (r.stars) { o.te[tk] = te; aus.tempo = P.mode === 'play'; aus.zeilen.push(r.stars + (r.stars === 1 ? ' Stern ' : ' Sterne ') + (P.mode === 'play' ? 'bei ' + sp + ' %' : 'ohne Zeitdruck')); }
   /* letzter Stand für das Auffrischen. Wer am selben Tag weiter übt, verbessert nur den Stand, die Abstände zählen ab dem Tag */
   var ak = teilKey(o.au, P.sec, P.hand), u = o.au[ak], p = Math.round(r.pct * 100), tag = heute();
   if (!u) o.au[ak] = { d: tag, p: p, i: 0, m: P.mode };
@@ -133,7 +134,7 @@ function ende(r) {   /* r: {pct, stars, sp: Tempo beim Ende}. Gibt die knifflige
 /* Eine Stelle: dreimal sauber, dann einmal mit dem Takt davor. Ein Fehler nimmt nichts weg. Dreimal hintereinander daneben: Karte zeigen, statt endlos zu wiederholen */
 function spot(s, r, aus) {
   var sauber = r.pct >= 0.999, P = C.P, txt;
-  if (s.anlauf) { s.fertig = true; aus.zeilen.push(sauber ? 'Dreimal sauber und mit dem Takt davor geschafft' : 'Dreimal sauber. Der Anschluss braucht noch etwas'); return; }
+  if (s.anlauf) { s.fertig = true; aus.zeilen.push(sauber ? 'Dreimal sauber und mit dem Takt davor geschafft' : 'Dreimal geschafft. Übe noch den Übergang davor'); return; }
   if (sauber) { s.n++; s.fehl = 0; } else s.fehl++;
   if (s.n >= 3) {
     var sa = P.sec >= 0 && C.SEC()[P.sec] ? C.SEC()[P.sec].s : 0, ab = Math.max(sa, s.A0 - Math.max(1.2, Math.min(4, C.beatGrid().p * 4))), da = C.S.vevents.some(function (e) { return e.t >= ab - 0.01 && e.t < s.A0 - 0.01; });
@@ -152,12 +153,16 @@ function karte(aus) {
 /* ---- Aus dem Kopf ----
    s 0 und 1: volle Hilfe, 2 und 3: blass, 4: erst 0,4 s vor der Linie, 5: gar nicht. Ohne „Aus dem Kopf“ steigt s höchstens bis 2: was nur mit voller Hilfe saß, verschwindet nicht gleich */
 var BLASS = [1, 1, 0.5, 0.24, 0.5, 0], ZOEG = 1200, KO = { hand: 1, a: function (n) { return n._ko ? n._ko.a : 1; }, zu: function (n) { return !!n._ko && !n._ko.licht; } };
+/* In einer anderen Tonart greifen die Finger andere Tasten: was dort sitzt, zählt für sich */
+function kopfHand() { var k = C.S.tonK || 0; return C.P.hand + (k ? (k > 0 ? '+' : '') + k : ''); }
 function kopfNeu() {
-  var P = C.P, S = C.S, s = lies(schluessel()).s[P.hand] || {}, E = P.ev.map(function (e, j) { return { t: e.t, k: P.mode === 'play' ? j : e.k, s: s[Math.round(e.t * 100)] || 0, a: 1, licht: true, hilf: false, ab: 0, war: false }; });
+  var P = C.P, S = C.S, s = lies(schluessel()).s[kopfHand()] || {}, E = P.ev.map(function (e, j) { return { t: e.t, k: P.mode === 'play' ? j : e.k, s: s[Math.round(e.t * 100)] || 0, a: 1, licht: true, hilf: false, ab: 0, war: false }; });
   S.notes.forEach(function (n) { n._ko = null; });
   P.ev.forEach(function (e, j) { S.vevents[e.k].idx.forEach(function (i) { S.vnotes[i]._ko = E[j]; }); E[j].a = soll(E[j], -1e9); E[j].licht = E[j].s < 2; });
-  KO.hand = E[0].licht ? 1 : 0; return { E: E, lo: 0, t: -1 };
+  KO.hand = handZiel(E[0]); return { E: E, lo: 0, t: -1 };
 }
+/* Hände: solange die Noten nur blasser sind, werden auch sie nur blasser */
+function handZiel(e) { return !e || e.licht ? 1 : e.s < 4 ? BLASS[e.s] : 0; }
 function soll(e, t) { return e.war || e.hilf || e.s < 2 ? 1 : e.s === 4 && t < e.t - 0.4 * (C.S.speed || 1) ? 0 : BLASS[e.s]; }
 /* einmal je Bild vor dem Zeichnen, legt nichts neu an */
 function bild(t, dt) {
@@ -167,7 +172,7 @@ function bild(t, dt) {
     e = E[i]; z0 = soll(e, t); e.a += (z0 - e.a) * (1 - Math.exp(-dt * (z0 > e.a ? 16 : 9))); if (Math.abs(z0 - e.a) < 0.01) e.a = z0; else ruhe = false;
     e.licht = e.war || e.hilf || e.s < 2; if (!naechst && !e.war) naechst = e;
   }
-  z0 = !naechst || naechst.licht ? 1 : 0; KO.hand += (z0 - KO.hand) * (1 - Math.exp(-dt * (z0 ? 10 : 4))); if (Math.abs(z0 - KO.hand) < 0.02) KO.hand = z0; else ruhe = false;
+  z0 = handZiel(naechst); KO.hand += (z0 - KO.hand) * (1 - Math.exp(-dt * (z0 ? 10 : 4))); if (Math.abs(z0 - KO.hand) < 0.02) KO.hand = z0; else ruhe = false;
   if (!ruhe) C.dirty(); return KO;
 }
 /* auch zwischen den Bildern: saß der Ton, zögert jemand, ging etwas daneben? */
@@ -186,7 +191,7 @@ function tick() {
 /* Hörleiste: Notennamen erst nennen, wenn die Hilfe da ist */
 function geheim(k) { if (!L || !L.ko || C.P.mode !== 'wait') return false; var e = L.ko.E[k - C.P.k0]; return !!e && e.s > 2 && !e.war && !e.hilf && !C.P.bad[k]; }
 function kopfEnde(o, aus) {
-  var P = C.P, K = L && L.ko, s = o.s[P.hand] || (o.s[P.hand] = {}), n = 0;
+  var P = C.P, K = L && L.ko, sh = kopfHand(), s = o.s[sh] || (o.s[sh] = {}), n = 0;
   P.ev.forEach(function (e, j) {
     var k = P.mode === 'play' ? j : e.k, c = Math.round(e.t * 100), q = K && K.E[j], w = s[c] || 0;
     if (!P.hit[k]) w = 0;                              /* daneben: beim nächsten Mal wieder voll zu sehen */
@@ -200,7 +205,7 @@ function kopfEnde(o, aus) {
 
 /* ---- Übungsbogen: Tempo unter den Sternen, Karte „Zum Auffrischen“ ---- */
 var HT = { R: 'rechte Hand', L: 'linke Hand', B: 'beide Hände' };
-function tempo(o, sec, hand, n) { var te = o.te[teilKey(o.te, sec, hand)]; return !te || !n ? '' : te[n - 1] ? 'bei ' + te[n - 1] + ' %' : te[3] >= n ? 'im Warten' : ''; }
+function tempo(o, sec, hand, n) { var te = o.te[teilKey(o.te, sec, hand)]; return !te || !n ? '' : te[n - 1] ? 'bei ' + te[n - 1] + ' %' : te[3] >= n ? 'ohne Zeitdruck' : ''; }
 function auffrischen(o) {
   var a = [], k, da = {};
   for (k in o.au) { var u = o.au[k], her = tageHer(u.d), s = teilNr(k), neu = her === 0 && u.v != null; if (s == null || !(neu || her >= (TAGE[u.i] || 1e9))) continue; a.push({ s: s, h: k.slice(-1), u: u, her: her, neu: neu }); }

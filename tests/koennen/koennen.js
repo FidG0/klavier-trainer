@@ -38,7 +38,7 @@ srv.listen(0, async () => {
       await warten(pg, [1, 6, 7]); const k = await karte(pg); pr('aus: Karte ohne neue Zeilen und Fehlerarten', k.da && k.chips.length > 0 && k.chips.every((c) => !c[1]) && !k.zeilen.length, k); pr('aus: nichts gespeichert', !Object.keys(await speicher(pg)).length);
       await pg.evaluate(() => __kt.ui.openPractice()); pr('aus: Übungsbogen wie vorher', await pg.evaluate(() => !document.querySelector('.ktp,#kauf,#kkz'))); pr('keine Skriptfehler (aus)', !pg.err.length, pg.err); }),
     teil('stellen', async () => { const pg = await seite('ode', '?stellen30=1');
-      await warten(pg, [6, 7, 8]); let k = await karte(pg); pr('Fehlerart steht dabei, Sterne im Warten', k.chips.length && k.chips[0][1] === 'falscher Ton' && /im Warten/.test(k.zeilen.join()), k); await bild(pg, 'ergebnis-stellen-384');
+      await warten(pg, [6, 7, 8]); let k = await karte(pg); pr('Fehlerart steht dabei, Sterne im Warten', k.chips.length && k.chips[0][1] === 'falscher Ton' && /ohne Zeitdruck/.test(k.zeilen.join()), k); await bild(pg, 'ergebnis-stellen-384');
       const t6 = k.chips[0][0], f0 = Object.values(await speicher(pg))[0].f.R;
       await warten(pg, []); k = await karte(pg); pr('fehlerfreier Durchlauf: alte Fehler zählen weiter, schwächer', k.pct !== '' && k.chips.some((c) => Math.abs(c[0] - t6) < 0.02), k);
       const f = Object.values(await speicher(pg))[0].f.R, w = Object.keys(f0); pr('Abklingen auf 60 %', w.length > 1 && w.every((x) => f0[x].every((y, i) => Math.round(y * 0.6) === f[x][i])), [f0, f]);
@@ -46,7 +46,7 @@ srv.listen(0, async () => {
       const s = await pg.evaluate(async () => { const P = __kt.P, w = (ms) => new Promise((r) => setTimeout(r, ms)), spur = []; document.querySelector('#rtricky .tk').click(); for (let n = 0; n < 9; n++) { await w(150); if (!P.active || !P.spot) break; spur.push([P.spot.n, !!P.spot.anlauf, +P.spot.A.toFixed(2), (document.querySelector('#kkz span') || {}).textContent]); await __warten(n === 1 ? [0] : []); if (P.spot && P.spot.fertig) break; await w(1150); } await w(200); return spur; });
       pr('Stelle: 0, 1, 1, 2 sauber, dann mit dem Takt davor', JSON.stringify(s.map((x) => x[0])) === '[0,1,1,2,3]' && s[4][1] && s[4][2] < s[0][2] && s[1][3] === '1 von 3 sauber', s);
       k = await karte(pg); pr('danach die Ergebniskarte', k.da && /Dreimal sauber und mit dem Takt/.test(k.zeilen.join()), k); pr('Zähler ist nach der Übung weg', await pg.evaluate(() => { document.getElementById('rdone').click(); return !document.getElementById('kkz'); }));
-      pr('Sterne kommen nicht aus der Stelle, Tempo steht im Bogen', await pg.evaluate(() => /im Warten/.test((document.querySelector('.stp[data-s="0"][data-h="R"] .ktp') || {}).textContent || ''))); pr('keine Skriptfehler (Stellen)', !pg.err.length, pg.err); }),
+      pr('Sterne kommen nicht aus der Stelle, Tempo steht im Bogen', await pg.evaluate(() => /ohne Zeitdruck/.test((document.querySelector('.stp[data-s="0"][data-h="R"] .ktp') || {}).textContent || ''))); pr('keine Skriptfehler (Stellen)', !pg.err.length, pg.err); }),
     teil('tempo', async () => { const pg = await seite('ode', '?stellen30=1');
       const lauf = (sp, weg) => pg.evaluate(async ([sp, weg]) => { __kt.S.speed = sp; document.querySelector('video').playbackRate = sp; __kt.pracStart(0, 'R', 'play'); await __takt(weg); }, [sp, weg]);
       await lauf(0.6, []); let k = await karte(pg); pr('3 Sterne bei 60 %', k.zeilen.includes('3 Sterne bei 60 %'), k); await bild(pg, 'ergebnis-tempo-384');

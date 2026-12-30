@@ -1251,11 +1251,11 @@ function tonSetzen(k) {
   if (M.on) { for (var i = 0; i < S.vevents.length && S.vevents[i].t < t - 0.05;) i++; if (i < S.vevents.length) micTarget(i, null); else micStop(); }
   else if (lief) { var pl = v.play(); if (pl && pl.catch) pl.catch(function () {}); }
 }
-/* dieselbe Zeile im Übungsbogen (nach den Stufen) und in „Dieses Stück“ */
+/* dieselbe Zeile im Übungsbogen (unter den Übungsarten) und in „Dieses Stück“ */
 function tonZeilen() {
   var r = $('pton'), da = window.KTTonart && KTTonart.an(S.set) && !S.demo && S.notes.length > 0 && !lekt(), el = $('rowton'); if (el) el.style.display = da ? '' : 'none';
   if (!da) { if (r) r.remove(); return; }
-  if (!r && $('pstufen')) { r = document.createElement('div'); r.id = 'pton'; r.className = 'set'; $('pstufen').parentNode.insertBefore(r, $('pstufen').nextSibling); }
+  if (!r && ($('pmhelp') || $('pstufen'))) { r = document.createElement('div'); r.id = 'pton'; r.className = 'set'; var nach = $('pmhelp') || $('pstufen'); nach.parentNode.insertBefore(r, nach.nextSibling); }   /* unter den drei Übungsarten: auf kleinen Handys rutschten sie sonst hinter den großen Knopf */
   var k = S.orig && S.tonK || 0, lo = 999, hi = 0; S.notes.forEach(function (n) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); });
   [r, el].forEach(function (z) { if (z) KTTonart.zeile(z, { k: k, tief: k > -KTTonart.MAX && (k > 0 || lo > 21), hoch: k < KTTonart.MAX && (k < 0 || hi < 108), leicht: !!S.orig && S.um !== k, ton: !S.still && S.erk !== 'm1', los: function (n) { tonSetzen(n); tonZeilen(); } }); });
 }
@@ -2198,7 +2198,7 @@ function frame(dt) {
 
   /* Sichtfenster, weich animiert. Immer zwei Hälften und eine Fuge: ungeteilt liegen die Hälften lückenlos nebeneinander
      und die Fuge ist 0. So gleitet der Wechsel zwischen geteilt und ungeteilt, statt zu springen. */
-  NAH30.W = W; NAH30.H = H + FBAR.x; NAH30.an = !!window.KTNah && KTNah.an(S.set) && vpOn() && (NAH30.H > W * 0.95 || innerHeight > innerWidth);   /* 30.12. nah30 */
+  NAH30.W = W; NAH30.H = H + FBAR.x; NAH30.an = !!window.KTNah && (!!S.clipCam || KTNah.an(S.set)) && vpOn() && (NAH30.H > W * 0.95 || innerHeight > innerWidth);   /* 30.12. nah30 */
   var c23 = on23('cam23') && RSTON && S.set.hands && S.set.width === 'auto' && S.set.cam !== false && weichOn() ? weichCam(t, H < W * 0.55) : null;   /* quer: weiter weg, sonst schneidet der Rand die Hände ab */
   if (c23) { AV.zb = 0; AV.s = c23.s; AV.w = c23.w; AV.ws = c23.w; AV.split = false; AV.t = t; }
   var vt = c23 || viewTarget(t), ta, tb, tgap;
@@ -7848,7 +7848,7 @@ function thPrev() {
   $('thprev').innerHTML = sw(T.bg, 'Bühne') + sw(T.L, 'Links') + sw(T.R, 'Rechts') + sw(T.sp || T.ui, 'Leiste');
   var tc = $('thcap'); if (tc) tc.hidden = false;   /* 26.12. (N37): ein Satz, was die vier Farbfelder zeigen */
 }
-function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; window.KTNoten = NAMES; }   /* KTNoten: die Bühne (ktstage3d.js) baut daraus ihre Buchstaben */
+function applyNameStyle() { NAMES = S.set.nameStyle === 'en' ? NAMES_EN : NAMES_DE; window.KTNoten = NAMES; if (window.KTStage3D && KTStage3D.namen) KTStage3D.namen(NAMES); }   /* KTNoten: die Bühne (ktstage3d.js) baut daraus ihre Buchstaben */
 function syncExtraUI() {
   [['tCam', 'cam'], ['tSplit', 'split'], ['tBloom', 'bloom'], ['tPart', 'part'], ['tVeil', 'veil'], ['tRefl', 'refl'], ['tBgMove', 'bgm'], ['tMicFb', 'micfb'], ['tHThru', 'hthru']].forEach(function (p) { $(p[0]).classList.toggle('on', S.set[p[1]] !== false); });
   $('sRM').value = S.set.rm || 'auto'; $('sNameStyle').value = S.set.nameStyle === 'en' ? 'en' : 'de'; $('sMode').value = PS.mode || 'wait';

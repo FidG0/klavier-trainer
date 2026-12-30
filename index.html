@@ -2571,7 +2571,7 @@ body .trans .rb.play{flex:none!important;aspect-ratio:1}
         /* 26.12. (Endprüfung 5): früher beiseitegelegte Lieder und eine unlesbare Liste kommen mit (wie in ktsicherung.js) */
         var B = obj(lies('kt:lib:kaputt'), []), U = lies('kt:lib:unlesbar'); B = Array.isArray(B) ? B.filter(function (x) { return x && typeof x.id === 'string' && x.id; }).slice(0, 200) : [];
         if (B.length) s.beiseite = B; if (U != null && U.length <= 2e6) s.unlesbar = U;
-        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:', 'kt:koennen:', 'kt:koennen:s1:', 'kt:koennen:s2:', 'kt:koennen:s3:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
+        L.concat(B).forEach(function (x) { ['kt:song:v7:', 'kt:prog:', 'kt:prog:s1:', 'kt:prog:s2:', 'kt:prog:s3:', 'kt:stufe:', 'kt:thumb:', 'kt:theme:', 'kt:themeauto:', 'kt:tonart:', 'kt:koennen:', 'kt:koennen:s1:', 'kt:koennen:s2:', 'kt:koennen:s3:'].forEach(function (p) { var w = lies(p + x.id); if (w != null) s.daten[p + x.id] = w; }); });
         var name = 'Klavier-Trainer-Sicherung-' + s.am.slice(0, 10) + '.json', txt = JSON.stringify(s);
         if (window.KTNative && KTNative.shareFile) { KTNative.shareFile(btoa(unescape(encodeURIComponent(txt))), name, 'application/json'); }
         else { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), a = d.createElement('a'); a.href = u; a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }

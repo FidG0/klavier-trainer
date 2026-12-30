@@ -1593,6 +1593,8 @@ function buildAtlasS() {
   const t = new CanvasTexture(cv); t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false;
   if (M.labelS.u.uAtlas.value) M.labelS.u.uAtlas.value.dispose(); M.labelS.u.uAtlas.value = t; M.labelS.rows = rows; atlasSReady = true;
 }
+/* 30.12.: Notennamen umgestellt (deutsch H, englisch B): Sammelbild neu, sonst widersprechen sich Note und Akkordname bis zum Neuladen */
+function namen(N) { let neu = false; for (let i = 0; i < 12; i++) if (ATLAS[i] !== N[i]) { ATLAS[i] = N[i]; neu = true; } if (neu && atlasReady) buildAtlas(); if (neu && atlasSReady) buildAtlasS(); }
 function labelS(idx, cx, base, fs, rgb, a, out) {
   if (!M.labelS) return;
   if (!atlasSReady) { buildAtlasS(); if (document.fonts && document.fonts.load) document.fonts.load('600 46px Playfair').then(buildAtlasS, () => {}); }
@@ -2137,4 +2139,4 @@ function clear() { SP.life.fill(0); SP.live = 0; sweepT = -99; }
 function lost() { return !R || R.getContext().isContextLost(); }
 function hand(k, pose, mat, opt) { if (hands) hands.set(k, pose, mat, opt); }
 
-window.KTStage3D = { spur, fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, labelS, labelWidthS, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, live: () => SP.live };
+window.KTStage3D = { spur, fxv: (o) => { Object.assign(FXV, o || {}); return FXV; }, badge, clear, dbg: () => hands, dbgM: () => M, dbgP: () => ({ R, composer, bloomComposer, bloom }), gpu, gpuRead, probe, sweep, rain, init, begin, grid, note, label, labelWidth, labelS, labelWidthS, arc, veil, key, hit, release, hand, end, lost, names: NAMES, atlas: ATLAS, namen, live: () => SP.live };

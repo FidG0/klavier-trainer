@@ -5,7 +5,7 @@ const AUS = process.env.AUS || '/tmp/clip-30-12'; fs.mkdirSync(AUS, { recursive:
 /* sek: erwartete Länge [von, bis]; tu: Eingriff während der Aufnahme */
 const F = {
   ganz: { url: '', kurz: 6, sek: [6, 13] },
-  clip15: { url: '?clip30=1', wahl: '15', sek: [10.5, 15.4] },
+  clip15: { url: '?clip30=1', wahl: '15', sek: [12.5, 15.4] },
   clip8: { url: '?clip30=1', wahl: '8', ab: 12, sek: [5, 8.4] },
   ab: { url: '?clip30=1', wahl: 'ab', A: 10, B: 14, schleife: true, sek: [3.5, 6] },
   halb: { url: '?clip30=1', wahl: '8', tempo: 0.5, sek: [5, 8.4] },
@@ -64,7 +64,7 @@ async function fall(A, name) {
         if (o.tu === 'drehen') window.__dreh = 1;
       }
     }
-    await w(300); N.splice(0, N.length, ...N.filter(x => !x.weg)); const b = KTExport.state.blob; let s = '';
+    await w(300); for (let i = 0; i < 100 && KTExport.state.pvAn; i++) await w(60); N.splice(0, N.length, ...N.filter(x => !x.weg)); const b = KTExport.state.blob; let s = '';
     if (b) { const u = new Uint8Array(await b.arrayBuffer()); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); }
     return { b64: b ? btoa(s) : '', ext: KTExport.state.ext, haengt: KTExport.state.busy, fehlt: (() => { const c = KTExport.state.clip, q = N.slice(); return c && !o.tu ? S.notes.filter(n => n.s >= c.a - 0.03 && n.s < c.halt).sort((a, b) => a.s - b.s).filter(n => { const i = q.findIndex(x => x.p === n.p); if (i < 0) return true; q.splice(i, 1); }).map(n => +n.s.toFixed(2)) : []; })(), spaet: +Math.max(0, ...N.map((x, i) => i ? N[i].ct - N[i - 1].ct : 0)).toFixed(2), toene: N.length, soll: S.notes.filter(n => !KTExport.state.clip || n.s >= KTExport.state.clip.a - 0.03 && n.s < KTExport.state.clip.halt).length, st, info, prog: $('xprog').textContent, schleife: S.loopOn, tempo: v.playbackRate, recfull: document.body.classList.contains('recfull'), name: $('xcopy').style.display, T0, T1: KTCore.T(), clip: KTExport.state.clip || null };
   }, { o, scharf: !!process.env.SCHARF }).catch(e => ({ fehler: String(e) }));

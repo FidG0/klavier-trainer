@@ -9,7 +9,7 @@ var X = { fmt: 'land', busy: false, blob: null, url: null, ext: 'webm', piano: n
 /* 30.12. (Paket Clip): kurze Ausschnitte, Hook-Zeile und Bild ohne verdeckte Zonen. Standard aus: S.set.clip30 = true, für einen Aufruf ?clip30=1 (an) oder 0 (aus) */
 var CLIP_Q = (/[?&]clip30=([01])/.exec(location.search) || [])[1];
 /* 30.12. nah30 (ktnah.js) nur zusammen mit clip30: Bild beginnt nah auf der ersten Hand, Bühne reicht weiter nach unten, Name und Klangangabe stehen dafür oben */
-function nahAn() { return clipAn() && !!window.KTNah && KTNah.an(C().S.set); }
+function nahAn() { return clipAn() && !!window.KTNah; }   /* Clips im Hochformat immer nah: sonst liegt die Melodie unter den Knöpfen von TikTok (Prüfer 30.12.) */
 function clipAn() { return CLIP_Q ? CLIP_Q === '1' : !!(C() && C().S.set.clip30 === true); }
 var VOR = 0.25, AUSKLANG = 0.65;   /* Sekunden im Video: vor dem ersten Ton (Noten fallen schon) und nach dem Ende eines Clips */
 function C() { return window.KTCore; }
@@ -29,16 +29,17 @@ function awake(on) {
   } catch (e) {}
 }
 function fmtT(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
-function safeName(s) { return (s || 'Klavier-Lernvideo').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[^A-Za-z0-9ÄÖÜäöüß .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Klavier-Lernvideo'; }
+var ENDUNG = /\.(mp4|m4v|mov|webm|mkv|3gp|mp3|m4a|aac|wav|ogg|oga|opus|flac|midi?|kar|rmi)$/i;   /* nur echte Dateiendungen: „Walzer Op.64“ bleibt ganz */
+function safeName(s) { return (s || 'Klavier-Lernvideo').replace(ENDUNG, '').replace(/[^A-Za-z0-9ÄÖÜäöüß .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Klavier-Lernvideo'; }
 function shownName() { return (C().songName() || '').trim(); }
 function allNames() { var S = C().S; return [S.name, S.preset && S.preset.name, shownName()].filter(Boolean).join(' | '); }
 function title() { return safeName(shownName() || C().S.name); }
 function fileName() { return title() + (X.priv ? ' privat' : '') + '.' + X.ext; }
-/* 30.12.: Titel im Bild ohne Komponist, Werknummer und Dateiendung („Für Elise“). title() mit safeName ist nur noch für den Dateinamen da */
+/* 30.12.: Titel im Bild ohne Dateiendung. Nur bei „Komponist: Titel“ steht der Name darunter und eine Verzeichnisnummer fällt weg; eigene Namen bleiben, wie sie sind */
 function bildTitel() {
-  var n = (shownName() || C().S.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s+/g, ' ').trim(), m = /^([^:\d]{2,40}):\s*(.+)$/.exec(n), von = m ? m[1] : '';
-  var t = (m ? m[2] : n).replace(/\s*[(\[][^)\]]*[)\]]\s*$/, '').replace(/,?\s+(WoO|BWV|KV|K\.|Op\.?|Opus|D\.|Hob\.?)\s*\d[\w./ -]*$/i, '').trim();
-  return { t: t || n || 'Klavier-Lernvideo', von: von };
+  var n = (shownName() || C().S.name || '').replace(ENDUNG, '').replace(/\s+/g, ' ').trim(), m = /^([^:\d]{2,40}):\s*(.+)$/.exec(n);
+  var t = m ? m[2].replace(/\s*\(?\b(WoO|BWV|KV|Hob\.?)\s*\d[\w./ -]*\)?\s*$/i, '').trim() : n;
+  return { t: t || n || (window.KTt || String)('Klavier-Lernvideo'), von: m ? m[1] : '' };
 }
 function descText() { var T = window.KTt || String; return (shownName() || title()) + '\n' + T('Lernvideo mit fallenden Noten, erstellt mit dem Klavier Trainer.') + '\n' + T(window.KTPiano.CREDIT) + '\n' + T('Noten: gemeinfrei oder eigenes Stück.'); }
 
@@ -78,6 +79,7 @@ function ausschnitt() {
     var g = window.__kt && __kt.beatGrid ? __kt.beatGrid() : null, schlag = function (t) { if (!g) return 0; var r = (((t - g.ph) % g.p) + g.p) % g.p; return Math.min(r, g.p - r) < 0.06 ? 1 : 0; };
     var luft = function (k) { return k <= 0 || k >= on.length ? 3 : Math.min(3, (on[k] - on[k - 1]) / med); };
     var musik = ((+X.len || 15) - VOR - AUSKLANG - 0.15) * sp, pos = X.pos == null ? K.T() : X.pos, ende = bis(on.length), best = -1e9, w;
+    if (ende - pos < musik * 0.9) pos = Math.max(on[0], ende - musik + 0.4 * sp);   /* kurz vor Schluss: die letzten Sekunden, nicht wieder der Anfang */
     if (pos > on[0] + 0.5 && pos < ende - Math.min(4, musik / 2)) for (i = 0; i < on.length; i++) {
       if (Math.abs(on[i] - pos) > 2.5) continue;
       w = luft(i) + 0.6 * schlag(on[i]) - 0.45 * Math.abs(on[i] - pos); if (w > best) { best = w; ka = i; }
@@ -86,7 +88,7 @@ function ausschnitt() {
     grenze = on[ka] + musik; best = -1e9; ke = -1;
     for (i = ka + 1; i <= on.length; i++) {
       var ee = Math.min(i < on.length ? on[i] : 1e9, bis(i)); if (on[i - 1] > grenze - 0.3) break;
-      if (ee > grenze + 0.02 && i < on.length || ee - on[ka] < musik * 0.7 && i < on.length) continue;
+      if (ee > grenze + 0.02 && i < on.length || ee - on[ka] < musik * 0.86 && i < on.length) continue;
       w = 1.2 * luft(i) + 0.5 * (i < on.length ? schlag(on[i]) : 1) + (ee - on[ka]) / musik; if (w >= best) { best = w; ke = i; }
     }
     if (ke < 0) { for (ke = ka + 1; ke < on.length && on[ke] <= grenze;) ke++; }   /* sehr lange Töne: einfach bis zur Grenze, der Ausklang blendet weich aus */
@@ -96,9 +98,9 @@ function ausschnitt() {
 }
 /* Vorlagen für die ersten drei Sekunden. Die Zahl der Tasten wird gezählt, damit sie stimmt; sind es mehr als vier, steht dort eine andere Zeile */
 function vorlagen() {
-  var cp = ausschnitt(), N = C().S.notes.slice().sort(function (p, q) { return p.s - q.s; }), a = cp ? cp.a : (N[0] || {}).s, z = {}, n = 0;
+  var cp = ausschnitt(), N = C().S.notes.slice().sort(function (p, q) { return p.s - q.s; }), a = cp ? cp.a : (N[0] || {}).s, z = {}, n = 0, spaet = N.length && a > N[0].s + (N[N.length - 1].s - N[0].s) * 0.3;
   N.filter(function (x) { return x.s >= a - 0.02; }).slice(0, 5).forEach(function (x) { if (!z[x.p]) { z[x.p] = 1; n++; } });
-  return ['Erkennst du es?', n > 1 && n < 5 ? 'Nur ' + n + ' Tasten am Anfang' : 'Kannst du das nachspielen?', 'Den Teil spielt fast niemand', 'Schick das dem, der nur den Anfang kann'];
+  return ['Erkennst du es?', n > 1 && n < 5 ? 'Nur ' + n + ' Tasten am Anfang' : 'Kannst du das nachspielen?', spaet ? 'Kennst du auch diesen Teil?' : 'Wie lange brauchst du dafür?', spaet ? 'Schick das dem, der nur den Anfang kann' : 'Schick das jemandem, der Klavier lernt'];
 }
 function clipUI() {
   var S = C().S, ab = S.A != null && S.B != null && S.B > S.A, L = vorlagen(); if (X.len === 'ab' && !ab) X.len = '15';
@@ -123,9 +125,14 @@ function groesse(b) { return b < 1e6 ? Math.max(1, Math.round(b / 1024)) + ' KB'
 function openSheet() { if (!X.busy && C()) X.pos = C().T(); if ($('xclip')) $('xclip').hidden = !clipAn(); if (!X.touched && !X.busy && !X.blob) setFmt(window.innerHeight > window.innerWidth ? 'port' : 'land'); $('xsheet').style.display = 'block'; $('xsheet').classList.toggle('rec-done', !!X.blob); refresh(); preview(); }
 /* 14.12. (Masterprompt Export: „Vorschau prüfen“): vor der Aufnahme ein Standbild, so wie das Video aussehen wird (Format, Titel, Bühne, Namensnennung).
    Ein einziges Bild direkt nach dem nächsten gezeichneten Bild der App (nur dann ist die 3D-Bühne lesbar), danach läuft nichts weiter mit. */
+/* 30.12.: Clip im Hochformat: Für das Vorschaubild steht die Bühne kurz so wie bei der Aufnahme (Form und nahe Kamera), verdeckt vom Fenster davor. Sonst zeigte die Vorschau ein anderes Bild als das Video */
+function pvBuehne(an) {
+  if (!!an === !!X.pvAn) return; X.pvAn = !!an; var K = C(), S = K.S, cp = an ? ausschnitt() : null;
+  S.clipCam = an ? { a: cp ? cp.a : S.notes[0].s, halt: cp ? cp.halt : 1e9 } : null; recLayout(!!an); window.dispatchEvent(new Event('resize')); K.dirty();
+}
 function preview() {
   var pc = $('xpv'), K = C(); if (!pc || !K || X.busy || $('xsheet').style.display !== 'block') return;
-  var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, k = land ? 0.3 : 0.22;   /* 15.12.: schärfer, die Vorschau ist größer */
+  var land = X.fmt === 'land', W = land ? 1920 : 1080, H = land ? 1080 : 1920, k = land ? 0.3 : nahAn() ? 0.34 : 0.22;   /* 15.12.: schärfer, die Vorschau ist größer */
   pc.width = Math.round(W * k); pc.height = Math.round(H * k);
   var g = pc.getContext('2d');
   var paint = function () {
@@ -135,7 +142,16 @@ function preview() {
     try { var bc = $('xpvbg'); if (bc) { bc.width = 96; bc.height = 54; var b2 = bc.getContext('2d'), s = Math.max(96 / pc.width, 54 / pc.height); b2.drawImage(pc, (96 - pc.width * s) / 2, (54 - pc.height * s) / 2, pc.width * s, pc.height * s); } } catch (e) {}
   };
   /* Sicherung, falls kein Bild kommt: nur die eigene Vorschau abmelden, nie den Zeichenaufruf einer inzwischen gestarteten Aufnahme */
-  clearTimeout(X.pvT);
+  clearTimeout(X.pvT); pvBuehne(false);
+  if (nahAn() && !land && K.post && K.v.paused && K.S.notes.length) {
+    pvBuehne(true); var seit = performance.now(), n = 0, ruhig = function () {   /* drei Bilder und die Kamera angekommen (0,5 s) */
+      if ($('xsheet').style.display !== 'block') { clearTimeout(X.pvT); K.post(null); pvBuehne(false); return; }   /* Fenster inzwischen zu (Zurück-Taste) */
+      if (++n < 3 || performance.now() - seit < 700) { K.dirty(); return; }
+      clearTimeout(X.pvT); paint(); pvBuehne(false);
+    };
+    if (document.fonts && document.fonts.load) document.fonts.load('600 40px "Playfair"').catch(function () {});   /* ist nach den 0,7 s da */
+    K.post(ruhig); K.dirty(); X.pvT = setTimeout(function () { if (!X.busy) { K.post(null); pvBuehne(false); } }, 4000); return;
+  }
   var go = function () { if (X.busy) return; if (K.post) { K.post(paint); K.dirty(); X.pvT = setTimeout(function () { if (K.post && !X.busy) K.post(null); }, 1500); } else paint(); };
   if (document.fonts && document.fonts.load) document.fonts.load('600 40px "Playfair"').then(go, go); else go();   /* Titel im Video in der App-Schrift, nicht in einer Ersatzschrift */
 }
@@ -212,7 +228,7 @@ function textNeu(g, W, H, land, top, bot, u, tf) {
     g.shadowBlur = 0;
   }
 }
-function closeSheet() { $('xsheet').style.display = 'none'; }
+function closeSheet() { $('xsheet').style.display = 'none'; pvBuehne(false); }
 
 /* Während der Aufnahme füllt die Zeichenfläche das Fenster im Seitenverhältnis des Videos */
 var SLOT = { land: { top: 96, bot: 56, W: 1920, H: 1080 }, port: { top: 220, bot: 150, W: 1080, H: 1920 } };
@@ -233,7 +249,7 @@ function ensureAudio(prog) {
 }
 
 function start() {
-  clearTimeout(X.pvT);
+  clearTimeout(X.pvT); pvBuehne(false);
   var K = C(), S = K.S, v = K.v, cv = K.cv, notes = S.notes.slice().sort(function (a, b) { return a.s - b.s; }), enden = S.ped && window.KTKlang ? KTKlang.enden(notes, 1) : null, staerke = window.KTAusdruck ? KTAusdruck.fuer(notes) : null;   /* 30.12. laut30 */
   X.priv = BLOCK.test(allNames()) || !$('xok').checked; $('xcopy').style.display = X.priv ? 'none' : '';
   var clip = X.clip = ausschnitt(), posVor = X.pos;   /* 30.12.: vor dem Laden festlegen, die Auswahl ist ab hier fest */

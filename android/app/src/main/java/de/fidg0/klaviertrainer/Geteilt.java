@@ -12,6 +12,8 @@ import android.provider.OpenableColumns;
 import android.webkit.WebResourceResponse;
 
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashMap;
@@ -97,10 +99,33 @@ final class Geteilt {
             k.put("Cache-Control", "no-store");
             k.put("X-Content-Type-Options", "nosniff");
             if (groesse >= 0) k.put("Content-Length", String.valueOf(groesse));
-            return new WebResourceResponse(typ.contains("*") ? "application/octet-stream" : typ, null, 200, "OK", k, in);
+            return new WebResourceResponse(typ.contains("*") ? "application/octet-stream" : typ, null, 200, "OK", k, new Begrenzt(in, groesse >= 0 ? groesse : HOECHSTENS));
         } catch (Exception e) {   /* Datei weg oder Erlaubnis abgelaufen */
             return nichts();
         }
+    }
+
+    /* Liefert eine App mehr, als sie genannt hat, ist nach der genannten Größe Schluss */
+    private static final long HOECHSTENS = 300_000_000L;
+    private static final class Begrenzt extends FilterInputStream {
+        private long rest;
+        Begrenzt(InputStream in, long rest) { super(in); this.rest = rest; }
+        @Override public int read() throws IOException {
+            if (rest <= 0) return -1;
+            int b = super.read();
+            if (b >= 0) rest--;
+            return b;
+        }
+        @Override public int read(byte[] p, int ab, int n) throws IOException {
+            if (n == 0) return 0;
+            if (rest <= 0) return -1;
+            int g = super.read(p, ab, (int) Math.min(n, rest));
+            if (g > 0) rest -= g;
+            return g;
+        }
+        @Override public long skip(long n) throws IOException { long g = super.skip(Math.min(n, Math.max(0, rest))); rest -= g; return g; }
+        @Override public int available() throws IOException { return (int) Math.min(super.available(), Math.max(0, rest)); }
+        @Override public boolean markSupported() { return false; }
     }
 
     static WebResourceResponse nichts() {

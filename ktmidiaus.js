@@ -61,7 +61,7 @@ X.datei = function () {
   var K = G.KTCore, S = K.S, N = S.notes.slice().sort(function (a, b) { return a.s - b.s || a.p - b.p; }), sm = G.KTSammlung && KTSammlung.ausId(S.name), A = S.presetRev && G.KTAusdruck ? KTAusdruck.fuer(N) : null, titel = KTExport.titel();
   /* Sätze der Sammlung unter CC BY und CC BY-SA: Name und Lizenz stehen mit in der Datei */
   return (sm && sm.noten ? KTSammlung.noten(sm.id).catch(function () { return null; }) : Promise.resolve(null)).then(function (d) {
-    var b = bauen(N, { titel: titel, vel: A ? A.map(function (v) { return v * 100; }) : staerken(N, S.erk), pedal: S.ped ? pedal(N) : null, rechts: t('Rechte Hand'), links: t('Linke Hand'), recht: d && d.liz ? 'Notensatz: ' + d.satz + ' (Mutopia), ' + d.liz + ', bearbeitet' : '' });
+    var b = bauen(N, { titel: titel, vel: A ? A.map(function (v) { return v * 100; }) : staerken(N, S.erk), pedal: S.ped ? pedal(N) : null, rechts: t('Rechte Hand'), links: t('Linke Hand'), recht: d && d.liz ? t('Notensatz') + ': ' + d.satz + ' (Mutopia), ' + d.liz + ', ' + t('bearbeitet') : '' });
     return { name: titel + (gesperrt() ? ' privat' : '') + '.mid', blob: new Blob([b], { type: 'audio/midi' }) };
   });
 };

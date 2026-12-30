@@ -150,7 +150,11 @@ function geteilt(r) {
 }
 self.addEventListener('fetch', function (e) {
   var r = e.request;
-  if (r.method === 'POST' && r.mode === 'navigate' && r.url === TEILEN) { e.respondWith(geteilt(r)); return; }
+  if (r.method === 'POST' && r.mode === 'navigate' && r.url === TEILEN) {
+    /* Das System schickt keine Herkunft mit. Nennt die Anfrage eine fremde Seite, kam sie aus deren Formular und nicht aus dem Teilen-Menü */
+    var von = r.referrer && r.referrer !== 'about:client' ? new URL(r.referrer).origin : location.origin;
+    e.respondWith(von === location.origin ? geteilt(r) : Response.redirect(new URL('./', location.href).href, 303)); return;
+  }
   if (r.method !== 'GET') return;
   var u = new URL(r.url);
   if (u.origin !== location.origin) return;
